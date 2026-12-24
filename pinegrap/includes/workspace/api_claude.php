@@ -342,7 +342,7 @@ function ws_claude_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the line of this talk the canvas is in, as draw gave it.'),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'edit: the newest version, as read gave it.'),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'more_fields' => true, 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos.'),
             ),
         ),
 
@@ -1099,7 +1099,8 @@ function ws_api_claude_change_types($params)
     $out = array();
 
     foreach (ws_change_types() as $key => $type) {
-        if (ws_change_allowed($asker, $key, ($key === 'channel') ? (int) $row['channel_id'] : 0)) {
+        // A person's own plan is drafted in their talk with Pinegrap AI alone.
+        if (($key !== 'own_plan') && ws_change_allowed($asker, $key, ($key === 'channel') ? (int) $row['channel_id'] : 0)) {
             $out[] = ws_api_claude_change_type_present($key, $type);
         }
     }
@@ -1117,7 +1118,8 @@ function ws_api_claude_record($params)
     $record_id = (int) $params['record_id'];
     $types = ws_change_types();
 
-    if (!isset($types[$type])) {
+    // A person's own plan answers no application's key, whoever asked.
+    if (!isset($types[$type]) || ($type === 'own_plan')) {
         api_fail_not_found(lang('Record'));
     }
 

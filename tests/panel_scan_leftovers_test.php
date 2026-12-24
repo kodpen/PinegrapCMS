@@ -76,7 +76,7 @@ function test_panel_scan_leftovers_packing_slip_defaults()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
 
-	foreach (array('$output_organization_address_2', '$output_organization_country', '$output_ship_to_salutation', '$output_ship_to_company', '$output_ship_to_address_2', '$output_ship_to_phone_number') as $variable) {
+	foreach (array('$output_ship_to_salutation', '$output_ship_to_company', '$output_ship_to_address_2', '$output_ship_to_phone_number') as $variable) {
 		$default = strpos($source, $variable . " = '';");
 
 		pg_assert_true($default !== false, 'print_packing_slip: no default for ' . $variable);

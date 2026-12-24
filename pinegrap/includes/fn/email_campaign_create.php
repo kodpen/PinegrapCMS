@@ -513,8 +513,9 @@ function pg_email_campaign_tracking_code_made($code)
 /**
  * An HTML body without the tracking codes earlier mails put on its links to
  * this site: made from the HTML of a campaign sent before, the visits of the
- * new one were counted under the old one's code. A typed code stays, unless
- * $all is true. Pure.
+ * new one were counted under the old one's code. The utm_medium=email written
+ * right behind such a code goes with it. A typed code stays, unless $all is
+ * true, and so does a typed medium. Pure.
  *
  * @param string     $html
  * @param string     $hostname this site's host name (HOSTNAME_SETTING)
@@ -535,11 +536,19 @@ function pg_email_campaign_without_tracking_codes($html, $hostname, $all = false
         }
 
         $kept = array();
+        $after_made = false;
 
         foreach (preg_split('/&amp;|&/', $match[3]) as $part) {
+            if ($after_made && ($part === 'utm_medium=email')) {
+                $after_made = false;
+                continue;
+            }
+
             $code = (strncmp($part, 't=', 2) === 0) ? urldecode(substr($part, 2)) : null;
 
-            if (($code !== null) && ($all || pg_email_campaign_tracking_code_made($code))) {
+            $after_made = ($code !== null) && pg_email_campaign_tracking_code_made($code);
+
+            if (($code !== null) && ($all || $after_made)) {
                 $found[] = $code;
             } else {
                 $kept[] = $part;
@@ -614,20 +623,24 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
     // (includes/fn/mail.php, shared with the flows' and automatic campaigns'
     // mails). A link is skipped only when it has a t parameter of its own,
     // not when another parameter such as cat= ends in "t=".
-    $body = pg_mail_page_tracking_codes($body, ($tracking_code !== '') ? $tracking_code : pg_email_campaign_tracking_code($tracking_name, time()), HOSTNAME_SETTING);
+    $body = pg_mail_page_tracking_codes($body, ($tracking_code !== '') ? $tracking_code : pg_email_campaign_tracking_code($tracking_name, time()), HOSTNAME_SETTING, true);
 
     // get URL for page
     $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
 
     $email_preferences_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=<email_address_id></email_address_id>';
     
+    // The country alone is no address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $country = pg_organization_address_given(pg_organization_address()) ? h(ORGANIZATION_COUNTRY) : '';
+
     $footer =
 			     '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
 			         <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
 			         ' . h(ORGANIZATION_NAME) . '
 			         ' . h(ORGANIZATION_ADDRESS_1) . '
 			         ' . h(ORGANIZATION_ADDRESS_2) . '
-			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . h(ORGANIZATION_COUNTRY) . '<br>
+			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . $country . '<br>
 			         <a href="' . $email_preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $email_preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>
 			     </div>
 			     </body>';

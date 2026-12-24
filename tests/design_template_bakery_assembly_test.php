@@ -211,7 +211,7 @@ function test_bakery_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-bakery');
 	_tpl_threads_check_no_fixed_block('pinegrap-bakery', array(
 		'booking_messages' => 'comments', 'cake_order_messages' => 'comments', 'conversation_replies' => 'comments',
-		'email_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
+		'email_comment' => 'comments', 'email_post_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'cake_order_view' => lang('Message'), 'booking_view' => lang('Message'),
 		'enquiry_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -233,7 +233,8 @@ function test_bakery_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the member\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-bakery', 'email_comment', 'email_reply',
-		array('blog_post', 'cake_order_view', 'booking_view', 'enquiry_view', 'conversation'));
+		array('cake_order_view', 'booking_view', 'enquiry_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-bakery', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample classes are parts.php's $baking_classes, the shop's products

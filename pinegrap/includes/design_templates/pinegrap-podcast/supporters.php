@@ -142,7 +142,6 @@ $catalog = array(
         lang('Your support starts as soon as the order is paid; sign in with the address you paid with to hear the bonus episodes.'),
         lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes, or choose the tier renewed monthly. A gift is opened for the person you name within one working day.'),
         lang('A one-off gift opens no membership: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $su_groups,
 );

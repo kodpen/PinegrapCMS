@@ -165,3 +165,15 @@ function test_privacy_forget_copies_runs_before_the_answers_go()
 
 	pg_assert_true(strpos($step, 'pg_privacy_forget_copies(') < strpos($step, "_pg_privacy_erase_write('form_data'"));
 }
+
+// The staff hears of a booking the erasure cancels, once it no longer names the person.
+function test_privacy_erase_bookings_tell_the_staff()
+{
+	$step = pg_test_function_source('_pg_privacy_erase_apply_bookings');
+	$read = strpos($step, 'SELECT id FROM bookings');
+	$cancel = strpos($step, "UPDATE bookings SET status = 'cancelled'");
+	$replace = strpos($step, "_pg_privacy_erase_write('bookings'");
+	$tell = strpos($step, "pg_booking_staff_bell((int) \$id, 'cancelled')");
+
+	pg_assert_true(($read !== false) && ($read < $cancel) && ($cancel < $replace) && ($replace < $tell), 'read, cancelled, replaced, told');
+}

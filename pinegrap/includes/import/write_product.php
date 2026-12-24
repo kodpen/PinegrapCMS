@@ -180,6 +180,7 @@ function pg_import_write_product($item, $import)
     }
 
     $set = pg_import_product_variant_set($data, $variants, $pairs, $group_ids ? $group_ids[0] : $mapped, $images, $user_id);
+    $set['zone_ids'] = pg_pb_new_product_zone_ids();
     $set['full_description'] = pg_import_product_html($import, $related, (string) $data['description'], $notes);
     $set['details'] = pg_import_product_html($import, $related, (string) $data['details'], $notes);
 

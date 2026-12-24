@@ -92,8 +92,11 @@ function db_item($sql)
 function db_items($sql)
 {
 	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
-		return array(array('description' => 'Cleaning', 'quantity' => 1, 'unit_code' => 'HUR', 'unit_price' => 100000, 'tax_rate' => 20,
+		return array(array('product_id' => 7, 'description' => 'Cleaning', 'quantity' => 1, 'unit_code' => 'HUR', 'unit_price' => 100000, 'tax_rate' => 20,
 			'line_total' => 100000, 'tax_total' => 20000));
+	}
+	if (strpos($sql, 'FROM products') !== false) {
+		return array(array('id' => 7, 'name' => 'CL-1200/3'));
 	}
 	if (strpos($sql, 'FROM erp_account_transactions') !== false) {
 		// A 250.00 EUR invoice at 40, then a 100.00 EUR receipt at 41.
@@ -121,6 +124,7 @@ function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
 
 require $pg_dir . '/includes/erp/ledger.php';
 require $pg_dir . '/includes/erp/withholding.php';
+require $pg_dir . '/includes/erp/document.php';
 require $pg_dir . '/includes/erp/drawer.php';
 
 $drawer = ($type === 'invoice') ? erp_drawer_invoice(5) : erp_drawer_account(3);
@@ -163,6 +167,7 @@ function test_erp_drawer_hunt_invoice_shows_the_withholding()
 	$html = (string) $run['drawer']['html'];
 
 	pg_assert_contains('200.00 TRY', $html, 'the whole VAT is shown');
+	pg_assert_contains('<span dir="ltr">CL-1200/3</span>', $html, 'the product\'s code stands under the line\'s name');
 	pg_assert_contains('VAT withholding', $html, 'the withholding has its line');
 	pg_assert_contains('&minus;100.00 TRY', $html, 'the withheld part is taken off');
 	pg_assert_contains('1,100.00 TRY', $html, 'the amount payable stays the big figure');

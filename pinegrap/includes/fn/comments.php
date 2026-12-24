@@ -2037,18 +2037,20 @@ function pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writ
 
 /**
  * The watchers of a thread who may get the e-mail about a new comment: on a
- * public page every one; on a page that needs a login or folder access only
- * a watcher tied to a user for whom $can_view says yes right now, so a
- * watcher whose access was taken away is skipped and a bare address (no
- * user) gets nothing. The watch rows are not touched: when access comes
- * back, the e-mails do too. Pure but for $can_view.
+ * public page every one but a watcher whose account is disabled; on a page
+ * that needs a login or folder access only a watcher tied to a user for whom
+ * $can_view says yes right now, so a watcher whose access was taken away is
+ * skipped and a bare address (no user) gets nothing. The watch rows are not
+ * touched: when access comes back or the account is enabled again, the
+ * e-mails do too. Pure but for the two callables.
  *
- * @param mixed    $watchers    rows with user_id (0 or '' for a bare address)
+ * @param mixed    $watchers    rows with user_id (0 or '' for a bare address), user_email_address and watcher_email_address
  * @param bool     $page_public the page's folder is public
  * @param callable $can_view    function (int $user_id): bool
+ * @param callable $accounts    function (int[] $user_ids, string[] $addresses): array of account rows, see pg_comment_mail_accounts()
  * @return array the rows kept, in their order
  */
-function pg_comment_watchers_with_access($watchers, $page_public, $can_view)
+function pg_comment_watchers_with_access($watchers, $page_public, $can_view, $accounts = 'pg_comment_mail_accounts')
 {
     $kept = array();
 
@@ -2062,14 +2064,155 @@ function pg_comment_watchers_with_access($watchers, $page_public, $can_view)
             continue;
         }
 
-        $user_id = (isset($watcher['user_id']) && is_scalar($watcher['user_id']) && !is_bool($watcher['user_id'])) ? (int) $watcher['user_id'] : 0;
+        $user_id = _pg_comment_watcher_user_id($watcher);
 
         if (($user_id > 0) && $can_view($user_id)) {
             $kept[] = $watcher;
         }
     }
 
+    // $can_view() has refused the disabled accounts of any other page.
+    return ($page_public && $kept) ? _pg_comment_watchers_enabled($kept, $accounts) : $kept;
+}
+
+/**
+ * The user a watcher row is tied to, 0 for a bare address. Pure.
+ *
+ * @param array $watcher
+ * @return int
+ */
+function _pg_comment_watcher_user_id(array $watcher)
+{
+    return (isset($watcher['user_id']) && is_scalar($watcher['user_id']) && !is_bool($watcher['user_id'])) ? (int) $watcher['user_id'] : 0;
+}
+
+/**
+ * The watcher rows without those of a disabled account: a row tied to a user
+ * by that user, a bare address by the accounts that carry it
+ * (pg_comment_address_disabled()). The accounts are asked for once, for all
+ * rows. Pure but for $accounts.
+ *
+ * @param array[]  $watchers
+ * @param callable $accounts pg_comment_mail_accounts()
+ * @return array the rows kept, in their order
+ */
+function _pg_comment_watchers_enabled(array $watchers, $accounts)
+{
+    $user_ids = array();
+    $addresses = array();
+
+    foreach ($watchers as $watcher) {
+        $user_id = _pg_comment_watcher_user_id($watcher);
+        $address = $watcher['watcher_email_address'] ?? '';
+
+        if ($user_id > 0) {
+            $user_ids[$user_id] = $user_id;
+        } elseif (is_string($address) && (trim($address) !== '')) {
+            $addresses[] = trim($address);
+        }
+    }
+
+    $rows = $accounts(array_values($user_ids), $addresses);
+    $disabled = array();
+
+    foreach ($rows as $row) {
+        if (pg_user_is_disabled($row)) {
+            $disabled[(int) $row['user_id']] = true;
+        }
+    }
+
+    $kept = array();
+
+    foreach ($watchers as $watcher) {
+        $user_id = _pg_comment_watcher_user_id($watcher);
+
+        if (($user_id > 0) ? !isset($disabled[$user_id]) : !pg_comment_address_disabled($watcher['watcher_email_address'] ?? '', $rows)) {
+            $kept[] = $watcher;
+        }
+    }
+
     return $kept;
+}
+
+/**
+ * Whether an address belongs to disabled accounts only: at least one account
+ * carries it (compared without case) and none of them is enabled. An address
+ * without an account does not. Pure.
+ *
+ * @param mixed   $address
+ * @param array[] $accounts rows with user_email and user_disabled_at
+ * @return bool
+ */
+function pg_comment_address_disabled($address, array $accounts)
+{
+    $key = is_string($address) ? mb_strtolower(trim($address), 'UTF-8') : '';
+    $disabled = false;
+
+    if ($key === '') {
+        return false;
+    }
+
+    foreach ($accounts as $account) {
+        if (mb_strtolower(trim((string) $account['user_email']), 'UTF-8') !== $key) {
+            continue;
+        }
+
+        if (!pg_user_is_disabled($account)) {
+            return false;
+        }
+
+        $disabled = true;
+    }
+
+    return $disabled;
+}
+
+/**
+ * The accounts with one of the user ids or addresses, for the e-mails about a
+ * new comment. None before the upgrade adds user.user_disabled_at.
+ *
+ * @param int[]    $user_ids
+ * @param string[] $addresses
+ * @return array[] rows with user_id, user_email and user_disabled_at
+ */
+function pg_comment_mail_accounts(array $user_ids, array $addresses)
+{
+    $where = array();
+
+    if ($user_ids) {
+        $where[] = "(user_id IN (" . implode(', ', array_map('intval', $user_ids)) . "))";
+    }
+
+    if ($addresses) {
+        $where[] = "(user_email IN ('" . implode("', '", array_map('e', $addresses)) . "'))";
+    }
+
+    if (!$where || !pg_user_has_disabled_at()) {
+        return array();
+    }
+
+    return db_items("SELECT user_id, user_email, user_disabled_at FROM user WHERE " . implode(' OR ', $where));
+}
+
+/**
+ * The address the e-mail about a new comment on a form record goes to: the
+ * record's submitter (get_submitter_email_address()), or '' while that
+ * address belongs to a disabled account. The address decides, not
+ * forms.user_id: a form staff typed in for a customer carries the staff
+ * member's id.
+ *
+ * @param int $form_id the record (submitted form) id
+ * @return string
+ */
+function pg_comment_submitter_address($form_id)
+{
+    $address = trim(get_submitter_email_address($form_id));
+
+    if (($address === '') || pg_comment_address_disabled($address, pg_comment_mail_accounts(array(), array($address)))) {
+        return '';
+    }
+
+    return $address;
 }
 
 /**

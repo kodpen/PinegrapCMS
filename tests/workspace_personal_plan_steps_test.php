@@ -144,7 +144,7 @@ function test_workspace_personal_plan_steps_are_read_through_the_gate()
 	}
 
 	pg_assert_contains('ws_personal_plan_can_see((int) $viewer[\'id\'], $plan, $team)', $module, 'the calendar progress asks the gate');
-	pg_assert_same(2, substr_count($module, 'ws_personal_plan_can_edit($user_id, $plan)'), 'saving and tying are the owner\'s');
+	pg_assert_same(3, substr_count($module, 'ws_personal_plan_can_edit($user_id, $plan)'), 'saving, tying and writing a plan with its steps are the owner\'s');
 	pg_assert_contains('ws_can_see_task($viewer, $task)', $module, 'a step is tied only to a task its owner may see');
 }
 
@@ -164,4 +164,71 @@ function test_workspace_personal_plan_drawer_fits_a_phone()
 	pg_assert_same(1, preg_match('/\.ws-plan-who \.pg-seg-item \{[^}]*white-space: normal;/', $css), 'Who can see breaks a long label');
 	pg_assert_contains("day.placeholder = s('step_day');", $js, 'the step date box says what it is');
 	pg_assert_contains("'step_day'         => lang('Day of the step')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_steps.php'));
+}
+
+// The roadmap as ws_personal_plan_steps_state() gives it: a plain step, one
+// done, and one that follows a task.
+function workspace_personal_plan_steps_test_state()
+{
+	$row = array('day' => '', 'done_at' => 0, 'task_id' => 0);
+
+	return ws_personal_plan_steps_state(array(
+		array('id' => 4, 'title' => 'Draft', 'day' => '2026-11-20') + $row,
+		array('id' => 5, 'title' => 'Send', 'done_at' => 9) + $row,
+		array('id' => 6, 'title' => 'Print', 'task_id' => 12) + $row,
+	), array(12 => array('status' => 'done', 'visible' => true, 'number' => '12')));
+}
+
+// What a step sent by its id leaves out stays; the task's mark is the task's.
+function test_workspace_personal_plan_steps_laid_keeps_what_is_left_out()
+{
+	$state = workspace_personal_plan_steps_test_state();
+	$laid = ws_personal_plan_steps_laid(array(array('id' => 4, 'done' => true), array('id' => '5', 'title' => 'Send it', 'done' => 'false'), array('id' => 6, 'done' => false), array('title' => 'New', 'day' => '2027-01-02')), $state)['steps'];
+
+	pg_assert_same(array(
+		array('id' => 4, 'title' => 'Draft', 'day' => '2026-11-20', 'done' => true),
+		array('id' => 5, 'title' => 'Send it', 'day' => '', 'done' => false),
+		array('id' => 6, 'title' => 'Print', 'day' => '', 'done' => true, 'task_id' => 12),
+		array('id' => 0, 'title' => 'New', 'day' => '2027-01-02', 'done' => false),
+	), $laid);
+	pg_assert_same($laid, ws_personal_plan_steps_laid($laid, $state)['steps'], 'laid twice, the same');
+	pg_assert_same(ws_personal_plan_steps_kept($state, $state), ws_personal_plan_steps_laid(json_encode(array(array('id' => 4), array('id' => 5), array('id' => 6))), $state)['steps'], 'only the ids: nothing changes');
+}
+
+function test_workspace_personal_plan_steps_laid_new_and_removed()
+{
+	$state = workspace_personal_plan_steps_test_state();
+	$laid = ws_personal_plan_steps_laid(array(array('id' => 4), array('id' => 4, 'title' => 'Twice'), array('id' => 99, 'title' => 'Another plan\'s')), $state)['steps'];
+
+	pg_assert_same(array(4, 0, 0), array_column($laid, 'id'), 'an id used twice or of another plan is a new step');
+	pg_assert_same(array(5, 6), ws_personal_plan_steps_removed($laid, $state));
+	pg_assert_same(array(4, 5, 6), ws_personal_plan_steps_removed(array(), $state), 'an empty list removes them all');
+	pg_assert_true(isset(ws_personal_plan_steps_laid(array(array('title' => 'A', 'day' => 'soon')), array())['error']), 'a day that is none is refused');
+	pg_assert_same('2030-05-01', ws_personal_plan_steps_laid(array(array('title' => 'Later', 'day' => '2030-05-01')), array())['steps'][0]['day'], 'a step may fall after the plan');
+}
+
+// The API's route and the assistant's change save a plan the same way.
+function test_workspace_personal_plan_write_is_the_one_way()
+{
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
+
+	pg_assert_contains('ws_personal_plan_write_check($viewer, $data, $row, $steps)', $api);
+	pg_assert_contains('ws_personal_plan_write($viewer, $data, $plan_id, $steps)', $api);
+	pg_assert_false(strpos($api, 'ws_personal_plan_save($viewer') !== false, 'no second way');
+	pg_assert_contains('ws_personal_plan_write($viewer, ', pg_test_function_source('ws_ai_pk_own_plan_put'));
+
+	$write = pg_test_function_source('ws_personal_plan_write');
+	pg_assert_true(strpos($write, 'ws_personal_plan_can_edit(') < strpos($write, 'ws_personal_plan_save('), 'the owner alone');
+	pg_assert_true(strpos($write, 'ws_personal_plan_write_check(') < strpos($write, 'ws_personal_plan_save('), 'checked before a part is written');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
+	$params = array();
+
+	foreach (ws_personal_plan_api_routes() as $route) {
+		$params[$route['id']] = array_column($route['params'], 'type', 'name');
+	}
+
+	pg_assert_same('list', $params['workspace.personal_plans.create']['steps'] ?? '');
+	pg_assert_same('list', $params['workspace.personal_plans.update']['steps'] ?? '');
+	pg_assert_false(isset($params['workspace.personal_plans.delete']['steps']));
 }

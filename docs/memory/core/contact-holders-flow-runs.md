@@ -1,7 +1,7 @@
 ---
 name: contact-holders-flow-runs
-description: A contact merged while a Workspace flow run waits: the run's subject, context, box values and queued starts follow to the contact that stays; what an erased person's run does
-module: contacts
+description: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189)
+module: contacts, privacy_flows
 ---
 
 ## What happens to a waiting run when its contact is merged? (#17814)
@@ -29,8 +29,13 @@ module: contacts
 ## What of the other things a run waits with?
 - A box waiting for its sending hours or its next try writes its message when it goes on, so it reads the moved run. Approvals, WhatsApp messages and campaign recipients are holders of their own; an SMS or an e-mail already queued keeps its number or address.
 
-## What does the erasure do with a run about the erased person?
-- Nothing (`erase` `none`: Workspace records are not reached, `core/personal-data-erasure.md`). The contact is deleted, so an open run finds nobody when it goes on: nothing is sent to the record's person and the contact group box fails.
-- The name and what the event carried stay in the run's context until the run is swept, 30 days after it ended; in the queue of starts until 30 days after the start (`ws_flow_starts_sweep()`). A run that waits keeps them as long as it waits (#19189).
+## What does the erasure do with a run about the erased person? (#19189, `includes/fn/privacy_flows.php`)
+- Architect (2026-12-24): their open runs are cancelled, and every run about them loses its name, event and box values; the run stays with its flow, its boxes and how it ended. The erasure's dry run counts both.
+- A run is theirs by its subject (contact, order, submission), by what its event carried (`pg_privacy_flow_names_person()`: the record, a contact id, their address, a linked cell), or as started by such a run. Queued starts and events no run took yet are deleted.
+- Such a run reads `erased` in its context and is not tried again. Tasks and approval requests it opened stay as people's work, with their titles.
+- Before, a run that waited opened a task with the name weeks after the erasure.
+
+## And when the contact is only deleted?
+- Nothing is cancelled: the run goes on with the name it kept, what is sent to the record's person goes to nobody, and it is swept 30 days after it ended.
 
 Related: docs/memory/core/contact-holders.md, docs/memory/workspace/workspace-flows-leave.md, docs/memory/workspace/workspace-flows-runner.md

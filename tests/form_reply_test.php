@@ -135,6 +135,7 @@ function form_reply_test_classes()
 		'includes/explorer/recycle_bin.php'              => 'site',
 		'includes/fn/activitypub_comments.php'           => 'site',
 		'includes/fn/activitypub_moderation.php'         => 'by_id',
+		'includes/fn/comment_announce.php'               => 'by_id',
 		'includes/fn/comment_likes.php'                  => 'site',
 		'includes/fn/comment_own.php'                    => 'site',
 		'includes/fn/comment_list_edit.php'              => 'leaves_out',

@@ -433,7 +433,8 @@ function erp_product_columns($alias = 'p')
  *
  * The name (short_description) is what people know a product by; the SKU
  * (name) is what the shelf label says; a barcode is what the scanner reads.
- * All three are searched, exact barcode hits first. Disabled products are
+ * All three are searched, and the MPN and GTIN (pg_product_search_sql()), the
+ * product a code names first. Disabled products are
  * offered too - a bill for a product no longer on sale is still a bill -
  * marked so the editor can say so. Products in the Recycle Bin are not: they
  * were deleted, and are offered again once they are restored.
@@ -451,7 +452,6 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
         return array();
     }
 
-    $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
     $results = array();
@@ -472,8 +472,8 @@ function erp_product_search($query, $limit = 20, $account_id = 0)
 
     $rows = (array) db_items("SELECT " . erp_product_columns('p') . "
         FROM products p
-        WHERE (p.short_description LIKE '%" . $like . "%' OR p.name LIKE '%" . $like . "%')" . pg_catalog_bin_live_sql('p') . "
-        ORDER BY p.enabled DESC, p.short_description ASC, p.name ASC, p.id ASC
+        WHERE " . pg_product_search_sql($query, 'p') . pg_catalog_bin_live_sql('p') . "
+        ORDER BY " . pg_product_search_order_sql($query, 'p') . "p.enabled DESC, p.short_description ASC, p.name ASC, p.id ASC
         LIMIT " . $limit);
 
     foreach ($rows as $row) {

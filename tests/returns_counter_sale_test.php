@@ -1,0 +1,111 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the return of a counter sale (includes/fn/returns.php): which of
+ * its lines are goods, its place on the staff form, who may record it, the
+ * status it starts in, the money it can give back and the account its store
+ * credit goes to.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// An order line of a counter sale, as pg_return_order_lines() gives it.
+function returns_counter_sale_test_line($id, $quantity, $held)
+{
+	return array(
+		'id'         => $id,
+		'ship_to_id' => 0,
+		'name'       => 'Mug',
+		'quantity'   => $quantity,
+		'held'       => $held,
+		'returnable' => pg_return_returnable($quantity, $held),
+	);
+}
+
+function test_returns_counter_sale_goods_with_shipping_on()
+{
+	pg_assert_true(pg_return_counter_goods(array('shippable' => '1'), true), 'a shippable product');
+	pg_assert_false(pg_return_counter_goods(array('shippable' => '0'), true), 'a service');
+	pg_assert_true(pg_return_counter_goods(array('shippable' => null), true), 'a product deleted since: staff hold it in their hands');
+}
+
+// Without shipping the product screen never asks whether a product ships, so
+// a shop that sells only at the counter has 0 on every product.
+function test_returns_counter_sale_goods_with_shipping_off()
+{
+	pg_assert_true(pg_return_counter_goods(array('shippable' => '0', 'selection_type' => 'quantity'), false), 'goods of a shop without shipping');
+	pg_assert_false(pg_return_counter_goods(array('shippable' => '0', 'selection_type' => 'donation'), false), 'a donation');
+
+	foreach (array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets') as $column) {
+		pg_assert_false(pg_return_counter_goods(array('shippable' => '0', 'selection_type' => 'checkbox', $column => '1'), false), $column);
+	}
+}
+
+function test_returns_counter_sale_state()
+{
+	$state = pg_return_counter_state('2026-12-01');
+
+	pg_assert_true($state['counter']);
+	pg_assert_true($state['goods_left'], 'handed over at the counter');
+	pg_assert_same('2026-12-01', $state['ship_to']['delivery_date'], 'on the day of the sale');
+	pg_assert_same(array(), $state['parcels']);
+	pg_assert_same(null, $state['window'], 'the withdrawal period is a distance sale\'s');
+}
+
+function test_returns_counter_sale_on_the_staff_form()
+{
+	$states = array(0 => pg_return_counter_state('2026-01-01'));
+	$deliveries = pg_return_staff_deliveries(array(returns_counter_sale_test_line(1, 3, 1)), $states, '2026-12-24');
+
+	pg_assert_same(array(0), array_keys($deliveries));
+	pg_assert_same('Sold at the counter', $deliveries[0]['label']);
+	pg_assert_same(2, $deliveries[0]['left'], 'one of three is back already');
+	pg_assert_same('', $deliveries[0]['breach'], 'no timing rule of the customer applies');
+	pg_assert_same(null, $deliveries[0]['timing']);
+
+	pg_assert_same(array(), pg_return_staff_deliveries(array(returns_counter_sale_test_line(1, 1, 1)), $states, '2026-12-24'), 'the same piece does not come back twice');
+	pg_assert_same(array(), pg_return_staff_deliveries(array(returns_counter_sale_test_line(1, 1, 0)), array(0 => null), '2026-12-24'), 'a line without a delivery of an order that is no counter sale');
+	pg_assert_false(pg_return_check_lines(array(1 => 3), array(1 => returns_counter_sale_test_line(1, 3, 1)))['ok'], 'three of the two left');
+}
+
+// Staff alone record it, and it is written as received at once.
+function test_returns_counter_sale_is_recorded_received()
+{
+	$check = pg_test_function_source('pg_return_create_check');
+	$create = pg_test_function_source('pg_return_create');
+
+	pg_assert_contains("(\$ship_to_id > 0) || (\$result['source'] === 'panel')", $check);
+	pg_assert_contains("\$counter ? 'received' : 'requested'", $create);
+	pg_assert_contains("pg_return_announce('order.return.received', \$return_id)", $create);
+	pg_assert_contains('pg_return_reminder_job_switch_on()', $create);
+	pg_assert_contains("? 'received' : 'requested'", pg_test_function_source('pg_return_find_repeat'), 'a double click finds the first one');
+	pg_assert_contains("(\$line['ship_to_id'] > 0)", pg_test_function_source('pg_return_customer_view'), 'the customer\'s own form does not offer it');
+	pg_assert_same(lang('The return was recorded and its goods marked as received. Give the money back next.'), pg_return_staff_notice(array('repeat' => false, 'counter' => true, 'mailed' => null)));
+}
+
+function test_returns_counter_sale_money()
+{
+	pg_assert_same(null, pg_return_counter_received(array('id' => 1, 'type' => 'web', 'erp_invoice_id' => 5)), 'no counter sale');
+	pg_assert_same(null, pg_return_counter_received(array('id' => 1, 'type' => 'local', 'erp_invoice_id' => 0)), 'no invoice: nothing records the payment');
+	pg_assert_contains('pg_return_counter_received($order)', pg_test_function_source('pg_return_refund_plan'));
+	pg_assert_contains('enter 0', pg_return_refund_waiting_text(array('counter' => true)));
+	pg_assert_contains('Payment Received', pg_return_refund_waiting_text(array('counter' => false)));
+}
+
+// orders.user_id of a counter sale is the operator: the credit is the buyer's.
+function test_returns_counter_sale_credit_goes_to_the_buyer()
+{
+	pg_assert_contains('pg_order_rights_user_id($order)', pg_test_function_source('pg_return_customer_id'));
+	pg_assert_contains("pg_return_customer_id(\$return['order_id'])", pg_test_function_source('pg_return_refund'));
+	pg_assert_contains("pg_credit_refund_possible(pg_return_customer_id(\$return['order_id']))", pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php'));
+}

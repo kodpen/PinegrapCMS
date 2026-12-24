@@ -190,7 +190,7 @@ $standard_pages[] = array(
     'meta_description' => lang('An article from Health Advice.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment in Health Advice'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('New comment in Health Advice'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),

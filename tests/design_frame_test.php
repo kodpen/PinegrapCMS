@@ -115,13 +115,63 @@ function test_design_frame_props_and_class()
 	pg_assert_same('', pg_design_frame_tree(pg_design_frame_of(array($plain, $dark), 2, $names))['props']['cssClass'], 'half of the pages is not most of them');
 }
 
+// A page made with content of its own gets the frame round that content.
+function test_design_frame_around_a_made_page()
+{
+	$names = array(1 => 'Header', 2 => 'Footer');
+	$frame = pg_design_frame_of(array(design_frame_test_page(array(design_frame_test_ref(1, array('variant' => 'slim')), design_frame_test_main(), design_frame_test_ref(2)), 'shop')), 1, $names);
+	$kinds = function ($tree) {
+		return array_map(function ($n) { return $n['type'] === 'shared_ref' ? $n['props']['sharedId'] : (isset($n['props']['tag']) ? $n['props']['tag'] : $n['type']); }, $tree['children']);
+	};
+	$row = array('type' => 'row', 'props' => array(), 'children' => array());
+
+	// A form page: its widget alone, no main of its own.
+	$tree = pg_design_frame_around($frame, array('_id' => 'root', 'type' => 'root', 'props' => array(), 'children' => array($row, design_frame_test_ref(9))));
+	pg_assert_same(array(1, 'main', 2), $kinds($tree), 'the header and the footer round a main');
+	pg_assert_same(array('container'), $kinds($tree['children'][1]), 'in a container, off the screen\'s edge');
+	pg_assert_same(array('row', 9), $kinds($tree['children'][1]['children'][0]), 'which holds what the page had, in its order');
+	pg_assert_same('slim', $tree['children'][0]['props']['variant'], 'the header as the design places it');
+	pg_assert_same('shop', $tree['props']['cssClass'], 'the class most pages have');
+	pg_assert_same('root', $tree['_id'], 'the root stays the root');
+
+	// A page with a main keeps it: no main inside a main.
+	$own = design_frame_test_page(array($row, design_frame_test_main(), $row), 'mine');
+	$tree = pg_design_frame_around($frame, $own);
+	pg_assert_same(array(1, 'row', 'main', 'row', 2), $kinds($tree), 'the frame goes round the parts the page has');
+	pg_assert_same('mine', $tree['props']['cssClass'], 'its own class stays');
+
+	// A component the page places already is not placed a second time.
+	$tree = pg_design_frame_around($frame, design_frame_test_page(array(design_frame_test_ref(1), design_frame_test_main())));
+	pg_assert_same(array(1, 'main', 2), $kinds($tree), 'one header, not two');
+	$inside = design_frame_test_page(array(array('type' => 'container', 'props' => array(), 'children' => array(design_frame_test_ref(2)))));
+	$tree = pg_design_frame_around($frame, $inside);
+	pg_assert_same(array(1, 'main'), $kinds($tree), 'nor one that stands inside a section');
+	pg_assert_same($inside['children'], $tree['children'][1]['children'], 'content with a container of its own gets no second one');
+	$section = array('type' => 'semantic', 'props' => array('tag' => 'section'), 'children' => array(array('type' => 'container', 'props' => array(), 'children' => array($row))));
+	$tree = pg_design_frame_around($frame, design_frame_test_page(array($section)));
+	pg_assert_same(array($section), $tree['children'][1]['children'], 'nor does a section that holds one');
+
+	// A design whose pages share nothing changes nothing.
+	$none = pg_design_frame_of(array(), 3, $names);
+	pg_assert_same($own, pg_design_frame_around($none, $own), 'no frame, the page as it was made');
+}
+
+// The doors that write a page on the server with content of their own.
+function test_design_frame_server_doors()
+{
+	foreach (array('/includes/workspace/assist_form_new.php' => 'the Workspace assistant\'s new form', '/includes/import/write_page.php' => 'a page an import writes') as $file => $what) {
+		$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		pg_assert_true(preg_match('/pg_design_frame_around\(.*pg_designer_save_page\(/s', $src) === 1, $what . ' is framed before it is saved');
+	}
+}
+
 // The designer's own rules, cut out of its source and run in Node.
 function design_frame_test_node($code)
 {
 	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$cut = '';
 
-	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf') as $name) {
+	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf', '_sdDesignFrame', '_sdFramePut', '_sdAiSiteAll') as $name) {
 		$found = preg_match('/^    function ' . $name . '\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?^    \}\n)/ms', $js, $m);
 		pg_assert_same(1, $found, $name . '() is in the designer');
 		$cut .= $found ? $m[0] : '';
@@ -146,7 +196,7 @@ function design_frame_test_node($code)
 		. "function page(kids) { return { _id: 'root', type: 'root', props: {}, children: kids }; }\n"
 		. "function text(id) { return { _id: id, type: 'text', props: {}, children: [] }; }\n"
 		. "function ids(list) { return list.map(function (n) { return (n.props && n.props.sharedId) || n.id || n._id; }); }\n"
-		. $cut . $code . "\nconsole.log(JSON.stringify(out));");
+		. $cut . $code . "\nsetTimeout(function () { console.log(JSON.stringify(out)); }, 0);");
 	$out = array();
 	exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
 	unlink($tmp);
@@ -243,6 +293,99 @@ function test_design_frame_designer_counts_as_the_server()
 
 	pg_assert_same(4, count($out['most pages']['children']), 'a design with a frame gives one');
 	pg_assert_same(null, $out['nothing shared'], 'a design without one gives a blank page');
+}
+
+// A page Pinegrap AI adds gets the frame as the server gives it to a page it
+// makes, whichever page is open.
+function test_design_frame_designer_puts_it_as_the_server()
+{
+	$ref = 'design_frame_test_ref';
+	$main = design_frame_test_main();
+	$frame = pg_design_frame_of(array(design_frame_test_page(array($ref(1, array('variant' => 'slim')), $ref(2), $main, $ref(3)), 'shop')), 1, array(1 => 'Bar', 2 => 'Header', 3 => 'Footer'));
+	$within = array('type' => 'semantic', 'props' => array('tag' => 'main'), 'children' => array($ref(2)));
+	$cases = array(
+		'a plain page'          => design_frame_test_page(array($main)),
+		'a class of its own'    => design_frame_test_page(array($main), 'mine'),
+		'a header already'      => design_frame_test_page(array($ref(2), $main)),
+		'one inside its main'   => design_frame_test_page(array($within)),
+	);
+	$out = design_frame_test_node('var frame = ' . json_encode(pg_design_frame_tree($frame)) . ', cases = ' . json_encode($cases) . ";\n"
+		. "Object.keys(cases).forEach(function (k) { out[k] = _sdFramePut(frame, cases[k]); });\n"
+		. "out.none = _sdFramePut(null, page([main()]));\n"
+		. "var a = _sdFramePut(frame, page([main()])), b = _sdFramePut(frame, page([main()]));\n"
+		. "out.shared = a.children[0]._id === b.children[0]._id;\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($cases as $case => $tree) {
+		$server = json_decode(json_encode(pg_design_frame_around($frame, $tree)), true);
+		pg_assert_same(json_encode(design_frame_test_bare($server)), json_encode(design_frame_test_bare($out[$case])), $case);
+	}
+
+	pg_assert_same(1, count($out['none']['children']), 'no frame, the page as it came');
+	pg_assert_same(false, $out['shared'], 'two pages never share an element id');
+}
+
+// A tree without its ids, an empty class as one that is not there.
+function design_frame_test_bare($node)
+{
+	unset($node['_id']);
+	if (isset($node['props']['cssClass']) && $node['props']['cssClass'] === '') unset($node['props']['cssClass']);
+	ksort($node);
+	if (isset($node['props'])) ksort($node['props']);
+	$node['children'] = array_map('design_frame_test_bare', isset($node['children']) ? $node['children'] : array());
+	return $node;
+}
+
+function test_design_frame_designer_ai_pages()
+{
+	// The design's three pages carry a header and a footer, one of them a
+	// newsletter widget too; an added page is a main, an e-mail page its own.
+	$out = design_frame_test_node(
+		"var _pages, _activeKey, _sdSiteKitParts = null, asked = [], applied;\n"
+		. "var _sharedCache = { 1: { name: 'Header' }, 2: { name: 'Footer' }, 7: { name: 'News', system_region_config: '{}' } };\n"
+		. "function _pgTreeOf(p) { return p.key === _activeKey ? tree : p.tree; }\n"
+		. "function _pgActivePage() { return _pages[0]; }\n"
+		. "function _sdSketchRef(id, name) { return ref(id); }\n"
+		. "function prefetchShared(missing, cb) { asked = missing; missing.forEach(function (id) { _sharedCache[id] = { name: 'c' + id }; }); cb(); }\n"
+		. "function sdToast() {} function esc(s) { return s; }\n"
+		. "function _pgApiPost(a, d) { return Promise.resolve({ status: 'success', email_pages: ['mail'], pages: [{ key: d.add.kind, tree: page([main([text('t')])]) }, { key: 'mail', tree: page([text('mail')]) }] }); }\n"
+		. "function _pgTemplateApply(res, opts) { res.pages.forEach(function (sp) { applied.push([sp.key, ids(opts.frame(sp.tree, sp).children)]); }); }\n"
+		. "function run(name, open, pages) { tree = open; _activeKey = 'a'; applied = [];\n"
+		. "  _pages = [{ key: 'a', page_id: 5, tree: null }].concat(pages.map(function (t, i) { return { key: 'p' + i, page_id: i === 0 ? 0 : 10 + i, tree: t }; }));\n"
+		. "  var mine = applied;\n"
+		. "  return _sdAiSiteAll([{ add: { kind: 'page' } }, { add: { kind: 'form' } }]).then(function (missed) { out[name] = { missed: missed, pages: mine }; }); }\n"
+		. "var framed = function () { return page([ref(1), main([text('x')]), ref(2)]); };\n"
+		. "run('framed', page([ref(1), main([text('x')]), ref(7), ref(2)]), [framed(), framed()])\n"
+		. "  .then(function () { return run('empty', page([]), [framed(), framed()]); })\n"
+		. "  .then(function () { return run('differ', page([ref(1), main([text('x')]), ref(2)]), [page([text('y')]), page([text('z')])]); })\n"
+		. "  .then(function () { return run('unread', page([ref(8), main([text('x')])]), [page([ref(8), main([text('y')])])]); })\n"
+		. "  .then(function () { out.asked = asked; });\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	$pages = function ($around) {
+		return array(array('page', $around), array('mail', array('mail')), array('form', $around), array('mail', array('mail')));
+	};
+	pg_assert_same(array('missed' => 0, 'pages' => $pages(array(1, 'm', 2))), $out['framed'], 'the header and the footer once, not the open page\'s own widget');
+	pg_assert_same(array('missed' => 0, 'pages' => $pages(array(1, 'm', 2))), $out['empty'], 'an empty page open gives the same');
+	pg_assert_same(array('missed' => 0, 'pages' => $pages(array('m'))), $out['differ'], 'pages that differ give no frame, whatever the open one carries');
+	pg_assert_same(array('missed' => 0, 'pages' => $pages(array(8, 'm'))), $out['unread'], 'a component not read yet is asked for');
+	pg_assert_same(array(8), $out['asked']);
+}
+
+// The assistant is told, so that it adds no second header.
+function test_design_frame_assistant_is_told()
+{
+	$said = array();
+	foreach (pg_design_ai_site_add_tools() as $tool) $said[$tool['function']['name']] = $tool['function']['description'];
+	foreach (array('add_page', 'add_form') as $name) {
+		pg_assert_true(strpos($said[$name], 'the header and footer most of the design\'s pages carry') !== false, $name);
+	}
 }
 
 // Both doors of the "+" ask for the frame.

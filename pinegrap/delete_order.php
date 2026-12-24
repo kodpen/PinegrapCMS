@@ -16,15 +16,40 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// $request['order']: id, and put_stock_back (true, false, or left out for
+// the default: the units the order holds that have not left the shop go back
+// in stock, pg_order_delete_stock_back()). Answers status, order,
+// stock_put_back (units) and stock_put_back_notes (units back where they are
+// not for sale); 'busy' is true on the refusal of an order being cancelled
+// or restored.
 function delete_order($request) {
+
+    $order_id = (int) ($request['order']['id'] ?? 0);
+
+    // A cancel of the same moment would put the same units back.
+    if (!pg_order_cancel_lock($order_id)) {
+        return array('busy' => true) + error_response(pg_order_cancel_busy_message());
+    }
+
+    try {
+        return delete_order_locked($order_id, $request['order']['put_stock_back'] ?? null);
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+}
+
+function delete_order_locked($order_id, $put_stock_back) {
 
     $order = db_item(
         "SELECT id, order_number, reference_code FROM orders
-        WHERE id = '" . e($request['order']['id']) . "'");
+        WHERE id = '" . e($order_id) . "'");
 
     if (!$order) {
         return error_response(lang('The order could not be found.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+    $stock_back = pg_order_delete_stock_back($order['id'], ($put_stock_back === null) ? null : (bool) $put_stock_back);
 
     $audit_before = pg_audit_fetch('orders', $order['id']);
 
@@ -117,7 +142,15 @@ function delete_order($request) {
 
     log_activity(pg_log_lang(array('string'=>'Order ({var:1}) was deleted.','vars'=>$log_code)) );
 
+    if ($stock_back['units'] > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: stock put back: {var:2} units.',
+            'vars'   => array($log_code, $stock_back['units']))));
+    }
+
     return array(
         'status' => 'success',
-        'order' => $order);
+        'order' => $order,
+        'stock_put_back' => $stock_back['units'],
+        'stock_put_back_notes' => $stock_back['notes']);
 }

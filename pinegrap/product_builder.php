@@ -140,6 +140,49 @@ function pg_pb_save_zones($product_id, $zone_ids)
     return true;
 }
 
+/**
+ * The shipping zones a product being made gets. Nobody named any (null):
+ * every zone, as the Add Product screen ticks them, whatever its Shippable
+ * switch says, because a product in no zone ships nowhere and holds up the
+ * whole recipient at checkout. A list is kept as it is, an empty one too.
+ * pg_pb_create_product() asks this for a missing list; a maker of a variant
+ * set passes the answer itself, as pg_catalog_variant_set_product() reads a
+ * missing list as an empty one. Pure when $all is given.
+ *
+ * @param array|null       $zone_ids the zones named, null when none were
+ * @param array|false|null $all      every zone's id, null to read them
+ * @return int[]
+ */
+function pg_pb_new_product_zone_ids($zone_ids = null, $all = null)
+{
+    if ($zone_ids === null) {
+        $zone_ids = ($all === null) ? db_values("SELECT id FROM zones ORDER BY id") : $all;
+    }
+
+    return is_array($zone_ids) ? array_values(array_map('intval', $zone_ids)) : array();
+}
+
+/**
+ * The first of these zones that is not there, or null. Pure when $all is
+ * given.
+ *
+ * @param array            $zone_ids
+ * @param array|false|null $all every zone's id, null to read them
+ * @return int|null
+ */
+function pg_pb_unknown_zone_id($zone_ids, $all = null)
+{
+    $known = pg_pb_new_product_zone_ids(null, $all);
+
+    foreach ((array) $zone_ids as $zone_id) {
+        if (!in_array((int) $zone_id, $known, true)) {
+            return (int) $zone_id;
+        }
+    }
+
+    return null;
+}
+
 
 /**
  * Does the catalog have any product group at all?
@@ -208,6 +251,52 @@ function pg_pb_group_links_change($stored, $posted)
         'add'    => array_values(array_diff_key($posted, $stored)),
         'remove' => array_values(array_diff_key($stored, $posted)),
     );
+}
+
+
+/**
+ * The posted Edit Product form with the groups and pictures nobody changed
+ * on the screen as they are stored now. Only what was ticked or unticked
+ * here is added to or taken off the groups the product is in now, and
+ * pictures posted as they opened are the stored ones: another tab, the
+ * Catalog Manager or Edit Product Group may have changed them since. A form
+ * without the "_was" fields is left alone. Pure.
+ *
+ * @param array $post
+ * @param array $stored_groups group ids the product is in now
+ * @param array $stored_images file names, cover first
+ * @return array
+ */
+function pg_pb_keep_unmoved_links($post, $stored_groups, $stored_images)
+{
+    if (is_string($post['catalog_group_ids_was'] ?? null)) {
+        $change = pg_pb_group_links_change(
+            explode(',', $post['catalog_group_ids_was']),
+            is_array($post['catalog_group_ids'] ?? null) ? $post['catalog_group_ids'] : array());
+
+        $post['catalog_group_ids'] = array_map('strval', array_values(array_unique(array_merge(
+            array_diff(array_map('intval', $stored_groups), $change['remove']),
+            $change['add']))));
+    }
+
+    if (is_string($post['selected_images_was'] ?? null)
+        && (pg_pb_images_digest($post['selected_images'] ?? array()) === $post['selected_images_was'])) {
+        $post['selected_images'] = $stored_images;
+    }
+
+    return $post;
+}
+
+
+/**
+ * A fingerprint of a picture list, cover first, for selected_images_was.
+ *
+ * @param mixed $images file names
+ * @return string
+ */
+function pg_pb_images_digest($images)
+{
+    return md5(implode("\n", pg_pb_selected_images(is_array($images) ? $images : array())));
 }
 
 
@@ -1712,7 +1801,9 @@ function pg_pb_create_group($group)
  * Create one product row plus its cross-reference rows.
  *
  * @param array $product   column => value, already prepared
- * @param array $relations keys: images, group_ids, zone_ids, attributes,
+ * @param array $relations keys: images, group_ids, zone_ids (every zone when
+ *                         the key is absent or null, none for an empty list;
+ *                         pg_pb_new_product_zone_ids()), attributes,
  *                         submit_form (the array the form fields are read from,
  *                         $_POST when the key is absent), price_source (the
  *                         label of the first price history row, 'panel' when
@@ -1723,7 +1814,7 @@ function pg_pb_create_product($product, $relations = array())
 {
     $images       = isset($relations['images'])       ? $relations['images']       : array();
     $group_ids    = isset($relations['group_ids'])    ? $relations['group_ids']    : array();
-    $zone_ids     = isset($relations['zone_ids'])     ? $relations['zone_ids']     : array();
+    $zone_ids     = pg_pb_new_product_zone_ids(isset($relations['zone_ids']) ? $relations['zone_ids'] : null);
     $attributes   = isset($relations['attributes'])   ? $relations['attributes']   : array();
     $submit_form  = isset($relations['submit_form'])  ? $relations['submit_form']  : NULL;
     $price_source = isset($relations['price_source']) ? $relations['price_source'] : 'panel';
@@ -5590,8 +5681,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             </div>';
     }
 
-    // What the money boxes and the Enabled switch opened with, so the save
-    // leaves alone what nobody changed here (pg_pb_drop_unchanged_columns()).
+    // What the money boxes, the Enabled switch, the groups and the pictures
+    // opened with, so the save leaves alone what nobody changed here
+    // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
     // A new product has nothing stored.
     $output_opened_values = '';
 
@@ -5600,7 +5692,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .
             '<input type="hidden" name="compare_at_price_was" value="' . h($v('compare_at_price', '')) . '" />' .
             '<input type="hidden" name="extra_shipping_cost_was" value="' . h($v('extra_shipping_cost', '0')) . '" />' .
-            '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />';
+            '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />' .
+            '<input type="hidden" name="catalog_group_ids_was" value="' . h(implode(',', array_map('intval', $v('catalog_group_ids', array())))) . '" />' .
+            '<input type="hidden" name="selected_images_was" value="' . h(pg_pb_images_digest($v('selected_images', array()))) . '" />';
     }
 
     // The merchant's own "was" price (products.compare_at_price). A switch with
@@ -6376,7 +6470,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
                                     <div class="col-6 lg:col-3 my-3">
                                         <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />
+                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />' . ((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient')) ? '
+                                        <div class="form-text">' . h(lang('Counted for each recipient of an order, not for the whole order.')) . '</div>' : '') . '
                                     </div>
 
                                 </div>

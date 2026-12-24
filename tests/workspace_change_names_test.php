@@ -99,6 +99,7 @@ function test_workspace_change_names_decision_of_a_change()
 	pg_assert_contains('“#4 · 100 TL” (Gift Card)', $decide('card', 'update', $note, array('id' => 4), '#4 · 100 TL'), 'by its label');
 
 	pg_assert_same('Your status', ws_change_decision_name(array('label' => 'Your status', 'tag' => ''), 'own_status', '', 5), 'the person\'s own has no number');
+	pg_assert_true(ws_change_decision_private('own_plan'), 'what a plan says is not in the decision');
 
 	// What only some people may open is not named to a whole channel.
 	$place = array(array('name' => 'position', 'from' => null, 'to' => 1));
@@ -123,7 +124,7 @@ function test_workspace_change_names_open()
 
 	pg_assert_true(ws_change_decision_named($viewer, 'tax_zone', array(), $channel));
 
-	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file') as $type) {
+	foreach (array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'own_plan') as $type) {
 		pg_assert_false(ws_change_decision_named($viewer, $type, array('channel_id' => 9), $channel), $type);
 	}
 
@@ -181,7 +182,7 @@ function test_workspace_change_names_the_card_of_an_update()
 	$source = pg_test_function_source('ws_change_reader_record');
 
 	foreach (array("ws_note_for(\$viewer, \$id, 'view')", 'ws_note_group_reached($viewer, $id)', 'ws_can_read_channel($viewer, $channel)', "ws_flow_for(\$viewer, \$id, 'view')",
-		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
+		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_personal_plan((int) ($viewer[\'id\'] ?? 0), $id)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {
 		pg_assert_contains($gate, $source, $gate);
 	}
 

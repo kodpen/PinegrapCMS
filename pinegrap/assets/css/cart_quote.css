@@ -53,6 +53,13 @@ body.pg-cart-quote {
   overflow-wrap: anywhere;
 }
 
+/* A product's code under its name on an ERP quote. */
+.pg-cart-quote-code {
+  color: var(--pg-fg-2);
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
 .pg-cart-quote-fine {
   margin: 1rem 0 0;
   color: var(--pg-fg-2);
@@ -87,6 +94,7 @@ body.pg-cart-quote {
   }
 
   .pg-cart-quote-stack td:first-child {
+    display: block;
     font-weight: 600;
   }
 

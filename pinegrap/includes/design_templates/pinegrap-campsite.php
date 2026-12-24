@@ -204,7 +204,7 @@ $campsite_css = implode("\n", array(
 
 return array(
     'name'        => lang('Campsite'),
-    'version'     => '2.1.5',
+    'version'     => '2.1.6',
     // Switched on at the first Publish where they are off: the forms the
     // stay request, group enquiry and contact pages are, and the map of the
     // Getting Here page.

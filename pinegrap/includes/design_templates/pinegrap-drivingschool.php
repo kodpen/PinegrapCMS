@@ -240,7 +240,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.2.3',
+    'version'     => '1.2.4',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment, lesson and contact pages are, the courses the theory lessons
     // are followed as and the contact page's map.

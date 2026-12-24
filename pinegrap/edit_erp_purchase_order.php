@@ -255,12 +255,14 @@ if ($editable) {
             ' . erp_account_quick_modal();
 } else {
     $rows = '';
-    foreach (erp_purchase_order_editor_rows($order) as $line) {
+    $order_rows = erp_purchase_order_editor_rows($order);
+    $codes = erp_line_product_codes($order_rows);
+    foreach ($order_rows as $line) {
         $base = (int) $line['line_total'] - (int) $line['discount_amount'];
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
+                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . $quantity($line['quantity'], $line['unit_code'] ?? '') . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (((int) $line['discount_amount'] > 0) ? $money($line['discount_amount']) : '') . '</td>
@@ -303,14 +305,26 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
         $units[(int) $line['line_no']] = (string) ($line['unit_code'] ?? '');
     }
 
+    // What came in place of the ordered product, taken as a replacement.
+    $instead_ids = array();
+    foreach ($progress as $row) {
+        $instead_ids = array_merge($instead_ids, array_column($row['instead'], 'product_id'));
+    }
+    $instead_labels = erp_purchase_order_product_labels($instead_ids);
+
     $goods_rows = '';
     foreach ($progress as $row) {
+        $output_instead = '';
+        foreach ($row['instead'] as $came) {
+            $output_instead .= '<div class="small fg-secondary" style="min-width:14rem">' . h(lang('Came instead:')) . ' '
+                . h($instead_labels[(int) $came['product_id']] ?? (string) $came['description']) . ' · ' . $quantity($came['quantity'], $came['unit_code']) . '</div>';
+        }
         $unit = $units[(int) $row['line_no']] ?? '';
         $full = ((float) $row['ordered'] > 0) && ((float) $row['received'] >= (float) $row['ordered']);
         $goods_rows .= '
             <tr>
                 <td>' . (int) $row['line_no'] . '</td>
-                <td class="text-break">' . h($row['description']) . '</td>
+                <td class="text-break">' . h($row['description']) . $output_instead . '</td>
                 <td class="text-end text-nowrap">' . $quantity($row['ordered'], $unit) . '</td>
                 <td class="text-end text-nowrap' . ($full ? ' fg-success fw-semibold' : '') . '">' . $quantity($row['received'], $unit) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . (((float) $row['drafted'] > 0) ? $quantity($row['drafted'], $unit) : '—') . '</td>

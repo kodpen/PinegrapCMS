@@ -190,7 +190,6 @@ $catalog = array(
         $pickup['window'],
         lang('A cake is sold at its smallest size; for another size or words on it, send a cake order.'),
         lang('A class place is a ticket with a code for each person; we write to agree the class day, and nothing is collected.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups'  => $shop_groups,
 );

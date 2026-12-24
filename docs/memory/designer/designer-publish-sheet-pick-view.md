@@ -17,7 +17,7 @@ description: The Publish sheet's pick view: the head's counting line, cards for 
 - Nothing changed: the row is open. "Back to Publish" to an unchanged page opens it too.
 
 ## What is in the foot?
-- "More", a quiet button opening a menu upwards (`data-sdp-more`): "Save this page as a draft", "Save as a new version" with "The page on the site stays as it is." under it, a divider, "Take every page of the design off the site" in the danger colour. An item shows only when its action is offered; with none, the button goes. The result view shows Done only.
+- "More", a quiet button opening a menu upwards (`data-sdp-more`): "Save this page as a draft", "Save as a new version" with "The layout of the page on the site stays as it is." and the line on the design's styles (`designer-new-version-styles.md`) under it, a divider, "Take every page of the design off the site" in the danger colour. An item shows only when its action is offered; with none, the button goes. The result view shows Done only.
 - "Checking {n} pages…" beside the main button: "Publish" for one ticked page, "Publish {n} pages" for more (`data-sdp-publish-label`), dimmed with none ticked or as `plan()` says. The hold note stays above the foot.
 
 ## How is it drawn?

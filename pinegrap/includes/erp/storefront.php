@@ -17,7 +17,8 @@
  * And the prices the account has agreed (price_lists.php), as the store shows
  * and charges them to that customer when config.erp_storefront_account_prices
  * is on: erp_storefront_price() is the one rule, pg_erp_member_prices()
- * (includes/fn/ecommerce.php) applies it to the catalogue and the cart.
+ * (includes/fn/ecommerce.php) applies it to the catalogue and the cart, and
+ * erp_storefront_line_product() to the product an ERP sales line is given.
  *
  * And whether an order may go on the account at checkout
  * (config.erp_open_account_payment): erp_storefront_on_account() weighs it
@@ -122,6 +123,64 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
 }
 
 /**
+ * A product for an ERP sales line (erp_product_for_line()) with only the
+ * terms or the campaign that set its price in the store, by
+ * erp_storefront_price(): the line then starts at the price the shop charges
+ * the same account. Terms that do not win are taken off, so an own price
+ * left above a lowered list price is not written on the line; when they win,
+ * the campaign is, as the two never stack. A product without terms comes
+ * back as it is. Weighed in the main currency, which all three figures are
+ * in. A purchase line reads neither. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * @return array  The same product
+ */
+function erp_storefront_line_product($product)
+{
+    $terms = $product['account_terms'] ?? null;
+
+    if (!is_array($terms)) {
+        return $product;
+    }
+
+    $list = (int) $product['price'];
+    $offer = is_array($product['offer'] ?? null)
+        ? ($list - erp_apply_rate($list, (float) $product['offer']['rate']))
+        : null;
+
+    if (erp_storefront_price($list, $terms, $offer)['source'] === 'account') {
+        $product['offer'] = null;
+    } else {
+        $product['account_terms'] = null;
+    }
+
+    return $product;
+}
+
+/**
+ * The price, discount and campaign a sales line is written with for a product
+ * settled by erp_storefront_line_product(), where no line editor fills them:
+ * the server's side of pickFigures() (assets/js/erp_invoice_editor.js), for a
+ * document in the main currency. Pure.
+ *
+ * @param array|null $product  null for a line without a product
+ * @return array  unit_price (kurus), discount_rate, offer_id, offer_discount_rate
+ */
+function erp_storefront_line_figures($product)
+{
+    $terms = is_array($product['account_terms'] ?? null) ? $product['account_terms'] : null;
+    $offer = (($terms === null) && is_array($product['offer'] ?? null)) ? $product['offer'] : null;
+    $own = ($terms !== null) ? (int) $terms['price'] : 0;
+
+    return array(
+        'unit_price' => ($own > 0) ? $own : (int) ($product['price'] ?? 0),
+        'discount_rate' => (($terms !== null) && ($own <= 0)) ? (float) $terms['discount_rate'] : 0.0,
+        'offer_id' => ($offer !== null) ? (int) $offer['id'] : 0,
+        'offer_discount_rate' => ($offer !== null) ? (float) $offer['rate'] : 0.0,
+    );
+}
+
+/**
  * Whether an order may be put on the customer's account at checkout
  * (config.erp_open_account_payment), weighed against the account's credit
  * limit the way erp_credit_state() weighs an invoice: what the ledger says
@@ -162,6 +221,12 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  * invoiced. An order charged in a market's currency counts at its own rate,
  * since the limit and the balance are kept in the base currency.
  *
+ * An order invoiced outside Pinegrap is left out: no invoice of it will ever
+ * come here, so it would hold the limit for good. One placed before the day
+ * the books start is left out once the account's opening balance is struck on
+ * or after its day: the balance holds that debt then, and it would count
+ * twice.
+ *
  * @param int $account_id
  * @return int
  */
@@ -171,7 +236,32 @@ function erp_storefront_on_account_pending($account_id)
         WHERE erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
-          AND status IN ('complete', 'exported')");
+          AND status IN ('complete', 'exported')
+          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+}
+
+/**
+ * Leaves out the orders placed before the books start that the account's
+ * opening balance already holds: those of its day and before
+ * (erp_opening_covers_order()).
+ *
+ * @param int $account_id
+ * @return string  SQL, '' when no day is set or the account opened with nothing
+ */
+function erp_storefront_opened_sql($account_id)
+{
+    if (erp_books_start_date() === '') {
+        return '';
+    }
+
+    $opened = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
+        WHERE account_id = '" . (int) $account_id . "' AND kind = 'opening' AND amount <> 0");
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $opened)) {
+        return '';
+    }
+
+    return ' AND NOT (' . erp_order_before_books_sql('orders') . ' AND orders.order_date < ' . (int) strtotime($opened . ' +1 day') . ')';
 }
 
 /**

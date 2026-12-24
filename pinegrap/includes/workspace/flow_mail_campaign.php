@@ -318,7 +318,7 @@ function ws_flow_mail_page_html($body, $marketing, $site, $code, $hostname, $org
         return $body;
     }
 
-    $body = pg_mail_page_tracking_codes($body, $code, $hostname);
+    $body = pg_mail_page_tracking_codes($body, $code, $hostname, true);
     $footer = '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">'
         . pg_mail_commercial_content_html($organization, $preferences) . '</div>';
 

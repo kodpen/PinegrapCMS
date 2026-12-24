@@ -10,6 +10,7 @@ description: The new dashboard's Next up card (queue): its sources and gates, wh
 - Orders not shipped leave out an unpaid bank transfer, as the lane does (`dashboard-ops-ship-paid-only.md`).
 - Accounting, for `ERP_ENABLED` and role < 3 or `manage_erp`: overdue sales invoices from `erp_aging_invoices('sales', today, overdue)`, the source of the ERP dashboard's "Overdue receivables" card.
 - Drafts ready, designers only (only they publish): pages in the drafts folder without a publish time still ahead (a scheduled draft goes on the site by itself). One draft is named and opens its editor; several open `view_system_styles.php`.
+- Under the rows, quiet lines for the orders and submissions from before those windows (`dashboard-older-waiting.md`).
 
 ## In which order?
 - Tone first (bad, warn, plain), the source order within a tone; a stable sort written by hand, since `usort()` keeps equal items in order only from PHP 8.0. At most `PG_DASHBOARD_V2_QUEUE_ROWS` (6) rows.

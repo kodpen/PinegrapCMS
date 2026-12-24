@@ -73,7 +73,7 @@ $episode_pages[] = array(
     'meta_description' => lang('An episode of the network: the way to listen, the chapters, the guests, the notes and how listeners rate it.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('A listener wrote about an episode'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('A listener wrote about an episode'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('episode_detail'),
@@ -263,6 +263,9 @@ $episode_widgets['episode_detail'] = array(
         'custom_form_page_id' => '{{tab:episode_new}}',
         'access_control'      => 'public',
         'not_found_message'   => $episode_not_found,
+        // As the lists: an episode dated ahead waits for its day here too,
+        // and its recording with it.
+        'filters'             => array($episode_out),
     ),
     'tree'   => $widget_root(array(
         $container(array(

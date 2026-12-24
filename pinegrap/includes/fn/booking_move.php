@@ -226,7 +226,7 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     $id = (int) $booking['id'];
     $staff_id = (int) $staff_id;
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes']);
     $held = array();
     $answer = '';
 
@@ -331,7 +331,7 @@ function pg_booking_move_url($id, $choice = array())
  *
  * @param array $view id, updated_at, service, customer, time, staff (the
  *                    booking now), present, scoped, targets, target, day,
- *                    starts (null while no member is chosen), length (seconds),
+ *                    starts (null while no member is chosen), minutes (the service's length),
  *                    start (the time picked before), tell, token (the form
  *                    token's field)
  * @return string
@@ -412,7 +412,7 @@ function pg_booking_move_step_html($view)
 
         foreach ($view['starts'] as $start) {
             $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
-                . h(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($start + (int) $view['length'])) . '</label>';
+                . h(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time(pg_booking_end_at($start, $view['minutes']))) . '</label>';
         }
 
         $times = '

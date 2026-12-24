@@ -593,6 +593,6 @@ function pg_privacy_erase_bookings_card(array $bookings, $done)
                         </tbody>
                     </table>
                 </div>
-                <div class="card-body pg-text-meta">' . h(lang('Their times open again for others. The person gets no e-mail about it; tell whoever takes the booking.')) . '</div>
+                <div class="card-body pg-text-meta">' . h(lang('Their times open again for others. The person gets no e-mail about it; the staff is told in the notifications.')) . '</div>
             </div>';
 }

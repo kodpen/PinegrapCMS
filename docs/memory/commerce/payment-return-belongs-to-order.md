@@ -17,7 +17,7 @@ module: payments
 - `pg_payment_return_receipt()`, which `express_order.php` and `order_preview.php` call before they open an order, and the top of `submit_order()`. A new screen that finishes an order's return calls the gate before it reads or writes the order.
 - With the shop off and no order in the session `pg_shop_off_refuse_return()` refuses instead.
 - A form's fee and a booking's deposit ask in their own way: the pending payment's driver, order and mode (`pg_form_payment_return()`, `pg_booking_pay_return()`).
-- PayPal Express Checkout is no driver: the gate lets it by and its code asks PayPal about the token (`paypal-express-return-query.md`).
+- PayPal Express Checkout is no driver: the gate asks `pg_payment_express_return_started()`, by the token kept for the order (`paypal-express-return-query.md`).
 
 ## What happens to the same return sent once more?
 - The session holds no order and the one it completed last is `complete` or `exported`: the receipt is shown again. Before, the visitor who had paid read that the billing info was incomplete.
