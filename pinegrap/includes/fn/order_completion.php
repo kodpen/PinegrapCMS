@@ -2447,7 +2447,7 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
             pg_page_cache_mark_dirty();
         }
 
-        create_notification(array('action'=>'out_stock', 'type'=>'warning', 'title'=>$line['product_name'] . ' - ' . $line['short_description'], 'product_id'=>$product_id, 'user'=>$actor));
+        create_notification(array('action'=>'out_stock', 'type'=>'warning', 'title'=>pg_product_pair_name($line['product_name'], $line['short_description']), 'product_id'=>$product_id, 'user'=>$actor));
     }
 
     // Queued, not sent: a completion never waits on somebody else's server.

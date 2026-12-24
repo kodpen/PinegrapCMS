@@ -887,7 +887,7 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
             create_notification(array(
                 'action' => 'out_stock',
                 'type' => 'warning',
-                'title' => $component['name'] . ' - ' . $component['short_description'],
+                'title' => pg_product_pair_name($component['name'], $component['short_description']),
                 'product_id' => $product_id));
         }
 
