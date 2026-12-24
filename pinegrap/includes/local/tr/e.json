@@ -2144,6 +2144,7 @@
     "Every performance to come, nearest first. Choose an access performance to narrow the list, or open a production for its own dates.": "Yaklaşan tüm temsiller, en yakını önce. Listeyi daraltmak için bir erişimli temsil türü seçin ya da bir yapımın kendi tarihleri için onu açın.",
     "Every period the site applies, and where each is set": "Sitenin uyguladığı her süre ve her birinin ayarlandığı yer",
     "Every permission area becomes a set of tools. Read gives the list and view tools; Write also gives the tools that create, change and delete.": "Her izin alanı bir araç grubuna dönüşür. Okuma, listeleme ve görüntüleme araçlarını verir; Yazma ayrıca oluşturma, değiştirme ve silme araçlarını da verir.",
+    "Every permission shown is set to Write. Those among them that move money: {var:1} ({var:2}).": "Gösterilen her izin Yazma seviyesine alınır. Aralarında para hareket ettirenler: {var:1} ({var:2}).",
     "Every phone ships free, tracked, in recycled packaging.": "Her telefon geri dönüştürülmüş ambalajda, takipli ve ücretsiz gönderilir.",
     "Every photo belongs to the member who shared it.": "Her fotoğraf onu paylaşan üyeye aittir.",
     "Every photo is backed up in two places until you have downloaded your gallery": "Galerinizi indirene kadar her fotoğraf iki ayrı yerde yedeklenir",

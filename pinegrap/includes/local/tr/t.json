@@ -4477,6 +4477,7 @@
     "The design is open in the Page Design Studio ({var:1}). Change its pages there, or try again once it is closed.": "Tasarım şu anda Sayfa Tasarım Stüdyosu'nda açık ({var:1}). Sayfalarını oradan değiştirin ya da Stüdyo kapanınca yeniden deneyin.",
     "The design is still being saved — wait a second.": "Tasarım hâlâ kaydediliyor — bir saniye bekleyin.",
     "The design keeps no stylesheet of its own.": "Tasarımın kendine ait bir stil dosyası yok.",
+    "The design of the pages, ads and experiments": "Sayfaların tasarımı, reklamlar ve deneyler",
     "The design opens with a copy of this page as a new draft tab. The page itself stays where it is.": "Seçtiğiniz tasarım, bu sayfanın bir kopyası yeni bir taslak sekme olarak eklenmiş hâlde açılır. Sayfanın kendisi yerinde kalır.",
     "The design opens with this page as a tab. The page moves there when you publish, and from then on uses that design's stylesheets, scripts and fonts.": "Seçtiğiniz tasarım, bu sayfa bir sekme olarak eklenmiş hâlde açılır. Yayınladığınızda sayfa oraya taşınır ve o tasarımın stil, betik ve yazı tipi dosyalarını kullanmaya başlar.",
     "The design starts from the markup you paste.": "Tasarım, yapıştırdığınız kodla başlar.",
