@@ -1,6 +1,6 @@
 ---
 name: segment-strip-phone
-description: A segmented control (.pg-seg) with many or long buttons on a phone: wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
+description: A segmented control (.pg-seg) by finger and on a phone: 44 px high segments by one shared rule, wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
 module: customer_rhythm_report
 ---
 
@@ -11,7 +11,9 @@ module: customer_rhythm_report
 - Inside `.pg-report-tools` and `.pg-report-strip` the strip scrolls by itself.
 
 ## How high is a segment under a finger?
-- `.pg-seg-item` is 26 px high for a mouse and a finger alike; no shared rule raises it. The stage buttons alone are 44 px on a touch screen: a small style printed with them (`.pg-rhythm-stages`, `pg_customer_rhythm_stage_strip()`). A shared rule for `.pg-seg-wrap` in `backend.src.css` would replace it.
+- At least 44 px on a touch screen, by one rule after the `.pg-seg-item` block of `backend.src.css`: `@media (hover: none), (pointer: coarse)`, `min-height`, and `min-width` so an icon alone is 44 px wide too. With a mouse a segment stays 26 px (`.pg-seg-tall` 34 px).
+- A screen brings no touch height of its own for `.pg-seg-item`: `tests/segment_touch_height_test.php` refuses it in PHP files and holds the rule in the built stylesheet.
+- Why: at 26 px a finger met the segment beside or under the wanted one; before, only the Rhythm part's stage buttons were 44 px, by a style printed with them (#19924).
 
 ## What was wrong on the order rhythm screens? (#19742, #19924)
 - Customers Report, Rhythm part: the stage buttons (All, Regular, Due to reorder, …) were a bare `.pg-seg`, so the page scrolled 279 px sideways at 390 px in Turkish. They wrap now, two or three rows on a phone, one on a desktop.
