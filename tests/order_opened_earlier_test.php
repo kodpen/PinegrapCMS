@@ -299,7 +299,7 @@ function test_order_opened_update_order_holds_the_lock()
 
 	$marks = array_map(function ($mark) use ($source) {
 		return strpos($source, $mark);
-	}, array('pg_order_ship_request_writes(', 'pg_order_ship_mark_lock(', 'try {', 'finally', 'pg_order_ship_mark_unlock(', 'function update_order_write('));
+	}, array('pg_order_ship_request_writes(', 'pg_order_ship_mark_lock(', 'return update_order($request, true)', 'finally', 'pg_order_ship_mark_unlock('));
 
 	pg_assert_false(in_array(false, $marks, true));
 	$sorted = $marks;

@@ -33,28 +33,22 @@ require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
 // caller that decides from what it read (what is new, whether it is news to
 // the customer) takes the lock itself before it reads.
 
-function update_order($request) {
+function update_order($request, $locked = false) {
 
-    $order_id = (int) ($request['order']['id'] ?? 0);
+    if (!$locked and pg_order_ship_request_writes($request['order']['recipients'] ?? null)) {
 
-    if (!pg_order_ship_request_writes($request['order']['recipients'] ?? null)) {
-        return update_order_write($request);
+        $order_id = (int) ($request['order']['id'] ?? 0);
+
+        if (!pg_order_ship_mark_lock($order_id)) {
+            return error_response(pg_order_ship_mark_busy_text());
+        }
+
+        try {
+            return update_order($request, true);
+        } finally {
+            pg_order_ship_mark_unlock($order_id);
+        }
     }
-
-    if (!pg_order_ship_mark_lock($order_id)) {
-        return error_response(pg_order_ship_mark_busy_text());
-    }
-
-    try {
-        return update_order_write($request);
-    } finally {
-        pg_order_ship_mark_unlock($order_id);
-    }
-}
-
-// The write of update_order(), which holds the lock meanwhile.
-
-function update_order_write($request) {
 
     $source = pg_shipment_source(isset($request['source']) ? $request['source'] : 'panel');
 
