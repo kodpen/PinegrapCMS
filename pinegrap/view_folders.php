@@ -2495,7 +2495,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      as Edit Page offers for a page. Short links are a manager area, so a
      basic user is told whom to ask instead. Cancel, Escape and the close
      button leave the name as it was. -->
-<dialog class="dialog pg-dialog-centered dialog-scrollable" id="file_rename_modal" aria-labelledby="file_rename_title" aria-describedby="file_rename_to">
+<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" aria-describedby="file_rename_to">
     <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-link-45deg"></span></span>
         <div class="min-w-0 flex-grow-1">
