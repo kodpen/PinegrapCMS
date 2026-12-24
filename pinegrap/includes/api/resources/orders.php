@@ -1027,12 +1027,16 @@ function api_orders_update($params) {
 
 	}
 
+	// cancel_subscriptions left out: the default, the running subscriptions
+	// the order started are cancelled with it.
+	$cancel_subscriptions = isset($params['cancel_subscriptions']) ? (bool)$params['cancel_subscriptions'] : null;
+
 	api_dry_run_stop('updated', 'order', array(
 		'id'        => $id,
 		'status'    => isset($params['status']) ? $params['status'] : null,
 		'cancelling' => $cancelling,
 		'restoring' => $restoring
-	));
+	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions)) : array()));
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
@@ -1059,7 +1063,7 @@ function api_orders_update($params) {
 		// a tracking number (pg_order_cancel_puts_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back);
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions);
 
 		if ($outcome['status'] === 'not_found') {
 
@@ -1145,6 +1149,30 @@ function api_orders_update($params) {
 	}
 
 	api_ok(api_order_present($row));
+
+}
+
+// The subscriptions a cancel of order $id would cancel with it, for its dry
+// run: none when the caller keeps them ($cancel false).
+function api_orders_cancel_subscriptions($id, $cancel) {
+
+	if ($cancel === false) {
+
+		return array();
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+
+	return array_map(function ($row) {
+
+		return array(
+			'id'           => (int)$row['id'],
+			'product_name' => (string)$row['product_name'],
+			'status'       => (string)$row['status']
+		);
+
+	}, pg_order_subscriptions_running($id));
 
 }
 

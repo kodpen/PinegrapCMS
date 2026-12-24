@@ -159,6 +159,9 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
                     $liveform_view_orders->add_notice(lang($cancelled_line));
                 }
             }
+            foreach (pg_order_subscriptions_cancel_notices($result['subscriptions'] ?? array()) as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
             break;
 
         case 'already':

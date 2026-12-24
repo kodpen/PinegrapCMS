@@ -1,6 +1,7 @@
 ---
 name: order-cancel-subscriptions
 description: Cancelling the first order of a running subscription cancels the subscription too: the cancel window's switch, every caller's default, a move that could not be made, restore, the return screen
+module: order_cancel_subscriptions
 ---
 
 ## What happens to the subscription when its first order is cancelled? (#18857)

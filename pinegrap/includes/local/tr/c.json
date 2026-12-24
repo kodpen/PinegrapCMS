@@ -653,6 +653,7 @@
     "Cancelled; nothing to pay.": "İptal edildi; ödenecek bir şey yok.",
     "Cancelling": "İptal ediliyor",
     "Cancelling a paid expense needs the right to the tills.": "Ödenmiş bir gideri iptal etmek kasa hakkı ister.",
+    "Cancelling subscription {var:1} with its order met an error: {var:2}": "{var:1} numaralı abonelik siparişiyle birlikte iptal edilirken hata oluştu: {var:2}",
     "Cancelling this order:": "Bu sipariş iptal edilince:",
     "Cancelling tries to refund the payment and e-mails the customer.": "İptal, ödemeyi iade etmeyi dener ve müşteriye e-posta gönderir.",
     "Candidate": "Aday",
