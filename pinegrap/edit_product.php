@@ -136,6 +136,10 @@ if ($_POST) {
 
         $audit_before = pg_audit_fetch('products', $product_id);
 
+        // The subscriptions that go on renewing it without the product on any
+        // list; read before the permanent delete too.
+        $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($product_id)));
+
         // To the Recycle Bin, as the Catalog Manager deletes: a product deleted
         // by mistake has to be one restore away, not a database backup away.
         // Emptying the bin is what runs the permanent delete below.
@@ -160,6 +164,25 @@ if ($_POST) {
         if ($send_to_list) {
             $liveform_target = new liveform('view_products');
             $liveform_target->add_notice(lang(array('string' => $deleted_message['string'], 'vars' => array(h($deleted_name)))));
+        }
+
+        // The product's own screen is gone, so a delete that would land where
+        // no warning is drawn lands on the product list. The Catalog Manager
+        // draws its own.
+        if ($off_sale_warning !== '') {
+            $warning_form = pg_redirect_notice_form($send_to);
+
+            if (!in_array($warning_form, array('view_products', 'view_product_groups'), true)) {
+                $warning_form = 'view_products';
+                $send_to = PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products';
+            }
+
+            $liveform_warning = new liveform($warning_form);
+            $liveform_warning->add_warning($off_sale_warning);
+
+            if (!$send_to_list) {
+                $liveform_warning->add_notice(lang(array('string' => $deleted_message['string'], 'vars' => array(h($deleted_name)))));
+            }
         }
 
         go($send_to);

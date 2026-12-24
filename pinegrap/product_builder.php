@@ -2802,13 +2802,13 @@ function pg_pb_delete_product($product_id)
  * @param int  $group_id
  * @param bool $delete_products
  * @return array counts: group (0/1), products and kept (bundle components
- *               left in the shop)
+ *               left in the shop, and product_ids, the products deleted
  */
 function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0, 'product_ids' => array());
 
     if (!$group_id) {
         return $result;
@@ -2838,6 +2838,7 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
 
             if (pg_pb_delete_product($product['id'])) {
                 $result['products']++;
+                $result['product_ids'][] = (int) $product['id'];
             }
         }
     }
@@ -2909,13 +2910,14 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
  * @param int $group_id
  * @param int $user_id
  * @return array counts: group (0/1), products and kept (bundle components
- *               left in the shop), plus the set's name
+ *               left in the shop), product_ids (the products binned) and
+ *               the set's name
  */
 function pg_pb_bin_variant_set($group_id, $user_id)
 {
     $group_id = (int) $group_id;
 
-    $result = array('group' => 0, 'products' => 0, 'kept' => 0);
+    $result = array('group' => 0, 'products' => 0, 'kept' => 0, 'product_ids' => array());
 
     // Read before the group is flagged: the products are found through it,
     // and the root refusal is the group helper's.
@@ -2941,6 +2943,7 @@ function pg_pb_bin_variant_set($group_id, $user_id)
             pg_audit_record('recycle', 'products', (int) $product['id'], $audit_before);
 
             $result['products']++;
+            $result['product_ids'][] = (int) $product['id'];
         }
     }
 

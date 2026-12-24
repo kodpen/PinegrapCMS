@@ -491,7 +491,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
 
         if (ws_off_sale_switches($row['type'], 'update', $values)) {
-            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
 
         foreach ($row['fields'] as $item) {

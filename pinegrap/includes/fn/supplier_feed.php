@@ -1141,17 +1141,21 @@ function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
 
 /**
  * A run's detail with failed lines and a brake's reason added, as JSON:
- * 'reason' (the brake's or the failure's, '' for none) and 'failed' (lines of
- * 'line' and 'reason', never more than $max: the first ones are kept). A
- * detail that is not JSON is read as a reason.
+ * 'reason' (the brake's or the failure's, '' for none), 'failed' (lines of
+ * 'line' and 'reason', never more than $max: the first ones are kept) and,
+ * only when there is something to say, 'still_sold' (where the products the
+ * run took off sale go on being sold). A detail that is not JSON is read as a
+ * reason.
  *
  * @param string      $detail the stored detail, '' for none
  * @param array       $lines  failed lines to add
  * @param int         $max
  * @param string|null $reason a reason to set, null to keep the stored one
+ * @param array       $still_sold pg_product_off_sale_facts_kept(), empty to
+ *                                keep the stored ones
  * @return string
  */
-function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
+function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null, $still_sold = array())
 {
     $data = json_decode((string) $detail, true);
 
@@ -1173,7 +1177,33 @@ function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
         $data['reason'] = (string) $reason;
     }
 
-    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($still_sold === array()) {
+        $still_sold = (isset($data['still_sold']) && is_array($data['still_sold'])) ? $data['still_sold'] : array();
+    }
+
+    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])) + ($still_sold ? array('still_sold' => $still_sold) : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * Where the products a run took off sale go on being sold, '' for nowhere:
+ * the one sentence of product_off_sale.php, in the reader's language. Pure
+ * but for the language.
+ *
+ * @param string|null $detail
+ * @param bool        $html  with the links
+ * @return string
+ */
+function pg_supplier_feed_detail_still_sold($detail, $html = true)
+{
+    $data = json_decode((string) $detail, true);
+
+    if (!is_array($data) || empty($data['still_sold']) || !is_array($data['still_sold'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    return pg_product_off_sale_sentence($data['still_sold'], $html);
 }
 
 /**

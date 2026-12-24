@@ -9914,6 +9914,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (isNaN(moved)) { moved = selectedCount; }
 
+        // A product in the bin that subscriptions go on renewing: the server's
+        // own markup with the link, which says what stayed too, kept until
+        // it is closed.
+        if (catalog && response.message_html) {
+            toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+            return;
+        }
+
         if (stayed && catalog && response.message) {
             undoToast(response.message, entry);
             return;
