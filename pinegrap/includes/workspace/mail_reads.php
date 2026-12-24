@@ -120,5 +120,7 @@ function ws_mail_read_all($viewer)
     if (function_exists('ws_mail_remind_read')) {
         ws_mail_remind_read($user_id, 0);
     }
+
+    ws_mail_notice_read($user_id, 0);
 }
 

@@ -131,6 +131,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'mail_held'          => '',
         'mail_no_answer'     => '',
         'mail_remind'        => '',
+        'mail_unheld'        => '',
         'mail_unsent'        => '',
         'mention'            => '',
         'owner'              => '',

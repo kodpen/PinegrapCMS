@@ -179,7 +179,7 @@ function test_bell_row_button_names_the_job()
 		pg_assert_same('approve', pg_notification_button('workspace', $kind), $kind);
 	}
 
-	foreach (array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer') as $kind) {
+	foreach (array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer', 'mail_unheld') as $kind) {
 		pg_assert_same('reply', pg_notification_button('workspace', $kind), $kind);
 	}
 
