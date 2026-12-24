@@ -20,7 +20,7 @@ module: shipment_correction, sms_campaigns, email_campaign_create
 - Edit SMS Campaign › Stop Sending, shown while messages wait (`pg_sms_campaign_stop()`): the campaign is cancelled, its waiting `sms_outbox` rows are deleted, and the result of what went out stays shown. Before, only an unsent campaign could be cancelled.
 
 ## What does an import's undo keep?
-- A contact an ERP account is linked to, as every contact delete does (`pg_contact_delete_refusals()`). Before, the account pointed at a contact that was gone.
+- A contact in use, an ERP account's included: the rule is #19122's (`platform/import-shopify.md`).
 
 ## What read clean?
 - Edit Product opened before the price was put right does not write the wrong price back (`product-price-edit-was.md`).
@@ -33,5 +33,5 @@ module: shipment_correction, sms_campaigns, email_campaign_create
 - A profile that became a flow is not withdrawn: the flow's own Wait box holds it.
 - Deleting an SMS campaign that is being sent leaves its messages in the queue: stop it first.
 
-Tests: `tests/shipment_taken_back_test.php`, `tests/email_campaign_status_kept_test.php`, `tests/sms_campaign_stop_test.php`, `tests/import_contact_undo_test.php`.
+Tests: `tests/shipment_taken_back_test.php`, `tests/email_campaign_status_kept_test.php`, `tests/sms_campaign_stop_test.php`.
 Related: docs/memory/commerce/order-changed-by-shop-hunt.md, docs/memory/commerce/product-review-request-email.md
