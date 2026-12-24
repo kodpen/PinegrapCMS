@@ -237,6 +237,8 @@
     "Quote approval": "Angebotsfreigabe",
     "Quote cancelled": "Angebot storniert",
     "Quote card": "Zitatkarte",
+    "Quote changed": "Angebot geändert",
+    "Quote changed, total was {var:1}": "Angebot geändert, Summe vorher {var:1}",
     "Quote number": "Angebotsnummer",
     "Quote of the comment it answers (start of its text)": "Zitat des beantworteten Kommentars (Anfang des Textes)",
     "Quote on request": "Angebot auf Anfrage",

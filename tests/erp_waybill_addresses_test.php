@@ -94,6 +94,44 @@ function test_erp_waybill_addresses_without_goods()
 	pg_assert_same(null, $read['waybill']);
 }
 
+// A donation is no goods: the address only it is bound to waits for no note,
+// and the order's one other address takes the order's one note.
+function test_erp_waybill_addresses_of_a_donation()
+{
+	$items = _erp_waybill_addresses_items(array(11, 12));
+	$items[0]['product_selection_type'] = 'checkbox';
+	$items[1]['product_selection_type'] = 'donation';
+
+	$read = erp_waybill_addresses($items, _erp_waybill_addresses_recipients(2), array());
+	pg_assert_same(false, $read['several']);
+	pg_assert_same(array(), $read['missing']);
+
+	$read = erp_waybill_addresses($items, _erp_waybill_addresses_recipients(2), array(_erp_waybill_addresses_note(1, 11)));
+	pg_assert_same('PGFS1', $read['waybill']['full_number'], 'the goods are noted, nothing is left');
+
+	// The third address has goods: two of three take a note.
+	$items[] = array('product_id' => 9, 'ship_to_id' => '13', 'product_name' => 'Mug', 'short_description' => '', 'quantity' => 1, 'product_selection_type' => null);
+	$read = erp_waybill_addresses($items, _erp_waybill_addresses_recipients(), array(_erp_waybill_addresses_note(1, 11)));
+	pg_assert_same(array(11, 13), array_column($read['rows'], 'ship_to_id'));
+	pg_assert_same(array(13), $read['missing'], 'a line without a product is goods');
+}
+
+// What the readers ask the database for: without the column a donation is
+// goods to erp_waybill_goods().
+function test_erp_waybill_addresses_queries_tell_a_donation()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
+	$many = substr($source, (int) strpos($source, 'function erp_waybill_addresses_read_many('), 3000);
+	pg_assert_contains('products.selection_type AS product_selection_type', substr($many, 0, (int) strpos($many, "\n}\n")));
+
+	$open = substr($source, (int) strpos($source, 'function erp_waybill_open_orders('), 4000);
+	pg_assert_same(2, substr_count(substr($open, 0, (int) strpos($open, "\n}\n")), 'erp_waybill_goods_line_sql()'), 'every order listed, and the addresses left of a partly noted one');
+	pg_assert_contains("products.selection_type = 'donation'", erp_waybill_goods_line_sql());
+
+	$invoice = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	pg_assert_contains("(erp_waybill_data_from_invoice(\$invoice_id, 0, false)['code'] ?? '') !== 'no_goods'", $invoice, 'the invoice offers no note either');
+}
+
 // One address, and a note written for the whole order before notes were per
 // address: read as one note, as before.
 function test_erp_waybill_addresses_one_note_for_all()

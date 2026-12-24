@@ -257,7 +257,7 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
 
     if ($available === null) {
         $available = function ($name, $id) {
-            return check_name_availability(array('name' => $name, 'ignore_item_id' => $id, 'ignore_item_type' => 'file')) != false;
+            return pg_file_name_available($name, $id);
         };
     }
 
@@ -360,6 +360,12 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
     // file into its new folder.
     if (function_exists('pg_file_rename_follow_settings')) {
         pg_file_rename_follow_settings($stored_name, $name);
+    }
+
+    // The list asks nothing, so no link is added; one that held the new name
+    // goes.
+    if (($name !== $stored_name) && function_exists('pg_short_link_file_renamed')) {
+        pg_short_link_file_renamed($id, $stored_name, $name, false, (int) $user_id, get_access_control_type((int) $value('folder')) === 'public');
     }
 
     if (function_exists('pg_picture_tr_follow')) {

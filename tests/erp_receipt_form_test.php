@@ -98,3 +98,21 @@ function test_erp_receipt_form_keeps_a_passive_account()
 	pg_assert_true($keep < (int) strpos($src, "'data-pg-combobox' => ''"), 'before the list is drawn');
 	pg_assert_contains("/includes/erp/invoice_form.php'", $src, 'the file of that helper is loaded');
 }
+
+// With foreign currencies off a refund takes the currency and rate of the
+// order's own invoice; a receipt, a movement without an order and one in the
+// home currency ask no invoice they do not name.
+function test_erp_receipt_money_invoice_of_a_refund()
+{
+	$named = array('id' => 5, 'currency' => 'EUR', 'exchange_rate' => '1.10');
+	$refund = array('direction' => 'payment', 'order_id' => 3, 'account_id' => 7, 'currency' => 'EUR');
+
+	pg_assert_same($named, erp_receipt_money_invoice($refund, $named, false), 'the invoice named goes first');
+	pg_assert_same(null, erp_receipt_money_invoice($refund, null, true), 'with foreign currencies on the rate is asked');
+	pg_assert_same(null, erp_receipt_money_invoice(array('direction' => 'collection') + $refund, null, false), 'a receipt');
+	pg_assert_same(null, erp_receipt_money_invoice(array('order_id' => 0) + $refund, null, false), 'no order');
+	pg_assert_same(null, erp_receipt_money_invoice(array('currency' => erp_base_currency()) + $refund, null, false), 'the home currency');
+
+	$money = erp_receipt_money(array('exchange_rate' => 0) + $refund, $named + array('exchange_rate_date' => '2026-12-01', 'exchange_rate_source' => 'order'), false);
+	pg_assert_same(array('EUR', 1.10), array($money['currency'], $money['exchange_rate']), 'at the invoice\'s rate');
+}

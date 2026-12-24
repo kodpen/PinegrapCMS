@@ -3426,9 +3426,11 @@ function ws_message_mark($viewer, $message, $kind, $app_id = 0)
  * @param int[] $channel_ids
  * @param int   $from  how many of them to pass over
  * @param int   $limit
+ * @param int   $after only messages newer than this id; 0 for every version
+ *                     of the conversation
  * @return array[] ws_messages rows
  */
-function ws_channel_decision_rows($channel_ids, $from, $limit)
+function ws_channel_decision_rows($channel_ids, $from, $limit, $after = 0)
 {
     $ids = array_values(array_unique(array_map('intval', (array) $channel_ids)));
 
@@ -3440,12 +3442,13 @@ function ws_channel_decision_rows($channel_ids, $from, $limit)
     // to the end of the page.
     $end = max(0, (int) $from) + max(1, (int) $limit);
     $rows = (array) db_items("SELECT * FROM ws_messages
-        WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0
+        WHERE channel_id IN (" . implode(',', $ids) . ") AND kind IN ('decision', 'note') AND deleted_at = 0"
+        . (((int) $after > 0) ? " AND id > '" . (int) $after . "'" : '') . "
         ORDER BY marked_at DESC, id DESC
         LIMIT " . $end);
 
     if (function_exists('ws_agent_question_decision_messages')) {
-        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, $end), $end);
+        $rows = ws_agent_question_decisions_merge($rows, ws_agent_question_decision_messages($ids, $end, $after), $end);
     }
 
     return array_slice($rows, max(0, (int) $from));
@@ -3460,11 +3463,12 @@ function ws_channel_decision_rows($channel_ids, $from, $limit)
  * @param int[]|null $channel_ids the channels read instead of the one alone
  *                                (an agent channel's All agent channels)
  * @param int        $limit
+ * @param int        $after       as for ws_channel_decision_rows()
  * @return array[]
  */
-function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000)
+function ws_channel_decisions($viewer, $channel_id, $channel_ids = null, $limit = 5000, $after = 0)
 {
-    return ws_message_payloads($viewer, ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, 0, $limit));
+    return ws_message_payloads($viewer, ws_channel_decision_rows(($channel_ids === null) ? array($channel_id) : $channel_ids, 0, $limit, $after));
 }
 
 /**
@@ -3567,15 +3571,19 @@ function ws_channel_files_page_cut($rows, $limit)
  * @param int $channel_id
  * @param int $before only rows older than this message id; 0 for the newest
  * @param int $limit  the most rows read
+ * @param int $after  only messages newer than this id; 0 for every version
+ *                    of the conversation
  * @return array[] ws_messages rows
  */
-function ws_channel_file_rows($channel_id, $before = 0, $limit = 300)
+function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0)
 {
     $before = (int) $before;
+    $after = (int) $after;
 
     return (array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . (int) $channel_id . "' AND file_id > 0 AND deleted_at = 0"
-        . (($before > 0) ? " AND id < '" . $before . "'" : '') . "
+        . (($before > 0) ? " AND id < '" . $before . "'" : '')
+        . (($after > 0) ? " AND id > '" . $after . "'" : '') . "
         ORDER BY id DESC
         LIMIT " . max(1, (int) $limit));
 }
@@ -3635,7 +3643,8 @@ function ws_message_readable_rows($viewer, $where, $limit)
 }
 
 /**
- * Searches the messages of the channels this person can read.
+ * Searches the messages of the channels this person can read, over line
+ * ends and bold marks as the search box does (ws_palette_text_sql()).
  *
  * @param array  $viewer
  * @param string $query
@@ -3653,7 +3662,7 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 
     // A voice message is found by its transcript too.
     $like = e(escape_like($query));
-    $visible = ws_message_readable_rows($viewer, "(" . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ")"
+    $visible = ws_message_readable_rows($viewer, "(" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ")"
         . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
     $channels = array_column($visible, '_channel', 'channel_id');
 

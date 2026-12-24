@@ -13,6 +13,7 @@ description: Start file of the submitted form screen notes (Forms list, Add and 
 - Edit Submitted Form's Reply card: `submitted-form-reply-card.md`.
 - The Custom Form filter with deleted pages: `submitted-form-filter-gone-pages.md`; the Answered pill and its toggles: `submitted-forms-answered-filter.md`.
 - The answers as columns of the list: `submitted-forms-answer-columns.md`.
+- The bulk actions Form Editor and Status: `submitted-forms-bulk-editor-status.md`.
 - Export columns: `submitted-forms-export-columns.md`; Import reading an exported file: `submitted-form-import-export.md`; what the import bug hunt fixed and read clean: `submitted-forms-import-hunt.md`.
 - What the hunt of Add, Edit, Delete Selected and their write path fixed and read clean: `submitted-form-writes-hunt.md`.
 - Two people on one record, a field nobody touched keeps the other's change: `submitted-form-opened-earlier.md`.

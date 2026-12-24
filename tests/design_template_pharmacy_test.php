@@ -116,7 +116,7 @@ function _test_rx_page_keys()
 	return array_merge(array(
 		'home', 'services', 'health_checks', 'on_duty', 'about', 'faq', 'location',
 		'team', 'pharmacist', 'pharmacist_new', 'book_online',
-		'prescription', 'prescription_view', 'my_prescriptions', 'staff_prescriptions', 'privacy', 'email_reply',
+		'prescription', 'prescription_view', 'my_prescriptions', 'staff_prescriptions', 'privacy', 'email_reply', 'email_comment',
 		'email_prescription_new', 'email_prescription_received',
 		'ask', 'ask_view', 'my_questions', 'staff_questions', 'email_question_new', 'email_question_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

@@ -6,8 +6,9 @@ module: widgets_catalog
 
 ## What names an attribute's control?
 - `_civ_expand_variant_attr_markers()` (`includes/fn/widgets_catalog.php`): the list style has the id `pg_civ_attr_<attribute>` and its `<label>` a `for`. The radio, button group and button list styles are `role="radiogroup"` with `aria-labelledby` naming the label's id `pg_civ_attr_<attribute>_label`.
-- A design that places the attributes twice gets `_2`, `_3` … at the end of the ids and radio names in the later copies (a list: `pg_civ_attr_<attribute>_list_2`), the first copy keeps its own. A choice in one copy is shown in all of them, with one refresh (`showChoice()` in `pg_civ_variants.js`, #18588).
+- A design that places the attributes twice gets `_2`, `_3` … at the end of the ids and names in the later copies (a list: `pg_civ_attr_<attribute>_list_2`), the first copy keeps its own. A choice in one copy is shown in all of them, with one refresh (`showChoice()` in `pg_civ_variants.js`, #18588).
 - The canvas twin `_sdVariantAttrHtml()` (`style_designer.src.js`) prints the same, byte for byte: change both.
+- The names under which the choice is posted, `attribute_<id>`: [[designed-options-posted]].
 
 ## What names the recipient list?
 - `aria-label` "Recipient" on the select the `recipient_select` binding becomes; the caption above it is a paragraph of the design. An `aria-label` or `aria-labelledby` the design gives the node is kept instead.

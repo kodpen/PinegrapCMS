@@ -1,0 +1,148 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The organization's address (Site Settings > General > Organization) as the
+ * seller's address on contracts, slips, documents and mails: whether somebody
+ * typed it. The country alone is no address, an installation chooses it; and
+ * a site set up before new sites started without one may still hold the
+ * sample address its region file carried.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The sample addresses new sites once started with. Pure.
+ *
+ * @return array[] address_1, city, state, zip_code
+ */
+function pg_organization_address_samples()
+{
+    return array(
+        array('address_1' => '1234 bir mahalle ve sokak', 'city' => 'Konak', 'state' => 'İzmir', 'zip_code' => '99999'),
+        array('address_1' => '1234 Any Street', 'city' => 'Anytown', 'state' => 'Any State', 'zip_code' => '99999'),
+    );
+}
+
+/**
+ * Whether an address has a street, a town, a state or a postal code, so a
+ * reader has something to draw. The country alone is nothing. Pure.
+ *
+ * @param array $address address_1, address_2, city, state, zip_code
+ * @return bool
+ */
+function pg_organization_address_given($address)
+{
+    foreach (array('address_1', 'address_2', 'city', 'state', 'zip_code') as $part) {
+        if (isset($address[$part]) && (trim((string) $address[$part]) !== '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the address was typed by somebody: 'empty' with nothing but a
+ * country, 'sample' when its street is a sample's or every filled part is the
+ * same sample's, 'typed' otherwise. Pure.
+ *
+ * @param array $address address_1, address_2, city, state, zip_code
+ * @return string empty, sample or typed
+ */
+function pg_organization_address_state($address)
+{
+    if (!pg_organization_address_given($address)) {
+        return 'empty';
+    }
+
+    $parts = array();
+
+    foreach (array('address_1', 'address_2', 'city', 'state', 'zip_code') as $part) {
+        $value = isset($address[$part]) ? trim(preg_replace('/\s+/u', ' ', (string) $address[$part])) : '';
+
+        if ($value !== '') {
+            $parts[$part] = $value;
+        }
+    }
+
+    foreach (pg_organization_address_samples() as $sample) {
+        if (isset($parts['address_1']) && ($parts['address_1'] === $sample['address_1'])) {
+            return 'sample';
+        }
+
+        // What is left of a sample whose street alone was cleared.
+        if (!array_diff_assoc($parts, $sample)) {
+            return 'sample';
+        }
+    }
+
+    return 'typed';
+}
+
+/**
+ * The site's own address, from the settings init.php read.
+ *
+ * @return array|null address_1, address_2, city, state, zip_code; null where
+ *                    the settings were not read
+ */
+function pg_organization_address()
+{
+    if (!defined('ORGANIZATION_ADDRESS_1')) {
+        return null;
+    }
+
+    return array(
+        'address_1' => (string) ORGANIZATION_ADDRESS_1,
+        'address_2' => (string) ORGANIZATION_ADDRESS_2,
+        'city'      => (string) ORGANIZATION_CITY,
+        'state'     => (string) ORGANIZATION_STATE,
+        'zip_code'  => (string) ORGANIZATION_ZIP_CODE,
+    );
+}
+
+/**
+ * The address as a print view draws it, one line under another: '' when
+ * nobody gave one, never the country alone or an empty line. Pure.
+ *
+ * @param array  $address      address_1, address_2, city, state, zip_code
+ * @param string $country_html the country's name, escaped
+ * @return string HTML
+ */
+function pg_organization_address_html($address, $country_html)
+{
+    if (!pg_organization_address_given($address)) {
+        return '';
+    }
+
+    $part = function ($name) use ($address) {
+        return isset($address[$name]) ? trim((string) $address[$name]) : '';
+    };
+
+    $town = implode(', ', array_filter(array($part('city'), $part('state')), 'strlen'));
+    $lines = array(h($part('address_1')), h($part('address_2')), h(trim($town . ' ' . $part('zip_code'))), trim((string) $country_html));
+
+    return implode('<br />', array_filter($lines, 'strlen'));
+}
+
+/**
+ * What the owner reads about an address nobody typed, '' for a typed one.
+ *
+ * @param string|null $state pg_organization_address_state()
+ * @return string
+ */
+function pg_organization_address_line($state)
+{
+    if ($state === 'empty') {
+        return lang('The organization\'s address is not filled in');
+    }
+
+    return ($state === 'sample') ? lang('The organization\'s address is still the sample one') : '';
+}

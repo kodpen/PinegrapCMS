@@ -75,9 +75,10 @@ function pg_messages_marker_settings($marker)
  * @param string $lines_html  the message lines, already made safe
  * @param array  $settings    pg_messages_settings()
  * @param string $extra_class the node's CSS class (escaped here)
+ * @param bool   $heading     false: an error box without its heading
  * @return string
  */
-function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_class = '')
+function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_class = '', $heading = true)
 {
     $colours = array('error' => 'danger', 'notice' => 'success', 'warning' => 'warning');
     $kind    = isset($colours[$kind]) ? $kind : 'notice';
@@ -106,7 +107,7 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
 
     return '<div class="software_' . $kind . ' alert alert-' . $colour . ' alert-dismissible show' . $look_class . $extra . '"' . $look_style . ' role="alert">'
         . '<button type="button"' . ($dismiss ? '' : ' style="display:none;"') . ' class="' . $close_class . '" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
-        . ($kind === 'error' ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
+        . (($kind === 'error' && $heading) ? '<h5 class="alert-heading description">' . lang('An error occurred') . ':</h5>' : '')
         . $lines_html
         . '</div>';
 }
@@ -118,7 +119,8 @@ function pg_messages_alert_html($kind, $lines_html, $settings = array(), $extra_
  *
  * As liveform::output_errors(): a field marked without a sentence of its own
  * still shows the error box with its heading, and two fields failing in the
- * same words are read once. A message is HTML (it may carry a link) and is
+ * same words are read once. The heading is left out when every error is a
+ * plain refusal (mark_error()'s $heading). A message is HTML (it may carry a link) and is
  * printed through pg_defuse_page_message(); a line that is empty or no
  * string is left out.
  *
@@ -135,6 +137,7 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
 
     $boxes     = array();
     $marked    = false;
+    $heading   = false;
     $err_lines = '';
     $err_seen  = array();
     foreach ($lf_data as $field) {
@@ -142,6 +145,7 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
             continue;
         }
         $marked  = true;
+        $heading = $heading || !isset($field['error_heading']);
         $message = (isset($field['error_message']) && is_scalar($field['error_message'])) ? (string)$field['error_message'] : '';
         if ($message === '' || isset($err_seen[$message])) {
             continue;
@@ -150,7 +154,11 @@ function pg_messages_form_alerts($lf_data, $settings = array(), $extra_class = '
         $err_lines .= '<p class="error">' . pg_defuse_page_message($message) . '</p>';
     }
     if ($marked) {
-        $boxes[] = pg_messages_alert_html('error', $err_lines, $settings, $extra_class);
+        // A sentence that stands alone keeps no space under it.
+        if (!$heading) {
+            $err_lines = str_replace('<p class="error">', '<p class="error mb-0">', $err_lines);
+        }
+        $boxes[] = pg_messages_alert_html('error', $err_lines, $settings, $extra_class, $heading);
     }
 
     foreach (array('notices' => 'notice', 'warnings' => 'warning') as $key => $kind) {

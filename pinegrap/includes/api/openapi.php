@@ -1570,6 +1570,19 @@ function api_openapi_responses($route) {
 
 	}
 
+	// What the items of its lists held that nobody reads (api_unread_answered()).
+	foreach ((empty($route['binary']) && isset($route['params'])) ? $route['params'] : array() as $param) {
+
+		if (isset($param['of']) && is_array($param['of']) && empty($param['more_fields'])) {
+
+			$success['description'] .= ' A field an item of a list does not take is not read; the answer names it in warnings, or in the message of the item where the answer has a row for each.';
+
+			break;
+
+		}
+
+	}
+
 	$responses = array(
 		'400' => array('description' => 'The request could not be read: the body is not JSON, or a cursor or header is not one this API issues.', 'content' => $error_content),
 		'401' => array('description' => 'The key or the secret is wrong, or none was sent.', 'content' => $error_content),
