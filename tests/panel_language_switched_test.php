@@ -1,0 +1,42 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The panel's language is switched while a team works in it: a form drawn in
+ * the language before, a word stored in it and a mail to somebody outside the
+ * panel are still told apart, found and worded in the reader's language.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// Settings opened in Turkish and saved after the panel went to German: the
+// built-in contract nobody touched is not the shop's own text.
+function test_panel_language_switched_legal_template()
+{
+	$turkish = pg_legal_document_default_template('contract', 'tr');
+	$posted = str_replace("\n", "\r\n", $turkish);
+
+	pg_assert_same('', pg_legal_document_template_posted('contract', $posted, 'tr', 'de'), 'drawn in Turkish, saved in German');
+	pg_assert_same('', pg_legal_document_template_posted('contract', $posted, 'tr', 'tr'), 'no switch');
+	pg_assert_same('', pg_legal_document_template_posted('contract', $posted, '', 'tr'), 'a form without the language it was drawn in');
+	pg_assert_same('', pg_legal_document_template_posted('contract', '  ', 'tr', 'de'), 'a cleared template');
+
+	$own = trim(str_replace("\r\n", "\n", $turkish)) . "\n<p>MERSİS</p>";
+	pg_assert_same($own, pg_legal_document_template_posted('contract', str_replace("\n", "\r\n", $own), 'tr', 'de'), 'an edited template is the shop\'s own');
+
+	// English pasted by hand into a Turkish panel's form was never drawn there.
+	$english = trim(pg_legal_document_default_template('contract', 'en'));
+	pg_assert_same($english, pg_legal_document_template_posted('contract', $english, 'tr', 'tr'), 'another language\'s built-in text chosen by hand is kept');
+
+	pg_assert_contains('name="ecommerce_legal_templates_language"', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php'), 'the form names the language it was drawn in');
+	pg_assert_contains("post_value('ecommerce_legal_templates_language')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php'), 'the save reads it');
+}
