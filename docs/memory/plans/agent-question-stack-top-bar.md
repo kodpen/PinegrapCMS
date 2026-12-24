@@ -14,7 +14,7 @@ A chip is drawn only while it has something to say; a quiet channel's row holds 
 - "Shared outside" (`bi-eye`, amber tint): only while a link is open, as the share row was. It keeps its words wherever the row is 576 px or wider: it is a safety notice. With no link open the head's `.ws-head-share` button stays as it is.
 - Catch-up (`bi-clock`): the count of new messages, the word "new" when it fits, and an accent "@" dot when the reader was mentioned; when only tasks are late, the count of late tasks. Shown and taken away by today's rules (`catchupShown()`, `catchupSeenAfterGo()`, `workspace/workspace-channel-catchup-dismiss.md`).
 - Pin (`bi-pin-angle`): while a message is pinned.
-- "Waiting for you" (`bi-list-check`): the count of open items (`open_items`); amber with the words "wait for you" while one is the reader's own (`mine`), quiet with the count alone otherwise. No item, no chip.
+- "Waiting for you" (`bi-list-check`): amber with the count of the reader's own items (`mine`) while there is one, else quiet with the count of all open items (`open_items`); title and panel head say both when they differ, own items listed first. No item, no chip.
 
 ## How wide is it?
 - The chips never wrap and are never clipped; the tabs take what is left and, when that is not enough, scroll sideways under a fading right edge.
