@@ -174,6 +174,22 @@ function test_workspace_command_date_words()
 	pg_assert_same('2026-10-23', ws_parse_date_word('FRIDAY', '2026-10-21'), 'FRIDAY in capitals');
 }
 
+// A day written year first, as a date field and an exported table give it, is
+// that day, a gone one too; what is no day of the calendar stays text.
+function test_workspace_command_date_year_first()
+{
+	pg_assert_same('2027-01-08', ws_parse_date_word('2027-01-08', '2026-12-24'));
+	pg_assert_same('2027-01-08', ws_parse_date_word("2027-01-08'e,", '2026-12-24'), 'with a suffix and a comma');
+	pg_assert_same('2026-01-08', ws_parse_date_word('2026-01-08', '2026-12-24'), 'a day gone by, as with 08.01.2026');
+	pg_assert_same('', ws_parse_date_word('2027-02-30', '2026-12-24'), 'no such day');
+	pg_assert_same('', ws_parse_date_word('2027-1', '2026-12-24'), 'a number of something');
+
+	$task = ws_command_parse_task('Pack the boxes 2027-01-08', strtotime('2026-12-24 10:00:00'));
+
+	pg_assert_same('Pack the boxes', $task['title'], 'the day is not left in the title');
+	pg_assert_same('2027-01-08', $task['due_date']);
+}
+
 // The Turkish names are read in any case, with or without their letters.
 function test_workspace_command_turkish_names()
 {
