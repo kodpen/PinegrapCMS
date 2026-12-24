@@ -1179,7 +1179,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $rich = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
 
     $rows = db_items(
-        "SELECT id, number" . ($rich ? ", carrier, shipped_at, delivered_at" : "") . "
+        "SELECT id, number" . ($rich ? ", carrier, status, source, created_at, shipped_at, delivered_at" : "") . "
         FROM shipping_tracking_numbers
         WHERE (ship_to_id = '" . $ship_to_id . "') AND (TRIM(number) != '')
         ORDER BY id");
@@ -1204,7 +1204,8 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 
         if (($sale === null) || !in_array((int) $row['id'], $sale['later'], true)) {
             $arrivals[] = $delivered;
-            $sent_at = max($sent_at, $rich ? (int) $row['shipped_at'] : 0);
+            // A bought label the carrier has not reported on was not sent yet.
+            $sent_at = max($sent_at, pg_shipment_later_left($row));
         }
 
         $parcels[] = array(

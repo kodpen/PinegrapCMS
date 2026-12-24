@@ -19,14 +19,14 @@ module: order_completion, returns
 - `get_delivery_date()` still counts 0 days: an empty answer there refuses the method for every requested date. The day USPS or FedEx answers is shown at checkout as before.
 
 ## Can the buyer still ask for a return?
-- Yes: with no other date `pg_return_window()` takes the day the latest parcel was sent + 3 days, as an estimate; a delivery reported later replaces it. Without this the request was refused with `delivery_date_unknown`.
+- Yes: with no other date `pg_return_window()` takes the day the latest parcel was sent + 3 days, as an estimate; a delivery reported later replaces it. A repaired piece's parcel does not count, nor a bought label the carrier has not reported on (`pg_shipment_later_left()`). Without this the request was refused with `delivery_date_unknown`.
 
 ## Who writes the two dates of a new order?
 - `pg_order_complete_ship_dates()` for every checkout and subscription renewal. Marketplace orders and staff write them elsewhere.
 
 ## What stays open?
 - Three days are short for a parcel sent abroad.
-- An address marked sent by quantity alone, with no parcel and no date, still refuses the buyer's own return; staff type the date.
+- An address marked sent by quantity alone, or by a bought label nobody reported on, with no date, still refuses the buyer's own return; staff type the date.
 - The Shipping Report counts only addresses with a ship date (`view_shipping_report.php`), so an order without an estimate is not in it until a ship date is entered.
 
 Related: docs/memory/commerce/order-ship-date-shipping-day.md, docs/memory/commerce/order-shipped-from-facts.md, docs/memory/commerce/order-withdrawal-deadline.md
