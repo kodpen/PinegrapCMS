@@ -4136,17 +4136,21 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'role':
             return pg_user_role_name((int) $value);
 
+        // A day, and a moment in the site's zone, in the site's date order
+        // and clock; what is neither stays as it is.
         case 'date':
-            $parts = explode('-', (string) $value);
-
             if ((string) $value === '') {
                 return lang('(empty)');
             }
 
-            return (count($parts) === 3) ? $parts[2] . '.' . $parts[1] . '.' . $parts[0] : (string) $value;
+            $day = ws_customer_date_text($value);
+
+            return ($day !== '') ? $day : (string) $value;
 
         case 'datetime':
-            return mb_substr((string) $value, 0, 16);
+            $at = (int) strtotime((string) $value);
+
+            return ($at > 0) ? pg_short_time_text($at) : mb_substr((string) $value, 0, 16);
 
         case 'decimal':
             return ((string) $value === '') ? lang('(empty)') : (string) $value;
@@ -6112,6 +6116,14 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     // Tracking may have been switched on: the default row is built from
     // the total.
     pg_stock_tracking_sync(array((int) $record['id']));
+
+    // The orders that already wait take their units first; what is left is
+    // announced below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    if (pg_stock_give_waiting((int) $record['id'], ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null) > 0) {
+        $quantity = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $record['id'] . "'");
+    }
 
     ws_change_log(lang(array('string' => 'Stock for product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 

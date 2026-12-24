@@ -1059,7 +1059,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     } else {
         for ($i = 0; $i < max(1, $period_days); $i++) {
             $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
-            $spark_keys[date('Y-m-d', $spark_time)] = date('d.m', $spark_time);
+            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
         }
     }
 
@@ -1182,6 +1182,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         ' . $output_gateway_buttons . '
                     </form>
                     <a class="btn btn-sm btn-text theme-secondary" href="import_shipments.php"><i class="bi bi-truck me-1" aria-hidden="true"></i>' . lang('Import Tracking Numbers') . '</a>
+                    ' . ($paid_at_column_exists ? '<a class="pg-button pg-button-ghost pg-button-sm" href="import_payments.php"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Import Payments') . '</a>' : '') . '
                     <span class="pg-orders-bar-rule" aria-hidden="true"></span>
                     ' . $output_period_navigator . '
                     <div class="pg-orders-bar-end">
@@ -1254,59 +1255,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             var confirm = document.getElementById("order_payments_confirm");
             var asked = 0;
 
-            // A till holds one currency: the rows it cannot take go pale and
-            // are counted in one sentence.
-            var till = function () {
-                var select = document.getElementById("order_payments_till");
-                var note = document.getElementById("order_payments_other");
-                var chosen = (select && select.value) ? select.options[select.selectedIndex].getAttribute("data-currency") : "";
-                var other = 0;
-                var kept = 0;
-
-                Array.prototype.forEach.call(body.querySelectorAll("tr[data-currency]"), function (row) {
-                    var out = (chosen !== "") && (row.getAttribute("data-currency") !== chosen);
-                    row.classList.toggle("opacity-50", out);
-                    if (out) { other += Number(row.getAttribute("data-count")); } else { kept += Number(row.getAttribute("data-count")); }
-                });
-
-                if (note) {
-                    note.hidden = (other === 0);
-                    note.textContent = other ? note.getAttribute("data-text").replace("{currency}", chosen).replace("{count}", String(other)) : "";
-                }
-
-                confirm.disabled = (kept === 0);
-            };
-
-            // The fee kept from the payment, read as the server reads it (the
-            // last separator with one or two digits behind it is the decimal
-            // one), and what is left of the sum.
-            var fee = function () {
-                var input = document.getElementById("order_payments_fee");
-                if (!input) { return; }
-
-                var text = input.value.replace(/[^0-9.,]/g, "");
-                var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
-                var cut = (at > -1) && (text.length - at - 1 <= 2);
-                var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
-                var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
-                var sum = Number(input.getAttribute("data-sum"));
-                var look = /1([^0-9]*)234[^0-9]*567([^0-9]+)89/.exec(input.getAttribute("data-sample"));
-
-                var money = function (minor) {
-                    var parts = (minor / 100).toFixed(2).split(".");
-                    return input.getAttribute("data-sample").replace(look[0], parts[0].replace(/\B(?=(\d{3})+$)/g, look[1]) + look[2] + parts[1]);
-                };
-
-                input.setCustomValidity(((kept > sum) || (input.value.indexOf("-") > -1)) ? input.getAttribute("data-over") : "");
-                Array.prototype.forEach.call(body.querySelectorAll("[data-payments-fee]"), function (part) { part.hidden = (kept === 0); });
-                document.getElementById("order_payments_fee_category").required = (kept !== 0);
-                document.getElementById("order_payments_fee_shown").textContent = money(kept);
-                document.getElementById("order_payments_arrives").textContent = (kept > sum) ? "" : money(sum - kept);
-            };
-
-            body.addEventListener("input", function (event) {
-                if (event.target && (event.target.id === "order_payments_fee")) { fee(); }
-            });
+            // The till and the fee boxes (pg_order_payments_script()).
+            var till = window.pgOrderPayments(body, confirm);
 
             open.addEventListener("click", function () {
                 var turn = ++asked;
@@ -1339,10 +1289,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         body.removeAttribute("aria-busy");
                         body.textContent = body.getAttribute("data-failed");
                     });
-            });
-
-            body.addEventListener("change", function (event) {
-                if (event.target && (event.target.id === "order_payments_till")) { till(); }
             });
 
             form.addEventListener("submit", function () { confirm.disabled = true; });

@@ -396,7 +396,7 @@ if ($ap_input !== null) {
 
 $ap_texts = $ap_values['texts'] + array('outside' => '');
 $ap_rounds = $ap_values['rounds'] ? $ap_values['rounds'] : array(array('criteria' => array(), 'reviewers' => 2, 'ends_at' => 0));
-$ap_entries = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "'");
+$ap_entries = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "' AND " . pg_application_entry_counts_sql());
 $ap_date = function ($time) {
     return ($time > 0) ? (string) prepare_form_data_for_output(date('Y-m-d H:i:s', $time), 'date and time') : '';
 };
@@ -435,7 +435,7 @@ $ap_period = $ap_card('period', lang('Period'), $ap_period_line, ($ap_values['cl
     . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_opens">' . h(lang('Opens')) . '</label><input type="text" maxlength="22" data-pg-datetime class="pg-input" id="aprog_opens" name="opens" value="' . $ap_date($ap_values['opens_at']) . '"></div>'
     . '<div class="col-12 md:col-6"><label class="pg-field-label" for="aprog_closes">' . h(lang('Closes')) . '</label><input type="text" maxlength="22" data-pg-datetime class="pg-input" id="aprog_closes" name="closes" value="' . $ap_date($ap_values['closes_at']) . '"></div>'
     . '<div class="col-12"><label class="pg-field-label" for="aprog_outside">' . h(lang('Text outside the period')) . '</label><textarea class="pg-input" id="aprog_outside" name="outside_text" rows="2" aria-describedby="aprog_outside_help">' . h($ap_texts['outside']) . '</textarea>'
-    . '<div class="pg-field-help" id="aprog_outside_help">' . h(lang('Shown instead of saving when someone sends the form before it opens or after it closes.')) . '</div></div>'
+    . '<div class="pg-field-help" id="aprog_outside_help">' . h(lang('Shown in place of the form before it opens and after it closes.')) . '</div></div>'
     . '</div>');
 
 // 2. Categories.
@@ -690,7 +690,7 @@ $ap_reviewers_html = '<form id="aprog_reviewers_form" action="edit_application_p
 
 // The current round's entries, counted on the Entries tab.
 $ap_round = max(1, $ap_program['round']);
-$ap_round_entries = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "' AND round = '" . $ap_round . "'");
+$ap_round_entries = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "' AND round = '" . $ap_round . "' AND " . pg_application_entry_counts_sql());
 
 $ap_tab = function ($view, $label, $count = null) use ($ap_id, $ap_view) {
     return '<a class="pg-seg-item' . (($ap_view === $view) ? ' is-active" aria-current="page' : '') . '" href="edit_application_program.php?id=' . $ap_id . (($view === 'setup') ? '' : '&amp;view=' . $view) . '">' . h($label) . (($count !== null) ? ' <span class="pg-seg-count">' . (int) $count . '</span>' : '') . '</a>';

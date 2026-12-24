@@ -61,7 +61,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `settings-maintenance-*`: 14 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
 - `site-log-*`: 6 files.
-- `submitted-form-*`: 22 files; start at `submitted-form-overview.md`.
+- `submitted-form-*`: 23 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 19 files; start at `translations-screen-overview.md`.
 
 ## Files

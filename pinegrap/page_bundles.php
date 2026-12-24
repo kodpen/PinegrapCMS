@@ -73,6 +73,10 @@ if (($bundle_id > 0) && !$bundle) {
     $stop(lang('The bundle was not found.'));
 }
 
+// Opening the bundle reads its bell row for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('bundle', $bundle_id, $user);
+
 // ---- Actions ----------------------------------------------------------------
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

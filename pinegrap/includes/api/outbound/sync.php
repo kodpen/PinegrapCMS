@@ -2170,8 +2170,7 @@ function mp_sync_ship_pending($account) {
 //
 // $rows are an address's parcels (pg_shipment_rows()), $method its shipping
 // method code, $default the site's default carrier. The first parcel with a
-// number and a link is taken, the link being the one the order screen shows
-// (pg_shipment_view()). A parcel the marketplace handed over (source
+// number and a link is taken (pg_shipment_view()). A parcel the marketplace handed over (source
 // marketplace) is never taken: that number is theirs, and sending it back
 // would report their carrier as the shop's.
 //
@@ -2183,7 +2182,10 @@ function mp_sync_ship_pending($account) {
 // names that the carrier list does not know (Sendeo, HepsiJET): that would
 // report another company's page. A shipment once reported cannot be taken
 // back, so such a parcel waits until its carrier is chosen on the order
-// screen.
+// screen. For the same reason $method is the code alone and not
+// pg_shipment_methods(), which every screen reads: a carrier chosen on the
+// shipping method after the parcel was saved names the carrier of the
+// parcels to come, nobody said it of this one.
 //
 // The method code and a carrier the row took from it are the shop's: the job
 // reads only packages imported since the account began shipping itself, and

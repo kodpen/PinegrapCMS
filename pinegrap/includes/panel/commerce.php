@@ -292,6 +292,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
         'eo_applied_offers'         => lang('Applied offers (promotions applied to the cart)'),
+        'eo_store_credit'           => lang('Use my store credit (check box, shown to a customer who has credit)'),
         'eo_totals'                 => lang('Order totals (computed by backend: VAT, card surcharge, total)'),
         'eo_submit_button'          => lang('Complete Order button'),
         'eo_update_button'          => lang('Update button (for cart quantities)'),

@@ -82,5 +82,5 @@ function test_page_cache_day_end_is_read_everywhere()
 
 	pg_assert_true(strpos($source, "pg_page_cache_freshness(\$entry['meta']['created'], \$now, \$ttl, (int) (\$entry['meta']['ends'] ?? 0))") !== false, 'lookup');
 	pg_assert_same(2, substr_count($source, 'pg_page_cache_headers(pg_page_cache_life_left('), 'the drawn page and the stored copy');
-	pg_assert_same(1, substr_count($source, "'ends' => pg_page_cache_day_end(pg_page_cache_drawn_at())"), 'stored with the page');
+	pg_assert_same(1, substr_count($source, "'ends' => pg_page_cache_ends(pg_page_cache_drawn_at())"), 'stored with the page');
 }

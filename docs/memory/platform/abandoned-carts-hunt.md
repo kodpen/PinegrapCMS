@@ -19,4 +19,4 @@ description: Bug hunt of abandoned carts and orders (2026-12-02, #12950): the ab
 
 ## What is left?
 - A cart's View Order shows the Payment card at 0,00 (nothing charged yet) while the list shows the cart's total: a look question, not changed.
-- The pass reads `order_date` (the cart's start), not its last change: a shopper still in checkout on a cart started 6 hours ago can get the mail. `orders.last_modified_timestamp` is not moved by cart edits, so no idle time is known; not changed.
+- The pass reads `order_date` (the cart's start), not its last change: a shopper still in checkout on a cart started 6 hours ago can get the mail. `orders.last_modified_timestamp` moves with cart edits (`pg_cart_saved_after_write()`), but the pass does not read it; not changed.

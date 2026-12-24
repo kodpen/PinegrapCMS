@@ -98,18 +98,21 @@ function element(tag) {
 
 const byId = {};
 const sent = [];
+const every = [];
 let codes = [];
 let answer = function () { return { ok: true }; };
 
 ['check_in', 'check_in_pick', 'check_in_work', 'check_in_counts', 'check_in_video', 'check_in_camera', 'check_in_code_form', 'check_in_code',
     'check_in_hint', 'check_in_answer', 'check_in_undo', 'check_in_search', 'check_in_results', 'check_in_answer_pill',
-    'check_in_answer_title', 'check_in_answer_detail'].forEach(function (id) { byId[id] = element('div'); });
+    'check_in_answer_title', 'check_in_answer_detail', 'check_in_notes', 'check_in_said', 'check_in_list_note', 'check_in_more',
+    'check_in_reload', 'check_in_csv', 'check_in_excel', 'check_in_show_all', 'check_in_show_not_in', 'check_in_show_in'].forEach(function (id) { byId[id] = element('div'); });
 
 // The words are their own keys, so a scenario names the text it expects.
 byId.check_in.attributes['data-texts'] = JSON.stringify(['scan', 'stop', 'aim', 'no_reader', 'no_camera', 'failed', 'none', 'check_in', 'checked_in',
-    'undo', 'undone', 'checking', 'several', 'several_help', 'more'].reduce(function (all, key) { all[key] = key; return all; }, {}));
+    'undo', 'undone', 'checking', 'several', 'several_help', 'more', 'loading', 'list_failed'].reduce(function (all, key) { all[key] = key; return all; }, {}));
 byId.check_in_pick.value = 'e-12-4';
 byId.check_in_answer.classList.add('d-none');
+byId.check_in_show_all.attributes['aria-pressed'] = 'true';
 
 const pageDocument = element('document');
 
@@ -143,7 +146,10 @@ function pageFetch(url, options) {
 
     options.body.forEach(function (value, name) { values[name] = value; });
 
-    if (values.request !== 'counts') {
+    every.push(values);
+
+    // What the page reads by itself is no action of the helper's.
+    if ((values.request !== 'counts') && (values.request !== 'list')) {
         sent.push(values);
     }
 
@@ -175,6 +181,13 @@ const door = {
     // The telephone's screen goes off or comes back.
     hide: function (off) { pageDocument.hidden = off; pageDocument.fire('visibilitychange'); },
     server: function (fn) { answer = fn; },
+    // A row of the list as the server sends it.
+    row: function (id, name, state, more) {
+        return Object.assign({ id: id, line: id, name: name, of: 'ticket 1 of 1', came: '', state: state, pill: (state === 'used') ? 'In' : '', tone: 'teal', note: '' }, more || {});
+    },
+    rows: function () { return byId.check_in_results.children.map(function (row) { return row.textContent.replace(/\s+/g, ' ').trim(); }); },
+    button: function (index) { return byId.check_in_results.children[index].children.filter(function (part) { return part.tag === 'button'; })[0]; },
+    asked: function (request) { return every.filter(function (v) { return v.request === request; }); },
     // What the answer card says, '' while it is hidden.
     says: function () { return byId.check_in_answer.classList.contains('d-none') ? '' : byId.check_in_answer_title.textContent; },
     camera: async function () { byId.check_in_camera.fire('click'); await wait(300); },

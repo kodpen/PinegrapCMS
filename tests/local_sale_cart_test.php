@@ -66,7 +66,7 @@ function fake_case($rules)
 }
 
 function db_value($sql) { return fake_answer('value', $sql); }
-function pg_base_move_sale_held() { return false; }
+function pg_schema_has($table, $column = null) { return false; }
 function db_item($sql) { return fake_answer('item', $sql); }
 function db_items($sql) { return fake_answer('items', $sql); }
 function db($sql) { $GLOBALS['fake_writes'][] = preg_replace('/\s+/', ' ', $sql); return true; }

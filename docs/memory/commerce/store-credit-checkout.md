@@ -17,7 +17,7 @@ module: store_credit
 - Built-in express order and order preview (`pg_credit_checkout_box_html()`) and both custom layout templates (`$store_credit`: show, checked, balance) draw "Use my store credit (<balance>)" above the gift card code, ticked by default, with a hidden `store_credit_shown=1` and an Update button the checkbox presses (`formnovalidate`).
 - `express_order.php` and `order_preview.php` read the post with `pg_credit_checkout_take_post()`: a changed choice is stored and the rows synced, and the purchase is held back (page shown again), so nobody is charged a total they did not see.
 - The choice lives in `$_SESSION['ecommerce']['store_credit_off']` (the order id unticked); a new order starts ticked. No column.
-- Removing a credit row with the gift card list's X (`remove_gift_card_from_order.php`) counts as unticking (`pg_credit_checkout_removed()`), else the next view applies it again. The designer express order widget has no checkbox yet: credit is applied and the X takes it off.
+- Removing a credit row with the gift card list's X (`remove_gift_card_from_order.php`) counts as unticking (`pg_credit_checkout_removed()`), else the next view applies it again. The designed Express Order draws the same box (`designer/express-order-store-credit-box.md`).
 
 ## How is it named?
 - `pg_credit_applied_name()`: "Store credit" for a row whose card has a `user_id`, the masked code otherwise; used by the built-in and custom layout checkout lists, the designer gift card list (`credit` flag in `pg_sw_list_checkout_gift_cards()`), the HTML and plain-text receipts. The panel order screen keeps the masked code (staff look cards up by it).

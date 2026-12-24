@@ -32,6 +32,26 @@ function erp_stock_count_has_moves($applied_at, $first_location_at)
 }
 
 /**
+ * What an apply does with the pieces of a line that orders already wait for:
+ * the shelf's figure is the count, the figure on sale is what they leave. Pure.
+ *
+ * @param int $given  pieces the waiting orders take (pg_stock_waiting_plan())
+ * @param int $stock  the stock the apply sets
+ * @return string  '' when no order takes any
+ */
+function erp_stock_count_waiting_note($given, $stock)
+{
+    if ((int) $given <= 0) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} of them go to orders that already wait, {var:2} go on sale',
+        'vars' => array(erp_quantity_text((int) $given), erp_quantity_text(max(0, (int) $stock - (int) $given))),
+    ));
+}
+
+/**
  * What an applied count changed, by the stock history. With stock locations
  * a decrease takes only what the default location holds, so a product can
  * have changed by less than its count's difference.

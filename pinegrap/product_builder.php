@@ -3499,7 +3499,7 @@ function pg_pb_render_image_picker_assets()
 function pg_pb_picture_facts($image, $row, $may_edit = false)
 {
     $image = (string) $image;
-    $remote = (bool) preg_match('#^https?://#i', $image);
+    $remote = (pg_product_picture_outside($image) !== '');
     $row = is_array($row) ? $row : array();
     $type = isset($row['type']) ? (string) $row['type'] : '';
 
@@ -3602,11 +3602,11 @@ function pg_pb_render_picture_tile($image, $is_cover = false, $base = null, $fac
     $image = (string) $image;
     $base = ($base === null) ? OUTPUT_PATH : (string) $base;
 
-    // Absolute URLs (stock photo services) are stored whole and drawn as
-    // they are; local files are relative to the site root.
-    $remote = (bool) preg_match('#^https?://#i', $image);
-    $full = $remote ? $image : $base . encode_url_path($image);
-    $thumb = $remote ? $image : pg_image_panel_thumb_url($full);
+    // Absolute URLs (stock photo services) are stored whole and drawn by
+    // their own address; local files are relative to the site root.
+    $remote = (pg_product_picture_outside($image) !== '');
+    $full = pg_product_picture_url($image, $base);
+    $thumb = $remote ? $full : pg_image_panel_thumb_url($full);
     $name = $remote ? $image : basename($image);
     $facts = is_array($facts) ? $facts : array('state' => $remote ? 'address' : 'file');
     $state = (string) ($facts['state'] ?? 'file');
@@ -4175,7 +4175,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
         'title' => (trim((string) $row['short_description']) !== '') ? (string) $row['short_description'] : $sku,
         'pills' => pg_product_insights_head_pills($row),
         'media' => ($image !== '')
-            ? '<img class="pg-pb-head-cover" src="' . h(preg_match('#^https?://#i', $image) ? $image : OUTPUT_PATH . $image) . '" alt="" />'
+            ? '<img class="pg-pb-head-cover" src="' . h(pg_product_picture_url($image, PATH)) . '" alt="" />'
             : '<span class="pg-icon-tile pg-pb-head-cover" aria-hidden="true"><i class="bi bi-box-seam"></i></span>',
         'meta' => array(
             '<span id="pg_pb_head_sku" class="pg-tabular">' . h($sku) . '</span><span class="pg-copy">' . pg_copy_button($sku, lang('Copy the Product ID / SKU'), 'pg_pb_head_sku') . '</span>',
@@ -5447,7 +5447,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
-                    productImageSrc:  ' . json_encode($values['image_name'] ? OUTPUT_PATH . $values['image_name'] : '', JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode(pg_product_picture_url($values['image_name'], PATH), JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .

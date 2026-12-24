@@ -1203,7 +1203,7 @@ function api_product_group_price_rule_dropped($rules) {
 
 		foreach ($rule['options'] as $option) {
 
-			if (!is_array($option) || empty($option['option_id']) || ((int)$option['option_id'] <= 0)) {
+			if (!is_array($option) || empty($option['option_id']) || ((int)api_products_bundle_whole($option['option_id']) <= 0)) {
 
 				return true;
 

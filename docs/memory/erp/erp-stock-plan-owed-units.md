@@ -1,6 +1,6 @@
 ---
 name: erp-stock-plan-owed-units
-description: Where Stock Planning reads the units sold on back order and still owed to customers: order lines' quantity less stock_taken, goods not yet left, 90 days, no new column
+description: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column
 ---
 
 ## Why can the stock not say it?
@@ -9,9 +9,9 @@ description: Where Stock Planning reads the units sold on back order and still o
 
 ## Where are the owed units read?
 - Architect (2026-12-19, agent channel message 3825): from the order lines. `order_items.stock_taken` (`commerce/order-stock-taken.md`) holds what the sale took; a line owes quantity − stock_taken. A bundle line owes on its components (`order_item_components.stock_taken`).
-- Counted: active lines of `complete` and `exported` orders of the last 90 days whose delivery's goods have not left, by the three signs of `pg_return_goods_left()` (`includes/fn/returns.php`): a tracking number, a shipped quantity, a ship date that has come.
+- Counted: the lines `pg_stock_waiting_lines()` answers, the same that goods coming in are given to (`commerce/arrived-goods-waiting-orders.md`); what has left is read by `commerce/units-to-send.md`. Until #19470 a ship date that had come counted as sent, but the checkout fills it in as an estimate, so back orders dropped out while buyers still waited.
 - Not counted: a line with `stock_taken` NULL (sold before step 11.0.268), a counter sale (`type = 'local'`, handed over), an order older than 90 days.
-- `erp_stock_plan_rebuild_batch()` reads the sum for its batch's products in one query (`erp_stock_plan_owed_units()`, the days in `ERP_STOCK_PLAN_OWED_DAYS`) and hands the forecast `inventory_quantity` less the owed units; days left stay 0 below 0. Built by #16558; test `tests/erp_stock_plan_owed_test.php`.
+- `erp_stock_plan_rebuild_batch()` reads the sum for its batch's products (`erp_stock_plan_owed_units()`) and hands the forecast `inventory_quantity` less the owed units; days left stay 0 below 0. Built by #16558; tests `tests/stock_waiting_test.php`, `tests/erp_stock_plan_owed_test.php`.
 
 ## Why 90 days, and no column?
 - A shop that records no shipping would owe a line for ever and order it again every night; after a quarter a line with no sign has far more likely left unrecorded than stayed owed. The bound also keeps the night's read small.

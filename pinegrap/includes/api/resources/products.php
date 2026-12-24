@@ -224,7 +224,9 @@ function api_product_extras($ids) {
 
 	foreach ($main as $row) {
 
-		$extras['images'][(int)$row['id']] = array($base . encode_url_path($row['image_name']));
+		$url = pg_product_picture_url($row['image_name'], $base);
+
+		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
 
 	}
 
@@ -237,9 +239,9 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = $base . encode_url_path($row['file_name']);
+		$url = pg_product_picture_url($row['file_name'], $base);
 
-		if (!in_array($url, $extras['images'][$key], true)) {
+		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 
 			$extras['images'][$key][] = $url;
 
@@ -1227,8 +1229,8 @@ function api_products_create_attributes($params) {
 
 		}
 
-		$attribute_id = isset($entry['attribute_id']) ? (int)$entry['attribute_id'] : 0;
-		$option_id    = isset($entry['option_id'])    ? (int)$entry['option_id']    : 0;
+		$attribute_id = isset($entry['attribute_id']) ? (int)api_products_bundle_whole($entry['attribute_id']) : 0;
+		$option_id    = isset($entry['option_id'])    ? (int)api_products_bundle_whole($entry['option_id'])    : 0;
 
 		if (!$attribute_id or !$option_id) {
 
@@ -1277,9 +1279,11 @@ function api_products_create_attributes($params) {
 // files are served from the site root by name. An address is accepted as well,
 // as long as it is one of this site's own: the API hands images out as
 // addresses, and a client that reads a product and writes it back should not
-// have to know the difference. Answers null when the request did not mention
-// images, so an update leaves them alone.
-function api_products_images($params) {
+// have to know the difference. An address on another site is refused, except
+// one the product ($product_id) already has: it is kept as it is stored.
+// Answers null when the request did not mention images, so an update leaves
+// them alone.
+function api_products_images($params, $product_id = 0) {
 
 	if (!array_key_exists('images', $params)) {
 
@@ -1291,9 +1295,27 @@ function api_products_images($params) {
 
 	$names = array();
 
+	$held = null;
+
 	foreach ($params['images'] as $raw) {
 
 		$name = trim((string)$raw);
+
+		if (pg_product_picture_outside($name) !== '') {
+
+			if ($held === null) { $held = api_products_picture_names($product_id); }
+
+			$stored = api_products_held_picture($name, $held);
+
+			if ($stored !== '') {
+
+				if (!in_array($stored, $names, true)) { $names[] = $stored; }
+
+				continue;
+
+			}
+
+		}
 
 		if (strpos($name, $base) === 0) {
 
@@ -1332,6 +1354,43 @@ function api_products_images($params) {
 	}
 
 	return $names;
+
+}
+
+// The picture names a product is stored with: the main one, then the gallery.
+function api_products_picture_names($product_id) {
+
+	if ((int)$product_id <= 0) {
+
+		return array();
+
+	}
+
+	return array_merge(
+		array_column(api_rows("SELECT image_name FROM products WHERE id = '" . (int)$product_id . "'"), 'image_name'),
+		array_column(api_rows("SELECT file_name FROM products_images_xref WHERE product = '" . (int)$product_id . "'"), 'file_name'));
+
+}
+
+// The name among $held whose picture on another site has the address $address,
+// or '' when the product has no such picture. A product is stored with the
+// address as it was typed ("//cdn.example.com/red bag.jpg") and read with the
+// one a browser opens, so the two are compared in that form. Pure.
+function api_products_held_picture($address, $held) {
+
+	$address = pg_product_picture_outside($address);
+
+	foreach ($held as $name) {
+
+		if (($address !== '') && (pg_product_picture_outside($name) === $address)) {
+
+			return (string)$name;
+
+		}
+
+	}
+
+	return '';
 
 }
 
@@ -1584,7 +1643,7 @@ function api_products_update($params) {
 
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
-	$images = api_products_images($params);
+	$images = api_products_images($params, $id);
 
 	$barcode = api_products_barcode($params, $id);
 
@@ -2363,31 +2422,26 @@ function api_products_prices($params) {
 
 		}
 
-		// sku is the product id under another name in this catalogue, so it
-		// feeds the same field; a barcode needs a lookup.
-		$id = isset($item['id']) ? (int)$item['id'] : 0;
+		// Which product, read as the batch stock endpoint reads it.
+		$target = api_inventory_item_target($item);
 
-		if (($id <= 0) && isset($item['sku']) && ctype_digit(trim((string)$item['sku']))) {
+		if ($target['error'] !== '') {
 
-			$id = (int)trim($item['sku']);
-
-		}
-
-		$barcode = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
-
-		if (($id <= 0) && ($barcode === '')) {
-
-			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => lang('Each item needs an id, an sku or a barcode.'));
+			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => api_inventory_item_target_message($target['error']));
 
 			continue;
 
 		}
 
+		$id = $target['id'];
+
+		$barcode = $target['barcode'];
+
 		$price = api_price_batch_price(isset($item['price']) ? $item['price'] : null);
 
 		if ($price === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'invalid',
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'invalid',
 				'message' => lang('price must be a whole number of minor units.'));
 
 			continue;
@@ -2398,7 +2452,7 @@ function api_products_prices($params) {
 
 			// The single-product routes answer a price past the top with the
 			// router's own sentence; a batch item says the same.
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'invalid',
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'invalid',
 				'message' => ((int)$item['price'] < 0)
 					? lang('price cannot be negative.')
 					: lang(array('string' => '{var:1} is above the largest accepted value.', 'vars' => 'price')));
@@ -2422,7 +2476,7 @@ function api_products_prices($params) {
 
 		if ($product === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'not_found');
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'not_found', 'message' => lang('Product not found.'));
 
 			continue;
 
@@ -2432,7 +2486,7 @@ function api_products_prices($params) {
 		// written here would be overwritten by the next refresh.
 		if (!empty($product['bundle']) && ($product['bundle_pricing'] === 'sum')) {
 
-			$results[] = array('index' => $index, 'id' => (int)$product['id'], 'barcode' => $barcode, 'status' => 'bundle',
+			$results[] = array('index' => $index) + api_inventory_item_codes($product['id'], $barcode) + array('status' => 'bundle',
 				'message' => lang('A bundle priced as the sum of its products takes no price of its own.'));
 
 			continue;
@@ -2462,10 +2516,7 @@ function api_products_prices($params) {
 
 		$applied++;
 
-		$results[] = array(
-			'index'    => $index,
-			'id'       => (int)$product['id'],
-			'barcode'  => $barcode,
+		$results[] = array('index' => $index) + api_inventory_item_codes($product['id'], $barcode) + array(
 			'status'   => 'ok',
 			'price'    => api_money($price),
 			'previous' => api_money($product['price'])
@@ -2506,6 +2557,7 @@ function api_price_batch_schema() {
 		'items'   => array(array(
 			'index'    => 'integer',
 			'id'       => 'integer',
+			'sku'      => 'string',
 			'barcode'  => 'string',
 			'status'   => 'string',
 			'message'  => 'string',

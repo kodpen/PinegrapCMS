@@ -10,6 +10,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - The cart and what completion writes, quantities 0 to 9999, the stock limit: `counter-sale-cart-session.md`.
 - Cash received short of the total, the next product's quantity: `counter-sale-cash-and-add-quantity.md`.
 - Currency (the store's base, never the operator's market): `counter-sale-base-currency.md`.
+- A currency without decimals (whole yen): `counter-sale-whole-units.md`.
 - Back orders sold past the stock: `counter-sale-back-orders.md`.
 - Tax switched off in Commerce: `counter-sale-tax-switched-off.md`.
 - The site checkout's line stages, rights, gift cards refused: `counter-sale-site-line-stages.md`.

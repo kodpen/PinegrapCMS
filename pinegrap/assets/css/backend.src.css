@@ -6114,6 +6114,7 @@ body.toolbar {
    inside this scroller; otherwise it escapes to the nearest positioned
    ancestor, makes it taller and an announcement scrolls that box. */
 .pg-assistant-talk {
+  --pg-assistant-gap: 10px;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -6133,6 +6134,18 @@ body.toolbar {
   flex-direction: column;
   justify-content: flex-end;
   min-height: 100%;
+}
+/* The room between two parts of the talk is the log's, one value for all:
+   whatever comes first in the assistant's turn (the running work list, a
+   card, "Working…", a failed send) stands as far under the person's line
+   as an answer does. The lines carry it themselves, for their bar; the
+   headings and a quiet line under an answer keep their smaller margins. */
+.pg-assistant-log > :not(.pg-assistant-line, .pg-assistant-day, .pg-assistant-place, .pg-assistant-mark, .pg-assistant-folded, .pg-assistant-earlier, .pg-assistant-empty, .pg-assistant-quiet) {
+  margin-top: var(--pg-assistant-gap);
+}
+/* The same turn goes on. */
+.pg-assistant-log > .pg-assistant-steps + .pg-assistant-wait {
+  margin-top: 10px;
 }
 .pg-assistant-earlier {
   align-self: center;
@@ -6233,6 +6246,13 @@ body.toolbar {
   margin-top: 6px;
   color: var(--pg-fg-3);
 }
+.pg-assistant-line-me + .pg-assistant-quiet {
+  margin-top: var(--pg-assistant-gap);
+}
+/* An answer with no words starts with its first part. */
+.pg-assistant-answer > :first-child {
+  margin-top: 0;
+}
 /* A line of the person or the assistant (pg_assistant_talk.js lineRow()):
    the reply's box over it, its reactions under it, and its bar in the room
    above it (with a pointer) or under it (a tapped line on a screen without
@@ -6244,7 +6264,7 @@ body.toolbar {
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  margin-top: 10px;
+  margin-top: var(--pg-assistant-gap);
   border-radius: var(--pg-radius-sm);
   transition: background-color .3s;
 }
@@ -6259,7 +6279,6 @@ body.toolbar {
   align-self: flex-end;
   align-items: flex-end;
   max-width: 86%;
-  margin-top: 8px;
 }
 .pg-assistant-line > .pg-assistant-me {
   max-width: 100%;
@@ -6431,10 +6450,13 @@ body.toolbar {
   display: none;
 }
 @media (hover: hover) {
+  .pg-assistant-talk {
+    --pg-assistant-gap: calc(var(--pg-icon-button-size-sm) + 8px);
+  }
   .pg-assistant-line,
   .pg-assistant-line-me {
     margin-top: 0;
-    padding-top: calc(var(--pg-icon-button-size-sm) + 8px);
+    padding-top: var(--pg-assistant-gap);
   }
 }
 @media (hover: none) {
@@ -25807,8 +25829,16 @@ a.ws-tr-file-face:focus-visible {
 .ws-pane-board .ws-lb-chip {
   border-radius: var(--pg-radius-chip);
 }
+/* A list row's label chips and its fields' badges, one line that wraps. */
 .ws-row-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin: 4px 0 2px;
+}
+.ws-row-labels > .ws-lb-chips,
+.ws-row-labels > .ws-tf-badges {
+  display: contents;
 }
 .ws-task-card .ws-lb-chips {
   margin: 6px 0 2px;
@@ -26115,6 +26145,7 @@ button.ws-tf-pick[aria-expanded="true"] {
   min-width: 0;
 }
 .ws-tf-badge > .avatar {
+  --bs-avatar-size: 16px;
   flex: none;
 }
 /* The dot keeps its tone in Windows High Contrast. */
@@ -26125,6 +26156,12 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-tf-badge-tick {
   flex: none;
   color: var(--pg-fg-2);
+}
+.ws-mt-row .ws-tf-badges {
+  margin-top: 4px;
+}
+.ws-task-card .ws-tf-badges {
+  margin: 4px 0 2px;
 }
 @media (max-width: 767.98px) {
   .dialog.ws-tf-window.ws-tf-sheet {
@@ -26527,6 +26564,11 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-task-grid > .ws-list-row.ws-row-done {
   opacity: .75;
+}
+/* The dot stands by the title, however many badges are under it. */
+.ws-row-task > .ws-status-dot {
+  align-self: flex-start;
+  margin-top: .45rem;
 }
 /* A task's row (taskRows()) on a phone, card or line: the title takes the
    first line, the progress, the counts, the people and Mark done stand under
@@ -31127,8 +31169,13 @@ button.ws-cal-more {
   .ws-thread-resizer {
     display: none;
   }
+  /* The row stands in the conversation and moves what is under it, so it
+     opens and folds with the click (.ws-msg-active) or the keys
+     (.ws-msg-keyed, messageKeys() in workspace.js), never with a focus that
+     a press moves between the touch and its click. */
   .ws-msg-tools,
-  .ws-msg:hover .ws-msg-tools {
+  .ws-msg:hover .ws-msg-tools,
+  .ws-msg:focus-within .ws-msg-tools {
     display: none;
     position: static;
     flex-wrap: wrap;
@@ -31138,7 +31185,8 @@ button.ws-cal-more {
     background: transparent;
     grid-column: 2;
   }
-  .ws-msg.ws-msg-active .ws-msg-tools {
+  .ws-msg.ws-msg-active .ws-msg-tools,
+  .ws-msg.ws-msg-keyed .ws-msg-tools {
     display: flex;
   }
   .ws-cal-day {
