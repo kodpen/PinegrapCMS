@@ -20,7 +20,7 @@ module: auth
 
 ## Which take every row of the person?
 - Sign out everywhere, password change and reset, account deletion (`pg_auth_token_revoke_user()`), sign out of one row by its selector, the expired-row sweep, privacy erasure and export.
-- The session lists of My Account (classic and designed) and Edit User: a customer session is a row there, named by its application, never locked, so "Sign out of all devices" and "Sign out all sessions" are drawn for it too.
+- The session lists of My Account (classic and designed, `pg_account_devices()`) and Edit User, each without the sessions whose time is over (`expires_at`): a customer session is a row there, named by its application, never locked, so "Sign out of all devices" and "Sign out all sessions" are drawn for it too.
 - The blocked e-mail list on Settings: it asks who holds a live row in order to end it, so a person with only a customer token is found too.
 - A removed passkey, and a two-step rule that newly covers an account: the rows go whatever their kind.
 - A lock (`pinned`) spares a website session only: `pg_auth_token_unpinned_sql()` lets a row of another kind go even with `pinned = 1`, and `pg_auth_token_pinned()` never calls one locked.

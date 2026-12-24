@@ -101,7 +101,19 @@ function api_reports_sales($params) {
 		ORDER BY period ASC
 		LIMIT " . ($max + 1));
 
-	$tally = api_reports_sales_tally($rows, $max);
+	// What each order of the window sold in gift cards, by the period it falls
+	// in; nothing is read for a window the answer refuses.
+	$cards = array();
+
+	if (count($rows) <= $max) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+
+		$cards = api_reports_sales_cards(pg_gift_card_sales("SELECT orders.id FROM orders " . $where), $interval);
+
+	}
+
+	$tally = api_reports_sales_tally($rows, $max, $cards);
 
 	// Cut at the limit, the answer gave the requested window back with only
 	// its first periods in it and totals added up from those alone: a chart of
@@ -295,10 +307,32 @@ function api_reports_sales_period_sql($stretches, $interval) {
 
 }
 
+// What was sold in gift cards in each period: the orders' own figures
+// (pg_gift_card_sales()) added up by the day or the month of their order date
+// on the site's clock, the names api_reports_sales_period_sql() gives.
+function api_reports_sales_cards($sales, $interval) {
+
+	$cards = array();
+
+	foreach ($sales as $sale) {
+
+		$period = date(($interval === 'month') ? 'Y-m' : 'Y-m-d', $sale['order_date']);
+
+		$cards[$period] = ($cards[$period] ?? 0) + $sale['sold'];
+
+	}
+
+	return $cards;
+
+}
+
 // The periods of a sales report and the totals of the whole window, out of the
-// grouped rows. Null when there are more rows than one answer carries: the
-// totals would then cover part of the window only.
-function api_reports_sales_tally($rows, $max) {
+// grouped rows and what each period sold in gift cards
+// (api_reports_sales_cards()). Net sales is the subtotal less the discount and
+// the gift cards sold: a gift card's money counts when the card is spent. Null
+// when there are more rows than one answer carries: the totals would then
+// cover part of the window only.
+function api_reports_sales_tally($rows, $max, $cards = array()) {
 
 	if (count($rows) > $max) {
 
@@ -310,7 +344,7 @@ function api_reports_sales_tally($rows, $max) {
 
 	$totals = array('orders' => 0, 'subtotal' => 0, 'discount' => 0, 'tax' => 0,
 		'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
-		'installment_charges' => 0, 'total' => 0);
+		'installment_charges' => 0, 'total' => 0, 'gift_cards_sold' => 0, 'net_sales' => 0);
 
 	foreach ($rows as $row) {
 
@@ -324,8 +358,11 @@ function api_reports_sales_tally($rows, $max) {
 			'gift_card_discount' => api_money($row['gift_card_discount'] ?? 0),
 			'surcharge' => api_money($row['surcharge']),
 			'installment_charges' => api_money($row['installment_charges'] ?? 0),
-			'total'     => api_money($row['total'])
+			'total'     => api_money($row['total']),
+			'gift_cards_sold' => api_money($cards[(string)$row['period']] ?? 0)
 		);
+
+		$period['net_sales'] = $period['subtotal'] - $period['discount'] - $period['gift_cards_sold'];
 
 		foreach ($totals as $key => $value) {
 
@@ -353,7 +390,9 @@ function api_sales_report_schema() {
 		'gift_card_discount' => 'integer',
 		'surcharge' => 'integer',
 		'installment_charges' => 'integer',
-		'total'     => 'integer'
+		'total'     => 'integer',
+		'gift_cards_sold' => 'integer',
+		'net_sales' => 'integer'
 	);
 
 	return array(

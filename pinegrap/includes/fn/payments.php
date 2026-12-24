@@ -47,6 +47,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/driver.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_provider.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_buyer_account.php');
 
 /**

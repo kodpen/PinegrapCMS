@@ -1415,8 +1415,9 @@ function pg_look_examples_timeline_pattern()
 
 /**
  * A Workspace channel's bar, still: the tabs with the four status chips at
- * the row's end, and the one panel the chips open, the catch-up chip pressed
- * (drawBar() in workspace.js).
+ * the row's end, the one panel the chips open, the catch-up chip pressed
+ * (drawBar() in workspace.js), and the news pill that floats over the
+ * conversation (drawNews()).
  *
  * @return array{id: string, title: string, classes: string[], html: string}
  */
@@ -1442,7 +1443,7 @@ function pg_look_examples_channel_bar_pattern()
     return array(
         'id'      => 'pattern-channel-bar',
         'title'   => lang('Channel bar'),
-        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words'),
+        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words', '.ws-news', '.ws-news-pill', '.ws-news-go', '.ws-news-by', '.ws-news-name', '.ws-news-wide', '.ws-news-narrow'),
         'html'    => '<div class="pg-look-stack"><div class="ws-channel-card pg-round m-0">'
             . '<div class="ws-tabs pg-seg"><span class="pg-seg-item active" aria-current="true">' . h(lang('Messages')) . '</span><span class="pg-seg-item">' . h(lang('Files')) . '</span></div>'
             . '<div class="ws-chbar-chips">'
@@ -1458,7 +1459,12 @@ function pg_look_examples_channel_bar_pattern()
                 '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b>' . h(lang('Poll')) . ':</b> ' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
             . $part('bi-eye', 'pg-tone-amber', lang('Shared outside'), h($shared), '<div class="ws-chbar-acts">' . $button('bi-gear', lang('Manage')) . '</div>')
             . '</div></div>'
-            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . '</p></div>',
+            . '<div class="ws-news pg-look-news"><div class="ws-news-pill pg-round" role="group" aria-label="' . h(lang('While you were away')) . '">'
+            . '<button type="button" class="ws-news-go" title="' . h(lang('Go to where you were mentioned')) . '">' . $icon('bi-arrow-up') . '<b class="ws-news-wide">' . h($news) . '</b><b class="ws-news-narrow">' . h(lang(array('string' => '{var:1} new', 'vars' => 14))) . '</b>'
+            . '<span class="ws-news-by ws-news-wide"><span>· </span><bdi class="ws-news-name">' . h(lang(array('string' => '{var:1} mentioned you', 'vars' => 'Deniz Kaya'))) . '</bdi></span><span class="ws-chbar-at ws-news-narrow">@</span></button>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-fill">' . $icon('bi-stars') . '<span class="ws-news-wide">' . h(lang('Sum up what I missed')) . '</span><span class="ws-news-narrow">' . h(lang('Summarize')) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '">' . $icon('bi-x-lg') . '</button></div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . ' ' . h(lang('News is a pill that floats at the top of the conversation and moves no message.')) . '</p></div>',
     );
 }
 
@@ -2431,7 +2437,7 @@ function pg_look_examples_assist_record_pattern()
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
     $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
-    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
+    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
 

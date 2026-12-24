@@ -426,6 +426,7 @@ foreach ($invoices as $invoice) {
     // it can be late; a return or a draft has no term to keep.
     $effective_due = (string) $invoice['effective_due'];
     $output_due = '';
+    $output_term = '';
     if (!$is_draft && ((string) $invoice['doc_type'] === 'invoice')) {
         $output_due = h(prepare_form_data_for_output($effective_due, 'date'));
 
@@ -443,14 +444,20 @@ foreach ($invoices as $invoice) {
                 $output_snoozed = ($snoozed_text !== '')
                     ? ' <i class="bi bi-bell-slash fg-secondary" aria-hidden="true" title="' . h($snoozed_text) . '"></i><span class="visually-hidden">' . h($snoozed_text) . '</span>'
                     : '';
-                $output_due .= '<div>' . pg_pill(lang(array('string' => '{var:1} day{suffix:1} overdue', 'vars' => $days, 'suffix' => ($days == 1) ? '' : 's')), 'danger') . $output_snoozed . '</div>';
+                $output_term = pg_pill(lang(array('string' => '{var:1} day{suffix:1} overdue', 'vars' => $days, 'suffix' => ($days == 1) ? '' : 's')), 'danger') . $output_snoozed;
             } elseif ($days === 0) {
-                $output_due .= '<div>' . pg_pill(lang('Due today'), 'warning') . '</div>';
+                $output_term = pg_pill(lang('Due today'), 'warning');
             } elseif (-$days <= 7) {
-                $output_due .= '<div>' . pg_pill(lang(array('string' => 'due in {var:1} day{suffix:1}', 'vars' => -$days, 'suffix' => ($days == -1) ? '' : 's')), 'warning') . '</div>';
+                $output_term = pg_pill(lang(array('string' => 'due in {var:1} day{suffix:1}', 'vars' => -$days, 'suffix' => ($days == -1) ? '' : 's')), 'warning');
+            }
+
+            if ($output_term !== '') {
+                $output_due .= '<div>' . $output_term . '</div>';
             }
         }
     }
+
+    $status_text = $status_labels[$status] ?? $status;
 
     // Where the document stands with the tax authority. A sales invoice that
     // has not been sent says so plainly; a purchase invoice or a draft has
@@ -480,7 +487,8 @@ foreach ($invoices as $invoice) {
             'due' => pg_list_cell($output_due, 'align-middle text-nowrap', array('data-pg-sort-value' => $effective_due)),
             'account' => pg_list_cell('<span class="d-inline-block text-truncate pg-cell-truncate" title="' . h($account_title) . '">' . h($account_title) . '</span>', 'align-middle text-nowrap', array('data-pg-sort-value' => $account_title)),
             'direction' => pg_list_cell(h($direction_labels[$invoice['direction']] ?? $invoice['direction'])),
-            'status' => pg_list_cell(pg_pill($status_labels[$status] ?? $status, $status_themes[$status] ?? 'secondary'), 'align-middle'),
+            // The phone card has no Due Date: the term stands under the status there.
+            'status' => pg_list_cell(pg_pill($status_text, $status_themes[$status] ?? 'secondary') . pg_list_cell_phone_line($output_term), 'align-middle', array('data-pg-sort-value' => $status_text)),
         ) + $cells_edoc + array(
             'order' => pg_list_cell($order_cell),
             'tax' => pg_list_cell(h(erp_money_out_currency((int) $invoice['tax_total'], $currency)), 'align-middle', array('data-pg-sort-value' => (int) $invoice['tax_total'])),
@@ -497,13 +505,13 @@ $columns = array(
     'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
     'date' => array('heading' => lang('Date'), 'kind' => 'date'),
     'due' => array('heading' => lang('Due Date'), 'kind' => 'date'),
-    'account' => array('heading' => lang('Account')),
-    'direction' => array('heading' => lang('Direction')),
-    'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+    'account' => array('heading' => lang('Account'), 'card' => true),
+    'direction' => array('heading' => lang('Direction'), 'card' => true),
+    'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
 ) + ($edoc_column ? array('edoc' => array('heading' => lang('e-Document'), 'kind' => 'badge')) : array()) + array(
     'order' => array('heading' => lang('Order')),
     'tax' => array('heading' => erp_tax_label('tax'), 'kind' => 'money'),
-    'total' => array('heading' => lang('Total'), 'kind' => 'money'),
+    'total' => array('heading' => lang('Total'), 'kind' => 'money', 'card' => true),
     'outstanding' => array('heading' => lang('Outstanding'), 'kind' => 'money'),
     'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
 );

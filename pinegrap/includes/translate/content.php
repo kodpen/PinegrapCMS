@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/addresses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/mail_links.php');
 
 /**
  * The groups of non-page owners the Translations screen lists below the
@@ -1767,6 +1768,9 @@ function pg_tr_receipt_segments($row, &$position)
         $fields[] = 'order_receipt_email_header';
         $fields[] = 'order_receipt_email_footer';
     }
+
+    // The built-in subject is offered in the site's own language, as the mail asks for it.
+    $row['order_receipt_email_subject'] = pg_order_receipt_subject_in($row['order_receipt_email_subject'], pg_tr_source_language());
 
     $segments = array();
 

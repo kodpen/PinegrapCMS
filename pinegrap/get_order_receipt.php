@@ -1450,10 +1450,11 @@ function get_order_receipt_content($properties) {
         }
         
         // The tax-exempt line, and the reverse charge of a VAT id VIES
-        // confirmed, which exempts the order whatever the box setting is.
+        // confirmed. A placed order shows how it was sold, also after the store
+        // stopped offering the box.
         $vat_billing = pg_vat_customer_billing(
             array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
-            (ECOMMERCE_TAX_EXEMPT == true));
+            true);
 
         if ($vat_billing['tax_exempt']) {
             $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
@@ -1984,7 +1985,7 @@ function get_order_receipt_content($properties) {
                 $item['image_url'] = '';
 
                 if ($item['image_name'] != '') {
-                    $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                    $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                 }
 
                 // If calendars is enabled and this order item is for a calendar event,
@@ -2315,11 +2316,11 @@ function get_order_receipt_content($properties) {
             }
         }
 
-        // Tax-exempt when the customer ticked the box the store offers, or by
-        // the reverse charge of a VAT id VIES confirmed.
+        // Tax-exempt when the customer ticked the box, or by the reverse charge
+        // of a VAT id VIES confirmed; as sold, whatever the setting is now.
         $vat_billing = pg_vat_customer_billing(
             array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
-            (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT));
+            true);
         $tax_exempt = $vat_billing['tax_exempt'];
         $vat_note = $vat_billing['note'];
 

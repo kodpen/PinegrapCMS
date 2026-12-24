@@ -850,6 +850,7 @@ function ws_mail_reply_send($viewer, $conversation_id, $text)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . $now . "', first_reply_at), updated_at = '" . $now . "'
         WHERE id = '" . $conversation_id . "'");
+    ws_mail_notice_answered($conversation);
 
     // The card is drawn again where it sits, now marked "Answered", also
     // when the answer was written in Communication into another channel.

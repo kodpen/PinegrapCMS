@@ -7,7 +7,7 @@ module: cash_on_delivery
 ## What does My Invoices say of a paid order whose invoice is still open?
 - Paid, with nothing open: the order has `paid_at` and no part its gift cards left unpaid (`gift_card_short`). The balance and the overdue total leave it out; the ledger, the panel and the statement PDF still wait for the receipt.
 - One reader decides it for the reminders, My Invoices and the late fee: `erp_overdue_unpaid_documents()` (`includes/erp/notify.php`).
-- Money the account holds unallocated may be that very receipt, so it is set against such invoices before they come off the balance (`erp_storefront_paid_orders_off()`), each currency alone.
+- Money the account holds unallocated may be that very receipt, so it is set against such invoices before they come off the balance (`erp_storefront_paid_orders_off()`), each currency alone; the held money My Invoices names and the late fee uses is what is left after that (`erp-held-money-named.md`).
 - The late fee stops on the day of `paid_at` (`erp_late_fee_order_facts()`).
 - Before (#19218) the invoice read "43 days overdue" beside an order that read Paid.
 

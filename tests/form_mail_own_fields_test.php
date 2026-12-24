@@ -58,7 +58,8 @@ function _test_fmof_fill($record, $content, $html = false)
 				if (!isset($record['answers'][$field['id']])) continue;
 				$given = (array) $record['answers'][$field['id']];
 				$rows[] = array('form_field_id' => $field['id'], 'data' => $given[0], 'number_of_values' => count($given),
-					'name' => $field['name'], 'type' => $field['type'], 'office_use_only' => 0, 'rules' => null, 'file_name' => null);
+					'name' => $field['name'], 'type' => $field['type'], 'office_use_only' => 0, 'rules' => null, 'file_name' => null,
+					'data_type' => $record['data_types'][$field['id']] ?? 'standard');
 			}
 		} elseif (preg_match('/FROM form_fields\b/', $sql)) {
 			$rows = $record['fields'];

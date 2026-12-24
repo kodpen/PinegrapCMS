@@ -254,9 +254,10 @@ function ws_ai_setting_kinds()
                 'symbol'        => $text(lang('Symbol'), '__symbol', 10),
                 'exchange_rate' => array('decimal', array(0, 9999999999, 8, false), lang('Exchange Rate'), 'exchange_rate'),
                 'base'          => $bool(lang('Base Currency'), 'base'),
+                'keep_rate'     => $bool(lang('Keep my rate'), 'keep_rate'),
             ),
             'ask_always' => true,
-            'guide'      => 'exchange_rate is how much of it one unit of the base currency buys; a new one needs name, code and exchange_rate. base true makes it the currency every price is kept and charged in. For today\'s rates of all of them propose exchange_rates instead',
+            'guide'      => 'exchange_rate is how much of it one unit of the base currency buys; a new one needs name, code and exchange_rate. base true makes it the currency every price is kept and charged in. keep_rate true: rate updates leave its rate alone (never for the base). For today\'s rates of all of them propose exchange_rates instead',
         ),
         'exchange_rates' => array(
             'label'      => lang('Exchange Rates'),
@@ -268,7 +269,7 @@ function ws_ai_setting_kinds()
                 'refresh' => $bool(lang('Update all from the exchange rate services'), ''),
             ),
             'ask_always' => true,
-            'guide'      => 'create with refresh true runs Update Exchange Rates: every currency gets today\'s rate',
+            'guide'      => 'create with refresh true runs Update Exchange Rates: every currency gets today\'s rate, except those with keep_rate',
         ),
     );
 

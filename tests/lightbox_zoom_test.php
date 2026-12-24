@@ -75,7 +75,8 @@ function test_lightbox_zoom_arrow_keys_pan()
 	pg_assert_contains('panBy(horizontal ? step : 0, horizontal ? 0 : step);', $arrow, 'the arrow keys pan a zoomed picture');
 	pg_assert_contains('e.shiftKey ? KEY_PAN_STEP_BIG : KEY_PAN_STEP', $arrow, 'Shift pans a larger step');
 	pg_assert_contains("} else if (horizontal) {", $arrow, 'only Left/Right change the picture, and only at the fitted size');
-	pg_assert_contains('navigate(back ? -1 : +1);', $arrow, 'Left goes back, Right goes forward');
+	pg_assert_contains('navigate((back ? -1 : +1) * sideways());', $arrow, 'Left goes back, Right goes forward, the other way round on a right-to-left page');
+	pg_assert_contains("direction === 'rtl' ? -1 : 1;", lightbox_zoom_function($js, 'sideways'), 'read from the page\'s direction');
 
 	$pan = lightbox_zoom_function($js, 'panBy');
 	pg_assert_contains('clampPan();', $pan, 'keyboard panning stays inside the picture');

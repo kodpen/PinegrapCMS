@@ -377,7 +377,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -595,7 +595,8 @@ function test_assistant_panel_line_bar_never_covers_or_pins()
 	// With a pointer the bar sits in a room above the line as tall as the
 	// bar, so it covers no words of its line or of the line above.
 	pg_assert_true((bool) preg_match('/\.pg-assistant-tools\s*\{\s*position:\s*absolute;\s*top:\s*0;/', $css), 'the bar at the top of its own line box');
-	pg_assert_true((bool) preg_match('/@media \(hover: hover\)\s*\{\s*\.pg-assistant-line,\s*\.pg-assistant-line-me\s*\{\s*margin-top:\s*0;\s*padding-top:\s*calc\(var\(--pg-icon-button-size-sm\) \+ 8px\);/', $css), 'the room above every line');
+	pg_assert_true((bool) preg_match('/@media \(hover: hover\)\s*\{\s*\.pg-assistant-talk\s*\{[^}]*\}\s*\.pg-assistant-line,\s*\.pg-assistant-line-me\s*\{\s*margin-top:\s*0;\s*padding-top:\s*var\(--pg-assistant-gap\);/', $css), 'the room above every line');
+	pg_assert_true((bool) preg_match('/@media \(hover: hover\)\s*\{\s*\.pg-assistant-talk\s*\{\s*--pg-assistant-gap:\s*calc\(var\(--pg-icon-button-size-sm\) \+ 8px\);/', $css), 'as tall as the bar');
 	// A click never pins it: the line shows it on hover and on keyboard
 	// focus only, never on a mouse focus.
 	pg_assert_false(strpos($css, '.pg-assistant-line:focus-within > .pg-assistant-tools') !== false, 'no :focus-within');
@@ -609,4 +610,41 @@ function test_assistant_panel_line_bar_never_covers_or_pins()
 	pg_assert_contains('wrap.classList.add("is-hushed");', $talk, 'Escape hides it');
 	pg_assert_contains("event.preventDefault();\n                wrap.classList.remove(\"is-active\");", $talk, 'the column stays open');
 	pg_assert_contains(".pg-assistant-line.is-hushed > .pg-assistant-tools {\n  display: none;", $css, 'hushed');
+}
+
+/**
+ * The room above whatever comes first in the assistant's turn is the log's
+ * own, the same as above a line: a part put into the log needs no margin of
+ * its own, and the running work list never stands glued under the person's
+ * message.
+ */
+function test_assistant_panel_log_gives_the_room_between_its_parts()
+{
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	pg_assert_true((bool) preg_match('/\n\.pg-assistant-talk\s*\{\s*--pg-assistant-gap:\s*10px;/', $css), 'one value for the talk');
+	pg_assert_true((bool) preg_match('/\n\.pg-assistant-line\s*\{[^}]*margin-top:\s*var\(--pg-assistant-gap\);/', $css), 'above a line');
+	pg_assert_true((bool) preg_match('/\n\.pg-assistant-log > :not\(([^)]*)\)\s*\{\s*margin-top:\s*var\(--pg-assistant-gap\);/', $css, $found), 'above every other part of the log');
+
+	// Left out are the lines, which carry the room themselves, and the
+	// headings; never a part of the assistant's turn.
+	$left_out = array_map('trim', explode(',', $found[1] ?? ''));
+
+	foreach (array('steps', 'wait', 'card', 'failed') as $part) {
+		pg_assert_false(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' has the room');
+	}
+	foreach (array('line', 'day', 'place', 'mark', 'folded', 'earlier', 'empty', 'quiet') as $part) {
+		pg_assert_true(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' keeps its own');
+	}
+
+	// The running list and "Working…" are put straight into the log.
+	pg_assert_contains('log.appendChild(steps);', $talk);
+	pg_assert_contains('log.appendChild(wait);', $talk);
+	// "Working…" under the list is the same turn; a quiet line that answers
+	// the person's message has the room, and an answer with no words starts
+	// with its first part.
+	pg_assert_true((bool) preg_match('/\.pg-assistant-log > \.pg-assistant-steps \+ \.pg-assistant-wait\s*\{\s*margin-top:\s*10px;/', $css), 'one turn');
+	pg_assert_contains(".pg-assistant-line-me + .pg-assistant-quiet {\n  margin-top: var(--pg-assistant-gap);", $css);
+	pg_assert_contains(".pg-assistant-answer > :first-child {\n  margin-top: 0;", $css);
 }

@@ -1356,6 +1356,13 @@
             out.appendChild(feedback);
         }
 
+        // A permission the application lacks (pg_assistant_permission.js).
+        var permission = (item.permission && window.pgAssistantPermission) ? window.pgAssistantPermission.card(item.permission, job.post, job.asked) : null;
+
+        if (permission) {
+            out.appendChild(permission);
+        }
+
         out.appendChild(mark("go", goOn(item, words, job.goOn)));
 
         var row = links(item.links);

@@ -86,10 +86,7 @@ function test_shipment_lookup_pick_order()
 // The answer holds the parcel fields only, whatever the rows carry.
 function test_shipment_lookup_answer_keeps_shipping_fields_only()
 {
-	$ship_tos = array(
-		array('id' => '3', 'shipping_method_code' => 'tr-aras', 'address_1' => 'Street 1', 'phone_number' => '555'),
-		array('id' => '5', 'shipping_method_code' => ''),
-	);
+	$methods = array(3 => 'tr-aras', 5 => '');
 	$rows = array(
 		3 => array(
 			array('id' => '11', 'number' => '1234567890', 'carrier' => '', 'tracking_url' => '', 'status' => 'in_transit',
@@ -103,7 +100,7 @@ function test_shipment_lookup_answer_keeps_shipping_fields_only()
 		),
 	);
 
-	$parcels = pg_shipment_lookup_parcels($ship_tos, $rows, '');
+	$parcels = pg_shipment_lookup_parcels($methods, $rows, '');
 
 	pg_assert_same(2, count($parcels));
 
@@ -125,7 +122,7 @@ function test_shipment_lookup_answer_keeps_shipping_fields_only()
 // A parcel row of an address the order does not have is never shown.
 function test_shipment_lookup_answer_ignores_foreign_rows()
 {
-	$parcels = pg_shipment_lookup_parcels(array(array('id' => '3', 'shipping_method_code' => '')), array(8 => array(array('number' => '999'))), '');
+	$parcels = pg_shipment_lookup_parcels(array(3 => ''), array(8 => array(array('number' => '999'))), '');
 
 	pg_assert_same(array(), $parcels);
 }

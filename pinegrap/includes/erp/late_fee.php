@@ -21,6 +21,12 @@
  * invoice's own currency and the fee turned into the base currency at the
  * invoice's booked rate.
  *
+ * Money the account holds and no document has taken is set against the
+ * invoice due first, in its own currency, from the day it came in
+ * (held_money.php): a customer who has paid owes no fee for the days after,
+ * matched or not. Matching it by hand changes the days not charged yet only,
+ * as the next fee starts after the last day charged.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -159,7 +165,8 @@ function erp_late_fee_settings_save($rate_text, $tax_rate_text)
  *
  * @param int    $total       What the invoice claims, kurus
  * @param string $due_date    Y-m-d
- * @param array  $reductions  Payments and returns: [['date' => Y-m-d, 'amount' => kurus], ...]
+ * @param array  $reductions  Payments and returns: [['date' => Y-m-d, 'amount' => kurus], ...];
+ *                            a negative amount is owed again from that day
  * @param string $after       Y-m-d, the last day already charged, or ''
  * @param string $as_of       Y-m-d
  * @param float  $rate        Percent a month
@@ -194,10 +201,14 @@ function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of
             break;
         }
 
-        if (($date > $cursor) && ($owed > 0)) {
-            $span = erp_aging_days($cursor, $date);
-            $kurus_days += $owed * $span;
-            $days += $span;
+        // A day on which nothing is owed is passed over: what is owed again
+        // later runs from its own day.
+        if ($date > $cursor) {
+            if ($owed > 0) {
+                $span = erp_aging_days($cursor, $date);
+                $kurus_days += $owed * $span;
+                $days += $span;
+            }
             $cursor = $date;
         }
 
@@ -329,8 +340,7 @@ function erp_late_fee_day($value)
  * nothing is left out.
  *
  * @param array  $invoices  [[id, full_number, grand_total, grand_total_base, effective_due,
- *                          reductions => [['date' => Y-m-d, 'amount' => minor units], ...],
- *                          fee_due => erp_late_fee_order_facts()], ...]
+ *                          reductions => [['date' => Y-m-d, 'amount' => minor units], ...]], ...]
  * @param string $after     Y-m-d, the day before the first one counted, or ''
  * @param string $as_of     Y-m-d
  * @param float  $rate      Percent a month
@@ -341,7 +351,7 @@ function erp_late_fee_lines($invoices, $after, $as_of, $rate)
     $result = array('total' => 0, 'lines' => array());
 
     foreach ($invoices as $invoice) {
-        $fee = erp_late_fee_for_document((int) $invoice['grand_total'], (int) $invoice['grand_total_base'], (string) ($invoice['fee_due'] ?? $invoice['effective_due']),
+        $fee = erp_late_fee_for_document((int) $invoice['grand_total'], (int) $invoice['grand_total_base'], (string) $invoice['effective_due'],
             $invoice['reductions'], $after, $as_of, $rate);
 
         if ($fee['fee'] <= 0) {
@@ -413,7 +423,9 @@ function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate)
  * @param string $from   Y-m-d, '' for the default
  * @param string $as_of  Y-m-d, '' for today
  * @return array  rate, tax_rate, from, to, after, total (kurus), lines => [[invoice_id,
- *                full_number, due_date, days, average, fee], ...], left_out => erp_late_fee_left_out()
+ *                full_number, due_date, days, average, fee], ...], left_out => erp_late_fee_left_out(),
+ *                held => currency => minor units the account holds unmatched on the last day,
+ *                held_off => base minor units that money took off the total
  */
 function erp_late_fee_account($account_id, $from = '', $as_of = '')
 {
@@ -449,6 +461,8 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
         'total' => 0,
         'lines' => array(),
         'left_out' => null,
+        'held' => array(),
+        'held_off' => 0,
     );
 
     if (!erp_late_fee_ready() || ($result['rate'] <= 0) || ($charged >= $as_of)) {
@@ -456,8 +470,18 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
     }
 
     $invoices = erp_late_fee_invoices($account_id, $charged, $as_of);
+
+    if (!$invoices) {
+        return $result;
+    }
+
+    $days = erp_held_money_history($account_id, $as_of);
+    $matched_only = erp_late_fee_lines($invoices, $after, $as_of, $result['rate']);
+    $invoices = erp_held_money_cover($invoices, $days, erp_base_currency(), erp_fx_enabled());
     $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate']);
 
+    $result['held'] = $days ? end($days) : array();
+    $result['held_off'] = max(0, $matched_only['total'] - $sum['total']);
     $result['total'] = $sum['total'];
     $result['lines'] = $sum['lines'];
     $result['left_out'] = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $result['rate']);
@@ -482,7 +506,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 
     // Still open, or something came off it after its due date and the last
     // day charged: the rest earned no fee whatever their history.
-    $invoices = (array) db_items("SELECT i.id, i.full_number, i.grand_total, i.grand_total_base, i.order_id, " . $due . " AS effective_due
+    $invoices = (array) db_items("SELECT i.id, i.full_number, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.order_id, " . $due . " AS effective_due
         FROM erp_invoices i
         WHERE i.account_id = '" . (int) $account_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'
           AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
@@ -526,12 +550,15 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
  *
  * An order that is paid (erp_overdue_unpaid_documents()) owes nothing from
  * the day its payment came, though its invoice waits for the receipt. An
- * order paid at the door owes nothing before it is delivered.
+ * order paid at the door owes nothing before it is delivered: its whole amount
+ * is off from the start and owed again from that day. As reductions both also
+ * keep the invoice from taking a share of the money the account holds
+ * (erp_held_money_cover()).
  *
  * @param array $invoices   With order_id, effective_due and reductions
  * @param array $orders     erp_overdue_orders()
  * @param array $owed_from  pg_order_cod_owed_from()
- * @return array  the invoices, with fee_due where the fee starts after the due date
+ * @return array  the invoices, with those reductions added
  */
 function erp_late_fee_order_facts($invoices, $orders, $owed_from)
 {
@@ -546,7 +573,8 @@ function erp_late_fee_order_facts($invoices, $orders, $owed_from)
         }
 
         if (isset($owed_from[$order_id]) && ($owed_from[$order_id] > (string) $invoice['effective_due'])) {
-            $invoices[$key]['fee_due'] = $owed_from[$order_id];
+            $invoices[$key]['reductions'][] = array('date' => '1000-01-01', 'amount' => (int) $invoice['grand_total']);
+            $invoices[$key]['reductions'][] = array('date' => $owed_from[$order_id], 'amount' => -(int) $invoice['grand_total']);
         }
     }
 
@@ -590,6 +618,39 @@ function erp_late_fee_left_out_text($fee)
         erp_percent_text($fee['rate']),
         erp_money_out((int) $fee['left_out']['total']),
     )));
+}
+
+/**
+ * What the money the account holds unmatched does to the fee, as a line of
+ * text for a screen: how much it took off, and what is held on the last day. Money that
+ * took nothing off because it is in another currency than what is overdue is
+ * named with that reason.
+ *
+ * @param array $fee  From erp_late_fee_account()
+ * @return string  '' when there is no such money
+ */
+function erp_late_fee_held_text($fee)
+{
+    $texts = array();
+    $amounts = array();
+
+    foreach ($fee['held'] as $code => $amount) {
+        $amounts[] = erp_money_out_currency((int) $amount, (string) $code, false);
+    }
+
+    $held = implode(', ', $amounts);
+
+    if ((int) $fee['held_off'] > 0) {
+        $texts[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out((int) $fee['held_off'])));
+
+        if ($held !== '') {
+            $texts[] = lang(array('string' => 'Held on {var:1}: {var:2}.', 'vars' => array(prepare_form_data_for_output($fee['to'], 'date', false), $held)));
+        }
+    } elseif ($held !== '') {
+        $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.', 'vars' => $held));
+    }
+
+    return implode(' ', $texts);
 }
 
 /**
@@ -683,8 +744,18 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
             . h(lang(array('string' => 'Count from {var:1}', 'vars' => prepare_form_data_for_output($fee['left_out']['from'], 'date', false)))) . '</a>';
     }
 
+    $output_held = (($fee['total'] > 0) || ($fee['held_off'] > 0) || ($output_left_out !== '')) ? h(erp_late_fee_held_text($fee)) : '';
+
+    if ($output_held !== '') {
+        $output_held = '<div class="small fg-secondary mt-3">' . $output_held . '</div>';
+    }
+
     if ($fee['total'] <= 0) {
-        return ($output_left_out !== '') ? erp_late_fee_panel_row($output_left_out) : '';
+        if ($output_left_out !== '') {
+            return erp_late_fee_panel_row($output_left_out) . $output_held;
+        }
+
+        return ($output_held !== '') ? erp_late_fee_panel_row(h(lang('There is no late payment fee to charge for this period.'))) . $output_held : '';
     }
 
     $button = '';
@@ -695,6 +766,7 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
     }
 
     return erp_late_fee_panel_row(h(erp_late_fee_summary_text($fee)), $button)
+        . $output_held
         . (($output_left_out !== '') ? '<div class="small fg-secondary mt-3">' . $output_left_out . '</div>' : '');
 }
 
@@ -777,6 +849,10 @@ function erp_late_fee_draft_locked($account, $from, $as_of, $user_id, $fail)
             $line['days'],
             erp_money_out($line['fee']),
         )));
+    }
+
+    if ($fee['held_off'] > 0) {
+        $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
     }
 
     $tax_rate = ($fee['tax_rate'] === null) ? (float) erp_account_zone_rate((int) $account['id']) : (float) $fee['tax_rate'];

@@ -534,7 +534,8 @@ function pg_return_add_days($date, $days)
  * delivery date (every parcel of the delivery arrived, pg_return_parcel_delivery())
  * opens them by itself. Without one the delivery is estimated: three days
  * after the ship date, the recipient's own expected delivery date, or the day
- * the latest parcel known to have arrived did, whichever is latest. The first
+ * the latest parcel known to have arrived did, whichever is latest; with none
+ * of them known, three days after the day the parcel was sent. The first
  * two may be dates the checkout planned rather than ones that happened, so
  * the latest is taken: an estimate that is too late gives the customer a few
  * days more, one that is too early would cut their legal period short.
@@ -544,8 +545,9 @@ function pg_return_add_days($date, $days)
  *
  * @param array  $dates delivered (known, Y-m-d), parcel_delivered (the latest
  *                      parcel that arrived while others have not), ship_date
- *                      and delivery_date (from ship_tos); a missing or empty
- *                      date is unknown
+ *                      and delivery_date (from ship_tos), parcel_sent (the
+ *                      day the latest parcel left); a missing or empty date
+ *                      is unknown
  * @param string $today Y-m-d in the site's time zone
  * @return array|null delivered, estimated, deadline, open; null when no date
  *                    is known or today is not a date
@@ -579,8 +581,15 @@ function pg_return_window($dates, $today)
             $candidates[] = $parcel;
         }
 
+        // An order whose shipping method knows no time has no planned date.
         if (empty($candidates)) {
-            return null;
+            $sent = pg_return_date(isset($dates['parcel_sent']) ? $dates['parcel_sent'] : '');
+
+            if ($sent === '') {
+                return null;
+            }
+
+            $candidates[] = pg_return_add_days($sent, PG_RETURN_DELIVERY_DAYS);
         }
 
         // Y-m-d strings sort as the dates they are.
@@ -1214,15 +1223,17 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $rich = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
 
     $rows = db_items(
-        "SELECT id, number" . ($rich ? ", carrier, delivered_at" : "") . "
+        "SELECT id, number" . ($rich ? ", carrier, status, source, created_at, shipped_at, delivered_at" : "") . "
         FROM shipping_tracking_numbers
         WHERE (ship_to_id = '" . $ship_to_id . "') AND (TRIM(number) != '')
         ORDER BY id");
 
     $method_code = (string) $ship_to['shipping_method_code'];
+    $method = pg_shipment_methods(array($ship_to_id))[$ship_to_id];
     $default_carrier = function_exists('pg_shipping_default_carrier') ? pg_shipping_default_carrier() : '';
     $parcels = array();
     $arrivals = array();
+    $sent_at = 0;
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
     $sale = pg_shipment_later_sale((count($rows) > 1) ? pg_shipment_later_parcels($ship_to_id) : array(), (string) $ship_to['delivery_date']);
@@ -1231,13 +1242,15 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         $carrier = $rich ? strtolower(trim((string) $row['carrier'])) : '';
 
         if (($carrier === '') || !function_exists('pg_shipping_carrier_exists') || !pg_shipping_carrier_exists($carrier)) {
-            $carrier = function_exists('pg_shipping_carrier') ? pg_shipping_carrier((string) $row['number'], $method_code, $default_carrier) : '';
+            $carrier = function_exists('pg_shipping_carrier') ? pg_shipping_carrier((string) $row['number'], $method, $default_carrier) : '';
         }
 
         $delivered = ($rich && ((int) $row['delivered_at'] > 0)) ? date('Y-m-d', (int) $row['delivered_at']) : '';
 
         if (($sale === null) || !in_array((int) $row['id'], $sale['later'], true)) {
             $arrivals[] = $delivered;
+            // A bought label the carrier has not reported on was not sent yet.
+            $sent_at = max($sent_at, pg_shipment_later_left($row));
         }
 
         $parcels[] = array(
@@ -1259,6 +1272,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         'parcel_delivered' => $arrived['latest'],
         'ship_date'        => ($sale !== null) ? $sale['ship_date'] : (string) $ship_to['ship_date'],
         'delivery_date'    => ($sale !== null) ? $sale['delivery_date'] : (string) $ship_to['delivery_date'],
+        'parcel_sent'      => ($sent_at > 0) ? date('Y-m-d', $sent_at) : '',
     ), $today);
 
     return array(
@@ -4248,17 +4262,32 @@ function pg_return_amount_cents($value)
  * goods in proportion to their price, as the ERP brings it back
  * (erp_return_credit_quantities()).
  *
- * @param array $lines      order item id => price (a unit, minor units),
- *                          quantity, tax_total (the line's), donation (bool,
- *                          pg_order_discount_order_lines())
- * @param array $quantities order item id => how many go back
- * @param int   $discount   orders.discount
+ * An order in a currency without decimals ($step 100) is given back in whole
+ * units: pg_return_refund_estimate_whole().
+ *
+ * @param array    $lines      order item id => price (a unit, minor units),
+ *                             quantity, tax_total (the line's), donation (bool,
+ *                             pg_order_discount_order_lines()), tax_rate
+ * @param array    $quantities order item id => how many go back
+ * @param int      $discount   orders.discount
+ * @param int      $step       pg_order_money_step() of the order
+ * @param int|null $order_tax  orders.tax
+ * @param array    $earlier    order item id => how many earlier refunds gave back
  * @return int minor units, never below zero
  */
-function pg_return_refund_estimate($lines, $quantities, $discount)
+function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array())
 {
     $lines = is_array($lines) ? $lines : array();
     $discount = max(0, (int) $discount);
+
+    if ((int) $step > 1) {
+        $step = pg_money_step_kept($step, array_merge(array($discount, (int) $order_tax), array_column($lines, 'price'), array_column($lines, 'tax_total')));
+
+        if ($step > 1) {
+            return pg_return_refund_estimate_whole($lines, (array) $quantities, $discount, $step, $order_tax, (array) $earlier);
+        }
+    }
+
     $subtotal = 0;
 
     foreach ($lines as $line) {
@@ -4322,6 +4351,105 @@ function pg_return_refund_estimate($lines, $quantities, $discount)
     // A return of credit lines alone gives nothing back, never a refund
     // below zero.
     return max(0, $amount);
+}
+
+/**
+ * pg_return_refund_estimate() in whole units of the currency. Each line's
+ * discount and tax are the whole figures the order charged on it
+ * (pg_order_discount_shares(), pg_order_line_charged_taxes()), and the pieces
+ * that go back take the difference between what all pieces given back so far
+ * come to with them and without them, so the refunds of an order add up to
+ * what its goods cost however the pieces are split. Pure.
+ *
+ * @param array    $lines      as pg_return_refund_estimate() takes them
+ * @param array    $quantities order item id => how many go back
+ * @param int      $discount   orders.discount, whole
+ * @param int      $step       the currency's smallest unit in hundredths, above 1
+ * @param int|null $order_tax  orders.tax
+ * @param array    $earlier    order item id => how many earlier refunds gave back
+ * @return int minor units, never below zero
+ */
+function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, $order_tax, $earlier)
+{
+    $charged = array();
+
+    foreach ($lines as $id => $line) {
+        $charged[$id] = array(
+            'amount'   => (int) $line['price'] * max(1, (int) $line['quantity']),
+            'rate'     => isset($line['tax_rate']) ? $line['tax_rate'] : null,
+            'tax'      => (int) $line['tax_total'],
+            'donation' => !empty($line['donation']),
+        );
+    }
+
+    $taxes = pg_order_line_charged_taxes($charged, $discount, $order_tax, $step);
+    $shares = pg_order_discount_shares($discount, $charged, $step);
+
+    // The whole units of a figure that $part of its $whole stand for.
+    $upto = function ($figure, $part, $whole) use ($step) {
+        return (int) pg_round_to_step((int) round($figure * $part / max(1, $whole)), $step);
+    };
+
+    $amount = 0;
+    $chosen = array();
+    $goods = 0;
+    $before = 0;
+    $after = 0;
+
+    foreach ($lines as $id => $line) {
+        $sold = max(1, (int) $line['quantity']);
+        $given = min($sold, max(0, (int) (isset($earlier[$id]) ? $earlier[$id] : 0)));
+        $count = min($sold - $given, max(0, (int) (isset($quantities[$id]) ? $quantities[$id] : 0)));
+        $extra = $taxes[$id] - $shares[$id];
+
+        if ($count > 0) {
+            $chosen[$id] = true;
+            $amount += (int) $line['price'] * $count + $upto($extra, $given + $count, $sold) - $upto($extra, $given, $sold);
+        }
+
+        if ((int) $line['price'] > 0) {
+            $goods += (int) $line['price'] * $sold;
+            $before += (int) $line['price'] * $given;
+            $after += (int) $line['price'] * ($given + $count);
+        }
+    }
+
+    // A line below zero left out comes back with the goods.
+    if ($after > $before) {
+        foreach ($lines as $id => $line) {
+            if (((int) $line['price'] < 0) && !isset($chosen[$id]) && empty($earlier[$id])) {
+                $worth = $charged[$id]['amount'] - $shares[$id] + $taxes[$id];
+                $amount += $upto($worth, $after, $goods) - $upto($worth, $before, $goods);
+            }
+        }
+    }
+
+    return max(0, $amount);
+}
+
+/**
+ * What the other returns of an order whose refund was made gave back.
+ *
+ * @param int $order_id
+ * @param int $return_id  the return left out
+ * @return array order item id => quantity
+ */
+function pg_return_refunded_quantities($order_id, $return_id)
+{
+    $given = array();
+
+    foreach ((array) db_items(
+        "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
+        FROM order_returns
+        JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "')
+            AND (order_returns.id != '" . (int) $return_id . "')
+            AND (order_returns.refunded_at > 0)
+        GROUP BY order_return_items.order_item_id") as $row) {
+        $given[(int) $row['order_item_id']] = (int) $row['quantity'];
+    }
+
+    return $given;
 }
 
 /**
@@ -4581,7 +4709,7 @@ function pg_return_refund_plan($return)
 
     $rows = db_items(
         "SELECT order_items.id, order_items.product_id, order_items.price, order_items.quantity, order_items.tax_total,
-            products.selection_type
+            " . (pg_schema_has('order_items', 'tax_rate') ? "order_items.tax_rate," : "") . " products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order['id'] . "') AND (order_items.saved_for_later = 0)
@@ -4596,7 +4724,9 @@ function pg_return_refund_plan($return)
     }
 
     $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
-    $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0);
+    $step = pg_order_money_step((int) $order['id']);
+    $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
+        (int) ($order['tax'] ?? 0), ($step > 1) ? pg_return_refunded_quantities((int) $order['id'], (int) $return['id']) : array());
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
@@ -5003,7 +5133,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // back to received.
         $issued = pg_credit_refund_issue($customer_id, $amount,
             'Refund of return request #' . (int) $return['id'] . ' of order #' . $plan['order']['order_number'], (int) $user_id,
-            $split['payment'], $credit_rate);
+            $split['payment'], $credit_rate, pg_order_money_step((int) $return['order_id']));
 
         if ($issued['card_id'] <= 0) {
             if ($erp_on) {

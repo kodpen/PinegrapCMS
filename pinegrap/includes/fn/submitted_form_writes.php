@@ -366,6 +366,11 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
         "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
         array((string) (int) $form_id, (string) (int) $field['id'], (string) (int) $file_id, (string) $field['name']));
 
+    // The address of the replaced file leads to the new one.
+    if ($file_id > 0) {
+        pg_record_old_file_keep($form_id, $field['id'], $removed);
+    }
+
     return $removed;
 }
 
@@ -374,7 +379,7 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
  *
  * @param int|string $form_id
  * @param array      $field_ids
- * @return int[]
+ * @return array form_fields.id => files.id
  */
 function pg_submitted_form_upload_ids($form_id, array $field_ids)
 {
@@ -384,26 +389,36 @@ function pg_submitted_form_upload_ids($form_id, array $field_ids)
         return array();
     }
 
-    return array_map('intval', db_values("SELECT file_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (file_id > 0) AND (form_field_id IN (" . implode(',', $field_ids) . "))"));
+    return array_map('intval', array_column(db_items("SELECT form_field_id, file_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (file_id > 0) AND (form_field_id IN (" . implode(',', $field_ids) . "))"), 'file_id', 'form_field_id'));
 }
 
 /**
  * Deletes, of the files a submission named before a save, the uploads that
- * nothing names after it: no answer, no other place and no revision.
+ * nothing names after it: no answer, no other place and no revision. The
+ * address of each leads to the file its field has now.
  *
- * @param int[] $file_ids pg_submitted_form_upload_ids(), read before the save
+ * @param array $file_ids pg_submitted_form_upload_ids(), read before the save
+ * @param int   $form_id  the submission
  * @return array names of the files deleted
  */
-function pg_submitted_form_forget_replaced(array $file_ids)
+function pg_submitted_form_forget_replaced(array $file_ids, $form_id = 0)
 {
-    return $file_ids ? pg_record_files_delete(pg_record_revision_files_unnamed($file_ids)) : array();
+    $files = $file_ids ? pg_record_revision_files_unnamed($file_ids) : array();
+    $deleted = $files ? pg_record_files_delete($files) : array();
+
+    foreach ($files as $file) {
+        pg_record_old_file_keep($form_id, array_search((int) $file['id'], $file_ids, true), $file['name']);
+    }
+
+    return $deleted;
 }
 
 /**
  * Deletes a submitted form with everything that names it: the uploaded
  * files it owns (pg_record_files_owned()), the forms and form_data rows,
  * its revisions with the uploads only they named, its signatures, its view rows, its
- * comment thread (data/submitted-form-delete-thread.md) and its SEO audit
+ * comment thread (data/submitted-form-delete-thread.md), its messages still
+ * waiting to be sent (pg_submitted_form_mails_drop()) and its SEO audit
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
@@ -454,6 +469,9 @@ function pg_submitted_form_delete($form_id)
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
 
+    // Its e-mails and WhatsApp message that have not left yet.
+    pg_submitted_form_mails_drop(array($form_id));
+
     // Its "A custom form was submitted" bell rows and their read marks; the
     // main menu's Forms count, which may have held it, is read afresh.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
@@ -474,6 +492,7 @@ function pg_submitted_form_delete($form_id)
 
     // Its earlier address names (form_old_address).
     pg_record_old_address_delete($form_id);
+    pg_record_old_file_delete('form_id', $form_id);
 
     // The view rows the form view directory feature counts.
     pg_sfv_delete_views('submitted_form_id', $form_id);

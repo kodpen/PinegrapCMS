@@ -18,7 +18,7 @@ description: A transfer between tills of two currencies takes what left and what
 ## Where is the difference counted?
 - In the all-tills cash flow report, on the transfer's date, as "Exchange difference": neither money in nor out, but in the opening, the balance, the CSV and Excel files and the API report (`exchange_difference`). Its column and card show only in a period that has one. For one till the transfer is its money in or out (`erp-cashflow-report.md`).
 - In the accountant's pack: a row under Receipts and payments of the Summary sheet.
-- No profit report counts exchange differences, neither these nor the invoices'.
+- In Profit and loss, with the differences written on accounts (`erp-profit-exchange-difference.md`).
 
 ## What does the form ask?
 - Transfer shows "Amount that arrived" only while the two tills hold two currencies, and the rate the two amounts make under it, the dearer currency as the one. No rate is asked for.

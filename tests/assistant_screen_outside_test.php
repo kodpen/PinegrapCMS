@@ -154,7 +154,7 @@ function test_assistant_screen_outside_poll()
 {
 	assistant_screen_outside_test_with(function ($user) {
 		$page = array('page' => ASSISTANT_SCREEN_OUTSIDE_PAGE);
-		pg_assert_same(array('look' => false, 'fill' => null), ws_ai_outside_poll($user, $page));
+		pg_assert_same(array('look' => false, 'fill' => null, 'looked' => null), ws_ai_outside_poll($user, $page));
 
 		ws_ai_outside_change($user, function ($person) use ($user) {
 			$person['looks']['s' . $user . '-' . str_repeat('b', 24)] = time();
@@ -377,6 +377,157 @@ function test_assistant_screen_outside_poll_alone()
 		. 'echo json_encode(ws_ai_outside_poll($user, array("page" => "abcdef12")));'
 		. 'ws_ai_screen_watch_mark($user, false); pg_assistant_panel_mark($user, false);';
 	$said = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg($code) . ' 2>&1');
-	pg_assert_same(array('look' => true, 'fill' => array('id' => 's' . $user . '-' . str_repeat('d', 24), 'rev' => 1)), json_decode($said, true), $said);
+	pg_assert_same(array('look' => true, 'fill' => array('id' => 's' . $user . '-' . str_repeat('d', 24), 'rev' => 1), 'looked' => null), json_decode($said, true), $said);
 	pg_assert_same(array(), glob(ws_ai_outside_path($user) . '*'));
+}
+
+// A look the column answers while the caller waits: a process beside this
+// one plays the column. What the caller got.
+function assistant_screen_outside_test_waited($user, $device, $answer, $wait = 10)
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. 'require PG_FUNCTIONS_DIR . "/includes/workspace/ai_screen.php";'
+		. '$until = microtime(true) + 9;'
+		. 'do { $ids = array_keys((array) (ws_ai_outside_file(' . $user . ')["looks"] ?? array())); usleep(20000); } while (!$ids && (microtime(true) < $until));'
+		. 'foreach ($ids as $id) { ws_ai_outside_change($id, function ($file) { return array_merge($file, ' . var_export($answer, true) . '); }); }';
+	$column = proc_open(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code), array(), $pipes);
+	$look = ws_ai_outside_look($user, $device, 'Claude', $wait);
+	proc_close($column);
+
+	return $look;
+}
+
+// The mark of the last look is made as the text is handed out: the last one
+// alone, whichever connection's, and also on a screen that gave no fields.
+function test_assistant_screen_outside_looked_kept()
+{
+	assistant_screen_outside_test_with(function ($user) {
+		$answer = array('answered' => time(), 'text' => 'Heading: Orders', 'where' => ws_ai_outside_where('view_orders.php|'), 'session' => ws_ai_outside_session());
+
+		foreach (array(5, 6) as $device) {
+			$look = assistant_screen_outside_test_waited($user, $device, $answer);
+			pg_assert_true($look['seen']);
+			$looked = ws_ai_outside_file($user)['looked'];
+			pg_assert_same(array($look['id'], $device), array($looked['id'], $looked['device']));
+			pg_assert_true(ws_ai_outside_looked_here($looked, $answer['where'], $answer['session']));
+		}
+
+		// Read nothing: no mark, and the one before stands.
+		$before = ws_ai_outside_file($user)['looked'];
+		pg_assert_same('late', ws_ai_outside_look($user, 7, 'Other', 0)['why']);
+		pg_assert_same($before, ws_ai_outside_file($user)['looked']);
+
+		pg_assistant_panel_mark($user, false);
+		pg_assert_same('shut', ws_ai_outside_look($user, 7, 'Other', 0)['why']);
+		pg_assert_same($before, ws_ai_outside_file($user)['looked']);
+
+		// The switch takes it away, and a look that ends after it makes no
+		// file again.
+		ws_ai_screen_watch_mark($user, false);
+		pg_assert_same('off', ws_ai_outside_look($user, 7, 'Other', 0)['why']);
+		pg_assert_false(ws_ai_outside_looked_keep($user, $before['id'], $before));
+		pg_assert_same(array(), ws_ai_outside_file($user));
+	});
+}
+
+// The column's answer names the screen and the session; the names themselves
+// are not kept.
+function test_assistant_screen_outside_looked_where()
+{
+	assistant_screen_outside_test_with(function ($user) {
+		$id = 's' . $user . '-' . str_repeat('e', 24);
+		ws_ai_outside_change($id, function () {
+			return array('device' => 5);
+		}, true);
+		ws_ai_outside_change($user, function () use ($id) {
+			return array('looks' => array($id => time()));
+		}, true);
+		assistant_screen_outside_test_act($user, array('do' => 'look', 'text' => 'x', 'screen' => 'edit_contact.php', 'where' => 'edit_contact.php|contact:7'));
+		$file = ws_ai_outside_file($id);
+		pg_assert_same(ws_ai_outside_where('edit_contact.php|contact:7'), $file['where']);
+		pg_assert_same(ws_ai_outside_session(), $file['session']);
+		pg_assert_false(strpos((string) json_encode($file), 'contact:7'), 'the address is not kept');
+		ws_ai_outside_forget($user);
+	});
+}
+
+// On the screen that was looked at alone, and in its session.
+function test_assistant_screen_outside_looked_here()
+{
+	$user = ASSISTANT_SCREEN_OUTSIDE_USER;
+	$where = ws_ai_outside_where('edit_contact.php|contact:7');
+	$looked = array('id' => 's' . $user . '-' . str_repeat('a', 24), 'device' => 5, 'where' => $where, 'session' => 'one', 'at' => time());
+
+	pg_assert_true(ws_ai_outside_looked_here($looked, $where, 'one'));
+	pg_assert_false(ws_ai_outside_looked_here($looked, ws_ai_outside_where('edit_contact.php|contact:8'), 'one'), 'another record');
+	pg_assert_false(ws_ai_outside_looked_here($looked, $where, 'two'), 'another session');
+	pg_assert_false(ws_ai_outside_looked_here(null, $where, 'one'));
+	pg_assert_false(ws_ai_outside_looked_here(array('where' => '') + $looked, ws_ai_outside_where(array('x')), 'one'), 'a screen nobody named');
+}
+
+// The line: the connection's own name, whole in the sentence, and the
+// parts around it.
+function test_assistant_screen_outside_looked_line()
+{
+	$line = ws_ai_outside_looked_line('s1-x', 'My <b> helper', '14:32');
+	pg_assert_same('My <b> helper', $line['name'], 'escaped where it is drawn');
+	pg_assert_same($line['before'] . $line['name'] . $line['after'], $line['said']);
+	pg_assert_contains('14:32', $line['before'] . $line['after']);
+	pg_assert_same(lang('An application'), ws_ai_outside_looked_line('s1-x', ' ', '14:32')['name']);
+
+	$now = strtotime('2026-12-24 12:00:00');
+	$today = ws_ai_outside_looked_time($now - 60, $now);
+	pg_assert_same(get_absolute_time(array('timestamp' => $now - 60, 'type' => 'time', 'format' => 'plain_text')), $today);
+	pg_assert_contains(lang('Yesterday') . ' ', ws_ai_outside_looked_time($now - 86400, $now));
+}
+
+// Drawn as text, cut by its width with the whole in the title; one place for
+// it, empty or not, and each look spoken once.
+function test_assistant_screen_outside_looked_drawn()
+{
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+	pg_assert_contains('return (reachable() && inFront()) ? {page: me, where: where()} : null;', $js, 'with the call the column makes');
+	pg_assert_contains('window.localStorage.getItem(SPOKEN) === looked.id', $js);
+	pg_assert_contains('lookedSaid.setAttribute("role", "status");', $js);
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = <<<'JS'
+function node(tag) {
+	return {tag: tag, className: "", textContent: "", title: "", kids: [], appendChild: function (one) { this.kids.push(one); return one; }, addEventListener: function () {}};
+}
+global.window = {};
+global.document = {readyState: "loading", addEventListener: function () {}, createElement: node, createDocumentFragment: function () { return node("#"); }};
+JS;
+	$script .= "\n" . $js . "\n" . <<<'JS'
+var rows = window.pgAssistantWatching({on: "Watching"}, {id: "a", said: "X <i> looked, 1", before: "", name: "X <i>", after: " looked, 1"}, function () {}).kids;
+var empty = window.pgAssistantWatching({on: "Watching"}, null, function () {}).kids[1];
+console.log(JSON.stringify([rows[1].title, rows[1].kids.map(function (one) { return one.tag + ":" + one.textContent; }), empty.className, empty.kids.length]));
+JS;
+	$file = tempnam(sys_get_temp_dir(), 'pglook');
+	file_put_contents($file, $script);
+	$said = json_decode((string) shell_exec('node ' . escapeshellarg($file) . ' 2>&1'), true);
+	unlink($file);
+	pg_assert_same(array('X <i> looked, 1', array('span:', 'bdi:X <i>', 'span: looked, 1'), 'pg-text-meta pg-assistant-looked', 0), $said);
+	pg_assert_contains('window.pgAssistantWatching(', pg_test_read_source(PG_FUNCTIONS_DIR . '/design_examples.php'));
+}
+
+// The connection is asked for in the bell's look, a panel request: a part of
+// the API that is closed to the panel would end it with an empty answer.
+function test_assistant_screen_outside_looked_in_the_panel()
+{
+	$user = ASSISTANT_SCREEN_OUTSIDE_USER;
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("PG_INIT_LOADED", true);'
+		. 'function db_value($sql) { return 0; } function pg_schema_has($table, $column = "") { return false; }'
+		. 'require PG_FUNCTIONS_DIR . "/includes/workspace/ai_screen.php";'
+		. '$looked = array("id" => "s' . $user . '-" . str_repeat("a", 24), "device" => 5, "where" => ws_ai_outside_where("x|1"), "session" => ws_ai_outside_session(), "at" => time());'
+		. 'echo json_encode(array("line" => ws_ai_outside_looked(array("id" => ' . $user . '), $looked, "x|1")));';
+	$said = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg($code) . ' 2>&1');
+	pg_assert_same(array('line' => null), json_decode($said, true), $said);
 }

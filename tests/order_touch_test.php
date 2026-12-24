@@ -95,13 +95,15 @@ function test_order_touch_operator_refund_mark_and_exports()
 	// Screens and the ShipWorks feed are scripts, read whole.
 	// The exports (view_orders.php, shipworks.php) write through
 	// pg_order_export_mark_sql().
-	foreach (array('view_order.php' => 2) as $file => $count) {
+	foreach (array('view_order.php' => 1) as $file => $count) {
 		order_touch_test_assert_touched(file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file, $count);
 	}
 
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_export_mark_sql'), 'export mark', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_unmark_paid_sql'), 'payment taken back', 1);
 	order_touch_test_assert_touched(pg_test_function_source('pg_order_mark_paid'), 'payment arrived', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_gift_card_short_paid'), 'the gift cards\' part arrived', 1);
+	order_touch_test_assert_touched(pg_test_function_source('pg_order_refund_mark_processed'), 'refund marked as processed', 1);
 }
 
 // A marketplace's cancel the order only takes note of (a line cancelled after

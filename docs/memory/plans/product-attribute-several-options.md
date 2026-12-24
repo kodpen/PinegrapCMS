@@ -12,7 +12,7 @@ priority: 6
 ## What holds for every step?
 - The mark is one column, `product_attributes.several` TINYINT(3) UNSIGNED NOT NULL DEFAULT 0, added by a migration step of the open version with the idempotent helpers; 0 for every attribute that exists. Nothing else is stored: `products_attributes_xref` has no unique key and holds several rows of one attribute already.
 - A marked attribute is in no selector and is no axis. The classic product page builds its selectors from every attribute of the group's products (`get_catalog_detail.php`), and a variant set tells its members apart by one option an axis (`pg_variant_set_combination()`): both leave marked attributes out, through one function that names them, never a copy of the condition.
-- An attribute that is an axis of a group (`product_groups_attributes_xref`) or tells two members of a variant set apart cannot be marked, and a marked one cannot be added to a group's attributes; the refusal is a sentence that names the group.
+- The mark is refused only where the attribute alone tells apart two products a shopper picks between; the sentence names the set or group. `product_groups_attributes_xref` holds a group's attribute order, not its axes: a marked one's rows leave it.
 - Taking the mark off is refused while a product holds two options of it.
 - An unmarked attribute works as today; no running shop changes.
 - The API's existing fields keep their shape: a product's `attributes` is a list of rows already, a marked attribute gives several rows of one `attribute_id`.

@@ -110,7 +110,7 @@ function test_checkout_gift_card_box_does_not_split_the_offer_codes_block()
 	));
 	pg_eo_add_gift_card_box($tree);
 	$outline = checkout_gift_card_box_test_outline($tree);
-	pg_assert_true(strpos($outline, 'div(section(div(p div(special_offer_code eo_submit_update)) div(label div(gift_card_code eo_submit_update)') === 0, $outline);
+	pg_assert_true(strpos($outline, 'div(section(div(p div(special_offer_code eo_submit_update)) div(eo_store_credit label div(gift_card_code eo_submit_update)') === 0, $outline);
 	pg_assert_true(strpos($outline, 'div(po_number)) eo_submit_purchase)') !== false, $outline);
 }
 
@@ -123,7 +123,7 @@ function test_checkout_gift_card_box_leaves_a_table_whole()
 	))))));
 	pg_eo_add_gift_card_box($tree);
 	$outline = checkout_gift_card_box_test_outline($tree);
-	pg_assert_true(strpos($outline, 'div(table(tbody(tr(td(special_offer_code)) tr(td(po_number)))) div(label ') === 0, $outline);
+	pg_assert_true(strpos($outline, 'div(table(tbody(tr(td(special_offer_code)) tr(td(po_number)))) div(eo_store_credit label ') === 0, $outline);
 }
 
 function test_checkout_gift_card_box_stands_above_the_totals_without_an_offer_code()
@@ -136,7 +136,7 @@ function test_checkout_gift_card_box_stands_above_the_totals_without_an_offer_co
 	));
 	pg_eo_add_gift_card_box($tree);
 	$outline = checkout_gift_card_box_test_outline($tree);
-	pg_assert_true(strpos($outline, 'div(div(billing_city) div(h2 div(label div(gift_card_code eo_submit_update)') === 0, $outline);
+	pg_assert_true(strpos($outline, 'div(div(billing_city) div(h2 div(eo_store_credit label div(gift_card_code eo_submit_update)') === 0, $outline);
 	pg_assert_true(strpos($outline, ' table(tbody(tr(td(__cart_subtotal)))) eo_submit_purchase))') !== false, $outline);
 
 	// The server's totals block counts as the totals.
@@ -148,7 +148,7 @@ function test_checkout_gift_card_box_stands_above_the_totals_without_an_offer_co
 	$cart = $el('table', array($el('tbody', array($el('tr', array($el('td', array(checkout_gift_card_box_test_field('quantity'))))), $el('tr', array($el('td', array(), array('text' => '__cart_total'))))))));
 	$tree = $el('div', array($cart, $el('button', array(), array('action' => 'eo_submit_purchase'))));
 	pg_eo_add_gift_card_box($tree);
-	pg_assert_true(preg_match('/^div\(table\(.*__cart_total\)*\)\) div\(label .*gift_card_code.* eo_submit_purchase\)$/', checkout_gift_card_box_test_outline($tree)) === 1, checkout_gift_card_box_test_outline($tree));
+	pg_assert_true(preg_match('/^div\(table\(.*__cart_total\)*\)\) div\(eo_store_credit label .*gift_card_code.* eo_submit_purchase\)$/', checkout_gift_card_box_test_outline($tree)) === 1, checkout_gift_card_box_test_outline($tree));
 }
 
 function test_checkout_gift_card_box_without_an_offer_code_and_totals()

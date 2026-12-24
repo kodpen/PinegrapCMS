@@ -51,7 +51,7 @@ function test_file_usage_text_columns_name_them_all()
 		'cregion' => array('cregion_content'),
 		'dregion' => array('dregion_code'),
 		'login_regions' => array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'),
-		'page' => array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', 'system_region_header', 'system_region_footer', 'page_custom_css', 'page_custom_js'),
+		'page' => array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', 'system_region_header', 'system_region_footer', 'page_custom_css', 'page_custom_js', 'comments_message', 'comments_disallow_new_comment_message'),
 		'style' => array('style_code', 'style_head', 'style_tree_json', 'style_custom_css', 'style_custom_js', 'style_meta_tags'),
 		'shared_components' => array('tree_json'),
 		'system_theme_css_rules' => array('value'),
@@ -64,12 +64,14 @@ function test_file_usage_text_columns_name_them_all()
 		'menu_items' => array('link_url'),
 		'auto_dialogs' => array('url'),
 		'products' => array('image_name', 'full_description', 'details', 'short_description', 'order_receipt_message', 'out_of_stock_message', 'add_comment_message', 'gift_card_email_body', 'code'),
+		'offers' => array('description', 'upsell_message'),
 		'product_groups' => array('image_name', 'full_description', 'details', 'short_description', 'code'),
 		'calendar_events' => array('full_description', 'notes', 'no_remaining_spots_message'),
 		'email_campaigns' => array('body'),
 		'email_campaign_profiles' => array('body'),
 		'ads' => array('content', 'caption'),
-		'config' => array('custom_css', 'opt_in_label', 'ecommerce_product_restriction_message', 'ecommerce_no_shipping_methods_message', 'ecommerce_preinfo_template', 'ecommerce_contract_template'),
+		'config' => array('custom_css', 'opt_in_label', 'ecommerce_product_restriction_message', 'ecommerce_no_shipping_methods_message', 'ecommerce_preinfo_template', 'ecommerce_contract_template', 'cookie_consent_policy_url', 'custom_jsonld', 'additional_sitemap_content', 'additional_robots_content', 'additional_llms_content'),
+		'config_text' => array('value'),
 	), pg_explorer_file_usage_text_columns());
 }
 

@@ -2504,7 +2504,8 @@ function ws_flow_start_sentence($viewer, $graph, $readable = null)
 /**
  * A time rule in short words, without the day it runs from: "Every day
  * 09:00", "Every Monday, Thursday 09:00"; a rule that runs once keeps its
- * day. '' for a rule that is not a time. Pure.
+ * day. The day and the hour are written in the site's format. '' for a rule
+ * that is not a time.
  *
  * @param array $rule ws_flow_anchor_rule()
  * @return string
@@ -2521,12 +2522,12 @@ function ws_flow_start_short($rule)
         return '';
     }
 
-    $time = (string) $rule['time'];
+    $time = ws_scheduled_clock_text((string) $rule['time']);
     $every = max(1, (int) ($rule['every'] ?? 1));
 
     switch ((string) ($rule['repeat'] ?? 'none')) {
         case 'none':
-            return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array(date('d.m.Y', $at), $time)));
+            return lang(array('string' => 'On {var:1} at {var:2}', 'vars' => array(pg_short_time_text($at, 'date'), $time)));
 
         case 'minutes':
             return lang(array('string' => 'Every {var:1} minutes', 'vars' => $every));
@@ -2555,7 +2556,7 @@ function ws_flow_start_short($rule)
                 : lang(array('string' => 'Every month on day {var:1} {var:2}', 'vars' => array((int) date('j', $at), $time)));
 
         case 'yearly':
-            return lang(array('string' => 'Every year on {var:1} {var:2}', 'vars' => array(date('d.m', $at), $time)));
+            return lang(array('string' => 'Every year on {var:1} {var:2}', 'vars' => array(pg_short_time_text($at, 'day'), $time)));
     }
 
     return '';

@@ -29,6 +29,7 @@ module: assistant_panel
 
 ## What is kept?
 - `data/temp/assistant_outside_*`: gone with the switch, a look's file after an hour. The text is dropped once read, the values once written.
+- The last look, for the line "Claude looked at this screen, 14:32": `assistant-screen-last-look.md`.
 
 ## Tests?
 - `tests/assistant_screen_outside_test.php`. On a sandbox: `PHP_CLI_SERVER_WORKERS`, since a look waits for the column's own call.

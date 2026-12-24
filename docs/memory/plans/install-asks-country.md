@@ -1,6 +1,6 @@
 ---
 name: install-asks-country
-description: Plan (owner 2026-12-23, poll 406): the installer's first step also asks the country; a region by country, not by language; region files for Germany, Spain and France; steps IC1-IC4
+description: Plan (owner 2026-12-23, poll 406): the installer's first step also asks the country; a region by country, not by language; region files for Germany, Spain and France; steps IC1-IC5
 priority: 6
 ---
 
@@ -26,8 +26,9 @@ Red tests first, every rule a pure function in `includes/fn/install_region.php`.
   - Each rate is read on the day from the tax office's own page, named in the PR, never written from memory (`platform/install-region-files.md`); a test holds it equal to the EU list of `commerce/tax-eu-standard-rate.md`. The EU switch of automatic tax stays off.
   - States only where an address needs one: Spain's provinces from INE's list; Germany and France none. Names through `lang()`.
 - IC4 (S) after IC2: "Set up your site" shows a shop with no tax zone or no shipping method the step "Taxes and shipping" as to do, and the go-live check names it (`ui/launch-journey-catalogue.md`); nothing new for a site that sells nothing.
+- IC5 (M) after IC2: the command line, `install-asks-country-cli.md`.
 
-When the last has landed the architect deletes this file and its look file.
+When the last has landed the architect deletes this plan's files.
 
 ## What is not in the plan?
 - The United States file's own sample: its Texas zone stays as it is.

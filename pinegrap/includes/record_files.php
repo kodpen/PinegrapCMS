@@ -668,6 +668,32 @@ function pg_record_file_rows($query)
 }
 
 /**
+ * The file that took the place of an upload only the History still holds
+ * (the Preview's picture change, a restore): the one the same field of the
+ * same complete record has now (form_old_file), when a visitor who is not
+ * signed in may open it (pg_record_file_anonymous_access(), the answer
+ * get_file.php gives). '' in every other case, also before the table exists.
+ *
+ * @param int    $file_id files.id of the upload asked for
+ * @param string $name    its files.name
+ * @return string the name of the file of today
+ */
+function pg_record_file_replaced_by($file_id, $name)
+{
+    $rows = pg_record_file_rows(
+        "SELECT files.id, files.name
+        FROM form_old_file
+        INNER JOIN forms ON forms.id = form_old_file.form_id AND forms.complete = 1
+        INNER JOIN form_data ON form_data.form_id = form_old_file.form_id AND form_data.form_field_id = form_old_file.form_field_id
+        INNER JOIN files ON files.id = form_data.file_id
+        WHERE form_old_file.file_name = '" . escape((string) $name) . "'
+          AND files.id != '" . (int) $file_id . "'
+        ORDER BY form_old_file.id DESC
+        LIMIT 1");
+    return ($rows && pg_record_file_anonymous_access($rows[0]['id'])) ? (string) $rows[0]['name'] : '';
+}
+
+/**
  * The SQL expression of a page's layout tree: its own, else its style's
  * (pg_page_tree_sql_expr()).
  *
@@ -1164,6 +1190,34 @@ function pg_record_file_own_access($file_id, $user_id)
 }
 
 /**
+ * The files among these that were sent through an image field of a form: the
+ * attachments that have smaller copies (?w=, ?f=). It says what the file is,
+ * never who may open it: get_file.php asks it after its own access check, and
+ * the pages ask it to know whether a srcset leads anywhere.
+ *
+ * A signature's drawing, a comment's or a message's attachment, a product
+ * form's upload (form_id 0) and an upload field that is no image field are
+ * none of them. Before the upgrade that brings the field kinds the query
+ * fails and no file is one.
+ *
+ * @param array $file_ids files.id
+ * @return int[]
+ */
+function pg_record_file_photo_ids($file_ids)
+{
+    $ids = pg_record_file_unique_ids($file_ids);
+    if (!$ids) return array();
+    return pg_record_file_unique_ids(array_column(pg_record_file_rows(
+        "SELECT DISTINCT form_data.file_id
+         FROM form_data
+         INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+         WHERE form_data.file_id IN (" . implode(',', $ids) . ")
+           AND form_data.form_id > 0
+           AND form_fields.type = 'file upload'
+           AND form_fields.collection_kind = 'image'"), 'file_id'));
+}
+
+/**
  * Positive ids, each once, in their first order.
  *
  * @param mixed $ids
@@ -1201,7 +1255,7 @@ function pg_record_file_layout_prints($layout, $field_name, $media = false)
 /**
  * The SQL of the standard fields a classic form list view may filter by, as
  * get_standard_fields_for_view() names them, by field. Order Number and Paid
- * are left out: form_list_view_filters.standard_field cannot hold them.
+ * are left out: a view does not filter by them (pg_form_list_view_field_values()).
  *
  * @return array value => SQL expression
  */

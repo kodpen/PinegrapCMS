@@ -270,6 +270,9 @@ function ws_channel_detail($viewer, $channel)
     $brief['share_links'] = function_exists('ws_channel_share_links') ? ws_channel_share_links($viewer, $channel) : null;
     $brief['can_change_kind'] = ws_can_change_channel_kind($viewer, $channel);
     $brief['can_clear'] = ws_can_clear_channel($viewer, $channel);
+    // What the question before a clear says it closes; '' when nothing is
+    // open or the reader may not clear (eras.php).
+    $brief['clear_closes'] = $brief['can_clear'] ? ws_channel_clear_closes_text(ws_channel_clear_open($channel['id'])) : '';
     $brief['can_pin'] = ws_can_pin($viewer, $channel);
     $brief['pin'] = ws_channel_pin_present($viewer, $channel, $membership);
     $brief['can_group'] = ws_can_move_channel_group($viewer, $channel);

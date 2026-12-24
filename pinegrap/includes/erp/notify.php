@@ -631,8 +631,8 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
         $lines = array();
 
         foreach (array(
-            array(lang('Date'), prepare_form_data_for_output($row['issue_date'], 'date')),
-            array(lang('Due Date'), prepare_form_data_for_output($row['effective_due'], 'date')),
+            array(lang('Date'), erp_document_date($row['issue_date'])),
+            array(lang('Due Date'), erp_document_date($row['effective_due'])),
             array(lang('Days overdue'), (int) $row['days']),
         ) as $line) {
             $lines[] = h($line[0]) . ': ' . h($line[1]);
@@ -827,7 +827,8 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
 /**
  * Writes to the customers whose documents are in this digest.
  *
- * One mail per account, listing that account's documents from both lists.
+ * One mail per account, listing that account's documents from both lists,
+ * in the account's language (erp_account_language()).
  * An account without a usable address, or one that asked not to be written
  * to, is passed over without complaint: the panel's own digest says how many
  * customers were reached. A mail that went out stamps its documents with
@@ -896,14 +897,21 @@ function erp_overdue_notify_customers($rows, $now)
             $ids[] = (int) $row['id'];
         }
 
+        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second) {
+            return array(
+                'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
+            );
+        });
+
         $sent = email(array(
             'to'                 => $address,
             'from_name'          => ORGANIZATION_NAME,
             'from_email_address' => $sender,
             'reply_to'           => $sender,
-            'subject'            => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+            'subject'            => $mail['subject'],
             'format'             => 'html',
-            'body'               => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
+            'body'               => $mail['body'],
             'type'               => 'system',
             'queue'              => true,
             // Stamped as mailed: the next digest would mail the customer again
@@ -1112,7 +1120,8 @@ function erp_overdue_sms_references($account_id, $notified_at, $second_notified_
 }
 
 /**
- * Queues the overdue reminder's text message, one per account.
+ * Queues the overdue reminder's text message, one per account, in the
+ * account's language.
  *
  * @param array $by_account account id => that account's rows in this run
  * @param int   $now
@@ -1140,14 +1149,16 @@ function erp_overdue_sms_queue($by_account, $now)
             continue;
         }
 
-        $stage = erp_overdue_sms_stage($documents);
-        $fields = array(
-            'account' => (string) $first['title'],
-            'count'   => (string) count($documents),
-            'total'   => erp_money_out(erp_overdue_notify_total($documents), false),
-        );
+        $reference = erp_overdue_sms_reference($account_id, erp_overdue_sms_stage($documents), $now);
+        $queued = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $decision, $reference) {
+            return pg_sms_message_queue('erp_overdue', pg_sms_dial($decision['number']), array(
+                'account' => (string) $first['title'],
+                'count'   => (string) count($documents),
+                'total'   => erp_money_out(erp_overdue_notify_total($documents), false),
+            ), $reference);
+        });
 
-        if (pg_sms_message_queue('erp_overdue', pg_sms_dial($decision['number']), $fields, erp_overdue_sms_reference($account_id, $stage, $now))) {
+        if ($queued) {
             $texted++;
         }
     }

@@ -12,8 +12,7 @@
  * both. A till that was taken off, deleted or moved to another currency reads
  * as none named: erp_auto_receipt_till() says which.
  *
- * Nothing here writes a receipt. The file that does defines
- * ERP_AUTO_RECEIPTS_WRITER, and the card is drawn and saved only then.
+ * Nothing here writes a receipt: that is auto_receipt_writer.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -37,14 +36,14 @@ define('ERP_AUTO_RECEIPTS_TILLS', 'erp_auto_receipt_tills');
 define('ERP_AUTO_RECEIPTS_COD', '#cod');
 
 /**
- * Whether the card is drawn and saved: the part that writes the receipts is
- * there, and so is the table the setting is kept in.
+ * Whether the card is drawn and saved: the table the setting is kept in is
+ * there.
  *
  * @return bool
  */
 function erp_auto_receipts_ready()
 {
-    return defined('ERP_AUTO_RECEIPTS_WRITER') && pg_schema_has('config_text');
+    return pg_schema_has('config_text');
 }
 
 /**
@@ -109,7 +108,7 @@ function erp_auto_receipts_settings()
  * @param bool|int $hands_over          pg_order_hands_over()
  * @return string
  */
-function erp_auto_receipt_method($payment_method, $on_account, $cod_on, $hands_over = true)
+function erp_auto_receipt_method($payment_method, $on_account, $cod_on, $hands_over)
 {
     if ((bool) (int) $on_account) {
         return '';
@@ -546,6 +545,49 @@ function erp_auto_receipts_fields()
     }
 
     return erp_auto_receipts_card_html(erp_auto_receipts_settings(), erp_auto_receipt_tills(), erp_auto_receipt_shop_rows(), erp_base_currency(), erp_fx_enabled());
+}
+
+/**
+ * How many payment methods have a till that can be used, in whichever
+ * currency, and how many entries of the map one that cannot. Pure.
+ *
+ * @param array  $map   method => currency => till id
+ * @param array  $tills erp_cash_accounts rows by id
+ * @param string $base  erp_base_currency()
+ * @return array named, broken
+ */
+function erp_auto_receipts_count($map, $tills, $base)
+{
+    $count = array('named' => 0, 'broken' => 0);
+
+    foreach ($map as $currencies) {
+        $usable = 0;
+
+        foreach ($currencies as $currency => $till_id) {
+            $usable += (erp_auto_receipt_till_state($tills[$till_id] ?? null, $currency, $base) === '') ? 1 : 0;
+        }
+
+        $count['named'] += ($usable > 0) ? 1 : 0;
+        $count['broken'] += count($currencies) - $usable;
+    }
+
+    return $count;
+}
+
+/**
+ * Where the user sets the automatic receipts: Site Settings › Accounting, or
+ * ERP Settings for a role 3 user with that right; '' for nobody else.
+ *
+ * @return string
+ */
+function erp_auto_receipts_settings_url()
+{
+    if (defined('USER_ROLE') && (USER_ROLE < 3)) {
+        return pg_settings_link('accounting', 'pgset-auto-receipts');
+    }
+
+    return (defined('USER_MANAGE_ERP_SETTINGS') && USER_MANAGE_ERP_SETTINGS && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY))
+        ? 'erp_settings.php#erp_auto_receipts_card' : '';
 }
 
 /**
