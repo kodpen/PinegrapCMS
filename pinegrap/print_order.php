@@ -597,7 +597,7 @@ if ($output_custom_billing_form != '') {
                 ' . lang('Custom Billing Information') . '
             </div>
             <div class="card-body">
-                <table>' . $output_custom_billing_form . '</table>
+                ' . $output_custom_billing_form . '
             </div>
         </div>';
 }
