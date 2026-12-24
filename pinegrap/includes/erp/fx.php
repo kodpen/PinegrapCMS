@@ -312,6 +312,82 @@ function erp_fx_rate_for($currency, $date)
 }
 
 /**
+ * The rate an order's money is counted at in a currency on the day it moved:
+ * the recorded one, the invoice's where none is recorded for its currency.
+ *
+ * A document booked one to one is not read at a rate of the history: old
+ * versions wrote one fixed code on every row.
+ *
+ * @param string $code      the currency asked about
+ * @param string $date      Y-m-d
+ * @param string $currency  the invoice's
+ * @param float  $rate      the invoice's
+ * @return float  home units per unit, 0 when not known
+ */
+function erp_fx_day_rate($code, $date, $currency, $rate)
+{
+    if (($code === erp_base_currency()) || (($code === $currency) && (((float) $rate <= 0) || erp_rate_same($rate, 1)))) {
+        return 1.0;
+    }
+
+    $known = erp_fx_rate_for($code, $date);
+
+    return is_array($known) ? (float) $known['rate'] : (($code === $currency) ? (float) $rate : 0.0);
+}
+
+/**
+ * The currency an invoice's or a till movement's money is in for the refund
+ * step: its code, or the home currency for a row booked one to one under a
+ * code the ERP does not use (erp_fx_money_currency()).
+ *
+ * @param array $row  currency, exchange_rate
+ * @return string
+ */
+function erp_order_flow_money_currency($row)
+{
+    $currency = erp_fx_money_currency($row);
+
+    return erp_fx_currency_allowed($currency) ? $currency : erp_fx_money_currency($row, false);
+}
+
+/**
+ * An order's money summed in one currency: a row in it at its own amount, any
+ * other at the rate of the day it moved. Pure.
+ *
+ * @param array    $rows           currency, amount, amount_base, doc_date
+ * @param string   $code
+ * @param callable $rate_of        (code, date) => home units per unit, 0 when not known
+ * @param float    $received_rate  used where none is known; 0 for one to one
+ * @return array amount, exact (before rounding), slack (what the rounding of
+ *               a home cent hides in a small currency)
+ */
+function erp_fx_money_sum(array $rows, $code, $rate_of, $received_rate = 0.0)
+{
+    $sum = array('amount' => 0, 'exact' => 0.0, 'slack' => 0);
+
+    foreach ($rows as $row) {
+        if ((string) $row['currency'] === $code) {
+            $sum['amount'] += (int) $row['amount'];
+            $sum['exact'] += (int) $row['amount'];
+            continue;
+        }
+
+        $rate = (float) call_user_func($rate_of, $code, (string) $row['doc_date']);
+        $rate = ($rate > 0) ? $rate : (($received_rate > 0) ? $received_rate : 1.0);
+        $sum['amount'] += (int) round((int) $row['amount_base'] / $rate);
+        $sum['exact'] += (int) $row['amount_base'] / $rate;
+
+        // A home cent is worth more than one unit of a small currency: what
+        // its rounding hides is not owed.
+        if ($rate < 1) {
+            $sum['slack'] += (int) ceil(0.5 / $rate);
+        }
+    }
+
+    return $sum;
+}
+
+/**
  * Whether a document's rate source names the recorded history (a feed),
  * not a rate somebody gave: by hand, through the API, from an e-document or
  * an order.
