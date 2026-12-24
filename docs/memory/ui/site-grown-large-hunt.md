@@ -11,6 +11,7 @@ module: tax_oss_report, bulk_result, list_table
 - Products export held the catalog and died at 128 MB: `pg_products_export_rows()` reads in batches; 255 MB → 10 MB, same file.
 - VAT report of a year: `erp_vat_month_parts()`, a month at a time; 154 → 57 MB, same figures.
 - OSS report: one query an order; `pg_oss_report_read()` reads the lines of 500 orders at once; half a year 14,375 → 31 queries, 3.0 → 1.0 s, same figures.
+- ERP profit of a year with its uninvoiced orders ended in a 500: `erp_profit_order_lines()` gives its lines one by one (a generator, `erp_profit_order_batches()`, 500 orders); 94 MB, same figures.
 - "Too many products are selected" named no number: `pg_bulk_result_limit_text()` says `PG_LIST_SELECTION_MAX` (10,000) for products, contacts, pages and forms.
 
 ## What did it measure (after the fixes)?
@@ -21,6 +22,7 @@ module: tax_oss_report, bulk_result, list_table
 | Orders: month / year / all | 0.9 / 2.6 / 7.9 s | | |
 | Contacts list | 1.1 s | | |
 | ERP profit, month | 2.2 s | | 2,867 |
+| ERP profit, year with 20,000 orders | 5.0 s | 94 MB | 38,900 |
 | ERP expenses, year | 2.6 s | 36 MB | |
 | ERP dashboard | 0.37 s | 26 MB | 1,134 |
 | Export: contacts | 1.2 s | 24 MB | |
@@ -41,7 +43,8 @@ module: tax_oss_report, bulk_result, list_table
 - The cancel notice names every order whose money must be returned by hand: not shortened.
 
 ## What is left, as issues?
-- #19367 orders export dies at about 9,000 orders; #19368 profit of a year with orders; #19369 To ship count; #19370 site search prints all products; #19371 eight-digit totals cut off on a phone.
+- #19367 orders export dies at about 9,000 orders; #19369 To ship count; #19370 site search prints all products; #19371 eight-digit totals cut off on a phone (Orders, Order Report, Profit and loss).
+- ERP profit still asks the cost of each product by itself (`erp_stock_cost()`), most of its queries.
 - The refusal of too many orders or users still names no number (`view_orders.php`, `delete_users.php`); the forms export reads each form with its own query.
 
 Tests: `tests/site_grown_large_hunt_test.php`.
