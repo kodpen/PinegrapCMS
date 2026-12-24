@@ -273,8 +273,9 @@ function ws_quick_edit_fields($viewer, $type, $id)
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
-        // them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
+        // them, as they set the fields of product_reach_fields.php.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)
+            || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }
 
@@ -619,7 +620,7 @@ function ws_quick_create_missing_error($type, $label)
 function ws_quick_create_left_out($type)
 {
     if ($type === 'product') {
-        return ws_pr_field_names();
+        return array_merge(ws_pr_field_names(), ws_pf_all_names());
     }
 
     return ($type === 'product_group') ? array('product_ids') : array();

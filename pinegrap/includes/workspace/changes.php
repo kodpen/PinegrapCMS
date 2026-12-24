@@ -51,6 +51,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // A product's pictures, options, prices and catalog name (fields of the
 // product kind below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach_fields.php');
 
 // The site settings fields a change may name (kind setting).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
@@ -133,7 +134,8 @@ function ws_changes_ready()
  * decision shows the whole text. The one exception is the channel summary,
  * 20000 characters as the summary tab keeps (ws_channel_set_summary()) in a
  * TEXT column of 65535 bytes. A longer text value is cut, a longer keyword
- * list refused, by ws_change_value(). tests/workspace_change_limits_test.php
+ * list and a code marked 'whole' after its column (half a barcode is another
+ * barcode) refused, by ws_change_value(). tests/workspace_change_limits_test.php
  * holds every limit to its column, as the setup SQL or the upgrade step
  * that made the table defines it.
  *
@@ -177,7 +179,7 @@ function ws_change_types()
                 'taxable'                 => array('bool', 0, lang('Taxable'), 'taxable'),
                 // Empty follows the tax zone.
                 'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax rate'), 'tax_rate'),
-                'vat_exemption_code'      => array('text', 10, lang('VAT exemption code'), 'vat_exemption_code'),
+                'vat_exemption_code'      => array('text', 10, lang('VAT exemption code'), 'vat_exemption_code', 'whole'),
                 'shippable'               => array('bool', 0, lang('Shippable'), 'shippable'),
                 'free_shipping'           => array('bool', 0, lang('Free Shipping'), 'free_shipping'),
                 'extra_shipping_cost'     => array('money', 2147483647, lang('Extra Shipping Cost'), 'extra_shipping_cost'),
@@ -209,7 +211,31 @@ function ws_change_types()
                 // The zones it ships to, the whole list; a new product that
                 // names none gets every zone.
                 'zone_ids'                => array('zones', 500, lang('Allowed Zones'), '__zone_ids'),
+                // Read, checked and shown by product_reach_fields.php, which
+                // also writes the ones whose column starts with two
+                // underscores.
+                'barcode'                 => array('text', 100, lang('Barcode'), '__barcode', 'whole'),
+                'hs_code'                 => array('text', 16, lang('HS Code'), 'hs_code', 'whole'),
+                'origin_country'          => array('country', 2, lang('Country of Origin'), 'origin_country'),
+                'preorder_date'           => array('date', 0, lang('Ships From'), '__preorder_date'),
+                'stock_by_location'       => array('stock_places', 1000000, lang('Stock by location'), '__stock_by_location'),
+                'shelf'                   => array('shelves', 40, lang('Shelf'), '__shelf'),
+                'bundle'                  => array('bool', 0, lang('This product is a bundle'), '__bundle'),
+                'bundle_pricing'          => array('enum', array('fixed', 'sum'), lang('Bundle Price'), '__bundle_pricing'),
+                'bundle_discount_bp'      => array('int', array(0, 10000), lang('Discount on the Sum (%)'), '__bundle_discount_bp'),
+                'bundle_items'            => array('bundle_items', 50, lang('Products in the bundle'), '__bundle_items'),
+                'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
+                'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
+                'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
+                'container_required'      => array('bool', 0, lang('Container Required'), 'container_required'),
+                'preparation_time'        => array('int', array(0, 4294967295), lang('Preparation Time'), 'preparation_time'),
+                'selection_type'          => array('enum', array('checkbox', 'quantity', 'donation', 'autoselect'), lang('Selection Type'), 'selection_type'),
+                'default_quantity'        => array('int', array(1, 4294967295), lang('Default Quantity'), 'default_quantity'),
+                'tax_class'               => array('enum', array('standard', 'reduced', 'zero'), lang('Rate Class'), 'tax_class'),
             ),
+            // A code on a label, stock, the date promised to customers and
+            // what a bundle holds or costs wait for a person.
+            'tier3'    => array('barcode', 'preorder_date', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
                 'group_ids' => array('ids', 'product_group', lang('Product Groups'), ''),
@@ -824,6 +850,10 @@ function ws_change_types()
         if (!pg_market_prices_ready()) {
             unset($types['product']['fields']['market_prices']);
         }
+
+        foreach (ws_pf_not_ready() as $name) {
+            unset($types['product']['fields'][$name]);
+        }
     }
 
     // A contact's tax details came with the ERP module's upgrade.
@@ -927,6 +957,10 @@ function ws_change_value($field, $value)
         case 'text':
         case 'email':
             if (is_array($value) || is_object($value)) {
+                return null;
+            }
+
+            if ((($field[4] ?? '') === 'whole') && (mb_strlen(trim((string) $value)) > (int) $field[1])) {
                 return null;
             }
 
@@ -1200,6 +1234,13 @@ function ws_change_value($field, $value)
         case 'address':
         case 'zones':
             return ws_pr_value($field, $value);
+
+        // Its country of origin, stock, shelves and a bundle's contents.
+        case 'country':
+        case 'stock_places':
+        case 'shelves':
+        case 'bundle_items':
+            return ws_pf_value($field, $value);
         // A page's address, cleaned as the page screen cleans a name
         // (change_page.php).
         case 'page_address':
@@ -1228,6 +1269,11 @@ function ws_change_value_refusal($field, $value, $label)
         $lines = ws_change_erp_lines($value, $field[1], (string) $label);
 
         return is_string($lines) ? $lines : '';
+    }
+
+    // A code is taken whole or not at all.
+    if ((($field[4] ?? '') === 'whole') && is_scalar($value) && (ws_change_value($field, $value) === null)) {
+        return lang(array('string' => '{var:1}: at most {var:2} characters.', 'vars' => array((string) $label, (int) $field[1])));
     }
 
     // So do a variant set's rows, and its rules say what they must be.
@@ -2040,6 +2086,9 @@ function ws_change_current_value($field, $row)
         case 'options':
         case 'market_prices':
         case 'objects':
+        case 'stock_places':
+        case 'shelves':
+        case 'bundle_items':
             return is_array($raw) ? $raw : array();
 
         default:
@@ -2155,7 +2204,7 @@ function ws_change_record($type, $id)
     }
 
     if ($type === 'product') {
-        $row = ws_pr_record($row);
+        $row = ws_pf_record(ws_pr_record($row));
     }
 
     // The people on a task, in the order of their ids; its labels the same
@@ -2736,20 +2785,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
             }
 
-            // So is its tracking, and a price summed from its components:
-            // either would stand until a component's next change, and
-            // tracking switched off would sell the bundle without limit.
-            if (($type === 'product') && ($action === 'update') && is_array($record) && !empty($record['bundle'])) {
-                if (array_key_exists('track_stock', (array) $values)) {
-                    return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
-                }
-
-                if (array_key_exists('price', (array) $values) && isset($record['bundle_pricing']) && ((string) $record['bundle_pricing'] === 'sum')) {
-                    return lang('A bundle priced as the sum of its products takes no price of its own.');
-                }
+            if ($type !== 'product') {
+                return '';
             }
 
-            return ($type === 'product') ? ws_pr_check($viewer, $action, $record, (array) $values) : '';
+            $refusal = ws_pf_bundle_refusal($action, $record, (array) $values);
+            $refusal = ($refusal !== '') ? $refusal : ws_pr_check($viewer, $action, $record, (array) $values);
+
+            return ($refusal !== '') ? $refusal : ws_pf_check($action, $record, (array) $values, ws_change_types()['product']['fields']);
 
         case 'user':
             if ((int) $viewer['role'] !== 0) {
@@ -3665,6 +3708,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = ws_pr_prices_merge($from, $to);
                 }
 
+                // Stock and shelves by location: the change keeps the
+                // locations it names.
+                $pair = ws_pf_pair($field, $from, $to);
+                $from = $pair['from'];
+                $to = $pair['to'];
+
                 $engines = array();
 
                 // Translations by string id: only texts the record has,
@@ -4029,6 +4078,14 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($design !== null) {
         return $design;
+    }
+
+    // A product's country, stock and shelves by location, its bundle
+    // (product_reach_fields.php).
+    $product = ws_pf_show($type, $name, $value, $limit);
+
+    if ($product !== null) {
+        return $product;
     }
 
     switch ($field[0]) {
@@ -4880,6 +4937,7 @@ function ws_change_apply_record_check($viewer, $change)
         // A page's words are compared at the texts the change names.
         $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
+        $now = ws_pf_now($field, $now, $was);
 
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
             && ($now !== $was);
@@ -5831,7 +5889,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
         );
 
         foreach ($values as $name => $value) {
-            if (!isset($fields[$name]) || in_array($name, ws_pr_field_names(), true)) {
+            if (!isset($fields[$name]) || in_array($name, array_merge(ws_pr_field_names(), ws_pf_field_names()), true)) {
                 continue;
             }
 
@@ -5866,6 +5924,12 @@ function ws_change_write_product($viewer, $action, $record, $values)
             ws_pr_write(array('id' => $id), array('images' => (array) $values['images']));
         }
 
+        $refused = ws_pf_write(array('id' => $id), $values);
+
+        if ($refused === '') {
+            $refused = ws_pf_write_stock($id, $values);
+        }
+
         // Scored now, as POST /products scores a new product, so the drawer
         // and the product list show its score at once.
         pg_catalog_seo_rescore('product', $id);
@@ -5873,7 +5937,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
         ws_change_log(lang(array('string' => 'Product ({var:1}) was added in the Workspace, on Claude\'s proposal.', 'vars' => $values['name'])));
         pg_announce('product.created', array('id' => $id, 'name' => (string) $values['name']));
 
-        return array('ok' => true, 'error' => '', 'id' => $id);
+        return array('ok' => ($refused === ''), 'error' => $refused, 'id' => $id);
     }
 
     if ($action === 'delete') {
@@ -5913,7 +5977,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
     $set = array();
     $reach = array_intersect_key($values, array_flip(ws_pr_field_names()));
 
-    foreach (array_diff_key($values, $reach) as $name => $value) {
+    foreach (array_diff_key($values, $reach, array_flip(ws_pf_field_names())) as $name => $value) {
         $column = $fields[$name][3];
 
         switch ($fields[$name][0]) {
@@ -5947,6 +6011,8 @@ function ws_change_write_product($viewer, $action, $record, $values)
         ws_pr_write($record, $reach);
     }
 
+    $refused = ws_pf_write($record, $values);
+
     // Approved in the Workspace, so it is a change made in the panel.
     if (array_key_exists('price', $values)) {
         pg_price_history_record((int) $record['id'], 'panel');
@@ -5979,6 +6045,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
         pg_stock_tracking_sync(array((int) $record['id']));
     }
 
+    if ($refused === '') {
+        $refused = ws_pf_write_stock((int) $record['id'], $values);
+    }
+
     // Site search keeps its own index of the promoted keywords.
     $indexed = db_item("SELECT name, keywords, enabled FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
@@ -5992,6 +6062,10 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     if (function_exists('pg_marketplace_product_changed')) {
         pg_marketplace_product_changed((int) $record['id']);
+    }
+    // The rest is written: only what was refused is told.
+    if ($refused !== '') {
+        return array('ok' => false, 'error' => $refused, 'id' => (int) $record['id']);
     }
 
     return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
