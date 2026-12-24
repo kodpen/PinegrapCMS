@@ -93,6 +93,23 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
 }
 
 /**
+ * Whether the offer code box came back as the page drew it: it says nothing
+ * then, whatever the order holds by now. A code taken in another tab, or one
+ * a design's own box does not show, is not taken off by an empty box nobody
+ * emptied. A page that does not say what it drew (the classic one) is read as
+ * before. Pure.
+ *
+ * @param mixed $posted $_POST['special_offer_code'], null when not sent
+ * @param mixed $drawn  $_POST['special_offer_code_drawn']: the code of the
+ *                      order in the box as it was drawn, null when not sent
+ * @return bool
+ */
+function pg_express_order_code_untouched($posted, $drawn)
+{
+    return is_string($posted) && is_string($drawn) && pg_offer_codes_same(trim($posted), trim($drawn));
+}
+
+/**
  * Whether the offer code box sent with "Complete Order" differs from the code
  * the order holds: a new code, another one, or an emptied box.
  * express_order.php takes a code only on an update, so such a submit is taken
@@ -4102,7 +4119,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
                 billing_city, billing_state, billing_zip_code, billing_country,
                 billing_phone_number, billing_fax_number, billing_email_address,
                 custom_field_1, custom_field_2, opt_in, po_number, tax_exempt,
-                referral_source_code
+                referral_source_code, special_offer_code
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
@@ -4175,6 +4192,12 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     foreach (array('custom_field_1', 'custom_field_2', 'po_number') as $f) {
         if ($lf->field_in_session($f)) continue;
         if (!empty($order[$f])) $lf->assign_field_value($f, (string)$order[$f]);
+    }
+    // The offer code the order holds. Until the visitor's first submit only:
+    // after it an empty box is one they emptied. Drawn empty beside a code of
+    // the order, the box took the offer off at the purchase.
+    if ($lf->prefill()) {
+        $lf->assign_field_value('special_offer_code', (string)($order['special_offer_code'] ?? ''));
     }
     if (!$lf->field_in_session('referral_source')) {
         $rs = '';
