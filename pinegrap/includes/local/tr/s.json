@@ -5072,6 +5072,8 @@
     "Some costs are estimates: a typed rate, or a marketplace's listed commission until its deductions are read.": "Bazı maliyetler tahmindir: girilen bir oran ya da kesintileri okunana kadar pazaryerinin ilandaki komisyonu.",
     "Some costs are missing": "Bazı maliyetler eksik",
     "Some could not be brought over:": "Bazıları aktarılamadı:",
+    "Some details of order {var:1} were left out because the product no longer asks for them that way.": "{var:1} numaralı siparişin bazı bilgileri, ürün artık bunları o şekilde sormadığı için alınmadı.",
+    "Some details were left out because the product no longer asks for them that way.": "Bazı bilgiler, ürün artık bunları o şekilde sormadığı için alınmadı.",
     "Some entries cannot be saved; the reason is written under each one.": "Bazı girdiler kaydedilemiyor; nedeni her birinin altında yazıyor.",
     "Some event notifications could not be delivered and were given up on. The address is answering again, so the ones that follow will arrive.": "Bazı olay bildirimleri iletilemedi ve bırakıldı. Adres yeniden yanıt veriyor, sonrakiler ulaşacak.",
     "Some experience": "Biraz deneyimli",
