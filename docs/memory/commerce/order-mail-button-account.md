@@ -12,7 +12,7 @@ module: order_mail_button
 
 ## Which mail has no button?
 - The one of an order that belongs to no account (or to one deleted since): nobody could open it, and the order is written in the mail itself. An account opened at that order (`pg_order_auto_register()`) counts: the order names it before the receipt is sent.
-- The one of a counter sale (`orders.type` `local`): its account is the cashier's, not the buyer's.
+- The one of a counter sale (`orders.type` `local`) to a walk-in customer or to a contact without an account. Its account is the contact's (`pg_order_rights_user_id()`), never the cashier's; with one, the button is drawn (#19744).
 - `pg_order_mail_button_drawn($order_id)` is the rule. Any other mail of an order that links to it asks the same function, or sends its drawn HTML through `pg_order_mail_button_fitted($html, $order_id)`.
 
 ## How is the button taken out?
@@ -31,6 +31,6 @@ module: order_mail_button
 - The classic "view order" page type sends a signed-out visitor to the registration entrance, which signs in and comes back, without these words.
 - The store's own copy (BCC) of a receipt keeps the button; it opens the order only for the buyer.
 
-Test: `tests/order_mail_button_test.php`.
+Tests: `tests/order_mail_button_test.php`, `tests/counter_sale_buyer_access_test.php`.
 
 Related: docs/memory/designer/order-view-not-found.md, docs/memory/platform/return-address-send-to.md, docs/memory/commerce/order-receipt-email-drawing.md

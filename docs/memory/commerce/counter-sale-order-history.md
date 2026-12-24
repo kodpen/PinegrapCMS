@@ -1,7 +1,7 @@
 ---
 name: counter-sale-order-history
 description: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
-module: widgets_account, widgets, product_form_uploads
+module: widgets_account, widgets, product_form_uploads, order_access_account
 ---
 
 ## Whose Order History does a counter sale stand in?
@@ -24,6 +24,10 @@ module: widgets_account, widgets, product_form_uploads
 ## What else does a buyer find of a counter sale?
 - My Account's "Purchased Access" lists what the sale opened, "Buy it again" names it as the newest order that sold the access, and the receipt says the last day once it has ended (`order_access_account.php`, #19744).
 - The order's e-mails carry "View your order" when the contact has an account (`order-mail-button-account.md`). A walk-in sale and a contact without an account have no button.
+- Two contacts with one e-mail address are two buyers: an account finds its own contact's sales, never the other's.
 - Before, these four asked `orders.user_id`: a buyer who bought only at the counter had an empty list and no link.
+- `pg_order_access_last_order()` loads `order_completion.php` itself, as a file request (`get_file.php`) does not have it.
+
+Tests: `tests/counter_sale_order_history_test.php`, `tests/counter_sale_buyer_access_test.php`.
 
 Related: docs/memory/commerce/order-access-contact.md, docs/memory/core/staff-who-is-customer-hunt.md, docs/memory/commerce/counter-sale-overview.md
