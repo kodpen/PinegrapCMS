@@ -23,9 +23,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sender_addresses.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_test_sent_with.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
@@ -303,6 +305,10 @@ $mail_parts['campaign'] = array('html' => '
 // same lookup for its pill.
 $mail_domain_health = pg_mail_domain_health();
 
+// Senders at another domain: a form, a campaign profile, or the site's own
+// address while the DKIM domain is still the old one.
+$mail_domain_health += pg_mail_sender_domains_health($mail_domain_health, array('system' => $mail_system_way, 'campaign' => $mail_campaign_way));
+
 $mail_txt_record = pg_mail_settings_dkim_shown_record(
     (string) db_value("SELECT description FROM files WHERE name = 'dkim.key'"),
     defined('DKIM_SELECTOR') ? (string) DKIM_SELECTOR : '',
@@ -331,12 +337,13 @@ $mail_dkim_fields = '
 $mail_parts['domain'] = array('html' => '
                         <div id="pgset-mail-domain" class="pg-set-card">
                             ' . pg_mail_domain_health_card($mail_domain_health, false, array('record' => $mail_txt_record, 'fields' => $mail_dkim_fields)) . '
-                        </div>') + pg_mail_sending_fold_domain($mail_domain_health);
+                        </div>') + pg_mail_sender_domains_fold(pg_mail_sending_fold_domain($mail_domain_health), $mail_domain_health);
 
 // ── Send a test ──
 // The address it goes to, the button (it saves first) and the last test's
 // result, kept in config_text by pg_mail_settings_send_test().
-$mail_test = pg_mail_sending_fold_test(pg_mail_test_result_decode(pg_config_text('mail_test_last')), time());
+$mail_test_last = (string) pg_config_text('mail_test_last');
+$mail_test = pg_mail_test_fold_today(pg_mail_sending_fold_test(pg_mail_test_result_decode($mail_test_last), time()), $mail_test_last, pg_mail_test_sent_with_today($mail_system_way));
 $mail_test_to = pg_mail_test_recipient(EMAIL_ADDRESS);
 
 $mail_parts['test'] = array('html' => '

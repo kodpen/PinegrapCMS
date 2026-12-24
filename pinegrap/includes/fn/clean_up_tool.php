@@ -455,12 +455,15 @@ function pg_clean_up_deleted_text($place, $files)
  * list is read on the click, never with the pane: the walk of the software
  * folder can be long. The words the client swaps sit on the button.
  *
- * @param string $box the id of the box under the door
+ * @param string $box  the id of the box under the door
+ * @param string $list '' for Clean Up, or another list opened the same way,
+ *                     answered by api.php <list>_list (signature_left)
  * @return string HTML
  */
-function pg_clean_up_open_button($box)
+function pg_clean_up_open_button($box, $list = '')
 {
     return '<button type="button" class="pg-button pg-button-quiet pg-button-sm no-submit" data-pg-clean-up-open="' . h($box) . '" aria-expanded="false" aria-controls="' . h($box) . '"'
+        . (($list !== '') ? ' data-pg-list-action="' . h($list) . '_list"' : '')
         . ' data-pg-open-label="' . h(lang('Show the list')) . '" data-pg-close-label="' . h(lang('Hide the list')) . '"'
         . ' data-pg-reading="' . h(lang('Reading the files')) . '" data-pg-read-failed="' . h(lang('The files could not be read.')) . '" data-pg-try-again="' . h(lang('Try again')) . '">'
         . '<span class="pg-btn-label">' . h(lang('Show the list')) . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>';
@@ -469,13 +472,14 @@ function pg_clean_up_open_button($box)
 /**
  * The box a door's list opens in, empty until the click.
  *
- * @param string $box its id
+ * @param string $box  its id
+ * @param string $list as pg_clean_up_open_button()'s
  * @return string HTML
  */
-function pg_clean_up_box_html($box)
+function pg_clean_up_box_html($box, $list = '')
 {
     return '
-                <div id="' . h($box) . '" data-pg-clean-up-box hidden></div>';
+                <div id="' . h($box) . '" data-pg-clean-up-box' . (($list !== '') ? '="' . h($list) . '"' : '') . ' hidden></div>';
 }
 
 /**

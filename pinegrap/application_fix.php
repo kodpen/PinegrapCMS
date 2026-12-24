@@ -10,7 +10,7 @@
  * corrected again until the programme closes.
  *
  *   GET  application_fix.php?t=<token>
- *   POST application_fix.php   t, the answers (field id => value), files
+ *   POST application_fix.php?t=<token>   t, the answers (field id => value), files
  *
  * Counted on the firewall's sensitive allowance (waf.php).
  *
@@ -22,6 +22,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
 // A personal page: never kept by a cache, never indexed, never framed, and
 // the signed address is not handed to another site as a referrer.
@@ -31,7 +32,10 @@ header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
 
 $af_post = (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST');
-$af_input = $af_post ? $_POST : $_GET;
+// A body over post_max_size arrives empty: the link is then read from the
+// address the form was sent to.
+$af_discarded = pg_post_body_discarded();
+$af_input = ($af_post && !$af_discarded) ? $_POST : $_GET;
 $af_token = is_string($af_input['t'] ?? null) ? $af_input['t'] : '';
 $af_fix = pg_application_fix_find($af_token);
 $af_state = pg_application_fix_link_state($af_fix['entry'] ?? null, $af_fix['program']['status'] ?? 0, $af_fix['program']['closes_at'] ?? 0, time());
@@ -56,9 +60,17 @@ if ($af_state !== 'open') {
 $af_fields = pg_application_fix_form_fields($af_fix);
 $af_error = '';
 
-if ($af_post) {
+if ($af_discarded) {
+    $af_error = pg_upload_body_discarded_message(pg_ini_bytes(ini_get('post_max_size')));
+} elseif ($af_post) {
     validate_token_field();
+    // A corrected upload replaces the file sent first, which goes with it.
+    $af_uploads = array_filter($af_fields, function ($field) {
+        return (string) $field['type'] === 'file upload';
+    });
+    $af_replaced = pg_submitted_form_upload_ids($af_fix['entry']['form_id'], array_column($af_uploads, 'id'));
     $af_saved = pg_application_fix_save($af_fix, $af_fields, pg_application_fix_input($af_fields, is_array($_POST['answer'] ?? null) ? $_POST['answer'] : array()), pg_application_fix_files($_FILES['answer'] ?? null));
+    pg_submitted_form_forget_replaced($af_replaced);
 
     if ($af_saved['ok']) {
         go($af_page . '?t=' . $af_token . ($af_saved['eligible'] ? '' : '&again=1'));
@@ -117,7 +129,7 @@ $af_content = (($af_error !== '') ? '<div class="alert theme-danger" role="alert
     . (!empty($_GET['again']) ? '<div class="alert theme-warning" role="status">' . h(lang('Your answers were saved, but the entry does not meet the programme\'s rules yet.')) . '</div>' : '')
     . '<p>' . h(lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet:', 'vars' => array($af_fix['program']['name'])))) . '</p>'
     . (($af_reasons !== '') ? '<ul class="mb-5">' . $af_reasons . '</ul>' : '')
-    . '<form method="post" action="' . h($af_page) . '" enctype="multipart/form-data">' . get_token_field()
+    . '<form method="post" action="' . h($af_page . '?t=' . $af_token) . '" enctype="multipart/form-data">' . get_token_field()
     . '<input type="hidden" name="t" value="' . h($af_token) . '">'
     . $af_inputs
     . '<p class="pg-field-help">' . h(lang('Only these answers can be changed; the rest of your entry stays as you sent it.')) . '</p>'

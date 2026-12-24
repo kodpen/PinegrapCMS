@@ -305,7 +305,9 @@ if (!$_POST) {
             . (($order_stock_put_back_text !== null) ? pg_order_view_kv(lang('Stock put back'), h(lang($order_stock_put_back_text))) : '');
     }
     $order_refund_reference = isset($row['refund_reference']) ? (string) $row['refund_reference'] : '';
-    $order_customer_id = (int) $row['user_id'];
+    // Who may get a refund as store credit: the buyer's account. A counter
+    // sale's user_id is the operator who rang it up, and a walk-in has none.
+    $order_customer_id = pg_order_rights_user_id(array('id' => (int) $id) + $row);
     $commission = $row['commission'] / 100;
     $transaction_id = $row['transaction_id'];
     $authorization_code = $row['authorization_code'];
@@ -3265,6 +3267,7 @@ if (!$_POST) {
         // so a return of the same lines does not take their points a second
         // time.
         $refund_points_marker = '';
+        $refund_points_lines = array();
         if (is_array($refund_by_lines) && pg_schema_has('order_refunds', 'notes')) {
             $refund_points_lines = pg_credit_points_erp_quantities($order_id, $refund_source, (array) $refund_by_lines['quantities']);
             $refund_points = pg_credit_points_lines_refunded($order_id, $refund_points_lines);
@@ -3276,6 +3279,12 @@ if (!$_POST) {
 
         db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id" . (($refund_points_marker !== '') ? ', notes' : '') . ", created_at)
             VALUES ('" . e($order_id) . "', '" . e($refund_cents) . "', 'refund', '" . e($refund_result['refund_reference']) . "'" . (($refund_points_marker !== '') ? ", '" . e($refund_points_marker) . "'" : '') . ", NOW())");
+
+        // The refunded lines' event tickets become void and their places come
+        // back, as with a refunded return. After the refund row above, whose
+        // note makes the cancellation below free only the rest; an amount
+        // without lines names no line and frees nothing.
+        pg_event_tickets_return_refunded($order_id, $refund_points_lines);
 
         // A referral's reward, when what is left of the order no longer
         // counts; read after the refund row above, so it is counted.

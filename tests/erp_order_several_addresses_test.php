@@ -229,3 +229,49 @@ function test_erp_waybill_api_ship_to_id()
 	pg_assert_contains("'ship_to_id' => (int) (\$row['ship_to_id'] ?? 0)", $resource);
 	pg_assert_contains("'ship_to_id' => 'integer'", $resource);
 }
+
+// A gift of money is no goods: its line is on no note, wherever the order
+// goes, and an order of nothing but gifts takes none.
+function test_erp_waybill_donation_is_on_no_note()
+{
+	$gift = function ($ship_to_id) {
+		return array('product_selection_type' => 'donation') + _erp_several_addresses_item(9, $ship_to_id, 'Donation');
+	};
+	$recipients = _erp_several_addresses_two();
+	$lines = function ($read) {
+		return array_column($read['lines'], 'description');
+	};
+
+	foreach (array(array(array($gift(0)), array()), array(array($gift(11)), $recipients), array(array($gift(11), $gift(0)), $recipients)) as $case) {
+		$read = erp_waybill_order_deliveries($case[0], $case[1]);
+		pg_assert_same('no_goods', $read['code']);
+		pg_assert_same(array(), $read['lines']);
+		pg_assert_true($read['error'] !== '');
+	}
+
+	// Beside goods the goods go alone, without an address and with one.
+	pg_assert_same(array('Mug'), $lines(erp_waybill_order_deliveries(array($gift(0), _erp_several_addresses_item(1, 0, 'Mug')), array())));
+	pg_assert_same(array('Mug'), $lines(erp_waybill_order_deliveries(array($gift(11), _erp_several_addresses_item(1, 11, 'Mug')), $recipients)));
+
+	// An address only a gift is bound to asks for no note of its own.
+	$read = erp_waybill_order_deliveries(array($gift(12), _erp_several_addresses_item(1, 11, 'Mug')), $recipients);
+	pg_assert_same('', $read['code']);
+	pg_assert_same(11, $read['recipient']['id']);
+
+	// Every other line stays: an e-book of an order without an address.
+	pg_assert_same(array('E-book'), $lines(erp_waybill_order_deliveries(array(_erp_several_addresses_item(3, 0, 'E-book')), array())));
+}
+
+// The order, the invoice of no order, the documents card and the API.
+function test_erp_waybill_donation_at_every_door()
+{
+	pg_assert_contains('products.selection_type AS product_selection_type', pg_test_function_source('erp_waybill_order_address'));
+
+	$invoice = pg_test_function_source('erp_waybill_data_from_invoice');
+	pg_assert_contains('AS product_selection_type', $invoice);
+	pg_assert_contains('erp_waybill_goods(', $invoice);
+
+	pg_assert_contains("['code'] === 'no_goods'", pg_test_function_source('erp_order_flow_state'));
+	pg_assert_contains("api_fail(409, 'no_goods'", pg_test_function_source('erp_api_waybills_create'));
+	pg_assert_contains('409 no_goods', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api.php'));
+}

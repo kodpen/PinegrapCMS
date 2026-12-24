@@ -300,6 +300,7 @@
 - link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373, #13374): other schemes, old /pages/ addresses, short link stored form, panel directory, language directory
 - list-excel-export-limits.md: When Export to Excel sends the CSV instead (memory, 1,048,575 rows) and the text it cleans (UTF-8, 32,767 characters); the bug hunt of #10619 [decision: decisions-made-product-178.md]
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through [decision: decisions-made-product-186.md]
+- mail-domain-change-hunt.md: Bug hunt of a firm that moves to a new e-mail domain and sending service in one week: other sender domains, last test, queued mail; fixed, clean, left
 - mail-domain-health-hunt.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC from DNS, the record to copy, 7-day bounce and complaint rates) and the mail_reputation operations alert
 - mail-reputation-rates.md: Bounce and complaint rates of the Sending domain card and the mail_reputation alert: one 7-day window for sends, bounces and complaints, the limits, why not 30 days (#13372) [decision: here]
@@ -422,6 +423,7 @@
 - office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-frozen-pane-shift.md: What an inserted or deleted row or column does to an .xlsx sheet's frozen pane: the frozen part grows and shrinks with a line inside it; the first scrolling cell is a scroll position [decision: here]
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
+- office-sheet-hidden-rows.md: Rows and columns hidden in an Excel file (by hand, by a stored filter, size 0) are left out of the preview's grid; "3 hidden rows, 1 hidden column" and Show under the sheet; find, CSV, edits, saves [decision: here]
 - office-sheet-live-dates.md: Dates and times in the sheet editor's live formulas (#18165): a typed date read as its day count, a result drawn under the Date or a time format, looks' `t`, what stays not known before the save
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns-hunt.md: Bug hunt of inserting and deleting Excel rows and columns (office_shift.php, PR #16306): the four faults fixed, what read clean, what was left
@@ -549,6 +551,7 @@
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
+- signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
@@ -660,6 +663,7 @@
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
 - visitor-slow-connection-hunt.md: Bug hunt of visitor pages on a slow line: forms sent once (pg_send_once.js), booking holds and lost confirmations, site chat sends, related products; what read clean, what is left
+- visitor-without-scripts-hunt.md: Bug hunt of a visitor without cookies or scripts, with a tracker blocker, in an in-app browser, or on a page left open overnight (2026-12-23, #19086): what was fixed, what read clean, what was left
 - whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature

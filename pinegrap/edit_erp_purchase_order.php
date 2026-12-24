@@ -49,7 +49,7 @@ if ($_POST) {
     // Every field of the forms but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) the others as "Array" with a notice, into the e-mail too.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'mail_to', 'mail_subject', 'mail_message')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'd', 'mail_to', 'mail_subject', 'mail_message')));
 
     $action = (string) ($_POST['erp_action'] ?? 'save');
 
@@ -58,7 +58,12 @@ if ($_POST) {
         $expected_typed = trim((string) $liveform->get_field_value('due_date'));
         $read = erp_invoice_form_read($liveform, $user, $order);
 
+        // The order the form was opened on, kept over a refusal so that a
+        // form sent again still names what its editor has read.
+        $shown_hash = (string) ($_POST['d'] ?? '');
+
         if (!$read['success']) {
+            $_SESSION['software']['erp_purchase_order_shown'][$order_id] = $shown_hash;
             $liveform->mark_error($read['field'], $read['error']);
             go($self_url);
         }
@@ -68,9 +73,13 @@ if ($_POST) {
             $data['due_date'] = '';
         }
 
-        $result = erp_purchase_order_save($data, $order_id, (int) $user['id']);
+        $result = erp_purchase_order_save($data, $order_id, (int) $user['id'], $shown_hash);
 
         if (!$result['success']) {
+            if (empty($result['changed_meanwhile'])) {
+                $_SESSION['software']['erp_purchase_order_shown'][$order_id] = $shown_hash;
+            }
+
             $liveform->mark_error($result['field'] ?? '_error', h($result['error']));
             go($self_url);
         }
@@ -230,11 +239,15 @@ if ($editable) {
         ));
     }
 
+    $shown_hash = (string) ($_SESSION['software']['erp_purchase_order_shown'][$order_id] ?? erp_purchase_order_shown_hash($order));
+    unset($_SESSION['software']['erp_purchase_order_shown'][$order_id]);
+
     $output_body = '
             <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $order_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
+                <input type="hidden" name="d" value="' . h($shown_hash) . '" />
                 ' . erp_invoice_form_cards($liveform, array('purchase_order' => true, 'keep_account_id' => (int) $order['account_id'], 'stored' => $order, 'lines' => erp_invoice_form_lines($liveform, erp_purchase_order_editor_rows($order)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '

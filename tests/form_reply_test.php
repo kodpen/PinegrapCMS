@@ -138,6 +138,7 @@ function form_reply_test_classes()
 		'includes/fn/comment_likes.php'                  => 'site',
 		'includes/fn/comment_own.php'                    => 'site',
 		'includes/fn/comment_list_edit.php'              => 'leaves_out',
+		'includes/fn/comment_delete.php'                 => 'attachments',
 		'includes/fn/comments.php'                       => 'meets',
 		'includes/fn/content.php'                        => 'site',
 		'includes/fn/form_reply.php'                     => 'own',
@@ -517,5 +518,43 @@ function test_form_reply_card_says_which_reply_it_showed()
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	$asks = strpos($screen, 'pg_form_reply_newer(');
+	pg_assert_true(($asks !== false) && ($asks < strpos($screen, 'pg_form_reply_send($id')), 'the screen asks before it mails');
+}
+
+// The submission also opened a support request: the card names it, its state
+// and its last answer, and posts the answer it showed. The link is only for
+// someone who may open the request.
+function test_form_reply_card_names_the_support_request()
+{
+	$request = array('id' => 4, 'status' => 'waiting', 'last_out_at' => time() - 60, 'url' => 'messages_mail.php?conversation=4');
+	$card = form_reply_test_card(array('request' => $request));
+	pg_assert_contains('<a class="pg-link-secondary" href="messages_mail.php?conversation=4">#T4</a>', $card['card'], 'the request, linked');
+	pg_assert_contains(h(lang('Waiting for the customer')), $card['card'], 'its state');
+	pg_assert_contains(h(lang('Last answer')), $card['card'], 'its last answer');
+	pg_assert_true(strpos($card['card'], '#T4') < strpos($card['card'], '<textarea'), 'above the box');
+	pg_assert_contains('name="request_seen" value="' . $request['last_out_at'] . '"', $card['form'], 'the answer it showed');
+
+	$closed = form_reply_test_card(array('request' => array('url' => '', 'last_out_at' => 0) + $request));
+	pg_assert_contains('#T4', $closed['card'], 'the number for whoever may not open it');
+	pg_assert_false(strpos($closed['card'], 'messages_mail.php') !== false, 'without a link');
+	pg_assert_contains(h(lang('Not answered')), $closed['card'], 'no answer yet');
+
+	$none = form_reply_test_card(array());
+	pg_assert_false(strpos($none['card'], '#T') !== false, 'no request, no line');
+}
+
+// An answer sent from the support request after the card was drawn holds the
+// first press back, as a colleague's reply does.
+function test_form_reply_request_answered_meanwhile()
+{
+	$request = array('id' => 4, 'status' => 'waiting', 'last_out_at' => 200, 'url' => '');
+	pg_assert_true(pg_form_reply_request_newer($request, '0'), 'answered since');
+	pg_assert_false(pg_form_reply_request_newer($request, '200'), 'the card showed it');
+	pg_assert_false(pg_form_reply_request_newer($request, null), 'nothing said');
+	pg_assert_false(pg_form_reply_request_newer($request, 'x'), 'not a number');
+	pg_assert_false(pg_form_reply_request_newer(null, '0'), 'no request');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$asks = strpos($screen, 'pg_form_reply_request_newer(');
 	pg_assert_true(($asks !== false) && ($asks < strpos($screen, 'pg_form_reply_send($id')), 'the screen asks before it mails');
 }

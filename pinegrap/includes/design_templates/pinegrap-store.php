@@ -474,7 +474,7 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
             $rise($row(array(
                 $item('bi-truck', lang('Free shipping'), lang('On every order over $50, sent the same working day.')),
                 $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
-                $item('bi-shield-check', lang('Secure payment'), lang('Card details are encrypted and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
             ), '4')),
         )),
@@ -1374,7 +1374,7 @@ $pages[] = array(
                 $row(array(
                     $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. Shipping is free over $50.')),
                     $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money is refunded to the card you paid with within a week.')),
-                    $help_card('bi-credit-card', lang('Payment'), lang('Pay by card or bank transfer. Card payments are processed by the payment provider; we never see or keep your card details.')),
+                    $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
             )),
         )),

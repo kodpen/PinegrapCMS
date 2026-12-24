@@ -9,6 +9,6 @@ description: Where the social sign-in buttons come from (pg_signin_buttons()), w
 - Starter-site entrance layouts (`data/backups/*/layouts/895, 126, 982.php`) printed no button; they print `$google_signin` now. Existing modified layouts need `<?=$google_signin ?? ''?>` added by hand.
 
 ## Old browsers?
-- The buttons are plain links (no JavaScript, no popup). An old browser that "does nothing" fails at the provider (Google can refuse outdated browsers and in-app webviews) or comes back cancelled, which now shows the screen above.
+- The buttons are plain links (no JavaScript, no popup). An old browser that "does nothing" fails at the provider (Google can refuse outdated browsers) or comes back cancelled, which now shows the failure screen ([[social-sign-in-failure-screen]]). An app's own browser is told before it leaves for Google: [[social-sign-in-app-browser]].
 
 Related: docs/memory/core/social-sign-in.md

@@ -748,10 +748,10 @@ $track_list = function ($sample_key = 'nightbus') use ($el, $heading, $tracks_te
 // ticket service's page, in a new window; left out when the show has no
 // ticket address), and the show's own page. Every
 // value is bound to the Shows form's field of the same name.
-$show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $bind, $shows, $countries, $ticket_states, $show_on, $attr) {
+$show_row = function ($sample_key = 'istanbul', $tickets = true) use ($el, $span, $link, $icon, $bind, $shows, $countries, $ticket_states, $show_on, $attr) {
     $s = $shows[$sample_key];
     $state = $ticket_states[$s['state']];
-    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom position-relative', lang('Show Row'), array(
+    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom position-relative', lang('Show Row'), array_merge(array(
         $el('div', 'pg-music-day pmu-date flex-shrink-0 fw-bold text-primary', lang('Show Date'), array(), array_merge(
             array('text' => $show_on($s['weekday'], $s['weeks'])), $bind('show_date'))),
         $el('div', 'flex-grow-1', lang('Show Place'), array(
@@ -773,12 +773,13 @@ $show_row = function ($sample_key = 'istanbul') use ($el, $span, $link, $icon, $
                 )),
             )),
         )),
+    ), $tickets ? array(
         $el('div', 'd-flex flex-wrap align-items-center gap-2 flex-shrink-0', lang('Tickets'), array(
             $span($state['title'], 'badge ' . $state['badge'], lang('Ticket State'), $bind('ticket_state')),
             $link(lang('Tickets'), '#', 'btn btn-sm btn-primary px-3', array($attr('rel', 'noopener')),
                 array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
         )),
-    ));
+    ) : array()));
 };
 
 // A band member's card (the about page and the press kit): the portrait,

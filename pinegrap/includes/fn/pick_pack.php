@@ -390,6 +390,29 @@ function pg_pick_pack_expand_bundles(array $items, array $components)
 }
 
 /**
+ * What is inside a bundle line, in units of the whole line, for a paper or a
+ * feed that shows the line as it was sold. Pure.
+ *
+ * @param array $components the line's pg_pick_pack_bundle_components() rows
+ * @param int   $units      the bundle line's units
+ * @return array rows: 'units', 'code', 'name' ('' for a product since removed)
+ */
+function pg_pick_bundle_contents(array $components, $units)
+{
+    $out = array();
+
+    foreach ($components as $row) {
+        $out[] = array(
+            'units' => max(0, (int) (isset($row['quantity']) ? $row['quantity'] : 0)) * max(0, (int) $units),
+            'code' => (string) (isset($row['code']) ? $row['code'] : ''),
+            'name' => pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : ''),
+        );
+    }
+
+    return $out;
+}
+
+/**
  * The SQL expression of one order line's units as the pick list counts
  * them (pg_pick_pack_expand_bundles()): a bundle line with component rows
  * is the sum of its components' quantities times its own units; a line

@@ -1474,7 +1474,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         // A picture deleted in the File Manager leaves image_name behind; the
         // row then keeps the placeholder instead of an empty grey box.
         $image = ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name'])))
-            ? '<img class="pg-sale-thumb" src="' . PATH . h($line['image_name']) . '" alt="" loading="lazy" width="40" height="40">'
+            ? '<img class="pg-sale-thumb" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image_name']))) . '" alt="" loading="lazy" width="40" height="40">'
             : '<span class="pg-sale-thumb" aria-hidden="true"><i class="bi bi-box-seam"></i></span>';
 
         // The code under the name, unless the code is the name or the

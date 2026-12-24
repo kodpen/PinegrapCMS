@@ -155,6 +155,41 @@ function pg_rec_new_values($asked, $values)
 }
 
 /**
+ * The asked numbers that can be read two ways as they were typed
+ * (pg_submitted_form_number_ways()): pg_rec_new_values() writes them with a
+ * point, where '41,034' and '41.034' are one. Pure with $comma given.
+ *
+ * @param array     $asked  pg_rec_new_asked()['asked']
+ * @param mixed     $values field id => value, as sent
+ * @param bool|null $comma  whether the page's decimal mark is a comma
+ * @return array field id => plain-text message
+ */
+function pg_rec_new_number_refusals($asked, $values, $comma = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+
+    $values = is_array($values) ? $values : array();
+    $out = array();
+
+    foreach ($asked as $field) {
+        $value = $values[(int) $field['id']] ?? '';
+
+        if (($field['control'] !== 'number') || !is_scalar($value)) {
+            continue;
+        }
+
+        $label = ((string) ($field['label'] ?? '') !== '') ? (string) $field['label'] : (string) ($field['name'] ?? '');
+        $message = pg_submitted_form_number_ways_message($label, (string) $value, $comma);
+
+        if ($message !== '') {
+            $out[(int) $field['id']] = $message;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Plain text typed in the window as formatted text: each block between
  * empty lines one paragraph, a single line break kept, every character
  * escaped. Pure.
@@ -414,7 +449,8 @@ function pg_rec_new_create($user, $req, $io)
     $values = pg_rec_new_values($set['asked'], $req['values'] ?? array());
     $slug = (int) $got['form']['slug'];
     $address = ($slug > 0) ? trim(pg_rec_new_scalar($req['address'] ?? '')) : '';
-    $errors = pg_rec_new_refusals($set['asked'], $values, $set['title'], $address);
+    $errors = pg_rec_new_refusals($set['asked'], $values, $set['title'], $address)
+        + pg_rec_new_number_refusals($set['asked'], $req['values'] ?? array());
 
     if (!$errors && !empty($got['form']['pretty'])) {
         $name = pg_rec_new_address_name($values[$set['title']] ?? '', $address, $slug > 0);
@@ -602,6 +638,11 @@ function pg_rec_new_check($form, $fields, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
     $liveform = pg_rec_new_liveform($fields, $values);
+
+    // pg_rec_new_values() has read the numbers already.
+    foreach ($fields as $i => $field) {
+        $fields[$i]['number_read'] = true;
+    }
 
     pg_submitted_form_create_check($liveform, $fields, $form, false, true, check_if_pretty_urls_are_enabled($form) == true, array());
 

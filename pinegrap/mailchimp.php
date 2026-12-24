@@ -681,6 +681,14 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['email_address'] = $order['billing_email_address'];
         }
 
+        // An order without an address (a customer known by phone alone) is not posted. It is
+        // marked as synced, as an order without lines is below.
+        if (!pg_mailchimp_customer_sendable($mailchimp_order['customer']['email_address'])) {
+            db("UPDATE orders SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($order['id']) . "'");
+            continue;
+        }
+
         // The newest contact of the address: an opt-out on the site after the order
         // wins over the order's ticked box. The contact alone never subscribes an
         // order whose box was unticked, since a contact made without the question

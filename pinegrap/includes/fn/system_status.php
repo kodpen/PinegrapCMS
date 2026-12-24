@@ -1113,20 +1113,20 @@ function pg_system_status_cron_state($last, $stale_after, $now, $expected)
  * ------------------------------------------
  * How one subscription reads in the Webhooks tile: 'failing', 'stopped',
  * 'no_application' (its application is gone or switched off), 'expired'
- * (its application is past its expiry date) or 'active'. Only 'active' is
+ * (its application is past its expiry date), 'owner' (the owner of its
+ * application is disabled or deleted) or 'active'. Only 'active' is
  * counted as being delivered to, so the test of the application is the
  * dispatcher's own (api_webhook_app_usable()). Pure; needs
  * includes/api/outbound/webhooks.php.
  *
  * Compatibility: PHP 7.1 - 8.6
  *
- * @param string          $status         api_webhooks.status
- * @param string|null     $app_status     api_apps.status, null when the application is gone
- * @param int|string|null $app_expires_at api_apps.expires_at, 0 for none
- * @param int             $now
+ * @param string $status api_webhooks.status
+ * @param array  $app    api_app_state_row() of its application; status null when that is gone
+ * @param int    $now
  * @return string
  */
-function pg_system_status_webhook_row($status, $app_status, $app_expires_at, $now)
+function pg_system_status_webhook_row($status, $app, $now)
 {
     if ($status === 'failing') {
         return 'failing';
@@ -1136,11 +1136,15 @@ function pg_system_status_webhook_row($status, $app_status, $app_expires_at, $no
         return 'stopped';
     }
 
-    if (api_webhook_app_usable($app_status, $app_expires_at, $now)) {
+    if (api_webhook_app_usable($app, $now)) {
         return 'active';
     }
 
-    return ((string) $app_status === 'active') ? 'expired' : 'no_application';
+    if ((string) ($app['status'] ?? '') !== 'active') {
+        return 'no_application';
+    }
+
+    return (api_app_hooks_blocked($app, $now) === 'owner') ? 'owner' : 'expired';
 }
 
 /**
@@ -4394,6 +4398,10 @@ function get_system_status_checks()
         try {
             if (pg_schema_has('api_webhooks')) {
 
+                // api_webhook_app_usable(), the dispatcher's test of the
+                // application, and the columns it reads.
+                require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+
                 // The rows themselves rather than a GROUP BY, because the tile
                 // opens into a list and the question after "3 active" is which
                 // three. The table holds one row per subscription and a busy
@@ -4402,14 +4410,13 @@ function get_system_status_checks()
                 //
                 // The application is joined in because it decides whether the
                 // subscription is delivered to at all: the dispatcher skips one
-                // whose application was deleted, switched off or is past its
-                // expiry date, and something nothing is sent to must not be
-                // counted as active.
+                // whose application was deleted, switched off, is past its
+                // expiry date or has no available owner, and something nothing
+                // is sent to must not be counted as active.
                 $webhook_list = @mysqli_query(db::$con,
-                    "SELECT api_webhooks.url, api_webhooks.status, api_apps.status AS app_status,
-                            api_apps.expires_at AS app_expires_at
+                    "SELECT api_webhooks.url, api_webhooks.status, " . api_app_state_columns('app_') . "
                         FROM api_webhooks
-                        LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id
+                        LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
                         ORDER BY api_webhooks.id ASC
                         LIMIT 25");
             }
@@ -4425,9 +4432,6 @@ function get_system_status_checks()
         $webhook_failing = 0;
         $webhook_detail = array();
 
-        // api_webhook_app_usable(), the dispatcher's test of the application.
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
-
         $webhook_now = time();
 
         while ($webhook_row = mysqli_fetch_assoc($webhook_list)) {
@@ -4436,8 +4440,7 @@ function get_system_status_checks()
 
             $webhook_row_state = pg_system_status_webhook_row(
                 $webhook_row['status'],
-                $webhook_row['app_status'],
-                $webhook_row['app_expires_at'],
+                api_app_state_row($webhook_row, 'app_'),
                 $webhook_now
             );
 
@@ -4456,6 +4459,11 @@ function get_system_status_checks()
 
                 $webhook_state = 'fail';
                 $webhook_when = lang('Application expired');
+
+            } elseif ($webhook_row_state === 'owner') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Owner unavailable');
 
             } elseif ($webhook_row_state === 'no_application') {
 

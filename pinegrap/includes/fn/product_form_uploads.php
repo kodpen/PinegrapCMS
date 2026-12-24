@@ -1091,9 +1091,9 @@ function pg_pfu_remove_unit_answer($order_item_id, $quantity_number, $field_id)
 }
 
 /**
- * Removes the files, and the File Upload answers holding them, of a line's
- * units above its new quantity: the cart calls it when a quantity is
- * lowered, so a raised quantity never shows a file that is gone.
+ * Removes the product form answers of a line's units above its new quantity,
+ * the uploaded files among them: the cart calls it when a quantity is
+ * lowered. Left behind, they are printed on the order as pieces to make.
  *
  * @param int $order_item_id
  * @param int $quantity the line's new quantity
@@ -1108,14 +1108,14 @@ function pg_pfu_drop_units_above($order_item_id, $quantity)
 
     pg_pfu_remove_unit_files($order_item_id, $quantity);
     db("DELETE FROM form_data WHERE (order_item_id = '" . $order_item_id . "') AND (form_id = '0')"
-        . " AND (file_id > 0) AND (quantity_number > '" . max(0, (int) $quantity) . "')");
+        . " AND (quantity_number > '" . max(0, (int) $quantity) . "')");
 }
 
 /**
  * A cart line whose quantity the cart itself changed (the stock check, the
  * fixed or maximum quantity, a reservation's remaining spots, a bundle's
- * stock pool): when it went down, the files and File Upload answers of the
- * units above the new quantity go, as when the shopper lowers it.
+ * stock pool): when it went down, the answers and files of the units above
+ * the new quantity go, as when the shopper lowers it.
  *
  * @param int $order_item_id
  * @param int $was the quantity before the update

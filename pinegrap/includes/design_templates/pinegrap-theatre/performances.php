@@ -68,8 +68,8 @@ $th_performance_list = function ($direction, $empty, $more) {
 };
 
 // The rows of a list, one performance under the other.
-$performance_list = function () use ($widget_root, $loop, $performance_row) {
-    return $widget_root(array($loop(array($performance_row()))));
+$performance_list = function ($tickets = true) use ($widget_root, $loop, $performance_row) {
+    return $widget_root(array($loop(array($performance_row('lh_1', $tickets)))));
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -165,6 +165,7 @@ $performance_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('performance_detail'),
+        $widget('performance_tickets'),
     )),
 );
 
@@ -281,7 +282,7 @@ $performance_widgets = array(
             'items_per_page' => 20,
             'filters'        => array($th_date_filter('is less than')),
         )),
-        'tree'   => $performance_list(),
+        'tree'   => $performance_list(false),
     ),
 
     // The home page's featured performances to come, nearest first, three
@@ -317,9 +318,8 @@ $performance_widgets = array(
 );
 
 // One performance: the date and the curtain, the production's title
-// (through the reference), the facts, and beside them the ticket state,
-// the way to the tickets and the production's other dates (?production=,
-// the code the field holds).
+// (through the reference), the facts, and beside them the box office and
+// the production's other dates (?production=, the code the field holds).
 $performance_sample_key = 'lh_1';
 $performance_sample = $performances[$performance_sample_key];
 $performance_not_found = lang('This performance could not be found. It may have been moved or called off.');
@@ -362,15 +362,9 @@ $performance_widgets['performance_detail'] = array(
                     $col(array(
                         $el('aside', 'card border-0 bg-body-tertiary', lang('Box Office Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $span($performance_state($performance_sample_key), 'badge ' . $ticket_states[$performance_sample['state']]['badge'] . ' mb-3',
-                                    lang('Ticket State'), $bind('ticket_state')),
-                                $heading('h2', lang('Book your seats'), 'pth-display h5 mb-3'),
+                                $heading('h2', lang('Box Office'), 'pth-display h5 mb-3'),
                                 $hours_list('mb-3'),
                                 $para($theatre['phone'], 'fw-semibold mb-3'),
-                                // An outside box office's page, left out
-                                // when the performance has none.
-                                $link(lang('Tickets'), '#', 'btn btn-primary w-100 mb-2', array($attr('rel', 'noopener')),
-                                    array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
                                 // The other dates of this production
                                 // (?production=, its code).
                                 $link(lang('More dates of this production'), '#', 'btn btn-outline-secondary w-100', array(),
@@ -381,6 +375,40 @@ $performance_widgets['performance_detail'] = array(
                 ), '4', '', 'g-lg-5'),
             ), $show_when('record_found')),
         ), 'py-5'),
+    )),
+);
+
+// The tickets of the performance the page shows, under it: a list of that one
+// record, from today on, so the button leaves when the day has passed and
+// the page stays to be read.
+$performance_widgets['performance_tickets'] = array(
+    'page'   => 'performance',
+    'slug'   => lang('form-list'),
+    'config' => $th_performance_list('ASC', lang('No tickets are on sale for this date.'), array(
+        'items_per_page' => 1,
+        'max_results'    => 1,
+        'filters'        => array(
+            array('field' => 'reference_code', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'shown record'),
+            $th_date_filter('is greater than or equal to'),
+        ),
+    )),
+    'tree'   => $widget_root(array(
+        $container(array($loop(array(
+            $el('section', 'card border-0 bg-body-tertiary', lang('Tickets'), array(
+                $el('div', 'card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4', lang('Card Body'), array(
+                    $el('div', '', lang('Text'), array(
+                        $span($performance_state($performance_sample_key), 'badge ' . $ticket_states[$performance_sample['state']]['badge'] . ' mb-2',
+                            lang('Ticket State'), $bind('ticket_state')),
+                        $heading('h2', lang('Book your seats'), 'pth-display h5 mb-1'),
+                        $para($performance_production($performance_sample_key), 'mb-0', $th_production_ref(array('text' => 'title'))),
+                    )),
+                    // An outside box office's page, left out when the
+                    // performance has none.
+                    $link(lang('Tickets'), '#', 'btn btn-primary px-4 flex-shrink-0', array($attr('rel', 'noopener')),
+                        array('target' => '_blank', '_bindings' => array('href' => 'ticket_url', 'show_if' => 'ticket_url'))),
+                )),
+            )),
+        ))), 'pb-5'),
     )),
 );
 

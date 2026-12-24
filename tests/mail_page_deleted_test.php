@@ -34,5 +34,5 @@ function test_mails_drawn_from_a_page_ask_whether_it_exists()
 
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 	$asked = strpos($job, "pg_order_mail_page_exists(\$recurring_profile['recurring_profile_disabled_email_page_id']");
-	pg_assert_true(($asked !== false) && ($asked < strpos($job, '$body = get_page_content(')), 'the recurring payment job asks too');
+	pg_assert_true(($asked !== false) && ($asked < strpos($job, 'pg_tr_email(get_page_content(')), 'the recurring payment job asks too');
 }

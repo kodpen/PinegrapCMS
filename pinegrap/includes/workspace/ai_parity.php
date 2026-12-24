@@ -7,8 +7,10 @@
  * (api_all_routes() and the modules' routes), the Pinegrap AI tools that do
  * its work, and either the step that brings what is missing or the reason
  * it is not given. The channel's tools (ws_channel_tools()) are families of
- * their own, read from that list. tests/workspace_ai_parity_test.php holds
- * every route to one family, so a route added later fails until placed.
+ * their own, read from that list. The write routes stand one by one in
+ * ai_parity_writes.php; what gives Claude each tool and kind, and what is no
+ * MCP tool, in ai_parity_claude.php. tests/workspace_ai_parity_test.php
+ * fails on a route, a tool or a kind added later until it has its row.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 
 /**
@@ -43,16 +47,11 @@ function ws_ai_parity_reasons()
  * (inputs, workspace, store, content, not_given), routes (route ids; one
  * ending in ".*" holds every id under that prefix, and a route belongs to
  * the family of its longest matching entry), tools (names of
- * ws_ai_tool_names() or of a group of ws_ai_tool_groups()), step (the plan step that brings what is missing, ''
- * when nothing is) and not_for (a key of ws_ai_parity_reasons(), '' when
- * given). A family with writes lists each of its write routes (every
- * method but GET) against the tool that does that write ("propose_change:
- * <kind>" names the change kind), the step that owes it, or "left_out:<file>"
- * for one not given on purpose, with the decision's file in
- * docs/memory/workflow (ws_ai_parity_left_out()); its step is then
- * read from that list (ws_ai_parity_writes_step()). A family with
- * channel_tool reads its routes, tools and not_for from ws_channel_tools().
- * Pure.
+ * ws_ai_tool_names() or of a group of ws_ai_tool_groups()), writes (its
+ * rows of ws_ai_parity_writes(), read in here), step ('owed' while one of
+ * them is owed) and not_for (a key of ws_ai_parity_reasons(), '' when
+ * given). A family with channel_tool reads its routes, tools and not_for
+ * from ws_channel_tools(). Pure.
  *
  * @return array[] key => family
  */
@@ -65,25 +64,15 @@ function ws_ai_parity()
             'area'   => 'inputs',
             'routes' => array(),
             'tools'  => array('view_image'),
-            'step'   => '',
         ),
         'files' => array(
             'label'  => 'Files and PDFs',
             'area'   => 'inputs',
             'routes' => array('workspace.files.*', 'workspace.messages.file.*', 'workspace.channels.files.list', 'workspace.channels.library_files.create', 'workspace.channels.office_files.create'),
             'tools'  => array('read_file', 'propose_change'),
-            'writes' => array(
-                'workspace.files.create'                  => 'propose_change:channel_file',
-                'workspace.channels.library_files.create' => 'propose_change:channel_file',
-                'workspace.channels.office_files.create'  => 'propose_change:channel_file',
-                'workspace.messages.file.replace'         => 'propose_change:message_file',
-                'workspace.messages.file.office.edit'     => 'propose_change:message_file',
-                'workspace.messages.file.office.replace'  => 'propose_change:message_file',
-                'workspace.messages.file.office.copy'     => 'propose_change:message_file',
-            ),
         ),
-        'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs', 'step' => ''),
-        'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen'), 'tools' => array('look_at_screen'), 'step' => ''),
+        'voice' => array('channel_tool' => 'voice', 'label' => 'Voice message', 'area' => 'inputs'),
+        'screen' => array('label' => 'Looking at the screen again', 'area' => 'inputs', 'routes' => array('workspace.claude.requests.screen'), 'tools' => array('look_at_screen', 'fill_screen')),
 
         // ── Workspace ──
         'messages' => array(
@@ -91,162 +80,79 @@ function ws_ai_parity()
             'area'   => 'workspace',
             'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
             'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message'),
-            'step'   => '',
         ),
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
             'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.document', 'workspace.claude.requests.work'),
             'tools'  => array('read_talk', 'read_card', 'write_document'),
-            'step'   => '',
         ),
         'pins' => array(
             'label'  => 'Pins',
             'area'   => 'workspace',
             'routes' => array('workspace.messages.pin', 'workspace.messages.pin_close', 'workspace.claude.requests.channel'),
             'tools'  => array('pin_message', 'unpin_message'),
-            'step'   => '',
         ),
         'channels' => array(
             'label'  => 'Channels, channel groups and approvals',
             'area'   => 'workspace',
             'routes' => array('workspace.channels.*', 'workspace.channel_groups.*', 'workspace.approvals.*', 'workspace.decisions.*', 'workspace.checkins.*', 'workspace.templates.*', 'workspace.share_links.*'),
             'tools'  => array('read_channel', 'set_channel_summary', 'set_channel_topic'),
-            'step'   => '',
         ),
-        'question' => array('channel_tool' => 'question', 'label' => 'Agent question', 'area' => 'workspace', 'routes' => array('workspace.polls.*'), 'step' => '', 'not_for' => 'people'),
+        'question' => array('channel_tool' => 'question', 'label' => 'Agent question', 'area' => 'workspace', 'routes' => array('workspace.polls.*'), 'not_for' => 'people'),
         'tasks' => array(
             'label'  => 'Tasks and boards',
             'area'   => 'workspace',
             'routes' => array('workspace.tasks.*', 'workspace.channels.task_fields.*', 'workspace.channels.columns.*', 'workspace.channels.board.get', 'workspace.board_imports.*'),
             'tools'  => array('read_task', 'read_module', 'propose_task', 'add_task_note', 'list_waiting', 'propose_change'),
-            'writes' => array(
-                'workspace.tasks.create'                   => 'propose_change:task',
-                'workspace.tasks.update'                   => 'propose_change:task',
-                'workspace.tasks.complete'                 => 'propose_change:task',
-                'workspace.tasks.delete'                   => 'propose_change:task',
-                'workspace.tasks.delete_post'              => 'propose_change:task',
-                'workspace.tasks.changes.propose'          => 'propose_change',
-                'workspace.tasks.notes.create'             => 'add_task_note',
-                'workspace.tasks.notes.update'             => 'propose_change:task_note_edit',
-                'workspace.tasks.notes.delete'             => 'propose_change:task_note_edit',
-                'workspace.tasks.notes.delete_post'        => 'propose_change:task_note_edit',
-                'workspace.tasks.restore'                  => 'propose_change:task_restore',
-                'workspace.tasks.duplicate'                => 'propose_change:task_copy',
-                'workspace.tasks.check'                    => 'propose_change:task',
-                'workspace.tasks.items.create'             => 'propose_change:task',
-                'workspace.tasks.item_task'                => 'propose_change:task_item',
-                'workspace.tasks.column.set'               => 'propose_change:task',
-                'workspace.tasks.labels.set'               => 'propose_change:task',
-                'workspace.tasks.cover'                    => 'propose_change:task',
-                'workspace.tasks.files.create'             => 'propose_change:task_file',
-                'workspace.tasks.recurrence.set'           => 'propose_change:task_repeat',
-                'workspace.tasks.recurrence.end'           => 'propose_change:task_repeat',
-                'workspace.tasks.delegate'                 => 'propose_change:task_handover',
-                'workspace.tasks.delegate_stop'            => 'propose_change:task_handover',
-                'workspace.tasks.time.create'              => 'propose_change:task_time',
-                'workspace.tasks.time.update'              => 'propose_change:task_time',
-                'workspace.tasks.time.delete'              => 'propose_change:task_time',
-                'workspace.tasks.time.delete_post'         => 'propose_change:task_time',
-                'workspace.tasks.timer.start'              => 'propose_change:task_timer',
-                'workspace.tasks.timer.stop'               => 'propose_change:task_timer',
-                'workspace.channels.columns.create'        => 'propose_change:board_column',
-                'workspace.channels.columns.update'        => 'propose_change:board_column',
-                'workspace.channels.columns.move'          => 'propose_change:board_column',
-                'workspace.channels.columns.delete'        => 'propose_change:board_column',
-                'workspace.channels.task_fields.create'    => 'propose_change:board_field',
-                'workspace.channels.task_fields.update'    => 'propose_change:board_field',
-                'workspace.channels.task_fields.move'      => 'propose_change:board_field',
-                'workspace.channels.task_fields.delete'    => 'propose_change:board_field',
-                'workspace.board_imports.create'           => 'propose_change:board_import',
-                'workspace.board_imports.run'              => 'propose_change:board_import',
-            ),
         ),
         'changes' => array(
             'label'  => 'Proposed record changes',
             'area'   => 'workspace',
             'routes' => array('workspace.changes.*', 'changes.*'),
             'tools'  => array('propose_change', 'propose_bulk_change'),
-            'step'   => '',
         ),
         'notes' => array(
             'label'  => 'Notes and note groups',
             'area'   => 'workspace',
             'routes' => array('workspace.notes.*', 'workspace.note_groups.*', 'workspace.channels.notes.*'),
             'tools'  => array('search_records', 'read_record', 'propose_change'),
-            'writes' => array(
-                'workspace.notes.create'           => 'propose_change:note',
-                'workspace.notes.update'           => 'propose_change:note',
-                'workspace.notes.delete'           => 'propose_change:note_keep',
-                'workspace.notes.delete_post'      => 'propose_change:note_keep',
-                'workspace.notes.copy_mine'        => 'propose_change:note_copy',
-                'workspace.notes.move'             => 'propose_change:note_keep',
-                'workspace.notes.place'            => 'propose_change:note_keep',
-                'workspace.notes.channel_edit'     => 'propose_change:note_keep',
-                'workspace.notes.word.send'        => 'propose_change:note_word',
-                'workspace.channels.notes.create'  => 'propose_change:channel_note',
-                'workspace.channels.notes.word'    => 'propose_change:note_word',
-                'workspace.note_groups.create'     => 'propose_change:note_group',
-                'workspace.note_groups.update'     => 'propose_change:note_group',
-                'workspace.note_groups.order'      => 'propose_change:note_group',
-                'workspace.note_groups.delete'     => 'propose_change:note_group',
-                'workspace.note_groups.delete_post' => 'propose_change:note_group',
-            ),
         ),
         'tables' => array(
             'label'  => 'Data tables',
             'area'   => 'workspace',
             'routes' => array('workspace.tables.*', 'workspace.table_rows.*', 'workspace.table_columns.*', 'workspace.table_shares.*'),
             'tools'  => array('search_records', 'read_record', 'propose_change'),
-            'step'   => '',
         ),
-        'canvas' => array('channel_tool' => 'canvas', 'label' => 'Canvas', 'area' => 'workspace', 'routes' => array('workspace.canvas.*', 'workspace.canvases.*', 'workspace.messages.canvas.*'), 'tools' => array('change_canvas', 'find_photos'), 'step' => ''),
-        'page' => array('channel_tool' => 'page', 'label' => 'Live page', 'area' => 'workspace', 'step' => ''),
+        'canvas' => array('channel_tool' => 'canvas', 'label' => 'Canvas', 'area' => 'workspace', 'routes' => array('workspace.canvas.*', 'workspace.canvases.*', 'workspace.messages.canvas.*'), 'tools' => array('change_canvas', 'find_photos', 'edit_live_page', 'propose_change')),
+        'page' => array('channel_tool' => 'page', 'label' => 'Live page', 'area' => 'workspace'),
         'flows' => array(
             'label'  => 'Flows and their runs',
             'area'   => 'workspace',
             'routes' => array('workspace.flows.*', 'workspace.flow_runs.*', 'workspace.flow_templates.*', 'workspace.flow_versions.*', 'workspace.flow_shares.*', 'workspace.flow_variables.*', 'workspace.flow_kinds.*', 'workspace.flow_choices.*'),
             'tools'  => array('propose_flow', 'read_flow', 'read_flow_runs', 'propose_scheduled_action', 'propose_change'),
-            'step'   => '',
         ),
         'mail' => array(
             'label'  => 'Mail',
             'area'   => 'workspace',
             'routes' => array('workspace.mail_conversations.*', 'workspace.mail_drafts.*', 'workspace.mail_items.*', 'workspace.mail_messages.*', 'workspace.mail_signature.*', 'workspace.mail_blocks.*', 'workspace.mail_away.*'),
             'tools'  => array('list_mail', 'read_mail_conversation', 'propose_change'),
-            'step'   => '',
         ),
         'memory' => array(
             'label'  => 'Memory',
             'area'   => 'workspace',
             'routes' => array('workspace.memory.*'),
             'tools'  => array('read_module', 'propose_change'),
-            'step'   => '',
         ),
-        'ai_allowance' => array('label' => 'What is left of today\'s AI allowance', 'area' => 'workspace', 'routes' => array('workspace.ai_allowance.get'), 'tools' => array('read_ai_allowance'), 'step' => ''),
+        'ai_allowance' => array('label' => 'What is left of today\'s AI allowance', 'area' => 'workspace', 'routes' => array('workspace.ai_allowance.get'), 'tools' => array('read_ai_allowance')),
         // Read only in the person's own talk, while they let it (ai_own_plans.php).
-        'own_plans' => array('label' => 'A person\'s own plans, in their own talk', 'area' => 'workspace', 'routes' => array('workspace.personal_plans.list', 'workspace.personal_plans.get'), 'tools' => array('read_my_plans'), 'step' => ''),
-        'feedback' => array('label' => 'Feedback to Kodpen', 'area' => 'workspace', 'routes' => array('workspace.claude.requests.feedback'), 'tools' => array('draft_feedback'), 'step' => ''),
+        'own_plans' => array('label' => 'A person\'s own plans, in their own talk', 'area' => 'workspace', 'routes' => array('workspace.personal_plans.list', 'workspace.personal_plans.get'), 'tools' => array('read_my_plans')),
+        'feedback' => array('label' => 'Feedback to Kodpen', 'area' => 'workspace', 'routes' => array('workspace.claude.requests.feedback'), 'tools' => array('draft_feedback')),
         'plans' => array(
             'label'  => 'Plans and the day',
             'area'   => 'workspace',
             'routes' => array('workspace.plan.*', 'workspace.plan_items.*', 'workspace.personal_plans.*', 'workspace.meeting_link.*', 'workspace.my_day.*', 'workspace.time.*', 'workspace.status.*', 'workspace.quiet_hours.*', 'workspace.departments.*'),
             'tools'  => array('read_module', 'propose_change'),
-            'writes' => array(
-                'workspace.plan_items.create'              => 'propose_change:plan_item',
-                'workspace.plan_items.update'              => 'propose_change:plan_item',
-                'workspace.plan_items.delete'              => 'propose_change:plan_item',
-                'workspace.plan_items.delete_post'         => 'propose_change:plan_item',
-                'workspace.personal_plans.create'          => 'propose_change:own_plan',
-                'workspace.personal_plans.update'          => 'propose_change:own_plan',
-                'workspace.personal_plans.delete'          => 'left_out:decisions-made-product-276',
-                'workspace.personal_plans.delete_post'     => 'left_out:decisions-made-product-276',
-                'workspace.status.set'                     => 'propose_change:own_status',
-                'workspace.quiet_hours.set'                => 'propose_change:own_quiet_hours',
-                'workspace.meeting_link.meeting_url.set'   => 'left_out:decisions-made-product-276',
-                'workspace.meeting_link.short.set'         => 'left_out:decisions-made-product-276',
-                'workspace.meeting_link.short.delete_post' => 'left_out:decisions-made-product-276',
-            ),
         ),
 
         // ── Store ──
@@ -254,50 +160,43 @@ function ws_ai_parity()
             'label'  => 'Products, groups and stock',
             'area'   => 'store',
             'routes' => array('products.*', 'product_groups.*', 'product_attributes.*', 'inventory.*', 'supplier_feeds.*', 'marketplaces.*'),
-            'tools'  => array('search_records', 'read_record', 'read_site', 'match_product_pictures', 'propose_change'),
-            'step'   => 'PP4',
+            'tools'  => array('search_records', 'read_record', 'read_site', 'match_product_pictures', 'propose_change', 'propose_bulk_change'),
         ),
         'orders' => array(
             'label'  => 'Orders, returns and shipping',
             'area'   => 'store',
             'routes' => array('orders.*', 'returns.*', 'shipments.*', 'pick_waves.*', 'cart_quotes.*', 'subscriptions.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
-            'step'   => 'PP4',
         ),
         'customers' => array(
             'label'  => 'Customers, affiliates and commissions',
             'area'   => 'store',
             'routes' => array('customers.*', 'affiliates.*', 'commissions.*', 'feedback.*'),
-            'tools'  => array('search_records', 'read_record', 'read_site'),
-            'step'   => 'PP4',
+            'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
         ),
         'offers' => array(
             'label'  => 'Offers and gift cards',
             'area'   => 'store',
             'routes' => array('offers.*', 'gift_cards.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
-            'step'   => 'PP4',
         ),
         'store_settings' => array(
             'label'  => 'Store settings',
             'area'   => 'store',
             'routes' => array('store.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
-            'step'   => '',
         ),
         'erp' => array(
             'label'  => 'Accounting',
             'area'   => 'store',
             'routes' => array('erp.*'),
-            'tools'  => array('search_records', 'read_record', 'read_module'),
-            'step'   => 'PP4',
+            'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
         ),
         'reports' => array(
             'label'  => 'Reports',
             'area'   => 'store',
             'routes' => array('reports.*'),
             'tools'  => array('read_report'),
-            'step'   => '',
         ),
 
         // ── Content ──
@@ -305,96 +204,37 @@ function ws_ai_parity()
             'label'  => 'Pages, menus, folders and files',
             'area'   => 'content',
             'routes' => array('pages.*', 'menus.*', 'short_links.*', 'comments.*', 'folders.*', 'files.*', 'seo.*', 'content_review.*', 'fediverse.*'),
-            'tools'  => array('read_page', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite'),
-            'step'   => 'PP4',
+            'tools'  => array('read_page', 'read_site', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'propose_change'),
         ),
         'design' => array(
             'label'  => 'Design',
             'area'   => 'content',
             'routes' => array('design.*'),
             'tools'  => array('ask_page_design', 'find_screen', 'search_records', 'read_record', 'propose_change'),
-            'writes' => array(
-                'design.pages.create'               => 'ask_page_design',
-                'design.pages.update'               => 'propose_change:page_times',
-                'design.proposals.create'           => 'ask_page_design',
-                'design.proposals.apply'            => 'left_out:decisions-made-product-225',
-                'design.revisions.restore'          => 'propose_change:page_restore',
-                'design.bundles.publish'            => 'propose_change:bundle_publish',
-                'design.bundles.pages.add'          => 'PP4f',
-                'design.bundles.pages.delete'       => 'PP4f',
-                'design.bundles.pages.delete_post'  => 'PP4f',
-                'design.bundles.take_back'          => 'PP4f',
-                'design.prototype_links.create'     => 'PP4f',
-                'design.prototype_links.revoke'     => 'PP4f',
-                'design.ads.create'                 => 'propose_change:ad',
-                'design.ads.update'                 => 'propose_change:ad',
-                'design.ads.delete'                 => 'propose_change:ad',
-                'design.ads.delete_post'            => 'propose_change:ad',
-                'design.ad_regions.create'          => 'propose_change:ad_region',
-                'design.ad_regions.update'          => 'propose_change:ad_region',
-                'design.ad_regions.delete'          => 'propose_change:ad_region',
-                'design.ad_regions.delete_post'     => 'propose_change:ad_region',
-                'design.auto_dialogs.create'        => 'propose_change:auto_dialog',
-                'design.auto_dialogs.update'        => 'propose_change:auto_dialog',
-                'design.auto_dialogs.delete'        => 'propose_change:auto_dialog',
-                'design.auto_dialogs.delete_post'   => 'propose_change:auto_dialog',
-                'design.common_regions.create'      => 'propose_change:common_region',
-                'design.common_regions.update'      => 'propose_change:common_region',
-                'design.common_regions.delete'      => 'propose_change:common_region',
-                'design.common_regions.delete_post' => 'propose_change:common_region',
-            ),
         ),
         'forms' => array(
             'label'  => 'Forms',
             'area'   => 'content',
             'routes' => array('forms.*'),
-            'tools'  => array('search_records', 'read_record', 'read_module', 'find_post_homes', 'read_posts', 'draft_post'),
-            'step'   => 'PP4',
+            'tools'  => array('search_records', 'read_record', 'read_module', 'find_post_homes', 'read_posts', 'draft_post', 'propose_change'),
         ),
         'calendars' => array(
             'label'  => 'Calendars and bookings',
             'area'   => 'content',
             'routes' => array('calendars.*', 'bookings.*', 'volunteer.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
-            'step'   => 'PP4',
         ),
         'campaigns' => array(
             'label'  => 'Campaigns and contact groups',
             'area'   => 'content',
             'routes' => array('campaigns.*', 'contact_groups.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
-            'writes' => array(
-                'campaigns.create'               => 'propose_change:campaign',
-                'campaigns.schedule'             => 'propose_change:campaign',
-                'campaigns.update'               => 'propose_change:campaign',
-                'campaigns.delete'               => 'propose_change:campaign',
-                'campaigns.delete_post'          => 'propose_change:campaign',
-                'campaigns.profiles.create'      => 'PP4',
-                'campaigns.profiles.update'      => 'PP4',
-                'campaigns.profiles.delete'      => 'PP4',
-                'campaigns.profiles.delete_post' => 'PP4',
-                'contact_groups.create'          => 'propose_change:contact_group',
-                'contact_groups.update'          => 'propose_change:contact_group',
-                'contact_groups.delete'          => 'propose_change:contact_group',
-                'contact_groups.delete_post'     => 'propose_change:contact_group',
-                'contact_groups.members_update'  => 'propose_change:group_members',
-                'contact_groups.refresh'         => 'PP4',
-            ),
         ),
         'translations' => array(
             'label'  => 'Translations',
             'area'   => 'content',
             'routes' => array('translations.*'),
             'tools'  => array('search_records', 'read_record', 'read_module', 'propose_change'),
-            'writes' => array(
-                'translations.write'                => 'PP4',
-                'translations.refresh'              => 'PP4',
-                'translations.status'               => 'PP4',
-                'translations.glossary.save'        => 'propose_change:glossary_term',
-                'translations.glossary.delete'      => 'propose_change:glossary_term',
-                'translations.glossary.delete_post' => 'propose_change:glossary_term',
-                'translations.updates.start'        => 'propose_change:translation_update',
-            ),
         ),
 
         // ── Not given ──
@@ -403,7 +243,6 @@ function ws_ai_parity()
             'area'    => 'not_given',
             'routes'  => array('users.*', 'auth.*', 'key_codes.*', 'privacy.*', 'site_log.*', 'audit_log.*', 'security_scan.*', 'system.*', 'launch.*'),
             'tools'   => array(),
-            'step'    => '',
             'not_for' => 'security',
         ),
         'integrations' => array(
@@ -411,7 +250,6 @@ function ws_ai_parity()
             'area'    => 'not_given',
             'routes'  => array('webhooks.*', 'push.*', 'queue.*', 'experiments.*'),
             'tools'   => array(),
-            'step'    => '',
             'not_for' => 'security',
         ),
         'agents' => array(
@@ -419,19 +257,17 @@ function ws_ai_parity()
             'area'    => 'not_given',
             'routes'  => array('storefront.*', 'workspace.claude.*', 'workspace.agent_requests.*', 'workspace.mcp_servers.*', 'workspace.agent_wake.*', 'workspace.agent_feedback.*', 'workspace.agent_report.*', 'workspace.agent_instructions.*', 'workspace.agent_door.*', 'workspace.assistant_requests.*', 'workspace.commands.*', 'workspace.assist_jobs.*', 'workspace.channels.agents.*', 'workspace.channels.context', 'workspace.messages.agent_feedback', 'translations.jobs.*', 'meta.*', 'guide.*', 'docs', 'docs.*', 'openapi', 'discovery', 'batch'),
             'tools'   => array(),
-            'step'    => '',
             'not_for' => 'plumbing',
         ),
     );
 
     $tools = ws_channel_tools();
+    $writes = ws_ai_parity_writes();
 
     foreach ($families as $key => $family) {
-        $family += array('routes' => array(), 'tools' => array(), 'step' => '', 'not_for' => '', 'channel_tool' => '', 'writes' => array());
-
-        if (!empty($family['writes'])) {
-            $family['step'] = ws_ai_parity_writes_step($family['writes']);
-        }
+        $family += array('routes' => array(), 'tools' => array(), 'not_for' => '', 'channel_tool' => '');
+        $family['writes'] = isset($writes[$key]) ? $writes[$key] : array();
+        $family['step'] = ws_ai_parity_writes_step($family['writes']);
 
         // A channel tool's own routes and assistant tools come first; the
         // family may add the routes and tools around it.
@@ -448,22 +284,23 @@ function ws_ai_parity()
 }
 
 /**
- * Whether a write of a family's writes list names a step, not a tool. Pure.
+ * What a person would miss, for a row that is owed; '' for any other
+ * value. Pure.
  *
- * @param string $value a value of a family's writes
- * @return bool
+ * @param string $value a row's value
+ * @return string
  */
-function ws_ai_parity_is_step($value)
+function ws_ai_parity_owed($value)
 {
-    return (bool) preg_match('/^PP[0-9]+[a-z]?$/', (string) $value);
+    return (strpos((string) $value, 'owed:') === 0) ? substr((string) $value, 5) : '';
 }
 
 /**
- * The decision's file of a write left out on purpose, '' for any other
- * value of a writes list. Pure.
+ * The file of the reason a row is left out on purpose, '' for any other
+ * value. Pure.
  *
- * @param string $value a tool, a step or left_out:<file>
- * @return string the file's name in docs/memory/workflow, without .md
+ * @param string $value a row's value
+ * @return string the file under docs/memory, without .md
  */
 function ws_ai_parity_left_out($value)
 {
@@ -471,17 +308,17 @@ function ws_ai_parity_left_out($value)
 }
 
 /**
- * The step a family's writes still wait on: the first write that names a
- * step instead of a tool, '' when every write has its tool. Pure.
+ * Whether a family still waits for a write: 'owed' when one of its rows is,
+ * '' when each has its tool or its reason. Pure.
  *
- * @param string[] $writes route id => tool or step
+ * @param string[] $writes route id => value
  * @return string
  */
 function ws_ai_parity_writes_step($writes)
 {
     foreach ((array) $writes as $value) {
-        if (ws_ai_parity_is_step($value)) {
-            return (string) $value;
+        if (ws_ai_parity_owed($value) !== '') {
+            return 'owed';
         }
     }
 

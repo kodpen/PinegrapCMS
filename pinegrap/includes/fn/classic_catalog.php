@@ -59,6 +59,121 @@ function pg_catalog_distinct_labels(array $labels, array $skus)
 }
 
 /**
+ * The one product of a set that has every chosen option. Pure.
+ *
+ * @param array $products product id => (attribute id => its option ids)
+ * @param array $chosen   attribute id => array(id: option id, no_value: the
+ *                        option that stands for having none)
+ * @return int 0 when none or several fit
+ */
+function pg_catalog_chosen_product_id(array $products, array $chosen)
+{
+    if (!$chosen) {
+        return 0;
+    }
+
+    $matches = array();
+
+    foreach ($products as $product_id => $options) {
+        $fits = true;
+
+        foreach ($chosen as $attribute_id => $choice) {
+            $option_ids = isset($options[$attribute_id]) ? array_map('intval', (array) $options[$attribute_id]) : array();
+
+            // The "No Thanks" option picks the product that has none.
+            $fits = $fits && ($option_ids ? in_array((int) $choice['id'], $option_ids, true) : !empty($choice['no_value']));
+        }
+
+        if ($fits) {
+            $matches[] = (int) $product_id;
+        }
+    }
+
+    return (count($matches) === 1) ? $matches[0] : 0;
+}
+
+/**
+ * The product the options of a posted add to cart form stand for
+ * (attribute_<id>=<option id>), read from the product set the form's page
+ * shows. The page's script fills product_id from them; a browser without
+ * scripts posts the options alone.
+ *
+ * @param array  $post the posted fields
+ * @param string $page the path of the page the form was on (current_url)
+ * @return int 0 when they do not name exactly one product on sale
+ */
+function pg_catalog_posted_options_product_id(array $post, $page)
+{
+    $option_ids = array();
+
+    foreach ($post as $name => $value) {
+        if (!preg_match('/^attribute_([1-9][0-9]{0,9})$/', (string) $name, $match)) {
+            continue;
+        }
+
+        // A list left at its empty line: the choice is not complete.
+        if (!is_string($value) || !ctype_digit($value) || ((int) $value === 0)) {
+            return 0;
+        }
+
+        $option_ids[(int) $match[1]] = (int) $value;
+    }
+
+    // /shop-product/Office_Chair?x=1: the set's address name follows the
+    // page's name.
+    $path = rawurldecode((string) parse_url((string) $page, PHP_URL_PATH));
+    $slash = strrpos($path, '/');
+    $address_name = ($slash === false) ? '' : substr($path, $slash + 1);
+
+    if (!$option_ids || ($address_name === '')) {
+        return 0;
+    }
+
+    $group_id = (int) db_value("SELECT id FROM product_groups WHERE (address_name = '" . e($address_name) . "') AND (display_type = 'select') AND (enabled = '1') LIMIT 1");
+
+    if ($group_id === 0) {
+        return 0;
+    }
+
+    $chosen = array();
+
+    foreach (db_items("SELECT id, product_attribute_id, no_value FROM product_attribute_options WHERE id IN (" . implode(',', $option_ids) . ")") as $option) {
+        $attribute_id = (int) $option['product_attribute_id'];
+
+        if (isset($option_ids[$attribute_id]) && ($option_ids[$attribute_id] === (int) $option['id'])) {
+            $chosen[$attribute_id] = array('id' => (int) $option['id'], 'no_value' => (int) $option['no_value']);
+        }
+    }
+
+    // An option of another attribute, or one deleted since: nothing is guessed.
+    if (count($chosen) !== count($option_ids)) {
+        return 0;
+    }
+
+    $products = array();
+    $rows = db_items(
+        "SELECT products.id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
+        FROM products_groups_xref
+        INNER JOIN products ON products.id = products_groups_xref.product
+        LEFT JOIN products_attributes_xref ON products_attributes_xref.product_id = products.id
+        WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')");
+
+    foreach ($rows as $row) {
+        $product_id = (int) $row['id'];
+
+        if (!isset($products[$product_id])) {
+            $products[$product_id] = array();
+        }
+
+        if ((int) $row['attribute_id'] > 0) {
+            $products[$product_id][(int) $row['attribute_id']][] = (int) $row['option_id'];
+        }
+    }
+
+    return pg_catalog_chosen_product_id($products, $chosen);
+}
+
+/**
  * The condition that leaves a variant set without a variant on sale out of a
  * query on product_groups. A browse group always passes. The subquery names
  * nothing of the outer row, so the products are read once for the whole list.

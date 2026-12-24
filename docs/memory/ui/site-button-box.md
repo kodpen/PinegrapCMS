@@ -20,6 +20,12 @@ description: Editing buttons over a site page (get_page.php): top-right corner b
 ## Where does the SEO panel go?
 - On the site (seo.php): under the box, `top: 50px; right: 0`, no transform, open at the top and right edges, `max-width: calc(100vw - 8px)` for phones. In the toolbar frame (toolbar.php) the panel is a column under the bar; its rule resets `right: 0`, `transform: none` and the borders.
 
+## What happens while a dialog of the text editor is open?
+- The pencils, the box and the SEO panel go under it: CKEditor puts `cke_dialog_open` on `<body>`, and get_page.php's style block then gives the three `z-index: 9998` (the editor's backdrop is 10000, its dialog 10010).
+- The editor's drop-downs (`.cke_panel`) stand over the pencils at all times. The media picker is a top-layer `<dialog>` and needs nothing.
+- Symptom fixed (#19017): on a phone the pencils and the box lay over the Image dialog; a tap opened another screen and the close button could not be reached.
+- The style block is a single-quoted PHP string: an apostrophe in its comments breaks the page.
+
 ## Which colours does it take?
 - The page's, not the panel theme's: `dress_control_buttons()` (get_page.php) and the panel's `dress()` (seo.php) put `pg_seo_tb_dark` on when `<html>`'s, then `<body>`'s `data-bs-theme` is "dark"; with neither, when the root `color-scheme` holds only `dark`, or `light dark` and the machine prefers dark. A MutationObserver on html and body (`data-bs-theme`, `class`, `style`) and the `prefers-color-scheme` change event re-dress it.
 - Symptom fixed (#3316): with a dark panel preference, a dark strip sat on light sites. Both read `localStorage['pinegrap backend color scheme']` before.

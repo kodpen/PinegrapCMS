@@ -79,3 +79,19 @@ function test_mailchimp_sync_hunt_answers_read_without_unchecked_keys()
 	$check = mailchimp_sync_hunt_test_source('includes/fn/mailchimp_settings.php', 'function pg_mailchimp_settings_check(', 'function pg_mailchimp_store_list_refused(');
 	pg_assert_same(0, substr_count($check, "\$answer['mailchimp_response']['status'] == 404"), 'a store read that timed out reads no missing key');
 }
+
+// A customer known by phone alone: MailChimp knows a customer by the address,
+// so such orders would be one customer, refused on each of them.
+function test_mailchimp_sync_hunt_order_without_an_address_is_not_sent()
+{
+	pg_assert_true(pg_mailchimp_customer_sendable('a@example.test'));
+	pg_assert_false(pg_mailchimp_customer_sendable(''));
+	pg_assert_false(pg_mailchimp_customer_sendable(' '));
+	pg_assert_false(pg_mailchimp_customer_sendable(null));
+
+	$orders = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_orders()', 'function mailchimp_request(');
+	$check = strpos($orders, "if (!pg_mailchimp_customer_sendable(\$mailchimp_order['customer']['email_address']))");
+	pg_assert_true($check !== false, 'the sync asks');
+	pg_assert_true($check < strpos($orders, 'FROM contacts'), 'before an opt-in is read by an empty address');
+	pg_assert_contains('SET mailchimp_sync_timestamp', substr($orders, (int) $check, 300), 'and marks the order, so it does not come back every run');
+}

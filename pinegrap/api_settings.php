@@ -53,10 +53,12 @@ $liveform = new liveform('api_settings');
 $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/api_settings.php';
 
 // Why the subscriptions of an application are sent nothing ('gone', 'off',
-// 'expired'), or '' (api_app_hooks_blocked()).
+// 'expired', 'owner'), or '' (api_app_hooks_blocked()).
 function api_settings_hooks_blocked($app_id) {
 
-	$row = db_item("SELECT status, expires_at FROM api_apps WHERE id = '" . (int)$app_id . "' LIMIT 1");
+	$row = db_item("SELECT " . api_app_state_columns() . "
+		FROM api_apps" . api_app_state_join() . "
+		WHERE api_apps.id = '" . (int)$app_id . "' LIMIT 1");
 
 	return api_app_hooks_blocked(is_array($row) ? $row : null, time());
 
@@ -74,6 +76,12 @@ function api_settings_hooks_blocked_text($reason) {
 	if ($reason === 'off') {
 
 		return lang('Nothing is sent while this application is switched off. Turn it on first.');
+
+	}
+
+	if ($reason === 'owner') {
+
+		return lang('Nothing is sent while the account that owns this application is disabled or deleted.');
 
 	}
 
@@ -632,7 +640,7 @@ if ($_POST) {
 			WHERE id = '" . $webhook_id . "' AND app_id = '" . $app_id . "' LIMIT 1");
 
 		// The dispatcher deletes what it picks up for an application that is
-		// switched off, expired or gone: a retry now would throw away the
+		// switched off, expired, gone or without an available owner: a retry now would throw away the
 		// held events it promises to send.
 		$hook_off = $hook ? api_settings_hooks_blocked($app_id) : '';
 
@@ -1305,9 +1313,8 @@ if (!empty($webhook_all)) {
 
 	}
 
-	$named = db_items("SELECT api_apps.id, api_apps.name, api_apps.status, api_apps.expires_at, user.user_role AS owner_role
-		FROM api_apps
-		LEFT JOIN user ON api_apps.owner_user_id = user.user_id
+	$named = db_items("SELECT api_apps.id, api_apps.name, user.user_role AS owner_role, " . api_app_state_columns() . "
+		FROM api_apps" . api_app_state_join() . "
 		WHERE api_apps.id IN (" . implode(',', array_keys($wanted)) . ")");
 
 	if (is_array($named)) {
@@ -1467,7 +1474,7 @@ foreach ($apps as $app) {
 		'log'         => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['all'] : array(),
 		'log_errors'  => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['errors'] : array(),
 		'webhooks'    => isset($webhook_rows[(int)$app['id']]) ? $webhook_rows[(int)$app['id']] : array(),
-		// Why its subscriptions are sent nothing ('off', 'expired'), or ''.
+		// Why its subscriptions are sent nothing ('off', 'expired', 'owner'), or ''.
 		'hooks_blocked' => api_app_hooks_blocked($app, time()),
 		'used'        => api_settings_ago($app['last_used_timestamp']),
 		'state'       => $status_label,
@@ -1663,9 +1670,9 @@ if (!empty($webhook_all)) {
 
 		// Whether anything actually leaves the site for this address. The status
 		// column answers half of it: the dispatcher also skips a subscription
-		// whose application was deleted, switched off or has expired, and a row
-		// showing "Active" beside a line saying nothing is delivered is the
-		// screen arguing with itself.
+		// whose application was deleted, is switched off, has expired or has no
+		// available owner, and a row showing "Active" beside a line saying
+		// nothing is delivered is the screen arguing with itself.
 		$orphan = ($owner_app === null);
 
 		$block_reason = $orphan ? 'gone' : $owner_app['blocked'];
@@ -1694,6 +1701,10 @@ if (!empty($webhook_all)) {
 			if ($block_reason === 'expired') {
 
 				$owner .= ' - ' . lang('that application has expired, so nothing is delivered.');
+
+			} elseif ($block_reason === 'owner') {
+
+				$owner .= ' - ' . lang('the account that owns that application is disabled or deleted, so nothing is delivered.');
 
 			} elseif ($blocked) {
 
@@ -2344,7 +2355,8 @@ echo '
 	// nothing (api_app_hooks_blocked()), and the pill it shows instead.
 	var HOOK_OFF_TEXT = ' . json_encode(array(
 		'off'     => lang('Not delivered: this application is switched off. Turn it on under Overview and save.'),
-		'expired' => lang('Not delivered: this application has expired. Clear or move its expiry date under Overview and save.')
+		'expired' => lang('Not delivered: this application has expired. Clear or move its expiry date under Overview and save.'),
+		'owner'   => lang('Not delivered: the account that owns this application is disabled or deleted.')
 	), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var HOOK_OFF_LABEL = ' . json_encode(lang('Not delivered'), JSON_UNESCAPED_UNICODE) . ';
 	var HOOK_MAX_EVENTS = ' . (int)$hook_bounds['events'] . ';
@@ -2646,6 +2658,7 @@ echo '
 		document.getElementById("d_nosecret_block").classList.toggle("d-none", !noSecret);
 		paintGuides(app.kind, !keyless && app.has_secret);
 		document.getElementById("d_unused_note").classList.toggle("d-none", !app.unused);
+		document.getElementById("d_owner_note").classList.toggle("d-none", app.hooks_blocked !== "owner");
 		document.getElementById("d_devices_label").classList.toggle("d-none", !keyless);
 		document.getElementById("d_hooks_label").classList.toggle("d-none", keyless);
 		// The arrow keys of the tab row skip only disabled tabs, so a hidden

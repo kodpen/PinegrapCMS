@@ -130,7 +130,7 @@ $editor = array(
         'selectGroupPlaceholder' => '– ' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('group')))) . ' –',
         'addGroup'               => lang('+ group'),
         'selectGroups'           => lang('Please select at least one product group.'),
-        'groupReach'             => lang('Products reached in {var:1}: {var:2}. Not reached, because they are in the groups under it: {var:3}.'),
+        'groupReach'             => lang('Products reached in {var:1} and the groups under it: {var:2}.'),
         'noGroups'               => lang('No product groups have been created yet.'),
         'newCustomerNever'       => lang('the customer has never ordered'),
         'newCustomerDays'        => lang('the customer registered in the last {var:1} day(s)'),

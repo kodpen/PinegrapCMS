@@ -22,7 +22,7 @@ module: product_form_uploads
 - Owner (2026-11-20): a cart's files are deleted 30 days after its last touch; an order's files are never swept (poll 162, message 10010).
 - A shopper's upload: the form's token, `pg_post_body_discarded()` right after `init.php` (before the token), a rate limit of 60 files an hour per address, names through `pg_basename()`.
 - `get_file.php` calls no `functions.php` code and no `lang()` (`platform/router-no-functions-php.md`).
-- A required file is checked where the checkout is asked for: `shopping_cart.php` and `express_order.php` (the designer cart's checkout lands on the express order).
+- A required file is checked where the checkout is asked for: `shopping_cart.php` and `express_order.php` and, before the step by step checkout, `cart_action.php`.
 
 ## Who opens the file?
 - The visitor whose cart holds the line, the signed-in buyer, and staff who manage orders, whatever the folder allows. E-mails carry the name only, never an address. The API gives the address, which opens for those people, not for the API key.

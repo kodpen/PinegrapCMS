@@ -57,3 +57,13 @@ function test_packing_slip_address_long_line_wraps_in_its_half()
 	pg_assert_contains('width: 50%', $rule[1] ?? '');
 	pg_assert_contains('<table class="slip_addresses"', $source);
 }
+
+// A slip of a cancelled order says so before anything else on the sheet.
+function test_packing_slip_names_a_cancelled_order()
+{
+	$source = packing_slip_address_source();
+	$notice = strpos($source, "' . \$output_cancelled . '");
+
+	pg_assert_true($notice !== false && $notice < strpos($source, '<table class="slip_addresses"'), 'the notice opens the slip');
+	pg_assert_contains("pg_pick_order_cancelled(\$order['status'])", $source);
+}

@@ -56,6 +56,13 @@ function pg_email_tab_sending_state($ready, $health, $missing = '', $sign_in = f
         }
     }
 
+    // Another domain the site sends from (pg_mail_sender_domains_health()).
+    foreach ((array) ($health['others'] ?? array()) as $other) {
+        if (in_array($other['state'], array('warning', 'error'), true)) {
+            return array('words' => lang('Check the domain'), 'tone' => 'pg-tone-amber');
+        }
+    }
+
     return array('words' => lang('Ready'), 'tone' => 'pg-tone-teal');
 }
 

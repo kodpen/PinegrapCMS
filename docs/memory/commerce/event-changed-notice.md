@@ -10,7 +10,7 @@ module: calendar_event_notice
 - A change card approved in the Workspace mails nobody.
 
 ## Who gets the e-mail?
-- The owners of the orders that function counts: placed, not cancelled, not wholly returned and refunded, on a date not yet over. The order's billing address, else its account's; one message an address, however many orders and dates.
+- The owners of the orders that function counts: placed, not cancelled, not wholly returned and refunded, on a date not yet over. The order's billing address, else its account's (a counter sale: its contact's, never the cashier's); one message an address, however many orders and dates.
 - One removed date: that date's owners. A series that shares its places (all held on date 0): everyone, and only the missing date is named.
 
 ## When does nothing go out, switch on?

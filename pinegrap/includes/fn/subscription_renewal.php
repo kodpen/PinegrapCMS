@@ -1042,9 +1042,45 @@ function pg_subscription_renewal_schedule_columns($item, $now)
 }
 
 /**
+ * The query that copies the answers of the first order's line (its product
+ * form: the grind, a gift note) and of the line's recipient (the shipping
+ * form) to the renewal order, where the packer and the packing slip read
+ * them. An uploaded file is shared: deleting one keeps a file another answer
+ * holds. Placeholders: pg_subscription_renewal_answers_params(). Pure.
+ *
+ * @return string
+ */
+function pg_subscription_renewal_answers_sql()
+{
+    return "INSERT INTO form_data (order_id, order_item_id, ship_to_id, form_field_id, data, file_id, quantity_number, name, type)
+        SELECT ?, CASE WHEN order_item_id > 0 THEN ? ELSE 0 END, CASE WHEN ship_to_id > 0 THEN ? ELSE 0 END,
+            form_field_id, data, file_id, quantity_number, name, type
+        FROM form_data
+        WHERE (order_item_id = ?) OR ((order_item_id = 0) AND (ship_to_id > 0) AND (ship_to_id = ?))
+        ORDER BY id";
+}
+
+/**
+ * The values of pg_subscription_renewal_answers_sql()'s placeholders. Pure.
+ *
+ * @param array $item       the first order's line (id, ship_to_id)
+ * @param int   $order_id   the renewal order
+ * @param int   $ship_to_id its recipient, 0 for none
+ * @param int   $line_id    its line
+ * @return array
+ */
+function pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)
+{
+    // The first line's recipient was not copied: its answers have no place.
+    $from = ((int) $ship_to_id > 0) ? (int) ($item['ship_to_id'] ?? 0) : 0;
+
+    return array((int) $order_id, (int) $line_id, (int) $ship_to_id, (int) $item['id'], $from);
+}
+
+/**
  * Writes and completes the renewal order: the first order's customer and
- * billing columns, its line's product at the stored price, and the
- * recipient's address when the line had one. Completed through
+ * billing columns, its line's product at the stored price with the answers
+ * given for it, and the recipient's address when the line had one. Completed through
  * pg_order_complete() as a payment service's message completes an order,
  * then invoiced when the store invoices paid orders.
  *
@@ -1092,7 +1128,9 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $ship_to_id = 0;
 
     if ((int) $item['ship_to_id'] > 0) {
-        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type';
+        // With the method, whose handling and shipping days and excluded dates
+        // give the ship date. One deleted since gives none, as for any order.
+        $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
 
         if (pg_ship_to_district_ready()) {
             $copied .= ', district';
@@ -1122,6 +1160,9 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
+    $line_id = (int) mysqli_insert_id(db::$con);
+
+    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     $result = db_q(pg_order_lines_sql(), array((string) $order_id)) or output_error('Query failed.');
     $lines = array();
@@ -2194,14 +2235,48 @@ function pg_subscription_price_effective_at($row, $item, $now)
 }
 
 /**
+ * Whether a payment is left on the date a price change takes effect: a line
+ * with a number of payments may take its last one before it. Pure.
+ *
+ * @param array $row  the subscriptions row, with renewed_count (its 'renewed'
+ *                    events)
+ * @param array $item the first order's line (recurring_number_of_payments,
+ *                    recurring_start_date)
+ * @param int   $at   pg_subscription_price_effective_at()
+ * @return bool
+ */
+function pg_subscription_price_reached($row, $item, $at)
+{
+    $left = pg_subscription_renewal_payments_left($row, $item, (int) ($row['renewed_count'] ?? 0));
+
+    if ($left < 0) {
+        return true;
+    }
+
+    $created_at = (int) ($row['created_at'] ?? 0);
+    $first_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $created_at);
+    $charge_at = (int) ($row['next_charge_at'] ?? 0);
+
+    // Each charge before the date takes one of the payments left.
+    while (($left > 0) && ($charge_at > 0) && ($charge_at < (int) $at)) {
+        $left--;
+        $charge_at = pg_subscription_renewal_next_at(($first_at > 0) ? $first_at : $created_at, (string) ($row['period'] ?? ''), $charge_at);
+    }
+
+    return $left > 0;
+}
+
+/**
  * The price notice a running subscription needs now: the product's price
  * and today's tax rate make an amount other than the one last told (the
  * latest notice, else the amount charged). An increase and a decrease alike, so the mail always says
  * what will be charged; the same new amount is never told twice. None for a
- * subscription in another currency (pg_subscription_price_comparable()).
+ * subscription in another currency (pg_subscription_price_comparable()), nor
+ * for one whose last payment comes before the date.
  * Pure but for the default base.
  *
- * @param array           $row           the subscriptions row
+ * @param array           $row           the subscriptions row, with
+ *                                       renewed_count
  * @param array           $item          the first order's line, with today
  * @param int|string      $product_price products.price
  * @param int|string|null $notice_amount the latest price_notice's amount,
@@ -2231,6 +2306,12 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
     $at = pg_subscription_price_effective_at($row, $item, $now);
 
     if ($at <= 0) {
+        return null;
+    }
+
+    // A told change that is not charged yet is replaced also when no payment
+    // reaches the new date: the last payment then keeps the amount it had.
+    if (($told === (int) ($row['amount'] ?? 0)) && !pg_subscription_price_reached($row, $item, $at)) {
         return null;
     }
 
@@ -2325,7 +2406,9 @@ function pg_subscription_price_notice_latest($id)
 function pg_subscription_price_notice_sql($one = false)
 {
     return "SELECT s.id, s.status, s.period, s.amount, s.currency, s.next_charge_at, s.created_at, s.card_ref,
-            oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, p.price AS product_price,
+            oi.price, oi.quantity, oi.tax_total, " . (pg_schema_has('order_items', 'tax_rate') ? 'oi.tax_rate, ' : '') . "oi.recurring_start_date, oi.recurring_number_of_payments, p.price AS product_price,
+            (SELECT COUNT(*) FROM subscription_events AS r
+                WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count,
             (SELECT e.amount FROM subscription_events AS e
                 WHERE (e.subscription_id = s.id) AND (e.kind = 'price_notice')
                 ORDER BY e.id DESC LIMIT 1) AS notice_amount

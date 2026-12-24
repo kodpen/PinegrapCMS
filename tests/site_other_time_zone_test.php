@@ -166,3 +166,43 @@ function test_site_other_time_zone_event_leaves_on_its_day()
 {
 	pg_assert_contains("strtotime(\$event['end_date_and_time'] . ' +' . (int) \$event['unpublish_days'] . ' days')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/job.php'));
 }
+
+// A weekend let from Friday 10:00 to Monday 10:00, read by staff in Tokyo:
+// the mail to those waiting for a freed place carried the <time> element in
+// its subject and named Saturday 03:00, the clock of whoever cancelled.
+function test_site_other_time_zone_freed_place_mail_keeps_the_events_days()
+{
+	$answer = site_other_time_zone_run('America/Los_Angeles', 'Asia/Tokyo', <<<'PHP'
+require_once($pg_dir . '/includes/fn/stock_notify.php');
+$event = array('name' => 'Camera') + pg_calendar_event_date_range(0, '2027-01-08', '2027-01-11', '2027-01-08 10:00:00', '2027-01-11 10:00:00', 1, 1);
+$mail = pg_stock_notify_event_mail('Camera', pg_stock_notify_event_when($event, false), '');
+$answer = array('subject' => $mail['subject'], 'body' => $mail['body'], 'shared' => pg_stock_notify_event_when($event, true));
+PHP
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_contains('Friday, 8 January, 2027 10:00 - Monday, 11 January, 2027 10:00', (string) ($answer['subject'] ?? json_encode($answer)));
+	pg_assert_true(strpos((string) ($answer['subject'] ?? '<'), '<') === false, 'no markup in the subject');
+	pg_assert_true(strpos((string) ($answer['body'] ?? '&lt;'), '&lt;') === false, 'no markup printed in the body');
+	pg_assert_same('', $answer['shared'] ?? null, 'shared places name no date');
+	pg_assert_contains('pg_stock_notify_event_when(', (string) strstr((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_notify.php'), 'function pg_stock_notify_event_send('), 'the send asks it');
+}
+
+// The door's list of dates named the same let by the reader's own clock.
+function test_site_other_time_zone_check_in_keeps_the_events_clock()
+{
+	$answer = site_other_time_zone_run('America/Los_Angeles', 'Asia/Tokyo', <<<'PHP'
+require_once($pg_dir . '/includes/fn/event_check_in.php');
+$answer = array('date' => pg_check_in_event_date(array('start_date_and_time' => '2027-01-08 10:00:00')));
+PHP
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_contains('Friday, 8 January, 2027 at 10:00', (string) ($answer['date'] ?? json_encode($answer)));
+}

@@ -14,6 +14,11 @@ description: The state an Application Access row shows (Active, Disabled, Expire
 - A team devices or OAuth application calls as the person who signs in, so its owner is never looked at.
 - A switched-off or expired row keeps saying Disabled or Expired; the owner is the last reason.
 
+## What goes out to a row that is "Owner unavailable"?
+- Nothing, as to a switched-off application (architect 2026-12-23): no event is queued, a queued one is dropped at send time, and it is left out of mentions, the app commands and the @ picker. `api_app_hooks_blocked()` gives the reason (`gone`, `expired`, `off`, `owner`) from `api_app_state()`, so the screen and the webhook engine cannot disagree; every query that asks it reads the columns of `api_app_state_columns()`.
+- Nothing is replayed: with the account enabled again, the next event goes out.
+- The drawer says it under Overview and on each subscription of the Events tab; Send again and Send a sample are refused with the reason.
+
 ## Does the state change who may edit the row?
 - No: `api_app_row_locked()` still reads the owner's role (`application-access-keys.md`); a disabled administrator's key stays locked for a Manager.
 

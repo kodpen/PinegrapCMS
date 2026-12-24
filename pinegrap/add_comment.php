@@ -207,9 +207,14 @@ if ($sent_already_id > 0) {
     go(pg_comment_return_url(pg_safe_redirect_path($send_to), $sent_already_id, false) . '#' . $form_names['anchor']);
 }
 
-// if CAPTCHA is enabled then validate CAPTCHA
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+// if CAPTCHA is enabled then validate CAPTCHA, which asks StopForumSpam after
+// a right answer; without it the service is asked here.
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);
+} else {
+    pg_visitor_write_spam_check($liveform);
 }
 
 // An attachment PHP did not take in whole (larger than upload_max_filesize,
@@ -621,6 +626,15 @@ if (
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
+}
+
+// Every comment rings the staff (bell, device, e-mail), so what one address
+// may send in a while is limited. Counted here, once every check has passed
+// and before the attachment is stored; the form comes back with what was
+// typed.
+if (pg_visitor_write_throttled('comment')) {
+    $liveform->add_error(lang('Too many comments in a short time. Try again in a few minutes.'));
+    go(pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
 }
 
 $file_id = 0;
