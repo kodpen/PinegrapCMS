@@ -1002,6 +1002,7 @@
     "{var:1} answers without an account and has {var:2} tools; the {var:3} it marks as reading only are turned on when it is added.": "{var:1} hesap istemeden yanıt veriyor ve {var:2} aracı var; yalnızca okuyan olarak işaretlediği {var:3} araç eklenince açılır.",
     "{var:1} answers without an account, but lists no tools.": "{var:1} hesap istemeden yanıt veriyor, ancak hiç araç listelemiyor.",
     "{var:1} answer{suffix:1}": "{var:1} yanıt",
+    "{var:1} answer{suffix:1} left out: not written as a length of time.": "{var:1} yanıt sayılmadı: süre olarak yazılmamış.",
     "{var:1} applicants are under the minimum age of {var:2} and were not approved.": "{var:1} başvuran {var:2} olan en küçük yaşın altında ve onaylanmadı.",
     "{var:1} application keys were created in the last 30 days": "Son 30 günde {var:1} uygulama anahtarı oluşturuldu",
     "{var:1} application lines": "{var:1} uygulama satırı",

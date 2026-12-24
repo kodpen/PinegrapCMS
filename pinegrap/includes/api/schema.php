@@ -5125,7 +5125,7 @@ function api_schema() {
 			'returns' => array('list' => 'FormField'),
 			'summary' => 'The fields of a form',
 			'description' => 'The field list of GET /forms/{id} on its own, read before sending a submission. name addresses a submission\'s values; options lists a choice field\'s choices, and an answer is one of their value strings. rich_text marks a rich-text text area: its answer is HTML, kept to the tags, attributes, styles, schemes and image hosts in html_allowed, up to max_length characters. kind and child_form_id mark collection fields. A form in a folder the owner may not edit is 404.',
-			'details' => 'HTML outside html_allowed is removed or unwrapped. html_allowed and max_length are null on fields that are not rich text. kind is a collection field\'s kind (number, image, reference, product, page, slug or rows), null on a plain field; child_form_id is the form a rows field\'s rows are records of, null on other fields. In form order, one page.',
+			'details' => 'HTML outside html_allowed is removed or unwrapped. html_allowed and max_length are null on fields that are not rich text. kind is a collection field\'s kind (number, image, reference, product, page, slug, rows or duration), null on a plain field; duration_unit says whether a duration counts in minutes, seconds or milliseconds, and its answers are HH:MM:SS with no cap of 24 hours; child_form_id is the form a rows field\'s rows are records of, null on other fields. In form order, one page.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.')
 			)
