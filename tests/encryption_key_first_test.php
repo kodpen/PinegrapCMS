@@ -142,6 +142,82 @@ function test_encryption_key_first_job_goes_on()
 	pg_assert_same('set', pg_encryption_key_first_due($state('wanted', 86400, 1), '', $now));
 }
 
+// A run cut off half way: the next one writes no second key, and the values
+// left are sealed again beside those already done.
+function test_encryption_key_first_cut_off_and_run_twice()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgkey');
+	file_put_contents($path, "<?php\ndefine('DB_HOST', 'localhost');\n");
+
+	$entry = array('kind' => 'card');
+	$stored = array('4111111111111111', '5500000000000004', '340000000000009');
+	$numbers = $stored;
+	$cut = 1;
+	$made = 0;
+	$keys = array();
+	$marks = array();
+	$reseal = function ($key) use (&$stored, &$cut, &$keys, $entry) {
+		$keys[] = $key;
+
+		foreach ($stored as $i => $value) {
+			if ($i === $cut) {
+				throw new RuntimeException('cut');
+			}
+
+			$result = pg_reseal_value($entry, $value, '', '', $key);
+			$stored[$i] = ($result['status'] === 'done') ? $result['value'] : $value;
+		}
+	};
+	$io = array(
+		'key'      => null,
+		'openssl'  => true,
+		'held'     => array(),
+		'path'     => $path,
+		'generate' => function () use (&$made) {
+			$made++;
+
+			return str_repeat((string) $made, 32);
+		},
+		'mark'     => function ($state) use (&$marks) {
+			$marks[] = $state;
+
+			return true;
+		},
+		'reseal'   => $reseal,
+	);
+
+	try {
+		pg_encryption_key_first_set($io);
+		pg_assert_true(false, 'the run was cut');
+	} catch (RuntimeException $e) {
+		pg_assert_same('cut', $e->getMessage());
+	}
+
+	$file = file_get_contents($path);
+
+	pg_assert_same('written', end($marks), 'the job knows there is work left');
+	pg_assert_same($numbers[1], $stored[1], 'not reached yet');
+
+	// A second update.
+	pg_assert_same('has_key', pg_encryption_key_first_set($io));
+	pg_assert_same(1, $made, 'no second key');
+	pg_assert_same(true, $file === file_get_contents($path), 'the file stays');
+
+	// The job goes on, twice.
+	$cut = -1;
+	$reseal($keys[0]);
+	$after = $stored;
+	$reseal($keys[0]);
+
+	pg_assert_same(true, $after === $stored, 'nothing is sealed twice');
+
+	foreach ($numbers as $i => $number) {
+		pg_assert_same($number, (string) decrypt_credit_card_number($stored[$i], $keys[0]));
+	}
+
+	unlink($path);
+}
+
 // Card numbers kept without a key: plain (16 and 19 digits), or in the older
 // form sealed with the empty key. All read after the first key, and a second
 // run changes nothing.
@@ -251,7 +327,7 @@ function test_encryption_key_first_at_the_end_of_an_update()
 {
 	$runner = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/runner.php');
 	$purge = strpos($runner, 'pg_cloudflare_purge_with_pinegrap()');
-	$key = strpos($runner, 'pg_encryption_key_first_update()');
+	$key = strpos($runner, 'pg_encryption_key_first_update(install_pass_seconds() >= install_pause_budget())');
 
 	pg_assert_true(($purge !== false) && ($key > $purge), 'after what still opens values with the old key');
 	pg_assert_contains("pg_encryption_key_first_mark('written')", file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php'));

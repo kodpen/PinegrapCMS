@@ -822,15 +822,21 @@ function pg_encryption_key_first_run()
  * The end of an update: a site without a key is given one. The wish is kept
  * first, so an update that ends in between is finished by the job.
  *
- * @return string pg_encryption_key_first_run()'s answer
+ * @param bool $spent the request has used up the time an update's pass may
+ *                    take: no key is written in it, the job does it
+ * @return string pg_encryption_key_first_run()'s answer, 'later' when the job
+ *                does it
  */
-function pg_encryption_key_first_update()
+function pg_encryption_key_first_update($spent = false)
 {
     if (pg_encryption_key_own() !== '') {
         return 'has_key';
     }
 
-    pg_encryption_key_first_mark('wanted');
+    // A wish that could not be kept is nobody's work later: it is done now.
+    if (pg_encryption_key_first_mark('wanted') && $spent) {
+        return 'later';
+    }
 
     return pg_encryption_key_first_run();
 }

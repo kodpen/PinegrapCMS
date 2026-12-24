@@ -1839,7 +1839,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 			// The version is in place: nothing here may turn the update into a failed one.
 			try {
 
-				$first_key = pg_encryption_key_first_update();
+				$first_key = pg_encryption_key_first_update(install_pass_seconds() >= install_pause_budget());
 
 			} catch (Throwable $e) {
 
