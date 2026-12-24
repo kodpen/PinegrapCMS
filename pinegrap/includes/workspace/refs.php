@@ -1082,6 +1082,70 @@ function ws_mentions_typed_channel($body, $channel)
 }
 
 /**
+ * The contacts among these that were merged into another one since, with
+ * the contact that stayed (pg_contact_merged_into()): a text written before
+ * the merge still names the old number. Who may see that contact is asked by
+ * the caller.
+ *
+ * @param int[] $ids
+ * @return array old id => id of the contact that stayed
+ */
+function ws_contacts_stayed($ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+
+    $stayed = array();
+
+    foreach ((array) $ids as $id) {
+        $into = pg_contact_merged_into((int) $id);
+
+        if (($into > 0) && ($into !== (int) $id)) {
+            $stayed[(int) $id] = $into;
+        }
+    }
+
+    return $stayed;
+}
+
+/**
+ * A text's tags as ws_refs keeps them: a contact merged away stands for the
+ * one that stayed, so a text saved again stays in that contact's history,
+ * and a text naming both holds one tag. Pure but for $read.
+ *
+ * @param array[]       $tokens type, id
+ * @param callable|null $read   contact ids => old id => the one that stayed; ws_contacts_stayed()
+ * @return array[]
+ */
+function ws_ref_tokens_stayed($tokens, $read = null)
+{
+    $contacts = array();
+
+    foreach ((array) $tokens as $token) {
+        if ($token['type'] === 'contact') {
+            $contacts[(int) $token['id']] = (int) $token['id'];
+        }
+    }
+
+    $stayed = empty($contacts) ? array() : call_user_func($read ?: 'ws_contacts_stayed', $contacts);
+
+    if (empty($stayed)) {
+        return (array) $tokens;
+    }
+
+    $out = array();
+
+    foreach ((array) $tokens as $token) {
+        if ($token['type'] === 'contact') {
+            $token['id'] = $stayed[(int) $token['id']] ?? (int) $token['id'];
+        }
+
+        $out[$token['type'] . ':' . $token['id']] = $token;
+    }
+
+    return array_values($out);
+}
+
+/**
  * Writes the tags of one message or task into ws_refs, replacing what was
  * there for it.
  *
@@ -1098,7 +1162,7 @@ function ws_refs_store($source_type, $source_id, $channel_id, $tokens)
     $values = array();
     $now = time();
 
-    foreach ((array) $tokens as $token) {
+    foreach (ws_ref_tokens_stayed($tokens) as $token) {
         $key = $token['type'] . ':' . (int) $token['id'];
 
         // Asking an application is not talking about a record.
@@ -1281,7 +1345,7 @@ function ws_ref_source_write($source_type, $tags)
 
         $ids[] = (int) $source_id;
 
-        foreach ((array) $tokens as $token) {
+        foreach (ws_ref_tokens_stayed($tokens) as $token) {
             $values[] = "('" . $source_type . "', '" . (int) $source_id . "', 0, '" . e($token['type']) . "', '" . (int) $token['id'] . "', '" . $now . "')";
         }
     }
@@ -2000,16 +2064,35 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['contact'])) {
         // A contact outside the reader's contact groups is drawn as for a
-        // reader without the contacts right: no name, address or link.
-        $contacts_open = !empty($viewer['contacts']) ? array_flip(ws_viewer_contacts_open($viewer, $ids['contact'])) : array();
+        // reader without the contacts right: no name, address or link. A
+        // contact merged into another shows the one that stayed, under the
+        // number the text holds, and the right is asked for the one shown.
+        $contact_rows = function ($contact_ids) {
+            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
+        };
+        $rows = $contact_rows($ids['contact']);
+        $gone = array_diff($ids['contact'], array_keys($rows));
+        $stayed = empty($gone) ? array() : ws_contacts_stayed($gone);
 
-        foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . $in('contact') . ")") as $row) {
+        if (!empty($stayed)) {
+            $rows += $contact_rows($stayed);
+        }
+
+        $contacts_open = !empty($viewer['contacts']) ? array_flip(ws_viewer_contacts_open($viewer, array_keys($rows))) : array();
+
+        foreach ($ids['contact'] as $id) {
+            $row = $rows[$stayed[$id] ?? $id] ?? null;
+
+            if (!is_array($row)) {
+                continue;
+            }
+
             if (isset($contacts_open[(int) $row['id']])) {
                 $text = ws_contact_ref_text($row);
 
-                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), ws_record_address('contact', $row['id'], $base), $text['meta'], '', true, 'bi-person-vcard');
+                $put('contact', $id, ($text['label'] !== '') ? $text['label'] : lang('Contact'), ws_record_address('contact', $row['id'], $base), $text['meta'], '', true, 'bi-person-vcard');
             } else {
-                $put('contact', $row['id'], lang('Contact'), '', '', '', false, 'bi-person-vcard');
+                $put('contact', $id, lang('Contact'), '', '', '', false, 'bi-person-vcard');
             }
         }
     }
