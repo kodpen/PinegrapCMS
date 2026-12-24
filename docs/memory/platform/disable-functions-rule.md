@@ -13,7 +13,8 @@ description: Shared hosts remove functions via disable_functions; in PHP 8 they 
 
 ## What is the rule?
 ```php
-if (function_exists('set_time_limit')) { @set_time_limit(0); }
+pg_time_limit(0);              // never set_time_limit(): includes/fn/ini_set.php
+pg_ini_set('memory_limit', '512M'); // never ini_set()
 $pid = function_exists('getmypid') ? getmypid() : uniqid();
 $request['uname'] = function_exists('php_uname') ? php_uname() : PHP_OS;
 ```
