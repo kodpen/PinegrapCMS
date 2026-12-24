@@ -76,7 +76,7 @@ function test_page_answer_staff_open_every_page_of_the_type()
 
 function test_page_answer_scripts_ask_and_have_one_refusal()
 {
-	foreach (array('browse_catalog_menu.php' => "'catalog')", 'email_a_friend.php' => "'email a friend')") as $file => $type) {
+	foreach (array('browse_catalog_menu.php' => "'catalog', true)", 'email_a_friend.php' => "'email a friend')") as $file => $type) {
 		$source = _page_answer_source($file);
 
 		pg_assert_same(1, preg_match("/pg_page_for_visitor\([^;]*'current_page_id'[^;]*" . preg_quote($type, '/') . ";\n\nif \(\\\$page === null\) \{\n(?:    log_activity\([^\n]*\n)?    pg_page_not_found\(\);/", $source), $file . ' asks, and refuses in one way');
