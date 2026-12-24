@@ -173,7 +173,7 @@ function test_own_currency_yen_in_whole_units()
 	$old = array('price' => '199950', 'tax_total' => '19995', 'amount' => '219945') + $yen;
 	$run = subscriptions_own_currency_days($old, array('2027-01-10' => array(), '2027-02-01' => array()));
 	pg_assert_same(array(), $run['told'], 'no notice of half a yen');
-	pg_assert_same(array('02-01 199950x1+19995=219945 at 10'), $run['charged']);
+	pg_assert_same(array('219945 JPY'), $run['asked']);
 	$run = subscriptions_own_currency_days($old, array('2027-01-10' => array('rate' => 8), '2027-02-01' => array()));
 	pg_assert_same(array('02-01 200000x1+16000=216000 at 8'), $run['charged']);
 }
