@@ -54,9 +54,9 @@ function get_unique_name($properties)
             // between.
             if (
                 (($type !== 'file') || pg_file_name_claim($name))
-                && check_name_availability(array(
-                    'name' => $name
-                )) == true
+                && ((($type === 'file') && function_exists('pg_file_name_available'))
+                    ? pg_file_name_available($name)
+                    : (check_name_availability(array('name' => $name)) == true))
             ) {
                 return $name;
             }

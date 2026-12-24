@@ -186,7 +186,7 @@ function test_explorer_operation_requests()
 			{ type: 'catalog_enable_restore', states: [{ kind: 'group', id: 2, enabled: false }] },
 			{ type: 'catalog_restore', items: i }, { type: 'catalog_recycle', items: i },
 			{ type: 'restore', items: i }, { type: 'bin', items: i },
-			{ type: 'rename', kind: 'file', id: 9, name: 'y' }, { type: 'unknown' }, null
+			{ type: 'rename', kind: 'file', id: 9, name: 'y' }, { type: 'rename', kind: 'file', id: 9, name: 'z', redirect: true }, { type: 'unknown' }, null
 		].map(operationRequests));");
 
 	if ($res === null) {
@@ -214,6 +214,7 @@ function test_explorer_operation_requests()
 		array(array('type' => 'explorer_recycle_restore', 'items' => $i)),
 		array(array('type' => 'explorer_recycle_delete', 'items' => $i)),
 		array(array('type' => 'explorer_rename', 'item_kind' => 'file', 'item_id' => 9, 'name' => 'y')),
+		array(array('type' => 'explorer_rename', 'item_kind' => 'file', 'item_id' => 9, 'name' => 'z', 'name_redirect' => '1')),
 		array(),
 		array(),
 	), $res);

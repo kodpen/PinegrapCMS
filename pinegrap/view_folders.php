@@ -49,6 +49,10 @@ if ($explorer_area == 'catalog') {
 // is simply not drawn, and the listing refuses the request on its own as well.
 $explorer_erp = ($explorer_area != 'catalog') && defined('ERP_ENABLED') && ERP_ENABLED && (($user['role'] < 3) || !empty($user['manage_erp']));
 
+// Whether the question before a file's rename offers to keep the old address:
+// a short link, which is a manager area (pg_explorer_file_redirect_asked()).
+$explorer_file_redirect = ($user['role'] < 3) && pg_short_link_redirects_ready();
+
 // "Send to a channel" on a file, for the people of the Workspace: a copy of
 // the file posted as a message (includes/workspace/library.php). The
 // Workspace's own folder is the one place it is not offered: its files
@@ -855,6 +859,9 @@ $explorer_lang = array(
     'where_used_none_page' => lang('Nothing on the site refers to this page.'),
     'where_used_count' => lang('Referred to in {var:1} place(s)'),
     'where_used_more' => lang('Only the first of them are listed.'),
+    // The question before a file that is named somewhere gets a new name.
+    'rename_file_title' => lang('Rename {var:1}?'),
+    'rename_file_to' => lang('New name: {var:1}'),
     // A copy of a file posted into a Workspace channel.
     'ws_send' => lang('Send to a channel'),
     'ws_send_none' => lang('There is no channel you can write in.'),
@@ -2480,6 +2487,38 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
         <button type="button" class="pg-button" id="file_close_discard"><?php echo lang('Close without saving'); ?></button>
         <button type="button" class="pg-button pg-button-fill" id="file_close_save"><?php echo lang('Save and close'); ?></button>
+    </div>
+</dialog>
+
+<!-- Before a file that is named somewhere gets a new name (askFileRename()):
+     where it is named, and whether its old address goes on leading to it,
+     as Edit Page offers for a page. Short links are a manager area, so a
+     basic user is told whom to ask instead. Cancel, Escape and the close
+     button leave the name as it was. -->
+<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" aria-describedby="file_rename_to">
+    <div class="dialog-header align-items-start gap-3">
+        <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-link-45deg"></span></span>
+        <div class="min-w-0 flex-grow-1">
+            <h5 class="dialog-title text-break" id="file_rename_title"></h5>
+            <p class="pg-card-sub text-break mb-0" id="file_rename_to"></p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
+    </div>
+    <div class="dialog-body">
+        <p class="pg-card-sub"><?php echo lang('A file\'s name is its address. After the rename, links that name the old address no longer open the file, here and on other sites.'); ?></p>
+        <div class="my-5" id="file_rename_usage"></div>
+        <?php if ($explorer_file_redirect) { ?>
+        <div class="form-field">
+            <div class="switch"><input type="checkbox" role="switch" id="file_rename_redirect" checked /></div>
+            <label for="file_rename_redirect" class="text-break min-w-0"><?php echo lang('Send visitors of the old address here (301 redirect)'); ?> <span class="d-block fg-secondary" id="file_rename_old"></span></label>
+        </div>
+        <?php } elseif ($user['role'] >= 3) { ?>
+        <p class="pg-card-sub mb-0"><?php echo lang('A manager can keep the old address working with a short link.'); ?></p>
+        <?php } ?>
+    </div>
+    <div class="dialog-footer">
+        <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
+        <button type="button" class="pg-button pg-button-fill" id="file_rename_confirm"><?php echo lang('Rename'); ?></button>
     </div>
 </dialog>
 
@@ -7834,33 +7873,39 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 return;
             }
 
-            var html = '<div class="prev-group-title mb-1">' + esc(fmt(L.where_used_count, [response.total])) + '</div>';
-
-            (response.groups || []).forEach(function (group) {
-
-                html += '<div class="prev-group-title" style="margin-top:.5rem;">' + esc(group.label) + '</div>';
-
-                (group.items || []).forEach(function (entry) {
-
-                    // Not everything found has a screen of its own: a shared
-                    // component is edited inside whichever design uses it, and
-                    // a setting is a value rather than a record. Those are
-                    // named without a link rather than given one that goes
-                    // nowhere.
-                    var label = esc(entry.name) + (entry.note ? (' <span class="fg-secondary">· ' + esc(entry.note) + '</span>') : '');
-
-                    html += '<div class="prev-row text-truncate">' +
-                        (entry.url ? ('<a href="' + esc(entry.url) + '">' + label + '</a>') : label) +
-                        '</div>';
-                });
-            });
-
-            if (response.truncated) {
-                html += '<div class="form-text mt-1">' + esc(L.where_used_more) + '</div>';
-            }
-
-            container.innerHTML = html;
+            container.innerHTML = fileUsageHtml(response, true);
         });
+    }
+
+    // What "Where is it used?" found, as the panel and the question before a
+    // rename draw it; linked: whether a name leads to its screen.
+    function fileUsageHtml(response, linked) {
+        var html = '<div class="prev-group-title mb-1">' + esc(fmt(L.where_used_count, [response.total])) + '</div>';
+
+        (response.groups || []).forEach(function (group) {
+
+            html += '<div class="prev-group-title" style="margin-top:.5rem;">' + esc(group.label) + '</div>';
+
+            (group.items || []).forEach(function (entry) {
+
+                // Not everything found has a screen of its own: a shared
+                // component is edited inside whichever design uses it, and
+                // a setting is a value rather than a record. Those are
+                // named without a link rather than given one that goes
+                // nowhere.
+                var label = esc(entry.name) + (entry.note ? (' <span class="fg-secondary">· ' + esc(entry.note) + '</span>') : '');
+
+                html += '<div class="prev-row text-truncate">' +
+                    ((linked && entry.url) ? ('<a href="' + esc(entry.url) + '">' + label + '</a>') : label) +
+                    '</div>';
+            });
+        });
+
+        if (response.truncated) {
+            html += '<div class="form-text mt-1">' + esc(L.where_used_more) + '</div>';
+        }
+
+        return html;
     }
 
     function renderPreview(item) {
@@ -9471,7 +9516,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 break;
             case 'where_used':
                 if (item) {
-                    setSelection([item], item);
+                    // Below 1024 px the panel shows only as the Details sheet.
+                    if (detailsSheetWidth()) { openDetailsSheet(item); } else { setSelection([item], item); }
                     window.requestAnimationFrame(function () {
                         var pane = document.getElementById('explorer_preview_pane');
                         pane.classList.remove('pane-hidden');
@@ -9943,7 +9989,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'restore': return [{ type: 'explorer_recycle_restore', items: op.items }];
             case 'bin': return [{ type: 'explorer_recycle_delete', items: op.items }];
-            case 'rename': return [{ type: 'explorer_rename', item_kind: op.kind, item_id: op.id, name: op.name }];
+            case 'rename': return [Object.assign({ type: 'explorer_rename', item_kind: op.kind, item_id: op.id, name: op.name }, op.redirect ? { name_redirect: '1' } : {})];
         }
 
         return [];
@@ -11957,6 +12003,85 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         bulkRenameOffcanvas.show();
     }
 
+    // ── A new name for a file that is named somewhere ───────────────────
+    //
+    // A file's name is its address. One that "Where is it used?" finds is
+    // renamed only after the operator saw where, and chose whether the old
+    // address goes on leading to it; a file nobody names is renamed at once.
+    // go(redirect) renames it, stop() leaves it as it was.
+    var fileRenameModal = null;
+    var fileRenameAsk = null;
+
+    function askFileRename(id, name, value, go, stop) {
+        var element = document.getElementById('file_rename_modal');
+
+        if (!element || fileRenameAsk) { stop(); return; }
+
+        var ask = { go: go, stop: stop, redirect: null };
+        fileRenameAsk = ask;
+
+        function straight() {
+            fileRenameAsk = null;
+            go(false);
+        }
+
+        // The name as it will be stored: one that comes out as the name the
+        // file has, or differs in case alone, keeps its address.
+        api({ type: 'explorer_rename', preview: 1, item_kind: 'file', names: [value] }, function (preview) {
+            var stored = (preview.names && preview.names[0]) || value;
+
+            if (stored.toLowerCase() === name.toLowerCase()) { straight(); return; }
+
+            api({ type: 'explorer_file_usage', file_id: id }, function (response) {
+                if ((response.status !== 'success') || !response.total) { straight(); return; }
+
+                showFileRename(element, name, stored, response);
+            }, straight);
+        }, straight);
+    }
+
+    function showFileRename(element, name, stored, response) {
+        var redirect = document.getElementById('file_rename_redirect');
+
+        if (!fileRenameModal) {
+            fileRenameModal = pgUI.dialog.get(element);
+
+            pgUI.dialog.on(element, 'shown', function () { document.getElementById('file_rename_confirm').focus(); });
+
+            document.getElementById('file_rename_confirm').addEventListener('click', function () {
+                if (fileRenameAsk) { fileRenameAsk.redirect = !!(redirect && redirect.checked); }
+                fileRenameModal.hide();
+            });
+
+            // Answered once the question has closed, the file window being
+            // the dialog under it (ui/dialog-result-after-close.md).
+            pgUI.dialog.on(element, 'hidden', function () {
+                var ask = fileRenameAsk;
+                fileRenameAsk = null;
+
+                if (!ask) { return; }
+                if (ask.redirect === null) { ask.stop(); } else { ask.go(ask.redirect); }
+            });
+        }
+
+        document.getElementById('file_rename_title').textContent = fmt(L.rename_file_title, [name]);
+        document.getElementById('file_rename_to').textContent = fmt(L.rename_file_to, [stored]);
+        document.getElementById('file_rename_usage').innerHTML = fileUsageHtml(response, false);
+
+        if (redirect) {
+            redirect.checked = true;
+            document.getElementById('file_rename_old').textContent = <?php echo json_encode(PATH, JSON_HEX_TAG); ?> + name;
+        }
+
+        fileRenameModal.show();
+    }
+
+    // What the rename did to the old address, said in its own toasts.
+    function toastRenameLinks(response) {
+        (response.notes || []).forEach(function (text) { toast(text); });
+        (response.warnings || []).forEach(function (text) { toast(text, true, null, { tone: 'warning' }); });
+    }
+
     function beginRename(item) {
         if (item && item.erp) { return; }
         if (item && insideBin() && !insideCatalog()) { toast(L.bin_restore_first, false); return; }
@@ -11976,27 +12101,36 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // else there.
             var renameType = insideCatalog() ? 'explorer_catalog_rename' : 'explorer_rename';
 
-            api({ type: renameType, item_kind: item.kind, item_id: item.id, name: value }, function (response) {
-                if (response.status === 'success') {
-                    var renameOp = insideCatalog() ? 'catalog_rename' : 'rename';
+            if (!insideCatalog() && (item.kind === 'file')) {
+                askFileRename(item.id, item.name, value, renameItem, done);
+            } else {
+                renameItem(false);
+            }
 
-                    pushUndo({
-                        undo: { type: renameOp, kind: item.kind, id: item.id, name: item.name },
-                        redo: { type: renameOp, kind: item.kind, id: item.id, name: response.name || value }
-                    });
-                    // A file name that had to change (letters an address
-                    // cannot carry, a taken name) is said with the name it got.
-                    if ((item.kind === 'file') && response.name && (response.name !== value)) {
-                        toast(fmt(L.renamed_as, [response.name]), true, null, { tone: 'warning' });
+            function renameItem(redirect) {
+                api({ type: renameType, item_kind: item.kind, item_id: item.id, name: value, name_redirect: redirect ? '1' : '0' }, function (response) {
+                    if (response.status === 'success') {
+                        var renameOp = insideCatalog() ? 'catalog_rename' : 'rename';
+
+                        pushUndo({
+                            undo: { type: renameOp, kind: item.kind, id: item.id, name: item.name },
+                            redo: { type: renameOp, kind: item.kind, id: item.id, name: response.name || value, redirect: redirect }
+                        });
+                        // A file name that had to change (letters an address
+                        // cannot carry, a taken name) is said with the name it got.
+                        if ((item.kind === 'file') && response.name && (response.name !== value)) {
+                            toast(fmt(L.renamed_as, [response.name]), true, null, { tone: 'warning' });
+                        } else {
+                            toast(L.renamed);
+                        }
+                        toastRenameLinks(response);
+                        reload();
                     } else {
-                        toast(L.renamed);
+                        toast(response.message || L.request_failed, false);
+                        done();
                     }
-                    reload();
-                } else {
-                    toast(response.message || L.request_failed, false);
-                    done();
-                }
-            });
+                });
+            }
         });
     }
 
@@ -17085,11 +17219,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // closed: given by the close question's Save and close, called once
     // the save succeeded instead of keeping the window open.
-    function saveFileEditor(closed) {
+    // redirect: the answer of the question a new name asks, left out until
+    // it was asked.
+    function saveFileEditor(closed, redirect) {
 
         if (!fileEdit) { return; }
 
         var file = fileEdit.file;
+        var typed = document.getElementById('file_edit_name').value.trim();
+
+        if ((redirect === undefined) && (typed !== '') && (typed !== file.name)) {
+            var asking = fileEdit;
+
+            askFileRename(file.id, file.name, typed, function (answer) {
+                if ((fileEdit === asking) && !fileEdit.saving) { saveFileEditor(closed, answer); }
+            }, function () {});
+            return;
+        }
+
         var error = document.getElementById('file_edit_error');
         var head = fileEditHead;
 
@@ -17099,7 +17246,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             name: document.getElementById('file_edit_name').value,
             folder_id: parseInt(document.getElementById('file_edit_folder').value, 10) || file.folder_id,
             description: document.getElementById('file_edit_description').value,
-            design: document.getElementById('file_edit_design').checked ? '1' : '0'
+            design: document.getElementById('file_edit_design').checked ? '1' : '0',
+            name_redirect: redirect ? '1' : '0'
         };
 
         // The fields as the window was opened: one nobody moved keeps what
@@ -17204,6 +17352,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 // picture, the copy or the SVG made into it, as Edit File did.
                 if (payload.svg_convert_data !== undefined) {
                     toast(response.message, true);
+                    toastRenameLinks(response);
                     reload();
 
                     if (!fileEdit || (fileEdit.file !== file)) { return; }
@@ -17236,6 +17385,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 } else {
                     toast(response.message || fmt(L.saved_named, [payload.name]), true);
                 }
+                toastRenameLinks(response);
 
                 // The list behind shows the saved name, size and time.
                 reload();
