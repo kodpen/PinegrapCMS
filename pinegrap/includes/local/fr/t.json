@@ -8641,6 +8641,7 @@
     "The shipping label was created. Tracking number: {var:1}": "L’étiquette d’expédition a été créée. Numéro de suivi : {var:1}",
     "The shipping label {var:1} of order {var:2} was issued without collection: {var:3} will not be collected on delivery.": "L’étiquette d’expédition {var:1} de la commande {var:2} a été émise sans encaissement : {var:3} ne sera pas encaissé à la livraison.",
     "The shipping method could not be found.": "Le mode de livraison est introuvable.",
+    "The shipping methods cannot be read now. They will be asked for again when there is a connection.": "Les modes de livraison ne peuvent pas être lus pour le moment. Ils seront redemandés dès que la connexion sera rétablie.",
     "The shipping rate must be an amount, 0 for free shipping, or empty.": "Le tarif d’expédition doit être un montant, 0 pour une expédition gratuite, ou vide.",
     "The shirt is too small.": "Le maillot est trop petit.",
     "The shoot": "La séance photo",

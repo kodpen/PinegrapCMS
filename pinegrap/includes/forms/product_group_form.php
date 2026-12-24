@@ -432,7 +432,7 @@ function pg_product_group_form_products_card($form)
                             <div class="card pg-card mb-7' . $form['card_class'] . '">
                                 <div class="card-header bg-reset border-0 pg-group-pick-head">
                                     <h2 class="pg-title-section mb-0">' . $form['title'] . '</h2>
-                                    <p class="pg-text-2 mb-0">' . h(lang('Tick the products this group holds. Search finds a product by name; Chosen shows only the ticked ones.')) . ' ' . h(lang('In Chosen, drag a product by its handle, or use the arrow keys on it, to set its place in the group.')) . '</p>
+                                    <p class="pg-text-2 mb-0">' . h(lang('Tick the products this group holds. Search finds a product by its name or any of its codes; Chosen shows only the ticked ones.')) . ' ' . h(lang('In Chosen, drag a product by its handle, or use the arrow keys on it, to set its place in the group.')) . '</p>
                                     <span class="visually-hidden" id="pg_order_hint">' . h(lang('Use the arrow keys to change the order.')) . '</span>
                                     <div class="pg-group-pick-bar">
                                         <label class="pg-input pg-input-sm pg-group-pick-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="' . $search_id . '" placeholder="' . h(lang('Search products by name')) . '" aria-label="' . h(lang('Search products by name')) . '" aria-controls="' . $form['table_id'] . '" autocomplete="off" /></label>
@@ -477,7 +477,6 @@ function pg_product_group_form_products_card($form)
                         <script>
                         (function() {
                             var loadedOffset = ' . (int) $form['loaded'] . ';
-                            var moreToLoad = ' . (((int) $form['total_unselected'] > (int) $form['loaded']) ? 'true' : 'false') . ';
                             var words = ' . json_encode($words) . ';
                             var $productsTable = $("#' . $form['table_id'] . '");
                             var $card = $productsTable.closest(".card");
@@ -488,6 +487,9 @@ function pg_product_group_form_products_card($form)
                             var $empty = $card.find("[data-pg-group-pick-empty]");
                             var view = "all";
                             var query = "";
+                            // The products the server found, and for which text.
+                            var foundIds = {};
+                            var foundFor = "";
                             var tagLimit = 12;
                             var $tbody = $productsTable.children("tbody");
 
@@ -569,13 +571,16 @@ function pg_product_group_form_products_card($form)
                             // Shows the rows the search and All / Chosen leave; a child
                             // group (no tick box) counts as chosen. Load More only makes
                             // sense on All with no search: the search asks the server.
+                            // A row the server found for this text stays, though the
+                            // table does not show what found it (an MPN, a barcode).
                             function applyFilter() {
                                 var q = fold(query);
+                                var byServer = (foundFor === query) ? foundIds : {};
                                 var shown = 0;
                                 $productsTable.children("tbody").children("tr").each(function() {
                                     var box = $(this).find("input[name=\"products[]\"]")[0];
                                     var chosen = box ? box.checked : true;
-                                    var visible = ((view === "all") || chosen) && (!q || (rowText(this).indexOf(q) !== -1));
+                                    var visible = ((view === "all") || chosen) && (!q || (rowText(this).indexOf(q) !== -1) || !!(box && byServer[box.value]));
                                     $(this).toggleClass("d-none", !visible);
                                     if (visible) {
                                         shown++;
@@ -693,17 +698,17 @@ function pg_product_group_form_products_card($form)
                                 return $rows;
                             }
 
-                            // Typing filters the rows in the table at once; while products
-                            // are still to load, the picker\'s product kind is searched after
-                            // a pause (its folded match: "isik" finds "Işık"), the rows of
-                            // the products found that the table lacks are asked for by id,
-                            // and a stale answer is dropped.
+                            // Typing filters the rows in the table at once; the picker\'s
+                            // product kind is searched after a pause (its folded match:
+                            // "isik" finds "Işık", and the codes), the rows of the products
+                            // found that the table lacks are asked for by id, and a stale
+                            // answer is dropped.
                             var searchTimer = null;
                             var searchSeq = 0;
                             function serverSearch() {
                                 var seq = ++searchSeq;
                                 var q = query;
-                                if (!moreToLoad || (q.length < 2)) {
+                                if (q.length < 2) {
                                     return;
                                 }
                                 $status.text(words.searching);
@@ -726,8 +731,11 @@ function pg_product_group_form_products_card($form)
                                         if (seq !== searchSeq) {
                                             return;
                                         }
+                                        foundFor = q;
+                                        foundIds = {};
                                         var ids = $.map((found && found.items) || [], function(item) {
                                             var id = String(item.id);
+                                            foundIds[id] = true;
                                             return productBoxes().filter("[value=\"" + id + "\"]").length ? null : id;
                                         });
                                         if (!ids.length) {
@@ -825,7 +833,6 @@ function pg_product_group_form_products_card($form)
                                         loadedOffset += parseInt(response.loaded, 10) || 0;
                                         loadMoreBusy = false;
                                         if (!response.has_more) {
-                                            moreToLoad = false;
                                             $btn.closest(".pg-embedded-table-foot").hide();
                                         } else {
                                             loadMoreRestore($btn);
