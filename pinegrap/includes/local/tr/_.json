@@ -2536,6 +2536,7 @@
     "{var:1} record not checked": "{var:1} kaydı denetlenmedi",
     "{var:1} record(s) of the old table could not be copied to the new one": "eski tablonun {var:1} kaydı yenisine kopyalanamadı",
     "{var:1} records": "{var:1} kayıt",
+    "{var:1} records carry only the address and are left out: it cannot be told whose they are.": "{var:1} kayıt yalnızca adresi taşıyor ve dışarıda bırakıldı: kimin oldukları anlaşılamıyor.",
     "{var:1} records checked in this request.": "Bu istekte {var:1} kayıt denetlendi.",
     "{var:1} records had an amount saved after the change; that amount is in {var:2} and stayed.": "{var:1} kayıtta değişiklikten sonra kaydedilmiş bir tutar vardı; bu tutar {var:2} olarak kaldı.",
     "{var:1} records in 1 section": "1 bölümde {var:1} kayıt",

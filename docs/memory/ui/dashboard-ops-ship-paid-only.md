@@ -14,8 +14,9 @@ description: The Operations Desk's To ship lane leaves out an unpaid bank transf
 - Without the `paid_at` column (a site before 2026.4.4) nothing is known to be unpaid and nothing is left out.
 - Test: `tests/dashboard_operations_desk_hunt_test.php` runs the condition on an in-memory SQLite table, event on and off.
 
-## What stays as before?
-- A card, a PayPal Checkout or Stripe payment still pending, a gift-card short: they count as waiting to ship. The decision named bank transfers only.
+## What of the other payments?
+- A card nobody has charged waits too (`pg_order_card_uncharged_sql()`, `commerce/card-to-be-charged.md`); before, it counted as waiting to ship.
+- A card a gateway charged, a PayPal Checkout or Stripe payment still pending, a gift-card short: they count as waiting to ship. The decision named bank transfers only.
 - An unpaid cash-on-delivery order (`pg_order_is_cod()`: the SMS Messages card's `cod_code` event on, not on the ERP account) stays in To ship: it is paid at the door (`commerce/cash-on-delivery.md`, PR #16918). An unpaid order on the ERP account still waits. With the event off, the bank-transfer rule above holds exactly.
 - Architect (2026-12-19, agent channel message 4374): the lane reads the one COD rule; nothing is marked on the order, so switching the event changes how waiting orders count.
 - The orders list's To ship pill (`pg_order_list_quick_sql()`) keeps an unpaid COD order as the lane does, and leaves out every other order awaiting payment: a payment still pending and a gift-card short too, which the lane counts (`commerce/cash-on-delivery-pick-pack.md`). The unshipped filter behind "All Orders" still lists an unpaid transfer, so that list can hold more than the lane counts.

@@ -389,6 +389,8 @@ function erp_fx_rate_source_label($source)
             return lang('From the e-document');
         case 'order':
             return lang('Rate of the order');
+        case 'store':
+            return lang('Set in Currencies');
         case 'frankfurter':
             return 'Frankfurter (ECB)';
         case 'hexarate':

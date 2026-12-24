@@ -102,6 +102,36 @@ function pg_exchange_rates_log_line($updated, $requested)
 }
 
 /**
+ * Whether a refresh counts as the scheduled job's finished run: not when no
+ * feed answered or a rate was refused, so the health screens and the bell
+ * tell of rates that stand still once the job's stale_after has passed. A
+ * currency the feeds do not know does not hold it back. Pure.
+ *
+ * @param array $refresh pg_store_currency_rates_refresh(): wanted, reached, refused
+ * @return bool
+ */
+function pg_exchange_rates_run_done($refresh)
+{
+    return empty($refresh['wanted']) || (!empty($refresh['reached']) && empty($refresh['refused']));
+}
+
+/**
+ * The Site Log line for a rate the refresh did not take because it is far
+ * from the last one (pg_currency_rate_plausible()), as lang() properties for
+ * pg_log_lang() and the Currencies screen.
+ *
+ * @param string $code
+ * @return array
+ */
+function pg_exchange_rates_refused_line($code)
+{
+    return array(
+        'string' => 'The exchange rate received for {var:1} is more than double or less than half of the last one, so it was not used. If it is right, enter it on the currency by hand.',
+        'vars'   => array((string) $code),
+    );
+}
+
+/**
  * In how many seconds the scheduled refresh is due again: an hour when no
  * feed answered, so a feed closed for a moment does not leave the store with
  * yesterday's rates for the whole day; 0 for its usual interval. Pure.
@@ -198,6 +228,67 @@ function pg_currency_rate_number($value)
     $rate = is_numeric($value) ? (float) $value : 0.0;
 
     return (is_finite($rate) && ($rate > 0)) ? $rate : 0.0;
+}
+
+/** A fetched rate this many times above or below the last one is taken for a feed's mistake. */
+define('PG_CURRENCY_RATE_MAX_JUMP', 2);
+
+/** Days after which a feed's last rate says nothing about today's. */
+define('PG_CURRENCY_RATE_JUMP_DAYS', 30);
+
+/**
+ * Whether a fetched rate can be the currency's: within
+ * PG_CURRENCY_RATE_MAX_JUMP times one of the rates the shop knows. One of
+ * them is enough, so a slip in a rate typed by hand is put right by the next
+ * refresh, and a feed's wrong rate by the one typed by hand. With nothing to
+ * compare with every rate passes. Pure.
+ *
+ * @param float $rate  units of the currency per base unit
+ * @param array $known the rates to compare with, counted the same way
+ * @return bool
+ */
+function pg_currency_rate_plausible($rate, array $known)
+{
+    $compared = false;
+
+    foreach ($known as $other) {
+        if (((float) $other <= 0) || ((float) $rate <= 0)) {
+            continue;
+        }
+
+        $compared = true;
+        $times = (float) $rate / (float) $other;
+
+        if (($times <= PG_CURRENCY_RATE_MAX_JUMP) && ($times >= 1 / PG_CURRENCY_RATE_MAX_JUMP)) {
+            return true;
+        }
+    }
+
+    return !$compared;
+}
+
+/**
+ * The last rate a feed gave for a currency, counted as the feeds and the
+ * store count it (units per base unit); 0 when none is recorded within
+ * PG_CURRENCY_RATE_JUMP_DAYS before today.
+ *
+ * @param string $base
+ * @param string $code
+ * @param string $today Y-m-d
+ * @return float
+ */
+function pg_currency_rate_last_fetched($base, $code, $today)
+{
+    $rate = (float) db_value("SELECT rate FROM currency_rates
+        WHERE base_code = '" . escape($base) . "'
+          AND currency_code = '" . escape($code) . "'
+          AND rate_date <= '" . escape($today) . "'
+          AND rate_date >= '" . escape(date('Y-m-d', strtotime($today . ' -' . PG_CURRENCY_RATE_JUMP_DAYS . ' days'))) . "'
+          AND source IN ('frankfurter', 'hexarate')
+        ORDER BY rate_date DESC
+        LIMIT 1");
+
+    return ($rate > 0) ? 1 / $rate : 0.0;
 }
 
 /**
@@ -316,6 +407,37 @@ function pg_currency_rate_feed_day($published, $today)
 }
 
 /**
+ * The history day a refreshed rate is kept under when somebody set the rate
+ * by hand: the feed's day, but today when the hand's day is the same or
+ * later. The refresh came after the hand, so its rate is the one in force
+ * from today; the day the other rate was in force keeps it. Pure.
+ *
+ * @param string $feed_day Y-m-d, pg_currency_rate_feed_day()
+ * @param string $hand_day Y-m-d, '' when no rate was set by hand
+ * @param string $today    Y-m-d
+ * @return string
+ */
+function pg_currency_rate_refresh_day($feed_day, $hand_day, $today)
+{
+    return (((string) $hand_day !== '') && (strcmp((string) $hand_day, (string) $feed_day) >= 0)) ? (string) $today : (string) $feed_day;
+}
+
+/**
+ * The last day a rate was set by hand on the currency, '' when none was.
+ *
+ * @param string $base
+ * @param string $code
+ * @return string Y-m-d
+ */
+function pg_currency_rate_hand_day($base, $code)
+{
+    return (string) db_value("SELECT MAX(rate_date) FROM currency_rates
+        WHERE base_code = '" . escape($base) . "'
+          AND currency_code = '" . escape($code) . "'
+          AND source = 'store'");
+}
+
+/**
  * Whether the history table exists yet.
  *
  * The rate job may run on a site whose files were replaced before its upgrade
@@ -338,7 +460,8 @@ function pg_currency_rates_table_exists()
  * @param string $base    Base currency code
  * @param string $code    Currency code
  * @param float  $rate    Base units per 1 unit of $code
- * @param string $source  Feed name, or 'manual'
+ * @param string $source  Feed name, or 'store' for a rate set by hand on the
+ *                        currency (pg_store_currency_rate_by_hand_keep())
  * @return bool
  */
 function pg_currency_rate_store($date, $base, $code, $rate, $source = '')

@@ -65,7 +65,7 @@ function pg_invoice_order_form_counts($open_orders, $limit = 0, $all = null)
  * recorded (erp_order_payment_date()).
  *
  * @param array|null $order orders row: status, payment_method, transaction_id,
- *                          paid_at, erp_on_account (optional)
+ *                          paid_at, order_date, type, erp_on_account (optional)
  * @return string  The notice, plain text; '' when the order is paid
  */
 function pg_invoice_order_form_created_notice($order)
@@ -82,6 +82,10 @@ function pg_invoice_order_form_created_notice($order)
 
     if (pg_order_payment_may_pend((string) ($order['payment_method'] ?? ''), (string) ($order['transaction_id'] ?? ''))) {
         return lang('This order\'s payment is still pending with its payment service; the invoice has no payment date yet.');
+    }
+
+    if (pg_order_card_uncharged($order)) {
+        return lang('The card of this order has not been charged yet; the invoice has no payment date yet.');
     }
 
     return lang('This order is still awaiting its bank transfer; the invoice has no payment date yet.');

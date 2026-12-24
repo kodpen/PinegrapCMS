@@ -32,11 +32,13 @@ if (!pg_audit_ready()) {
     output_error(lang('The database has not been upgraded yet. Run the software update first.'));
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 $liveform = new liveform('privacy_export');
 
-$privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '');
+$privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false);
 $privacy_export_format = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -46,6 +48,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $privacy_export_input['user_id'] = is_scalar($_POST['user_id'] ?? null) ? (int) $_POST['user_id'] : 0;
     $privacy_export_input['contact_id'] = is_scalar($_POST['contact_id'] ?? null) ? (int) $_POST['contact_id'] : 0;
     $privacy_export_input['fediverse'] = is_string($_POST['fediverse'] ?? null) ? trim($_POST['fediverse']) : '';
+    $privacy_export_input = pg_privacy_people_input($_POST) + $privacy_export_input;
 
     $privacy_export_download = is_string($_POST['download'] ?? null) ? $_POST['download'] : '';
 
@@ -106,6 +109,11 @@ if (($privacy_export_format !== '') && is_array($privacy_export_result) && ($pri
 
 $liveform->assign_field_value('email', $privacy_export_input['email']);
 $liveform->assign_field_value('fediverse', $privacy_export_input['fediverse']);
+
+// Several people share the address: staff tick who is meant.
+$privacy_export_people_card = is_array($privacy_export_result) && ($privacy_export_result['status'] !== 'refused')
+    ? pg_privacy_people_card('privacy_export.php', $privacy_export_result['found'], $privacy_export_input, ($privacy_export_format !== '') || isset($_POST['choose']), (int) ($privacy_export_result['left'] ?? 0))
+    : '';
 
 // The person as found, and what the site keeps about them.
 $privacy_export_body = '';
@@ -215,9 +223,9 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
         $privacy_export_actors .= '<div class="text-break">' . h($privacy_export_actor) . '</div>';
     }
 
-    $privacy_export_hidden = '';
+    $privacy_export_hidden = pg_privacy_people_hidden($privacy_export_input);
 
-    foreach ($privacy_export_input as $privacy_export_key => $privacy_export_value) {
+    foreach (array_diff_key($privacy_export_input, array('people' => 1, 'address_only' => 1)) as $privacy_export_key => $privacy_export_value) {
         $privacy_export_hidden .= '<input type="hidden" name="' . h($privacy_export_key) . '" value="' . h((string) $privacy_export_value) . '">';
     }
 
@@ -283,7 +291,7 @@ pg_page_shell(array(
             ' . $liveform->output_notices() . '
         </div>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . $privacy_export_search . '
+            ' . $privacy_export_search . $privacy_export_people_card . '
             ' . $privacy_export_body . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

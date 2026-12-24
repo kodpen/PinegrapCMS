@@ -278,3 +278,191 @@ function test_erp_late_fee_found_draft_says_it_was_not_written()
 	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_late_fee_invoice.php');
 	pg_assert_contains("if (!empty(\$result['created'])) {\n    log_activity(", $panel, 'the panel logs only a written draft');
 }
+
+// An invoice row as erp_late_fee_invoices() answers it.
+function erp_late_fee_test_invoice($id, $total, $due, $reductions = array(), $total_base = null)
+{
+	return array(
+		'id' => $id,
+		'full_number' => 'INV-' . $id,
+		'grand_total' => $total,
+		'grand_total_base' => ($total_base === null) ? $total : $total_base,
+		'effective_due' => $due,
+		'reductions' => $reductions,
+	);
+}
+
+// The offered fee, the days left out of it, and the fee the link gives: the
+// first two always add up to the third.
+function erp_late_fee_test_left_out($invoices, $charged, $after, $as_of, $rate)
+{
+	$left_out = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate);
+
+	if ($left_out !== null) {
+		$linked = date('Y-m-d', strtotime($left_out['from'] . ' -1 day'));
+		pg_assert_same(
+			erp_late_fee_lines($invoices, $linked, $as_of, $rate)['total'],
+			erp_late_fee_lines($invoices, $after, $as_of, $rate)['total'] + $left_out['total'],
+			'the offered fee and the days left out add up to the fee from the first of them'
+		);
+		pg_assert_same(null, erp_late_fee_left_out($invoices, $charged, max($linked, $charged), $as_of, $rate), 'nothing is left out once they are taken in');
+	}
+
+	return $left_out;
+}
+
+// Never charged: 1,000.00 due 1 November at 2% a month offered 3.33 on 5
+// January and said nothing of the 40.00 it offered on 31 December.
+function test_erp_late_fee_left_out_never_charged()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-11-01'));
+
+	pg_assert_same(4000, erp_late_fee_lines($invoices, '2024-12-31', '2025-12-31', 2)['total'], 'on 31 December');
+	pg_assert_same(333, erp_late_fee_lines($invoices, '2025-12-31', '2026-01-05', 2)['total'], 'on 5 January');
+	pg_assert_same(
+		array('from' => '2025-11-01', 'to' => '2025-12-31', 'total' => 4000),
+		erp_late_fee_test_left_out($invoices, '', '2025-12-31', '2026-01-05', 2)
+	);
+}
+
+// Charged through December: 1 January leaves nothing out.
+function test_erp_late_fee_left_out_charged_through_december()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-11-01'));
+
+	pg_assert_same(null, erp_late_fee_test_left_out($invoices, '2025-12-31', '2025-12-31', '2026-01-05', 2), 'the whole of December');
+	pg_assert_same(
+		array('from' => '2025-12-02', 'to' => '2025-12-31', 'total' => 2000),
+		erp_late_fee_test_left_out($invoices, '2025-12-01', '2025-12-31', '2026-01-05', 2),
+		'only its first day'
+	);
+}
+
+// Charged through a day of this year: the period starts the day after it.
+function test_erp_late_fee_left_out_charged_this_year()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-11-01'));
+
+	pg_assert_same(null, erp_late_fee_test_left_out($invoices, '2026-01-10', '2026-01-10', '2026-02-01', 2));
+}
+
+// Other due dates: the oldest that earned a fee is the first day; one paid on
+// time years before does not pull it back.
+function test_erp_late_fee_left_out_several_invoices()
+{
+	$invoices = array(
+		erp_late_fee_test_invoice(1, 50000, '2019-03-01', array(array('date' => '2019-02-20', 'amount' => 50000))),
+		erp_late_fee_test_invoice(2, 100000, '2025-12-16'),
+		erp_late_fee_test_invoice(3, 60000, '2025-12-01'),
+		erp_late_fee_test_invoice(4, 90000, '2026-01-02'),
+	);
+
+	// 15 days on 1,000.00 and 30 on 600.00 at 3% a month.
+	pg_assert_same(
+		array('from' => '2025-12-01', 'to' => '2025-12-31', 'total' => 1500 + 1800),
+		erp_late_fee_test_left_out($invoices, '', '2025-12-31', '2026-01-05', 3)
+	);
+
+	pg_assert_same(null, erp_late_fee_test_left_out(array($invoices[0], $invoices[3]), '', '2025-12-31', '2026-01-05', 3), 'nothing was late last year');
+}
+
+// A payment in between lowers the days after it; one that settled the invoice
+// last December leaves this year nothing to charge, and the days are still named.
+function test_erp_late_fee_left_out_with_a_payment()
+{
+	$part = array(erp_late_fee_test_invoice(1, 100000, '2025-12-01', array(array('date' => '2025-12-11', 'amount' => 40000))));
+
+	// 10 days on 1,000.00, 20 on 600.00 at 3% a month.
+	pg_assert_same(2200, erp_late_fee_test_left_out($part, '', '2025-12-31', '2026-01-05', 3)['total'], 'part paid');
+
+	$paid = array(erp_late_fee_test_invoice(1, 100000, '2025-12-01', array(array('date' => '2025-12-11', 'amount' => 100000))));
+
+	pg_assert_same(0, erp_late_fee_lines($paid, '2025-12-31', '2026-01-05', 3)['total'], 'nothing this year');
+	pg_assert_same(
+		array('from' => '2025-12-01', 'to' => '2025-12-31', 'total' => 1000),
+		erp_late_fee_test_left_out($paid, '', '2025-12-31', '2026-01-05', 3),
+		'paid late last year'
+	);
+}
+
+// A foreign-currency invoice: its own currency, at its booked rate.
+function test_erp_late_fee_left_out_foreign_currency()
+{
+	// 1,000.00 USD booked at 30, half paid after 10 days: 10 days on 1,000.00
+	// and 20 on 500.00 at 3% a month are 20.00 USD.
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-12-01', array(array('date' => '2025-12-11', 'amount' => 50000)), 3000000));
+
+	pg_assert_same(60000, erp_late_fee_test_left_out($invoices, '', '2025-12-31', '2026-01-05', 3)['total']);
+}
+
+// A rate changed meanwhile: the days left out are counted at the rate given,
+// as the offered ones are, and days charged at the old rate stay out of it.
+function test_erp_late_fee_left_out_after_a_rate_change()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-11-01'));
+
+	pg_assert_same(2000, erp_late_fee_test_left_out($invoices, '2025-12-01', '2025-12-31', '2026-01-05', 2)['total'], 'at 2%');
+	pg_assert_same(4000, erp_late_fee_test_left_out($invoices, '2025-12-01', '2025-12-31', '2026-01-05', 4)['total'], 'at 4%');
+	pg_assert_same(null, erp_late_fee_test_left_out($invoices, '', '2025-12-31', '2026-01-05', 0), 'switched off');
+}
+
+// 29 February is a day like any other, and the day after a charged 28
+// February in a leap year.
+function test_erp_late_fee_left_out_leap_year()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 300000, '2028-02-01'));
+
+	pg_assert_same(
+		array('from' => '2028-02-29', 'to' => '2028-12-31', 'total' => 307 * 300),
+		erp_late_fee_test_left_out($invoices, '2028-02-28', '2028-12-31', '2029-01-05', 3)
+	);
+	pg_assert_same('2028-02-29', erp_late_fee_day('2028-02-29'), 'a day of a leap year');
+	pg_assert_same('', erp_late_fee_day('2026-02-29'), 'no day of another');
+}
+
+// A period that starts after the as-of day: the days named stop there.
+function test_erp_late_fee_left_out_stops_at_the_as_of_day()
+{
+	$invoices = array(erp_late_fee_test_invoice(1, 100000, '2025-12-01'));
+
+	pg_assert_same(
+		array('from' => '2025-12-01', 'to' => '2025-12-31', 'total' => 3000),
+		erp_late_fee_test_left_out($invoices, '', '2026-03-01', '2025-12-31', 3)
+	);
+}
+
+// 2026-13-45 has the shape of a date: strtotime() answered false and the
+// period started on 1 January 1970, charging every year at once.
+function test_erp_late_fee_day_refuses_what_is_no_day()
+{
+	pg_assert_same('2026-01-05', erp_late_fee_day(' 2026-01-05 '));
+
+	foreach (array('', '2026-13-45', '05.01.2026', '2026-1-5', array('2026-01-05'), null) as $value) {
+		pg_assert_same('', erp_late_fee_day($value));
+	}
+}
+
+// The start the link chose travels from the screen's address through the
+// form to the draft, on both screens, and back with a refusal.
+function test_erp_late_fee_link_start_reaches_the_draft()
+{
+	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_account.php');
+	pg_assert_contains("erp_late_fee_form(\$account_id, '', '', 'account', 'erp_late_fee_form', '', \$late_fee_from)", $account);
+
+	$letter = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_reconciliation.php');
+	pg_assert_contains("'reconciliation', '', \$late_fee_from, 'erp_reconciliation.php?' . \$query)", $letter);
+
+	$post = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_late_fee_invoice.php');
+	pg_assert_contains("erp_late_fee_draft(\$account_id, (\$take_in !== '') ? \$take_in : ", $post);
+	pg_assert_contains("\$back .= '&late_fee_from=' . \$take_in;", $post);
+}
+
+// The API names the same days and figure.
+function test_erp_late_fee_api_names_the_days_left_out()
+{
+	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
+
+	foreach (array('uncharged_from', 'uncharged_to', 'uncharged_total') as $field) {
+		pg_assert_same(3, substr_count($api, "'" . $field . "' =>"), $field . ' in the answer, its schema and the dry run');
+	}
+}

@@ -310,94 +310,38 @@ function erp_late_fee_default_from($as_of)
 }
 
 /**
- * What an account has run up in late fees over a period.
+ * A calendar day as it was typed or sent, or '' for anything else. strtotime()
+ * answers false for a day like 2026-13-45, and the period then started in 1970.
  *
- * The period runs from $from (or the day after the last day already
- * charged, when that is later) to $as_of, both included. Sales invoices the
- * account was billed, issued by the as-of date and due before it, each with
- * its payments and returns; an invoice paid on time, or settled whole before
- * the period, adds nothing and is left out.
- *
- * @param int    $account_id
- * @param string $from   Y-m-d, '' for the default
- * @param string $as_of  Y-m-d, '' for today
- * @return array  rate, tax_rate, from, to, after, total (kurus), lines => [[invoice_id,
- *                full_number, due_date, days, average, fee], ...]
+ * @param mixed $value
+ * @return string  Y-m-d, or ''
  */
-function erp_late_fee_account($account_id, $from = '', $as_of = '')
+function erp_late_fee_day($value)
 {
-    $settings = erp_late_fee_settings();
-    $as_of = erp_aging_as_of($as_of);
+    $value = is_scalar($value) ? trim((string) $value) : '';
 
-    // A day not yet come earns nothing: a hand-made post with a later date
-    // wrote a draft charging days ahead and marked them charged once issued.
-    if ($as_of > date('Y-m-d')) {
-        $as_of = date('Y-m-d');
-    }
+    return ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) === 1)
+        && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) ? $value : '';
+}
 
-    $from = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $from) === 1) ? (string) $from : erp_late_fee_default_from($as_of);
-
-    // The day before the period: what the per-invoice sum calls "already charged".
-    $after = date('Y-m-d', strtotime($from . ' -1 day'));
-    $charged = erp_late_fee_charged_through($account_id);
-
-    if ($charged > $after) {
-        $after = $charged;
-    }
-
-    $result = array(
-        'rate' => (float) $settings['rate'],
-        'tax_rate' => $settings['tax_rate'],
-        'from' => date('Y-m-d', strtotime($after . ' +1 day')),
-        'to' => $as_of,
-        'after' => $after,
-        'total' => 0,
-        'lines' => array(),
-    );
-
-    if (!erp_late_fee_ready() || ($result['rate'] <= 0) || ($after >= $as_of)) {
-        return $result;
-    }
-
-    $due = erp_aging_due_sql('i');
-
-    // Still open, or something came off it after the period started: the
-    // rest earned no fee in the period whatever their history.
-    $invoices = (array) db_items("SELECT i.id, i.full_number, i.grand_total, i.grand_total_base, " . $due . " AS effective_due
-        FROM erp_invoices i
-        WHERE i.account_id = '" . (int) $account_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'
-          AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
-          AND i.issue_date <= '" . escape($as_of) . "' AND " . $due . " < '" . escape($as_of) . "'
-          AND (i.status <> 'paid'
-            OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($after) . "' AND s.doc_date > " . $due . ")
-            OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
-                AND r.issue_date > '" . escape($after) . "' AND r.issue_date > " . $due . "))
-        ORDER BY effective_due ASC, i.id ASC");
-
-    if (empty($invoices)) {
-        return $result;
-    }
-
-    $ids = implode(',', array_map(function ($row) {
-        return (int) $row['id'];
-    }, $invoices));
-
-    // In each invoice's own currency, as erp_invoice_open_amount() measures
-    // it; erp_late_fee_for_document() turns the fee into the base currency.
-    $reductions = array();
-
-    foreach ((array) db_items("SELECT invoice_id, doc_date, amount FROM erp_settlements WHERE invoice_id IN (" . $ids . ")") as $row) {
-        $reductions[(int) $row['invoice_id']][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
-    }
-
-    foreach ((array) db_items("SELECT parent_invoice_id, issue_date, grand_total FROM erp_invoices
-        WHERE parent_invoice_id IN (" . $ids . ") AND doc_type = 'return' AND status <> 'cancelled'") as $row) {
-        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total']);
-    }
+/**
+ * The fee of several invoices after a given day. An invoice that adds
+ * nothing is left out.
+ *
+ * @param array  $invoices  [[id, full_number, grand_total, grand_total_base, effective_due,
+ *                          reductions => [['date' => Y-m-d, 'amount' => minor units], ...]], ...]
+ * @param string $after     Y-m-d, the day before the first one counted, or ''
+ * @param string $as_of     Y-m-d
+ * @param float  $rate      Percent a month
+ * @return array ['total' => base minor units, 'lines' => as erp_late_fee_account()]
+ */
+function erp_late_fee_lines($invoices, $after, $as_of, $rate)
+{
+    $result = array('total' => 0, 'lines' => array());
 
     foreach ($invoices as $invoice) {
         $fee = erp_late_fee_for_document((int) $invoice['grand_total'], (int) $invoice['grand_total_base'], (string) $invoice['effective_due'],
-            $reductions[(int) $invoice['id']] ?? array(), $after, $as_of, $result['rate']);
+            $invoice['reductions'], $after, $as_of, $rate);
 
         if ($fee['fee'] <= 0) {
             continue;
@@ -415,6 +359,163 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
     }
 
     return $result;
+}
+
+/**
+ * The days before a fee period that no fee ever charged, and what they would
+ * add: the fee counted from the first of them less the fee of the period, so
+ * the two figures add up to the one a period starting there gives. The first
+ * day is the one after the last day charged, or the oldest due date that
+ * earns a fee when none was ever charged.
+ *
+ * @param array  $invoices  As erp_late_fee_lines()
+ * @param string $charged   Y-m-d, the last day an issued fee charged, or ''
+ * @param string $after     Y-m-d, the day before the period
+ * @param string $as_of     Y-m-d
+ * @param float  $rate      Percent a month
+ * @return array|null ['from' => Y-m-d, 'to' => Y-m-d, 'total' => base minor units], null for nothing left out
+ */
+function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate)
+{
+    $charged = (string) $charged;
+    $to = min((string) $after, (string) $as_of);
+
+    if ($charged >= $to) {
+        return null;
+    }
+
+    $whole = erp_late_fee_lines($invoices, $charged, $as_of, $rate);
+    $period = erp_late_fee_lines($invoices, $after, $as_of, $rate);
+
+    if ($whole['total'] <= $period['total']) {
+        return null;
+    }
+
+    return array(
+        'from' => ($charged !== '') ? date('Y-m-d', strtotime($charged . ' +1 day')) : min(array_column($whole['lines'], 'due_date')),
+        'to' => $to,
+        'total' => $whole['total'] - $period['total'],
+    );
+}
+
+/**
+ * What an account has run up in late fees over a period.
+ *
+ * The period runs from $from (or the day after the last day already
+ * charged, when that is later) to $as_of, both included. Sales invoices the
+ * account was billed, issued by the as-of date and due before it, each with
+ * its payments and returns; an invoice paid on time, or settled whole before
+ * the period, adds nothing and is left out. Days before the period that no
+ * fee charged are not in the total: left_out names them.
+ *
+ * @param int    $account_id
+ * @param string $from   Y-m-d, '' for the default
+ * @param string $as_of  Y-m-d, '' for today
+ * @return array  rate, tax_rate, from, to, after, total (kurus), lines => [[invoice_id,
+ *                full_number, due_date, days, average, fee], ...], left_out => erp_late_fee_left_out()
+ */
+function erp_late_fee_account($account_id, $from = '', $as_of = '')
+{
+    $settings = erp_late_fee_settings();
+    $as_of = erp_aging_as_of($as_of);
+
+    // A day not yet come earns nothing: a hand-made post with a later date
+    // wrote a draft charging days ahead and marked them charged once issued.
+    if ($as_of > date('Y-m-d')) {
+        $as_of = date('Y-m-d');
+    }
+
+    $from = erp_late_fee_day($from);
+
+    if ($from === '') {
+        $from = erp_late_fee_default_from($as_of);
+    }
+
+    // The day before the period: what the per-invoice sum calls "already charged".
+    $after = date('Y-m-d', strtotime($from . ' -1 day'));
+    $charged = erp_late_fee_charged_through($account_id);
+
+    if ($charged > $after) {
+        $after = $charged;
+    }
+
+    $result = array(
+        'rate' => (float) $settings['rate'],
+        'tax_rate' => $settings['tax_rate'],
+        'from' => date('Y-m-d', strtotime($after . ' +1 day')),
+        'to' => $as_of,
+        'after' => $after,
+        'total' => 0,
+        'lines' => array(),
+        'left_out' => null,
+    );
+
+    if (!erp_late_fee_ready() || ($result['rate'] <= 0) || ($charged >= $as_of)) {
+        return $result;
+    }
+
+    $invoices = erp_late_fee_invoices($account_id, $charged, $as_of);
+    $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate']);
+
+    $result['total'] = $sum['total'];
+    $result['lines'] = $sum['lines'];
+    $result['left_out'] = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $result['rate']);
+
+    return $result;
+}
+
+/**
+ * The account's sales invoices that can have earned a fee after a given day,
+ * each with what came off it, in its own currency as
+ * erp_invoice_open_amount() measures it.
+ *
+ * @param int    $account_id
+ * @param string $charged  Y-m-d, the last day already charged, or '' for none
+ * @param string $as_of    Y-m-d
+ * @return array  As erp_late_fee_lines() takes it
+ */
+function erp_late_fee_invoices($account_id, $charged, $as_of)
+{
+    $due = erp_aging_due_sql('i');
+    $since = ((string) $charged !== '') ? (string) $charged : '1000-01-01';
+
+    // Still open, or something came off it after its due date and the last
+    // day charged: the rest earned no fee whatever their history.
+    $invoices = (array) db_items("SELECT i.id, i.full_number, i.grand_total, i.grand_total_base, " . $due . " AS effective_due
+        FROM erp_invoices i
+        WHERE i.account_id = '" . (int) $account_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'
+          AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
+          AND i.issue_date <= '" . escape($as_of) . "' AND " . $due . " < '" . escape($as_of) . "'
+          AND (i.status <> 'paid'
+            OR EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = i.id AND s.doc_date > '" . escape($since) . "' AND s.doc_date > " . $due . ")
+            OR EXISTS (SELECT 1 FROM erp_invoices r WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled'
+                AND r.issue_date > '" . escape($since) . "' AND r.issue_date > " . $due . "))
+        ORDER BY effective_due ASC, i.id ASC");
+
+    if (empty($invoices)) {
+        return array();
+    }
+
+    $ids = implode(',', array_map(function ($row) {
+        return (int) $row['id'];
+    }, $invoices));
+
+    $reductions = array();
+
+    foreach ((array) db_items("SELECT invoice_id, doc_date, amount FROM erp_settlements WHERE invoice_id IN (" . $ids . ")") as $row) {
+        $reductions[(int) $row['invoice_id']][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
+    }
+
+    foreach ((array) db_items("SELECT parent_invoice_id, issue_date, grand_total FROM erp_invoices
+        WHERE parent_invoice_id IN (" . $ids . ") AND doc_type = 'return' AND status <> 'cancelled'") as $row) {
+        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total']);
+    }
+
+    foreach ($invoices as $key => $invoice) {
+        $invoices[$key]['reductions'] = $reductions[(int) $invoice['id']] ?? array();
+    }
+
+    return $invoices;
 }
 
 /**
@@ -436,6 +537,27 @@ function erp_late_fee_summary_text($fee)
 }
 
 /**
+ * The days before the period that no fee charged, as a line of text for a
+ * screen. The rate is named because the period itself may have no line.
+ *
+ * @param array $fee  From erp_late_fee_account()
+ * @return string  '' when nothing is left out
+ */
+function erp_late_fee_left_out_text($fee)
+{
+    if (empty($fee['left_out'])) {
+        return '';
+    }
+
+    return lang(array('string' => 'No late payment fee was charged for {var:1} - {var:2}: at {var:3} a month these days would add {var:4}.', 'vars' => array(
+        prepare_form_data_for_output($fee['left_out']['from'], 'date', false),
+        prepare_form_data_for_output($fee['left_out']['to'], 'date', false),
+        erp_percent_text($fee['rate']),
+        erp_money_out((int) $fee['left_out']['total']),
+    )));
+}
+
+/**
  * The form behind the late payment fee button. A panel inside another form
  * leaves it out and the screen prints it beside that form: a form inside a
  * form is dropped, and its button sent the form around it.
@@ -446,24 +568,45 @@ function erp_late_fee_summary_text($fee)
  * @param string $back      'account' or 'reconciliation'
  * @param string $form_id
  * @param string $button    markup inside the form
+ * @param string $take_in   Y-m-d, the start the panel's link chose in place of $from, or ''
  * @return string
  */
-function erp_late_fee_form($account_id, $from, $as_of, $back, $form_id, $button = '')
+function erp_late_fee_form($account_id, $from, $as_of, $back, $form_id, $button = '', $take_in = '')
 {
     return '<form method="post" action="add_erp_late_fee_invoice.php"' . (($form_id !== '') ? ' id="' . h($form_id) . '"' : ' class="d-inline-flex mb-0"') . '>' . get_token_field()
         . '<input type="hidden" name="account_id" value="' . (int) $account_id . '" />'
         . '<input type="hidden" name="from" value="' . h((string) $from) . '" />'
         . '<input type="hidden" name="as_of" value="' . h((string) $as_of) . '" />'
+        . (((string) $take_in !== '') ? '<input type="hidden" name="late_fee_from" value="' . h((string) $take_in) . '" />' : '')
         . '<input type="hidden" name="back" value="' . h(($back === 'reconciliation') ? 'reconciliation' : 'account') . '" />'
         . $button
         . '</form>';
 }
 
 /**
+ * One line of the late fee panel: the icon keeps to the first line of its
+ * text, and the button goes under them where the card is narrow. The id is
+ * where the panel's own link comes back to, below the fixed header.
+ *
+ * @param string $text    markup, escaped
+ * @param string $button  markup
+ * @return string
+ */
+function erp_late_fee_panel_row($text, $button = '')
+{
+    return '<div class="d-flex flex-wrap align-items-center gap-3 small" id="late_fee" style="scroll-margin-top:6rem;">'
+        . '<span class="d-flex gap-3"><i class="bi bi-hourglass-split fg-warning" aria-hidden="true"></i><span>' . $text . '</span></span>'
+        . $button
+        . '</div>';
+}
+
+/**
  * The fee line under an account's balance on the account screen and the
  * reconciliation letter screen: what the account has run up, with the
  * button that writes it on a draft; or, when such a draft is waiting, the
- * way to it. Nothing for a supplier, or while the rate is 0.
+ * way to it. Days before the period that no fee charged are named with what
+ * they would add and a link that counts from the first of them. Nothing for
+ * a supplier, or while the rate is 0.
  *
  * @param array  $account  erp_accounts row
  * @param string $from     Y-m-d, '' for the default
@@ -471,9 +614,12 @@ function erp_late_fee_form($account_id, $from, $as_of, $back, $form_id, $button 
  * @param string $back     account | reconciliation: where a refusal comes back to
  * @param string $form_id  the id of the form printed elsewhere, for a panel
  *                         that stands inside another form
+ * @param string $take_in  Y-m-d, the start the link chose in place of $from, or ''
+ * @param string $self_url the screen's own address, unescaped, that the link
+ *                         adds its start to; '' for the account screen
  * @return string  HTML, '' for nothing to say
  */
-function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account', $form_id = '')
+function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account', $form_id = '', $take_in = '', $self_url = '')
 {
     if (!erp_late_fee_ready() || ((string) $account['kind'] === 'supplier')) {
         return '';
@@ -482,35 +628,39 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
     $draft = erp_late_fee_open_draft((int) $account['id']);
 
     if ($draft > 0) {
-        return '<div class="d-flex flex-wrap align-items-center gap-3 small">'
-            . '<i class="bi bi-hourglass-split fg-warning" aria-hidden="true"></i>'
-            . '<span>' . h(lang('A late payment fee draft of this account is waiting to be issued.')) . '</span>'
-            . '<a class="btn btn-sm btn-outline theme-primary" href="edit_erp_invoice_draft.php?id=' . (int) $draft . '">' . h(lang('Open the draft')) . '</a>'
-            . '</div>';
+        return erp_late_fee_panel_row(
+            h(lang('A late payment fee draft of this account is waiting to be issued.')),
+            '<a class="btn btn-sm btn-outline theme-primary" href="edit_erp_invoice_draft.php?id=' . (int) $draft . '">' . h(lang('Open the draft')) . '</a>'
+        );
     }
 
     if (erp_late_fee_settings()['rate'] <= 0) {
         return '';
     }
 
-    $fee = erp_late_fee_account((int) $account['id'], $from, $as_of);
+    $fee = erp_late_fee_account((int) $account['id'], ($take_in !== '') ? $take_in : $from, $as_of);
+    $output_left_out = '';
+
+    if ($fee['left_out'] !== null) {
+        $link = (($self_url !== '') ? $self_url : 'edit_erp_account.php?id=' . (int) $account['id']) . '&late_fee_from=' . $fee['left_out']['from'] . '#late_fee';
+        $output_left_out = h(erp_late_fee_left_out_text($fee))
+            . ' <a class="pg-link-body-emphasis" href="' . h($link) . '">'
+            . h(lang(array('string' => 'Count from {var:1}', 'vars' => prepare_form_data_for_output($fee['left_out']['from'], 'date', false)))) . '</a>';
+    }
 
     if ($fee['total'] <= 0) {
-        return '';
+        return ($output_left_out !== '') ? erp_late_fee_panel_row($output_left_out) : '';
     }
 
     $button = '';
 
     if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
         $press = '<button type="submit"' . (($form_id !== '') ? ' form="' . h($form_id) . '"' : '') . ' class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-receipt" aria-hidden="true"></i>' . h(lang('Late payment fee invoice')) . '</button>';
-        $button = ($form_id !== '') ? $press : erp_late_fee_form((int) $account['id'], $from, $as_of, $back, '', $press);
+        $button = ($form_id !== '') ? $press : erp_late_fee_form((int) $account['id'], $from, $as_of, $back, '', $press, $take_in);
     }
 
-    return '<div class="d-flex flex-wrap align-items-center gap-3 small">'
-        . '<i class="bi bi-hourglass-split fg-warning" aria-hidden="true"></i>'
-        . '<span>' . h(erp_late_fee_summary_text($fee)) . '</span>'
-        . $button
-        . '</div>';
+    return erp_late_fee_panel_row(h(erp_late_fee_summary_text($fee)), $button)
+        . (($output_left_out !== '') ? '<div class="small fg-secondary mt-3">' . $output_left_out . '</div>' : '');
 }
 
 /**
