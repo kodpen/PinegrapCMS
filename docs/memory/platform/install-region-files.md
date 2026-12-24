@@ -4,8 +4,9 @@ description: IB4a and IB4b: the region files under includes/install/regions/ and
 module: install_region
 ---
 
-## Which region does a language take?
-- `pg_install_region_for_language()`: `tr` takes `tr.php`, any other language (and an empty or unknown one) `default.php`. The installer asks the country once the plan `plans/install-asks-country.md` has landed (owner, poll 406); until then there is no country field.
+## Which region does a new site take?
+- The country's: `pg_install_region_for_country($country, $timezone)` returns the country's own file when `regions/` holds one (`default.php` is US, `tr.php` TR), else a region built for it (`install-region-built.md`).
+- No country given: the language's home country (tr TR, de DE, es ES, fr FR, any other US).
 
 ## What does a region file hold?
 - One array: `country` (the `default_selected` code), `transit_days` (all 240 codes in the baseline's order), `states` (country code, code, name, optional `plate_code`), `currencies` (the base currency only, rate 1), `tax_zones` (name, `tax_rate`, country codes, state codes by country), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format, the sample address, `ecommerce_tax_exempt`).
