@@ -591,6 +591,7 @@
     "Import Key Codes": "Anahtar Kodlarını İçe Aktar",
     "Import Mode": "İçe Aktarma Modu",
     "Import My Site": "Sitemi İçe Aktar",
+    "Import Payments": "Ödemeleri İçe Aktar",
     "Import Products": "Ürünleri İçe Aktar",
     "Import Settings": "İçe Aktarma Ayarları",
     "Import Short Links": "Kısa Bağlantıları İçe Aktar",
@@ -2252,5 +2253,6 @@
     "iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order's return request with \"Record a refund made another way\"; the order screen has no place to record it.": "iyzico bu ödemenin hangi para biriminde alındığını bildirmedi ({var:1}); bu yüzden iade gönderilmedi. Daha sonra yeniden deneyin. Durum sürerse iadeyi iyzico panelinden yapın, sonra siparişin iade talebinde \"Başka bir yolla yapılan iadeyi kaydet\" ile kaydedin; sipariş ekranında bunu kaydedecek bir yer yok.",
     "iyzico gave no card-side reason for this refusal. The bank's own answer is shown on the payment's detail in the iyzico panel; iyzico support can say what it means.": "iyzico bu ret için karta bağlı bir neden bildirmedi. Bankanın kendi yanıtı iyzico panelinde ödemenin detayında görünür; ne anlama geldiğini iyzico destek söyleyebilir.",
     "iyzico kept the replaced card of subscription #{var:1}: {var:2}.": "iyzico, {var:1} numaralı aboneliğin değiştirilen kartını silmedi: {var:2}.",
-    "iyzico logo address": "iyzico logosunun adresi"
+    "iyzico logo address": "iyzico logosunun adresi",
+    "iyzico names payment {var:1} of {var:2} {var:3}, which is not what the order was sent away with.": "iyzico'nun bildirdiği ödeme {var:1} ({var:2} {var:3}), siparişin gönderildiği ödemeyle uyuşmuyor."
 }

@@ -218,6 +218,50 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
 }
 
 /**
+ * The "Contents" part of a bundle line's grey line: the products the line
+ * was sold with (order_item_components), counted for the whole line, so an
+ * edit of the bundle since then changes nothing. A component whose sale took
+ * fewer units than it asked says how many ("Taken from stock"), as a plain
+ * line does. '' for a line that is not a bundle. Pure.
+ *
+ * @param array $components the line's pg_pick_pack_bundle_components() rows
+ * @param int   $quantity   the line's quantity
+ * @param bool  $stock      false leaves "Taken from stock" out (a cancelled
+ *                          order: its put-back lowered stock_taken)
+ * @return string
+ */
+function pg_order_view_contents_fact(array $components, $quantity, $stock = true)
+{
+    $parts = array();
+
+    foreach ($components as $component) {
+        $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
+        $name = isset($component['catalog_id'])
+            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
+            : lang('A removed product');
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
+        $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
+    }
+
+    return pg_order_view_line_meta_part(h(lang('Contents')), implode(', ', $parts));
+}
+
+/**
+ * pg_order_view_contents_fact() of a stored order line.
+ *
+ * @param int  $order_item_id
+ * @param int  $quantity
+ * @param bool $stock
+ * @return string
+ */
+function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+{
+    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+
+    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+}
+
+/**
  * The "Event places: a asked, b free" part of a line row's grey line, for a
  * line that got fewer event places than it asked (places_taken), with the
  * tickets it was issued all the same; '' otherwise. Pure.
@@ -1399,12 +1443,12 @@ function pg_order_view_address_block(array $address, $id = '')
 
     if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
         $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . h($name) . '</span> · ' . h($a['company']);
+        $html[0] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($a['company']));
     } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
         $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
     }
 
-    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
+    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', array_map('pg_rtl_isolate', $html)) . '</address>';
 }
 
 /**

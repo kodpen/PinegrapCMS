@@ -2825,7 +2825,8 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             } elseif ($query === '') {
                 $where = "1 = 1";
             } else {
-                $where = ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'));
+                $where = '(' . ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'))
+                    . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
             }
 
             $found = pg_cart_quotes_ready()
@@ -2837,7 +2838,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%')
+                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $query) . ")
                 ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
             break;
 
@@ -2864,11 +2865,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             break;
 
         case 'erp_quote':
-            $found = ws_erp_quotes_readable()
-                ? db_values("SELECT q.id FROM erp_quotes q LEFT JOIN erp_accounts a ON a.id = q.account_id
-                    WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('q.full_number')) . "
-                    ORDER BY q.id DESC LIMIT " . $limit)
-                : array();
+            // Found by what the list of quotes finds them by.
+            if (ws_erp_quotes_readable()) {
+                $where = erp_quote_search_sql($query, pg_list_search_connection_charset());
+
+                $found = db_values("SELECT q.id FROM erp_quotes q
+                    WHERE " . (($where !== '') ? $where : '1 = 1') . "
+                    ORDER BY q.id DESC LIMIT " . $limit);
+            }
             break;
 
         case 'calendar_event':
@@ -3064,7 +3068,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
         $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . " ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
-        foreach (ws_tasks_with_field_lines($tasks) as $task) {
+        foreach (ws_tasks_with_parts($tasks) as $task) {
             $task_id = (int) $task['id'];
 
             if (!ws_can_see_task($viewer, $task, $assignees[$task_id] ?? array())) {

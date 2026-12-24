@@ -403,7 +403,8 @@ function pg_submitted_form_forget_replaced(array $file_ids)
  * Deletes a submitted form with everything that names it: the uploaded
  * files it owns (pg_record_files_owned()), the forms and form_data rows,
  * its revisions with the uploads only they named, its signatures, its view rows, its
- * comment thread (data/submitted-form-delete-thread.md) and its SEO audit
+ * comment thread (data/submitted-form-delete-thread.md), its messages still
+ * waiting to be sent (pg_submitted_form_mails_drop()) and its SEO audit
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
@@ -453,6 +454,9 @@ function pg_submitted_form_delete($form_id)
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+
+    // Its e-mails and WhatsApp message that have not left yet.
+    pg_submitted_form_mails_drop(array($form_id));
 
     // Its "A custom form was submitted" bell rows and their read marks; the
     // main menu's Forms count, which may have held it, is read afresh.

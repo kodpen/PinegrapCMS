@@ -132,6 +132,7 @@
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-link-addresses.md: Link addresses in translated texts ({path}page, a space, a non-ASCII letter): kept out of the DOM serializer; texts stored percent-encoded are found and handed over
+- content-translation-mail-links.md: E-mail links in translated texts: the page's protected mail link (script and noscript) is opened for the language pass and protected again after it, the translator's own address too
 - content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
@@ -412,6 +413,7 @@
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
 - reset-link-revoked-on-change.md: A pending password reset or set password link (user.token) is cleared when the password or the e-mail address changes, on the site, Edit User, the users list or the Workspace.
+- right-to-left-pages.md: How a page in Arabic, Hebrew, Persian or Urdu is drawn from right to left: dir, Bootstrap's own file, direction marks before phones and signed amounts, pg_rtl_isolate(), posted Arabic digits
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints

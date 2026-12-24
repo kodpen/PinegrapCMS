@@ -2253,8 +2253,10 @@ Work through the queue:
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
           or "" to follow the tax zone), vat_exemption_code, shippable,
-          free_shipping, extra_shipping_cost (minor units), weight, length, width,
-          height (numbers), track_stock, backorder, out_of_stock_message,
+          free_shipping, extra_shipping_cost (minor units), weight, length, width
+          and height (each a figure with the unit the person gave, such as "300 g",
+          "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
+          inches), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of

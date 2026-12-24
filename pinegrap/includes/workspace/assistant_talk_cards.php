@@ -692,7 +692,8 @@ function ws_talk_change_table($change)
             foreach ((array) ($field['matrix']['rows'] ?? array()) as $row) {
                 $manual = !empty($row['manual']);
                 $note = $manual ? '* ' . (string) ($field['matrix']['manual'] ?? '') : $note;
-                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')));
+                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')),
+                    isset($row['stock']) ? array_map('strval', array_merge(array($row['stock']), (array) ($row['more'] ?? array()))) : array());
             }
         }
 

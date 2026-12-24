@@ -23,6 +23,9 @@
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
  *   at their net, plus the VAT that is not taken back.
+ * - The realised exchange difference: what the rates did to money that has
+ *   moved (erp_profit_exchange_by_month()). An open document or a till is not
+ *   valued again at today's rate.
  * - On request, the completed orders no invoice has been raised for yet, by
  *   their order date: the lines the invoice would carry (erp_order_lines()),
  *   the goods costed at today's average. A store that invoices elsewhere, or
@@ -345,6 +348,7 @@ function erp_profit_blank()
         'purchase_costs' => 0,
         'expenses' => 0,
         'given_up' => 0,
+        'exchange_difference' => 0,
         'net' => 0,
     );
 }
@@ -359,9 +363,57 @@ function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
-    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up'];
+    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
+        + $figures['exchange_difference'];
 
     return $figures;
+}
+
+/**
+ * The realised exchange difference of a period by month, above 0 a gain: the
+ * one reader of both kinds.
+ *
+ * - The differences written on accounts (kind fx_diff), whatever wrote them.
+ *   A debit is a gain for a customer and a supplier alike
+ *   (erp_fx_post_difference()). The row that takes one back counts on its own
+ *   date, so a month already closed keeps its figure.
+ * - The transfers between tills of two currencies: what arrived less what
+ *   left (erp_transfer_sides()). They write no account row, so nothing is
+ *   counted twice. One without a difference is left out.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return array  'Y-m' => ['amount' => minor units, 'rows' => int]
+ */
+function erp_profit_exchange_by_month($from, $to)
+{
+    $between = "doc_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'";
+    $months = array();
+
+    $sums = array_merge(
+        (array) db_items("SELECT DATE_FORMAT(doc_date, '%Y-%m') AS month, COUNT(*) AS movements,
+                SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END) AS amount
+            FROM erp_account_transactions
+            WHERE kind = 'fx_diff' AND " . $between . "
+            GROUP BY DATE_FORMAT(doc_date, '%Y-%m')"),
+        (array) db_items("SELECT DATE_FORMAT(pair.doc_date, '%Y-%m') AS month, COUNT(*) AS movements, SUM(pair.amount) AS amount
+            FROM (SELECT doc_id, doc_date, SUM(CASE WHEN direction = 'in' THEN amount_base ELSE -amount_base END) AS amount
+                FROM erp_cash_transactions
+                WHERE doc_type = 'transfer' AND " . $between . "
+                GROUP BY doc_id, doc_date) pair
+            WHERE pair.amount <> 0
+            GROUP BY DATE_FORMAT(pair.doc_date, '%Y-%m')")
+    );
+
+    foreach ($sums as $sum) {
+        $month = (string) $sum['month'];
+        $months[$month] = array(
+            'amount' => ($months[$month]['amount'] ?? 0) + (int) $sum['amount'],
+            'rows' => ($months[$month]['rows'] ?? 0) + (int) $sum['movements'],
+        );
+    }
+
+    return $months;
 }
 
 /**
@@ -433,6 +485,22 @@ function erp_profit_bundle_unit($components, $unit_of)
     }
 
     return ($unit > 0) ? $unit : null;
+}
+
+/**
+ * The estimated unit cost of a line without a costed move: a bundle line by
+ * the components it was sold with (erp_invoice_item_components), so a later
+ * edit or the deletion of the bundle changes no past month; any other line,
+ * and a bundle line that kept none, by its product. Pure.
+ *
+ * @param int      $product_id
+ * @param array    $contents   the line's component rows: product_id, quantity
+ * @param callable $unit_of    product id => unit cost in minor units, or null
+ * @return int|null
+ */
+function erp_profit_line_unit($product_id, $contents, $unit_of)
+{
+    return empty($contents) ? $unit_of((int) $product_id) : erp_profit_bundle_unit($contents, $unit_of);
 }
 
 /**
@@ -616,6 +684,7 @@ function erp_profit_margin_text($margin)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'exchange_rows' => int, how many exchange differences the period has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
  * ]
  */
@@ -704,6 +773,18 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // What each bundle line was sold with, for its estimate below.
+    $contents = array();
+
+    if ($stock && function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
+        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
+            foreach ((array) db_items("SELECT line_id, product_id, quantity FROM erp_invoice_item_components
+                WHERE line_id IN (" . implode(',', $chunk) . ")") as $part) {
+                $contents[(int) $part['line_id']][] = $part;
+            }
+        }
+    }
+
     // A product's average cost today, for a line whose move is missing. A
     // bundle has no cost of its own: its components' costs add up to it.
     $averages = array();
@@ -778,7 +859,7 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = $moves[$key];
             } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = $average($product_id)) !== null) {
+            } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
                 $cost = (int) round($unit * $quantity);
                 $estimated = true;
             } else {
@@ -985,6 +1066,17 @@ function erp_profit_report($from, $to, $options = array())
     // Small remainders closed on invoices (includes/erp/remainder.php).
     erp_remainder_profit($totals, $months, $from, $to);
 
+    $exchange_rows = 0;
+
+    foreach (erp_profit_exchange_by_month($from, $to) as $month => $exchange) {
+        $totals['exchange_difference'] += $exchange['amount'];
+        $exchange_rows += $exchange['rows'];
+
+        if (isset($months[$month])) {
+            $months[$month]['exchange_difference'] += $exchange['amount'];
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1046,6 +1138,7 @@ function erp_profit_report($from, $to, $options = array())
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
+        'exchange_rows' => $exchange_rows,
         'orders' => $orders_info,
     );
 }
@@ -1302,8 +1395,16 @@ function erp_profit_workbook($report, $path)
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
         array(lang('Small remainders given up'), -$totals['given_up']),
-        array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net'])),
     );
+
+    // A shop that keeps one currency has no such line and no such column.
+    $has_exchange = ((int) $report['exchange_rows'] > 0);
+
+    if ($has_exchange) {
+        $summary_rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
+    }
+
+    $summary_rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']));
 
     if ((int) $totals['cogs_estimated'] !== 0) {
         $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
@@ -1322,10 +1423,14 @@ function erp_profit_workbook($report, $path)
 
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
-        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up'], $figures['net']);
+        $month_rows[] = array_merge(
+            array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            $has_exchange ? array($figures['exchange_difference']) : array(),
+            array($figures['net'])
+        );
     }
 
-    $sheets['months'] = array('title' => lang('By month'), 'columns' => array(
+    $sheets['months'] = array('title' => lang('By month'), 'columns' => array_merge(array(
         array('label' => lang('Month'), 'type' => 'text', 'width' => 10),
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
@@ -1333,8 +1438,9 @@ function erp_profit_workbook($report, $path)
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
         $money(lang('Small remainders given up')),
+    ), $has_exchange ? array($money(lang('Exchange difference (realised)'))) : array(), array(
         $money(lang('Net profit')),
-    ), 'rows' => $month_rows);
+    )), 'rows' => $month_rows);
 
     $product_rows = array();
     foreach ($report['products'] as $product) {

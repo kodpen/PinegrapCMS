@@ -413,6 +413,32 @@ function pg_pick_bundle_contents(array $components, $units)
 }
 
 /**
+ * The name and code of a line on the pick list and on Pack: the product's
+ * own, else what the order line kept. A bundle's component keeps no name, so
+ * one deleted since the sale reads as on the packing slip instead of being a
+ * line of units with no word. Pure.
+ *
+ * @param array $item catalog_id (null for a deleted product), code,
+ *                    short_description, product_name
+ * @return array 'name', 'code'
+ */
+function pg_pick_line_names(array $item)
+{
+    $sold_as = (string) (isset($item['product_name']) ? $item['product_name'] : '');
+    $known = isset($item['catalog_id']);
+    $name = pg_product_title_text(isset($item['short_description']) ? $item['short_description'] : '');
+
+    if ($name === '') {
+        $name = $sold_as;
+    }
+
+    return array(
+        'name' => (($name === '') && !$known) ? lang('A removed product') : $name,
+        'code' => $known ? (string) (isset($item['code']) ? $item['code'] : '') : $sold_as,
+    );
+}
+
+/**
  * The SQL expression of one order line's units as the pick list counts
  * them (pg_pick_pack_expand_bundles()): a bundle line with component rows
  * is the sum of its components' quantities times its own units; a line

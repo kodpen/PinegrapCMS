@@ -4209,6 +4209,11 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
     // holds is stale: the row wins, empty included.
     $product['gtin'] = $variant['gtin'];
 
+    // A "was" price of the variant's own stands before the set's.
+    if (isset($variant['compare_at_price'])) {
+        $product['compare_at_price'] = $variant['compare_at_price'];
+    }
+
     // Each variant has its own address (sitemap, feed, JSON-LD): short
     // description first, SKU otherwise. An empty one would make the whole set
     // share one blank address with [1], [2] appended.

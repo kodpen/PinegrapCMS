@@ -1879,7 +1879,7 @@ function erp_api_routes()
             'handler' => 'erp_api_reports_profit',
             'returns' => 'ErpProfitReport',
             'summary' => 'Profit and loss of a period',
-            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
+            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, the realised exchange difference (exchange_difference, a loss below 0), and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
             'details' => 'Rows are listed highest profit first. Not the accountant\'s books.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),

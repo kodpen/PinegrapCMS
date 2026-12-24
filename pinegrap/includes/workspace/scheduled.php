@@ -1044,7 +1044,9 @@ function ws_scheduled_js_config($viewer, $flows = false)
 
             $out[$name] = array(
                 'kind'   => (string) $field[0],
-                'label'  => (string) $field[2],
+                // A bare weight or size of an action or a flow is in the unit
+                // the record keeps, so that one saved before keeps its meaning.
+                'label'  => ws_change_measure_label($field, false),
                 'values' => ($field[0] === 'enum') ? array_values((array) $field[1]) : array(),
                 'labels' => $labels,
                 'column' => ($field[3] !== ''),

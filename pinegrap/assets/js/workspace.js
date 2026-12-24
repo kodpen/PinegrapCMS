@@ -23166,14 +23166,16 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant
-                            // and the price each will be written with.
+                            // A variant set: its attributes, a row per variant,
+                            // the price each will be written with and its
+                            // stock, under a button; open stays open when the
+                            // card is drawn again.
                             var wrap = el('div', 'table-responsive');
                             var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', (index === field.matrix.head.length - 1) ? 'text-end' : '', name);
+                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
                                 th.setAttribute('scope', 'col');
                                 headRow.appendChild(th);
                             });
@@ -23186,10 +23188,10 @@
                                 var tr = el('tr');
 
                                 row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', '', option));
+                                    tr.appendChild(el('td', 'text-nowrap', option));
                                 });
 
-                                tr.appendChild(el('td', 'font-monospace', row.sku));
+                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
 
                                 var price = el('td', 'text-end text-nowrap', row.price);
 
@@ -23201,10 +23203,29 @@
                                 }
 
                                 tr.appendChild(price);
+                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                                row.more.forEach(function (text) {
+                                    tr.appendChild(el('td', 'text-nowrap', text));
+                                });
                                 body.appendChild(tr);
                             });
 
                             wrap.appendChild(table);
+                            self.bulkUnfolded = self.bulkUnfolded || {};
+
+                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
+                            var tellCompare = function () {
+                                wrap.hidden = !self.bulkUnfolded[change.id];
+                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+                            };
+
+                            compare.addEventListener('click', function () {
+                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
+                                tellCompare();
+                            });
+                            tellCompare();
+                            value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
+                            value.appendChild(compare);
                             value.appendChild(wrap);
                         } else if (field.html) {
                             // Records the change names: products, a parent group.
@@ -34224,12 +34245,15 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
-            // The labels as tone chips under the title (workspace_task_labels.js).
-            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+            // The labels as tone chips under the title (workspace_task_labels.js),
+            // then its fields' badges on the same line, which wraps.
+            var marks = el('div', 'ws-row-labels');
 
-            if (labels) {
-                labels.classList.add('ws-row-labels');
-                main.appendChild(labels);
+            put(marks, window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null);
+            put(marks, parts.fields(task, helpers));
+
+            if (marks.firstChild) {
+                main.appendChild(marks);
             }
 
             var sub = el('div', 'ws-row-sub');
@@ -36758,7 +36782,11 @@
         }, 'ws-plan-who');
         body.appendChild(part.group(t('who'), scopeSeg.node));
 
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]));
+        // Somebody who may correct a leave but not turn it into something else
+        // or give it to somebody else (ws_leave_kept()) sees its kind and its
+        // people closed, with the reason; only the people it names are listed.
+        var kept = (event && event.kept_reason) || '';
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), kept ? event.people : undefined);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -36801,6 +36829,21 @@
             timeView();
         });
         timeView();
+
+        if (kept) {
+            var kindRow = kind.parentNode;
+            var why = part.help(kept);
+
+            why.id = nextId('ws-plan-');
+            kindRow.appendChild(why);
+            kind.disabled = true;
+            Array.prototype.forEach.call(scopeSeg.node.querySelectorAll('button'), function (item) { item.disabled = true; });
+            Array.prototype.forEach.call(people.querySelectorAll('button, input'), function (item) { item.disabled = true; });
+            kindRow.classList.add('ws-plan-readonly');
+            [kind, scopeSeg.node, people].forEach(function (control) {
+                control.setAttribute('aria-describedby', why.id);
+            });
+        }
 
         var note = part.textarea(event ? event.note : '', 2);
         note.maxLength = 500;

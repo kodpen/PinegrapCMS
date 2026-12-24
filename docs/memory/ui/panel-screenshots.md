@@ -1,6 +1,6 @@
 ---
 name: panel-screenshots
-description: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
+description: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, telling what was seen
 ---
 
 ## What is it for?
@@ -19,7 +19,7 @@ description: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/p
 - Every screen: `sweep.js <out> [base]` loads each root file calling `pg_page_shell()` (no `delete_`/`duplicate_`/`remove_`, no repair screen): status, landing page, script errors, classes Bootstrap 5 defines that no loaded sheet does.
 
 ## How are the images shown?
-- As a private Artifact of the output folder (`index.html` the page, the PNGs its files), linked in the PR; never attached or committed. Only a look note's reference pictures are committed (`ui/visitors-screen-look/`, owner 2026-11-04), renewed when that look changes.
+- Looked at, never linked, attached or committed: a PR's "## Screen check" names screens, widths, languages and schemes opened and what was seen. Only a look note's reference pictures are committed (`ui/visitors-screen-look/`, owner 2026-11-04), renewed when that look changes.
 
 ## What do seed.php and screens.json hold?
 - `tools/screenshots/seed.php` adds what the sandbox's starter lacks: a second user (`ayse.yilmaz`, role 3), Workspace on, a channel `urun-lansmani` with four messages and tasks. Found by fixed name; any database but `pinegrap_sandbox` is refused (`PG_SCREENSHOT_SEED_ANY_DB=1` overrides). Last line: JSON ids (`user_id`, `channel_id`, `product_id`, `offer_id`, `product_group_id`).
