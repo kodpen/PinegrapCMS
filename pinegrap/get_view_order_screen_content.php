@@ -204,6 +204,9 @@ function get_view_order_screen_body($properties)
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
 
+    // Where the money of a bank transfer still awaited goes.
+    $output_order_state .= pg_transfer_order_html($order_id);
+
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
