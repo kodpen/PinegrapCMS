@@ -14018,8 +14018,8 @@ function get_protected_shipping_method_filter()
  * nothing to give back, and they were then taken from an order complete again.
  *
  * Returns associative array ('busy': the lock could not be had, nothing was
- * written):
- *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'error',
+ * written; 'money_elsewhere': see $money_elsewhere, nothing was written):
+ *   ['status' => 'success'|'already'|'shipped'|'not_found'|'busy'|'money_elsewhere'|'error',
  *    'message' => 'human-readable string for the operator/log',
  *    'refund_status' => '' | 'pending' | 'refunded' | 'failed' | 'manual_required',
  *    'order_id' => (int)]
@@ -14051,12 +14051,21 @@ function get_protected_shipping_method_filter()
  *                                 (subscriptions.order_id) with it; FALSE,
  *                                 the cancel window's switch turned off,
  *                                 leaves them running.
+ * @param bool|int|null $money_elsewhere whether a void is confirmed although
+ *                                 part of the payment already pays another
+ *                                 invoice (pg_refund_elsewhere()): TRUE or
+ *                                 the amount asked about confirms it, FALSE
+ *                                 refuses with 'money_elsewhere' and writes
+ *                                 nothing, so the caller can ask. NULL
+ *                                 (default): nobody can be asked (a customer's
+ *                                 own cancel), so the order is cancelled and
+ *                                 its payment left to the operator.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
  *               cancelled) and 'kept'
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
 {
     $order_id = (int) $order_id;
 
@@ -14065,7 +14074,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14111,7 +14120,7 @@ function pg_order_cancel_busy_message()
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14169,6 +14178,49 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         || ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false;
     if (!$is_admin && $cancel_until_shipped && _order_has_shipped($order_id)) {
         return array('status' => 'shipped', 'message' => lang('Order has already shipped.'), 'refund_status' => '', 'order_id' => $order_id);
+    }
+
+    // $attempt_refund overrides the config define when the caller is explicit
+    // (admin detail screen: the operator confirmed a modal that says the
+    // payment will be voided, so honour that regardless of the site default).
+    if ($attempt_refund === null) {
+        $auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
+    } else {
+        $auto_refund = (bool) $attempt_refund;
+    }
+    // The money left on the order decides (pg_order_cancel_payment_plan()):
+    // an order refunded in full is not voided and not flagged, and one partly
+    // refunded is not voided either (a void reverses the whole payment); its
+    // remaining amount is flagged. The cancel window asks the same.
+    $cancel_driver = pg_payment_cancel_driver($order);
+    $payment_plan  = pg_order_cancel_payment_plan(
+        $order['total'],
+        $order['refunded_amount'],
+        $order['payment_method'],
+        (string) ($order['transaction_id'] ?? ''),
+        $cancel_driver,
+        $auto_refund,
+        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
+        pg_order_card_uncharged($order)
+    );
+
+    // A void gives the whole payment back. Part of that money can pay another
+    // invoice by now (freed from this order's after a return): a person is
+    // asked before anything is written, and with nobody to ask the payment is
+    // left to the operator, as one no service can void.
+    $elsewhere = array('amount' => 0);
+
+    if ($payment_plan['action'] === 'void') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $elsewhere = pg_refund_elsewhere($order_id, $payment_plan['remaining']);
+
+        if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
+            if ($money_elsewhere !== null) {
+                return array('status' => 'money_elsewhere', 'message' => pg_refund_elsewhere_text($elsewhere), 'refund_status' => '', 'order_id' => $order_id, 'elsewhere' => $elsewhere);
+            }
+
+            $payment_plan['action'] = 'manual';
+        }
     }
 
     $reason_clean = trim(mb_substr((string) $reason, 0, 500));
@@ -14339,30 +14391,6 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     $refund_reference      = '';
     $refund_columns_exist  = _orders_has_refund_columns();
 
-    // $attempt_refund overrides the config define when the caller is explicit
-    // (admin detail screen: the operator confirmed a modal that says the
-    // payment will be voided, so honour that regardless of the site default).
-    if ($attempt_refund === null) {
-        $auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
-    } else {
-        $auto_refund = (bool) $attempt_refund;
-    }
-    // The money left on the order decides (pg_order_cancel_payment_plan()):
-    // an order refunded in full is not voided and not flagged, and one partly
-    // refunded is not voided either (a void reverses the whole payment); its
-    // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver($order);
-    $payment_plan  = pg_order_cancel_payment_plan(
-        $order['total'],
-        $order['refunded_amount'],
-        $order['payment_method'],
-        (string) ($order['transaction_id'] ?? ''),
-        $cancel_driver,
-        $auto_refund,
-        ($order['paid_at'] === null) ? null : (int) $order['paid_at'],
-        pg_order_card_uncharged($order)
-    );
-
     $void_lock = '';
 
     if ($payment_plan['action'] === 'void') {
@@ -14396,6 +14424,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity($cancel_log_line);
         }
 
+        if ($cancel_outcome['refund_status'] === 'refunded') {
+            pg_refund_elsewhere_log($order_log_number, $elsewhere);
+        }
+
         $refund_status_outcome = $cancel_outcome['refund_status'];
         $refund_reference      = $cancel_outcome['refund_reference'];
     } elseif ($payment_plan['action'] === 'manual') {
@@ -14414,6 +14446,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
                 'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+        }
+        if ($elsewhere['amount'] > 0) {
+            log_activity(pg_log_lang(array(
+                'string' => 'Order #{var:1}: its payment was not refunded by itself. {var:2}',
+                'vars'   => array($order_log_number, pg_staff_lang(function () use ($elsewhere) {
+                    return pg_refund_elsewhere_text($elsewhere);
+                })))));
         }
     }
 

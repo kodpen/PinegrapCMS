@@ -113,6 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The money back: its own path, because it moves money before it moves
     // the return (pg_return_refund()).
     if ($action === 'refund') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
         $cents = pg_return_amount_cents(isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '');
 
         if ($cents < 0) {
@@ -126,7 +128,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // The refunded total the card showed: a refund made since then,
             // from the order screen say, may have covered this return.
             'refunded_was' => $_POST['refunded_was'] ?? null,
+            // The yes to the question below.
+            'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
         ), (int) $user['id']);
+
+        // Part of the money pays another invoice by now: nothing was
+        // refunded, and the screen asks once more.
+        if ($refunded['code'] === 'money_elsewhere') {
+            pg_refund_elsewhere_keep('view_return.php', $return_id, $_POST, $refunded['elsewhere'], array(
+                'title'  => lang('Refund it all the same?'),
+                'button' => lang('Refund the Money'),
+            ));
+            $liveform->add_fields_to_session();
+            $liveform->add_warning(h($refunded['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
+            go($here);
+        }
 
         if (!$refunded['ok']) {
             $refuse('_error', $refunded['error']);
@@ -523,6 +539,15 @@ if ($return_labels || $label_drivers) {
 // it went back another way.
 $refund_plan = ($status === 'received') ? pg_return_refund_plan($return) : null;
 
+// A refund refused because part of its money pays another invoice is asked
+// about once more here.
+$output_refund_question = '';
+
+if ($refund_plan !== null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('view_return.php', $return_id), get_token_field());
+}
+
 // A cancelled order's money went back with the cancellation: no refund form,
 // only why (pg_return_refund() refuses it as well).
 if (($refund_plan !== null) && !pg_return_refund_order_open($refund_plan['order']['status'])) {
@@ -883,7 +908,9 @@ echo
     )) . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
+    ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . $output_refund_question . '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
         <a class="btn btn-sm btn-text theme-secondary" href="view_order.php?id=' . (int) $return['order_id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('View Order')) . '</a>
     </nav>

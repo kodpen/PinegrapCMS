@@ -563,6 +563,40 @@ function pg_payment_notify_refund_known($answer, $order)
 }
 
 /**
+ * The outcome of a refund made on the service's own screen, with the invoices
+ * its money pays by now said in the log line and the alert. The message
+ * carries everything refunded on the payment so far, so only what the order
+ * does not record yet is new.
+ *
+ * @param array $outcome pg_payment_notify_outcome()
+ * @param array $answer  pg_payment_answer() of notify(), status refunded
+ * @param array $order   pg_payment_notify_order()
+ * @return array the outcome
+ */
+function pg_payment_notify_elsewhere($outcome, $answer, $order)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
+    // A message without an amount says a refund and not how much: the whole
+    // order is looked at.
+    $amount = is_numeric($answer['amount'] ?? null) ? (int) $answer['amount'] : (int) round((float) $order['total']);
+    $elsewhere = pg_refund_elsewhere((int) $order['id'], $amount - (int) round((float) ($order['refunded_amount'] ?? 0)));
+
+    if ($elsewhere['amount'] > 0) {
+        $said = ' ' . pg_staff_lang(function () use ($elsewhere) {
+            return pg_refund_elsewhere_text($elsewhere);
+        });
+        $outcome['alert'] .= $said;
+
+        if (!empty($outcome['log'])) {
+            $outcome['log'][count($outcome['log']) - 1] .= $said;
+        }
+    }
+
+    return $outcome;
+}
+
+/**
  * Whether a cancelled order's payment was given back by the cancellation's
  * void: refund_status 'refunded' and a refund reference that is the
  * service's (pg_payment_cancel_outcome() writes the refund id, else the
@@ -847,6 +881,12 @@ function pg_payment_callback_receive()
             $outcome['log'] = array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], ($answer['status'] === 'saved') ? 'saved_not_completed' : 'not_completed', array('reason' => $completion['reason'])));
             $outcome['alert'] = $outcome['log'][0];
         }
+    }
+
+    // A refund the store did not make has happened already: when part of its
+    // money pays another invoice, the line and the alert say which.
+    if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order);
     }
 
     foreach ($outcome['log'] as $line) {
