@@ -16,7 +16,8 @@ description: Bug hunt of a shop that sells spare parts (2026-12-24): codes with 
 
 ## What was left?
 - #19414 Create Short Link does not offer a designed site's product page.
-- Waiting for a decision: the code on ERP papers (#19416) and in the Store template (#19417), an order typed as a list of codes (#19418).
+- Waiting for a decision: an order typed as a list of codes (#19418).
+- The code on the ERP papers and on the Store template's product page came with PR #19599: `erp/erp-line-product-code.md`, `designer/design-template-starter-add.md`.
 
 ## What was not tried?
 - The import file and the barcode screens with such codes, parts by the metre or in packs, a drawing with numbered parts, a question on the product page, the wrong part sent back, picking list and parcel label, ordering a past order again.

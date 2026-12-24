@@ -136,7 +136,7 @@ foreach ($lines as $line) {
     $output_lines .= '
                             <tr>
                                 <td class="fg-secondary">' . (int) $line['line_no'] . '</td>
-                                <td>' . h($line['description']) . ((trim((string) $line['product_name']) !== '' && (string) $line['product_name'] !== (string) $line['description']) ? '<div class="fg-secondary small">' . h($line['product_name']) . '</div>' : '') . '</td>
+                                <td>' . h($line['description']) . erp_line_code_html($line['product_name'] ?? '', $line['description']) . '</td>
                                 <td class="text-end" data-sort="' . (float) $line['quantity'] . '">' . h($quantity) . '</td>
                                 <td>' . h(erp_waybill_unit_label($line['unit_code'])) . '</td>
                             </tr>';

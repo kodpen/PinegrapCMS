@@ -9,8 +9,8 @@ module: ecommerce
 - No break for this product and visitor: no row, and the starter's box (Hide when empty, the list's holder its value) goes with its heading. Nothing appears by itself (J10): a shop with no such offer sees no change. Works without the ERP.
 
 ## What happens on a variant switch?
-- The page marks the box `data-pg-civ-qty-prices` (`_civ_qty_prices_part_mark()`): the nearest node marked Hide when empty around the list, else the element holding it. Empty on a page with the variant picker, it stays `hidden data-pg-empty-wait`.
-- `pg_civ_variants.js` posts `get_quantity_prices_for_product` (product id, `widget_id`); `_civ_qty_prices_part_html()` draws the box alone with that variant's breaks on its own list price (`_civ_list_part_draw()`, shared with the cross-sell part) and the script swaps it in; '' hides the box. `settleEmptyBoxes()` leaves the box alone.
+- The page marks the box `data-pg-civ-qty-prices` (`_civ_list_part_mark()`): the nearest node marked Hide when empty around the list, else the element holding it. Empty on a page with the variant picker, it stays `hidden data-pg-empty-wait`.
+- `pg_civ_variants.js` posts `get_quantity_prices_for_product` (product id, `widget_id`); `_civ_list_part_html()` draws the box alone with that variant's breaks on its own list price (`_civ_list_part_draw()`, shared with the cross-sell part) and the script swaps it in; '' hides the box. `settleEmptyBoxes()` leaves the box alone.
 - Why: the box was drawn once for the variant the page opened on, so after a switch it kept that variant's breaks (#10197, PR #10229).
 
 ## Which offers make a break?

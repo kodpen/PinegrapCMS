@@ -101770,7 +101770,29 @@ const StyleDesigner = (function () {
         var wcfg = null;
         try { wcfg = JSON.parse(w.system_region_config || 'null'); } catch (e) { wcfg = null; }
         var kind = _swKindOf(wcfg);
-        return (kind && _swIsType(kind)) ? _buildStarterTree(kind, { dataView: wcfg }) : null;
+        return (kind && _swIsType(kind)) ? _swStarterAdd(_buildStarterTree(kind, { dataView: wcfg }), w.starter_add) : null;
+    }
+
+    // A starter layout with the parts the template adds to it: each entry's
+    // nodes go right after the first element whose text is bound to the
+    // token it names. Twin of pg_design_template_starter_add().
+    function _swStarterAdd(tree, adds) {
+        (Array.isArray(adds) ? adds : []).forEach(function (add) {
+            if (!add || !add.after || !Array.isArray(add.nodes) || !add.nodes.length) return;
+            (function put(node) {
+                var kids = (node && Array.isArray(node.children)) ? node.children : [];
+                for (var i = 0; i < kids.length; i++) {
+                    var bound = kids[i] && kids[i].props && kids[i].props._bindings;
+                    if (bound && bound.text === add.after) {
+                        kids.splice.apply(kids, [i + 1, 0].concat(JSON.parse(JSON.stringify(add.nodes))));
+                        return true;
+                    }
+                    if (put(kids[i])) return true;
+                }
+                return false;
+            })(tree);
+        });
+        return tree;
     }
 
     // `opts.kit`: the site kit of a "Describe it" run (_sdSiteRunKit()):
