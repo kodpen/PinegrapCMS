@@ -29,7 +29,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** The most questions the stack is given at once. */
 define('WS_QUESTION_STACK_MAX', 20);
 
-/** The most letters of the question in the answer's line. */
+/** The most waiting questions the stack counts; past it the screen says 99+. */
+define('WS_QUESTION_STACK_COUNT', 100);
+
+/** The most letters of the question, and of the answer, in the answer's line. */
 define('WS_QUESTION_LINE_TEXT', 160);
 
 /* ---------------------------------------------------------------------------
@@ -61,8 +64,9 @@ function ws_agent_question_line_cut($text, $length = WS_QUESTION_LINE_TEXT)
 }
 
 /**
- * The line's text: who answered, the question, the answer. A question with
- * no words (a picture alone) leaves the answer. Pure but for lang().
+ * The line's text: who answered, the question, the answer, each cut to one
+ * line's length (the opened line has them whole). A question with no words
+ * (a picture alone) leaves the answer. Pure but for lang().
  *
  * @param int    $user_id  who answered
  * @param string $question ws_agent_question_line_question()
@@ -71,7 +75,7 @@ function ws_agent_question_line_cut($text, $length = WS_QUESTION_LINE_TEXT)
  */
 function ws_agent_question_line_text($user_id, $question, $answer)
 {
-    $words = array_filter(array(ws_agent_question_line_cut($question), trim(preg_replace('/\s+/u', ' ', (string) $answer))), 'strlen');
+    $words = array_filter(array(ws_agent_question_line_cut($question), ws_agent_question_line_cut($answer)), 'strlen');
 
     return lang(array('string' => '{var:1} answered: {var:2}', 'vars' => array('<@user:' . (int) $user_id . '>', implode(' — ', $words))));
 }
@@ -94,6 +98,22 @@ function ws_agent_question_line_question($viewer, $body)
     }));
 
     return ws_plain_line($viewer, $body, ($people ? ws_refs_resolve($viewer, $people) : array()) + ws_plain_refs_kept_as_tags($tokens));
+}
+
+/**
+ * Can a system line be the line of an answer? By its stored words alone: they
+ * name a person and part who answered from the question with a colon, in every
+ * language the panel ships. Most lines (joined, renamed, archived) do not, so
+ * a page holding only those asks nothing. Pure.
+ *
+ * @param string $body ws_messages.body
+ * @return bool
+ */
+function ws_agent_question_line_may_be($body)
+{
+    $words = preg_replace('/<[@#][a-z_]+:[0-9]+>/', '', (string) $body, -1, $tags);
+
+    return ($tags > 0) && (strpos((string) $body, '<@user:') !== false) && (preg_match('/[:\x{FF1A}]/u', (string) $words) === 1);
 }
 
 /**
@@ -159,13 +179,15 @@ function ws_agent_question_message_deleted($message_id)
 
 /**
  * The answer as the opened line shows it: each chosen option with its
- * description, the "Other" row with the words written on it. Pure.
+ * description and picture, the "Other" row with the words written on it.
+ * Pure.
  *
- * @param array[] $options ws_poll_options rows: id, label, description, other
- * @param array[] $votes   ws_poll_votes rows: option_id, other_text
- * @return array[] label, description, text
+ * @param array[] $options  ws_poll_options rows: id, label, description, other, file_id
+ * @param array[] $votes    ws_poll_votes rows: option_id, other_text
+ * @param array[] $pictures ws_poll_pictures_map()
+ * @return array[] label, description, text, picture (null for none)
  */
-function ws_agent_question_line_answer($options, $votes)
+function ws_agent_question_line_answer($options, $votes, $pictures = array())
 {
     $texts = array();
 
@@ -181,6 +203,7 @@ function ws_agent_question_line_answer($options, $votes)
                 'label'       => (string) $option['label'],
                 'description' => (string) ($option['description'] ?? ''),
                 'text'        => empty($option['other']) ? '' : $texts[(int) $option['id']],
+                'picture'     => $pictures[(int) ($option['file_id'] ?? 0)] ?? null,
             );
         }
     }
@@ -205,7 +228,7 @@ function ws_agent_question_lines_map($viewer, $rows)
     $times = array();
 
     foreach ((array) $rows as $row) {
-        if (((string) $row['kind'] === 'system') && ((int) $row['deleted_at'] === 0)) {
+        if (((string) $row['kind'] === 'system') && ((int) $row['deleted_at'] === 0) && ws_agent_question_line_may_be($row['body'])) {
             $ids[] = (int) $row['id'];
             $channel_ids[] = (int) $row['channel_id'];
             $times[] = (int) $row['created_at'];
@@ -235,14 +258,17 @@ function ws_agent_question_lines_map($viewer, $rows)
     $votes = array();
     $tokens = array();
 
-    foreach ((array) db_items("SELECT id, poll_id, label" . ($parts ? ', description, other' : ", '' AS description, 0 AS other") . "
+    foreach ((array) db_items("SELECT id, poll_id, label" . ($parts ? ', description, other, file_id' : ", '' AS description, 0 AS other, 0 AS file_id") . "
         FROM ws_poll_options WHERE poll_id IN (" . $poll_ids . ") ORDER BY poll_id, sort, id") as $row) {
         $options[(int) $row['poll_id']][] = $row;
     }
 
+    $voted = array();
+
     foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($parts ? ', other_text' : ", '' AS other_text") . ", created_at
         FROM ws_poll_votes WHERE poll_id IN (" . $poll_ids . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
+        $voted[(int) $row['option_id']] = true;
         $tokens = array_merge($tokens, ws_tokens((string) $row['other_text']));
     }
 
@@ -250,6 +276,18 @@ function ws_agent_question_lines_map($viewer, $rows)
         $tokens = array_merge($tokens, ws_tokens($poll['body']));
     }
 
+    // The pictures of the chosen options; no query where they carry none.
+    $file_ids = array();
+
+    foreach ($options as $rows_of_poll) {
+        foreach ($rows_of_poll as $row) {
+            if (isset($voted[(int) $row['id']]) && ((int) $row['file_id'] > 0)) {
+                $file_ids[] = (int) $row['file_id'];
+            }
+        }
+    }
+
+    $pictures = $file_ids ? ws_poll_pictures_map($file_ids) : array();
     $refs = $tokens ? ws_refs_resolve($viewer, $tokens) : array();
     $out = array();
 
@@ -258,7 +296,7 @@ function ws_agent_question_lines_map($viewer, $rows)
         $poll_votes = $votes[(int) $poll['id']] ?? array();
         $answer = ws_agent_question_answer($poll_options, $poll_votes);
         $by = $answer['by'] ?: (int) $poll['closed_by'];
-        $chosen = ws_agent_question_line_answer($poll_options, $poll_votes);
+        $chosen = ws_agent_question_line_answer($poll_options, $poll_votes, $pictures);
 
         // The words on "Other" are a person's own: a tag in them reads as
         // the reader may see it.
@@ -330,7 +368,7 @@ function ws_question_stack_asks($me, $mentioned, $owners, $reads)
  * of them changes. Pure.
  *
  * @param array[] $rows id, touched_at, edited_at, body
- * @param bool    $more further questions wait past the bound
+ * @param bool    $more further questions wait past those counted
  * @return string
  */
 function ws_question_stack_stamp($rows, $more = false)
@@ -346,7 +384,7 @@ function ws_question_stack_stamp($rows, $more = false)
 
 /**
  * The open agent questions of the channel and its discussions that wait for
- * this reader, oldest first: one more than the bound when there are more.
+ * this reader, oldest first, at most $limit of them.
  * Read page by page past those asked of others, each page with one query for
  * what its questions need, however many they are.
  *
@@ -369,7 +407,8 @@ function ws_question_stack_rows($viewer, $channel, $limit)
     }
 
     $withdrawn = ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '';
-    $held = array();
+    // The channel is read already.
+    $held = array('places' => array($channel_id => $channel));
     $hidden = array();
     $can_post = array();
 
@@ -397,13 +436,20 @@ function ws_question_stack_rows($viewer, $channel, $limit)
             $can_post[$place_id] = ws_can_post_channel($viewer, ws_question_place($place_id, $held));
         }
 
-        return $can_post[$place_id] && ws_question_stack_asks($me, ws_question_mentioned_ids(ws_tokens($row['body']), $held),
-            ws_question_owner_ids($place_id, $held), function ($user_id) use ($place_id, &$held) {
-                return ws_question_reads($user_id, $place_id, $held);
-            });
+        if (!$can_post[$place_id]) {
+            return false;
+        }
+
+        // The owners are read only for a question that does not name the reader.
+        $mentioned = ws_question_mentioned_ids(ws_tokens($row['body']), $held);
+        $owners = in_array($me, $mentioned, true) ? array() : ws_question_owner_ids($place_id, $held);
+
+        return ws_question_stack_asks($me, $mentioned, $owners, function ($user_id) use ($place_id, &$held) {
+            return ws_question_reads($user_id, $place_id, $held);
+        });
     };
 
-    return ws_agent_questions_collect($fetch, $keep, $limit + 1, 100);
+    return ws_agent_questions_collect($fetch, $keep, $limit, 100);
 }
 
 /**
@@ -414,7 +460,9 @@ function ws_question_stack_rows($viewer, $channel, $limit)
  * @param array       $viewer
  * @param array       $channel
  * @param string|null $known the stamp of the stack the screen holds
- * @return array|null stamp, more (questions past the bound wait too), items:
+ * @return array|null stamp, total (all that wait, at most
+ *                    WS_QUESTION_STACK_COUNT), more (some of them are past
+ *                    the bound and not in items), items:
  *                    poll_id, message_id, channel_id, thread (id and title of
  *                    the discussion it was asked in, null in the channel),
  *                    message (ws_message_payloads(): poll and sender in it)
@@ -426,12 +474,13 @@ function ws_question_stack($viewer, $channel, $known = null)
     // The discussion panel draws no stack: its questions wait in the channel's.
     if (((int) ($viewer['id'] ?? 0) > 0) && ((int) ($viewer['guest_id'] ?? 0) === 0) && is_array($channel) && !ws_channel_is_thread($channel)
         && ws_interact_ready() && ws_agent_question_ready() && ws_can_post_channel($viewer, $channel)) {
-        $rows = ws_question_stack_rows($viewer, $channel, WS_QUESTION_STACK_MAX);
+        $rows = ws_question_stack_rows($viewer, $channel, WS_QUESTION_STACK_COUNT);
     }
 
-    $more = count($rows) > WS_QUESTION_STACK_MAX;
+    $total = count($rows);
+    $more = $total > WS_QUESTION_STACK_MAX;
+    $stamp = ws_question_stack_stamp($rows, $total >= WS_QUESTION_STACK_COUNT);
     $rows = array_slice($rows, 0, WS_QUESTION_STACK_MAX);
-    $stamp = ws_question_stack_stamp($rows, $more);
 
     if (($known !== null) && ((string) $known === $stamp)) {
         return null;
@@ -455,6 +504,7 @@ function ws_question_stack($viewer, $channel, $known = null)
 
             // Answered or deleted between the two reads: the next look tells.
             if (!$message || !$place || empty($message['poll']['can_answer'])) {
+                $total--;
                 continue;
             }
 
@@ -468,5 +518,41 @@ function ws_question_stack($viewer, $channel, $known = null)
         }
     }
 
-    return array('stamp' => $stamp, 'more' => $more, 'items' => $items);
+    return array('stamp' => $stamp, 'total' => $total, 'more' => $more, 'items' => $items);
+}
+
+/**
+ * The words the screen needs for the stack and the answers' lines.
+ *
+ * @return array
+ */
+function ws_question_stack_js_strings()
+{
+    return array(
+        'qs_title'         => lang('Agent questions'),
+        'qs_asks_you'      => ws_js_template('{var:1} asks you', 1),
+        'qs_thread'        => ws_js_template('Discussion: {var:1}', 1),
+        'qs_wait_one'      => lang('1 question waits for you'),
+        'qs_wait'          => ws_js_template('{var:1} questions wait for you', 1),
+        'qs_prev'          => lang('Previous question'),
+        'qs_next'          => lang('Next question'),
+        'qs_fold'          => lang('Fold the questions'),
+        'qs_unfold'        => lang('Open the questions'),
+        'qs_place'         => ws_js_template('Question {var:1} of {var:2}', 2),
+        'qs_place_short'   => ws_js_template('{var:1} / {var:2}', 2),
+        'qs_new'           => ws_js_template('{var:1} asks you a question: {var:2}', 2),
+        'qs_tick'          => lang('Tick your answers, then Send.'),
+        'qs_tick_or_write' => lang('Tick an answer or write your own, then Send.'),
+        'qs_choose_first'  => lang('Tick an answer first.'),
+        'qs_open'          => lang('Open in the conversation'),
+        'qs_left'          => lang('This question no longer waits for an answer.'),
+        'qs_left_by'       => ws_js_template('{var:1} answered this question meanwhile.', 1),
+        'qs_take_words'    => lang('Put my words in the message box'),
+        // The answer's line in the conversation.
+        'qs_answered'      => ws_js_template('{var:1} answered', 1),
+        'qs_go'            => lang('Go to the question'),
+        'qs_line_open'     => lang('Show the question and the answer'),
+        'qs_asked'         => ws_js_template('{var:1} asked', 1),
+        'qs_final'         => lang('The answer cannot be changed.'),
+    );
 }

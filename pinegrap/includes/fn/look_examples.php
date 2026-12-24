@@ -701,6 +701,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_channel_bar_pattern();
+    $patterns[] = pg_look_examples_question_stack_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
@@ -1465,6 +1466,66 @@ function pg_look_examples_channel_bar_pattern()
             . '<button type="button" class="pg-button pg-button-sm pg-button-fill">' . $icon('bi-stars') . '<span class="ws-news-wide">' . h(lang('Sum up what I missed')) . '</span><span class="ws-news-narrow">' . h(lang('Summarize')) . '</span></button>'
             . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '">' . $icon('bi-x-lg') . '</button></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . ' ' . h(lang('News is a pill that floats at the top of the conversation and moves no message.')) . '</p></div>',
+    );
+}
+
+/**
+ * The agent questions that wait for the reader, still: the card in front
+ * over the layers of three more, the stack folded to its line, and the line
+ * an answer leaves in the conversation, closed and opened (drawQuestions()
+ * and answerLineNode() in workspace.js).
+ *
+ * @return array{id: string, title: string, classes: string[], html: string}
+ */
+function pg_look_examples_question_stack_pattern()
+{
+    $icon = function ($name) {
+        return '<i class="bi ' . $name . '" aria-hidden="true"></i>';
+    };
+    $tool = function ($name, $label, $off = false) use ($icon) {
+        return '<button type="button" class="pg-icon-button pg-icon-button-sm" title="' . h($label) . '" aria-label="' . h($label) . '"' . ($off ? ' disabled' : '') . '>' . $icon($name) . '</button>';
+    };
+    $waits = function ($words) {
+        return '<span class="pg-pill pg-tone-amber">' . h($words) . '</span>';
+    };
+    $option = function ($number, $label, $description, $recommended = false) {
+        return '<div class="ws-poll-option ws-qs-row"><button type="button" class="ws-qs-mark" aria-label="' . h($label) . '">' . (int) $number . '</button>'
+            . '<span class="ws-poll-text"><span class="ws-poll-line"><span class="ws-poll-label">' . h($label) . '</span>'
+            . ($recommended ? '<span class="pg-pill pg-tone-blue">' . h(lang('Recommended')) . '</span>' : '') . '</span>'
+            . '<span class="ws-poll-desc">' . h($description) . '</span></span></div>';
+    };
+    $question = lang('Which courier takes the parcels to the islands?');
+    $answer = lang('The one with a boat every day');
+    $why = lang('It costs more and arrives two days earlier.');
+    $agent = lang('Shipping agent');
+    $tile = '<span class="ws-card-tile">' . $icon('bi-robot') . '</span>';
+    $line = function ($open) use ($icon, $question, $answer, $why, $agent) {
+        return '<div class="ws-answered' . ($open ? ' ws-answered-on' : '') . '"><div class="ws-answered-line"><button type="button" class="ws-answered-go" title="' . h(lang('Go to the question')) . '">'
+            . '<span class="ws-answered-mark">' . $icon('bi-check-lg') . '</span><span class="ws-answered-who">' . h(lang(array('string' => '{var:1} answered', 'vars' => 'Ayşe Demir'))) . '</span>'
+            . '<span class="ws-answered-question">' . h($question) . '</span><span class="ws-answered-answer">' . h($answer) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm ws-answered-open" aria-expanded="' . ($open ? 'true' : 'false') . '" title="' . h(lang('Show the question and the answer')) . '" aria-label="' . h(lang('Show the question and the answer')) . '">' . $icon('bi-chevron-down') . '</button></div>'
+            . ($open ? '<div class="ws-answered-body"><div class="ws-answered-whole">' . h($question) . '</div>'
+                . '<div class="ws-poll-answer">' . $icon('bi-check-lg') . '<span class="ws-poll-text"><span class="ws-poll-label">' . h($answer) . '</span><span class="ws-poll-desc">' . h($why) . '</span></span></div>'
+                . '<div class="ws-answered-foot"><span>' . h(lang(array('string' => '{var:1} asked', 'vars' => $agent)) . ' · 10:24 · ' . lang('The answer cannot be changed.')) . '</span>'
+                . '<button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Open in the conversation')) . '</button></div></div>' : '') . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-question-stack',
+        'title'   => lang('Question stack'),
+        'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-answered', '.ws-answered-body'),
+        'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
+            . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
+            . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
+            . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
+            . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 6</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
+            . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
+            . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
+            . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang('Tick an answer or write your own, then Send.')) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
+            . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div>' . $line(false) . $line(true) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: what an agent asks the reader stands over the message box, the oldest question in front and a thin layer for each further one, four in all at most. An answer leaves the stack and falls into the conversation as a line.')) . '</p></div>',
     );
 }
 
