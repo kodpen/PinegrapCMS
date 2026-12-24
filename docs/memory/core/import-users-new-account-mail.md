@@ -6,7 +6,7 @@ module: user_write
 
 ## Who words the "New Account" e-mail of an imported user?
 - `pg_user_new_account_mail()` (`includes/fn/user_write.php`), the one builder: Create User, the /users API, the accountant's invitation and Import Users (`import_users.php`, "Notify User") call it. The import hands over what its form posted with the row's own e-mail address.
-- So the rules are the same: an account that reaches the panel reads the panel's language, anyone else the site's (`reader-language.md`); an invited accountant is sent to the Accountant screen; a start page that lies in the Recycle Bin gives no page name.
+- So the rules are the same: an account that reaches the panel reads the panel's language, anyone else the site's (`reader-language.md`); an invited accountant is sent to the Accountant screen; a start page that lies in the Recycle Bin, or in a private folder the account cannot view, gives no page name.
 - Before, the import kept a copy of the text and wrote to every imported customer in the language of the panel.
 
 ## What stays with the import?

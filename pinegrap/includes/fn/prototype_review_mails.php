@@ -69,7 +69,8 @@ function pg_proto_reminder_pass_open($now, $last)
 }
 
 /**
- * The answer mail's subject and plain-text body. Pure but for lang().
+ * The answer mail's subject and plain-text body, in the site's language: the
+ * approver is outside the panel. Pure but for lang().
  *
  * @param string $name    the approver's name
  * @param string $design  the design's name
@@ -79,33 +80,35 @@ function pg_proto_reminder_pass_open($now, $last)
  */
 function pg_proto_answer_mail_words($name, $design, $answers, $url)
 {
-    $answers = max(1, (int) $answers);
-    $lines = array(
-        lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $name))),
-        '',
-        ($answers === 1)
-            ? lang(array('string' => 'There is a new answer to the comments on the prototype of {var:1}.', 'vars' => array((string) $design)))
-            : lang(array('string' => 'There are {var:1} new answers to the comments on the prototype of {var:2}.', 'vars' => array($answers, (string) $design))),
-    );
+    return pg_site_lang(function () use ($name, $design, $answers, $url) {
+        $answers = max(1, (int) $answers);
+        $lines = array(
+            lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $name))),
+            '',
+            ($answers === 1)
+                ? lang(array('string' => 'There is a new answer to the comments on the prototype of {var:1}.', 'vars' => array((string) $design)))
+                : lang(array('string' => 'There are {var:1} new answers to the comments on the prototype of {var:2}.', 'vars' => array($answers, (string) $design))),
+        );
 
-    if ((string) $url !== '') {
+        if ((string) $url !== '') {
+            $lines[] = '';
+            $lines[] = lang('To read them and look at the prototype again:');
+            $lines[] = (string) $url;
+        }
+
         $lines[] = '';
-        $lines[] = lang('To read them and look at the prototype again:');
-        $lines[] = (string) $url;
-    }
+        $lines[] = lang('This e-mail answers your review only.');
 
-    $lines[] = '';
-    $lines[] = lang('This e-mail answers your review only.');
-
-    return array(
-        'subject' => lang(array('string' => 'New answers on the prototype of {var:1}', 'vars' => array((string) $design))),
-        'body' => implode("\n", $lines),
-    );
+        return array(
+            'subject' => lang(array('string' => 'New answers on the prototype of {var:1}', 'vars' => array((string) $design))),
+            'body' => implode("\n", $lines),
+        );
+    });
 }
 
 /**
- * The "Answer by" reminder's subject and plain-text body. Pure but for
- * lang().
+ * The "Answer by" reminder's subject and plain-text body, in the site's
+ * language. Pure but for lang().
  *
  * @param string $name      the approver's name
  * @param string $design    the design's name
@@ -116,29 +119,31 @@ function pg_proto_answer_mail_words($name, $design, $answers, $url)
  */
 function pg_proto_reminder_mail_words($name, $design, $answer_by, $undecided, $url)
 {
-    $undecided = max(1, (int) $undecided);
-    $lines = array(
-        lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $name))),
-        '',
-        lang(array('string' => 'Your answer on the prototype of {var:1} is asked for by {var:2}.', 'vars' => array((string) $design, (string) $answer_by))),
-        ($undecided === 1)
-            ? lang('One page is still waiting for "Approve this page" or "Request changes".')
-            : lang(array('string' => '{var:1} pages are still waiting for "Approve this page" or "Request changes".', 'vars' => array($undecided))),
-    );
+    return pg_site_lang(function () use ($name, $design, $answer_by, $undecided, $url) {
+        $undecided = max(1, (int) $undecided);
+        $lines = array(
+            lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $name))),
+            '',
+            lang(array('string' => 'Your answer on the prototype of {var:1} is asked for by {var:2}.', 'vars' => array((string) $design, (string) $answer_by))),
+            ($undecided === 1)
+                ? lang('One page is still waiting for "Approve this page" or "Request changes".')
+                : lang(array('string' => '{var:1} pages are still waiting for "Approve this page" or "Request changes".', 'vars' => array($undecided))),
+        );
 
-    if ((string) $url !== '') {
+        if ((string) $url !== '') {
+            $lines[] = '';
+            $lines[] = lang('To review the pages:');
+            $lines[] = (string) $url;
+        }
+
         $lines[] = '';
-        $lines[] = lang('To review the pages:');
-        $lines[] = (string) $url;
-    }
+        $lines[] = lang('This e-mail answers your review only.');
 
-    $lines[] = '';
-    $lines[] = lang('This e-mail answers your review only.');
-
-    return array(
-        'subject' => lang(array('string' => 'Answer by {var:1}: the prototype of {var:2}', 'vars' => array((string) $answer_by, (string) $design))),
-        'body' => implode("\n", $lines),
-    );
+        return array(
+            'subject' => lang(array('string' => 'Answer by {var:1}: the prototype of {var:2}', 'vars' => array((string) $answer_by, (string) $design))),
+            'body' => implode("\n", $lines),
+        );
+    });
 }
 
 /**

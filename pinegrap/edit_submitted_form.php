@@ -411,10 +411,10 @@ if (!$_POST) {
     // Where it was talked about in the workspace, and the tasks about it.
     $output_workspace_button = '';
 
-    // The fee of a designed form (includes/fn/form_payments.php): a Paid or
-    // Unpaid pill for staff, the order's link for those who may open
-    // orders, and, for an offline payment the order still waits on, the
-    // order screen's own Payment Received path from here.
+    // The fee of a designed form (includes/fn/form_payments.php): the
+    // Payment pill of the Submitted Forms list for staff, the order's link
+    // for those who may open orders, and, for an offline payment the order
+    // still waits on, the order screen's own Payment Received path from here.
     $output_payment = '';
     $output_payment_button = '';
     $output_payment_form = '';
@@ -424,9 +424,8 @@ if (!$_POST) {
         $payment_order = $form_payment['order'];
         $may_open_orders = (($user['role'] < 3) || $user['manage_ecommerce']);
 
-        $payment_value = (($form_payment['state'] === 'paid')
-            ? '<span class="pg-pill pg-tone-teal">' . lang('Paid') . '</span>'
-            : '<span class="pg-pill pg-tone-amber">' . lang('Unpaid') . '</span>');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+        $payment_value = pg_submitted_form_list_payment_badge($form_payment);
 
         if ($payment_order && $may_open_orders) {
             $payment_value .= ' <a class="pg-link-secondary" href="view_order.php?id=' . $payment_order['id'] . '">'
@@ -620,7 +619,7 @@ if (!$_POST) {
             output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        if (!$payment_order || !pg_order_awaiting_payment($payment_order)) {
+        if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
@@ -1094,6 +1093,10 @@ if (!$_POST) {
                                 // The file it replaces goes, with the field's rows
                                 // (the same replacement the API's update uses).
                                 $removed_file = pg_submitted_form_set_upload($id, $field, $file_id);
+
+                                // A corrected document sent under the same name keeps
+                                // the address the first one was shared by.
+                                pg_submitted_form_upload_take_name($file_id, (string) $_FILES[$field['id']]['name'], $removed_file);
 
                                 if ($removed_file !== '') {
                                     log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);

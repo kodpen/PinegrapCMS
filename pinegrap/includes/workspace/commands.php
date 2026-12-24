@@ -1159,6 +1159,11 @@ function ws_parse_date_word_lower($word, $today)
         return date('Y-m-d', strtotime('+' . $days . ' days', $base));
     }
 
+    // Year first, as a date field and an exported table write it.
+    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $word, $match)) {
+        return checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $word : '';
+    }
+
     if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})(?:[.\/]([0-9]{2,4}))?$/', $word, $match)) {
         $day = (int) $match[1];
         $month = (int) $match[2];
@@ -2116,6 +2121,11 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
         return array('type' => 'plan_form', 'fill' => $fill, 'strings' => ws_personal_plan_drawer_js_strings());
     }
 
+    // The live line has said so already; /schedule refuses it the same way.
+    if (ws_command_remind_gone_by($fill, time())) {
+        return array('type' => 'error', 'error' => lang('That time has already gone by.'));
+    }
+
     $saved = ws_personal_plan_save($viewer, $fill);
 
     if (empty($saved['ok'])) {
@@ -2123,6 +2133,19 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
     }
 
     return ws_command_remind_answer($fill, (int) ($saved['plan']['id'] ?? 0));
+}
+
+/**
+ * Whether the hour /remind was given has gone by; false with no hour, which
+ * the New plan form asks for. Pure.
+ *
+ * @param array $fill ws_command_remind_fill()
+ * @param int   $now
+ * @return bool
+ */
+function ws_command_remind_gone_by($fill, $now)
+{
+    return ($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (int) $now);
 }
 
 /**
@@ -2739,7 +2762,7 @@ function ws_command_live_remind($viewer, $channel, $rest, $options = array(), $n
         $out['warnings'][] = lang('Write what to remind after the time.');
     }
 
-    if (($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (($now === null) ? time() : (int) $now))) {
+    if (ws_command_remind_gone_by($fill, ($now === null) ? time() : (int) $now)) {
         $out['warnings'][] = lang('That time has already gone by.');
     }
 
@@ -4205,6 +4228,10 @@ function ws_command_timer($viewer, $text)
             return array('type' => 'error', 'error' => $result['error']);
         }
 
+        if ($result['kept']) {
+            return array('type' => 'ephemeral', 'html' => ws_command_timer_kept($viewer, $result['task_id']));
+        }
+
         return array('type' => 'ephemeral', 'html' => h(lang(array(
             'string' => 'Timer stopped: {var:1} kept on {var:2}.',
             'vars'   => array(ws_task_time_label($result['minutes']), ws_task_number($result['task_id'])),
@@ -4243,11 +4270,48 @@ function ws_command_timer($viewer, $text)
 
     $said = lang(array('string' => 'Timer started on {var:1}.', 'vars' => ws_task_number($task['id']) . ' “' . $task['title'] . '”'));
 
+    if ($result['kept']) {
+        return array('type' => 'ephemeral', 'html' => h($said) . ' ' . ws_command_timer_kept($viewer, $running['task_id']));
+    }
+
     if ($result['stopped'] !== '') {
         $said .= ' ' . lang(array('string' => 'The timer on {var:1} was stopped and its time kept.', 'vars' => $result['stopped']));
     }
 
     return array('type' => 'ephemeral', 'html' => h($said));
+}
+
+/**
+ * What /timer says of a forgotten timer it stopped: kept as not billable,
+ * with a link to the task, where its time is corrected.
+ *
+ * @param array $viewer
+ * @param int   $task_id
+ * @return string HTML
+ */
+function ws_command_timer_kept($viewer, $task_id)
+{
+    foreach (ws_task_time_kept_list($viewer) as $kept) {
+        if ($kept['task_id'] === (int) $task_id) {
+            return h($kept['line']) . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_tasks.php?task=' . (int) $task_id) . '">' . h(lang('Correct the time')) . '</a>';
+        }
+    }
+
+    // A task the writer no longer sees has no page to open.
+    return h(lang(array('string' => 'The timer on {var:1} was stopped and its time kept.', 'vars' => ws_task_number($task_id))));
+}
+
+/**
+ * The warning under /timer before it stops a forgotten timer.
+ *
+ * @param array $running ws_task_time_running()
+ * @return string[] none for a timer of a normal day
+ */
+function ws_command_timer_kept_warning($running)
+{
+    return ws_task_time_forgotten($running['started_at'], time(), ws_task_time_day($running['user_id']))
+        ? array(lang('It ran much longer than your working day: its time will be kept as not billable until you correct it.'))
+        : array();
 }
 
 /**
@@ -4280,6 +4344,7 @@ function ws_command_timer_suggest($viewer, $text)
     if (ws_command_timer_stop_word($text)) {
         if ($running) {
             $out['line'] = lang(array('string' => 'Will stop the timer on {var:1}', 'vars' => ws_task_number($running['task_id']) . ' · ' . ws_task_time_label(ws_task_time_elapsed($running['started_at'], time()))));
+            $out['warnings'] = ws_command_timer_kept_warning($running);
         } else {
             $out['warnings'][] = lang('No timer of yours is running.');
         }
@@ -4313,6 +4378,7 @@ function ws_command_timer_suggest($viewer, $text)
         $out['warnings'][] = lang('Only the people on a task, the one who created it and staff can write time on it.');
     } elseif ($running && ((int) $running['task_id'] !== (int) $task['id'])) {
         $out['warnings'][] = lang(array('string' => 'The timer on {var:1} will be stopped and its time kept.', 'vars' => ws_task_number($running['task_id'])));
+        $out['warnings'] = array_merge($out['warnings'], ws_command_timer_kept_warning($running));
     }
 
     return $out;
@@ -4373,6 +4439,9 @@ function ws_command_away_data($text, $today = null)
  */
 function ws_command_meeting_data($text, $now = null)
 {
+    // "22:00-06:00" is the start and the end; only before the title, after at
+    // most a day and "at".
+    $text = preg_replace('/^((?:[^\s:]+\s+){0,2}?)([0-9]{1,2}:[0-9]{2})\s*[-–]\s*([0-9]{1,2}:[0-9]{2})(?=\s|$)/u', '$1$2 $3', trim((string) $text));
     $when = ws_command_parse_schedule($text, $now);
     $words = preg_split('/\s+/u', $when['body']);
     $minutes = 60;

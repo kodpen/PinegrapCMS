@@ -708,6 +708,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-324.md: What tells a shop that a product ships nowhere? (architect, 2026-12-23)
 - decisions-made-product-324.md: Who reads a record's name and values on a change card? (architect, 2026-12-23)
 - decisions-made-product-324.md: Which fields does a visitor's save on a form item view page write? (architect, 2026-12-23)
+- decisions-made-product-324.md: When is a new site opened to search engines? (owner, 2026-12-23, poll 409, #19437)
+- decisions-made-product-325.md: When do an order's pills and filters say Shipped or Delivered? (architect, 2026-12-23, #19046)
+- decisions-made-product-325.md: Does a donation enter a delivery note? (architect, 2026-12-24, #19133)
+- decisions-made-product-325.md: What does a purchase order do with a save from an old screen? (architect, 2026-12-23, #19045)
+- decisions-made-product-325.md: What happens to people who join a group faster than a flow may start? (architect, 2026-12-24, #19150)
+- decisions-made-product-325.md: What does Import Contacts do with a person who is already a contact? (architect, 2026-12-24, #19151)
+- decisions-made-product-325.md: What does Merge do when both contacts carry a note? (architect, 2026-12-24, #19148)
+- decisions-made-product-325.md: What is the buyer's printed sheet called? (architect, 2026-12-24)
+- decisions-made-product-326.md: What does Create Product tell about a product in no group? (architect, 2026-12-24)
+- decisions-made-product-326.md: How does a page added to a design start? (architect, 2026-12-24)
+- decisions-made-product-326.md: Which transit days does a new installation start with? (architect, 2026-12-24)
+- decisions-made-product-326.md: How is "250.000" read in a number field where the decimal mark is a comma? (architect, 2026-12-24, #19067)
+- decisions-made-product-326.md: Smaller calls of the night (architect, 2026-12-24)
+- decisions-made-product-326.md: Which access rules came from the night's hunts? (architect, 2026-12-24; rule only)
+- decisions-made-product-327.md: Does the installer ask in which country the shop sells? (owner, 2026-12-23, agent channel poll 406, message 6593)
+- decisions-made-product-327.md: Where do a buyer's bank transfer details come from? (owner, 2026-12-23, agent channel poll 407, message 6594)
+- decisions-made-product-327.md: What does a site that was never installed answer? (architect, 2026-12-24)
+- decisions-made-product-327.md: Which note leaves the shipped templates' sample products? (architect, 2026-12-24)
 - decisions-made-product-33.md: The new flow boxes and starts (#7110, owner 2026-11-05, all as recommended)
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
@@ -1388,6 +1406,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-90.md: What does My Tasks show of cards, counts and agent channels? (owner, 2026-12-21, to the architect)
 - decisions-made-workspace-91.md: How many fields does a card show, and where? (owner, 2026-12-23, agent channel message 6411)
 - decisions-made-workspace-91.md: How many fields may a channel keep? (owner, 2026-12-23, agent channel poll 403, message 6414)
+- decisions-made-workspace-92.md: What does an archived department give its lead? (architect, 2026-12-24; rule only)
+- decisions-made-workspace-93.md: How do the agent questions that wait for a person show? (owner, 2026-12-24, to the architect)
+- decisions-made-workspace-93.md: How did the architect settle it? (architect, 2026-12-24)
+- decisions-made-workspace-94.md: How does a channel show what is above its conversation? (owner, 2026-12-24, to the architect)
+- decisions-made-workspace-94.md: How did the architect settle it? (architect, 2026-12-24)
 - decisions-made-workspace.md: Does a typed @name in /task assign?
 - decisions-made-workspace.md: Whose rights does a flow's change box write with?
 - decisions-made-workspace.md: How big is a bulk product card, and what does it announce?
@@ -1411,6 +1434,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open
 - api/api-channel-notes-hunt.md: The bug hunt of the site API's channel-note endpoints (api_channel_notes.php): what was fixed, what read clean, what was left
 - api/api-conditional-discovery-hunt.md: Bug hunt of the Site API's conditional requests (ETag, 304, If-Match, Range, no-store, CORS) and the discovery document (2026-12-19): two fixes, what read clean, what was left
+- api/api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent
 - api/api-content-review.md: GET /content-review and POST /content-review/{kind}/{id} (CH4): the screen's filters, the keyset over its branches, the fields, partial writes, the dry run, the scope and a user-role caller's rows
 - api/api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
 - api/api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left
@@ -1431,8 +1455,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
+- api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
 - api/api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription
-- api/api-webhook-subscription-limit.md: How many event subscriptions one application may hold (50), the one function that holds the number, the 409 too_many_webhooks text, and why 50 subscribers of one event drain
+- api/api-webhook-subscription-limit.md: How many event subscriptions one application may hold (50, 409 too_many_webhooks), the same subscription made twice (409 webhook_exists), and why 50 subscribers of one event drain
 - api/application-access-automation.md: Application Access for automation platforms: the "Automation platform" starting point, its note in step 3, New subscription and Send a sample, one create check with POST /webhooks
 - api/application-access-console-guide.md: The Claude Console guide of api_app_guides() (#11203): a Claude Managed Agents agent working its channel requests over MCP as the application; its intro, steps and notes
 - api/application-access-drawer-guides.md: Application Access's edit drawer (head, tabs, Overview, Connect) and the connection guides of api_app_guides(), also shown in step 3 of New application; which guide suits which application
@@ -1490,9 +1515,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/cart-recovery-figures.md: Recovered carts figures (PR #9796): what left, reached, came back, recovered and revenue count; the Visitors section, the dashboard card, GET /reports/cart-recovery
 - commerce/cart-recovery-touches.md: Recovered carts record (cart_recovery_touch, PR #9778): the touch row, its writers, the 6-hour left and 7-day recovered rule, the no-touch row, readiness, what was left out
 - commerce/cart-recovery-whatsapp-page.md: Recovered carts: a WhatsApp single-use offer key as a touch and its use as clicked/restored, a pop-up taken up on a page (channel page, source popup), the left-cart test of 6 hours to 30 days
+- commerce/cart-without-lines.md: An incomplete order without a line is no cart left behind: the one condition (pg_order_cart_lines_sql()), the figures and lists that ask it, the readers that do not, why it is no EXISTS
 - commerce/cash-on-delivery-unpaid-state.md: An unpaid cash-on-delivery order reads "Payment on delivery" (order screen, printed order) and is left out of the unpaid bank transfer cancel sweep [decision]
 - commerce/cash-on-delivery.md: Which order is cash on delivery (COD, Kapıda Ödeme): one rule, pg_order_is_cod(), read by the SMS code, the Operations Desk's To ship lane and the Geliver label
 - commerce/checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card
+- commerce/checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on
+- commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
 - commerce/course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the member's first progress row; kept when the product changes
 - commerce/course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row
 - commerce/course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress
@@ -1502,6 +1530,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
 - commerce/customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out
 - commerce/customer-rhythm.md: Customer rhythm overview (reorder time per product, own rhythm per customer, stages, reorder reminder): what binds it, the map of its files, each feature's PR, what is left out
+- commerce/customer-value-one-customer.md: Customers Report: a customer who orders without an e-mail address and gives one later is counted once; which address such an order joins, two addresses, merged contacts
 - commerce/customer-value-report.md: Customers Report (customer value: repeat purchase, value per customer, cohorts, customer groups) as built: its parts, the decisions that bind it, what was left out, each feature U1-U15 with its PR
 - commerce/delivered-date-orders-filter.md: All Orders advanced filters' Date Type "Delivered Date" (orders with a parcel delivered in the period) and the dashboard Pipeline card's Delivered box that opens it with the same count
 - commerce/delivery-tower-rules.md: Delivery tower pure rules: province key, median and p90, working days, on time, the 20-parcel minimum, the four problem kinds, one open row per kind and its closing
@@ -1533,6 +1562,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/marketplace-category-attributes-read.md: marketplace_categories.attributes_read_timestamp (step 11.0.337): when a category's attributes were read, filled even when empty, and when it is reset
 - commerce/marketplace-ebay.md: eBay marketplace (Connections › eBay, Marketplace Products): its lasting rules, what the connector base gained for the next marketplace, which ebay-*.md holds what
 - commerce/marketplace-etsy.md: Etsy marketplace (Connections › Etsy, Marketplace Products): its lasting rules, what the connector base gained for the next marketplace, which etsy-*.md holds what, what registering asks
+- commerce/marketplace-falling-stock-in-error.md: Marketplaces, a product whose match reads "Not sent" (status error): stock 0 still goes out without a price; a partial fall, a rise or a price change does not, and the match keeps its error
 - commerce/marketplace-global-channels.md: Global sales channels (eBay, Etsy, Amazon, TikTok Shop): shared rules, how marketplace tables fit several countries and currencies, where a new marketplace is named
 - commerce/marketplace-line-cancel-row.md: The order row a marketplace line drop takes (the one the import wrote, order_item_id in lines_json) and a drop that finds none (#15912): order unchanged, units marked unmatched, a warning
 - commerce/marketplace-order-line-cancel.md: An imported marketplace order line cancelled while the package goes on (#15034): when it drops, stock, total, the lines_json record, the warnings, where shown
@@ -1552,10 +1582,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt
 - commerce/order-completion-account.md: pg_order_auto_register() (A3b, #3035): an order's auto-registration shared by the checkout and the payment message; the receipt names the account its completion hands it, not the session's
 - commerce/order-completion-stock-and-spots.md: What a completed order or local sale does to stock and event spots: fresh stock read, the hold released with the take, the out_of_stock flag, what is announced
+- commerce/order-delete.md: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it
 - commerce/order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750)
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
+- commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
 - commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
@@ -1563,8 +1595,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-returns-full-commission.md: A return's refund that gives back the last of an order's money voids its pending and payable affiliate commissions as a cancellation does (#18838); what counts as the last, what moves nothing
 - commerce/order-returns-refund-columns.md: The refund kept on a return (order_returns.refund_*, step 11.0.34, owner 2026-10-24): columns, the one writer, the backfill from audit trail and order_refunds, OrderReturn.refund, panel
 - commerce/order-returns-scope.md: What customer returns cover and leave out (no exchanges; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan
+- commerce/order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address
 - commerce/order-screen-redraw-rules.md: What the View Order redraw (OS1-OS4, #11098 #11139 #11171 #11204) settled for good: nothing taken away, Save unchanged, what was left out, the built screen as reference, how such a screen is checked
 - commerce/order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore
+- commerce/order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document
 - commerce/order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
@@ -1599,6 +1633,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed
 - commerce/sales-watch-price.md: Sales watch price error shield (#10775, #12859): which sales look wrong, the written prices it reads (never an offer's), the usual price, taking off sale, putting back, the brake
 - commerce/sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out
+- commerce/seller-address-typed.md: When the organization's address counts as given (empty, a sample, typed), what the set-up card, the go-live check and Site Settings say about it, and how a reader draws an address nobody typed
 - commerce/shipment-label-auto.md: Automatic carrier label once an order is paid (2026.11.0, #8432): per-driver switch, the general job's run, its limits, the failed row on the order screen and in the API
 - commerce/shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660)
 - commerce/shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why
@@ -1610,6 +1645,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/stock-locations-switch-off.md: Stock locations: turning off a location that still holds units or has pickup orders waiting is asked again before the save (#19135); why its units stay in the total
 - commerce/stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin
 - commerce/stock-pickup-cart-count.md: A product only a pickup location has stays in the cart: the location the cart check counts at while no shipping method is chosen, and the deliveries hidden then (#18853)
+- commerce/stock-put-back-note.md: The sentence that units of an order went back to a stock location that is turned off or gone, with the transfer link: where it is read from, every screen and answer that gives it
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job
@@ -1630,10 +1666,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far
 - commerce/tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district
 - commerce/transfer-buyer-bank-account.md: The shop's bank and IBAN a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes
+- commerce/units-to-send.md: The one reader of what has left the shop and what is still to send, per order line: pg_units_to_send(), pg_orders_units_to_send(); what counts as sent, refunded before sending, not known
 - commerce/user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016)
 - commerce/variant-set-axis-change.md: How an operator adds an attribute (axis) to a live variant set or takes one away, and what the member and group saves refuse on the way (#17016)
 - commerce/variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016)
 - commerce/variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains
+- commerce/walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, kept until the next opening for a place open past midnight, so its numbers, cap and waiting people outlive 00:00 (#19136)
 - commerce/walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out
 - commerce/walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit (name and services, in any state), the "No desk calls" warning, the Set-up save's notice, and why a place with an uncovered service still opens (#14342)
 - commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, SMS or e-mail; kind queue as a service message; the texts
@@ -1671,7 +1709,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/mail-route-other-types.md: Which way an email() message leaves: its own server or account, else its kind's way; every type but campaign leaves as system e-mail does, PHP mail() only when the site has nothing else
 - core/mail-settings-module.md: includes/fn/mail_settings.php: what E-mail sending saves and runs (config.php defines, kept password, DKIM, test e-mail), moved out of the screen (CX3a)
 - core/newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open
-- core/opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in())
+- core/opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns())
 - core/output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags
 - core/panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms
 - core/passkey-account-section.md: Passkeys on the account page (pg_passkey_account_section(), PR #1384, #2226): who may add one, the proofs incl. the e-mailed code, recovery codes of passkey-only accounts, rename and remove
@@ -1679,6 +1717,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/passkey-passwordless.md: Sign-in with a passkey alone (PR #1882): the switch config.passkey_signin (11.0.41, default off), the button among the sign-in buttons, passkey.php options, the answer handled by index.php
 - core/passkey-sessions.md: Sessions opened with a passkey (PR #2250): auth_tokens.passkey_id (11.0.46), the sign-in mark, the session row on the account page, removing a passkey ends its sessions
 - core/passkey-without-totp.md: An account without TOTP (PR #2226): the e-mailed code (passkey.php email_code) and its purposes, recovery codes from the first passkey and new ones later, removing the last one
+- core/personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it
 - core/php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules.
 - core/picture-text-animation-parts.md: A translated animation or video (owner 2026-12-09, #14677 to #14726): which file holds each part, the panel's and the server's, and which PR each step id PA1 to PA6 and PS1 to PS6 names
 - core/picture-text-animation-server.md: A translated GIF, APNG or WebP animation made by the server's translation job (#14711): the frames, the encoder kept between runs in data/temp, the stamp, what waits
@@ -1708,6 +1747,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/volunteer-shifts-decisions.md: Volunteer shifts decisions: owner polls 202, 206, 207, 208, the architect's tables, place and screen parts, the words on screen, what binds the code, what was left out
 - core/volunteer-store.md: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, NULL shift_id for outside hours, erasure, export, inventory, the left-volunteers rule
 - core/volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place
+- data/config-table-no-varchar.md: The config table takes no new column since 11.0.145 (before that no VARCHAR, TEXT only): the InnoDB row-size reasons, the test that enforces it, config_text for new settings.
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
 - data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
 - designer/accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4
@@ -1778,6 +1818,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
 - designer/design-template-refresh-rules.md: How a shipped design template gets a later feature (booking, calendar, tickets, ratings, map): installed designs unchanged, switched on never off, samples only where none, existing widgets
 - designer/design-template-sample-pictures.md: A design template never says in words what a sample picture shows: no caption or legend that names marks, people, places or products on a picture; a marked drawing is the template's own inline SVG
+- designer/design-template-sample-product-note.md: The text of a design template's sample product speaks to the visitor only; the go-live check tells the owner; which product counts as a sample; installed sites keep the old line
 - designer/design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees
 - designer/design-template-signature-pages.md: A design template's signature_pages key: the sector's own pages, where they are taken from, what never goes in them, what reads them
 - designer/design-template-skeleton.md: File layout of a design template built in steps: the main file, its folder of part files in one scope, what a part returns, the assembly and its tests; names no template as a model
@@ -1908,6 +1949,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered
 - designer/page-schedule.md: Scheduled publishing of visual-designer pages (page.publish_at/unpublish_at, 11.0.17): what is stored, what a save does with the two times, the general job's pass, manual moves
 - designer/page-tab-link-counts.md: A page tab's tip on the Page Design Studio's page strip lists its outgoing, incoming and broken link counts, counted from the Prototype view's own data (tabCounts()); when, words, what shows none
+- designer/product-question-shop-answer.md: The shop's answer to a product question: signed with the site's name from every door, marked "Answer from the shop", the page's answer form, the moderators' e-mail about a question, the JSON-LD author
 - designer/prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log
 - designer/prototype-approval-hunt.md: Bug hunt of prototype approval (2026-12-18): the hold read past a forged publish_from_draft, the design's verdict read keeping the newest; what read clean and what was left
 - designer/prototype-approval.md: Prototype approval start file: a share link asking Approve this page or Request changes, sealed to the draft; which file covers each part, A1 to A8 checked with their PRs
@@ -1954,6 +1996,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/sketch-overview.md: Start file of the Prototype view's Sketch tool: decisions, parts by label (Sketch, New page, Build the page, Page details, Describe the page, Read the picture), which file holds what
 - designer/sketch-page-details.md: "Page details" of a Prototype view sketch page (SK5): the More menu and palette row, the seven rows and defaults, checks, the sketch_details endpoint, where values are kept
 - designer/sketch-read-picture.md: "Read the picture" of the Sketch tool (SK7b): the reference picture read into proposed boxes by the browser's model, nothing sent; row, first use, busy, Keep, Discard
+- designer/staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer
 - designer/start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids
 - designer/style-predictor.md: The smart completion predictor assets/js/pg_style_predict.js: its API, the context object, suggestion fields, reason codes, how classes are ranked, the hand-kept hint tables, tests
 - designer/system-widget-page-types.md: Which classic page types have designer system widgets, which stay `system` nodes (#2436), confirmations as a widget setting, and what a converted page uses until a widget exists.
@@ -1979,10 +2022,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008)
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
+- erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
+- erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in
+- erp/erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
 - erp/erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left
+- erp/erp-next-number-typed.md: "The Next invoice number box in Site Settings › Accounting › Documents: a firm moving in mid-year keeps its own invoice numbers; when it locks, what it refuses, a first invoice at the same moment"
 - erp/erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live.
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
 - erp/erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part
@@ -2000,7 +2047,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
-- erp/erp-stock-count-scan-stock.md: A stock count line keeps the store's stock at its last scan (scan_stock), so applying the count keeps sales and purchases made while it was open (#13161)
+- erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders waiting to be sent), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
 - erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
@@ -2015,6 +2062,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
 - erp/erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
+- erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
 - platform/activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
 - platform/activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives
@@ -2045,6 +2093,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
 - platform/import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers
+- platform/install-baseline-build.md: IB2: includes/install/baseline.sql, how tools/build_install_baseline.php builds it, what it blanks for the words (IB3) and region (IB4) steps, its version, CI's check, the sandbox test
 - platform/install-baseline-path.md: IB5: a new site with a template or "later" loads includes/install/baseline.sql, then its words and region and the owed steps; the classic sample site loads english_default for every language
 - platform/install-baseline-why.md: Why a new site starts from one language-free baseline (owner 2026-12-11): the installer's three paths, what was not built, the old starter name on the command line
 - platform/install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design"
@@ -2065,6 +2114,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-run-now.md: Run now on Communication › Sends works the e-mail, SMS and WhatsApp queues (#13748): bounds per queue, the 90-second time limit, the answer's counts
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
+- platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
@@ -2160,6 +2210,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/booking-settings.md: Settings › Bookings: five folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
 - ui/bootstrap-6.md: The panel on Bootstrap 6 (switch #1866): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch
 - ui/brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label
+- ui/calendar-classic-page-days.md: The site's classic calendar page (month table, week list): on which days an event of several days stands, where its hour is written, what the upcoming list and the calendar widget keep
 - ui/calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619)
 - ui/canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors
 - ui/canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view
@@ -2184,6 +2235,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-brief-health-advice.md: The dashboard brief beside System Status: the low health advice names and links the worst check the reader may open (#13622), and no line says all is well beside a low score or a failed check (#18981)
 - ui/dashboard-first-paint-cost.md: What welcome.php's first paint costs, part by part, on a seeded sandbox (PR #17254): what was moved out, what is left with its figure, the products out_of_stock count without an index
 - ui/dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose
+- ui/dashboard-older-waiting.md: The quiet line for orders not shipped and submissions not answered that are older than the dashboard's window (30 days, 24 hours): where it stands, what it counts, the list it opens
 - ui/dashboard-ops-ship-paid-only.md: The Operations Desk's To ship lane leaves out an unpaid bank transfer (Offline Payment, paid_at 0) until its payment is marked, but keeps an unpaid cash-on-delivery order; where the condition lives
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
 - ui/dashboard-v2-ai-card-ask.md: The dashboard Assistant card's field "Ask the assistant": which assistant it asks, the column it opens, the talk's newest line under it, when it is drawn
@@ -2385,6 +2437,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled
 - ui/settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups()
 - ui/shipping-method-ease-round.md: Ease round ER5 of Create and Edit Shipping Method: what stopped "a courier with a flat price, free over an amount, not on Sundays", the cards now, what is left
+- ui/site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
 - ui/submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle
 - ui/submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left
@@ -2500,7 +2553,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
-- workflow/queue-limit.md: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
+- workflow/queue-limit.md: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
 - workflow/ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08)
 - workflow/ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has
@@ -2661,13 +2714,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/flow-ai-box-hunt.md: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 2026-12-19: what was fixed, what read clean, what was left
 - workspace/flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
+- workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
+- workspace/mail-away-stand-in-told.md: "I am away": the stand-in is told when named, moved or released, the line "Given to B, as A is away", the "Away" plan and the range kept as one from both sides, a check-in and a person on leave
 - workspace/mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan
 - workspace/mail-blocks-own-domain.md: Blocks on the site's own addresses: a mailbox's address refused; a domain holding team addresses (gmail.com too) confirmed with the count; API 409 team_addresses and force
 - workspace/mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step
 - workspace/mail-bounce-dev-check.md: Why conversation 48 on dev seemed to get no "Not delivered" line after an answer to a mistyped domain, and why mail_bounces has no row for a Workspace bounce (checked 2026-11-13)
+- workspace/mail-box-moved-hunt.md: Bug hunt of a Workspace mailbox that moves to another provider and address (2026-12-23, #19126): what a changed box keeps, its former addresses, the customer of forwarded mail, why not a second box
 - workspace/mail-box-remove.md: Removing a mailbox (Site Settings › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm
 - workspace/mail-card-answered.md: The conversation's mail card in a channel since MA10b (#9453): "Answered · who · time" with no column, the Open e-mail link to Communication, what left the card, the touch after an answer
 - workspace/mail-check.md: Check e-mail on Communication › Incoming e-mail (IB2, #9481): which boxes a press reads, the fetch's lock and budget, the 15-second gap, presses a minute, the line over the list
@@ -2722,6 +2778,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)
 - workspace/task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API
+- workspace/task-timer-forgotten.md: A task timer left running (#19143, PR #19552): when it counts as forgotten, the question Stop asks, the entry kept not billable (billable = 2), who is told, the correction, what is left out
 - workspace/tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word
 - workspace/workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks
 - workspace/workflow-table-key-column.md: The key column of a workflow table (wtable_keys.php, PR #8509): text or number, filled in and unique, refusals, the lock, by: key, the API ?key=, the import matching by key
@@ -2738,6 +2795,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read
 - workspace/workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete
 - workspace/workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines
+- workspace/workflow-tables-type-change-flows.md: A Data table column's type change carries what flows typed for it (conditions, written values) in draft and versions, refuses what does not convert, asks a yes for run values (wtable_retype_flows.php)
 - workspace/workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write
 - workspace/workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock
 - workspace/workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits
@@ -2772,6 +2830,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-decisions-tab.md: The channel's Decisions tab draws each decision as a card of its own with a gap between them, not stacked like the conversation's messages
 - workspace/workspace-channel-drawing-rail.md: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first, and a conversation whole on the screen filling the rail with no window
 - workspace/workspace-channel-drawing.md: Drawing of the Workspace channel on the real screen (2026-12-05): head, channel colour in three tones, no bubble, catch-up pill, tick box, plain upright rail; wide and phone
+- workspace/workspace-channel-export-cleared.md: The export of a channel whose conversation was cleared: only the current conversation in its messages, decisions and files, and a Range line that says earlier versions are left out (#19229)
 - workspace/workspace-channel-files-tab.md: A channel's Files tab (drawFiles() in workspace.js): its groups, the gallery of 320 px copies 60 at a time, the server's pages of 200 files, the count on the tab, the file row
 - workspace/workspace-channel-head.md: The channel header in one line (C1 of workspace-channel-screen.md, tour #6281, #13399): name and tags, people, New task, search, info, calls, tour, menu; no card; a phone keeps back, name, ⋯
 - workspace/workspace-channel-identity-motion.md: Workspace channel shell as one card in the channel colour (wash, pill tabs), day chip, writing box card (CL1 #8678); group colour chips; send pop, bounce, slide-in (#2094)
@@ -2833,11 +2892,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-quick-setup-rules.md: Flows quick setup's lasting rules (owner 2026-11-12, #8950; built QS0-QS7, #9082-#9333): only creates, only existing boxes, the drawing, the architect's decisions, where it opens
 - workspace/workspace-flows-quick-setup.md: Flows quick setup server (flow_quick.php): catalogue of areas, starts, step groups, recipes; the choices the dialog sends; how they become a draft graph; the panel action
 - workspace/workspace-flows-records-box.md: A list's new posts mailed by themselves to a contact group (records box, contact group, ready flow); features D1 to D13 checked against the code with their PRs
+- workspace/workspace-flows-records-edge.md: Where the window of "Only records new since the last run" opens: which earlier start counts, a run cleared 30 days after its end (monthly or yearly digest), a pause, a new version, Run now, Try
 - workspace/workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try
 - workspace/workspace-flows-scheduled-merge.md: Scheduled actions moved into Flows (owner, 2026-10-24): what was decided, the two anchors, what stays a scheduled action, and the PRs of each slice
 - workspace/workspace-flows-set-variable-box.md: Flow variables on the editor (#15760): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, a trial writes nothing
 - workspace/workspace-flows-shares.md: Flows shared with the team (F7, ws_flow_shares, 11.0.83): view/run/edit, who manages and publishes, access, runs, Claude's reach, lists, bell row, actions, API, Share dialog
 - workspace/workspace-flows-side-panel.md: The chosen box's panel of the Flows editor (FW3 #9196; a card over the canvas, FE3 #11165): head, tabs, foot line, Duplicate, Close, Esc, F6, a box brought out from under it, phone sheet
+- workspace/workspace-flows-starts-wait.md: Joins over a flow's 60 starts an hour wait in ws_scheduled_queue and start in the next hours, in order; what still stops, a paused or deleted flow, how many wait (#19150)
 - workspace/workspace-flows-store.md: Workspace flows store (graph check, API; runs: workspace-flows-runner.md): the four tables (11.0.80), graph JSON, problem codes, access, routes, why publishing is the person's own
 - workspace/workspace-flows-task-event-person.md: A flow task box given to "The person the event names" (CH3b): the payload user_id, the required fallback people, where it is resolved, the gallery flow content_review_due
 - workspace/workspace-flows-template-unusable.md: A flow template this site cannot run stays in the gallery and the API list, dimmed, with one sentence on what to turn on; Use and POST /workspace/flows refuse it with that sentence (#16782 option B)
@@ -2886,9 +2947,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
 - workspace/workspace-task-cover-select.md: The task menu's "Select a cover…": its Add / Select menu, the cover box, "From the file manager" (the paperclip's picker), how a picture is added and chosen, the toast
 - workspace/workspace-task-due-clears-reminder.md: Clearing a Workspace task's due date clears its reminder, due time and "Remind on every repeat"; a new reminder without a date is still refused; the line the task page and the drawer show
+- workspace/workspace-task-fields-card-parts.md: field_line, the parts of a task's fields "On the card" on every read of a task (boards, lists, message card, API): its shape, how many tasks are read at once, where it is left out
 - workspace/workspace-task-fields-new-task.md: The "New task" window draws the channel's task fields part (TF2); values are checked when typed and written with the new task
 - workspace/workspace-task-fields-screens.md: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields", the card line
-- workspace/workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 - workspace/workspace-task-files-card.md: The task page's "Files" tiles (BD7, TL2): the binned file left out, the name as sent, "Cover" on the cover's tile, the "⋯" menu with its tick at the right, "Add", a message deleted for everyone
 - workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", from the card, the clip, the API
 - workspace/workspace-task-menu-sheet.md: The task menu ("⋯", right click, long press) as a bottom sheet on a phone (TL3): status steps as tiles, the rows, "Copy the task number" and "Copy the link" side by side; desktop keeps the list

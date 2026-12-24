@@ -99,7 +99,8 @@ if (isset($qu_input['n'])) {
         . '<div class="text-center mb-7" role="status" aria-live="polite">'
         . '<p class="h5 mb-2" data-pg-queue-field="headline">' . h($qu_status['headline']) . '</p>'
         . '<p class="mb-0" data-pg-queue-field="line">' . h($qu_status['line']) . '</p>'
-        . '<p class="pg-text-meta mt-2 mb-0" data-pg-queue-field="note"' . (($qu_status['note'] === '') ? ' hidden' : '') . '>' . h($qu_status['note']) . '</p></div>';
+        . '<p class="pg-text-meta mt-2 mb-0" data-pg-queue-field="note"' . (($qu_status['note'] === '') ? ' hidden' : '') . '>' . h($qu_status['note']) . '</p></div>'
+        . ($qu_status['final'] ? '' : '<div role="status"><p class="alert theme-warning mb-7" data-pg-queue-stale hidden>' . h(lang('This page could not be refreshed, so what it shows may be out of date. Trying again.')) . '</p></div>');
     $qu_hidden = get_token_field() . '<input type="hidden" name="n" value="' . (int) $qu_ticket['id'] . '"><input type="hidden" name="t" value="' . h($qu_token) . '">';
 
     // Both forms are drawn while the number is not over, hidden when they
@@ -155,7 +156,7 @@ if ($qu_action === 'take') {
     $qu_again = $_SESSION['software']['queue_numbers'][$qu_place['id']] ?? null;
     $qu_again = (is_array($qu_again) && (count($qu_again) === 2)) ? array_values($qu_again) : array(0, '');
 
-    if (($qu_join['error'] === '') && pg_waiting_take_repeated(pg_waiting_ticket_find($qu_again[0], $qu_again[1]), $qu_join['values']['service'], time())) {
+    if (($qu_join['error'] === '') && pg_waiting_take_repeated(pg_waiting_ticket_find($qu_again[0], $qu_again[1]), $qu_join['values']['service'], $qu_place, time())) {
         go(pg_waiting_ticket_link($qu_page, (int) $qu_again[0], (string) $qu_again[1]));
     }
 
@@ -188,7 +189,7 @@ $qu_kept = $_SESSION['software']['queue_numbers'][$qu_place['id']] ?? null;
 $qu_kept = (is_array($qu_kept) && (count($qu_kept) === 2)) ? array_values($qu_kept) : array(0, '');
 $qu_mine = pg_waiting_ticket_find($qu_kept[0], $qu_kept[1]);
 
-if ($qu_mine && in_array($qu_mine['state'], array('waiting', 'called'), true) && ((int) $qu_mine['day'] === pg_waiting_today())) {
+if ($qu_mine && in_array($qu_mine['state'], array('waiting', 'called'), true) && ((int) $qu_mine['day'] === pg_waiting_place_day($qu_place))) {
     $qu_content .= '<div class="alert theme-info d-flex flex-wrap align-items-center gap-3"><span class="flex-grow-1">'
         . h(lang(array('string' => 'You have number {var:1}.', 'vars' => array(pg_waiting_number($qu_mine['letter'], $qu_mine['number']))))) . '</span>'
         . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_waiting_ticket_link($qu_page, $qu_mine['id'], $qu_kept[1])) . '">' . h(lang('See your turn')) . '</a></div>';

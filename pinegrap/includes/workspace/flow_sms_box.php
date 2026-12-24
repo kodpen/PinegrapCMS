@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /** The longest text the box keeps, before the marketing footer. */
 define('WS_STEP_SMS_TEXT_MAX', 900);
 
@@ -165,7 +167,8 @@ function ws_step_sms_phone_of($kind, $row)
 
     switch ((string) $kind) {
         case 'order':
-            return ws_flow_marketplace_buyer($kind, $row) ? '' : trim((string) ($row['billing_phone_number'] ?? ''));
+            // The buyer of a counter sale gave the phone at the till, for the sale.
+            return (ws_flow_marketplace_buyer($kind, $row) || pg_order_is_counter_sale($row)) ? '' : trim((string) ($row['billing_phone_number'] ?? ''));
 
         case 'booking':
             return trim((string) ($row['phone'] ?? ''));
@@ -196,6 +199,12 @@ function ws_step_sms_person($owner, $run)
         return $none;
     }
 
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+
+    if ($over !== '') {
+        return array('number' => '', 'error' => $over);
+    }
+
     if ($kind === 'mail') {
         $row = db_item("SELECT contact_id, channel_id FROM ws_mail_conversations WHERE id = '" . (int) $id . "'");
         $channel = is_array($row) ? db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $row['channel_id'] . "'") : null;
@@ -223,6 +232,10 @@ function ws_step_sms_person($owner, $run)
 
             if (ws_flow_marketplace_buyer($kind, $row)) {
                 return array('number' => '', 'error' => ws_flow_marketplace_buyer_line());
+            }
+
+            if (pg_order_is_counter_sale($row)) {
+                return array('number' => '', 'error' => lang('This order is a counter sale: its buyer is not written to by SMS or WhatsApp.'));
             }
 
             break;

@@ -135,7 +135,6 @@ $catalog = array(
     'details' => array(
         lang('A course opens in My Courses and a membership opens the library as soon as the order is paid; sign in with the address you bought it with.'),
         lang('A course has no end date: every lesson, its project and the instructor\'s feedback stay yours.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $course_groups,
     // The enrolment request's fee (its payment setting): a hidden product,

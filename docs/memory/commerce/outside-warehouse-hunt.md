@@ -21,10 +21,9 @@ description: Bug hunt of a shop whose parcels an outside warehouse packs (2026-1
 - The same number imported twice in one file or in two files one after the other is added once and mailed once.
 
 ## What was left?
-- The API's shipment does not count the lines as sent, the file import counts every line of the address as sent.
 - The save on View Order does not take the ship mark lock.
 
 ## Which tests?
 - `tests/order_ship_mark_test.php`, `pick_pack_bundle_test.php`, `packing_slip_address_test.php`, `shipworks_order_feed_test.php`, `api_order_shipment_answers_test.php`, `order_touch_test.php`. Five parallel imports into one order were run on a sandbox: before, 2 of 4 numbers stayed; now all 4.
 
-Related: docs/memory/commerce/shipping-bulk-import.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/pick-pack-bundles.md, docs/memory/commerce/shipworks-order-feed.md
+Related: docs/memory/commerce/shipping-bulk-import.md, docs/memory/commerce/shipment-counts-lines.md, docs/memory/commerce/order-ship-mark-hunt.md, docs/memory/commerce/pick-pack-bundles.md, docs/memory/commerce/shipworks-order-feed.md

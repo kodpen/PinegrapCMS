@@ -15,7 +15,7 @@ description: assets/js/pg_form_keeper.js, the one keeper of typed work in posted
 
 ## How does a screen with its own save join?
 - `pgFormKeeper.saved(form)` once stored; `pgFormKeeper.maySend(retry)` before its request (true: send), with `know()` when the person comes to it, as Site Settings does.
-- A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window.
+- A drawer or dialog whose button saves it: `pgFormKeeper.guardWindow(node, { ui, ask, when })`; before the screen closes it itself, `windowDone(node)`. It counts text boxes the person typed in that are still in the window, but for those of a posted form just sent (before, Change type in a Data table's Columns drawer asked "leave the page?" on its own send).
 - The Workspace: `offcanvas()` in `workspace.js` guards the ids in `OFFCANVAS_FORMS`, `hideOffcanvas()` calls `windowDone()`. A new form drawer goes into that list.
 
 ## Why does the form not go through requestSubmit() again?

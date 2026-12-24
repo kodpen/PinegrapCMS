@@ -196,23 +196,24 @@ function pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft)
 
 /**
  * The folder collections' pages are kept in, from the folders directly
- * under the top folder: the first named $name with private access that is
- * not in the recycle bin, else 0. Pure.
+ * under the top folder: the first with one of the names $names and private
+ * access that is not in the recycle bin, else 0. Pure.
  *
  * @param array  $rows   folder_id, folder_name, folder_parent, folder_access_control_type
- * @param string $name   the folder's name (lang('Content collections'))
+ * @param string[]|string $names pg_lang_wordings('Content collections'): the
+ *                       panel may have spoken another language when it was made
  * @param int    $root   the top folder's id
  * @param array  $binned folder ids in the recycle bin
  * @return int
  */
-function pg_coll_pages_folder_pick($rows, $name, $root, $binned)
+function pg_coll_pages_folder_pick($rows, $names, $root, $binned)
 {
     $found = 0;
 
     foreach ((array) $rows as $row) {
         $id = (int) $row['folder_id'];
 
-        if ((int) $row['folder_parent'] !== (int) $root || (string) $row['folder_name'] !== (string) $name
+        if ((int) $row['folder_parent'] !== (int) $root || !in_array((string) $row['folder_name'], (array) $names, true)
             || (string) $row['folder_access_control_type'] !== 'private' || in_array($id, (array) $binned, true)) {
             continue;
         }
@@ -309,9 +310,10 @@ function pg_coll_pages_folder_id()
     }
 
     $name = lang('Content collections');
+    $names = pg_lang_wordings('Content collections');
     $rows = db_items("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder
-        WHERE folder_parent = '$root' AND folder_name = '" . e($name) . "' AND folder_access_control_type = 'private'");
-    $id = pg_coll_pages_folder_pick($rows, $name, $root, $binned);
+        WHERE folder_parent = '$root' AND folder_name IN ('" . implode("', '", array_map('e', $names)) . "') AND folder_access_control_type = 'private'");
+    $id = pg_coll_pages_folder_pick($rows, $names, $root, $binned);
 
     if ($id > 0) {
         return $id;

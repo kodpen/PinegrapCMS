@@ -3170,6 +3170,12 @@
         }
 
         $('#pg_pb_matrix').html(html);
+
+        /* A code or name typed by hand stays marked so, or the next drawing
+           would write the made one over it. */
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+            $(this).data('touched', (typedValues[$(this).attr('data-combo-key')] || {}).touched === true);
+        });
         initStrips();
         $('#pg_pb_variant_count').text(combos.length);
         $('#pg_pb_matrix_wrapper').removeClass('d-none');
@@ -3384,6 +3390,36 @@
                 .replace(/\s+/g, ' '));
     }
 
+    /* A catalog field as the text the page's title and meta description make of
+       it, cut at a word before max characters (0: no limit). The same rule as
+       pg_sw_item_text() in includes/fn/seo.php. */
+    function pageText(html, max) {
+
+        var text = String(html || '')
+            .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+            .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' ')
+            .replace(/<\/?[a-z!][^>]*>/gi, '');
+
+        /* A textarea decodes entities and builds no elements. */
+        text = $.trim($('<textarea>').html(text).val().replace(/\s+/g, ' '));
+
+        /* Whole characters: an emoji is two units of a JavaScript string. */
+        var chars = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
+
+        if (!max || chars.length <= max) {
+            return text;
+        }
+
+        var cut = chars.slice(0, max - 1);
+        var space = cut.lastIndexOf(' ');
+
+        if (chars[max - 1] !== ' ' && space >= max * 0.5) {
+            cut = cut.slice(0, space);
+        }
+
+        return cut.join('').replace(/[ ,.;:-]+$/, '') + '\u2026';
+    }
+
     function updateDetails() {
 
         var text = plainText(richTextValue('details'));
@@ -3410,6 +3446,11 @@
                 event.editor.on('blur', updateDetails);
                 updateDetails();
             }
+            if (event.editor.name === 'full_description') {
+                event.editor.on('change', updateSerp);
+                event.editor.on('blur', updateSerp);
+                updateSerp();
+            }
         });
     }
 
@@ -3423,12 +3464,16 @@
         $('#pg_pb_wf_url').text(
             host + ' › …' + (address ? ' › ' + address : ''));
 
-        /* Falls back to what the page would actually put there rather than to a
-           bar: an empty browser title is not an empty result, the product name
-           ends up in it. Showing a grey bar would suggest the field has to be
-           filled in for anything to appear. */
-        previewSetLine($('#pg_pb_wf_title'), title || $.trim($('#name').val() || ''));
-        previewSetLine($('#pg_pb_wf_desc'),  desc  || $.trim($('#short_description').val() || ''));
+        /* With an empty field, what the product's page sends instead, as
+           pg_sw_page_item() picks it: the product name, and the stock code
+           only without one; for the description the start of the full
+           description. Without that either the bar stays: the page then sends
+           its own or the site's description, not known here. */
+        previewSetLine($('#pg_pb_wf_title'), title
+            || pageText($('#short_description').val())
+            || $.trim($('#name').val() || ''));
+        previewSetLine($('#pg_pb_wf_desc'), desc
+            || pageText(richTextValue('full_description'), 160));
     }
 
     function updatePreview() {
@@ -4382,6 +4427,318 @@
             $adv.find('.pg-pb-v-start').val(saved.start);
         });
     }
+
+    /* ------------------------------------------ filled by an assistant */
+
+    /* The variants and the pictures for pg_assistant_fill.js, which are no
+       plain fields. Drawn by the functions above, as a hand would; nothing is
+       saved, and an attribute or option the shop does not have is not made,
+       since that is stored at once. */
+
+    /* The most combinations a fill draws: WS_AI_FILL_VARIANTS. */
+    var FILL_COMBINATIONS = 250;
+
+    function fillCards() {
+
+        return $('.pg-pb-attribute').map(function () {
+
+            var $card = $(this);
+
+            return {
+                $card:   $card,
+                name:    String($card.attr('data-attr-name')),
+                options: $card.find('.pg-pb-option').map(function () {
+                    return { id: this.value, label: String($(this).attr('data-label')), box: this };
+                }).get()
+            };
+        }).get();
+    }
+
+    /* The one of a list with this name, null for none or for two. */
+    function fillNamed(list, field, name) {
+
+        var found = $.grep(list, function (one) {
+            return normalizeToken(one[field]) === normalizeToken(name);
+        });
+
+        return (found.length === 1) ? found[0] : null;
+    }
+
+    function fillTicked(card) {
+        return $.grep(card.options, function (option) { return option.box.checked; });
+    }
+
+    /* A row's values as the boxes take them, '' when they do. */
+    function fillRowProblem(values) {
+
+        var code = values.barcode;
+
+        if ((values.price !== undefined) && (values.price === '' || rowPriceProblem(values.price) !== '')) {
+            return 'value';
+        }
+
+        if ((values.stock !== undefined) && !/^[0-9]{0,9}$/.test(values.stock)) {
+            return 'value';
+        }
+
+        if ((values.sku === '') || ((values.sku || '').length > 100) || ((values.name || '').length > 100)) {
+            return 'value';
+        }
+
+        return (code && ((code.length > (barcodeFormat.length || 100)) ||
+            (barcodeFormat.length && (code.length !== barcodeFormat.length)) ||
+            (barcodeFormat.digits_only && !/^[0-9]+$/.test(code)) ||
+            (barcodeFormat.pattern && !new RegExp('^(?:' + barcodeFormat.pattern + ')$').test(code)))) ? 'value' : '';
+    }
+
+    /* What a wanted value comes to on the cards as they stand: the options
+       to tick by card, the rows by the options they name. Changes nothing. */
+    function fillPlan(wanted) {
+
+        var cards = fillCards();
+        var plan  = { why: '', cards: cards, named: [], ticks: cards.map(fillTicked), rows: [] };
+        var total = 1;
+
+        $.each(wanted.axes || [], function (i, axis) {
+
+            var card = fillNamed(cards, 'name', axis.name);
+            var picks = card ? $.map(axis.options, function (name) {
+                return fillNamed(card.options, 'label', name) || false;
+            }) : [false];
+
+            if (picks.indexOf(false) !== -1) {
+                plan.why = 'option';
+                return false;
+            }
+
+            plan.named.push(card);
+            plan.ticks[cards.indexOf(card)] = $.grep(card.options, function (option) { return picks.indexOf(option) !== -1; });
+        });
+
+        $.each(plan.ticks, function (i, options) {
+            total *= Math.max(1, options.length);
+            if (cfg.singleOptionPerAttribute && (options.length > 1)) {
+                plan.why = plan.why || 'value';
+            }
+        });
+
+        if (total > FILL_COMBINATIONS) {
+            plan.why = plan.why || 'value';
+        }
+
+        $.each(wanted.rows || [], function (i, row) {
+
+            var ids     = [];
+            var covered = 1;
+
+            $.each(row.options, function (j, one) {
+
+                var at = $.map(cards, function (card, index) {
+                    var option = (!one.axis || normalizeToken(card.name) === normalizeToken(one.axis))
+                        ? fillNamed(plan.ticks[index], 'label', one.option) : null;
+                    return option ? option.id : null;
+                });
+
+                ids.push(at.length === 1 ? at[0] : null);
+            });
+
+            $.each(plan.ticks, function (j, options) {
+                if (options.length && !$.grep(options, function (option) { return ids.indexOf(option.id) !== -1; }).length) {
+                    covered *= options.length;
+                }
+            });
+
+            /* A code, name or barcode is one variant's own. */
+            if ((total < 2) || (ids.indexOf(null) !== -1) || fillRowProblem(row.values) ||
+                ((covered > 1) && (row.values.sku !== undefined || row.values.name !== undefined || row.values.barcode || row.values.gtin))) {
+                plan.why = plan.why || 'value';
+            }
+
+            plan.rows.push({ ids: ids, values: row.values });
+        });
+
+        return plan;
+    }
+
+    /* Each drawn row with the values the plan gives it, a later one over an
+       earlier. */
+    function fillEachRow(plan, run) {
+
+        $('#pg_pb_matrix .pg-pb-variant').each(function () {
+
+            var $row   = $(this);
+            var own    = String($row.attr('data-combo-key')).split('|');
+            var values = {};
+
+            $.each(plan.rows, function (i, row) {
+                if (!$.grep(row.ids, function (id) { return own.indexOf(id) === -1; }).length) {
+                    $.extend(values, row.values);
+                }
+            });
+
+            run($row, values);
+        });
+    }
+
+    function fillBoxes($row) {
+
+        var $adv = $('#pg_pb_matrix .pg-pb-adv-row[data-pg-pb-adv="' + $row.attr('data-pg-pb-adv') + '"]');
+
+        return {
+            sku:     $row.find('.pg-pb-v-name'),
+            name:    $row.find('.pg-pb-v-short'),
+            price:   $row.find('.pg-pb-v-price'),
+            stock:   $row.find('.pg-pb-v-stock'),
+            gtin:    $adv.find('.pg-pb-v-gtin'),
+            barcode: $adv.find('.pg-pb-v-barcode')
+        };
+    }
+
+    function fillState() {
+
+        var kept = keptState();
+
+        return JSON.parse(JSON.stringify({
+            on:        $('#pg_pb_has_variants').is(':checked'),
+            cards:     kept.cards,
+            rules:     kept.rules,
+            rows:      kept.rows,
+            recurring: kept.recurring,
+            axes:      $.map(fillCards(), function (card) {
+                var on = fillTicked(card);
+                return on.length ? { name: card.name, options: $.map(on, function (option) { return option.label; }) } : null;
+            }),
+            drawn:     $('#pg_pb_matrix .pg-pb-variant').map(function () {
+                return { key: $(this).attr('data-combo-key'), label: comboLabel($(this).data('combo') || []) };
+            }).get()
+        }));
+    }
+
+    function fillSwitch(on) {
+
+        var $switch = $('#pg_pb_has_variants');
+
+        if ($switch.is(':checked') !== on) {
+            $switch.prop('checked', on).trigger('change');
+        }
+    }
+
+    window.pgProductFill = {
+
+        single: !!cfg.singleOptionPerAttribute,
+
+        /* The attributes with all their options: [[name, [label]]]. */
+        axes: function () {
+            return fillCards().map(function (card) {
+                return [card.name, card.options.map(function (option) { return option.label; })];
+            });
+        },
+
+        state: fillState,
+
+        /* '' when the value stands on the screen, else why not and nothing
+           is changed. */
+        put: function (wanted) {
+
+            var plan = fillPlan(wanted);
+
+            if (plan.why) {
+                return plan.why;
+            }
+
+            var recurring = keptState();
+            var ticked    = $.grep(plan.ticks, function (options) { return options.length; }).length;
+
+            if (ticked) {
+                fillSwitch(true);
+            }
+
+            /* The order the axes were given in, only before rows stand: it
+               is part of what a typed row is known by. */
+            if (!$('#pg_pb_matrix .pg-pb-variant').length) {
+                $.each(plan.named.slice().reverse(), function (i, card) {
+                    card.$card.prependTo('#pg_pb_attributes');
+                });
+            }
+
+            $.each(plan.cards, function (i, card) {
+                $.each(card.options, function (j, option) {
+                    option.box.checked = plan.ticks[i].indexOf(option) !== -1;
+                });
+            });
+
+            renderMatrix();
+            takeKeptRecurring(recurring);
+
+            fillEachRow(plan, function ($row, values) {
+
+                $.each(fillBoxes($row), function (part, $box) {
+                    if ((values[part] !== undefined) && ($box.val() !== values[part])) {
+                        $box.val(values[part]).trigger('input');
+                    }
+                });
+
+                if (values.pictures) {
+                    drawStrip($row.find('.pg-pb-strip'), values.pictures);
+                }
+            });
+
+            updatePreview();
+
+            return '';
+        },
+
+        /* Does a value put here still stand; other fields may have moved the
+           rows it does not name. */
+        holds: function (wanted) {
+
+            var plan = fillPlan(wanted);
+            var ok   = !plan.why;
+
+            $.each(plan.cards, function (i, card) {
+                ok = ok && !$.grep(card.options, function (option) {
+                    return option.box.checked !== (plan.ticks[i].indexOf(option) !== -1);
+                }).length;
+            });
+
+            fillEachRow(plan, function ($row, values) {
+                $.each(fillBoxes($row), function (part, $box) {
+                    ok = ok && ((values[part] === undefined) || ($box.val() === values[part]));
+                });
+                ok = ok && (!values.pictures || (stripImages($row.find('.pg-pb-strip')).join('\n') === values.pictures.join('\n')));
+            });
+
+            return ok;
+        },
+
+        /* A state() put back whole. The drawn rows go first, or drawing would
+           read their values into the old ones. */
+        back: function (state) {
+
+            var kept = JSON.parse(JSON.stringify(state));
+
+            fillSwitch(kept.on);
+            $('#pg_pb_matrix').empty();
+            takeKept(kept);
+            renderMatrix();
+            takeKeptRecurring(kept);
+        },
+
+        /* An amount as a row's price box holds it. */
+        price: typedPrice,
+
+        pictures: keptPictures,
+
+        /* The tiles, cover first: pictures() entries, or a name with the
+           file's facts for a picture not there yet. */
+        putPictures: function (list) {
+
+            footReset();
+            takeKeptPictures(list.map(function (picture) {
+                return picture.src ? picture : { value: picture.value, src: imagePath(picture.value), small: false, facts: picture.facts };
+            }));
+        }
+    };
 
     /* ------------------------------------------------- unsaved changes */
 

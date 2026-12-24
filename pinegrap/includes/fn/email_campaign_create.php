@@ -621,13 +621,17 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
 
     $email_preferences_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=<email_address_id></email_address_id>';
     
+    // The country alone is no address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $country = pg_organization_address_given(pg_organization_address()) ? h(ORGANIZATION_COUNTRY) : '';
+
     $footer =
 			     '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
 			         <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
 			         ' . h(ORGANIZATION_NAME) . '
 			         ' . h(ORGANIZATION_ADDRESS_1) . '
 			         ' . h(ORGANIZATION_ADDRESS_2) . '
-			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . h(ORGANIZATION_COUNTRY) . '<br>
+			         ' . h(ORGANIZATION_CITY) . ' ' . h(ORGANIZATION_STATE) . ' ' . h(ORGANIZATION_ZIP_CODE) . ' ' . $country . '<br>
 			         <a href="' . $email_preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $email_preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>
 			     </div>
 			     </body>';
@@ -637,4 +641,26 @@ function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer
     }
 
     return (string) $body;
+}
+
+/**
+ * The status an Edit Campaign save writes. The form posts the status it was
+ * drawn with beside the chosen one: a status nobody touched on the screen
+ * leaves the stored one, so a save of the text from a screen opened earlier
+ * does not start again a campaign somebody stopped meanwhile. Pure.
+ *
+ * @param string|null $posted the checked status, null when it is none the
+ *                            form offers
+ * @param mixed       $was    the posted status_was, null for a form drawn
+ *                            before the field existed
+ * @param string      $stored the status in the database now
+ * @return string|null
+ */
+function pg_email_campaign_kept_status($posted, $was, $stored)
+{
+    if (($posted === null) || !is_string($was) || ($was !== $posted)) {
+        return $posted;
+    }
+
+    return (string) $stored;
 }

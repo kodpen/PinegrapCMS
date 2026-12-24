@@ -137,7 +137,8 @@ function pg_dashboard_ops_shipping_scope()
 
 /**
  * The condition that keeps a bank transfer whose money has not arrived
- * (Offline Payment, paid_at 0) out of the shipping lane: an order is not
+ * (Offline Payment, paid_at 0), or a card the store has yet to charge
+ * (pg_order_card_uncharged_sql()), out of the shipping lane: an order is not
  * packed before it is paid for. It joins the lane once its payment is
  * recorded (pg_order_mark_paid() sets paid_at). Every other payment method
  * counts as before. A cash-on-delivery order (pg_order_is_cod(): the SMS
@@ -160,7 +161,8 @@ function pg_dashboard_ops_shipping_paid_sql($paid_known, $cod_on = false, $on_ac
     }
 
     // The columns are NOT NULL, so the NOTs never meet a NULL.
-    return " AND NOT ((orders.payment_method = 'Offline Payment') AND " . pg_order_payment_waits_sql($cod_on, $on_account_known) . ")";
+    return " AND NOT ((orders.payment_method = 'Offline Payment') AND " . pg_order_payment_waits_sql($cod_on, $on_account_known) . ")"
+        . ((pg_card_charge_since() > 0) ? ' AND NOT ' . pg_order_card_uncharged_sql() : '');
 }
 
 /**
@@ -358,6 +360,14 @@ function pg_dashboard_ops_shipping()
         $output_rows .= '<a class="pg-filter-more" href="' . h(pg_dashboard_ops_shipping_list_url($window_days, time())) . '">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
     }
 
+    // What waits from before the window: a quiet line, in no count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    $older = pg_older_orders_line($scope['since']);
+
+    if ($older !== null) {
+        $output_rows .= '<a class="pg-filter-more fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
+    }
+
     // Twelve slots is a readable meter at the narrowest column; past that the
     // count carries the magnitude and the meter just reads as full.
     $meter = '';
@@ -472,6 +482,8 @@ function pg_dashboard_ops_refund_list($limit)
             orders.total,
             orders.payment_method,
             orders.transaction_id,
+            orders.order_date,
+            orders.type,
             " . (pg_order_charged_ready() ? 'orders.charged_currency,' : '') . "
             " . pg_order_gift_card_owed_sql('orders.id', $has_refunded_amount) . " AS gift_card_owed,
             " . ($has_paid_at ? 'orders.paid_at,' : '') . "

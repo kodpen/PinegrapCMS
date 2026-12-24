@@ -10,7 +10,7 @@ description: Census IB1: the starter `config` row column by column, English agai
 
 ## Which `config` columns are bound to the region? (IB4 writes them)
 - `timezone` (US/Central / Europe/Istanbul), `date_format` (month_day / day_month), `time_format` (twelve_hours / twenty_four_hours).
-- The sample address: `organization_address_1`, `organization_city` (Anytown / Konak), `organization_state` (Any State / İzmir), `organization_country` (USA / TÜRKİYE).
+- The sample address: `organization_address_1`, `organization_city` (Anytown / Konak), `organization_state` (Any State / İzmir), `organization_country` (USA / TÜRKİYE). A new site gets only the country (`seller-address-typed.md`).
 - `ecommerce_tax_exempt` (1 / 0): the US sales tax exemption box at checkout.
 - `software_language` is the language itself; the installer writes it.
 

@@ -926,6 +926,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+	$mark = pg_stock_put_back_mark();
+
 	$kept = mp_order_line_returned_values($item_id);
 
 	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
@@ -944,6 +948,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 	}
 
 	mp_order_line_returned_restore($kept);
+
+	// Units back at a location that is turned off: nobody sits in front of
+	// this, so the log says it and the order screen shows it.
+	pg_stock_put_back_log($order_id, $order_number, $mark);
 
 	$left = (int)$item['quantity'] - $units;
 
@@ -1629,7 +1637,7 @@ function mp_order_contact($customer, $billing) {
 		business_country = '" . e(mb_substr(isset($billing['country']) ? (string)$billing['country'] : '', 0, 50)) . "',
 		business_phone   = '" . e(mb_substr(isset($customer['phone']) ? (string)$customer['phone'] : '', 0, 50)) . "',
 		nickname         = '" . e(mp_order_nickname($customer)) . "',
-		opt_in           = 0,
+		" . pg_contact_opt_in_sql(false, true, 0) . ",
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);

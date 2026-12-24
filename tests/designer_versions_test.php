@@ -159,3 +159,13 @@ function test_designer_versions_compare_with_the_replaced_page()
 	pg_assert_contains("K._sdRevisionFetch(w.livePageId, w.liveRevisions[0].revision_no)", $cmp, 'drawn from the live page\'s last revision when its tab is closed');
 	pg_assert_contains("var id = (s.kind === 'live' && w.livePageId > 0) ? w.livePageId : w.pageId;", $cmp, 'and rendered as that page');
 }
+
+// The files the design keeps to one page follow the version: to its draft
+// when it is started, to the live page when it is published.
+function test_designer_versions_share_the_page_files()
+{
+	$part = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
+
+	pg_assert_contains('shareFiles(p.page_id, res.draft_page_id)', $part, 'at the start');
+	pg_assert_contains('shareFiles(own.draft_page_id, own.live_page_id)', $part, 'once published');
+}

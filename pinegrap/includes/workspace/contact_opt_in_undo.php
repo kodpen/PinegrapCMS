@@ -35,8 +35,9 @@ define('WS_CONTACT_OPT_IN_WRITE_SECONDS', 2);
  *
  * @param string[] $addresses
  * @param int      $contact_id 0 for one that is not made yet
- * @return array|null id => row (id, email_address, opt_in, timestamp); null
- *                    when they cannot be read or are too many
+ * @return array|null id => row (id, email_address, opt_in, timestamp, and
+ *                    opt_in_unasked where the column is there); null when
+ *                    they cannot be read or are too many
  */
 function ws_contact_opt_in_rows($addresses, $contact_id)
 {
@@ -55,7 +56,7 @@ function ws_contact_opt_in_rows($addresses, $contact_id)
         return array();
     }
 
-    $found = db_items("SELECT id, email_address, opt_in, timestamp FROM contacts WHERE (" . implode(') OR (', $where) . ") ORDER BY id LIMIT " . (WS_CONTACT_OPT_IN_MAX + 1));
+    $found = db_items("SELECT id, email_address, opt_in, " . (pg_contact_unasked_ready() ? 'opt_in_unasked, ' : '') . "timestamp FROM contacts WHERE (" . implode(') OR (', $where) . ") ORDER BY id LIMIT " . (WS_CONTACT_OPT_IN_MAX + 1));
 
     if (!is_array($found) || (count($found) > WS_CONTACT_OPT_IN_MAX)) {
         return null;
@@ -233,8 +234,8 @@ function ws_contact_opt_in_answers($rows, $mark)
 }
 
 /**
- * Whether every opted-out contact is one the change left opted out, not
- * written since: a repeated unsubscribe of a contact that is off already
+ * Whether every contact that refused is one the change left opted out, not
+ * written since (a contact nobody asked says nothing): a repeated unsubscribe of a contact that is off already
  * shows only in its last-change time. Pure.
  *
  * @param array $rows      the contacts now, id => row
@@ -245,7 +246,7 @@ function ws_contact_opt_in_answers($rows, $mark)
 function ws_contact_opt_in_untouched($rows, $stamps, $explained)
 {
     foreach ($rows as $id => $row) {
-        if (((int) $row['opt_in'] !== 1)
+        if (pg_contact_refused($row)
             && (!isset($stamps[$id]) || (((int) $stamps[$id] !== (int) $row['timestamp']) && empty($explained[$id])))) {
             return false;
         }
@@ -406,7 +407,7 @@ function ws_contact_opt_in_plan($change, $record)
         // Somebody with the earlier address opted out while the contact was
         // away from it.
         foreach ($rows as $row_id => $row) {
-            if ($moved && ($row_id !== $id) && ((int) $row['opt_in'] !== 1) && !isset($journal['stamps'][$row_id]) && !pg_email_given($back, $row['email_address'])) {
+            if ($moved && ($row_id !== $id) && pg_contact_refused($row) && !isset($journal['stamps'][$row_id]) && !pg_email_given($back, $row['email_address'])) {
                 $refused = true;
             }
         }
@@ -447,16 +448,20 @@ function ws_contact_opt_in_plan($change, $record)
 /**
  * The SQL that sets the contact's own opt-in, put before its last-change
  * time in the UPDATE. An unsubscribe that came after the plan was read
- * stamped the contact, and holds. Pure.
+ * stamped the contact, and holds. The mark of a contact nobody asked goes
+ * with an opt-in that is switched and stays with a 0 that was there; it is
+ * written first, as MySQL reads a column assigned before with its new value.
  *
  * @param array $plan ws_contact_opt_in_plan()
  * @return string
  */
 function ws_contact_opt_in_set_sql($plan)
 {
-    return ((int) $plan['own'] === 1)
-        ? "opt_in = IF(timestamp = '" . (int) $plan['stamp'] . "', '1', opt_in)"
-        : "opt_in = '0'";
+    $on = ((int) $plan['own'] === 1);
+    $switched = $on ? "timestamp = '" . (int) $plan['stamp'] . "'" : "(opt_in = '1')";
+
+    return (pg_contact_unasked_ready() ? "opt_in_unasked = IF(" . $switched . ", '0', opt_in_unasked), " : '')
+        . ($on ? "opt_in = IF(" . $switched . ", '1', opt_in)" : "opt_in = '0'");
 }
 
 /**
@@ -502,7 +507,7 @@ function ws_contact_opt_in_others_back($plan)
     $audit_before = pg_audit_fetch_many('contacts', array_keys($plan['others']));
 
     foreach ($plan['others'] as $id => $other) {
-        db("UPDATE contacts SET opt_in = '" . (int) $other['to'] . "' WHERE id = '" . (int) $id . "' AND timestamp = '" . (int) $other['stamp'] . "'");
+        db("UPDATE contacts SET opt_in = '" . (int) $other['to'] . "'" . pg_contact_answered_sql() . " WHERE id = '" . (int) $id . "' AND timestamp = '" . (int) $other['stamp'] . "'");
     }
 
     pg_audit_record_many('update', 'contacts', $audit_before);

@@ -288,6 +288,7 @@ function erp_profit_blank()
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
+        'given_up' => 0,
         'net' => 0,
     );
 }
@@ -302,7 +303,7 @@ function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
-    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'];
+    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up'];
 
     return $figures;
 }
@@ -901,6 +902,9 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // Small remainders closed on invoices (includes/erp/remainder.php).
+    erp_remainder_profit($totals, $months, $from, $to);
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1046,50 +1050,73 @@ function erp_profit_uninvoiced_orders($from, $to)
 }
 
 /**
+ * The orders of a list one by one, in the list's order, read a batch at a
+ * time. An order the read no longer finds is left out.
+ *
+ * @param int[]    $ids
+ * @param callable $read  gets the ids of a batch, returns id => entry
+ * @param int      $size  orders in memory at once
+ * @return Generator
+ */
+function erp_profit_order_batches(array $ids, $read, $size = 500)
+{
+    foreach (array_chunk($ids, $size) as $batch) {
+        $found = $read($batch);
+
+        foreach ($batch as $id) {
+            if (isset($found[$id])) {
+                yield $found[$id];
+            }
+        }
+    }
+}
+
+/**
  * The lines the uninvoiced orders of a period would be invoiced with, one
  * entry per line: order, month, product, quantity and net (without tax, in
  * the base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount()). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
  * later took no money, and a refund comes off the lines by their amounts,
- * so the sum meets erp_profit_uninvoiced_orders().
+ * so the sum meets erp_profit_uninvoiced_orders(). The lines are given one by
+ * one, so a year of a busy shop is never held in memory.
  *
  * @param string $from
  * @param string $to
- * @return array
+ * @return Generator
  */
 function erp_profit_order_lines($from, $to)
 {
-    $orders = (array) db_items("SELECT orders.*,
-            COALESCE(NULLIF(orders.billing_company, ''), TRIM(CONCAT(orders.billing_first_name, ' ', orders.billing_last_name))) AS customer
-        FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
-        ORDER BY orders.order_date ASC, orders.id ASC");
+    $ids = array_map('intval', (array) db_values("SELECT orders.id FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
+        ORDER BY orders.order_date ASC, orders.id ASC"));
 
-    if (empty($orders)) {
-        return array();
-    }
+    $read = function (array $batch) {
+        $in = implode(',', $batch);
+        $found = array();
 
-    $items = array();
-    $ids = array();
-    foreach ($orders as $order) {
-        $ids[] = (int) $order['id'];
-    }
+        foreach ((array) db_items("SELECT orders.*,
+                COALESCE(NULLIF(orders.billing_company, ''), TRIM(CONCAT(orders.billing_first_name, ' ', orders.billing_last_name))) AS customer
+            FROM orders WHERE orders.id IN (" . $in . ")") as $order) {
+            $found[(int) $order['id']] = array('order' => $order, 'items' => array());
+        }
 
-    foreach (array_chunk($ids, 500) as $chunk) {
         foreach ((array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
-            WHERE order_items.order_id IN (" . implode(',', $chunk) . ") AND order_items.saved_for_later = 0
+            WHERE order_items.order_id IN (" . $in . ") AND order_items.saved_for_later = 0
             ORDER BY order_items.id ASC") as $item) {
-            $items[(int) $item['order_id']][] = $item;
+            if (isset($found[(int) $item['order_id']])) {
+                $found[(int) $item['order_id']]['items'][] = $item;
+            }
         }
-    }
 
-    $out = array();
+        return $found;
+    };
 
-    foreach ($orders as $order) {
-        $order_items = $items[(int) $order['id']] ?? array();
+    foreach (erp_profit_order_batches($ids, $read) as $entry) {
+        $order = $entry['order'];
+        $order_items = $entry['items'];
 
         // The invoice would carry the charged lines alone; an order with only
         // unstarted subscription lines has nothing to count yet.
@@ -1112,7 +1139,7 @@ function erp_profit_order_lines($from, $to)
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
 
         foreach ($built['lines'] as $index => $line) {
-            $out[] = array(
+            yield array(
                 'order_id' => (int) $order['id'],
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
                 'contact_id' => (int) ($order['contact_id'] ?? 0),
@@ -1124,8 +1151,6 @@ function erp_profit_order_lines($from, $to)
             );
         }
     }
-
-    return $out;
 }
 
 /**
@@ -1155,6 +1180,7 @@ function erp_profit_workbook($report, $path)
         array(lang('Gross profit'), $totals['gross']),
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
+        array(lang('Small remainders given up'), -$totals['given_up']),
         array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net'])),
     );
 
@@ -1175,7 +1201,7 @@ function erp_profit_workbook($report, $path)
 
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
-        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['net']);
+        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up'], $figures['net']);
     }
 
     $sheets['months'] = array('title' => lang('By month'), 'columns' => array(
@@ -1185,6 +1211,7 @@ function erp_profit_workbook($report, $path)
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
+        $money(lang('Small remainders given up')),
         $money(lang('Net profit')),
     ), 'rows' => $month_rows);
 

@@ -59,11 +59,18 @@ function pg_site_kit_parts()
             'header' => array(),
             'needs'  => array('account'),
         ),
+        // The e-mail of a comment on a page open to everybody: the blog's
+        // posts and the forum capability's topics send the same one.
+        'comment' => array(
+            'pages'  => array('email_comment'),
+            'header' => array(),
+            'needs'  => array(),
+        ),
         // The posts are written on a staff page (blog_new, private folder).
         'blog' => array(
-            'pages'  => array('blog', 'blog_post', 'blog_new', 'blog_category_new', 'email_reply'),
+            'pages'  => array('blog', 'blog_post', 'blog_new', 'blog_category_new'),
             'header' => array(),
-            'needs'  => array('staff'),
+            'needs'  => array('staff', 'comment'),
         ),
         'shop' => array(
             'pages'  => array('shop', 'product', 'cart', 'checkout', 'order', 'address_book', 'favourites', 'email_order'),
@@ -127,7 +134,7 @@ function pg_site_kit_own_tree_kinds()
 function pg_site_kit_email_pages()
 {
     return array('email_account_welcome', 'email_password_reset', 'email_new_message', 'email_message_received',
-        'email_reply', 'email_order');
+        'email_reply', 'email_comment', 'email_order');
 }
 
 // The pages whose template content beside the widget is about the

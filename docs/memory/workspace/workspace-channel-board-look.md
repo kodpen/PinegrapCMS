@@ -15,11 +15,11 @@ description: Channel Board tab look (BM3 #11670): the four figures as filters, c
 
 ## How is a column drawn?
 - A column is a gray surface (`--pg-bg-1`, 16 px corner), 17rem to 34rem wide; under 768 px the columns scroll sideways, each `min(292px, 82vw)`.
-- Head: the status's dot (in the column's tone when the channel made columns), the name, the count in a pill; with a work limit "7/5", amber (`.ws-cb-over`) when over. For who may change the channel's settings a ghost "⋯" column menu and "Add a column" (`workspace-channel-board-columns.md`). "New task in this column" at its foot (`.ws-cb-add-foot`). Each "Done" column keeps "n finished earlier".
+- Head: the status's dot (in the column's tone when the channel made columns), the name, the count in a pill; with a work limit "7/5", amber (`.ws-cb-over`) when over. For who may change the channel's settings a ghost "⋯" column menu and "Add a column" (`workspace-channel-board-columns.md`). The line "Add a task…" at its foot (`workspace-board-column-add-line.md`). Each "Done" column keeps "n finished earlier".
 
 ## How is a card drawn?
 - First line: the number, the repeat mark, a green check on a done card (gray title), the priority chip with a flag at the right ("Urgent" rose, "High" amber). The title, at most three lines.
-- Then, outside "By status" (the other groupings, My Tasks), the column's name as a quiet chip; the labels as tone chips, three and "+n" (`workspace-task-labels-screens.md`); the fields marked "On the card" as one quiet line, on the channel's Board only (`workspace-task-fields-screens.md`).
+- Then, outside "By status" (the other groupings, My Tasks), the column's name as a quiet chip; the labels as tone chips, three and "+n" (`workspace-task-labels-screens.md`); the fields marked "On the card" as one quiet line, however many (`workspace-task-fields-screens.md`).
 - Cover first when the task has one and "Show covers" is on (`workspace-task-files-cover.md`).
 - Last line: the due chip, the steps as "3/5" with a short bar, the notes' count, the paper clip with the files' count, the faces. The due chip's tone comes from `ws_channel_board_due_chip()` (pure): gray later, amber today and tomorrow, rose "n days late", green on a closed task; the card carries `due_tone` and `due_late`.
 - 13 px corner; cover in `ws_tasks.cover_file_id`.

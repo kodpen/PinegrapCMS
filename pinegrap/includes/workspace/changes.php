@@ -206,6 +206,9 @@ function ws_change_types()
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
+                // The zones it ships to, the whole list; a new product that
+                // names none gets every zone.
+                'zone_ids'                => array('zones', 500, lang('Allowed Zones'), '__zone_ids'),
             ),
             'create'   => array(
                 'quantity'  => array('int', array(0, 1000000), lang('Quantity in stock'), ''),
@@ -1195,6 +1198,7 @@ function ws_change_value($field, $value)
         case 'options':
         case 'market_prices':
         case 'address':
+        case 'zones':
             return ws_pr_value($field, $value);
         // A page's address, cleaned as the page screen cleans a name
         // (change_page.php).
@@ -2024,8 +2028,10 @@ function ws_change_current_value($field, $row)
 
             return (strpos($raw, '0000-00-00') === 0) ? '' : $raw;
 
-        // A new form's fields, as read back from the form.
+        // A new form's fields, as read back from the form, and a product's
+        // shipping zones.
         case 'form_fields':
+        case 'zones':
             return is_array($raw) ? $raw : array();
 
         // A product's pictures, options and prices by market (ws_pr_record()).
@@ -4076,6 +4082,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'images':
         case 'options':
         case 'market_prices':
+        case 'zones':
             return ws_pr_show($field, $value, $limit);
     }
 
@@ -4462,8 +4469,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        // A customer's name is one of the values the reader may not see.
-        if (!$sees && ws_change_decision_private($type)) {
+        // A customer's name is one of the values the reader may not see, and
+        // so is the name of a record only some people open.
+        if (!$sees && (ws_change_decision_private($type) || ($right === ''))) {
             $label = '';
         }
 
@@ -4972,6 +4980,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel));
     $body = $decision['body'];
+
+    // What the writer has to say beside the change itself, such as where a
+    // cancelled order's units went.
+    if ((string) ($done['notice'] ?? '') !== '') {
+        $body .= "\n" . $done['notice'];
+    }
 
     if (function_exists('ws_ai_voice')) {
         $body = ws_ai_voice($body, $change);
@@ -5727,7 +5741,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
             $product['address_name'] = $product['title'];
         }
 
-        $id = (int) pg_pb_create_product($product, array('group_ids' => (array) ($values['group_ids'] ?? array()), 'attributes' => array(), 'submit_form' => array()));
+        $id = (int) pg_pb_create_product($product, array('group_ids' => (array) ($values['group_ids'] ?? array()), 'zone_ids' => $values['zone_ids'] ?? null, 'attributes' => array(), 'submit_form' => array()));
 
         if ($id <= 0) {
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
@@ -5961,6 +5975,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
     }
 
     $status = $values['status'] ?? null;
+    $notice = '';
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
 
     if ($move === 'refuse') {
@@ -5985,6 +6000,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
         if (!in_array($outcome['status'], array('ok', 'success', 'cancelled', 'already'), true)) {
             return array('ok' => false, 'error' => (string) ($outcome['message'] ?? lang('The order could not be cancelled.')), 'id' => 0);
+        }
+
+        // Units back at a stock location where they are not for sale.
+        if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+            $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
         }
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
@@ -6057,7 +6078,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['order_number'])));
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $notice);
 }
 
 /**
@@ -6133,6 +6154,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
             $set[] = $fields[$name][3] . " = '" . (is_bool($value) ? ($value ? '1' : '0') : e($value)) . "'";
         }
+    }
+
+    // Switched on, a contact nobody had asked has its answer. A 0 written over
+    // a 0 is one only for its address (ws_change_contact_address_kept()).
+    if (!empty($values['opt_in']) && pg_contact_unasked_ready()) {
+        $set[] = "opt_in_unasked = '0'";
     }
 
     $set[] = "timestamp = '" . time() . "'";
@@ -6793,7 +6820,12 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
  */
 function ws_change_write_variant_set($viewer, $action, $record, $values)
 {
+    if (!function_exists('pg_pb_new_product_zone_ids')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+
     $data = ws_change_variant_set_data($values, (int) $viewer['id']);
+    $data['zone_ids'] = pg_pb_new_product_zone_ids();
 
     // Parent 0 would be a second catalogue root, which the storefront, search and feeds never read.
     if ($data['parent_id'] <= 0) {

@@ -589,6 +589,23 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
 
 
 /**
+ * What an upload's answer says of the cap's work, so the person who sent the
+ * picture is told that the stored one is smaller. Pure.
+ *
+ * @param array|null $report pg_image_upload_cap_apply()
+ * @param int        $cap    pg_image_settings() upload_max_dimension
+ * @return array shrunk (whether the stored picture was made smaller),
+ *               shrunk_to (the cap in px, 0 when it was not)
+ */
+function pg_image_upload_cap_answer($report, $cap)
+{
+    $shrunk = is_array($report) && ($report['status'] === 'success') && !empty($report['resized']);
+
+    return array('shrunk' => $shrunk, 'shrunk_to' => $shrunk ? pg_image_upload_cap_clamp($cap) : 0);
+}
+
+
+/**
  * Store a picture converted to another format under its new name and remove
  * the file it was made from: the bytes go to a temporary name beside the
  * target and are renamed over it, and the source is deleted only once the

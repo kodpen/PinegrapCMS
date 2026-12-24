@@ -298,13 +298,13 @@ function _pg_fv_listed_folders_read($page_folders)
 // The pages that list files, the Recycle Bin left out: the classic folder
 // view pages with files on, and the designed pages placing a Folder View
 // widget (on the page or inside a component placed there) whose settings list
-// them. Rows of page_id, page_name, page_folder by page id.
+// them. Rows of page_id, page_name, page_folder, page_search by page id.
 // Reads every designed page's tree when such a widget exists, so it is asked
 // on demand only.
 function pg_fv_pages_listing_files()
 {
     $pages = array();
-    $columns = "page.page_id, page.page_name, page.page_folder, folder_view_pages.pages, folder_view_pages.files";
+    $columns = "page.page_id, page.page_name, page.page_folder, page.page_search, folder_view_pages.pages, folder_view_pages.files";
     $from = "FROM page LEFT JOIN folder_view_pages ON folder_view_pages.page_id = page.page_id";
     foreach ((array)db_items("SELECT " . $columns . " " . $from . " WHERE page.page_type = 'folder view' AND folder_view_pages.files = '1'") as $row) {
         $pages[(int)$row['page_id']] = $row;
@@ -340,6 +340,21 @@ function pg_fv_pages_listing_file($file)
         if (isset(_pg_fv_listed_folders_read(array($row['page_folder']))[(int)$file['folder']])) $showing[] = $row;
     }
     return pg_geo_sort_by_label($showing, 'page_name');
+}
+
+// The names, in small letters, of every file listed by a page the site search
+// holds: name => true.
+function pg_fv_listed_file_names()
+{
+    $folders = array();
+    foreach (pg_fv_pages_listing_files() as $row) {
+        if ((string)$row['page_search'] === '1') $folders[] = (int)$row['page_folder'];
+    }
+    $names = array();
+    foreach (array_keys(_pg_fv_listed_folders_read($folders)) as $id) {
+        foreach ((array)db_items(pg_fv_files_sql($id, pg_fv_chat_ready())) as $file) $names[mb_strtolower((string)$file['name'])] = true;
+    }
+    return $names;
 }
 
 // What the folder view of $root_id may show, read as the classic page reads
@@ -435,7 +450,7 @@ function _render_system_widget_folder_view($tree_json, $widget_id, $cfg = array(
     // of a Preview has none.
     $start_url = '';
     if (!pg_preview_as_viewer()['preview'] && defined('USER_START_PAGE_ID') && USER_START_PAGE_ID != 0 && USER_START_PAGE_ID != $page_id) {
-        $start_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
         if ($start_name != '') $start_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($start_name);
     }
 

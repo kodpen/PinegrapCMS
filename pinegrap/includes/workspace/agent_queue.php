@@ -460,7 +460,8 @@ function ws_agent_chain($message_id, $agent_apps)
 /**
  * After a message was written: one request for every agent of the channel it
  * wakes, within the brakes, and a knock on each push door. The agent's own
- * message never wakes it.
+ * message never wakes it. A person's message meets the depth brake alone; an
+ * application's past the hourly brake waits its turn (agent_wait.php).
  *
  * Followed mode (a discussion that follows the agent, ws_thread_follow_ask()):
  * only that agent's reaching row is read, and its name need not be written;
@@ -479,7 +480,9 @@ function ws_agent_chain($message_id, $agent_apps)
  *                      values asked already by the same save; answer: a
  *                      person's answer to the agent's own question
  *                      (agent_question.php), which wakes it although the
- *                      message is its own and starts the depth count again
+ *                      message is its own and starts the depth count again;
+ *                      flow: a flow's Ask an agent box wrote it, so nobody
+ *                      did, and the box is told at once when the hour is full
  * @return string[] the agent values a request was made for
  */
 function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = '', $mentions_only = false, $extra = array())
@@ -517,6 +520,17 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
     $by_app = ($sender['sender_kind'] === 'app') || !empty($sender['by_agent']);
     $made = array();
     $answer = !empty($extra['answer']);
+    $flow = !empty($extra['flow']);
+    $state = (string) ($extra['state'] ?? '');
+    // A tag outside a message hangs on a card or a system line another may
+    // have written: the caller is its writer.
+    $person = ws_agent_wake_by_person(array(
+        'by_app'        => $by_app,
+        'answer'        => $answer,
+        'unattended'    => $flow || ws_agent_call_unattended(),
+        'item'          => ($sender['sender_kind'] === 'system') || (ws_item_of(array('ai_state' => $state)) !== null),
+        'caller_person' => ws_agent_call_by_person(),
+    ));
 
     foreach ($rows as $row) {
         $value = ws_agent_request_value($row);
@@ -538,21 +552,38 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
             continue;
         }
 
-        $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent = '" . e($value) . "' AND created_at > '" . (time() - 3600) . "'");
-        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $last_hour);
+        // The hour holds only the wakes no person caused (agent_wait.php).
+        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value));
+        $plan = ws_agent_wake_plan($person, $flow, $brake, !$person && !$flow && (ws_agent_wait_count($value, (int) $channel['id']) > 0));
 
-        if ($brake !== '') {
-            $line = ($brake === 'depth')
+        if (($plan === 'wait') || ($plan === 'join')) {
+            ws_agent_wait_add($value, (int) $channel['id'], (int) $message_id, (int) $viewer['id'], $state);
+        }
+
+        // The hour has room again: this message goes with those before it.
+        if ($plan === 'join') {
+            if (in_array((int) $message_id, ws_agent_waiting_turn(ws_agent_wait_value($value)), true)) {
+                $made[] = $value;
+            }
+
+            continue;
+        }
+
+        if ($plan !== 'make') {
+            $line = ($plan === 'wait')
+                ? lang(array('string' => '@{var:1} was woken too often in the last hour: the message waits and is given to it once the hour has room.', 'vars' => (string) $row['handle']))
+                : (($brake === 'depth')
                 ? lang(array('string' => '@{var:1} was not woken: agents have answered one another too many times in a row. A person\'s message starts the count again.', 'vars' => (string) $row['handle']))
-                : lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => (string) $row['handle']));
+                : lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => (string) $row['handle'])));
+            $by_agent = $by_app || ($plan === 'wait');
 
             // Between agents the line is said once, not under every message
             // of a chain that goes on without the braked agent.
-            $said = $by_app && ((int) db_value("SELECT COUNT(*) FROM ws_messages
+            $said = $by_agent && ((int) db_value("SELECT COUNT(*) FROM ws_messages
                 WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'system' AND body = '" . e($line) . "'
                     AND created_at > '" . (time() - 3600) . "'") > 0);
 
-            if (ws_agent_brake_line_due($by_app, $said)) {
+            if (ws_agent_brake_line_due($by_agent, $said)) {
                 ws_message_system((int) $channel['id'], $line);
             }
 
@@ -560,10 +591,9 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
         }
 
         list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
-        $state = (string) ($extra['state'] ?? '');
 
-        db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, created_at" . $pv_column . (($state !== '') ? ', ai_state' : '') . ")
-            VALUES ('" . (int) $channel['id'] . "', '" . (int) $message_id . "', '" . (int) $viewer['id'] . "', 'queued', '" . e($value) . "', '" . time() . "'" . $pv_value
+        db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, mcp_task_note, created_at" . $pv_column . (($state !== '') ? ', ai_state' : '') . ")
+            VALUES ('" . (int) $channel['id'] . "', '" . (int) $message_id . "', '" . (int) $viewer['id'] . "', 'queued', '" . e($value) . "', '" . ws_agent_wake_cause($person) . "', '" . time() . "'" . $pv_value
             . (($state !== '') ? ", '" . e($state) . "'" : '') . ")");
 
         $request_id = (int) mysqli_insert_id(db::$con);
@@ -956,6 +986,7 @@ function ws_agent_knocks_retry()
 
     $done = true;
     ws_agent_queue_expire();
+    ws_agent_waiting_hand_over();
 
     if (function_exists('ws_edit_hold_expire')) {
         ws_edit_hold_expire();
@@ -1385,6 +1416,8 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
  */
 function ws_agent_brief($agent, $row, $scopes)
 {
+    $row = ws_agent_waited_row($row);
+
     // A person who is gone or whose account is disabled reads nothing: only
     // their id is kept, over a viewer with no rights.
     $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
@@ -1396,6 +1429,7 @@ function ws_agent_brief($agent, $row, $scopes)
     $request = '';
     $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
+    $waited = ws_agent_waited_messages($row, $asker);
     $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_context')) ? ws_task_delegation_context($asker, $row) : null;
     $lines = ws_ai_briefing_head(array('name' => $wake ? 'your schedule' : ($by_app ? ws_agent_brief_asker_name($by_app) : ws_person_name($row['requested_by']))), 'agent', $name);
     $lines[] = '';
@@ -1452,7 +1486,8 @@ function ws_agent_brief($agent, $row, $scopes)
         // Tagged outside a message (a shared note, a table cell, a task).
         $item = ws_item_of($row);
 
-        if ($item) {
+        // Several messages that waited are given with their items below.
+        if ($item && empty($waited)) {
             $lines[] = '';
             $lines = array_merge($lines, ws_item_brief_lines($item));
         }
@@ -1483,7 +1518,11 @@ function ws_agent_brief($agent, $row, $scopes)
     $answered = ($asking && ((int) $asking['deleted_at'] === 0) && ((int) $asking['parent_id'] > 0)) ? ws_message($asking['parent_id']) : null;
     $answered_lines = ($answered && function_exists('ws_voice_message_brief_lines')) ? ws_voice_message_brief_lines($answered, (int) $answered['id']) : array();
 
-    if ((trim($request) !== '') || !empty($voice_lines)) {
+    if (!empty($waited)) {
+        $lines[] = '';
+        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited));
+        $request = implode("\n", array_column($waited, 'text'));
+    } elseif ((trim($request) !== '') || !empty($voice_lines)) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
 
@@ -1508,7 +1547,15 @@ function ws_agent_brief($agent, $row, $scopes)
 
     // The files the asking message carries, every file sent with it
     // (ws_file_groups.php).
-    $file_lines = ($asking && ((int) $asking['deleted_at'] === 0)) ? ws_file_group_brief_lines(ws_file_group_files($asking, ws_file_group_rows($asking))) : array();
+    $files = array();
+
+    foreach (!empty($waited) ? array_column($waited, 'message') : array_filter(array($asking)) as $carrier) {
+        if ((int) $carrier['deleted_at'] === 0) {
+            $files = array_merge($files, ws_file_group_files($carrier, ws_file_group_rows($carrier)));
+        }
+    }
+
+    $file_lines = ws_file_group_brief_lines($files);
 
     if (!empty($file_lines)) {
         $lines[] = '';
@@ -1552,6 +1599,9 @@ function ws_agent_brief($agent, $row, $scopes)
 
     return ws_ai_briefing_text($lines, ws_ai_request_language($request));
 }
+
+// Whose wakes the hour counts, and the messages that wait for it (agent_wait.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_wait.php');
 
 // The @herkes hint of a discussion, written after the wake (everyone_hint.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/everyone_hint.php');

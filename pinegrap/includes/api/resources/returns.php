@@ -283,8 +283,9 @@ function api_returns_get($params) {
 // every check of the screen and of the write function, before anything is
 // written, so a rehearsal answers what the call would. Pure: the caller reads
 // the refund plan (pg_return_refund_plan(), only for refund) and the approval
-// suggestion (pg_return_suggested_approval() and pg_return_approval_codes(),
-// only for approve).
+// suggestion and the address the customer would be told
+// (pg_return_suggested_approval(), pg_return_approval_codes() and
+// pg_return_send_address(), only for approve).
 //
 // Returns ok, http, code, field, message, to (the status the return moves
 // to) and options (what pg_return_staff_move() or pg_return_refund() take).
@@ -388,6 +389,14 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			}
 
+			// As pg_return_staff_move() refuses it: the customer would not
+			// read where to send the goods.
+			if (isset($context['send_address']) && pg_return_approval_needs_note($options, $context['send_address'])) {
+
+				return $refuse(422, 'validation_failed', pg_return_approval_note_text(), 'note');
+
+			}
+
 			break;
 
 		case 'ship':
@@ -464,7 +473,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 				}
 
-				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text() : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
+				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
 
 			}
 
@@ -553,6 +562,8 @@ function api_returns_update($params) {
 		$context['suggested'] = pg_return_suggested_approval($row);
 
 		$context['codes'] = pg_return_approval_codes(pg_return_previous_approvals((int)$row['id']));
+
+		$context['send_address'] = pg_return_send_address();
 
 	}
 

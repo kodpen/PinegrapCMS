@@ -125,7 +125,7 @@ function test_mail_bounce_spelling_readers()
 	}
 
 	pg_assert_contains("'mail_bounces'                 => array('find' => array('address' => 'bounce_keys')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php'));
-	pg_assert_contains("_pg_privacy_export_in('address', pg_mail_bounce_spellings_of(\$emails))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
+	pg_assert_contains("pg_privacy_address_where('mail_bounces', 'address', pg_mail_bounce_spellings_of(\$emails)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php'));
 	pg_assert_contains('pg_mail_bounce_spellings_of(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_suggest.php'));
 }
 

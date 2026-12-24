@@ -130,7 +130,7 @@ function ws_personal_plan_api_routes()
             'returns'      => 'WorkspacePersonalPlan',
             'summary'      => 'Change a plan',
             'description'  => 'Changes only the fields sent on a plan of the signed-in person; anybody else\'s plan is 404, a shared one too. people replaces the list. A repeating plan changes as a whole series, or with mode and day one time or it and those after.' . $errors . ' Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
-            'details'      => 'A changed reminder moment reminds again. PATCH is accepted beside POST.' . $who,
+            'details'      => 'A changed reminder moment reminds again. A plan with away true stands for the person\'s "I am away" days (GET /workspace/mail/away): moved here, the automatic answer and the stand-in go by the new days, at most 366; deleted, both end. PATCH is accepted beside POST.' . $who,
             'params'       => array_merge(array($id), $fields, $times_body),
         ),
 
@@ -180,6 +180,8 @@ function ws_api_personal_plan_schema()
         'visibility' => 'string',
         'owner_id'   => 'integer',
         'mine'       => 'boolean',
+        // The days of GET /workspace/mail/away.
+        'away'       => 'boolean',
         'people'     => 'array',
         'owner_name' => 'string',
         'time_day'     => 'string',

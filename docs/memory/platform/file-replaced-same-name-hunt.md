@@ -12,6 +12,7 @@ module: asset_version, picture_file_actions
 - `pg_version_assets()` stamped only `src`, `href` and `srcset`: a hero background in a `style` attribute or `<style>` block, a video's `poster`, and an address with a `#fragment` kept the old picture (`designer/stored-picture-stamp-output.md`).
 - The panel search, product picker, All Design Files, Pick Wave, task products, Workspace pins and Marketplace Products drew the old thumbnail (`panel-picture-change-stamp.md`).
 - A picture turned from the picture menu or with the File Manager's Rotate stayed unturned in the other languages until the daily sweep.
+- A record's document replaced on Edit Submitted Form by one of the same name was stored as `name[1].pdf` and the first address answered 404: the new file takes the freed name (`pg_submitted_form_upload_take_name()`, #19309). Sent under another name it has its own address. The API's update and the designer's Preview still give a new name.
 - Tests: `tests/replaced_background_stamp_test.php`, `replaced_product_picture_test.php`, `replaced_picture_languages_test.php`, `get_file_script_cache_test.php`.
 
 ## Which places followed later (#18550, #18525, #18526)?

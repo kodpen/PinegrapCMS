@@ -250,7 +250,8 @@ function pg_order_receipt_notes($order_id)
         return $notes;
     }
 
-    $order = db_item("SELECT status, user_id, contact_id, reference_code, billing_email_address FROM orders WHERE id = '$order_id'");
+    $order = db_item("SELECT id, status, user_id, contact_id, reference_code, billing_email_address FROM orders WHERE id = '$order_id'");
+    $order['user_id'] = pg_order_rights_user_id($order);
     $account_contact_id = pg_order_rights_contact_id($order['user_id'], 0);
     $contact_id = ($account_contact_id > 0) ? $account_contact_id : (int) $order['contact_id'];
     $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '$contact_id'");

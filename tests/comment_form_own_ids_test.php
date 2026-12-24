@@ -158,7 +158,7 @@ function test_comment_form_classic_block_joins_the_record()
 	pg_assert_same(2, substr_count($source, "onsubmit=\"this.querySelector(\\'.add_comment_button\\').disabled = true; return true\""), 'both looks');
 	pg_assert_contains('$html = pg_comments_page_own_ids($html, $form_pages);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php'), 'the widget');
 
-	pg_assert_contains("get_comment_label(array('label' => \$question_post ? lang('Question') : \$comments_label))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php'), 'a refused question is called a question');
+	pg_assert_contains("? lang('Answer') : lang('Question'))\n    : \$comments_label));", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php'), 'a refused question is called a question');
 
 	foreach (array('frontend.src.js', 'frontend.min.js') as $file) {
 		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);

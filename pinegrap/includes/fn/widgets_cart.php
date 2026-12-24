@@ -210,6 +210,62 @@ function pg_cart_payment_periods_html($amounts)
 }
 
 /**
+ * The elements that take a shopping cart section's place when the designer
+ * opens it ("Convert to design elements"), the twin of _sdCartPart(): the
+ * applied offers box (pg_cart_applied_offers_html()) and the recurring
+ * totals (pg_cart_payment_periods_html()), each around a list of
+ * pg_sw_list_cart_rows()'s rows in the markup the section prints. Empty for
+ * any other section.
+ *
+ * @param string $section
+ * @return array tree nodes
+ */
+function pg_cart_part($section)
+{
+    $list = function ($source, $kids) {
+        return array('type' => 'loop_area', 'props' => array('source' => $source), 'children' => $kids);
+    };
+    $bound = function ($tag, $class, $name, $token) {
+        return pg_sw_part_el($tag, $class, $name, array('_bindings' => array('text' => $token)));
+    };
+    if ($section === 'applied_offers') {
+        // One offer or several: the heading in its own words for each.
+        $heading = function ($text, $when) {
+            return pg_sw_part_el('div', 'fw-semibold small mb-1', lang('Heading'), $when, array(
+                pg_sw_part_el('i', 'bi bi-tag-fill me-1', lang('Icon')),
+                pg_sw_part_el('span', '', lang('Text'), array('text' => $text)),
+            ));
+        };
+        return array(pg_sw_part_el('div', 'pg-cart-applied-offers alert alert-success py-2 px-3 mb-2', lang('Applied Offers'),
+            pg_sw_part_when('__applied_offers_count', 'gt', '0'), array(
+                $heading(lang('Applied Offers'), pg_sw_part_when('__applied_offers_count', 'gt', '1')),
+                $heading(lang('Applied Offer'), pg_sw_part_when('__applied_offers_count', 'eq', '1')),
+                pg_sw_part_el('ul', 'mb-0 ps-3 small', lang('Offers applied to the cart'), array(), array(
+                    $list('cart.offers', array($bound('li', '', lang('Offer text'), '__offer_text'))),
+                )),
+            )));
+    }
+    if ($section === 'payment_periods') {
+        return array(pg_sw_part_el('table', 'table pg-cart-payment-periods', lang('Recurring totals by period'),
+            array('_bindings' => array('eo_visible_if' => 'has_recurring_products')), array(
+                pg_sw_part_el('tbody', '', lang('Body'), array(), array(
+                    $list('cart.periods', array(
+                        pg_sw_part_el('tr', '', lang('Payment Period'), array(), array(
+                            // The words in an element of their own: the canvas draws a
+                            // table cell's children alone, not a sentence it holds.
+                            pg_sw_part_el('th', 'text-end w-100', lang('Payment Period'), array('_attrs' => array(array('name' => 'scope', 'value' => 'row'))), array(
+                                pg_sw_part_sentence('span', '', lang('Text'), lang('{var:1} Subtotal:'), '__period_name'),
+                            )),
+                            $bound('td', 'text-end text-nowrap', lang('Subtotal'), '__period_subtotal'),
+                        )),
+                    )),
+                )),
+            )));
+    }
+    return array();
+}
+
+/**
  * A row's marked spans (_pg_sw_mark_visibility()) resolved for the row's
  * own flags only: a span under any other flag stays for the surround's
  * pass. Pure.
@@ -1150,6 +1206,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     $has_shippable_item = false;
     $applied_offers_html  = '';
     $applied_offers_count = 0;
+    // The offers of that box as rows (id, code, description), for the
+    // cart.offers list.
+    $_cart_offers = array();
 
     // Cart form id — computed EARLY so per-item product-form inputs
     // (rendered inside the items loop) can use HTML5 form="..." to
@@ -1291,6 +1350,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // target product is in cart) make the list.
         $_pg_auto_ids   = array();
         $_pg_auto_label = array();   // id => 'description'
+        $_pg_offer_rows = array();   // id => the offer's row
         $_pg_order_code = (string)db_value(
             "SELECT special_offer_code FROM orders WHERE id = '$oid_esc' LIMIT 1"
         );
@@ -1405,6 +1465,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 if ($_pg_has_applicable) {
                     $_pg_auto_ids[$_pg_aid]   = 1;
                     $_pg_auto_label[$_pg_aid] = pg_offer_public_label($_pg_aor);
+                    $_pg_offer_rows[$_pg_aid] = $_pg_aor;
                 }
             }
         }
@@ -1429,6 +1490,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 if (is_array($_pg_desc_rows)) {
                     foreach ($_pg_desc_rows as $_pg_dr) {
                         $_pg_lookup_labels[(int)$_pg_dr['id']] = pg_offer_public_label($_pg_dr);
+                        $_pg_offer_rows[(int)$_pg_dr['id']] = $_pg_dr;
                     }
                 }
             }
@@ -1437,6 +1499,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $_pg_desc = isset($_pg_lookup_labels[$_pg_oid_each]) ? $_pg_lookup_labels[$_pg_oid_each] : '';
                 if ($_pg_desc === '') continue;
                 $_pg_offer_labels[] = $_pg_desc;
+                $_cart_offers[] = $_pg_offer_rows[$_pg_oid_each];
             }
             // The token counts what the visitor can actually see, so a
             // designer binding on it does not announce offers the list does
@@ -2235,9 +2298,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
     }
 
-    // The cart list's rows (widgets_lists_cart.php), filed only when the
-    // tree drew one.
-    if (pg_sw_list_wanted('cart')) pg_sw_list_publish('cart', pg_sw_list_cart_rows($items));
+    // The recurring amount of each payment period, formatted.
+    $_cart_periods = array();
+    foreach (pg_cart_payment_periods($items) as $_period => $_cents) $_cart_periods[$_period] = $fmt_money($_cents);
+
+    // The rows of the cart's lists (widgets_lists_cart.php), filed only when
+    // the tree drew one.
+    $_cart_lists    = pg_sw_list_wanted('cart');
+    $_offers_listed = isset($_cart_lists['cart.offers']);
+    if ($_cart_lists) pg_sw_list_publish('cart', pg_sw_list_cart_rows($items, $_cart_offers, $_cart_periods));
 
     // ── Static tokens ──────────────────────────────────────────────────────
     // Currency-bearing tokens are NOT h()'d (entity preservation, see note
@@ -2249,8 +2318,6 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         'has_shipping_charge' => $shipping_cents > 0)
         + pg_cart_layout_flags($items, $discount_cents,
             $special_offer_lbl !== '' || $special_offer_msg !== '' || $special_offer_code_value !== '', $_cart_currency_code);
-    $_cart_periods = array();
-    foreach (pg_cart_payment_periods($items) as $_period => $_cents) $_cart_periods[$_period] = $fmt_money($_cents);
 
     $static_values = array(
         // The key the cart list reads: the whole cart.
@@ -2398,7 +2465,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // $body at the proper position — no string-level prepend needed.
     // Applied offers still use the placeholder-marker mechanism for designer
     // control; if no marker was placed, append them after the messages too.
-    if (!$applied_placeholder_used && $applied_offers_html !== '') {
+    // A tree that lists the offers itself (cart.offers) has them already.
+    if (!$applied_placeholder_used && !$_offers_listed && $applied_offers_html !== '') {
         // Inject applied offers right after messages in $body via simple
         // marker swap. The messages node emits a known wrapper we can split
         // on; if not present, prepend to the form body as a last resort.
@@ -3236,6 +3304,46 @@ function pg_express_order_empty_html($messages_html)
         . '</div>';
 }
 
+/**
+ * Whether the express order draws its own terms row (the agree_terms box).
+ * With the legal documents on, the pre-information form and the distance
+ * sales contract are the terms; a page that names a terms page keeps its
+ * box, which submit_order.php then asks for. Pure.
+ *
+ * @param bool   $documents_on    pg_legal_documents_enabled()
+ * @param string $terms_page_name the page's terms page, '' for none
+ * @return bool
+ */
+function pg_eo_draws_terms_row($documents_on, $terms_page_name)
+{
+    return !$documents_on || ((string)$terms_page_name !== '');
+}
+
+/**
+ * Take the terms row out of the tree about to be drawn: a label written
+ * around the agree_terms box goes whole, otherwise the box, the label that
+ * names it and a block they leave empty. Runs after the field bindings,
+ * which name the box. Pure.
+ *
+ * @param array $tree the copy being drawn, never the saved one
+ */
+function pg_eo_leave_out_terms_row(&$tree)
+{
+    $drop_labels = function (&$node) use (&$drop_labels) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            if (is_array($child) && strtolower((string)($child['props']['tag'] ?? '')) === 'label'
+                && _eo_tree_asks_opt_in($child, 'agree_terms')) continue;
+            $drop_labels($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $drop_labels($tree);
+    _pg_member_drop_control($tree, 'agree_terms');
+}
+
 // ========================== EXPRESS ORDER (Phase 1) ==========================
 // Single-page checkout: cart + billing + (shipping when needed) + payment.
 // Submits to the legacy `express_order.php` action handler so all order /
@@ -3763,6 +3871,15 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         )
     );
 
+    // ── Terms row ────────────────────────────────────────────────────────────
+    // The terms page is read as submit_order.php reads it.
+    $_eo_draws_terms = true;
+    if (pg_legal_documents_enabled()) {
+        $_eo_terms_row = $_eo_page_id > 0 ? db_q(pg_order_checkout_page_sql('express_order'), array((string)$_eo_page_id)) : false;
+        $_eo_terms_row = $_eo_terms_row ? mysqli_fetch_assoc($_eo_terms_row) : null;
+        $_eo_draws_terms = pg_eo_draws_terms_row(true, (string)($_eo_terms_row['page_name'] ?? ''));
+    }
+
     // ── Designer bindings dispatch ───────────────────────────────────────────
     // If the saved tree contains nodes flagged with `_bindings.eo_section='X'`
     // we hand control to the designer-bindings render path: walk the tree,
@@ -3781,7 +3898,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'payment'                => $payment_html,            // legacy full block
         'payment_methods'        => _eo_render_payment_methods_only($_eo_lf, $_eo_hosted_card_html) . $_eo_cod_html,
         'installment'            => _eo_render_installment_box($_eo_lf),
-        'terms'                  => _eo_render_terms_section($_eo_lf),
+        'terms'                  => $_eo_draws_terms ? _eo_render_terms_section($_eo_lf) : '',
         'totals'                 => $totals_html,
         'saved_cart_link'        => _eo_render_saved_cart_link(),
         // Address-book select — surfaces distinct billing addresses the
@@ -4006,7 +4123,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 && (isset($_eo_multi_recipient) && $_eo_multi_recipient),
             'has_offers'         => !empty($_eo_offers['upsell_offers']) || !empty($_eo_offers['pending_offers']),
             'has_upsell'         => !empty($_eo_offers['upsell_offers']),
-            'has_terms'          => true,  // terms section is always available
+            'has_terms'          => $_eo_draws_terms,
             // The pre-information form and the distance sales contract are
             // switched on: their required acceptance boxes show. Off, the
             // boxes would block a checkout the server does not ask them for.
@@ -4114,6 +4231,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if ($_eo_lf) _eo_fit_district_field($tree_decoded_for_eo, $_eo_ship_rid);
         if ($_eo_lf) _eo_fit_tax_number_field($tree_decoded_for_eo);
         if ($_eo_lf) _eo_apply_field_bindings($tree_decoded_for_eo, $_eo_lf, $_eo_ship_rid);
+        if (!$_eo_draws_terms) pg_eo_leave_out_terms_row($tree_decoded_for_eo);
         if ($_eo_lf) _eo_prefill_input_values_in_tree($tree_decoded_for_eo, $_eo_lf);
         // The shipping and billing state as a text box and a pick list, the
         // country deciding which posts (_eo_state_list_scripts() below).
@@ -5468,7 +5586,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
 
         // Label: name - description (price), plus the out-of-stock line when
         // there is one. Same composition legacy used.
-        $text = ((string)$r['name'] !== '' ? (string)$r['name'] . ' - ' : '') . (string)$r['short_description'];
+        $text = pg_product_pair_name($r['name'], $r['short_description']);
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
             $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';

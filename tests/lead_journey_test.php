@@ -322,7 +322,7 @@ function test_lead_journey_panel_user_gets_no_row()
 
 function test_lead_journey_each_tie_path_names_its_act()
 {
-	pg_assert_contains("pg_lead_tie('newsletter', (int) \$pg_fs_link['c']", lead_journey_test_source('confirm_subscription.php'), 'the double opt-in yes');
+	pg_assert_contains("pg_lead_tie('newsletter', (int) \$pg_fs_contact_id", lead_journey_test_source('confirm_subscription.php'), 'the double opt-in yes');
 	pg_assert_contains("pg_lead_tie('newsletter', (int) \$contact['id']", lead_journey_test_source('email_preferences.php'), 'a yes on the e-mail preferences');
 
 	$auth = lead_journey_test_source('includes/authentication.php');

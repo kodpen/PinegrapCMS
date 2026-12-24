@@ -4,7 +4,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 ---
 
 ## What are operations alerts?
-- Failures and the sales watch, told on the panel bell (`ops-alerts-bell.md`), by e-mail and as device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`, `holds`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
+- Failures and the sales watch, on the bell (`ops-alerts-bell.md`), by e-mail and device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`, `holds`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
 
 ## Where is an alert stored?
 - A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner, 2026-10-19). `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (`ops-alerts-status-chip.md`).
@@ -19,16 +19,16 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - Settings › Updates and maintenance › Alerts (`pgset-alerts`, #3968). Thresholds, 0 = off: `ops_alert_error_rate` 50/h, `ops_alert_disk_percent` 10 (also under 1 GB), `ops_alert_mail_failures` 10/day, `ops_alert_cert_days` 14. `OPS_ALERT*` constants in `init.php`; `OPS_ALERTS` reads 0 before the upgrade.
 
 ## Where is each source checked?
-- `pg_ops_alerts_run()` from the general job every tick: checks at most every 10 min, a tick overlapping a pass skips (`data/temp/ops_alerts.lock`); a failing check is logged.
+- `pg_ops_alerts_run()` from the general job every tick: checks at most every 10 min, a tick overlapping a pass skips (`data/temp/ops_alerts.lock`).
 - `backup_stale`: `pg_backup_age_state()` gives `'warn'` (a month, `backup-age-rule.md`); never backed up: no alert. `backup_failed`: `auto_backup.php` with `pg_backup_last_error()`, or no pdo_mysql. `backup_remote_failed`: `pg_backup_remote_record()`.
 - `integrity`: `check_directory_file_integrity()`, cwd = software dir; not in development mode.
 - `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the commonest message.
 - `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: a day's unsent `mail_outbox` rows. `webhook_failing`: `api_webhooks.status` failing.
 - `security_finding`: a new open critical or high finding, told once (`waf/security-scan-card.md`); not in development mode.
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
-- `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: `commerce/payment-callback.md`, `commerce/payment-unclear-alert.md`.
+- `connection_stopped`: `api/api-connected-accounts-stopped.md`. `accounting_sync_failed`: `api/accounting-sync-log.md`. `payment_notice`: `commerce/payment-callback.md`, `commerce/payment-unclear-alert.md`.
 - `group => 'sales'`: the sales watch's sources (`commerce/sales-watch.md`); `'shipping'`: the delivery tower's pass (`commerce/delivery-tower-alerts-events.md`).
-- `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged each pass; a failed read is silent. Chain: `certificate-chain-key-check.md`.
+- `cert_expiring`: https and a public host only; read daily (`pg_ops_certificate_end()`), judged each pass. Chain: `certificate-chain-key-check.md`.
 
 ## Which scheduled jobs count as stopped?
 - The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it alone is named, with its part (`general-job-parts.md`); System Status and `health.php` call `pg_ops_alerts_check_cron()` too.

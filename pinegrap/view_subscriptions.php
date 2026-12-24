@@ -107,7 +107,7 @@ if ($subscription_id > 0) {
 
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
-        array(lang('Product'), h((string) $row['product_name'])),
+        array(lang('Product'), pg_subscription_operator_product_html($row)),
         array(lang('Amount'), $output_amount($row['amount'], $row['currency'])),
         array(lang('Period'), h(pg_subscription_operator_period_label((string) $row['period']))),
         array(lang('Status'), $output_status($status)
@@ -287,7 +287,7 @@ if ($subscription_id > 0) {
             'cells' => array(
                 'subscription' => pg_list_cell('<a href="view_subscriptions.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
                 'customer' => pg_list_cell($output_customer($row)),
-                'product' => pg_list_cell(h((string) $row['product_name'])),
+                'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
                 'status' => pg_list_cell($output_status($status)),

@@ -130,20 +130,21 @@ function pg_waiting_booking_pick($bookings, $in_queue, $now, $name = '')
 }
 
 /**
- * The start and end (exclusive) of a day in the site's zone, unix UTC.
+ * The start and end (exclusive) of a place's day in the site's zone, unix
+ * UTC: from its midnight to the next one, or to the end of the opening that
+ * runs on past it, so at 00:10 a booking of 23:45 is still today's.
  *
- * @param int $now
+ * @param array $place hours, exceptions
+ * @param int   $now
  * @return int[] array(start, end)
  */
-function pg_waiting_day_bounds($now)
+function pg_waiting_day_bounds($place, $now)
 {
-    $day = new DateTime('@' . (int) $now);
-    $day->setTimezone(new DateTimeZone(date_default_timezone_get()));
-    $day->setTime(0, 0, 0);
-    $start = $day->getTimestamp();
-    $day->modify('+1 day');
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $day = (string) preg_replace('/^(\d{4})(\d{2})(\d{2})$/', '$1-$2-$3', (string) pg_waiting_place_day($place, $now));
+    $night = pg_waiting_night_ends_at(pg_booking_hours_clean($place['hours'] ?? array()), pg_booking_exceptions_clean($place['exceptions'] ?? array()), $day, $zone);
 
-    return array($start, $day->getTimestamp());
+    return array(pg_booking_wall_time($day, '00:00', $zone), max($night, pg_booking_wall_time($day, '24:00', $zone)));
 }
 
 /**
@@ -187,7 +188,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null, $name = ''
         return null;
     }
 
-    list($start, $end) = pg_waiting_day_bounds($now);
+    list($start, $end) = pg_waiting_day_bounds($place, $now);
     $staff = implode(',', array_map('intval', $place['settings']['booking_staff']));
     $rows = (array) db_items("SELECT id, start_at, status, phone, email, name FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
     $rows = array_values(array_filter($rows, function ($row) use ($phone, $email) {

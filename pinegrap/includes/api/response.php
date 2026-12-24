@@ -65,6 +65,15 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
+	// What the items of a list held that nobody reads (router.php). Before the
+	// hook and the Idempotency-Key's record, so an MCP client and a retry read
+	// it too.
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('api_unread_answered')) {
+
+		$body = api_unread_answered($body, api_unread_note());
+
+	}
+
 	// Anything the shared code printed on the way here - a notice out of
 	// functions.php, a stray warning - is in the buffer and would sit in front
 	// of the JSON and make it unparseable. That is precisely how the previous
@@ -687,8 +696,9 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // The only way to fail. $code is the stable machine identifier, $message the
 // translated sentence, $field the offending input when there is one, $errors
 // every refused field when the router found more than one way the call was
-// wrong (api_fail_field_errors()).
-function api_fail($status_code, $code, $message, $field = null, $errors = null) {
+// wrong (api_fail_field_errors()), $id the record already there that a conflict
+// is about, for a client that goes on with it.
+function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null) {
 
 	$error = array(
 		'code'       => $code,
@@ -705,6 +715,12 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null) 
 	if (is_array($errors) && !empty($errors)) {
 
 		$error['errors'] = array_values($errors);
+
+	}
+
+	if ($id !== null) {
+
+		$error['id'] = (int)$id;
 
 	}
 

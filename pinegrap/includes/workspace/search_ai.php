@@ -1310,7 +1310,7 @@ function ws_search_ai_message_where($words, $times)
     $words = trim((string) $words);
 
     if ($words !== '') {
-        $where[] = '(' . ws_text_like_sql('body', $words) . (function_exists('ws_voice_search_or') ? ws_voice_search_or(e(escape_like($words))) : '') . ')';
+        $where[] = '(' . ws_palette_text_sql('body', $words) . (function_exists('ws_voice_search_or') ? ws_voice_search_or(e(escape_like($words))) : '') . ')';
     }
 
     if ((int) $times['start'] > 0) {

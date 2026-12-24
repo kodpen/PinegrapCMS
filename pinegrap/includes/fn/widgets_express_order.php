@@ -110,6 +110,22 @@ function pg_express_order_code_changed($posted, $stored)
 }
 
 /**
+ * Whether a gift card code was typed on the express order page or the order
+ * preview and sent with the purchase button. A card pays only once it is
+ * applied to the order, so such a submit takes the card first and the page
+ * comes back with the new total instead of charging the order without it.
+ * A page without the box, or a list posted for it, holds nothing back. Pure.
+ *
+ * @param mixed $posted   $_POST['gift_card_code'], null when not sent
+ * @param bool  $enabled  the store takes gift cards (ECOMMERCE_GIFT_CARD)
+ * @return bool
+ */
+function pg_checkout_gift_card_typed($posted, $enabled)
+{
+    return $enabled && is_string($posted) && (trim($posted) !== '');
+}
+
+/**
  * What follows a quantity the express order page wrote, as on the cart pages
  * (cart_action.php, shopping_cart.php): 'drop_units' when the line went
  * down (the File Upload answers and gift card recipients of the units above
@@ -3014,12 +3030,10 @@ function _eo_payment_method_label_html($method)
 // another, installment selector in a third).
 function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()); the card
-    // only while a card brand is accepted.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-    if (pg_erp_open_account_option() !== null)                                                    $methods[] = 'On Account';
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">' . h(lang('No payment methods are configured. Please contact the site administrator.')) . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3042,6 +3056,47 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '</div>';
     }
     return _eo_payment_box_html($html . $hosted);
+}
+
+/**
+ * The payment methods the widget offers an order, as submit_order.php takes
+ * them: the checkout's one list (pg_payment_checkout_methods(), the card only
+ * while a card brand is accepted), then "Put it on my account" for a member
+ * whose ERP account has a credit limit. An order with a recurring line gets
+ * no redirect method and not the account: neither can be charged again.
+ *
+ * @param bool       $recurring   the order has a recurring line with a price
+ * @param array|null $on_account  pg_erp_open_account_option()
+ * @return array methods
+ */
+function _eo_payment_methods_offered($recurring, $on_account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+
+    if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
+        $methods[] = 'On Account';
+    }
+
+    return $methods;
+}
+
+/**
+ * What stands in the place of the methods when the order is offered none: a
+ * recurring order can be left without one in a store that has methods for
+ * other orders.
+ *
+ * @param bool $recurring the order has a recurring line with a price
+ * @return string
+ */
+function _eo_no_payment_method_html($recurring)
+{
+    return '<div class="alert alert-warning mb-0">'
+         . h($recurring
+             ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
+             : lang('No payment methods are configured. Please contact the site administrator.'))
+         . '</div>';
 }
 
 /**
@@ -3757,21 +3812,11 @@ function _eo_render_installment_box($lf)
 
 function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()): the card
-    // (only while a card brand is accepted), PayPal Express Checkout, Pay
-    // With Iyzico, the redirect drivers switched on, Offline Payment.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-
-    // Put it on my account (ERP, 10.60): only for a member whose account has a
-    // credit limit; submit_order.php weighs the order against it.
-    if (pg_erp_open_account_option() !== null) {
-        $methods[] = 'On Account';
-    }
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
 
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">'
-             . h(lang('No payment methods are configured. Please contact the site administrator.'))
-             . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -4102,7 +4147,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
                 billing_city, billing_state, billing_zip_code, billing_country,
                 billing_phone_number, billing_fax_number, billing_email_address,
                 custom_field_1, custom_field_2, opt_in, po_number, tax_exempt,
-                referral_source_code
+                referral_source_code, special_offer_code
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
@@ -4182,6 +4227,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         elseif (!empty($contact['lead_source']))      $rs = (string)$contact['lead_source'];
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
+    _eo_prefill_offer_code($lf, $order);
     _eo_prefill_billing_boxes($lf, $order);
     // Identity / tax number and tax office: kept on the contact, not on the
     // order, so a member finds them filled in the next time.
@@ -4197,6 +4243,18 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     if ($lf->prefill()) {
         $lf->assign_field_value('billing_same_as_shipping', empty($order['billing_address_1']) ? '1' : '');
     }
+}
+
+// The offer code box always shows the code the order holds, whatever an
+// earlier submit left in the session: express_order.php writes a posted box to
+// the order (a refused code leaves the order's own), and the cart, an offer
+// link or an affiliate link can change the code after it. A box drawn without
+// the order's code would be read as the code taken out by the visitor
+// (pg_express_order_code_changed()) and drop the discount.
+function _eo_prefill_offer_code($lf, $order)
+{
+    if (!$lf) return;
+    $lf->assign_field_value('special_offer_code', (string) ($order['special_offer_code'] ?? ''));
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
@@ -4224,7 +4282,9 @@ function _eo_prefill_billing_boxes($lf, $order)
 //   2. address_book row matching (user_id, ship_to_name)  ← PREFERRED, except
 //      over an address typed before the sign-in (pg_checkout_saved_address())
 //   3. ship_tos columns from this order
-//   4. countries.default_selected for country fallback
+//   4. the name of the account's contact, while both name fields are empty
+//      (pg_checkout_account_name_read())
+//   5. countries.default_selected for country fallback
 function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
 {
     if (!$lf || !is_array($recipient) || empty($recipient['id'])) return;
@@ -4244,6 +4304,12 @@ function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
     }
 
     $source = $address_book ? $address_book : $recipient;
+
+    if ($viewer['signed_in'] && !$ghost && $viewer['contact_id'] > 0
+        && !$lf->field_in_session($prefix . 'first_name') && !$lf->field_in_session($prefix . 'last_name')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+        $source = pg_checkout_account_name_read($source, $rid, (string)($recipient['ship_to_name'] ?? ''), (int)$viewer['contact_id']);
+    }
 
     $fields = array(
         'salutation', 'first_name', 'last_name', 'company',

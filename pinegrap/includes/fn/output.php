@@ -3887,12 +3887,12 @@ function pg_account_menu($user, $options = array())
         $output .= $row($software_url . '/workspace_calendar_feed.php', 'bi-calendar-plus', lang('Calendar subscription'), $parent_target);
     }
 
-    // The start page, while the page it names still exists.
+    // The start page, while the user can open the page it names.
     if (!empty($user['home'])) {
-        $start_page_name = get_page_name($user['home']);
+        $start_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
 
         if ($start_page_name != '') {
-            $output .= $row(OUTPUT_PATH . $start_page_name, 'bi-bookmark-star', lang('My Start Page'), $parent_target);
+            $output .= $row(OUTPUT_PATH . encode_url_path($start_page_name), 'bi-bookmark-star', lang('My Start Page'), $parent_target);
         }
     }
 

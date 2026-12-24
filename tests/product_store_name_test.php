@@ -124,3 +124,15 @@ function test_product_pair_name_in_select_lists_and_sold_out_notices()
 		pg_assert_same(0, preg_match("/' - ' \\. (h\\()?\\\$row\\['short_description'\\]/", $source), $file . ' joins no empty name');
 	}
 }
+
+// The quick add list of the classic cart and Express Order, in the system and
+// the custom layout: a product with only its SKU is named by it alone.
+function test_product_pair_name_in_the_classic_quick_add_lists()
+{
+	foreach (array('get_shopping_cart.php', 'get_express_order.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('$output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;', $source, $file . ', system layout');
+		pg_assert_contains("\$output_label = h(pg_product_pair_name(\$product['name'], \$product['short_description'])) . \$output_price;", $source, $file . ', custom layout');
+		pg_assert_same(0, preg_match("/\\\$output_name = h\\([^;]*' - ';/", $source), $file . ' joins no empty name');
+	}
+}

@@ -81,7 +81,6 @@ $catalog = array(
     'details' => array(
         lang('Free tracked delivery in recycled packaging.'),
         lang('30 days to return, two years of warranty.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array_merge(array(
         'phones' => array(

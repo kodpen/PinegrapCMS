@@ -174,25 +174,54 @@ function pg_order_access_held_lines($order_id, $user_id)
         return array();
     }
 
-    $folders = pg_order_access_folders($lines);
+    // A folder opens with the access to any folder above it.
+    $above = array();
 
-    $endless = ($folders === array()) ? array() : db_values(
+    foreach (pg_order_access_folders($lines) as $folder) {
+        $above[$folder] = pg_order_access_folder_and_above($folder);
+    }
+
+    $asked = ($above === array()) ? array() : array_unique(array_merge(...array_values($above)));
+
+    $endless = ($asked === array()) ? array() : db_values(
         "SELECT aclfolder_folder
         FROM aclfolder
         WHERE
             (aclfolder_user = '" . (int) $user_id . "')
-            AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
+            AND (aclfolder_folder IN (" . implode(', ', $asked) . "))
             AND (
                 (aclfolder_rights = 2)
                 OR ((aclfolder_rights = 1) AND (expiration_date = '0000-00-00'))
             )");
 
+    $endless = array_map('intval', is_array($endless) ? $endless : array());
+
     $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . pg_order_rights_contact_id($user_id, 0) . "'");
 
     return pg_order_access_held_names(
         $lines,
-        is_array($endless) ? $endless : array(),
+        array_keys(array_filter($above, function ($folders) use ($endless) {
+            return array_intersect($folders, $endless) !== array();
+        })),
         is_array($contact) && pg_order_membership_lifetime($contact['member_id'], $contact['expiration_date']));
+}
+
+/**
+ * A folder and every folder above it.
+ *
+ * @param int $folder_id
+ * @return int[]
+ */
+function pg_order_access_folder_and_above($folder_id)
+{
+    $folders = array();
+
+    for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
+        $folders[$id] = $id;
+        $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
+    }
+
+    return array_values($folders);
 }
 
 /**
@@ -452,9 +481,10 @@ function pg_order_access_waiting($order_id)
 /**
  * What the receipt page, the receipt e-mail in both its halves and My
  * Account's order print in place of the products' own receipt messages: one
- * sentence while what the order sold is not open yet, or that the order is
- * cancelled. A product's message is written for a purchase that is open
- * ("Download now"), so it must not be shown before or after that.
+ * sentence while what the order sold is not open yet, the last day once it
+ * has ended, or that the order is cancelled. A product's message is written
+ * for a purchase that is open ("Download now"), so it must not be shown
+ * before or after that.
  *
  * @param int $order_id
  * @return array product id => HTML, pg_order_access_receipt_texts()
@@ -468,31 +498,96 @@ function pg_order_access_receipt_messages($order_id)
             order_items.product_id,
             products.grant_private_access,
             products.private_folder,
-            products.membership_renewal
+            products.membership_renewal,
+            IF((order_items.id > 0)" . pg_order_item_active_sql() . ", products.order_receipt_message, '') AS order_receipt_message
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '$order_id'
         ORDER BY order_items.id ASC");
 
+    $lines = is_array($lines) ? $lines : array();
+
     return pg_order_access_receipt_texts(
-        is_array($lines) ? $lines : array(),
+        $lines,
         pg_order_access_waiting($order_id),
-        (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled');
+        (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
+        pg_order_access_ended_folders($order_id, $lines));
+}
+
+/**
+ * The folders an order sold that its account can no longer open because the
+ * time it bought has ended.
+ *
+ * @param int   $order_id
+ * @param array $lines    rows with grant_private_access and private_folder
+ * @return array folder id => last day, Y-m-d
+ */
+function pg_order_access_ended_folders($order_id, array $lines)
+{
+    $folders = array();
+
+    foreach ($lines as $line) {
+        if (!empty($line['grant_private_access']) && ((int) $line['private_folder'] > 0)) {
+            $folders[(int) $line['private_folder']] = '';
+        }
+    }
+
+    $order = ($folders === array()) ? null : db_item(
+        "SELECT orders.order_date, orders.user_id, user.user_role
+        FROM orders
+        INNER JOIN user ON user.user_id = orders.user_id
+        WHERE
+            (orders.id = '" . (int) $order_id . "')
+            AND (orders.status IN ('complete', 'exported'))");
+
+    if (empty($order['user_id'])) {
+        return array();
+    }
+
+    foreach (array_keys($folders) as $folder_id) {
+        if (pg_folder_private_access($folder_id, $order['user_id'], $order['user_role'])['expired']) {
+            $folders[$folder_id] = pg_order_access_ended_until($folder_id, $order['user_id']);
+        }
+
+        if (!pg_order_access_ended_since($folders[$folder_id], $order['order_date'])) {
+            unset($folders[$folder_id]);
+        }
+    }
+
+    return $folders;
+}
+
+/**
+ * Whether access that ended is the one an order gave. The receipt e-mail is
+ * made before the order gives its access, so a day before the order's own is
+ * the end of an earlier purchase. Pure but for the site's time zone.
+ *
+ * @param mixed      $until      last day, Y-m-d; anything else is no day
+ * @param int|string $order_date
+ * @return bool
+ */
+function pg_order_access_ended_since($until, $order_date)
+{
+    return (preg_match('/^[1-9]\d{3}-\d{2}-\d{2}$/', (string) $until) === 1)
+        && ((string) $until >= date('Y-m-d', (int) $order_date));
 }
 
 /**
  * The products whose own receipt message is not shown, with what stands in
- * its place: the sentence once, at the first of them, '' at the others. The
+ * its place: each sentence once, at the first of them, '' at the others. The
  * reason something waits is for the staff only, so the sentence is the same
  * for each. Pure.
  *
  * @param array $lines     rows with product_id, grant_private_access,
- *                         private_folder and membership_renewal
+ *                         private_folder and membership_renewal; with
+ *                         order_receipt_message, a message an earlier product
+ *                         already prints is left out too
  * @param array $waiting   pg_order_access_waiting()
  * @param bool  $cancelled the order is cancelled
+ * @param array $ended     pg_order_access_ended_folders()
  * @return array product id => HTML
  */
-function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
+function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array())
 {
     $text = $cancelled
         ? lang('This order was cancelled.')
@@ -500,15 +595,39 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled)
 
     $texts = array();
 
+    // The products' own messages the page prints, by the first that has it.
+    $printed = array();
+
     foreach ($lines as $line) {
         $product_id = (int) ($line['product_id'] ?? 0);
 
-        $waits = (!empty($line['grant_private_access']) && isset($waiting['folders'][(int) ($line['private_folder'] ?? 0)]))
+        $folder_id = !empty($line['grant_private_access']) ? (int) ($line['private_folder'] ?? 0) : 0;
+
+        $waits = isset($waiting['folders'][$folder_id])
             || (!empty($waiting['membership']) && ((int) ($line['membership_renewal'] ?? 0) > 0));
 
-        if (($cancelled || $waits) && !isset($texts[$product_id])) {
-            $texts[$product_id] = ($texts === array()) ? '<p>' . h($text) . '</p>' : '';
+        if (isset($texts[$product_id])) {
+            continue;
         }
+
+        if ($cancelled || $waits) {
+            $sentence = $text;
+        } elseif (isset($ended[$folder_id])) {
+            $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
+        } else {
+            $message = trim((string) ($line['order_receipt_message'] ?? ''));
+
+            if (($message !== '') && (($printed[$message] ?? $product_id) !== $product_id)) {
+                $texts[$product_id] = '';
+            } else {
+                $printed[$message] = $product_id;
+            }
+
+            continue;
+        }
+
+        $html = '<p>' . h($sentence) . '</p>';
+        $texts[$product_id] = in_array($html, $texts, true) ? '' : $html;
     }
 
     return $texts;
@@ -607,57 +726,114 @@ function pg_order_access_notify($order_id, $order_number)
 function pg_order_access_ended_message($folder_id, $user_id)
 {
     // The folder and those above it: a row on any of them opened the page.
-    $folders = array();
-
-    for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
-        $folders[$id] = $id;
-        $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
-    }
+    $folders = pg_order_access_folder_and_above($folder_id);
 
     if ($folders === array()) {
         return pg_order_access_ended_html('', '', '');
     }
 
-    $until = db_value(
+    return pg_order_access_ended_html(pg_order_access_ended_until($folder_id, $user_id), ...pg_order_access_last_order(
+        $user_id,
+        "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', $folders) . "))"));
+}
+
+/**
+ * The last day an account's rows on a folder and those above it gave.
+ *
+ * @param int $folder_id
+ * @param int $user_id
+ * @return string Y-m-d, '' for no row
+ */
+function pg_order_access_ended_until($folder_id, $user_id)
+{
+    $folders = pg_order_access_folder_and_above($folder_id);
+
+    return ($folders === array()) ? '' : (string) db_value(
         "SELECT MAX(expiration_date)
         FROM aclfolder
         WHERE
             (aclfolder_user = '" . (int) $user_id . "')
             AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
             AND (aclfolder_rights = 1)");
-
-    return pg_order_access_ended_html($until, ...pg_order_access_last_order(
-        $user_id,
-        "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', $folders) . "))"));
 }
 
 /**
- * The account's newest order holding a product of a kind.
+ * Where the account buys again what an order sold it: the newest order
+ * holding a product of a kind, when the site's order page can put it into the
+ * cart again (pg_order_access_page_reorders()), else the page of the newest
+ * bought product that is still on sale.
  *
  * @param int    $user_id
  * @param string $product_sql condition on products
- * @return array order number and address, both '' without an order or a page
- *               that shows one
+ * @return array order number and address; '' as the number for a product's
+ *               page, both '' when there is neither
  */
 function pg_order_access_last_order($user_id, $product_sql)
 {
     $page = (string) get_page_type_url('view order');
 
-    $order = ($page === '') ? null : db_item(
-        "SELECT orders.id, orders.order_number
+    $sold = "
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (orders.user_id = '" . (int) $user_id . "')
             AND (orders.status IN ('complete', 'exported'))
-            AND (" . $product_sql . ")
-        ORDER BY orders.order_date DESC, orders.id DESC
-        LIMIT 1");
+            AND (" . $product_sql . ")";
 
-    return empty($order['id'])
+    if (($page !== '') && pg_order_access_page_reorders($page)) {
+        $order = db_item("SELECT orders.id, orders.order_number" . $sold . "
+            ORDER BY orders.order_date DESC, orders.id DESC
+            LIMIT 1");
+
+        return empty($order['id'])
+            ? array('', '')
+            : array((string) $order['order_number'], $page . '?id=' . (int) $order['id']);
+    }
+
+    if (!defined('ECOMMERCE') || !ECOMMERCE) {
+        return array('', '');
+    }
+
+    $product = db_item("SELECT products.address_name" . $sold . "
+            AND (products.enabled = '1')
+            AND (products.address_name <> '')
+        ORDER BY orders.order_date DESC, orders.id DESC, order_items.id ASC
+        LIMIT 1");
+    $detail_page = is_array($product) ? (string) pg_sw_catalog_detail_page_name() : '';
+
+    return ($detail_page === '')
         ? array('', '')
-        : array((string) $order['order_number'], $page . '?id=' . (int) $order['id']);
+        : array('', PATH . encode_url_path($detail_page) . '/' . encode_url_path((string) $product['address_name']));
+}
+
+/**
+ * Whether the site's order page offers to buy the order again. The classic
+ * page has its Reorder button; a designed one only where its order widget
+ * places the reorder link, which the shipped designs do not.
+ *
+ * @param string $url the order page's address (get_page_type_url())
+ * @return bool
+ */
+function pg_order_access_page_reorders($url)
+{
+    if (pg_page_type_live_row('view order')) {
+        return true;
+    }
+
+    foreach (pg_sw_widget_pages('order_view') as $page) {
+        if (PATH . encode_url_path((string) $page['page_name']) !== (string) $url) {
+            continue;
+        }
+
+        $widget = pg_sw_page_widget($page['page_id'], 'order_view');
+
+        return is_array($widget) && (strpos(
+            (string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . (int) $widget['id'] . "'"),
+            '__reorder_url') !== false);
+    }
+
+    return false;
 }
 
 /**
@@ -682,18 +858,20 @@ function pg_order_access_ended_html($until, $order_number, $order_url)
 }
 
 /**
- * The link from an ended access to the order that sold it, marked as the one
- * a designed error page keeps (pg_sw_error_message_html()). Pure but for
- * lang().
+ * The link from an ended access to the order that sold it, or to the
+ * product's page (pg_order_access_last_order()), marked as the one a designed
+ * error page keeps (pg_sw_error_message_html()). Pure but for lang().
  *
- * @param string $order_number
+ * @param string $order_number '' for a product's page
  * @param string $order_url
  * @return string HTML
  */
 function pg_order_access_order_link_html($order_number, $order_url)
 {
     return '<a class="pg-error-link" href="' . h($order_url) . '">'
-        . h(lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))) . '</a>.';
+        . h(((string) $order_number !== '')
+            ? lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))
+            : lang('Buy it again')) . '</a>.';
 }
 
 /**

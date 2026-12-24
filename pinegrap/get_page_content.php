@@ -1336,6 +1336,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "Sorry, we don\'t have any verified addresses for that Country.":"' . lang('Sorry, we don\'t have any verified addresses for that Country.') . '",
                 "Sorry, we don\'t have any verified addresses for that State.":"' . lang('Sorry, we don\'t have any verified addresses for that State.') . '",
                 "The shipping address fields have been updated with":"' . lang('The shipping address fields have been updated with') . '",
+                "The shipping methods cannot be read now. They will be asked for again when there is a connection.":"' . escape_javascript(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')) . '",
                 "Remove Advanced Search":"' . lang('Remove Advanced Search') . '",
                 "Add Advanced Search":"' . lang('Add Advanced Search') . '",
                 "Attribute Helper":"' . lang('Attribute Helper') . '",
@@ -4825,8 +4826,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $liveform->assign_field_value('name', pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']));
                             }
                             
+                            // Staff's answer in a customer's conversation is signed with the site's
+                            // name when the name is left empty (add_comment.php); the field says so.
+                            $comment_name_hint = '';
+
+                            if ($comment_form_signed_in && ($item_type == 'submitted_form')) {
+                                $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
+                                    : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
+
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], $form_submitter_user_id)) {
+                                    $comment_name_hint = pg_comment_name_hint();
+                                }
+                            }
+
                             // output the name input field
-                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'class'=>$cm_text));
+                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'placeholder'=>$comment_name_hint, 'class'=>$cm_text));
                         
                         // Else the user is signed in and may not type a name: the name comes from
                         // pg_comment_member_name(), which add_comment.php asks too. On a page of a
@@ -6412,7 +6426,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
-            $pg_list_page = pg_record_list_page($page_id);
+            $pg_list_page = pg_record_list_page($page_id, $pg_blog_form_id);
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(

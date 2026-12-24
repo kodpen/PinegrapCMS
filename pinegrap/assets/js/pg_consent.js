@@ -169,11 +169,27 @@
     // consent log row for each category that changed. A beacon outlives the
     // reload a withdrawal triggers; it is sent as a form post, so it needs
     // no preflight. Nothing is posted when the value did not change.
+    // Offline a browser takes a beacon and drops it: the value before is
+    // kept instead, and the change goes out from send_unsent().
     function report(before, after) {
         var url = root.getAttribute('data-log');
+        var first = unsent();
 
-        if (!url || before === after) {
+        if (first !== null) {
+            before = first;
+            unsent('');
+        }
+
+        if (!url || (before || '') === after) {
             return;
+        }
+
+        if (navigator.onLine === false && unsent(before || NONE)) {
+            return;
+        }
+
+        if (before === NONE) {
+            before = '';
         }
 
         var body = 'before=' + encodeURIComponent(before || '') + '&answer=' + encodeURIComponent(after);
@@ -193,6 +209,48 @@
         request.setRequestHeader('Content-Type', type);
         request.send(body);
     }
+
+    // The value before an answer given offline: read without an argument
+    // (null for none), written with one, removed with ''. Answers whether it
+    // was written; a browser without the storage answers null or false.
+    var UNSENT = 'pg_consent_unsent';
+    var NONE = 'none';
+
+    function unsent(value) {
+        try {
+            if (value === undefined) {
+                return window.localStorage.getItem(UNSENT);
+            }
+
+            if (value === '') {
+                window.localStorage.removeItem(UNSENT);
+            } else {
+                window.localStorage.setItem(UNSENT, value);
+            }
+
+            return true;
+        } catch (e) {
+            return (value === undefined) ? null : false;
+        }
+    }
+
+    // Once the line is back, on this page or a later one.
+    function send_unsent() {
+        if (navigator.onLine === false || unsent() === null) {
+            return;
+        }
+
+        var now = raw();
+
+        if (now === null) {
+            unsent('');
+        } else {
+            report(null, now);
+        }
+    }
+
+    window.addEventListener('online', send_unsent);
+    send_unsent();
 
     // ── Held scripts and players ────────────────────────────────────────
 

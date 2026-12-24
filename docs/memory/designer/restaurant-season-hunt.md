@@ -11,6 +11,7 @@ description: Bug hunt of a restaurant's site over one season (menu, sold out, QR
 - "Reserve a place" of an event sent its name alone: the day was empty and the required Hour offered the two sittings, so a class at 10:00 arrived as a lunch. The link sends `day` and the fixed text "When the event starts", an answer of its own after the sittings' times; choosing it asks for the event's name.
 - The page of an event that is over still offered a place. It carries the lists' filter (`$coming_events`) and answers 404 with "It may have passed".
 - The band over the footer sent twelve guests or more to the private rooms while the form takes eight; the bread with cultured butter was marked Vegan; each course listed its sample dishes in reverse.
+- Publish made "Table for two" and "Table for four" for the chef's table's page, at lunch and dinner from Tuesday to Sunday, closed days among them (#19270). `$chefs_table_booking` in `parts.php` makes one service, one sitting from 19:00 on each day of `$days` with dinner.
 
 ## Why did the sample dishes come in reverse?
 - `pg_cf_seed_sample_records()` dates the first sample record the newest; a list ordered by the sending date, oldest first, therefore needs the records given last to first (`array_reverse()` in `menu.php`).

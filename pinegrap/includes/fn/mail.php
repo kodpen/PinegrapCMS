@@ -516,6 +516,10 @@ function send_comment_email_to_administrators($comment_id)
 
             name,
 
+            created_user_id,
+
+            " . (pg_product_questions_ready() ? 'kind' : "'comment' AS kind") . ",
+
             message$parent_column
 
         FROM comments
@@ -582,7 +586,9 @@ function send_comment_email_to_administrators($comment_id)
 
             WHERE forms.id = '" . $comment['item_id'] . "'");
     }
-    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address);
+    // The comment is published: its own writer needs no e-mail about it.
+    $writer_email_address = ((int) $comment['created_user_id'] > 0) ? db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $comment['created_user_id'] . "'") : '';
+    $administrator_email_addresses = pg_comment_admin_addresses($page['comments_administrator_email_to_email_address'], (array) $conditional_option_addresses, $form_editor_email_address, $writer_email_address);
     // If there is at least one administrator email address to e-mail,
     // then send emails to administrators.
     if (count($administrator_email_addresses) > 0) {
@@ -590,9 +596,14 @@ function send_comment_email_to_administrators($comment_id)
         // comment may be placed from a page in another site language.
         list($subject, $body) = pg_staff_lang(function () use ($comment, $page, $parent) {
             $comment_label = get_comment_label(array(
-                'label' => $page['comments_label']
+                'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
             $comment_label_lowercase = mb_strtolower($comment_label);
+            // A product question has a subject of its own.
+            $question_subject = pg_product_question_mail_subject($comment['kind'], ($comment['kind'] === 'question') ? pg_comment_item_name($comment['item_type'], $comment['item_id']) : '');
+            if ($question_subject !== '') {
+                $page['comments_administrator_email_subject'] = $question_subject;
+            }
             // If the administrator e-mail subject is not blank,
             // then prepare it for output and set it to the e-mail subject
             if ($page['comments_administrator_email_subject'] != '') {
@@ -1282,7 +1293,8 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
 
 /**
  * The organization's name and address as a commercial mail's footer gives
- * them: name, address lines, then city, state, zip code and country.
+ * them: name, address lines, then city, state, zip code and country. The
+ * country alone is no address, so it is empty beside an empty one.
  *
  * @return array name, address_1, address_2, city, state, zip_code, country
  */
@@ -1292,7 +1304,9 @@ function pg_mail_organization()
         return defined($name) ? (string) constant($name) : '';
     };
 
-    return array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = array(
         'name'      => $value('ORGANIZATION_NAME'),
         'address_1' => $value('ORGANIZATION_ADDRESS_1'),
         'address_2' => $value('ORGANIZATION_ADDRESS_2'),
@@ -1301,6 +1315,12 @@ function pg_mail_organization()
         'zip_code'  => $value('ORGANIZATION_ZIP_CODE'),
         'country'   => $value('ORGANIZATION_COUNTRY'),
     );
+
+    if (!pg_organization_address_given($organization)) {
+        $organization['country'] = '';
+    }
+
+    return $organization;
 }
 
 /**

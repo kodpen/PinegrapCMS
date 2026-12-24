@@ -40,6 +40,7 @@ if (!$_POST) {
 
     $till_options = array();
     $till_count = 0;
+    $till_currencies = array();
     $till_options[lang('Choose a till or bank account')] = '';
 
     // The status column reads each till's balance, so the operator sees what
@@ -49,6 +50,7 @@ if (!$_POST) {
     foreach ((array) db_items("SELECT id, name, currency, balance FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $fx_on))] = (string) (int) $till['id'];
         $till_count++;
+        $till_currencies[(string) (int) $till['id']] = erp_transfer_till_currency($till['currency'], erp_base_currency());
 
         $balance = (int) $till['balance'];
         $balance_rows .= '
@@ -105,7 +107,7 @@ if (!$_POST) {
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <div class="form-field">
-                                    <label for="amount" class="form-label">' . lang('Amount') . '</label>
+                                    <label for="amount" class="form-label"><span id="erp_transfer_amount_label" data-one="' . h(lang('Amount')) . '" data-two="' . h(lang('Amount that left')) . '">' . lang('Amount') . '</span></label>
                                     <label class="form-control form-adorn form-adorn-end">
                                         <span class="form-adorn-text" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                                         ' . $liveform->output_field(array(
@@ -115,6 +117,22 @@ if (!$_POST) {
                                     </label>
                                 </div>
                             </div>
+                            ' . ($fx_on ? '
+                            <!-- Between two currencies only; the script below hides it while both tills hold one. -->
+                            <div class="col-12 md:col-3 my-3" id="erp_transfer_received">
+                                <div class="form-field">
+                                    <label for="amount_received" class="form-label">' . lang('Amount that arrived') . '</label>
+                                    <label class="form-control form-adorn form-adorn-end">
+                                        <span class="form-adorn-text" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
+                                        ' . $liveform->output_field(array(
+                                            'type' => 'text', 'id' => 'amount_received', 'name' => 'amount_received',
+                                            'class' => 'form-ghost text-end', 'maxlength' => '15',
+                                            'inputmode' => 'decimal', 'autocomplete' => 'off', 'required' => 'required',
+                                            'aria-describedby' => 'erp_transfer_rate')) . '
+                                    </label>
+                                    <div class="form-text" id="erp_transfer_rate" aria-live="polite" data-text="' . h(lang('Rate: {var:1}')) . '"></div>
+                                </div>
+                            </div>' : '') . '
                             <div class="col-12 md:col-3 my-3">
                                 <div class="form-field">
                                     <label for="doc_date" class="form-label">' . lang('Date') . '</label>
@@ -131,6 +149,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array(
                                         'type' => 'text', 'id' => 'description', 'name' => 'description',
                                         'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                    <div class="form-text">' . lang('A transfer is not cancelled: a wrong one is put right with a transfer the other way, the two amounts swapped.') . '</div>
                                 </div>
                             </div>
                         </div>
@@ -168,7 +187,60 @@ if (!$_POST) {
             </div>
         </div>
     </form>
-</main>' .
+</main>' . ($fx_on ? '
+<script type="application/json" id="erp_transfer_currencies">' . json_encode((object) $till_currencies, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
+<script>
+(function () {
+    // Two tills in two currencies need what left and what arrived; the rate is
+    // what the two amounts make, shown and never asked for.
+    var codes = JSON.parse(document.getElementById("erp_transfer_currencies").textContent || "{}");
+    var mark = ' . json_encode((string) erp_number_separators()['decimal'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+    var get = function (id) { return document.getElementById(id); };
+    var from = get("from_id"), to = get("to_id"), left = get("amount"), arrived = get("amount_received");
+    var label = get("erp_transfer_amount_label"), leftCode = left.parentNode.querySelector(".form-adorn-text"), rate = get("erp_transfer_rate");
+    var inTill = leftCode.textContent;
+
+    // The last separator with at most two digits behind it is the decimal
+    // one, as erp_kurus() reads the box.
+    var read = function (box) {
+        var text = box.value.replace(/[^0-9.,]/g, "");
+        var at = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
+        var whole = text, fraction = "";
+        if ((at >= 0) && (text.length - at - 1 <= 2)) {
+            whole = text.slice(0, at);
+            fraction = text.slice(at + 1);
+        }
+        return parseFloat((whole.replace(/[^0-9]/g, "") || "0") + "." + (fraction || "0"));
+    };
+
+    // The dearer currency is the one, so the rate reads 1 USD = 154.0000 JPY.
+    var rateText = function (a, codeA, b, codeB) {
+        if (!(a > 0) || !(b > 0)) {
+            return "";
+        }
+        var one = (b >= a) ? codeA : codeB, other = (b >= a) ? codeB : codeA;
+        var figure = (b >= a) ? (b / a) : (a / b);
+        return rate.getAttribute("data-text").replace("{var:1}", "1 " + one + " = " + figure.toFixed(4).replace(".", mark) + " " + other);
+    };
+
+    var show = function () {
+        var a = codes[from.value] || "", b = codes[to.value] || "";
+        var two = (a !== "") && (b !== "") && (a !== b);
+        get("erp_transfer_received").hidden = !two;
+        arrived.disabled = !two;
+        label.textContent = label.getAttribute(two ? "data-two" : "data-one");
+        leftCode.textContent = two ? a : inTill;
+        get("erp_transfer_received_currency").textContent = two ? b : inTill;
+        rate.textContent = two ? rateText(read(left), a, read(arrived), b) : "";
+    };
+
+    from.addEventListener("change", show);
+    to.addEventListener("change", show);
+    left.addEventListener("input", show);
+    arrived.addEventListener("input", show);
+    show();
+})();
+</script>' : '') .
     output_footer();
 
     $liveform->remove_form();
@@ -181,9 +253,15 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array till as till 1 and moved the money out
     // of or into it, (string) wrote "Array" into the description.
-    pg_request_single_values(array('from_id', 'to_id', 'amount', 'doc_date', 'description'));
+    pg_request_single_values(array('from_id', 'to_id', 'amount', 'amount_received', 'doc_date', 'description'));
 
     $liveform->add_fields_to_session();
+
+    // The box is not sent while both tills hold one currency; a figure kept
+    // from an earlier try would be read as this transfer's.
+    if (!isset($_POST['amount_received'])) {
+        $liveform->assign_field_value('amount_received', '');
+    }
 
     $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_transfer.php';
 
@@ -198,13 +276,14 @@ if (!$_POST) {
         'from_id' => (int) $liveform->get_field_value('from_id'),
         'to_id' => (int) $liveform->get_field_value('to_id'),
         'amount' => erp_kurus($liveform->get_field_value('amount')),
+        'amount_received' => erp_kurus($liveform->get_field_value('amount_received')),
         'doc_date' => ($doc_date !== '') ? prepare_form_data_for_input($doc_date, 'date') : date('Y-m-d'),
         'description' => trim((string) $liveform->get_field_value('description')),
         'created_by' => (int) $user['id'],
     ));
 
     if (!$result['success']) {
-        $liveform->mark_error('_error', $result['error']);
+        $liveform->mark_error(in_array($result['field'], array('amount', 'amount_received'), true) ? $result['field'] : '_error', $result['error']);
         go($back);
     }
 
@@ -212,7 +291,12 @@ if (!$_POST) {
 
     $liveform->remove_form();
     $liveform_list = new liveform('erp_cash');
-    $liveform_list->add_notice(lang('Transfer recorded.'));
+    $liveform_list->add_notice(($result['difference'] === 0)
+        ? lang('Transfer recorded.')
+        : lang(array(
+            'string' => 'Transfer recorded. Exchange difference: {var:1}.',
+            'vars' => erp_money_out($result['difference']),
+        )));
 
     pg_form_saved_once_remember('add_erp_transfer', PATH . SOFTWARE_DIRECTORY . '/erp_cash.php', 'erp_cash');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_cash.php');

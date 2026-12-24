@@ -59,6 +59,8 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function workspace_mail_room_hidden_test_readers()
 {
 	return array(
+		// Whether a request was asked for past its channel's floor, by the id.
+		'includes/workspace/approvals.php::ws_approvals_live_join_sql'     => array('id'),
 		// A file's channel by its folder, and only a public one opens it to
 		// the team; a channel's own note's channel; a shared note's public
 		// channel; an old file's channel.
@@ -76,6 +78,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/settings/features.php::(file)'                           => array('kinds'),
 		'includes/workspace/access.php::ws_channel'                        => array('id'),
 		'includes/workspace/access.php::ws_channels_by_ids'                => array('id'),
+		'includes/workspace/acks.php::ws_acks_waiting'                    => array('id'),
 		'includes/workspace/agent_activity.php::ws_agent_activity_open'    => array('id'),
 		'includes/workspace/agent_instructions.php::ws_agent_instructions_channels' => array('id'),
 		// The channels a scheduled wake reaches and its brief lists.

@@ -277,6 +277,29 @@ if (!$_POST) {
         }
     }
 
+    // Units of the order that went back to a stock location where they are
+    // not for sale: after a cancel here, and after one nobody sat in front
+    // of (a marketplace's, the API's, the job's). Printed with the
+    // marketplace's notes; gone once the units are moved or the location is on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+    foreach (pg_stock_put_back_notes($id) as $stock_put_back_note) {
+        $output_marketplace_banner .= '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>' . h(lang('Stock put back')) . '</strong>
+                <div class="small">' . pg_stock_put_back_note_html($stock_put_back_note) . '</div>
+            </div>
+        </div>';
+    }
+
+    // The Delete button's question, with the "Put the stock back" switch while
+    // the order still holds units; a hidden field tells that it was drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+    $delete_stock_offers = pg_order_delete_stock_offers(array($id));
+    $delete_stock_offer = $delete_stock_offers[(int) $id] ?? null;
+    $output_delete_question = pg_order_delete_button_attributes(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('order')))), $delete_stock_offer);
+    $output_delete_stock_field = ($delete_stock_offer !== null) ? '<input type="hidden" name="put_stock_back_delete_shown" value="1">' : '';
+
     // A counter sale (add_order.php): its user is the operator who rang it
     // up, it has no opt-in and no web visit, and its payment is what the
     // till recorded.
@@ -2237,7 +2260,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : lang('Record that the bank transfer for this order has arrived?'))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 
@@ -2400,7 +2423,7 @@ if (!$_POST) {
         // bank transfer or pending payment arrived at all (paid_at). The
         // window speaks of a refund only when the cancellation flags one.
         $cancel_driver = pg_payment_cancel_driver($payment_method);
-        $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at);
+        $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order));
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
         // What the cancel does to this order, a line only where it applies
@@ -3027,8 +3050,8 @@ if (!$_POST) {
                             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                                 <div class="container">
                                     <div class=" btn-group flex-wrap justify-content-center pg-print-none">
-                                        ' . pg_save_bar_return_button() . '
-                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('order')))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
+                                        ' . pg_save_bar_return_button() . $output_delete_stock_field . '
+                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger "' . $output_delete_question . '><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
                                         ' . $output_restore_button . '
                                         ' . $output_save_button . '
                                     </div>
@@ -3311,6 +3334,16 @@ if (!$_POST) {
                 false                                           // no void: the money is back already
             );
 
+            // The return invoice opens next instead of this order, whose
+            // screen says where units went back to a closed location.
+            if (((int) ($response['stock_put_back'] ?? 0) > 0) && is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+                $liveform_put_back = new liveform('add_erp_return');
+                foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
+                    $liveform_put_back->add_warning($put_back_notice);
+                }
+            }
+
             // Another cancellation or a restore did not end in time.
             if ($response['status'] == 'busy') {
                 $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
@@ -3346,7 +3379,7 @@ if (!$_POST) {
             output_error(lang('Order not found.'));
         }
 
-        // Only an order that is still waiting: a card order, a cancelled order
+        // Only an order that is still waiting: a charged card, a cancelled order
         // or one already marked paid has nothing to record, and refusing keeps
         // paid_at meaning what it says. The column check covers a schema that
         // has not been upgraded, where the button is never shown anyway.
@@ -3584,6 +3617,8 @@ if (!$_POST) {
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {
 
         $order['id'] = $id;
+        // The question's switch; the default when it drew none.
+        $order['put_stock_back'] = pg_order_cancel_stock_asked($_POST['put_stock_back_delete_shown'] ?? '', $_POST['put_stock_back_delete'] ?? '');
 
         require_once(dirname(__FILE__) . '/delete_order.php');
 
@@ -3602,6 +3637,14 @@ if (!$_POST) {
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
             $liveform_view_orders->add_notice(lang('The order has been deleted.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+            $delete_stock = pg_order_delete_stock_texts($response['stock_put_back'], $response['stock_put_back_notes']);
+            if ($delete_stock['notice'] !== '') {
+                $liveform_view_orders->add_notice(h($delete_stock['notice']));
+            }
+            foreach ($delete_stock['warnings'] as $delete_stock_warning) {
+                $liveform_view_orders->add_warning($delete_stock_warning);
+            }
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

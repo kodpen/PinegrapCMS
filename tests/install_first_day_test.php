@@ -230,6 +230,58 @@ function test_install_order_shipped_profile()
 	pg_assert_same(100, mb_strlen(pg_install_order_shipped_profile('en', str_repeat('ş', 120), '')['from_name'], 'UTF-8'));
 }
 
+function test_install_order_shipped_profile_in_every_language()
+{
+	$subjects = array(
+		'en' => 'Your order 1001 has been shipped',
+		'tr' => '1001 numaralı siparişiniz kargoya verildi',
+		'de' => 'Ihre Bestellung 1001 wurde versandt',
+		'es' => 'Se ha enviado su pedido 1001',
+		'fr' => 'Votre commande 1001 a été expédiée',
+	);
+	$lines = array('Hello,', 'Tracking number: {var:1}', 'Track your parcel: {var:1}', 'Thank you for shopping with us.');
+	$merge = function ($text, $values) {
+		$fields = array();
+
+		foreach ($values as $name => $data) {
+			$fields[] = array('name' => $name, 'data' => $data);
+		}
+
+		return replace_variables(array('content' => $text, 'fields' => $fields, 'format' => 'plain_text'));
+	};
+	$sent = array('order_number' => '1001', 'tracking_numbers' => 'TRK77', 'tracking_url' => 'https://carrier.example/TRK77');
+	$unsent = array('order_number' => '1001', 'tracking_numbers' => '', 'tracking_url' => '');
+
+	pg_assert_same(array(), array_diff(array_keys(pg_software_languages()), array_keys($subjects)), 'every offered language is read here');
+
+	foreach ($subjects as $language => $subject) {
+		$profile = pg_install_order_shipped_profile($language, 'Shop', 'a@b.c');
+		$say = function ($string, $value = '') use ($language) {
+			return lang(array('string' => $string, 'vars' => array($value), 'language' => $language));
+		};
+
+		pg_assert_same($say('Order Shipped'), $profile['name'], $language . ': the name');
+		pg_assert_same($subject, $merge($profile['subject'], $sent), $language . ': the subject');
+
+		pg_assert_same(
+			$say($lines[0]) . "\n\n" . $subject . ".\n\n" . $say($lines[1], 'TRK77') . "\n" . $say($lines[2], 'https://carrier.example/TRK77') . "\n\n" . $say($lines[3]),
+			$merge($profile['body'], $sent), $language . ': the body with a tracking number');
+		pg_assert_same(
+			$say($lines[0]) . "\n\n" . $subject . ".\n\n" . $say($lines[3]),
+			$merge($profile['body'], $unsent), $language . ': the body without one');
+
+		if ($language !== 'en') {
+			foreach (array_merge(array('Order Shipped'), $lines) as $line) {
+				pg_assert_true($say($line) !== lang(array('string' => $line, 'vars' => array(''), 'language' => 'en')), $language . ' has: ' . $line);
+			}
+		}
+	}
+
+	foreach (array('xx', '', null) as $language) {
+		pg_assert_same('Order Shipped', pg_install_order_shipped_profile($language, '', '')['name'], 'a language without a pack is English');
+	}
+}
+
 function test_install_new_site_installer_calls()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
