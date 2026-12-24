@@ -355,6 +355,9 @@ function test_option_names_each_writer_keeps_and_says()
 	pg_assert_same(1, count($blind[0]['notes']));
 	pg_assert_contains('the answers “Istanbul” stay under their own text', $blind[0]['notes'][0]);
 	pg_assert_same(1, $blind[0]['warnings']);
+
+	$older = _test_option_run('{"earlier":[{"is":"Ankara","was":["Istanbul"]}]}', array($lines("Istanbul x\r\nBursa", '')));
+	pg_assert_contains('the answers “Istanbul”, “Ankara” stay', str_replace('“Ankara”, “Istanbul”', '“Istanbul”, “Ankara”', $older[0]['notes'][0] ?? ''), 'the answers under a value it had before are named too');
 }
 
 // The design names each option's element, the inputs of a group and the

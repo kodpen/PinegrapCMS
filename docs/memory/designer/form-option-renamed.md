@@ -6,7 +6,7 @@ module: form_option_names
 
 ## What happens to the earlier answers when an option is renamed?
 - They stay the option's (#19863). A submission stores the option's value of its day, so the save keeps the values an option had in `form_fields.rules.earlier` = `[{"is": today, "was": [latest, …]}]`, at most 20 an option (`pg_cf_earlier_max()`, "Other" too), all of them within 40,000 bytes, the oldest leaving first. No column, no stored answer rewritten.
-- Symptom before: a bar of its own in the Summary, "(not in the list)" on Edit Submitted Form, a filter that missed them.
+- Before: a bar of its own in the Summary, "(not in the list)" on Edit Submitted Form, a filter that missed them.
 
 ## Who writes them?
 - `pg_cf_save_option_names()` (`includes/fn/form_option_names.php`), called before the stored options are deleted by the two writers: `pg_cf_write_field_options()` (the designer, a new page, a release bundle, an experiment, a restored page) and `pg_field_form_save_options()` (Create Field, Edit Field). The copiers take whole rows, `rules` with them.
@@ -15,7 +15,7 @@ module: form_option_names
 
 ## How is a rename told from a new option?
 - By the option's element in the design (`_id`), kept for each stored option in `rules.option_keys`; else by what the editor says it was (`choice.from`, `custom-form-choice-mail.md`); else the same value, or the same label once on both sides (`pg_cf_kept_choices()`). Never by its place.
-- Edit Field is a text box: `assets/js/pg_option_lines.js` follows its lines and posts what each was (`options_were`). A line whose text changes is itself; one taken out and one typed anew are two.
+- Edit Field is a text box: `assets/js/pg_option_lines.js` follows its lines and posts what each was (`options_were`). A line whose text changes is itself; one out and one new are two.
 - No sure pairing (lines pasted over lines, no script): nothing is kept and the save says so.
 - Numbers of a rating or a scale, and a new label over the same value, are no rename. A translation is stored elsewhere and touches no option.
 

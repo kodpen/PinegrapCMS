@@ -332,13 +332,14 @@ function pg_cf_save_option_names($field_id, $stored, $list)
     pg_cf_option_targets_renamed($field_id, $plan['renamed']);
 
     // Options that went while others came, and nothing says whether one is
-    // the other.
+    // the other: their answers, under an earlier value too, are nobody's.
     $new = array_diff_key($list, $same);
     $unknown = array_filter($new, function ($option) use ($keys) {
         return !pg_cf_option_is_known($option, $keys);
     });
     $gone = $unknown ? array_diff(array_map('strval', array_column(array_diff_key($stored, array_flip($same)), 'value')),
         array_map('strval', array_column($list, 'value')), array('')) : array();
+    $gone = array_merge($gone, array_diff(array_map('strval', array_keys(array_intersect($names, $gone))), array_map('strval', array_column($list, 'value'))));
     $said = array('renamed' => $plan['renamed'], 'moved' => $plan['moved'], 'unsure' => array_values(array_unique(array_merge($plan['lost'], $gone))));
 
     if (array_filter($said)) {
