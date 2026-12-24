@@ -20,6 +20,7 @@ include('init.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 $user = validate_user();
 validate_calendars_access($user);
 
@@ -100,6 +101,8 @@ if ($request !== null) {
 
             $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
             $reserved_before = pg_calendar_event_notice_before($calendar_event_id, $notify_reserved);
+            // Kept whether they are told or not, for the day the date is put back.
+            pg_calendar_event_back_keep($calendar_event_id, $recurrence_number, $places_reserved);
 
             // Insert the exception into the database.
             $query =
@@ -230,6 +233,38 @@ if ($request !== null) {
                 }
             }
             
+            $result = db_q("SELECT 1 FROM calendar_event_exceptions WHERE (calendar_event_id = ?) AND (recurrence_number = ?) LIMIT 1", array((string) $calendar_event_id, (string) $recurrence_number)) or output_error('Query failed.');
+
+            // A second click or a reload finds the date back and tells nobody again.
+            if (mysqli_num_rows($result) === 0) {
+                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
+                exit();
+            }
+
+            $found = pg_calendar_event_back_found($calendar_event_id, $recurrence_number);
+            $people = count($found['people']) + $found['unreachable'];
+
+            // A date others had reserved is put back only after the question
+            // about them; its answer is posted back here.
+            if (($people > 0) && ($_SERVER['REQUEST_METHOD'] !== 'POST')) {
+                $date = get_calendar_event($calendar_event_id, $recurrence_number);
+
+                echo pg_page_shell(array(
+                    'title' => lang('Put this date back?'),
+                    'extra classes' => 'calendar pg-measure-edit',
+                    'icon' => 'calendar',
+                    'heading' => lang('Put this date back?'),
+                    'cancel' => array('enable' => 'true', 'url' => 'calendars.php'),
+                    'breadcrumb' => array(array('label' => lang('View Calendars'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/calendars.php'), array('label' => lang('Put this date back?'))),
+                )) . '
+<main id="content" class="container-fluid">
+    <div class="row justify-content-center"><div class="col-12 lg:col-8 2xl:col-6">
+    ' . pg_calendar_event_back_question($date['name'], html_entity_decode(strip_tags((string) $date['date_and_time_range']), ENT_QUOTES, 'UTF-8'), $people, $request) . '
+    </div></div>
+</main>' . output_footer();
+                exit();
+            }
+
             // If there was nothing that stopped us yet, delete the calendar event exception.
             $query =
                 "DELETE FROM calendar_event_exceptions 
@@ -237,18 +272,21 @@ if ($request !== null) {
                     (calendar_event_id = ?)
                     AND (recurrence_number = ?)";
             $result = db_q($query, array((string) $calendar_event_id, (string) $recurrence_number)) or output_error('Query failed.');
+
+            // Of two requests at once only the one that took the row away tells anybody.
+            $put_back = mysqli_affected_rows(db::$con) > 0;
             
             // Mark a notice so that the user knows we did something with the selected event.
             $liveform = new liveform('calendars');
             $liveform->add_notice(lang('The instance of the repeating event has been unremoved.'));
 
-            // Those who hold a place may have been told that it would not take place.
-            $returned_text = pg_calendar_event_returned_text(pg_calendar_event_places_reserved($calendar_event_id, $recurrence_number));
-
-            if ($returned_text !== '') {
-                $liveform->add_warning(h($returned_text));
+            if ($put_back) {
+                pg_calendar_event_back_forget($calendar_event_id, $recurrence_number);
+                $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
+                pg_calendar_event_notice_show($liveform, pg_calendar_event_back_words(
+                    $people, $notify_reserved ? pg_calendar_event_back_send($calendar_event_id, $recurrence_number, $found, $_SESSION['sessionusername']) : null));
             }
-            
+
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
             
             break;

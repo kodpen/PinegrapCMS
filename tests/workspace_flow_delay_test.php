@@ -179,10 +179,10 @@ function test_workspace_flow_delay_runs_by_its_look()
 	pg_assert_contains('ws_flow_delay_settlement(', $look);
 	pg_assert_contains("ws_flow_step_settle(\$step, 'waiting', 'done', 'done'", $look);
 
-	// ws_flow_due() and ws_flow_steps_recheck() read a waiting box by its
+	// ws_flow_due() and ws_flow_looks_due() read a waiting box by its
 	// next look.
 	pg_assert_contains("status = 'waiting' AND wake_at > 0 AND wake_at <= ", ws_flow_delay_test_source('ws_flow_due'));
-	pg_assert_contains("status = 'waiting' AND wake_at > 0 AND wake_at <= ", ws_flow_delay_test_source('ws_flow_steps_recheck'));
+	pg_assert_contains("status = 'waiting' AND wake_at > 0 AND wake_at <= ", ws_flow_delay_test_source('ws_flow_looks_due'));
 }
 
 // Trying the box says what it would do without waiting.

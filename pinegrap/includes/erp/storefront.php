@@ -221,6 +221,12 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  * invoiced. An order charged in a market's currency counts at its own rate,
  * since the limit and the balance are kept in the base currency.
  *
+ * An order invoiced outside Pinegrap is left out: no invoice of it will ever
+ * come here, so it would hold the limit for good. One placed before the day
+ * the books start is left out once the account's opening balance is struck on
+ * or after its day: the balance holds that debt then, and it would count
+ * twice.
+ *
  * @param int $account_id
  * @return int
  */
@@ -230,7 +236,32 @@ function erp_storefront_on_account_pending($account_id)
         WHERE erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
-          AND status IN ('complete', 'exported')");
+          AND status IN ('complete', 'exported')
+          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+}
+
+/**
+ * Leaves out the orders placed before the books start that the account's
+ * opening balance already holds: those of its day and before
+ * (erp_opening_covers_order()).
+ *
+ * @param int $account_id
+ * @return string  SQL, '' when no day is set or the account opened with nothing
+ */
+function erp_storefront_opened_sql($account_id)
+{
+    if (erp_books_start_date() === '') {
+        return '';
+    }
+
+    $opened = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
+        WHERE account_id = '" . (int) $account_id . "' AND kind = 'opening' AND amount <> 0");
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $opened)) {
+        return '';
+    }
+
+    return ' AND NOT (' . erp_order_before_books_sql('orders') . ' AND orders.order_date < ' . (int) strtotime($opened . ' +1 day') . ')';
 }
 
 /**

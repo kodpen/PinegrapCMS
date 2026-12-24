@@ -28,6 +28,5 @@ module: product_group_changes
 
 ## What was left as it is?
 - A moved group keeps its sort number, so it stands among the new siblings wherever that number falls, as a copied one does.
-- The Edit Product Group form writes the parent it was opened with: a group moved meanwhile in another tab goes back.
 
 Related: docs/memory/commerce/product-groups-hunt.md, docs/memory/commerce/product-group-edit-checks.md, docs/memory/commerce/catalog-restore-announced.md

@@ -371,6 +371,35 @@ function test_api_users_write_dry_run_and_events()
 	pg_assert_same(array('id', 'username', 'email', 'role'), array_keys($payload), 'no secret in the payload');
 }
 
+// A delete names the subscriptions that go on, and cancels them only when
+// asked, with the scope of the cancel itself, before the account goes.
+function test_api_users_delete_names_and_cancels_subscriptions()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/users.php');
+	$body = substr($source, strpos($source, 'function api_users_delete('));
+	$places = array();
+
+	foreach (array("api_require_scope('customers:write')", "'running_subscriptions' => \$running));\n\n\tif (!empty(\$params['cancel_subscriptions']))", 'pg_user_cancel_subscriptions(', "api_fail(409, 'subscription_move_refused'", 'pg_user_delete(', "'deleted' => true, 'running_subscriptions' => \$running") as $part) {
+		$at = strpos($body, $part);
+		pg_assert_true($at !== false, $part);
+		$places[] = $at;
+	}
+
+	$sorted = $places;
+	sort($sorted);
+	pg_assert_same($sorted, $places, 'scope, dry run, cancel, refusal, delete, answer');
+
+	foreach (array('users.delete' => 'query', 'users.delete_post' => 'body') as $id => $in) {
+		foreach (api_schema() as $endpoint) {
+			if ($endpoint['id'] === $id) {
+				$param = array_values(array_filter($endpoint['params'], function ($param) { return $param['name'] === 'cancel_subscriptions'; }));
+				pg_assert_same(array($in, 'bool', false), array($param[0]['in'], $param[0]['type'], !empty($param[0]['required'])), $id);
+				pg_assert_same('integer[]', $endpoint['returns']['running_subscriptions']);
+			}
+		}
+	}
+}
+
 // The "Packing only" right is not an API field, but pg_user_update() writes
 // manage_packing from the fields whenever the store is on: the row an update
 // loads names the column, and the stored value is carried over, or every

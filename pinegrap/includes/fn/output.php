@@ -928,12 +928,17 @@ function pg_session_view_key_for($nonce, $user_id)
  * browser drops this origin's HTTP cache and back/forward cache entries and
  * Back on a shared computer does not show a panel screen again. Browsers
  * honour it over HTTPS only; elsewhere the pageshow session check
- * (pg_preloader_markup()) is what remains.
+ * (pg_preloader_markup()) is what remains. The browser's saved cart goes with
+ * the session (pg_cart_saved_forget()): on a shared computer nobody finds the
+ * cart of the account that signed out.
  */
 function pg_session_end_clear_cache()
 {
     if (!headers_sent()) {
         header('Clear-Site-Data: "cache"');
+    }
+    if (function_exists('pg_cart_saved_forget')) {
+        pg_cart_saved_forget();
     }
 }
 
@@ -5706,6 +5711,7 @@ function output_menu($properties = false)
         case 'erp_profitability.php':
         case 'erp_vat_report.php':
         case 'add_erp_invoice.php':
+        case 'erp_orders_to_invoice.php':
         case 'add_erp_manual_invoice.php':
         case 'edit_erp_invoice_draft.php':
         case 'add_erp_return.php':

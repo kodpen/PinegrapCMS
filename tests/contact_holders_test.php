@@ -163,10 +163,13 @@ function test_contact_holders_match_what_the_erasure_finds_by_contact_id()
 function test_contact_holders_scope_entries_are_reached_by_the_erasure()
 {
 	$tables = array_keys(pg_privacy_erase_tables());
+	// A run's context and its boxes' results go with the run's own entry
+	// (_pg_privacy_erase_apply_ws_flow_runs()).
+	$with = array('ws_flow_run_context' => 'ws_flow_runs', 'ws_flow_run_results' => 'ws_flow_runs');
 
 	foreach (pg_contact_holders() as $key => $holder) {
 		if ($holder['erase'] === 'scope') {
-			pg_assert_true(in_array($key, $tables, true), $key . ' is in the erasure, found through its scope');
+			pg_assert_true(in_array($with[$key] ?? $key, $tables, true), $key . ' is in the erasure, found through its scope');
 		}
 	}
 }
@@ -262,7 +265,7 @@ function test_contact_holders_hold_what_a_waiting_flow_run_keeps()
 	$holders = pg_contact_holders();
 
 	pg_assert_true(isset($holders['ws_flow_runs']), 'a flow run is a holder');
-	pg_assert_same(array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'), $holders['ws_flow_runs']);
+	pg_assert_same(array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'scope'), $holders['ws_flow_runs']);
 
 	foreach (array('ws_flow_run_context' => 'ws_flow_runs.context', 'ws_flow_run_results' => 'ws_flow_run_steps.result', 'ws_scheduled_queue' => 'ws_scheduled_queue.context', 'ws_events_in' => 'ws_events_in.payload') as $key => $place) {
 		pg_assert_true(isset($holders[$key]), $key . ' is a holder');

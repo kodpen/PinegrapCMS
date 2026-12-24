@@ -1157,10 +1157,92 @@ function pg_sw_address_book_fields()
         'address_type', 'phone_number');
 }
 
+// The word the question and the notice name a saved address with: the name it
+// is saved under, else the person's, the company's, its first line. Pure.
+function pg_address_book_label($row)
+{
+    $v = function ($k) use ($row) {
+        return (is_array($row) && isset($row[$k])) ? trim((string)$row[$k]) : '';
+    };
+    foreach (array($v('ship_to_name'), trim($v('first_name') . ' ' . $v('last_name')), $v('company'), $v('address_1'), $v('city')) as $label) {
+        if ($label !== '') return $label;
+    }
+    return lang('Address');
+}
+
+// Where a saved address's Remove link goes. Opening it only asks, so it
+// carries no token: the question's POST does. $send_to is the page to come
+// back to, '' for My Account. Unescaped. Pure.
+function pg_address_book_remove_url($software_path, $id, $send_to = '')
+{
+    return $software_path . '/remove_recipient.php?id=' . (int)$id
+        . (((string)$send_to !== '') ? '&send_to=' . urlencode((string)$send_to) : '');
+}
+
+// The question remove_recipient.php asks on a card of its own: with scripts
+// off, and for a link the page's dialog does not know.
+function pg_address_book_remove_question($action, $label, $back_url)
+{
+    // The secure page's colour theme is set by a script; without one a dark
+    // browser would write light text on the light card.
+    return '<noscript><style>:root{color-scheme:light}</style></noscript>'
+        . '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
+        . '<form method="post" action="' . h($action) . '" class="d-flex flex-wrap gap-3">' . get_token_field()
+        . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Remove')) . '</button>'
+        . '<a href="' . h($back_url) . '" class="btn btn-outline theme-secondary">' . h(lang('Cancel')) . '</a>'
+        . '</form>';
+}
+
+/**
+ * The dialog a page with the saved addresses asks in before one is removed,
+ * '' without an address. It stands outside the page's own forms and takes
+ * every link to remove_recipient.php whose address it knows, however the
+ * page is designed; its form posts to the link's own address. The click is
+ * taken before the link sees it, so a layout that still asks with the
+ * browser's box does not ask twice.
+ *
+ * @param array  $recipients address_book rows
+ * @param string $dialog_id
+ * @return string
+ */
+function pg_address_book_remove_dialog($recipients, $dialog_id)
+{
+    $questions = array();
+    foreach ((array)$recipients as $r) {
+        $questions[(int)$r['id']] = lang(array('string' => '{var:1} will be removed.', 'vars' => array(pg_address_book_label($r))));
+    }
+    if (!$questions) return '';
+
+    $json = json_encode((object)$questions, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $dialog_id = h($dialog_id);
+
+    return '<dialog id="' . $dialog_id . '" aria-labelledby="' . $dialog_id . '-title" aria-describedby="' . $dialog_id . '-text"'
+        . ' style="margin:auto;width:26rem;max-width:calc(100vw - 2rem);padding:1.5rem;border:1px solid var(--bs-border-color,#8886);border-radius:.5rem;'
+        .   'background:var(--bs-body-bg,Canvas);color:var(--bs-body-color,CanvasText)">'
+        . '<p id="' . $dialog_id . '-title" class="h5" style="margin:0 0 .75rem">' . h(lang('Remove this address?')) . '</p>'
+        . '<p id="' . $dialog_id . '-text" style="margin:0 0 1.5rem;overflow-wrap:anywhere"></p>'
+        . '<form method="post" action="" style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;margin:0">' . get_token_field()
+        . '<button type="button" class="btn btn-secondary" autofocus>' . h(lang('Cancel')) . '</button>'
+        . '<button type="submit" class="btn btn-danger">' . h(lang('Remove')) . '</button>'
+        . '</form></dialog>'
+        . '<script>(function(){'
+        . 'var d=document.getElementById("' . $dialog_id . '");if(!d||!d.showModal)return;'
+        . 'var q=' . (($json !== false) ? $json : '{}') . ',f=d.querySelector("form");'
+        . 'f.querySelector("button[type=button]").addEventListener("click",function(){d.close();});'
+        . 'document.addEventListener("click",function(e){'
+        .   'var a=(e.target&&e.target.closest)?e.target.closest("a[href*=\"remove_recipient.php\"]"):null;'
+        .   'if(!a||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;'
+        .   'var m=/[?&]id=(\d+)/.exec(a.href),t=m&&q[m[1]];if(!t)return;'
+        .   'e.preventDefault();e.stopImmediatePropagation();'
+        .   'document.getElementById(d.id+"-text").textContent=t;f.setAttribute("action",a.href);d.showModal();'
+        . '},true);'
+        . '})();</script>';
+}
+
 // Render an 'address_book' system widget: the signed-in member's saved
 // recipients and the form that adds one or, with ?id=, edits one. Posts to
-// update_address_book.php; a row's remove link goes to remove_recipient.php.
-// Both come back here.
+// update_address_book.php; a row's remove link asks in
+// the page's own dialog and posts to remove_recipient.php. Both come back here.
 //
 // Controls by name: the pg_sw_address_book_fields() columns. A <select>
 // named salutation or country gets the site's choices; the address_type
@@ -1266,7 +1348,6 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         $template = '';
         foreach ($split['loop_children'] as $child) $template .= _render_tree_node($child, 0, 0);
         $template = trim($template);
-        $token    = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
         foreach ($recipients as $r) {
             $rid  = (int)$r['id'];
             $name = trim(implode(' ', array_filter(array((string)$r['salutation'], (string)$r['first_name'], (string)$r['last_name']), 'strlen')));
@@ -1290,8 +1371,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
                 '__recipient_address_html' => implode('<br>', array_map('h', $lines)),
                 '__recipient_phone'        => h((string)$r['phone_number']),
                 '__recipient_edit_url'     => h($self . (strpos($self, '?') === false ? '?' : '&') . 'id=' . $rid),
-                '__recipient_remove_url'   => h(_pg_acct_software_path() . '/remove_recipient.php?id=' . $rid
-                                              . '&token=' . urlencode($token) . '&send_to=' . urlencode($self)),
+                '__recipient_remove_url'   => h(pg_address_book_remove_url(_pg_acct_software_path(), $rid, $self)),
             ) + array_map('h', pg_sw_entity_values('address_book', array(
                 'country'      => $country,
                 'address_type' => $type_on ? (string)$r['address_type'] : '',
@@ -1317,7 +1397,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         '__recipient_count' => (string)count($recipients),
         '__add_url'         => h($self),
         '__my_account_url'  => h($account_url),
-    ) + pg_sw_page_link_values($page_links, array(), array(), array()));
+    ) + pg_sw_page_link_values($page_links, array(), array(), array()))
+        . pg_address_book_remove_dialog($recipients, 'pg-address-book-remove-w' . $widget_id);
 }
 
 // ============================================================================

@@ -856,14 +856,21 @@ function erp_api_invoice_lines($invoice_ids)
 /**
  * The purchase order line's key a stored line carries. A line of the
  * workspace's hours names its task in the same column: that is no order's
- * key, and a draft sent back with it would be refused.
+ * key, and a draft sent back with it would be refused. Nor has a line kept
+ * as a wrong delivery one: it delivers nothing to the order.
  *
  * @param string $source_line
  * @return string '' for none
  */
 function erp_api_invoice_line_order_key($source_line)
 {
-    return (erp_source_line_task($source_line) > 0) ? '' : (string) $source_line;
+    if (erp_source_line_task($source_line) > 0) {
+        return '';
+    }
+
+    $tie = erp_source_line_read($source_line);
+
+    return ($tie['answer'] === 'wrong') ? '' : $tie['key'];
 }
 
 function erp_api_invoice_line_present($row)
@@ -893,6 +900,8 @@ function erp_api_invoice_line_present($row)
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
         'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
+        // Another product than the order's, taken as its replacement.
+        'purchase_order_replacement' => (erp_source_line_read($row['source_line'] ?? '')['answer'] === 'replacement'),
     );
 }
 
@@ -1090,6 +1099,7 @@ function erp_api_invoice_schema()
             'line_total' => 'integer',
             'returned_quantity' => 'number',
             'purchase_order_line' => 'string',
+            'purchase_order_replacement' => 'boolean',
         )),
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
@@ -3180,8 +3190,7 @@ function erp_api_stock_levels($params)
     }
 
     if (isset($params['search']) && ($params['search'] !== '')) {
-        $search = escape(escape_like($params['search']));
-        $where[] = "(p.name LIKE '%" . $search . "%' OR p.short_description LIKE '%" . $search . "%')";
+        $where[] = pg_product_search_sql($params['search'], 'p');
     }
 
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
@@ -3705,6 +3714,10 @@ function erp_api_vat_report_present($report)
         'uninvoiced_orders' => array(
             'count' => (int) $report['orders']['count'],
             'tax' => api_money($report['orders']['tax']),
+            'outside_count' => (int) ($report['orders']['outside_count'] ?? 0),
+            'outside_tax' => api_money($report['orders']['outside_tax'] ?? 0),
+            'before_books_count' => (int) ($report['orders']['before_count'] ?? 0),
+            'before_books_tax' => api_money($report['orders']['before_tax'] ?? 0),
         ),
     );
 }
@@ -3766,6 +3779,10 @@ function erp_api_vat_report_schema()
         'uninvoiced_orders' => array(
             'count' => 'integer',
             'tax' => 'integer',
+            'outside_count' => 'integer',
+            'outside_tax' => 'integer',
+            'before_books_count' => 'integer',
+            'before_books_tax' => 'integer',
         ),
     );
 }

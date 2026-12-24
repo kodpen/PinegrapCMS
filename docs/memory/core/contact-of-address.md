@@ -12,10 +12,10 @@ module: contacts
 - `pg_contact_of_recipient($address, $contact_id)`, same file: the contact a sender knows while it has the address, else the one above.
 
 ## Who asks it?
-- A record that holds a name or an account asks for the person instead ([[contact-of-person]]): a booking's messages and surveys, the "New customer" step of a form.
-- Bounce events for flows (`pg_event_workspace_payload()`), the booking's customer card, marketplace orders (`mp_order_contact()`), the values of a flow's e-mail box (`ws_flow_mail_contact()`), the contacts import check of `includes/import/write_contact.php`.
+- A record that holds a name or an account asks for the person instead ([[contact-of-person]]): a booking's messages, surveys and customer card, the "New customer" step of a form, marketplace orders, a new mail conversation.
+- Bounce events for flows (`pg_event_workspace_payload()`), the values of a flow's e-mail box (`ws_flow_mail_contact()`), the contacts import check of `includes/import/write_contact.php`.
 - An e-mail's preferences link that names no contact (`pg_email_link_contact()`, `core/unsubscribe-old-link.md`), a flow's marketing mail, a form's e-mail and a campaign's test for their preferences link, the person of an unsubscribe (`pg_email_unsubscribe()`).
-- Changed from the newest to the oldest: a new mail conversation (`ws_mail_ingest()`). A conversation or channel already tied to another contact keeps it.
+- A mail conversation or channel already tied to another contact keeps it.
 
 ## Which queries of their own are left?
 - Only ask whether a contact exists, so the pick does not matter: `import_contacts.php` (only unique contacts) and the offer eligibility in `custom_form.php`.

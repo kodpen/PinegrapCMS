@@ -27,6 +27,7 @@ pg_profile_flow_screen_go();
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 $liveform = new liveform('add_email_campaign_profile');
 
 // If the form was not just submitted, then show form.
@@ -70,6 +71,7 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . pg_email_campaign_profiles_wait_note(email_campaign_job_enabled(), $user) . '
     <form action="add_email_campaign_profile.php" method="post">
         ' . get_token_field() . '
         <div class="row">

@@ -11,7 +11,7 @@ module: sms_messages, whatsapp_messages, order_completion, form_mails
 ## Where does an order's language come from?
 - `orders.legal_acceptance` (`pg_lang`). It was written only on the way to a payment service, so a bank transfer, a card charged at once or an order with nothing to pay kept none, and every later message was in the source language.
 - `pg_order_complete_keep_language()` writes it at completion, from the visitor's own request, before the webhook, the texts and the receipt. On an order that already has the JSON only `pg_lang` moves; the evidence (types, address, time) stays. An order in the source language gets nothing written.
-- A renewal order and a payment message's completion are left as they are.
+- A renewal order takes its first order's (`subscriptions-renewal-keeps.md`); a payment message's completion is left as it is.
 
 ## What did the hunt fix?
 - The order's SMS and WhatsApp fields and the built-in SMS text were in the language of whoever pressed the button (`pg_sms_message_order()`, `pg_sms_order_message_queue()`).
@@ -23,7 +23,6 @@ module: sms_messages, whatsapp_messages, order_completion, form_mails
 - The cancellation and return e-mails, a support answer, a form reply, the password request on the site, form subscriptions.
 
 ## What was left?
-- A renewal order keeps no language, so its receipt and later messages are in the source language.
 - The answer to a personal data request and its "Send a new link" are in the panel's language: the request keeps no language, and staff write the answer.
 - A stored custom template (SMS, invoice covering text) is one text for every language.
 - An ERP quote's e-mail is in the request's language: an account keeps none.
