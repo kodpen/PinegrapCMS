@@ -710,6 +710,10 @@ function pg_panel_launch_summary($request, $action)
     // take its texts from: the first read brings them.
     if ($op === 'get') {
         $answer['labels'] = pg_launch_summary_labels();
+
+        // Opening the drawer reads the bell rows of the lines it shows.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_record_opened('launch_line', array_column($answer['summary']['lines'], 'id'), $user, true);
     }
 
     respond($answer);

@@ -12,6 +12,7 @@ module: campaign_profile_switch
 - The file `data/campaign_profile_flows_<md5(database@host)>.php` (not data/temp, which the clean-up sweeps) opens with `<?php exit; ?>` and holds JSON: status due/running/done, `ceiling` (highest profile id at the update), switched, failed, report.
 - Security Scan knows the file by name and content (`pg_security_php_generated_kind()`, #13025): it must never be quarantined, as moving it drops the due mark and the profiles are never converted.
 - `job.php` calls `pg_profile_flow_switch_tick()` every tick while the file is there: chain by chain within 20 s (the first always, `pg_profile_flow_switch_goes_on()`, #13762), a Site Log line and a file write each. With none left: status done, the report stored as the plan (`pg_profile_flow_switch_final()`), and one bell line `profile_flows` for role 0, opening the Automatic sends tab (#16313).
+- The bell line of the end keeps the count in `title`; the words follow it, also for a line already stored: none became a flow (the report says why), one, several (#19156).
 - One tick at a time: lock `job_profile_flows` (`pg_cron_claim()`), the state read again under it; two overlapping ticks had switched a chain twice (bug hunt 125).
 - What is done lives in the rows: a flow's start box with `profile_id`, the head turned off. A lost file converts nothing more. A profile above the ceiling stays ("It was made after the update.").
 

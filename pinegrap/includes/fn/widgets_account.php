@@ -1640,7 +1640,8 @@ function _pg_sec_apply_action_bindings(&$node, $ctx, &$found)
 // way in remains; pg_sw_fit_google_disconnect() gives a Google block saved
 // before its pair existed the same rule),
 // signin_connectable (a provider that is on can still be connected),
-// has_password, password_not_set, has_devices, no_devices, mfa_ready,
+// has_password, password_not_set, has_devices, no_devices,
+// only_this_device (the one row is this browser), mfa_ready,
 // mfa_off, mfa_no_key, mfa_pending, mfa_codes, mfa_on, mfa_key_unreadable,
 // mfa_can_regenerate, mfa_required, and for passkeys: passkeys_shown (the
 // section says something: the site can use them, or the account keeps
@@ -1685,7 +1686,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
             'has_microsoft' => false, 'microsoft_removable' => false, 'microsoft_only' => false,
             'has_apple' => false, 'apple_removable' => false, 'apple_only' => false,
             'signin_connectable' => false,
-            'has_devices' => false, 'no_devices' => false, 'mfa_ready' => false,
+            'has_devices' => false, 'no_devices' => false, 'only_this_device' => false, 'mfa_ready' => false,
             'passkeys_shown' => false, 'has_passkeys' => false, 'no_passkeys' => false, 'passkey_can_change' => false,
             'passkey_can_add' => false, 'passkey_needs_mfa' => false, 'passkey_limit' => false, 'passkey_unavailable' => false,
             'passkey_asks_password' => false, 'passkey_asks_code' => false, 'passkey_asks_email_code' => false,
@@ -1709,17 +1710,9 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $connect_buttons     = pg_signin_connect_buttons($user_id, $self);
 
     // This browser's own token, to mark "this device".
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string)$_COOKIE['software']['auth'], 2);
-        $current_selector = (string)$auth_parts[0];
-    }
+    $current_selector = pg_account_current_selector();
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
-    $pk_column  = pg_auth_tokens_have_passkey();
-    $devices = (array)db_items(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
-         FROM auth_tokens WHERE user_id = '" . $user_id . "'
-         ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC");
+    $devices = pg_account_devices($user_id, $current_selector);
 
     // Two-step verification: the same states pg_mfa_account_section() draws.
     // An operator signed in as this person sees the state and nothing to
@@ -1802,6 +1795,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         'password_not_set'    => $algo === 3,
         'has_devices'         => count($devices) > 0,
         'no_devices'          => count($devices) === 0,
+        'only_this_device'    => pg_account_only_this_device($devices, $current_selector),
         'mfa_ready'           => $mfa_ready,
         'mfa_off'             => $live && !$show_codes && !$enabled && $available && !$pending,
         'mfa_no_key'          => $live && !$show_codes && !$enabled && !$available,

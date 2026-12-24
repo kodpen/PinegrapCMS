@@ -1408,6 +1408,43 @@ function pg_proto_comment_bell_display($notification)
     return $words + array('url' => $row ? pg_proto_comment_bell_url($row['style_id'], $row['page_id']) : 'view_pages.php');
 }
 
+/**
+ * Reads the bell rows of a design's comments and verdicts for the person who
+ * has its Comments list in sight. Only the records of the person's own rows
+ * are looked up, never every comment of the design.
+ *
+ * @param int   $style_id
+ * @param array $user     validate_user()
+ * @return int how many rows were read
+ */
+function pg_proto_comments_bell_seen($style_id, $user)
+{
+    if (((int) $style_id <= 0) || !pg_proto_comments_ready() || !pg_schema_has('notifications', 'target_user_id')) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+    $kinds = array('prototype_comment' => 'prototype_comments');
+
+    if (pg_proto_approval_ready()) {
+        $kinds['prototype_verdict'] = 'prototype_verdicts';
+    }
+
+    $read = 0;
+
+    foreach ($kinds as $kind => $table) {
+        $read += pg_notification_record_opened($kind, db_values("SELECT DISTINCT notifications.reference_id
+            FROM notifications
+            INNER JOIN " . $table . " ON " . $table . ".id = notifications.reference_id
+            WHERE (notifications.target_user_id = '" . (int) $user['id'] . "')
+                AND (notifications.action = '" . $kind . "')
+                AND (" . $table . ".style_id = '" . (int) $style_id . "')"), $user, true);
+    }
+
+    return $read;
+}
+
 /* ---------------------------------------------------------------------------
    Make a task: a comment followed up in the Workspace
    --------------------------------------------------------------------------- */

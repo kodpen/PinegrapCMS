@@ -81,6 +81,10 @@ if (!$product) {
 // Restoring it in the Catalog Manager is the way back to editing it.
 $product_binned = pg_catalog_product_binned($product_id);
 
+// Opening the product reads its bell rows for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('product_id', $product_id, $user);
+
 
 /* ------------------------------------------------------------------ *
  * Save

@@ -58492,6 +58492,7 @@ const StyleDesigner = (function () {
             ['password_not_set',    _sdT('The account has no password yet (signs in with Google)')],
             ['has_devices',         _sdT('There are remembered devices')],
             ['no_devices',          _sdT('There are no remembered devices')],
+            ['only_this_device',    _sdT('No device but this browser is signed in')],
             ['device_is_current',   _sdT('Row: this browser')],
             ['device_online',       _sdT('Row: used in the last five minutes')],
             ['device_offline',      _sdT('Row: not used in the last five minutes')],
@@ -82840,6 +82841,8 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Remembered devices'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('No remembered devices.'), cssClass: 'text-muted mb-0',
                                 _bindings: { eo_visible_if: 'no_devices' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('No other device is signed in to your account.'), cssClass: 'text-muted',
+                                _bindings: { eo_visible_if: 'only_this_device' } }),
                             asForm(_sdT('Devices Form'), 'has_devices', '', [
                                 createNode('semantic', { tag: 'div', cssClass: 'list-group mb-3', customName: _sdT('Device List') }, [asDevice]),
                                 asButton(_sdT('Sign out of all devices'), 'logout_all', 'btn btn-sm btn-outline-danger', _sdT('Sign Out All Button'))
