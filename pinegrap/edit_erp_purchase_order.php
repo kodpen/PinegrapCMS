@@ -255,12 +255,14 @@ if ($editable) {
             ' . erp_account_quick_modal();
 } else {
     $rows = '';
-    foreach (erp_purchase_order_editor_rows($order) as $line) {
+    $order_rows = erp_purchase_order_editor_rows($order);
+    $codes = erp_line_product_codes($order_rows);
+    foreach ($order_rows as $line) {
         $base = (int) $line['line_total'] - (int) $line['discount_amount'];
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
+                <td class="text-break">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . $quantity($line['quantity'], $line['unit_code'] ?? '') . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (((int) $line['discount_amount'] > 0) ? $money($line['discount_amount']) : '') . '</td>

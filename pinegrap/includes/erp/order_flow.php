@@ -154,14 +154,17 @@ function erp_order_flow_buyer_card($buyer, $order_id)
  *                     ['order', 'account', 'invoice', 'waybill', 'provider',
  *                      'steps' => key => [label, state, title, facts, action, reason, links,
  *                                         warn (optional: offered, but read as held),
- *                                         rows (optional: a delivery step's addresses)],
+ *                                         rows (optional: a delivery step's addresses),
+ *                                         choices (optional: [action, label, confirm] buttons
+ *                                         under the step)],
  *                      'next' => step key or '']
  *                     state: done | ready | waiting | blocked | unavailable | later
  */
 function erp_order_flow_state($order_id)
 {
     $order_id = (int) $order_id;
-    $order = db_item("SELECT id, order_number, status, contact_id, erp_invoice_id, erp_account_id,
+    $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
+            " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
             payment_method, transaction_id, refunded_amount, refund_status,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
@@ -248,6 +251,15 @@ function erp_order_flow_state($order_id)
         $step['action'] = 'invoice';
         $step['reason'] = lang('The invoice takes its figures from the order, with a number from the sales series.');
 
+        // Placed before the day the books start: no list waits for it and
+        // nothing invoices it on its own, but it can be invoiced here.
+        if (erp_order_kept_out($order, erp_books_start_time(erp_books_start_date())) === 'before_books') {
+            $step['facts'][] = array('text' => lang(array(
+                'string' => 'Placed before {var:1}, the day the books start, so it is not waiting for an invoice.',
+                'vars' => array(prepare_form_data_for_output(erp_books_start_date(), 'date', false)),
+            )));
+        }
+
         // The buyer's gaps, said before the number is spent: issuing checks
         // the same list when a provider is active and refuses. The buyer is
         // the account the invoice is written to, or the one it would open;
@@ -303,6 +315,10 @@ function erp_order_flow_state($order_id)
             }
         }
     }
+
+    if (!is_array($invoice) && $complete && erp_invoiced_outside_ready()) {
+        $step = erp_order_flow_outside_step($step, (int) $order['erp_invoiced_outside'] === 1);
+    }
     $steps['invoice'] = $step;
 
     // ------------------------------------------------------- e-document
@@ -317,6 +333,9 @@ function erp_order_flow_state($order_id)
         // nothing is waiting to be made official either.
         $step['state'] = 'unavailable';
         $step['reason'] = lang('The order was cancelled; this document is not made for it.');
+    } elseif (!is_array($invoice) && $complete && ((int) $order['erp_invoiced_outside'] === 1)) {
+        $step['state'] = 'unavailable';
+        $step['reason'] = lang('The order was invoiced outside Pinegrap; this document is not made for it.');
     } elseif (!is_array($invoice) || ((string) $invoice['status'] === 'draft')) {
         $step['reason'] = lang('Made official once the invoice is issued.');
     } else {
@@ -1080,6 +1099,47 @@ function erp_order_flow_written_back_message($written_back)
 }
 
 /**
+ * The invoice step of a finished order with no invoice here, with its
+ * "Invoiced outside Pinegrap" mark. Unmarked, it offers the mark. Marked, it
+ * is no longer the next thing to do: the mark can be taken back, and the
+ * invoice can still be issued, asked first and under an action of its own, so
+ * a page drawn before the mark cannot issue it unasked. Pure.
+ *
+ * @param array $step     The invoice step of erp_order_flow_state()
+ * @param bool  $outside  The order carries the mark
+ * @return array
+ */
+function erp_order_flow_outside_step($step, $outside)
+{
+    if (!$outside) {
+        $step['choices'] = array(array(
+            'action' => 'invoice_outside',
+            'label' => lang('Invoiced outside Pinegrap'),
+            'confirm' => lang('Mark this order as invoiced outside Pinegrap? No invoice is issued here: the order leaves the Invoice an Order list and is not invoiced on its own. The mark can be taken back.'),
+        ));
+
+        return $step;
+    }
+
+    if ($step['action'] === 'invoice') {
+        $step['action'] = 'invoice:outside';
+        $step['confirm'] = lang('This order was marked as invoiced outside Pinegrap. Issue an invoice for it here as well? The mark is then taken off.');
+    }
+
+    $step['state'] = 'unavailable';
+    $step['title'] = lang('Invoiced outside Pinegrap');
+    $step['reason'] = lang('Its invoice was written outside Pinegrap, so it is not waiting for one here.');
+    unset($step['warn']);
+    $step['choices'] = array(array(
+        'action' => 'invoice_outside_undo',
+        'label' => lang('Take the mark back'),
+        'confirm' => '',
+    ));
+
+    return $step;
+}
+
+/**
  * The words of the button that runs a step.
  *
  * @return array  action => [label, icon]
@@ -1094,6 +1154,8 @@ function erp_order_flow_actions()
         'waybill' => array(lang('Issue the Delivery Note'), 'bi-truck'),
         'ewaybill' => array(lang('Issue the e-Delivery Note'), 'bi-send'),
         'invoice_cancel' => array(lang('Cancel the invoice'), 'bi-x-circle'),
+        'invoice_outside' => array(lang('Invoiced outside Pinegrap'), 'bi-box-arrow-up-right'),
+        'invoice_outside_undo' => array(lang('Take the mark back'), 'bi-arrow-counterclockwise'),
     );
 }
 
@@ -1143,7 +1205,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
 
     switch ($action) {
         case 'invoice':
-            $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id));
+            $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id, 'invoiced_outside' => ($target_id === 'outside')));
             if (!$result['success']) {
                 return array('success' => false, 'messages' => array(), 'error' => $result['error'], 'error_key' => (string) ($result['error_key'] ?? ''));
             }
@@ -1159,6 +1221,17 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             }
 
             return array('success' => true, 'error' => '', 'messages' => $messages);
+
+        case 'invoice_outside':
+        case 'invoice_outside_undo':
+            $result = erp_orders_mark_outside(array((int) $order_id), $action === 'invoice_outside');
+            if (!$result['success']) {
+                return array('success' => false, 'messages' => array(), 'error' => $result['error']);
+            }
+
+            return array('success' => true, 'error' => '', 'messages' => array(($action === 'invoice_outside')
+                ? lang('The order is marked as invoiced outside Pinegrap.')
+                : lang('The mark was taken back.')));
 
         case 'edoc_send':
             $result = erp_edoc_invoice_send($invoice_id, (int) $user_id);

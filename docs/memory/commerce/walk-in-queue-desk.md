@@ -24,7 +24,7 @@ module: walk_in_queue_desk
 - Inside the lock the desk is read again: still open and the caller's (`pg_waiting_desk_may_call()`). Pause, Resume and Close desk take the lock too: a close in another tab once left a number called at a closed desk.
 - Call again: `called_at` moves to now (Not here counts from it; the lobby sees a new call). No message.
 - Not here: `no_show` with `done_at`; with the place's "Move a person who is not here back once" on, the first time it waits again with `moved_back = 1`, behind those waiting (`walk-in-queue-arrivals.md`); its called bit is cleared (`walk-in-queue-notices.md`).
-- Send to another service: waits again there, keeps `joined_at`, takes that service's letter and the day's next count (the unique key forbids the old one), the called bit cleared; the person's page shows the new number at its next read.
+- Send to another service: waits again there, keeps `joined_at`, takes that service's letter and next count, keeps its day, the called bit cleared; the person's page shows the new number at its next read.
 - Finish: `served` with `done_at`; the estimate reads `done_at - called_at`. Each move is written only while the number is still `called` to that desk (`pg_waiting_ticket_move()`).
 - Pause: `paused`, called to by nobody, not in the estimate; Close desk frees it (`user_id`, `opened_at` 0).
 

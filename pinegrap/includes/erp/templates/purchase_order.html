@@ -125,7 +125,7 @@
         {{#lines}}
         <tr>
             <td class="c no">{{no}}</td>
-            <td>{{description}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}{{#unit_name}} {{unit_name}}{{/unit_name}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>

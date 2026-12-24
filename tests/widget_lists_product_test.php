@@ -318,14 +318,14 @@ function test_widget_lists_product_quantity_prices_variant_box()
 	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
 		array('type' => 'loop_area', 'props' => array(), 'children' => array(_wlp_text('__name', 'title', 'h1'), $box)),
 	));
-	pg_assert_same(array(0, 1), _civ_qty_prices_part_path($tree), 'the box marked Hide when empty');
+	pg_assert_same(array(0, 1), _civ_list_part_path($tree, 'product.quantity_prices'), 'the box marked Hide when empty');
 	$plain = array('type' => 'root', 'props' => array(), 'children' => array(_wlp_node('div', 'outer', array(_wlp_node('ul', 'breaks', array($list))))));
-	pg_assert_same(array(0, 0), _civ_qty_prices_part_path($plain), 'unmarked: the element holding the list');
-	pg_assert_same(null, _civ_qty_prices_part_path(array('type' => 'root', 'props' => array(), 'children' => array($list))), 'no element around it');
+	pg_assert_same(array(0, 0), _civ_list_part_path($plain, 'product.quantity_prices'), 'unmarked: the element holding the list');
+	pg_assert_same(null, _civ_list_part_path(array('type' => 'root', 'props' => array(), 'children' => array($list)), 'product.quantity_prices'), 'no element around it');
 	$none = array('type' => 'root', 'props' => array(), 'children' => array(_wlp_text('__name', 'title', 'h1')));
-	pg_assert_same(null, _civ_qty_prices_part_mark($none), 'no list, no box');
+	pg_assert_same(null, _civ_list_part_mark($none, 'product.quantity_prices'), 'no list, no box');
 
-	$node = _civ_qty_prices_part_mark($tree);
+	$node = _civ_list_part_mark($tree, 'product.quantity_prices');
 	pg_assert_same('mb-3 pg-hide-if-empty', $node['props']['cssClass'], 'the box answered');
 	pg_assert_same(array(array('name' => 'data-pg-civ-qty-prices', 'value' => '1')), $tree['children'][0]['children'][1]['props']['_attrs'], 'marked in the tree');
 
@@ -351,7 +351,37 @@ function test_widget_lists_product_quantity_prices_variant_box()
 	pg_assert_same('', trim(pg_sw_hide_empty_fields($empty)), 'without a variant picker it goes');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
-	pg_assert_contains("action: 'get_quantity_prices_for_product'", $js, 'the script asks for the box');
+	pg_assert_contains("'data-pg-civ-qty-prices', 'get_quantity_prices_for_product'", $js, 'the script asks for the box');
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
-	pg_assert_contains('_civ_qty_prices_part_html($widget_id, $product_id)', $api, 'the action draws it');
+	pg_assert_contains("_pg_panel_civ_list_part(\$request, 'product.quantity_prices')", $api, 'the action draws it');
+}
+
+// The attribute list of a product page follows the variant picked: its box
+// is marked, and drawn alone for a variant it holds that variant's options.
+function test_widget_lists_product_attributes_variant_box()
+{
+	$list = _wlp_list('product.attributes', array(_wlp_text('__attr_name', 'an', 'dt'), _wlp_text('__attr_value', 'av', 'dd')));
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		_wlp_text('__name', 'title', 'h1'),
+		_wlp_node('div', 'pg-hide-if-empty', array(_wlp_node('dl', 'pg-field-value', array($list)))),
+	));
+	pg_assert_same(null, _civ_list_part_path($tree, 'product.quantity_prices'), 'another list is not taken for it');
+	$node = _civ_list_part_mark($tree, 'product.attributes');
+	pg_assert_same(array(array('name' => 'data-pg-civ-attributes', 'value' => '1')), $node['props']['_attrs'], 'the box is marked');
+
+	foreach (array(21 => 'Small', 22 => 'Large & wide') as $pid => $size) {
+		$rows = pg_sw_list_product_attr_rows(array(array('name' => 'size', 'label' => 'Size', 'option_label' => $size, 'no_value' => 0, 'sort_order' => 1)));
+		$html = _civ_list_part_draw($node, 77, $pid, 'product.attributes', $rows);
+		pg_assert_contains('data-pg-civ-attributes="1"', $html, 'the box keeps its mark for the next pick');
+		pg_assert_same(array('Size'), _wlp_texts($html, 'an'));
+		pg_assert_same(array(str_replace('&', '&amp;', $size)), _wlp_texts($html, 'av'), 'the variant\'s own option');
+	}
+
+	$empty = '<div class="pg-hide-if-empty" data-pg-civ-attributes="1"><dl class="pg-field-value"></dl></div>';
+	pg_assert_contains('hidden data-pg-empty-wait', pg_sw_hide_empty_fields($empty, null, true), 'waits for a variant with attributes');
+	pg_assert_same('', trim(pg_sw_hide_empty_fields($empty)), 'without a variant picker it goes');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
+	pg_assert_contains("'data-pg-civ-attributes', 'get_attributes_for_product'", $js, 'the script asks for the list');
+	pg_assert_contains('refreshAttributes(p.id);', $js, 'when a variant is picked');
 }

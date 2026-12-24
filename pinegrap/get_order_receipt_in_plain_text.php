@@ -60,6 +60,13 @@ function get_order_receipt_in_plain_text_content($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
 
+    // A text that may hold HTML, as the e-mail prints it. A rich text (a
+    // product's message, a form's answer) is stored with {path} in its links:
+    // each gets the site's whole address, as in the HTML receipt.
+    $plain_text = function ($html) {
+        return convert_html_to_text(prepare_page_for_email(prepare_rich_text_editor_content_for_output((string) $html)));
+    };
+
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
@@ -428,7 +435,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         // that outputs plain text, so we will just convert its output to plain text
                         $output_forms .=
                             $output_form_header .
-                            rtrim(convert_html_to_text('<table>' . get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number) . '</table>')) . "\n" .
+                            rtrim($plain_text('<table>' . get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number) . '</table>')) . "\n" .
                             "\n";
                     }
                 }
@@ -581,7 +588,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $address .= $country;
                     }
 
-                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
+                    $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
                     // If the shipping form is not blank then add a new line after it.
                     if ($output_shipping_form != '') {
@@ -732,7 +739,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $address .= $country;
                     }
 
-                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
+                    $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
                     // If the shipping form is not blank then add a new line after it.
                     if ($output_shipping_form != '') {
@@ -780,7 +787,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     }
 
     foreach (array_filter($access_messages) as $access_message) {
-        $output_order_receipt_messages .= trim(convert_html_to_text($access_message)) . "\n" . "\n";
+        $output_order_receipt_messages .= trim($plain_text($access_message)) . "\n" . "\n";
     }
 
     // loop through the order receipt messages in order to output them
@@ -791,7 +798,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         }
 
         $output_order_receipt_messages .=
-            trim(convert_html_to_text($row['order_receipt_message'])) . "\n" .
+            trim($plain_text($row['order_receipt_message'])) . "\n" .
             "\n";
     }
 
@@ -1030,7 +1037,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             $offer_description = pg_offer_public_label($row);
             
             // the offer description can contain HTML, so convert HTML to plain text
-            $output_applied_offers .= '- ' . convert_html_to_text($offer_description) . "\n";
+            $output_applied_offers .= '- ' . $plain_text($offer_description) . "\n";
         }
         
         $output_applied_offers .= "\n";
@@ -1171,7 +1178,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             "\n";
     }
 
-    $output_billing_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true))));
+    $output_billing_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true))));
 
     // If the billing form is not blank then add a new line after it.
     if ($output_billing_form != '') {

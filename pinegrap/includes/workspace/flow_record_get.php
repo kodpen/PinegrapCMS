@@ -15,7 +15,9 @@
  * condition decides, and a run tells nothing of a record it may not read.
  * With a form picked (page_id) the box also gives each answer of that form's
  * submission as a value of its own, and the row a table box adds from them
- * keeps the submission's link (ws_flow_form_answers_put()).
+ * keeps the submission's link (ws_flow_form_answers_put()). An answer that
+ * points at a record, a product or a page keeps its code or id, and the title
+ * of what it names is a value beside it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -193,6 +195,8 @@ function ws_flow_record_get_money($minor)
  * @param array|null $row    the record's row with its id, null for none; a
  *                           submission's answers of the picked form under
  *                           __form_answers (field id => list of stored values)
+ *                           and the titles of what they point at under
+ *                           __form_titles (field id => text)
  * @param array[]    $fields the picked form's, ws_flow_form_answer_fields()
  * @return array record_id, found, then the kind's fields, then the answers
  */
@@ -248,6 +252,11 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 
     foreach ($fields as $id => $field) {
         $out['form_answer_' . $id] = ws_flow_form_answer_text($field, $found ? (array) ($row['__form_answers'][$id] ?? array()) : array());
+
+        // Where no title may be told, the stored value stands in its place.
+        if (!empty($field['reference'])) {
+            $out['form_answer_' . $id . '_title'] = ($found && isset($row['__form_titles'][$id])) ? (string) $row['__form_titles'][$id] : $out['form_answer_' . $id];
+        }
     }
 
     return $out;
@@ -429,12 +438,16 @@ function ws_step_record_get_do($owner, $action)
     // The change box's own list holds only the answers it may rewrite; a
     // reader gets the choices, boxes and dates too.
     if (($kind === 'form') && ($row !== null)) {
-        $row['__answers'] = ws_flow_form_answers_named(ws_flow_form_answer_fields((int) $row['page_id']), ws_flow_form_answer_rows($id));
+        $own = ws_flow_form_answer_fields((int) $row['page_id']);
+        $stored = ws_flow_form_answer_rows($id);
+        $titles = ws_flow_form_answer_titles($owner, $own, $stored);
+        $row['__answers'] = ws_flow_form_answers_named($own, $stored, $titles);
     }
 
     if (($page_id > 0) && ($row !== null)) {
         if ((int) $row['page_id'] === $page_id) {
-            $row['__form_answers'] = ws_flow_form_answer_rows($id);
+            $row['__form_answers'] = $stored;
+            $row['__form_titles'] = $titles;
         } else {
             $row = null;
         }
@@ -445,6 +458,11 @@ function ws_step_record_get_do($owner, $action)
     if (($page_id > 0) && !ws_flow_form_answers_fit($data)) {
         // The one text of all answers says nothing the others do not.
         $data['answers'] = '';
+
+        // Long titles never fail a box whose answers fit without them.
+        if (!ws_flow_form_answers_fit($data) && ($row !== null)) {
+            $data = array('answers' => '') + ws_step_record_get_data($kind, array('__form_titles' => array()) + $row, $fields);
+        }
 
         if (!ws_flow_form_answers_fit($data)) {
             return array('ok' => false, 'text' => lang('The answers of the submission are too long for a flow to carry: nothing was read.'), 'record_id' => 0, 'data' => array());
@@ -551,7 +569,8 @@ function ws_flow_form_answer_fields_of($page_ids)
  * name, or a number, behind it. Pure.
  *
  * @param array[] $rows form_fields rows in the form's order
- * @return array[] field id => id, name, label, type, kind (number for a number), several
+ * @return array[] field id => id, name, label, type, kind (number for a number), several, html,
+ *                 reference (what it points at, pg_submitted_form_reference_kinds(), null for nothing)
  */
 function ws_flow_form_answer_fields_pick($rows)
 {
@@ -591,6 +610,8 @@ function ws_flow_form_answer_fields_pick($rows)
             'kind'    => (($kind === 'number') || in_array($design, array('rating', 'scale'), true)) ? 'number' : '',
             'several' => ((string) $row['type'] === 'check box') || (((string) $row['type'] === 'pick list') && ((int) ($row['multiple'] ?? 0) === 1)),
             'html'    => ((string) $row['type'] === 'text area') && ((int) ($row['wysiwyg'] ?? 0) === 1),
+            'reference' => (in_array($kind, array('reference', 'product', 'page'), true) && (pg_coll_field_kind($kind, (string) $row['type']) !== ''))
+                ? array('kind' => $kind, 'reference_page_id' => (int) ($row['reference_page_id'] ?? 0)) : null,
         );
     }
 
@@ -599,7 +620,9 @@ function ws_flow_form_answer_fields_pick($rows)
 
 /**
  * The values the fields give: form_answer_<field id>, so a renamed field
- * keeps its value and two of one name are two. Pure.
+ * keeps its value and two of one name are two; beside one that points at a
+ * record, a product or a page, form_answer_<field id>_title, the title of
+ * what it names. Pure but for lang().
  *
  * @param array[] $fields ws_flow_form_answer_fields()
  * @return array[] key, type, label
@@ -610,6 +633,10 @@ function ws_flow_form_answer_outputs($fields)
 
     foreach ((array) $fields as $id => $field) {
         $out[] = array('key' => 'form_answer_' . (int) $id, 'type' => ($field['kind'] === 'number') ? 'number' : 'text', 'label' => (string) $field['label']);
+
+        if (!empty($field['reference'])) {
+            $out[] = array('key' => 'form_answer_' . (int) $id . '_title', 'type' => 'text', 'label' => lang(array('string' => '{var:1} (title)', 'vars' => (string) $field['label'])));
+        }
     }
 
     return $out;
@@ -665,15 +692,46 @@ function ws_flow_form_answer_text($field, $values)
 }
 
 /**
- * A submission's answers under their fields' names, for the one text of all
- * answers: an unanswered field is there and empty, a field without a name is
- * left out, the first of two of one name counts. Pure.
+ * The titles of what a submission's answers point at, as the flow's owner
+ * may read them: what everyone may open, a record they may edit and a page
+ * they may view. A code or an id stands where there is none to tell.
  *
+ * @param array   $owner  the flow's owner
  * @param array[] $fields ws_flow_form_answer_fields()
  * @param array   $values ws_flow_form_answer_rows()
+ * @return string[] field id => titles, for the answered fields that point at something
+ */
+function ws_flow_form_answer_titles($owner, $fields, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
+
+    $may_read = function ($what, $id) use ($owner) {
+        return ($what === 'record') ? ws_change_allowed($owner, 'form', $id)
+            : pg_folder_view_access($id, array('signed_in' => true, 'id' => (int) $owner['id'], 'role' => (int) $owner['role']));
+    };
+    $out = array();
+
+    foreach ($fields as $id => $field) {
+        if (!empty($field['reference']) && !empty($values[$id])) {
+            $out[$id] = pg_form_reference_titles($field['reference'], $values[$id], $may_read);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A submission's answers under their fields' names, for the one text of all
+ * answers: an unanswered field is there and empty, a field without a name is
+ * left out, the first of two of one name counts. An answer that points at a
+ * record reads "code (title)". Pure.
+ *
+ * @param array[]  $fields ws_flow_form_answer_fields()
+ * @param array    $values ws_flow_form_answer_rows()
+ * @param string[] $titles ws_flow_form_answer_titles()
  * @return string[] field name => text
  */
-function ws_flow_form_answers_named($fields, $values)
+function ws_flow_form_answers_named($fields, $values, $titles = array())
 {
     $out = array();
 
@@ -682,6 +740,10 @@ function ws_flow_form_answers_named($fields, $values)
 
         if (($name !== '') && !isset($out[$name])) {
             $out[$name] = ws_flow_form_answer_text($field, (array) ($values[$id] ?? array()));
+
+            if (($out[$name] !== '') && isset($titles[$id]) && ($titles[$id] !== $out[$name])) {
+                $out[$name] .= ' (' . $titles[$id] . ')';
+            }
         }
     }
 

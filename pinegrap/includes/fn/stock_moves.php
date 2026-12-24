@@ -926,7 +926,7 @@ function pg_stock_move_list_source($user, $params)
             stock_moves.reason, stock_moves.ref, stock_moves.note, stock_moves.created_at,
             products.name AS product_name, products.short_description AS product_title, user.user_username AS username',
         'search' => array(
-            'columns' => array('products.name', 'products.short_description', 'stock_locations.name', 'stock_moves.ref', 'stock_moves.note', 'user.user_username'),
+            'columns' => array_merge(pg_product_search_columns(), array('stock_locations.name', 'stock_moves.ref', 'stock_moves.note', 'user.user_username')),
             'labels' => array(array('expr' => 'stock_moves.reason', 'labels' => $labels)),
         ),
         'levels' => $state['sorts'],

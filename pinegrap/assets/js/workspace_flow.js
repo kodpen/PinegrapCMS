@@ -3203,6 +3203,9 @@
             var form = recordForm({ record: 'form', page_id: answers.form });
             var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
             var columns = answerColumns(table);
+            // The answers alone: a column is told a field, not the title
+            // beside it (form_answer_<field id>_title).
+            var outputs = form ? form.outputs.filter(function (output) { return /^form_answer_\d+$/.test(output.key); }) : [];
 
             K.clear(box);
             answers.cells = {};
@@ -3212,9 +3215,9 @@
                 return;
             }
 
-            answers.cells = answersByName(columns, form.outputs);
+            answers.cells = answersByName(columns, outputs);
             columns.forEach(function (column) {
-                var pick = K.select([['0', t('fl_tpl_cells_none')]].concat(form.outputs.map(function (output) {
+                var pick = K.select([['0', t('fl_tpl_cells_none')]].concat(outputs.map(function (output) {
                     return [String(answerField(output)), output.label];
                 })), String(answers.cells[column.id] || 0));
 

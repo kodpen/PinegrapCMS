@@ -244,6 +244,7 @@ $placeholders = array(
         'lines' => lang('The lines of the document; repeat a block with {{#lines}} ... {{/lines}}'),
         'no' => lang('Line number'),
         'description' => lang('Description'),
+        'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit' => lang('Unit code'),
         'unit_price' => lang('Unit price'),
