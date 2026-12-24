@@ -29,7 +29,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  * revenue:       the base total of complete and exported orders.
  * customers:     new customers (the folded billing e-mail, else the contact,
  *                as the Customers Report keys them) whose first complete or
- *                exported order falls in the span.
+ *                exported order falls in the span. The orders a contact
+ *                made before giving an address count with that address.
  * aov:           the base total of complete and exported orders and their
  *                count, as two columns; narrowed, the group's lines of the
  *                orders holding one.
@@ -61,11 +62,24 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
 
     switch ((string) $metric) {
         case 'customers':
-            $key = "IF(TRIM(orders.billing_email_address) <> '', LOWER(TRIM(orders.billing_email_address)), CONCAT('#', orders.contact_id))";
-            return "SELECT COUNT(*) FROM (SELECT " . $key . " AS customer, MIN(orders.order_date) AS first FROM orders"
-                . " WHERE orders.status IN ('complete', 'exported') AND orders.order_date > 0"
-                . " AND (TRIM(orders.billing_email_address) <> '' OR orders.contact_id > 0)"
-                . " GROUP BY customer HAVING first >= " . $since . ") AS firsts";
+            $counted = "orders.status IN ('complete', 'exported') AND orders.order_date > 0";
+            $given = "TRIM(orders.billing_email_address) <> ''";
+            $address = "LOWER(TRIM(orders.billing_email_address))";
+            // The address of a contact's earliest order that has one: the
+            // order's date and id, ten digits each, sort before it.
+            $joined = "SUBSTRING(MIN(CASE WHEN " . $given . " THEN CONCAT(LPAD(orders.order_date, 10, '0'), LPAD(orders.id, 10, '0'), " . $address . ") END), 21)";
+            // Grouped twice instead of joined to each contact's address: a
+            // join of two such lists has no index to go by. Only a contact
+            // with an order without an address can move a first order.
+            return "SELECT COUNT(*) FROM (SELECT customer, MIN(first) AS first FROM ("
+                . "SELECT " . $address . " AS customer, MIN(orders.order_date) AS first FROM orders"
+                . " WHERE " . $counted . " AND " . $given . " GROUP BY customer"
+                . " UNION ALL SELECT COALESCE(" . $joined . ", CONCAT('#', orders.contact_id)) AS customer, MIN(orders.order_date) AS first FROM orders"
+                . " WHERE " . $counted . " AND orders.contact_id > 0 AND orders.contact_id IN (SELECT bare.contact_id FROM orders AS bare"
+                . " WHERE bare.status IN ('complete', 'exported') AND bare.order_date > 0"
+                . " AND (bare.billing_email_address IS NULL OR TRIM(bare.billing_email_address) = ''))"
+                . " GROUP BY orders.contact_id"
+                . ") AS parts GROUP BY customer HAVING first >= " . $since . ") AS firsts";
         case 'returns':
             return "SELECT COUNT(*) FROM order_returns WHERE requested_at >= " . $since;
         case 'members':

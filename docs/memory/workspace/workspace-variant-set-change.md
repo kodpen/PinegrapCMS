@@ -25,7 +25,7 @@ description: A variant set added from a change card (variant_set, PR #1943): fie
 
 ## What is left out on purpose?
 - Not a scheduled action's change or rule record (`ws_scheduled_change_skipped()`, `ws_scheduled_record_types()`), so no line in `workspace_flows_parity_table()` (create-only kinds are not mapped, as erp_quote). Not a record kind: an exception in `workspace_record_kinds_registry_test_lists()`.
-- No images, barcodes, zones or form on a set from a card; the product screen does them.
+- No images, barcodes, form or choice of zones: a set gets every zone (`commerce/product-shipping-zones-default.md`).
 
 ## What guards it?
 - tests/workspace_variant_set_change_test.php; tests/catalog_group_writer_test.php (its announcement counted apart).

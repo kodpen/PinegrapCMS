@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajan soruları yığını: çizim</title>
+<style>
+/* The look's own tokens, copied from backend.src.css so the drawing reads
+   as the panel does in both themes. */
+:root {
+  color-scheme: light;
+  --page: light-dark(#f4f5f8, #0b0d11);
+  --pg-surface-1: light-dark(#ffffff, #16181e);
+  --pg-surface-2: light-dark(#fdfdfe, #101217);
+  --pg-surface-hi: light-dark(rgba(255,255,255,.9), rgba(255,255,255,.06));
+  --pg-hover: light-dark(rgba(15,23,42,.04), rgba(255,255,255,.045));
+  --pg-quiet: light-dark(rgba(15,23,42,.055), rgba(255,255,255,.065));
+  --pg-line: light-dark(rgba(15,23,42,.1), rgba(255,255,255,.09));
+  --pg-fg: light-dark(#1b1f27, #e7e9ee);
+  --pg-fg-2: light-dark(#5b6472, #9aa0a8);
+  --pg-fg-emphasis: light-dark(#000000, #ffffff);
+  --pg-accent: light-dark(#2f6fed, #6aa5ff);
+  --pg-on-accent: light-dark(#ffffff, #06101f);
+  --pg-tone-blue: light-dark(#2f6fed, #6aa5ff);
+  --pg-tone-violet: light-dark(#7150e6, #b19cff);
+  --pg-tone-teal: light-dark(#0e9a74, #3fd0a8);
+--pg-tone-amber: light-dark(#a15c00, #f0b352);
+  --pg-field-bg: light-dark(#ffffff, rgba(0,0,0,.28));
+  --pg-field-line: light-dark(rgba(15,23,42,.13), rgba(255,255,255,.09));
+  --pg-radius-card: 16px;
+  --pg-radius-field: 10px;
+  --pg-tint: 17%;
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 10px 28px -18px rgba(15,23,42,.2), 0 1px 2px rgba(15,23,42,.04);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -14px rgba(15,23,42,.3), 0 2px 6px rgba(15,23,42,.06);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pg-tint: 26%;
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 14px 34px -18px rgba(0,0,0,.65);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -12px rgba(0,0,0,.75), 0 0 0 1px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: var(--page); color: var(--pg-fg); font: 14px/1.45 "Inter", "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.02em; }
+.lead { color: var(--pg-fg-2); margin: 0 0 20px; max-width: 70rem; }
+.bar { display: flex; gap: 8px; align-items: center; margin-bottom: 20px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--pg-quiet); }
+.seg button { border: 0; background: none; color: var(--pg-fg-2); font: inherit; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.seg button.on { background: var(--pg-surface-1); color: var(--pg-fg-emphasis); box-shadow: 0 1px 2px rgba(15,23,42,.14); }
+.frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 24px; align-items: start; }
+.frame h2 { font-size: 13px; font-weight: 650; margin: 0 0 2px; }
+.frame p.note { color: var(--pg-fg-2); margin: 0 0 10px; font-size: 13px; }
+
+/* A channel pane: the messages, the dock, the message box. */
+.pane { display: flex; flex-direction: column; height: 700px; border-radius: 18px; background: var(--pg-surface-2); box-shadow: inset 0 0 0 1px var(--pg-line); overflow: hidden; }
+.pane-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--pg-line); font-weight: 650; }
+.pane-head small { font-weight: 400; color: var(--pg-fg-2); }
+.flow { flex: 1 1 auto; overflow: hidden; padding: 12px 16px 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.msg { display: flex; gap: 10px; padding: 8px 10px; border-radius: 12px; }
+.face { flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 650; color: #fff; }
+.msg b { font-weight: 600; } .msg time { color: var(--pg-fg-2); font-size: 12px; margin-left: 6px; }
+.msg p { margin: 2px 0 0; }
+.bottom { padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+
+/* The message box. */
+.composer { border: 1px solid var(--pg-line); border-radius: var(--pg-radius-card); background: var(--pg-surface-1); padding: 10px 12px 8px; box-shadow: var(--pg-shadow-card); }
+.composer .ph { color: var(--pg-fg-2); padding: 2px 2px 10px; }
+.tools { display: flex; align-items: center; gap: 4px; color: var(--pg-fg-2); }
+.tools i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; }
+.tools .grow { flex: 1; }
+.tools .send { background: var(--pg-accent); color: var(--pg-on-accent); }
+
+/* The dock: answered lines on top, the open question under them. */
+.dock { border-radius: var(--pg-radius-card); background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line), var(--pg-shadow-float); overflow: hidden; }
+/* The answer as it drops into the conversation: one line under the last
+   message, the question quiet, the answer strong. */
+.ans { display: flex; align-items: center; gap: 8px; margin: 0 10px; padding: 7px 12px; border-radius: 12px; background: color-mix(in srgb, var(--pg-tone-teal) 9%, transparent); font-size: 13px; color: var(--pg-fg-2); }
+.ans .ok { flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--pg-tone-teal); background: color-mix(in srgb, var(--pg-tone-teal) var(--pg-tint), transparent); }
+.ans .who { flex: 0 0 auto; color: var(--pg-fg-emphasis); font-weight: 550; }
+.ans .q { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ans .a { flex: 0 1 auto; max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pg-fg-emphasis); font-weight: 600; }
+.ans.new { animation: aqs-drop .22s ease-out; }
+.card { padding: 12px 14px 10px; }
+.card-head { display: flex; align-items: center; gap: 10px; }
+.tile { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--pg-tone-violet); background: color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint), transparent); }
+.heading { flex: 1 1 auto; min-width: 0; }
+.heading .t { font-weight: 650; color: var(--pg-fg-emphasis); }
+.heading .s { color: var(--pg-fg-2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pager { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; color: var(--pg-fg-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ib { width: 30px; height: 30px; border-radius: 50%; border: 0; background: none; color: var(--pg-fg-2); display: grid; place-items: center; cursor: pointer; font: inherit; }
+.ib:hover { background: var(--pg-hover); color: var(--pg-fg-emphasis); }
+.ib[disabled] { opacity: .35; cursor: default; }
+.question { margin: 10px 0 10px; color: var(--pg-fg-emphasis); font-size: 15px; font-weight: 550; line-height: 1.4; }
+.qrow { display: flex; align-items: flex-start; gap: 12px; }
+.qrow .question { flex: 1 1 auto; min-width: 0; }
+.qpic { flex: 0 0 104px; margin: 10px 0; padding: 4px; border: 0; border-radius: 10px; background: var(--pg-quiet); cursor: zoom-in; }
+.qpic:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent); }
+.qpic svg { display: block; width: 100%; height: auto; border-radius: 7px; }
+.phone .qpic, .sheet .qpic { flex-basis: 76px; }
+.viewer { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(10, 12, 16, .72); cursor: zoom-out; animation: aqs-drop .18s ease-out; }
+.viewer svg { width: min(720px, 92vw); height: auto; border-radius: 14px; box-shadow: var(--pg-shadow-float); }
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: var(--pg-radius-field); background: var(--pg-quiet); border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.opt:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent); }
+.opt .n { flex: 0 0 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 650; color: var(--pg-fg-2); background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); margin-top: 1px; }
+.opt .tx { flex: 1 1 auto; min-width: 0; }
+.opt .l { font-weight: 550; color: var(--pg-fg-emphasis); }
+.opt .d { color: var(--pg-fg-2); font-size: 13px; margin-top: 1px; }
+.opt.ticked { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent); }
+.opt.ticked .n { background: var(--pg-accent); color: var(--pg-on-accent); box-shadow: none; }
+.pill { flex: 0 0 auto; align-self: center; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: var(--pg-tone-blue); background: color-mix(in srgb, var(--pg-tone-blue) var(--pg-tint), transparent); }
+.other { display: flex; gap: 6px; margin-top: 6px; }
+.other .field { flex: 1 1 auto; padding: 8px 12px; border-radius: var(--pg-radius-field); background: var(--pg-field-bg); box-shadow: inset 0 0 0 1px var(--pg-field-line); color: var(--pg-fg-2); }
+.btn { border: 0; border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 600; cursor: pointer; background: var(--pg-accent); color: var(--pg-on-accent); }
+.btn.quiet { background: none; color: var(--pg-fg-2); font-weight: 500; padding: 7px 10px; }
+.btn.quiet:hover { background: var(--pg-hover); color: var(--pg-fg-emphasis); }
+.foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--pg-line); color: var(--pg-fg-2); font-size: 12.5px; }
+.foot .push { margin-left: auto; }
+
+/* The stack: the front card and, behind it, one layer for each further
+   waiting question, four layers in all at most. */
+.stack { position: relative; max-width: 34rem; --d: 4px; --inset: 8px; padding-bottom: calc((var(--n) - 1) * var(--d)); }
+.stack > .dock { position: relative; }
+.layer { position: absolute; left: calc(var(--k) * var(--inset)); right: calc(var(--k) * var(--inset)); bottom: calc((var(--n) - 1 - var(--k)) * var(--d)); height: 24px; border-radius: 0 0 var(--pg-radius-card) var(--pg-radius-card); background: color-mix(in srgb, var(--pg-surface-1), var(--pg-fg) calc(var(--k) * 3%)); box-shadow: inset 0 0 0 1px light-dark(rgba(15,23,42,.13), rgba(255,255,255,.12)); }
+/* On a phone the layers are thinner still. */
+.phone .stack, .sheet .stack { --d: 3px; --inset: 6px; }
+/* The simple motion: the answer drops into the conversation, the next card
+   rises into place, the layers close up by one. */
+@keyframes aqs-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes aqs-drop { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes aqs-layer { from { transform: translateY(calc(var(--d) * -1)); } to { transform: none; } }
+.stack.answered .card, .stack.moved .card { animation: aqs-in .18s ease-out; }
+.stack.answered .layer { animation: aqs-layer .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .stack *, .ans { animation: none !important; } }
+
+/* The dock folded to one line. */
+.fold-line { display: flex; align-items: center; gap: 10px; padding: 8px 14px; cursor: pointer; }
+.fold-line:hover { background: var(--pg-hover); }
+.fold-line .t { flex: 1 1 auto; min-width: 0; font-weight: 550; color: var(--pg-fg-emphasis); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The amber pill of the open items line: this waits for you. */
+.wait { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; white-space: nowrap; color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); }
+.heading .t { white-space: nowrap; }
+.heading .wait { margin-left: 8px; vertical-align: 1px; }
+/* The sheet's head is narrow: the amber tile and the pill say it, the kind's words leave. */
+.sheet .heading .tt { display: none; }
+.sheet .heading .wait { margin-left: 0; }
+/* What waits for the reader wears the amber tile, as on the open items line. */
+.stack .tile, .pline .tile { color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); }
+.sheetwrap.closed .scrim, .sheetwrap.closed .sheet { display: none; }
+.phone .bottom .fold-line { padding: 6px 10px; }
+.count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 650; color: var(--pg-tone-violet); background: color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint), transparent); }
+
+/* The question's own box in the conversation, as it is drawn today. */
+.inflow { max-width: 30rem; margin-top: 6px; border-radius: var(--pg-radius-card); background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line), var(--pg-shadow-card); padding: 10px 12px; font-size: 13px; }
+.inflow .row { margin-top: 5px; padding: 6px 10px; border-radius: var(--pg-radius-field); background: var(--pg-quiet); }
+.inflow .state { float: right; color: var(--pg-fg-2); font-size: 12px; }
+
+/* Options with pictures. */
+.split { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 12px; align-items: start; }
+.split .big { padding: 4px; border: 0; border-radius: 10px; background: var(--pg-quiet); cursor: zoom-in; }
+.split .big svg, .othumb svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+.opt.hot { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent); }
+.othumb { flex: 0 0 56px; padding: 2px; border-radius: 8px; background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); cursor: zoom-in; }
+/* The answered line opens in place: the whole question and the answer, read only. */
+.answ { margin: 0 10px; border-radius: 12px; background: color-mix(in srgb, var(--pg-tone-teal) 9%, transparent); }
+.answ .ans { margin: 0; background: none; animation: none; }
+.answ.new { animation: aqs-drop .22s ease-out; }
+.answ .ans .ib { flex: 0 0 26px; width: 26px; height: 26px; margin: -2px -6px -2px 0; transition: transform .15s; }
+.answ.open .ans .ib { transform: rotate(180deg); }
+.answ.open .ans .q, .answ.open .ans .a { visibility: hidden; }
+.ans-body { display: none; padding: 0 12px 10px 42px; font-size: 13px; }
+.answ.open .ans-body { display: block; }
+.ans-body .aq { color: var(--pg-fg-emphasis); font-weight: 550; line-height: 1.4; }
+.ans-body .aa { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: var(--pg-radius-field); background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); color: var(--pg-fg-emphasis); }
+.ans-body .aa .ok { flex: 0 0 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: var(--pg-tone-teal); }
+.ans-body .aa .ad { color: var(--pg-fg-2); font-weight: 400; font-size: 12.5px; margin-top: 2px; }
+.ans-body .af { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; color: var(--pg-fg-2); font-size: 12px; }
+.ans-body .lnk { margin-left: auto; color: var(--pg-accent); cursor: pointer; }
+.phone .ans-body { padding-left: 12px; }
+@media (prefers-reduced-motion: reduce) { .answ { animation: none !important; } .answ .ans .ib { transition: none; } }
+/* The strip over the conversation as it is today: catch-up line, pin, open items line. */
+.strip { padding: 8px 16px 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.strip .ln { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 2px 6px 2px 12px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-2); }
+.strip .ln b { color: var(--pg-fg-emphasis); font-weight: 600; white-space: nowrap; }
+.strip .ln .q { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip .plain { background: none; box-shadow: inset 0 0 0 1px var(--pg-line); }
+.sbtn { flex: 0 0 auto; height: 28px; padding: 0 11px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); color: var(--pg-fg-emphasis); font-size: 12.5px; white-space: nowrap; }
+.strip .tile { flex-basis: 24px; height: 24px; }
+.strip .tile.amber { color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); }
+.phone .strip { padding: 6px 10px 0; flex-direction: row; }
+.phone .strip .ln { flex: 1 1 auto; min-width: 0; padding-left: 10px; }
+.phone .strip .sbtn { padding: 0 9px; }
+/* The whole channel: head, the outside reader's row, tabs, the strip. */
+.chead { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; }
+.chead .cicon { flex: 0 0 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: var(--pg-tone-violet); background: color-mix(in srgb, var(--pg-tone-violet) 16%, transparent); }
+.chead .cname { min-width: 0; }
+.chead b { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chead small { color: var(--pg-fg-2); font-size: 12.5px; }
+.chead .grow { flex: 1; }
+.faces { display: inline-flex; padding-left: 6px; }
+.faces i { width: 26px; height: 26px; margin-left: -6px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10.5px; font-weight: 650; color: #fff; box-shadow: 0 0 0 2px var(--pg-surface-2); }
+.sharebar { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 6px 8px 6px 10px; border-radius: 10px; font-size: 13px; color: var(--pg-fg-emphasis); background: color-mix(in srgb, var(--pg-tone-amber) 12%, transparent); }
+.sharebar .mark { flex: 0 0 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--pg-tone-amber); }
+.sharebar .q { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabsrow { padding: 8px 16px 0; overflow: hidden; }
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--pg-quiet); font-size: 13px; }
+.tabs span { padding: 5px 12px; border-radius: 999px; color: var(--pg-fg-2); white-space: nowrap; }
+.tabs .on { background: var(--pg-surface-1); color: var(--pg-fg-emphasis); font-weight: 600; box-shadow: var(--pg-shadow-card); }
+.phone .chead { padding: 10px 10px 6px; }
+.phone .sharebar { margin: 0 10px; }
+.phone .tabsrow { padding: 6px 10px 0; }
+/* The rows over and under the conversation never shrink: the conversation gets what is left. */
+.chead, .sharebar, .tabsrow, .strip, .pane-head, .bottom { flex: 0 0 auto; }
+.flow { min-height: 0; }
+.meas.low { color: #fff; background: #c2410c; }
+.meas { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-emphasis); font-size: 12px; font-weight: 600; }
+/* The proposal: the head and one row; what stood in rows becomes a chip. */
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-emphasis); font-size: 12.5px; white-space: nowrap; flex: 0 0 auto; }
+.chip b { font-weight: 650; }
+.chip svg { width: 13px; height: 13px; }
+.chip.amber { color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) 14%, transparent); font-weight: 600; }
+.chip.on { box-shadow: inset 0 0 0 1.5px var(--pg-fg-2); }
+.tabsrow.slim { display: flex; align-items: center; gap: 6px; padding-bottom: 8px; position: relative; overflow: visible; }
+.tabsrow.slim .tabs { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.tabsrow.slim .grow { flex: 1 1 0; }
+.pop { position: absolute; right: 16px; top: calc(100% - 2px); z-index: 5; width: min(360px, calc(100% - 32px)); padding: 12px; border-radius: 14px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-card), 0 12px 32px rgba(0, 0, 0, .18); font-size: 13px; }
+.pop b { display: block; margin-bottom: 2px; }
+.pop p { margin: 0 0 10px; color: var(--pg-fg-2); }
+.pop .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.phone .tabsrow.slim { padding: 6px 10px 6px; }
+.phone .pop { right: 10px; width: calc(100% - 20px); }
+/* The phone. */
+.phone { width: 375px; height: 700px; margin: 0 auto; border-radius: 28px; }
+.phone .flow { padding: 10px 10px 0; }
+.phone .bottom { padding: 6px 10px 10px; gap: 6px; }
+.phone .row1 { display: flex; align-items: center; gap: 8px; }
+.phone .plus { flex: 0 0 40px; height: 40px; border-radius: 50%; background: var(--pg-quiet); display: grid; place-items: center; color: var(--pg-fg-2); font-size: 20px; }
+.phone .fieldpill { flex: 1; height: 40px; border-radius: 20px; background: var(--pg-surface-1); box-shadow: inset 0 0 0 1px var(--pg-line); display: flex; align-items: center; padding: 0 14px; color: var(--pg-fg-2); }
+.sheetwrap { position: relative; }
+.scrim { position: absolute; inset: 0; background: light-dark(rgba(22,27,38,.3), rgba(3,4,7,.6)); border-radius: 28px; }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 10px; }
+.sheet .dock { border-radius: 20px; padding-bottom: 4px; }
+.sheet .layer { border-radius: 0 0 20px 20px; }
+.grip { width: 36px; height: 4px; border-radius: 2px; background: var(--pg-quiet); margin: 8px auto 0; }
+svg { display: block; }
+</style>
+</head>
+<body>
+<h1>Ajan soruları yığını</h1>
+<p class="lead">Sizden yanıt bekleyen ajan soruları, kanalın mesaj kutusunun hemen üstünde üst üste duran kartlar olarak toplanır: üstteki kart açık soru; bekleyen öteki sorular kartın altından ince kenarlar olarak görünür (en fazla 4 katman; soru 4'ün altına inince birer birer eksilir). Yanıtladığınız soru yığında kalmaz: yanıtınız konuşmanın sonuna tek satır olarak düşer, sıradaki kart kısa bir kaymayla öne gelir. Kişilerin açtığı normal anketler ve sorunun konuşmadaki kendi kutusu olduğu gibi kalır. Çizim tıklanabilir: bir seçeneğe basın, okları ve katlama düğmesini deneyin.</p>
+<p class="lead"><b>Sizi bekliyor:</b> kanalın üstündeki açık işler satırında bugün duran kehribar "Sizi bekliyor" işareti yığına taşınır: açık kartın başlığında ve katlanmış satırda ("6 soru sizi bekliyor") aynı renkle durur. Yığını gören kişi için ajan soruları üstteki satırda ikinci kez sayılmaz; o satır anketleri, onayları ve yoklamayı göstermeye devam eder.</p>
+<div class="bar">
+  <div class="seg" id="theme"><button data-t="light" class="on">Açık</button><button data-t="dark">Koyu</button></div>
+</div>
+<div class="frames" id="frames"></div>
+
+<script>
+var ICON = {
+  robot: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="2.5" y="5" width="11" height="8" rx="2.5"/><path d="M8 2.2V5M5.8 8.6v1.2M10.2 8.6v1.2"/><circle cx="8" cy="1.8" r=".8" fill="currentColor"/></svg>',
+  check: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3 3 6.6-7"/></svg>',
+  left: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>',
+  right: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>',
+  down: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 5-5"/></svg>',
+  up: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l5-5 5 5"/></svg>'
+};
+var PIC = '<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tükenen ürünün sayfası">'
+  + '<rect width="320" height="240" style="fill:var(--pg-surface-2)"/><rect x="16" y="16" width="288" height="14" rx="7" style="fill:var(--pg-quiet)"/>'
+  + '<rect x="16" y="44" width="132" height="150" rx="12" style="fill:color-mix(in srgb, var(--pg-tone-amber) 26%, var(--pg-surface-1))"/><circle cx="82" cy="106" r="30" style="fill:color-mix(in srgb, var(--pg-tone-amber) 60%, var(--pg-surface-1))"/><rect x="62" y="142" width="40" height="28" rx="6" style="fill:color-mix(in srgb, var(--pg-tone-amber) 60%, var(--pg-surface-1))"/>'
+  + '<rect x="166" y="48" width="130" height="14" rx="7" style="fill:var(--pg-fg-emphasis);opacity:.82"/><rect x="166" y="70" width="92" height="10" rx="5" style="fill:var(--pg-fg-2);opacity:.5"/><rect x="166" y="96" width="70" height="18" rx="6" style="fill:var(--pg-fg-emphasis);opacity:.82"/>'
+  + '<rect x="166" y="126" width="64" height="18" rx="9" style="fill:color-mix(in srgb, var(--pg-tone-rose) 22%, var(--pg-surface-1))"/><text x="198" y="139" text-anchor="middle" style="font:600 10px system-ui;fill:var(--pg-tone-rose)">Tükendi</text>'
+  + '<rect x="166" y="158" width="130" height="34" rx="10" style="fill:var(--pg-quiet);stroke:var(--pg-line)" stroke-dasharray="4 3"/><text x="231" y="179" text-anchor="middle" style="font:600 12px system-ui;fill:var(--pg-fg-2)">Stokta yok</text>'
+  + '<rect x="16" y="208" width="288" height="8" rx="4" style="fill:var(--pg-quiet)"/></svg>';
+var QUESTIONS = [
+  { asker: 'Koordinatör Beta', time: '01:50', pic: true, q: 'Tükenen ürünün sayfasında "Sepete Ekle" düğmesi ne olsun?',
+    opts: [ { l: 'Pasif çizilsin, "Stokta yok" yazsın', rec: true }, { l: 'Düğme hiç çizilmesin' } ], other: true },
+  { asker: 'Yerel Mimar', time: '03:05', q: 'Fiyatı ₺5.499,00 yazan (içinde %20 KDV olan) ürüne, vergi ödemeyen alıcı kaç ödesin?',
+    opts: [ { l: 'Vergisiz fiyatı ödesin: ₺4.582,50', d: 'Vergi ödeyen her alıcı yazılan fiyatı öder; yalnız vergi ödemeyenden içindeki vergi düşülür.', rec: true },
+            { l: 'O da ₺5.499,00 ödesin', d: 'Herkes aynı fiyatı öder; yurt dışına satışta fiyat %20 pahalı kalır.' } ], other: true },
+  { asker: 'Yerel Mimar', time: '02:58', q: 'Sipariş e-postasındaki "Siparişinizi görüntüleyin" düğmesi ne açsın?',
+    opts: [ { l: 'Bağlantı kendi anahtarını taşısın', d: 'E-postayı elinde tutan siparişi salt okunur görür. Sipariş tablosuna bir sütun.', rec: true },
+            { l: 'Şema yok: girişe yönlendirilsin', d: 'Oturum açmamış kişi girişe gider ve bu siparişe döner.' },
+            { l: 'Olduğu gibi kalsın', d: 'Yalnız "Sipariş bulunamadı" cümlesi değişir.' } ], other: true },
+  { asker: 'Koordinatör Alpha', time: '02:41', place: 'Tartışma: Kurulum bölgeleri', multiple: true, q: 'Hangi bölgelerde yeni kurulan mağaza fiyatları vergi dahil başlasın?',
+    opts: [ { l: 'Türkiye' }, { l: 'Avrupa Birliği ülkeleri' }, { l: 'Birleşik Krallık' } ], other: true },
+  { asker: 'Eleştirmen Denetçi', time: '02:30', q: 'Havaleyle ödeyen alıcıya "ödemeniz alındı" e-postası gitsin mi?',
+    opts: [ { l: 'Sistem e-postası gitsin', d: 'Ödeme kaydedilince alıcıya tek e-posta gider.', rec: true },
+            { l: 'Otomatik e-posta tetikleyicisi olsun', d: 'Mağaza kurana kadar hiçbir şey gitmez.' },
+            { l: 'Olduğu gibi kalsın' } ], other: false },
+  { asker: 'Koordinatör Charlie', time: '02:12', q: 'Toplamı 0 olan fatura "Ödendi" görünsün mü?',
+    opts: [ { l: 'Ödendi görünsün', d: 'Borç listelerinde ve vade uyarılarında çıkmaz.', rec: true }, { l: 'Olduğu gibi kalsın' } ], other: true }
+];
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+function foldLine(n) { return '<div class="dock"><div class="fold-line" data-act="unfold" title="Soruları aç"><span class="tile">' + ICON.robot + '</span><span class="t">Ajan soruları</span><span class="wait">' + n + ' soru sizi bekliyor</span><span class="ib">' + ICON.up + '</span></div></div>'; }
+// One dock: its own state, drawn again after every press.
+function ansHtml(i, answer, fresh, qs) {
+  var q = (qs || QUESTIONS)[i], d = '';
+  q.opts.forEach(function (o) { if (o.l === answer && o.d) { d = o.d; } });
+  return '<div class="answ' + (fresh ? ' new' : '') + '"><div class="ans"><span class="ok">' + ICON.check + '</span><span class="who">Erdal Güral yanıtladı</span><span class="q">' + esc(q.q) + '</span><span class="a">' + esc(answer) + '</span><button class="ib" data-x title="Soruyu ve yanıtı göster">' + ICON.down + '</button></div>'
+    + '<div class="ans-body"><div class="aq">' + esc(q.q) + '</div><div class="aa"><span class="ok">' + ICON.check + '</span><span><b>' + esc(answer) + '</b>' + (d ? '<div class="ad">' + esc(d) + '</div>' : '') + '</span></div><div class="af"><span>' + esc(q.asker) + ' sordu · yanıt verildi, değiştirilemez</span><span class="lnk">Konuşmadaki soruyu aç</span></div></div></div>';
+}
+function Dock(host, state, phone, flow) {
+  this.host = host; this.s = state; this.phone = phone; this.flow = flow; this.draw();
+}
+// The answer becomes a line at the end of the conversation.
+Dock.prototype.drop = function (i, answer) {
+  if (this.flow) { this.flow.insertAdjacentHTML('beforeend', ansHtml(i, answer, true, this.s.qs)); }
+};
+Dock.prototype.open = function () { var s = this.s; return (s.qs || QUESTIONS).map(function (q, i) { return i; }).filter(function (i) { return !(i in s.answers); }); };
+Dock.prototype.draw = function () {
+  var self = this, s = this.s, open = this.open(), html = '';
+  if (s.off) { this.host.innerHTML = ''; return; }
+  if (s.pos >= open.length) { s.pos = Math.max(0, open.length - 1); }
+  if (s.folded) {
+    html = this.phone ? '' : foldLine(open.length);
+  } else {
+    html = '<div class="dock">';
+    if (open.length) {
+      var q = (s.qs || QUESTIONS)[open[s.pos]], n = 0;
+      html += '<div class="card"><div class="card-head"><span class="tile">' + ICON.robot + '</span><div class="heading"><div class="t"><span class="tt">Ajan sorusu</span><span class="wait">Sizi bekliyor</span></div><div class="s">' + esc(q.asker) + ' size soruyor · ' + esc(q.place || q.time) + (q.multiple ? ' · Çoklu seçim' : '') + '</div></div>'
+        + '<span class="pager"><button class="ib" data-act="prev"' + (s.pos === 0 ? ' disabled' : '') + ' title="Önceki soru">' + ICON.left + '</button>' + (s.pos + 1) + ' / ' + open.length + '<button class="ib" data-act="next"' + (s.pos >= open.length - 1 ? ' disabled' : '') + ' title="Sonraki soru">' + ICON.right + '</button></span>'
+        + '<button class="ib" data-act="fold" title="Soruları katla">' + ICON.down + '</button></div>';
+      var pics = q.opts.every(function (o) { return o.p; }), split = pics && !self.phone, hot = 0;
+      q.opts.forEach(function (o, k) { if (o.rec) { hot = k; } });
+      html += '<div class="qrow">' + (q.pic ? '<button class="qpic" type="button" title="Resmi büyüt">' + PIC + '</button>' : '') + '<div class="question">' + esc(q.q) + '</div></div>' + (split ? '<div class="split"><button class="big" type="button" data-zoom="' + hot + '" title="Resmi büyüt">' + optPic(q.opts[hot].p) + '</button>' : '') + '<div class="opts">';
+      q.opts.forEach(function (o, k) {
+        n++;
+        var on = s.ticks && s.ticks[k];
+        html += '<button class="opt' + (on ? ' ticked' : '') + '" data-opt="' + k + '"><span class="n">' + (on ? '✓' : n) + '</span>' + (pics && !split ? '<span class="othumb" data-zoom="' + k + '" title="Resmi büyüt">' + optPic(o.p) + '</span>' : '') + '<span class="tx"><div class="l">' + esc(o.l) + '</div>' + (o.d ? '<div class="d">' + esc(o.d) + '</div>' : '') + '</span>' + (o.rec ? '<span class="pill">Önerilen</span>' : '') + '</button>';
+      });
+      html += '</div>' + (split ? '</div>' : '');
+      var send = q.multiple || q.other;
+      if (send) {
+        html += '<div class="other">' + (q.other ? '<span class="field">Kendi yanıtınızı yazın</span>' : '<span style="flex:1"></span>') + '<button class="btn" data-act="send">Gönder</button></div>';
+      }
+      html += '<div class="foot"><span>' + (q.multiple ? 'Seçtiklerinizi işaretleyin, sonra Gönder.' : 'Bastığınız seçenek yanıttır.') + '</span><button class="btn quiet push" data-act="jump">Konuşmada aç</button></div></div>';
+    }
+    html += '</div>';
+  }
+  var layers = s.folded ? 1 : Math.min(Math.max(open.length, 1), 4), back = '';
+  for (var k = layers - 1; k >= 1; k--) { back += '<div class="layer" style="--k:' + k + '"></div>'; }
+  this.host.innerHTML = (open.length && !(s.folded && this.phone)) ? '<div class="stack' + (s.fx ? ' ' + s.fx : '') + '" style="--n:' + layers + '">' + back + html + '</div>' : '';
+  s.fx = '';
+  if (this.after) { this.after(); }
+  // The large picture follows the row pointed at.
+  this.host.onmouseover = function (e) {
+    var r = e.target.closest('.split [data-opt]'), big = self.host.querySelector('.split .big'); if (!r || !big) { return; }
+    var k = +r.getAttribute('data-opt'), q = (s.qs || QUESTIONS)[self.open()[s.pos]];
+    big.innerHTML = optPic(q.opts[k].p); big.setAttribute('data-zoom', k);
+    [].forEach.call(self.host.querySelectorAll('.opt'), function (b) { b.classList.toggle('hot', b === r); });
+  };
+  this.host.onclick = function (e) {
+    var t = e.target.closest('[data-act],[data-opt]'); if (!t || t.disabled) { return; }
+    var open = self.open(), cur = open[s.pos], q = (s.qs || QUESTIONS)[cur], act = t.getAttribute('data-act');
+    if (t.hasAttribute('data-opt')) {
+      var k = +t.getAttribute('data-opt');
+      if (q.multiple) { s.ticks = s.ticks || {}; s.ticks[k] = !s.ticks[k]; }
+      else { s.answers[cur] = q.opts[k].l; s.ticks = null; s.fx = 'answered'; self.drop(cur, s.answers[cur]); }
+    } else if (act === 'send') {
+      var chosen = q.opts.filter(function (o, k) { return s.ticks && s.ticks[k]; }).map(function (o) { return o.l; });
+      s.answers[cur] = chosen.length ? chosen.join(', ') : 'Diğer: yazdığınız yanıt'; s.ticks = null; s.fx = 'answered'; self.drop(cur, s.answers[cur]);
+    } else if (act === 'prev') { s.pos--; s.ticks = null; s.fx = 'moved'; }
+    else if (act === 'next') { s.pos++; s.ticks = null; s.fx = 'moved'; }
+    else if (act === 'fold') { s.folded = true; }
+    else if (act === 'unfold') { s.folded = false; s.fx = 'moved'; }
+    self.draw();
+  };
+};
+
+function flowHtml(short, last) {
+  var h = '';
+  if (last) {
+    return '<div class="msg"><span class="face" style="background:#b7791f">KB</span><div><b>Koordinatör Beta</b><time>03:09</time><p>Ödeme e-postası işi alındı, 01:10\'dan sonra başlıyor.</p></div></div>';
+  }
+  if (!short) {
+    h += '<div class="msg"><span class="face" style="background:#0e9a74">KA</span><div><b>Koordinatör Alpha</b><time>02:36</time><p>Kurulum bölgeleri işi başladı; ilk adım sırada.</p></div></div>';
+  }
+  h += '<div class="msg"><span class="face" style="background:#7150e6">YM</span><div><b>Yerel Mimar</b><time>03:05</time>'
+    + '<div class="inflow"><span class="state">Henüz yanıtlanmadı</span><b>Ajan sorusu</b> · Erdal Güral\'a soruyor<div style="margin-top:4px">Fiyatı ₺5.499,00 yazan ürüne, vergi ödemeyen alıcı kaç ödesin?</div><div class="row">Vergisiz fiyatı ödesin: ₺4.582,50</div><div class="row">O da ₺5.499,00 ödesin</div></div></div></div>';
+  h += '<div class="msg"><span class="face" style="background:#d43d6b">ED</span><div><b>Eleştirmen Denetçi</b><time>03:07</time><p>Bulgu 25: tükenen ürünün sayfası hâlâ "Sepete Ekle" sunuyor.</p></div></div>';
+  h += '<div class="msg"><span class="face" style="background:#b7791f">KB</span><div><b>Koordinatör Beta</b><time>03:09</time><p>Ödeme e-postası işi alındı, 01:10\'dan sonra başlıyor.</p></div></div>';
+  return h;
+}
+var COMPOSER = '<div class="composer"><div class="ph">#PinegrapCMS Ajan Kanalı kanalına yazın</div><div class="tools"><i>📎</i><i>@</i><i>#</i><i>☺</i><i>＋</i><i>/</i><i>Aa</i><span class="grow"></span><i class="send">➤</i></div></div>';
+
+// A stand-in picture for an option: three looks of a product card.
+function optPic(k) {
+  var b = '<svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="120" fill="#eef1f6"/><rect x="24" y="12" width="112" height="96" rx="8" fill="#fff" stroke="#d5dbe7"/>';
+  if (k === 'top') { b += '<rect x="32" y="20" width="96" height="40" rx="5" fill="#b9c6e2"/><rect x="32" y="68" width="70" height="6" rx="3" fill="#5b6478"/><rect x="32" y="80" width="44" height="6" rx="3" fill="#a3abbb"/><rect x="92" y="90" width="36" height="12" rx="6" fill="#7150e6"/>'; }
+  else if (k === 'left') { b += '<rect x="32" y="20" width="40" height="80" rx="5" fill="#b9c6e2"/><rect x="80" y="26" width="46" height="6" rx="3" fill="#5b6478"/><rect x="80" y="40" width="34" height="6" rx="3" fill="#a3abbb"/><rect x="80" y="84" width="40" height="12" rx="6" fill="#7150e6"/>'; }
+  else { b += '<rect x="32" y="26" width="80" height="7" rx="3" fill="#5b6478"/><rect x="32" y="42" width="96" height="5" rx="2" fill="#a3abbb"/><rect x="32" y="54" width="88" height="5" rx="2" fill="#a3abbb"/><rect x="32" y="84" width="40" height="12" rx="6" fill="#7150e6"/>'; }
+  return b + '</svg>';
+}
+var PICQ = [
+  { asker: 'Yerel Mimar', time: '09:40', q: 'Mağaza listesinde ürün kartı hangi görünümde olsun?',
+    opts: [ { l: 'Resim üstte', d: 'Bugünkü görünüm; resim kartın üst yarısını kaplar.', p: 'top', rec: true }, { l: 'Resim solda', d: 'Dar ekranda daha çok ürün sığar.', p: 'left' }, { l: 'Yalnız yazı', d: 'Resimsiz, hızlı liste.', p: 'text' } ], other: false },
+  QUESTIONS[5]
+];
+var CLOCK = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></svg>';
+var STRIP = '<div class="strip"><div class="ln">' + CLOCK + '<b>Siz yokken</b><span class="q">14 yeni mesaj · Koordinatör Delta sizi andı</span><span class="sbtn">@ Anıldığınız yere git</span><span class="sbtn">✦ Kaçırdıklarımı özetle</span><span class="ib">✕</span></div>'
+  + '<div class="ln plain"><span>📌</span><b>Erdal Güral:</b><span class="q">Hazır etiketli PR 80\'i geçince yeni iş başlamaz.</span></div>'
+  + '<div class="ln plain"><span class="tile amber">☰</span><b>Anket:</b><span class="q">Sürüm toplantısı Cuma saat kaçta olsun?</span><span class="wait">Sizi bekliyor</span><span class="sbtn">Git</span><span class="sbtn">☰ 2</span></div></div>';
+var STRIP_PHONE = '<div class="strip"><div class="ln">' + CLOCK + '<span class="q">14 yeni · 1 anılma</span><span class="ib" title="Anıldığınız yere git">@</span><span class="ib" title="Kaçırdıklarımı özetle">✦</span><span class="ib">✕</span></div><span class="sbtn" title="Sabitlenen mesaj">📌</span><span class="sbtn" title="Açık işler: anket ve onaylar">☰ 2</span></div>';
+// The whole channel's head as the card orders it: head, the share row, tabs, then the strip.
+function fullHead(f, phone) {
+  var h = '<div class="chead"><span class="cicon">#</span><div class="cname"><b>PinegrapCMS Ajan Kanalı</b>' + (phone ? '' : '<small>14 üye · 5 ajan</small>') + '</div><span class="grow"></span>' + (phone ? '' : '<span class="faces"><i style="background:#0e9a74">KA</i><i style="background:#b7791f">KB</i><i style="background:#6b4fd8">YM</i></span>') + '<span class="ib">⌕</span><span class="ib">ⓘ</span></div>';
+  h += '<div class="sharebar"><span class="mark">!</span><span class="q">Hesabı olmayan biri bu kanalın konuşmasını bir bağlantıyla okuyor.</span><span class="sbtn">Yönet</span></div>';
+  h += '<div class="tabsrow"><div class="tabs"><span class="on">Konuşma</span><span>Görevler</span><span>Dosyalar</span><span>Özet</span><span>Kararlar</span></div></div>';
+  var catchup = '<div class="ln">' + CLOCK + (phone ? '' : '<b>Siz yokken</b>') + '<span class="q">' + (phone ? '14 yeni · 1 anılma' : '14 yeni mesaj · Koordinatör Delta sizi andı') + '</span>' + (phone ? '<span class="ib">@</span><span class="ib">✦</span>' : '<span class="sbtn">@ Anıldığınız yere git</span><span class="sbtn">✦ Kaçırdıklarımı özetle</span>') + '<span class="ib">✕</span></div>';
+  var pin = '<div class="ln plain"><span>📌</span><b>Erdal Güral:</b><span class="q">Hazır etiketli PR 80\'i geçince yeni iş başlamaz.</span></div>';
+  var openL = '<div class="ln plain"><span class="tile amber">' + ICON.robot + '</span><b>Ajan sorusu:</b><span class="q">ERP: Kâr-zarar raporu kur farklarını saysın mı? Kodda doğruladığım durum: yabancı parayla satan ya da alan mağazada fat…</span><span class="wait">Sizi bekliyor</span><span class="sbtn">Git</span><span class="sbtn">☰ 6</span></div>';
+  if (phone) { return h + '<div class="strip">' + catchup + '<span class="sbtn">📌</span>' + (f.today ? '<span class="sbtn">☰ 6</span>' : '') + '</div>'; }
+  return h + '<div class="strip">' + catchup + pin + (f.today ? openL : '') + '</div>';
+}
+// The proposal's head: the outside reader is a chip beside the name, the strip's rows are chips right of the tabs.
+function slimHead(f, phone) {
+  var eye = '<span class="chip amber" title="Hesabı olmayan biri bu kanalı bir bağlantıyla okuyor">◉ ' + (phone ? '' : 'Dışarıdan okunuyor') + '</span>';
+  var h = '<div class="chead"><span class="cicon">#</span><div class="cname"><b>PinegrapCMS Ajan Kanalı</b>' + (phone ? '' : '<small>14 üye · 5 ajan</small>') + '</div>' + eye + '<span class="grow"></span>' + (phone ? '' : '<span class="faces"><i style="background:#0e9a74">KA</i><i style="background:#b7791f">KB</i><i style="background:#6b4fd8">YM</i></span>') + '<span class="ib">⌕</span><span class="ib">ⓘ</span></div>';
+  var tabs = phone ? '<span class="on">Konuşma</span><span>Görevler</span><span>Dosyalar</span>' : '<span class="on">Konuşma</span><span>Görevler</span><span>Dosyalar</span><span>Özet</span><span>Kararlar</span>';
+  var pop = f.pop ? '<div class="pop"><b>Siz yokken</b><p>14 yeni mesaj · Koordinatör Delta sizi andı</p><div class="row"><span class="sbtn">@ Anıldığınız yere git</span><span class="sbtn">✦ Kaçırdıklarımı özetle</span><span class="sbtn">Tamam</span></div></div>' : '';
+  h += '<div class="tabsrow slim"><div class="tabs">' + tabs + '</div><span class="grow"></span><span class="chip' + (f.pop ? ' on' : '') + '">' + CLOCK + (phone ? '<b>14</b> · @1' : '<b>14</b> yeni · @ 1 anılma') + '</span><span class="chip">📌' + (phone ? '' : ' 1 sabit') + '</span>' + pop + '</div>';
+  return h;
+}
+// How much of the pane is left to the conversation.
+function measure() {
+  [].forEach.call(document.querySelectorAll('.frame'), function (el) {
+    var m = el.querySelector('.meas'), fl = el.querySelector('.flow'), pn = el.querySelector('.pane'); if (!m || !fl || !pn) { return; }
+    m.textContent = 'Konuşmaya kalan: ' + fl.clientHeight + ' px (%' + Math.round(fl.clientHeight / pn.clientHeight * 100) + ')';
+    m.classList.toggle('low', fl.clientHeight < 160);
+  });
+}
+var FRAMES = [
+  { t: '1. Geniş ekran: yığın açık', n: 'Yığın en fazla 34 rem genişliğinde (konuşmadaki anket kutusuyla aynı), mesaj kutusunun sol kenarına hizalı; mesaj kutusu kadar uzamaz. İlk soru resimli: resim sorunun solunda küçük durur, basınca büyür. Altı soru bekliyor: açık soru üstte, bekleyenler altında ince katmanlar olarak durur; soru kaç olursa olsun en fazla 4 katman. Sağ üstte "1 / 6" ve oklar; ok sıradaki soruya geçer, soru yanıtsız kalır.', s: { answers: {}, pos: 0 } },
+  { t: '2. Üç yanıttan sonra', n: 'Yanıtlar yığına yapışık kalmaz, konuşmanın sonuna düşer (herkes görür). Satırın sağındaki ok soruyu ve yanıtı yerinde açar (son satır açık çizildi): sorunun tamamı, verilen yanıt ve açıklaması; yalnız okunur, yeniden yanıtlanmaz. Üç soru bekliyor: katman sayısı 3; iki soru kalınca 2, son soruda tek kart, hiç soru kalmayınca yığın kalkar.', s: { answers: { 1: 'Vergisiz fiyatı ödesin: ₺4.582,50', 2: 'Şema yok: girişe yönlendirilsin', 4: 'Sistem e-postası gitsin' }, pos: 0 }, last: true },
+  { t: '3. Yığın katlanmış', n: 'Aşağı ok yığını tek satıra indirir; katlanınca katman çizilmez, konuşma ekranı geri kazanır. Satır mesaj kutusunun üstünde kendi yerinde durur, kutuya binmez; kehribar "6 soru sizi bekliyor" işareti katlıyken de kalır. Satıra basınca yeniden açılır.', s: { answers: {}, pos: 0, folded: true } },
+  { t: '4. Telefon: satır mesaj kutusunun üstünde', n: 'Telefonda soru kendiliğinden açılmaz: mesaj kutusunun üstünde, kendi satırında tek satır durur ve kutuya hiç binmez; soruya bakmadan mesaj yazılır. Klavye açılınca satır gizlenir. Satıra basın: soru alttan sayfa olarak açılır.', s: { answers: {}, pos: 0, folded: true }, phone: true },
+  { t: '5. Telefon: soru sayfası açık', n: 'Sayfa açıkken arkası kararır. Aşağı ok, karartılmış yere basmak ya da geri tuşu sayfayı kapatır ve yine mesaj kutusunun üstündeki satıra dönülür: katlanmış hâl kutunun üstüne binen ikinci bir şerit bırakmaz. Son soru yanıtlanınca sayfa kendiliğinden kapanır, satır kalkar.', s: { answers: {}, pos: 0 }, phone: true },
+  { t: '6. Her seçeneği resimli soru: geniş ekran', n: 'Her seçeneğin kendi resmi olan soru (tek seçim, "Diğer" yok): büyük resim seçeneklerin solunda durur ve imlecin üstünde durduğu ya da klavyeyle gelinen seçeneğe göre değişir; önce önerilen seçeneğin resmi görünür. Resme basınca büyür; satıra basmak yanıttır. Seçeneklerin yalnız bir kısmı resimliyse ya da "Diğer" varsa resimler 7. karedeki gibi satırlarda küçük durur.', s: { answers: {}, pos: 0, qs: PICQ } },
+  { t: '7. Her seçeneği resimli soru: telefon', n: 'Telefonda büyük resme yer yok: her seçeneğin resmi satırında küçük durur. Küçük resme basmak resmi büyütür ve seçeneği işaretlemez; satırın geri kalanına basmak yanıttır.', s: { answers: {}, pos: 0, qs: PICQ }, phone: true }
+];
+document.addEventListener('click', function (e) {
+  var v = e.target.closest('.viewer'); if (v) { v.remove(); return; }
+  var x = e.target.closest('[data-x]'); if (x) { x.closest('.answ').classList.toggle('open'); return; }
+  var zp = e.target.closest('.qpic,[data-zoom]'); if (zp) { e.stopPropagation(); var d = document.createElement('div'); d.className = 'viewer'; d.title = 'Kapat'; d.innerHTML = zp.hasAttribute('data-zoom') ? zp.innerHTML : PIC; document.body.appendChild(d); }
+}, true);
+var host = document.getElementById('frames');
+FRAMES.forEach(function (f) {
+  var el = document.createElement('div'); el.className = 'frame';
+  if (f.phone) {
+    el.innerHTML = '<h2>' + f.t + '</h2><p class="note">' + f.n + (f.full ? ' <span class="meas"></span>' : '') + '</p><div class="sheetwrap phone"><div class="pane phone">' + (f.full ? (f.slim ? slimHead(f, true) : fullHead(f, true)) : '<div class="pane-head"># PinegrapCMS Ajan Kanalı</div>' + (f.strip ? STRIP_PHONE : '')) + '<div class="flow">' + flowHtml(true) + '</div><div class="bottom"><div class="pline"></div><div class="row1"><span class="plus">+</span><span class="fieldpill">Mesaj yazın</span></div></div></div><div class="scrim"></div><div class="sheet"><div class="dockhost"></div></div></div>';
+    host.appendChild(el);
+    (function () {
+      var wrap = el.querySelector('.sheetwrap'), line = el.querySelector('.pline'), st = f.s;
+      var d = new Dock(el.querySelector('.sheet .dockhost'), st, true, el.querySelector('.flow'));
+      // The phone's folded state is the line above the message box, never a strip over it.
+      d.after = function () { var n = d.open().length; wrap.classList.toggle('closed', !!st.folded || !n); line.innerHTML = n ? foldLine(n) : ''; };
+      line.onclick = function () { st.folded = false; st.fx = 'moved'; d.draw(); };
+      el.querySelector('.scrim').onclick = function () { st.folded = true; d.draw(); };
+      d.after();
+    })();
+  } else {
+    el.innerHTML = '<h2>' + f.t + '</h2><p class="note">' + f.n + (f.full ? ' <span class="meas"></span>' : '') + '</p><div class="pane">' + (f.full ? (f.slim ? slimHead(f, false) : fullHead(f, false)) : '<div class="pane-head"># PinegrapCMS Ajan Kanalı <small>· 14 üye</small></div>' + (f.strip ? STRIP : '')) + '<div class="flow">' + flowHtml(false, f.last) + '</div><div class="bottom"><div class="dockhost"></div>' + COMPOSER + '</div></div>';
+    host.appendChild(el);
+    var flow = el.querySelector('.flow');
+    Object.keys(f.s.answers).forEach(function (i) { flow.insertAdjacentHTML('beforeend', ansHtml(i, f.s.answers[i], false)); });
+    new Dock(el.querySelector('.dockhost'), f.s, false, flow);
+  }
+});
+var shownAns = document.querySelectorAll('.frame:nth-child(2) .answ'); if (shownAns.length) { shownAns[shownAns.length - 1].classList.add('open'); }
+measure();
+document.addEventListener('click', function () { setTimeout(measure, 0); });
+window.addEventListener('resize', measure);
+document.getElementById('theme').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) { return; }
+  document.documentElement.setAttribute('data-theme', b.getAttribute('data-t'));
+  [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
+};
+if (location.hash === '#dark') { document.querySelector('[data-t="dark"]').click(); }
+</script>
+</body>
+</html>

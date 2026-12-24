@@ -18,6 +18,13 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- agent-question-stack-phone.md: Plan agent-question-stack: the folded line, the phone's line and sheet (never over the message box), the height rule, "Waiting for you" on the stack and the bar's chip, the owner's words
+- agent-question-stack-pictures.md: Plan agent-question-stack: how the stack draws a question whose options carry pictures (split on a wide screen, a thumbnail on each row on a phone)
+- agent-question-stack-rules.md: Plan agent-question-stack, what holds for every step: the head band and a person's poll unchanged, the answer's line, no schema or API change, shared poll code, bundled sources
+- agent-question-stack-screen.md: Plan agent-question-stack, how the stack is put together: where it stands, the layers (four at most), the open card, the answer's line, the keyboard
+- agent-question-stack-top-bar.md: Plan agent-question-stack, the channel bar (CT1): tabs left and four chips right in one row in place of the share row, the catch-up, pinned and open items lines; widths and the phone
+- agent-question-stack-top-panel.md: Plan agent-question-stack, the channel bar's one panel behind every chip (CT1) and the news pill over the conversation (CT2); which memory files the bar makes stale
+- agent-question-stack.md: Plan (owner 2026-12-24): a channel's top rows as one bar of tabs and chips, and the agent questions waiting for the reader as a stack of cards above the message box; steps CT1-CT2, AQS1-AQS4
 - assistant-actions-census.md: Plan assistant-actions: what Pinegrap AI and Claude could not do on 2026-12-23, five trials on a dev site and the code read: tasks, plans, variant products, screen fill, MCP
 - assistant-actions-steps-claude.md: Plan assistant-actions, steps AA18-AA21: what a Claude desktop connection may do and says it cannot, the guide and skills, the tools only Pinegrap AI has, steps for the register's owed rows
 - assistant-actions-steps-engine.md: Plan assistant-actions, steps AA1-AA3: several new records in one answer, no answer naming a card that is not there, the parity register both ways and over MCP, no raw tag

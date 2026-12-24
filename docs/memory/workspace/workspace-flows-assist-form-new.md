@@ -7,11 +7,11 @@ description: Creating forms area of the assistant box: kind form_new (a draft pa
 - `includes/workspace/assist_form_new.php` (prefix `ws_assist_fn_`, plus the writer `ws_change_write_form_new()`), loaded by `assist_areas.php`; tests `tests/workspace_flow_assist_form_new_test.php`. Picture `diff-form`. Area `form_new` "Creating forms and fields", action `create`.
 
 ## What is a new form?
-- Architect (2026-12-06, agent channel message 781): a form is a page of a visual design holding a Custom Form block, as the Forms screen's "New form" makes it. Not a classic Custom Form page (no `page_type` 'custom form'), and not made only with AB26's page.
-- Apply: a draft page of the design the "New form" chooser offers first (`pg_designer_design_targets(0)['default']`), titled with the form's name, address from it (`ws_assist_fn_address()`, `-2`… when taken), top folder on publish.
+- Architect (2026-12-06, agent channel message 781): a form is a page of a visual design holding a Custom Form block, as the Forms screen's "New form" makes it. Not a classic Custom Form page (no `page_type` 'custom form'), nor made only with AB26's page.
+- Apply: a draft page of the design the "New form" chooser offers first (`pg_designer_design_targets(0)['default']`), titled with the form's name, address from it (`ws_assist_fn_address()`, `-2`… when taken), top folder on publish, in the design's frame.
 - Its block row (`regionType` custom_form, `form_source` page) holds the fields' design elements, built by the converter of "Convert to design elements" (`ws_assist_fn_tree()`, `pg_layout_form_convert()` from no layout, then a Submit button).
 - The design save (`pg_designer_save_page()`) writes the page, the form's sync (`pg_cf_reconcile_page_form()`) the form with `form_name`, `confirmation_message`, `notify_email`. No SQL of its own on the form tables.
-- A site with no visual design: the tool and the apply refuse with a line, nothing is made.
+- With no visual design the tool and the apply refuse with a line, nothing is made.
 - The change's `record_id` is the page id once made: AB26 shows the form on its draft by the block's existing-form source, by that page.
 
 ## What does the kind hold?

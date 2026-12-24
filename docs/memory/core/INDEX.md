@@ -31,6 +31,7 @@
 - application-review-overview.md: Start file of the application review desk (Forms › Application programmes): which application-review-* file holds the store, set-up, reviewers, scoring, jurors, ranking, decisions, report and API
 - application-review-programme.md: Application programme settings (AR2): the Forms screens, the period check in the submit path, the entry row with eligibility, the override, criteria templates
 - application-review-ranking.md: A programme's Entries tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut
+- application-review-repeats.md: A person who applied twice to one programme: the mark on the Entries and Decisions tabs, who counts as the same person, the notice before both decision e-mails go
 - application-review-report.md: A programme's Report tab and Excel (AR7, #11222); GET /application-programs and its entries (API, MCP); events application.scored and application.decided in the webhook and flow catalogues
 - application-review-reviewers.md: A programme's Reviewers tab (AR3a): panel users and outside jurors, category pools, Remove, "Give out entries" per category, conflicts listed
 - application-review-rules.md: Pure rules of application review: eligibility codes, weighted sums, leniency correction, spread flag, balanced assignment, shortlist tie rule
@@ -289,6 +290,7 @@
 - panel-in-german-hunt.md: The German panel read screen by screen (2026-12-22): which wordings were wrong and why, how a joined name and a relative time are written, what read clean, what was left
 - panel-js-errors-pick.md: Which panel JavaScript error signatures the store keeps past 200 and the Site Log card and problem report show past 50: pg_js_error_pick(), a fifth of the places for the newest faults
 - panel-js-errors.md: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
+- panel-language-switched-hunt.md: Bug hunt of a team that uses the panel in two languages (2026-12-24): what a switch of the software language does to stored words, typed figures, open forms and files made before it
 - panel-shared-keys.md: Short keys read in the wrong sense (SEO, Created, Given, Return, audit actions, UTM Medium, Quotes, reviews, Edit/Restore, Open, May) and the separate keys used instead
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
 - panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]

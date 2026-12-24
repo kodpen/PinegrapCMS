@@ -25,6 +25,6 @@ module: calendar
 ## What was left?
 - The RSS feed's `<category>` lists every calendar of the event, also ones the page does not show.
 - The widget's `?date=` takes a year from 0001 to 0999 and `mktime()` reads it as 2000 to 2069; the classic page keeps 1000 to 9999 (`ui/calendar-view-date.md`). Page and events agree, so nothing wrong is shown.
-- An event shown on its start day only in the classic views: the behaviour question noted in the calendar view page hunt (#14663).
+- An event of several days in the classic views: decided by the architect (2026-12-24, #19561), it stands on each of its days (`calendar-classic-page-days.md`).
 
 Related: docs/memory/ui/calendar-view-date.md, docs/memory/commerce/calendar-event-ics.md, docs/memory/commerce/calendar-reserve-occurrence.md

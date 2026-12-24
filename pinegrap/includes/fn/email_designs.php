@@ -338,8 +338,12 @@ function pg_email_designs_folder_id($create = false)
  */
 function pg_mail_footer_address($org)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
     $org = (is_array($org) ? $org : array()) + array('name' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip_code' => '', 'country' => '');
-    $place = trim(preg_replace('/\s+/', ' ', $org['city'] . ' ' . $org['state'] . ' ' . $org['zip_code'] . ' ' . $org['country']));
+    // The country alone is no address.
+    $country = pg_organization_address_given($org) ? $org['country'] : '';
+    $place = trim(preg_replace('/\s+/', ' ', $org['city'] . ' ' . $org['state'] . ' ' . $org['zip_code'] . ' ' . $country));
     $parts = array();
 
     foreach (array(trim((string) $org['name']), trim((string) $org['address_1']), trim((string) $org['address_2']), $place) as $part) {

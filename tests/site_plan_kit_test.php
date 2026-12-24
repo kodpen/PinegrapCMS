@@ -70,7 +70,7 @@ function test_site_plan_kit_parts_by_rule()
 	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, false), 'no shop while it is off');
 	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($shop, $plain, true), 'a shop site with the shop on');
 	pg_assert_same(array('account', 'shop', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Products', 'products')), true), 'a page of products sells');
-	pg_assert_same(array('account', 'staff', 'blog', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
+	pg_assert_same(array('account', 'staff', 'comment', 'blog', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('News', 'news')), false), 'the blog brings the staff area');
 	pg_assert_same(array('account', 'inbox', 'search', 'error'), pg_site_plan_kit_parts($company, array(_site_plan_kit_page('Contact us', 'contact-us')), false), 'the inbox with a contact page');
 	pg_assert_same(array('account', 'search', 'error'), pg_site_plan_kit_parts(null, null, true), 'nothing given');
 }
@@ -90,7 +90,7 @@ function test_site_plan_kit_access()
 	pg_assert_same('staff', _site_plan_kit_row($rows, 'email_password_reset')['who']);
 	pg_assert_same('account', _site_plan_kit_row($rows, 'login')['part']);
 	pg_assert_same('blog', _site_plan_kit_row($rows, 'blog_new')['part']);
-	pg_assert_same(array('account', 'staff', 'blog'), $rows['parts']);
+	pg_assert_same(array('account', 'staff', 'comment', 'blog'), $rows['parts']);
 	foreach ($rows['rows'] as $r) {
 		pg_assert_true(isset(pg_site_plan_kit_names()[$r['key']]), $r['key'] . ' has a translated name');
 	}

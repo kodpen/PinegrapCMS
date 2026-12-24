@@ -74,7 +74,6 @@ $catalog = array(
     'details' => array(
         lang('Type the amount you give in the cart; the suggested amount is only a start.'),
         lang('A receipt for your gift is sent by e-mail as soon as it arrives.'),
-        lang('A sample gift of the template: change its name and suggested amount in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'donate' => array(

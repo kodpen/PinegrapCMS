@@ -1293,7 +1293,8 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
 
 /**
  * The organization's name and address as a commercial mail's footer gives
- * them: name, address lines, then city, state, zip code and country.
+ * them: name, address lines, then city, state, zip code and country. The
+ * country alone is no address, so it is empty beside an empty one.
  *
  * @return array name, address_1, address_2, city, state, zip_code, country
  */
@@ -1303,7 +1304,9 @@ function pg_mail_organization()
         return defined($name) ? (string) constant($name) : '';
     };
 
-    return array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = array(
         'name'      => $value('ORGANIZATION_NAME'),
         'address_1' => $value('ORGANIZATION_ADDRESS_1'),
         'address_2' => $value('ORGANIZATION_ADDRESS_2'),
@@ -1312,6 +1315,12 @@ function pg_mail_organization()
         'zip_code'  => $value('ORGANIZATION_ZIP_CODE'),
         'country'   => $value('ORGANIZATION_COUNTRY'),
     );
+
+    if (!pg_organization_address_given($organization)) {
+        $organization['country'] = '';
+    }
+
+    return $organization;
 }
 
 /**

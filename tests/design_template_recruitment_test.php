@@ -118,7 +118,7 @@ function _test_rc_page_keys()
 	$keys = array(
 		'home', 'sectors', 'cities', 'candidates', 'employers', 'about', 'team', 'faq',
 		'jobs', 'job', 'job_new',
-		'apply', 'application_view', 'my_applications', 'staff_applications', 'privacy', 'email_reply',
+		'apply', 'application_view', 'my_applications', 'staff_applications', 'privacy', 'email_reply', 'email_comment',
 		'email_application_new', 'email_application_received',
 		'hire', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'email_enquiry_new', 'email_enquiry_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

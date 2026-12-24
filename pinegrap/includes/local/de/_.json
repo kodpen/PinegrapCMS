@@ -1529,6 +1529,7 @@
     "{var:1} has no decimals: refund a whole amount, or everything that is left of the payment.": "{var:1} hat keine Dezimalstellen: Erstatten Sie einen ganzen Betrag oder alles, was von der Zahlung übrig ist.",
     "{var:1} has no default value": "{var:1} hat keinen Standardwert",
     "{var:1} has no description, and Trendyol will not list a product without one.": "{var:1} hat keine Beschreibung, und Trendyol listet kein Produkt ohne eine.",
+    "{var:1} has no line on the invoice: {var:2}": "{var:1} hat keine Position auf der Rechnung: {var:2}",
     "{var:1} has no model to answer with.": "{var:1} hat kein Modell, mit dem es antworten kann.",
     "{var:1} has no picture. Etsy publishes a listing only with one.": "{var:1} hat kein Bild. Etsy veröffentlicht ein Angebot nur mit Bild.",
     "{var:1} has no picture. The marketplace will not list a product without one.": "{var:1} hat kein Bild. Der Marktplatz listet kein Produkt ohne eines.",

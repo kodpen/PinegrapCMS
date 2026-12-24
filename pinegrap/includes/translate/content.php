@@ -2137,7 +2137,53 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'))
 
     $seeded = pg_tr_seed_text($value);
 
-    return ($seeded === null) ? null : array($seeded, 'text');
+    if ($seeded !== null) {
+        return array($seeded, 'text');
+    }
+
+    $joined = pg_tr_joined_text($value, function ($part) {
+        return pg_tr_db_text($part, array('text'));
+    });
+
+    return ($joined === null) ? null : array($joined, 'text');
+}
+
+/**
+ * The translation of several answers printed as one text ("Vegetarian,
+ * Contains nuts"),
+ * or null: a field with more than one choice prints its answers joined with
+ * ", ", while each choice is a text of its own on the Translations screen.
+ * Given only when every part has a translation, so a sentence with commas in
+ * it is never half translated.
+ *
+ * @param string   $value
+ * @param callable $lookup part => array(text, format) or null, as pg_tr_db_text()
+ * @return string|null plain text
+ */
+function pg_tr_joined_text($value, $lookup)
+{
+    if (strpos((string) $value, ', ') === false) {
+        return null;
+    }
+
+    $parts = explode(', ', trim((string) $value));
+
+    // A text longer than a list of answers is not looked up piece by piece.
+    if (count($parts) > 30) {
+        return null;
+    }
+
+    foreach ($parts as $index => $part) {
+        $found = (trim($part) === '') ? null : call_user_func($lookup, $part);
+
+        if ($found === null) {
+            return null;
+        }
+
+        $parts[$index] = (string) $found[0];
+    }
+
+    return implode(', ', $parts);
 }
 
 /**

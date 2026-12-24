@@ -192,3 +192,24 @@ function test_booking_manage_page_labels_the_staff_member()
 	pg_assert_contains("lang('Staff member') => (string) \$bm_row['staff_name']", $page);
 	pg_assert_false(strpos($page, "lang('With')") !== false);
 }
+
+// Choosing a Saturday needs the weekday beside the date, on the booking and
+// on each free day of a move.
+function test_booking_manage_page_names_the_weekday()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("lang(\$bm_free->format('D')) . ' ' . \$bm_free->format(\$bm_context['date_code'])", $page, 'a free day');
+	pg_assert_contains("->format('l')) . ' ' . \$bm_times['date']", $page, 'the booking itself');
+}
+
+// A customer who paid a deposit reads that a cancel does not give it back,
+// in the question and after it.
+function test_booking_manage_cancel_speaks_of_the_paid_deposit()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("(pg_booking_deposit_view(\$bm_row)['state'] === 'paid')", $page, 'only for a paid deposit');
+	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . \$bm_paid_deposit", $page, 'the question');
+	pg_assert_contains("lang('Your booking has been cancelled.')) . '</div>' . \$bm_paid_deposit", $page, 'the answer');
+}

@@ -12,7 +12,9 @@
  * of that account's tax zone; ?zone_rate=1 answers with that rate alone, for
  * lines already on the document when the account changes. ?ids=3,5 reads
  * those products again for the account, keyed by id, so the editor can
- * reprice the lines a pick priced when the account changes.
+ * reprice the lines a pick priced when the account changes. The account's
+ * terms and the campaign come settled, so a sales line starts at the price
+ * the shop charges the account (erp_storefront_line_product()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -45,7 +47,7 @@ if (isset($_GET['zone_rate'])) {
 }
 
 if (isset($_GET['ids'])) {
-    $products = erp_products_for_lines(erp_product_ids_in($_GET['ids'], 200), $account_id);
+    $products = array_map('erp_storefront_line_product', erp_products_for_lines(erp_product_ids_in($_GET['ids'], 200), $account_id));
     // An object even when empty, so the editor reads it by id.
     echo json_encode(array('products' => $products ? $products : new stdClass()), $flags);
     exit();
@@ -59,8 +61,8 @@ if (isset($_GET['barcode']) && is_string($_GET['barcode'])) {
         $row = null;
     }
 
-    echo json_encode(array('product' => is_array($row) ? erp_product_for_line($row, $account_id) : null), $flags);
+    echo json_encode(array('product' => is_array($row) ? erp_storefront_line_product(erp_product_for_line($row, $account_id)) : null), $flags);
     exit();
 }
 
-echo json_encode(array('results' => erp_product_search(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 20, $account_id)), $flags);
+echo json_encode(array('results' => array_map('erp_storefront_line_product', erp_product_search(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 20, $account_id))), $flags);

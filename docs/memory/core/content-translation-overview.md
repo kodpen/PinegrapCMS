@@ -23,3 +23,6 @@ module: translate
 - An owner type and its group in `pg_tr_owner_groups()`, its read in `pg_tr_extract_group()` and the list in `pg_tr_extract_all()`, its name in `screen.php`, `context.php` and `activity.php`, the group in the API's enums (`api.php`) and in `ai_content_more_kinds.php`.
 - A save scope: `pg_tr_saved_owner_types()`, `pg_tr_extract_owner()`, and the call in each save path of the panel and the API.
 - Where the text stands in one line with another, `pg_tr_data_text()` before they are joined.
+
+## How are several answers of one field translated?
+- A pick list, check box group or radio group is stored option by option on Translations; a widget and the classic lists print a record's answers as one text joined with ", " (`pg_sw_index_form_data()`). `pg_tr_db_text()` finds no translation of that text and asks `pg_tr_joined_text()`: each part by its own, only when every part has one, so a sentence with commas is never half translated. Until #19239 a dish with two diet tags or more kept them all in the site's language.

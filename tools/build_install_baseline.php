@@ -131,6 +131,8 @@ function baseline_clean()
     }
     // The installer writes these itself.
     db("DELETE FROM config_text WHERE name IN ('new_installation', 'zones_whole_country_told', 'ecommerce_kvkk_enabled')");
+    // The highest account number is the starter's; a new site counts its own.
+    db("DELETE FROM config_text WHERE name = 'user_number_highest'");
 
     // Words: written in the chosen language by the installer.
     baseline_blank('config', array(
@@ -151,6 +153,10 @@ function baseline_clean()
         'organization_state', 'organization_zip_code', 'organization_country', 'ecommerce_tax_exempt',
     ));
     baseline_blank('countries', array('default_selected', 'transit_adjustment_days'));
+
+    // An order goes to one recipient, the column's default; the starter was
+    // left on several.
+    baseline_blank('config', array('ecommerce_recipient_mode'));
 
     // What the installation wrote of its own run: the address, the
     // administrator's e-mail, the clocks and cursors.

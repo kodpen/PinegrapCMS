@@ -117,7 +117,7 @@ function _test_sh_page_keys()
 	$keys = array(
 		'home', 'programmes', 'day', 'approach', 'campus', 'staff_team', 'about', 'fees', 'faq',
 		'events', 'event', 'event_new', 'calendar', 'calendar_date',
-		'apply', 'application_view', 'my_applications', 'staff_applications', 'privacy', 'email_reply',
+		'apply', 'application_view', 'my_applications', 'staff_applications', 'privacy', 'email_reply', 'email_comment',
 		'visit', 'book_online', 'staff_visits', 'email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'accessibility', 'error',
 		'learning', 'learning_choose', 'learning_aloud', 'learning_talk', 'my_learning',
