@@ -890,6 +890,12 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'pending_second':
             $reminder_lines[] = lang(array('string' => 'Announced on {var:1}. A month past the threshold and still open: the next digest lists it a second and last time.', 'vars' => $date_stamp($reminder['notified_at'])));
             break;
+        case 'covered':
+            $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            if ($reminder['notified_at'] > 0) {
+                $reminder_lines[] = lang(array('string' => 'Announced on {var:1}.', 'vars' => $date_stamp($reminder['notified_at'])));
+            }
+            break;
         case 'snoozed':
             $reminder_lines[] = lang(array('string' => 'Put off: left out of the digests until {var:1}.', 'vars' => $date_stamp($reminder['snoozed_until'])));
             if ($reminder['notified_at'] > 0) {

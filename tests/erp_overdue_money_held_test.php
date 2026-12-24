@@ -133,3 +133,14 @@ function test_erp_overdue_digest_sums_the_money_once_an_account()
 
 	pg_assert_same(array(7 => array('title' => 'Harbour Books Ltd', 'money' => array('GBP' => 15000, 'EUR' => 900))), erp_overdue_money_accounts($sorted['new']));
 }
+
+// The card on the invoice says what the digest will do with it.
+function test_erp_overdue_invoice_the_money_covers_is_not_said_to_be_announced()
+{
+	$covered = array('covered' => array(erp_overdue_money_doc(4, 10000)));
+
+	pg_assert_same('covered', erp_overdue_phase_with_money('pending', 4, $covered));
+	pg_assert_same('covered', erp_overdue_phase_with_money('pending_second', 4, $covered));
+	pg_assert_same('pending', erp_overdue_phase_with_money('pending', 5, $covered), 'another document of the account');
+	pg_assert_same('announced', erp_overdue_phase_with_money('announced', 4, $covered), 'nothing was ahead of it');
+}

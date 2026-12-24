@@ -322,9 +322,10 @@ function erp_overdue_notify_threshold($account_days)
  * contact's mobile number, and what erp_overdue_notify_sort() adds.
  *
  * @param int $now
+ * @param int $account_id  one account's documents only; 0 = every account
  * @return array  ['new' => rows, 'second' => rows, 'known' => rows, 'snoozed' => rows, 'covered' => rows]
  */
-function erp_overdue_notify_candidates($now = 0)
+function erp_overdue_notify_candidates($now = 0, $account_id = 0)
 {
     $now = ($now > 0) ? (int) $now : time();
     $followups = erp_overdue_notify_followups_ready();
@@ -333,7 +334,7 @@ function erp_overdue_notify_candidates($now = 0)
 
     // Every open document, not only the overdue sales: what an account's
     // money is free for depends on all of them (erp_aging_unallocated()).
-    $open_rows = erp_aging_invoices('', $today);
+    $open_rows = erp_aging_invoices('', $today, array('account_id' => (int) $account_id));
     $rows = array();
 
     foreach ($open_rows as $row) {
@@ -718,7 +719,7 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
         }
 
         $output_money .= '
-        <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h(lang(array('string' => '{var:1}: {var:2} stands unallocated on the account.', 'vars' => array($account['title'], implode(', ', $amounts))))) . '</p>';
+        <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h(lang(array('string' => '{var:1}: {var:2} on the account is matched to no document.', 'vars' => array($account['title'], implode(', ', $amounts))))) . '</p>';
     }
 
     $output_customers = '';
@@ -1229,6 +1230,21 @@ function erp_overdue_open_today($invoice_id, $today)
 }
 
 /**
+ * The phase of a document the next digest would list, or 'covered' when the
+ * money on its account keeps it out. Pure.
+ *
+ * @param string $phase       erp_overdue_invoice_state()'s phase without the money
+ * @param int    $invoice_id
+ * @param array  $candidates  erp_overdue_notify_candidates() of its account
+ * @return string
+ */
+function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
+{
+    return (in_array($phase, array('pending', 'pending_second'), true)
+        && in_array((int) $invoice_id, array_map('intval', array_column($candidates['covered'], 'id')), true)) ? 'covered' : $phase;
+}
+
+/**
  * Where one invoice stands with the reminders, for its screen.
  *
  * @param array $invoice  The erp_invoices row (SELECT *), with or without the
@@ -1236,8 +1252,9 @@ function erp_overdue_open_today($invoice_id, $today)
  * @param int   $now
  * @return array  phase: 'off' (reminders off, or not a claim that can be late),
  *                'not_due', 'below' (late, under the threshold), 'snoozed',
- *                'pending' (in the next digest), 'pending_second', 'announced'
- *                (nothing more will be said); plus threshold, days, the four
+ *                'pending' (in the next digest), 'pending_second', 'covered'
+ *                (would be, but the money on the account covers it),
+ *                'announced' (nothing more will be said); plus threshold, days, the four
  *                stamps and the account's customer-mail choice
  */
 function erp_overdue_invoice_state($invoice, $now = 0)
@@ -1296,6 +1313,10 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         $state['phase'] = 'pending_second';
     } else {
         $state['phase'] = 'announced';
+    }
+
+    if (in_array($state['phase'], array('pending', 'pending_second'), true) && ((int) $invoice['account_id'] > 0)) {
+        $state['phase'] = erp_overdue_phase_with_money($state['phase'], (int) $invoice['id'], erp_overdue_notify_candidates($now, (int) $invoice['account_id']));
     }
 
     return $state;

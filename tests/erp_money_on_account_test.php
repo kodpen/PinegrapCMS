@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/open_deposits.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 
 // An open document of account 7, as erp_aging_invoices() returns it.
@@ -139,4 +140,49 @@ function test_erp_money_on_account_counts_a_credit_without_a_receipt()
 
 	pg_assert_same($held, erp_money_on_account_fold($docs, array(erp_money_on_account_move(0, 10000, null, 'GBP', 1, 20000))), 'a paid invoice returned in full');
 	pg_assert_same($held, erp_money_on_account_fold($docs, array(erp_money_on_account_move(0, 10000))), 'an opening balance in the customer\'s favour');
+}
+
+// The invoice screen asks for one account and one currency
+// (erp_account_open_deposits()), Aging and the reminders for many at once:
+// the same rows must give the same amount.
+function test_erp_money_on_account_is_the_figure_the_invoice_screen_shows()
+{
+	// Position, open sales, open purchases.
+	$accounts = array(
+		'a receipt not matched' => array(50000, 80000, 0),
+		'nothing received' => array(80000, 80000, 0),
+		'a paid invoice returned' => array(0, 10000, 0),
+		'an opening balance in favour' => array(-2500, 10000, 0),
+		'customer and supplier' => array(20000, 80000, 30000),
+		'an advance to a supplier' => array(-10000, 5000, 40000),
+	);
+
+	foreach ($accounts as $what => $figures) {
+		$docs = array(erp_money_on_account_doc($figures[1]), erp_money_on_account_doc($figures[2], 'GBP', 'purchase'));
+		$moves = array(erp_money_on_account_move($figures[0]));
+
+		foreach (array('sales' => true, 'purchase' => false) as $direction => $is_sales) {
+			$fold = erp_money_on_account_fold($docs, $moves, $direction);
+			pg_assert_same(erp_open_deposit_credit($figures[0], $figures[1], $figures[2], $is_sales), $fold[7]['GBP']['amount'] ?? 0, $what . ', ' . $direction);
+		}
+	}
+}
+
+// Both sort a row into the same currency, with currencies on and off.
+function test_erp_money_on_account_reads_a_rows_currency_as_the_invoice_screen()
+{
+	$db = new PDO('sqlite::memory:');
+
+	foreach (array(array('GBP', 1), array('EUR', 0.86), array('EUR', 1), array('USD', 0.79)) as $row) {
+		foreach (array(true, false) as $fx_on) {
+			$code = erp_fx_money_currency(array('currency' => $row[0], 'exchange_rate' => $row[1]), $fx_on);
+			$base = erp_base_currency();
+
+			foreach (array('GBP', 'EUR', 'USD', $base) as $asked) {
+				$taken = $db->query("SELECT " . erp_open_deposit_currency_sql('t', $asked, $base, $fx_on)
+					. " FROM (SELECT '" . $row[0] . "' AS currency, " . $row[1] . " AS exchange_rate) t")->fetchColumn();
+				pg_assert_same($code === $asked, (int) $taken === 1, implode(' ', $row) . ' asked as ' . $asked . ($fx_on ? '' : ', currencies off'));
+			}
+		}
+	}
 }

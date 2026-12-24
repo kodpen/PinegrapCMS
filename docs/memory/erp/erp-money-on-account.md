@@ -1,6 +1,6 @@
 ---
 name: erp-money-on-account
-description: Money an ERP account holds that no document has taken (unallocated receipts): how it is measured per currency, when it stops the overdue reminder, where Aging shows it
+description: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it
 ---
 
 ## When does money on an account stop a payment reminder?
@@ -12,7 +12,7 @@ description: Money an ERP account holds that no document has taken (unallocated 
 - The staff's digest counts the covered documents and names what each account holds, money in another currency too; the customer reads only of their documents' currency. A run with covered documents alone sends no digest.
 
 ## How is the money measured?
-- `erp_aging_unallocated($open_rows, $direction, $as_of)` (`includes/erp/aging.php`), one query for many accounts: the open documents less the ledger's position, never below 0. The balance does not say it: 4,260 owed with 1,000 left on account reads 3,260.
+- One definition, `erp_open_deposit_credit()`: the open documents less the ledger's position, never below 0. The invoice screen reads it for one account (`erp-open-deposit-note.md`); `erp_aging_unallocated($open_rows, $direction, $as_of)` (`includes/erp/aging.php`) for many in one query, for any day: a post-dated cheque counts from its own date. A test pins both to one another. The balance does not say it: 4,260 owed with 1,000 left on account reads 3,260.
 - `$open_rows` is `erp_aging_invoices('', $day)`: both directions, not filtered to the overdue, as a sale and a purchase of one account stand in one ledger.
 - An opening debt is covered first, so money for it is not free. Money given back, a cancelled receipt and a bounced cheque cancel out in the ledger. Exchange differences (`fx_diff`) are left out.
 - The credit of a return on a paid invoice and an opening credit count, though no receipt stands for them: that customer owes nothing.
@@ -24,8 +24,8 @@ description: Money an ERP account holds that no document has taken (unallocated 
 
 ## Where is it shown?
 - `erp_aging.php` both sides, its CSV and the API's aging report (`unallocated`), all through `erp_aging_report()`. The amount is never taken off the total.
-- Nobody sends a reminder by hand: the invoice screen only puts one off or resumes it.
+- The "Overdue reminders" card of Edit Invoice says when no reminder goes out because of the money (phase `covered` of `erp_overdue_invoice_state()`). Nobody sends one by hand: the card only puts it off or resumes it.
 
 Tests: `tests/erp_money_on_account_test.php`, `tests/erp_overdue_money_held_test.php`.
 
-Related: docs/memory/erp/erp-overdue-reminders.md, docs/memory/erp/erp-aging-and-due-date.md, docs/memory/erp/erp-invoice-settlement.md
+Related: docs/memory/erp/erp-overdue-reminders.md, docs/memory/erp/erp-aging-and-due-date.md, docs/memory/erp/erp-open-deposit-note.md

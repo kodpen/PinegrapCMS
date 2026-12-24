@@ -279,7 +279,9 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
  * sales side, what the firm has paid suppliers beyond theirs on the purchase
  * side.
  *
- * This is the one reader of that figure. The account's balance does not say
+ * The amount is erp_open_deposit_credit(), as on the invoice screen
+ * (erp_account_open_deposits()), read here for many accounts in one query and
+ * for any day. The account's balance does not say
  * it: a customer who owes 4,260 and has left 1,000 has a balance of 3,260.
  * It is what the open documents ask for, less where the ledger stands, so
  * money that covers a debt written without a document (an opening balance)
@@ -382,7 +384,10 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
         $code = erp_fx_money_currency(array('currency' => $move['currency'], 'exchange_rate' => ((int) $move['at_par'] === 1) ? 1 : 0), $fx_on);
         $code = ($code === '') ? $base : $code;
 
-        $sums[$account_id][$code] = ($sums[$account_id][$code] ?? 0) - (int) $move['position'];
+        if (!isset($sums[$account_id][$code])) {
+            $sums[$account_id][$code] = array('position' => 0, 'sales' => 0, 'purchase' => 0);
+        }
+        $sums[$account_id][$code]['position'] += (int) $move['position'];
 
         foreach (array('money', 'money_base', 'side', 'side_base') as $key) {
             $money[$account_id][$code][$key] = ($money[$account_id][$code][$key] ?? 0) + (int) $move[$key];
@@ -395,15 +400,15 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
         $code = ($code === '') ? $base : $code;
 
         if (isset($sums[$account_id][$code])) {
-            $sums[$account_id][$code] += ((string) $row['direction'] === 'sales') ? (int) $row['open'] : -(int) $row['open'];
+            $sums[$account_id][$code][((string) $row['direction'] === 'purchase') ? 'purchase' : 'sales'] += (int) $row['open'];
         }
     }
 
     $result = array();
 
     foreach ($sums as $account_id => $currencies) {
-        foreach ($currencies as $code => $amount) {
-            $amount = ((string) $direction === 'purchase') ? -$amount : $amount;
+        foreach ($currencies as $code => $sum) {
+            $amount = erp_open_deposit_credit($sum['position'], $sum['sales'], $sum['purchase'], (string) $direction !== 'purchase');
 
             if ($amount <= 0) {
                 continue;
