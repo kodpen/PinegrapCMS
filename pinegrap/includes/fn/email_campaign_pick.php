@@ -827,13 +827,17 @@ function pg_email_campaign_pick_time($campaign_id)
         return 'send';
     }
 
+    if (!pg_audience_ready() || !pg_email_retry_ready()) {
+        return 'made';
+    }
+
     $rules = in_array('dynamic', array_column((array) pg_email_campaign_pick_groups($campaign_id), 'kind'), true);
 
     return ($rules && ((int) db_value(
         "SELECT COUNT(*) FROM email_campaigns
         WHERE
             (id = '" . $campaign_id . "')
-            AND ((status = 'complete') OR EXISTS (SELECT 1 FROM email_recipients WHERE (email_campaign_id = '" . $campaign_id . "') AND (complete = '1')))") > 0)) ? 'sent' : 'made';
+            AND ((status = 'complete') OR EXISTS (SELECT 1 FROM email_recipients WHERE (email_campaign_id = '" . $campaign_id . "') AND ((complete = '1') OR (claimed_at > 0) OR (attempts > 0))))") > 0)) ? 'sent' : 'made';
 }
 
 /**

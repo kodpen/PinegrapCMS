@@ -271,7 +271,7 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
         $total = ($estimate !== null) ? $estimate : $total;
 
         $to = ($estimate !== null)
-            ? h(pg_email_campaign_pick_about($estimate)) . '<div class="small fg-secondary">' . h(lang('Picked when the campaign is sent')) . '</div>'
+            ? h(pg_email_campaign_pick_about($estimate)) . '<div class="pg-text-meta">' . h(lang('Picked when the campaign is sent')) . '</div>'
             : h(lang(array('string' => '{var:1} Contact{suffix:1}', 'vars' => pg_format_number($total, 0), 'suffix' => ($total == 1) ? '' : 's')));
 
         $subject = ((string) $campaign['subject'] !== '') ? h($campaign['subject']) : '[' . h(lang('No name')) . ']';

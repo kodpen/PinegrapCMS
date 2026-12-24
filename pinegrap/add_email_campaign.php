@@ -315,7 +315,7 @@ while ($row = mysqli_fetch_assoc($result)) {
 
             $output_contact_group_rows .=
                 '<tr>
-                    <td id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . pg_email_campaign_pick_group_note($id) . '</td>
+                    <td><div><span id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</span>' . pg_email_campaign_pick_group_note($id) . '</div></td>
                     <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
                     <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
                     <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
