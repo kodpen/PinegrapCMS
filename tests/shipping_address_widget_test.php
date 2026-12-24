@@ -193,7 +193,7 @@ function test_shipping_address_widget_verified_starter()
 	$from = strpos($js, "case 'shipping_address_and_arrival': {");
 	$starter = substr($js, (int)$from, (int)strpos($js, "case 'wishlist': {", (int)$from) - (int)$from);
 	pg_assert_contains("eo_visible_if: 'has_verified_addresses'", $starter, 'the help box is shown by the flag');
-	pg_assert_contains("section: 'verified_addresses'", $starter, 'the starter places the server-drawn section');
+	pg_assert_contains("_sdShippingAddressPart('verified_addresses')", $starter, 'the starter places the box as elements');
 	pg_assert_contains("out.push(['verified_addresses'", $js, 'the section can be bound in the designer');
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
 	pg_assert_contains("'verified_addresses' => ''", $php, 'the renderer fills the same section');

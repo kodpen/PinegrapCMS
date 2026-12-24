@@ -27,6 +27,13 @@ function api_storefront_require_ready() {
 
 	}
 
+	// The tokens are signed with a key of the site's own.
+	if (pg_encryption_key_own() === '') {
+
+		api_fail(503, 'service_unavailable', lang('Customer sign-in is not ready on this site yet. System Status says what is missing.'));
+
+	}
+
 }
 
 // POST /storefront/customer/sign-in
@@ -299,7 +306,7 @@ function api_storefront_customer_sign_out($params) {
 	api_storefront_require_ready();
 
 	$app = api_current_app();
-	$read = api_storefront_access_read($token, (int)$app['id'], time(), ENCRYPTION_KEY);
+	$read = api_storefront_access_read($token, (int)$app['id'], time(), pg_encryption_key_own());
 
 	if ($read['state'] === 'invalid') {
 

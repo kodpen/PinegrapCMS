@@ -3685,7 +3685,7 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 {
     $query = trim((string) $query);
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return array();
     }
 

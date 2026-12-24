@@ -24,7 +24,7 @@ function ws_flows_harness_page_test_sources()
 {
 	$harness = (string) file_get_contents(__DIR__ . '/js/flows_canvas.js');
 	$bundles = pg_js_bundles();
-	$sources = array('panel' => array('assets/js/pg_ui.js'), 'screen' => array());
+	$sources = array('panel' => array('assets/js/pg_typing.js', 'assets/js/pg_ui.js'), 'screen' => array());
 
 	preg_match("/^const PANEL_BUNDLE = '([^']+)';/m", $harness, $panel);
 	preg_match('/^const SCREEN_BUNDLES = \[([^\]]+)\];/m', $harness, $screen);
@@ -33,6 +33,7 @@ function ws_flows_harness_page_test_sources()
 	pg_assert_true(isset($panel[1], $bundles[$panel[1]]), 'the harness names the panel\'s bundle');
 	pg_assert_true(count($names[1]) > 1, 'the harness names the screen\'s bundles');
 	pg_assert_contains("+ '/pinegrap/assets/js/pg_ui.js\"", $harness, 'the harness page loads pgUI');
+	pg_assert_contains("+ '/pinegrap/assets/js/pg_typing.js\"", $harness, 'the harness page loads pgTyping');
 
 	$sources['panel'] = array_merge($sources['panel'], $bundles[$panel[1] ?? ''] ?? array());
 

@@ -898,15 +898,54 @@ function ws_step_list_records_try($action, $flow)
 }
 
 /**
- * The pages the box's form offers: those with a list of form records shown
- * to everyone (pg_sw_form_widget_public()), whose form has an RSS title
- * field, in a folder everybody may open, by title. The run checks the page
- * again (ws_flow_records_page()).
+ * The pages the box's form offers: ws_flow_records_pages_found() without
+ * those whose feed gives a record in the place of the list
+ * (ws_flow_records_pages_beside()). The run checks the page again
+ * (ws_flow_records_page()).
  *
  * @param bool $fits false: every page with such a list, whoever may open it
  * @return array[] id, name, title
  */
 function ws_flow_records_pages($fits = true)
+{
+    $pages = ws_flow_records_pages_found($fits);
+
+    return $fits ? array_values(array_udiff($pages, ws_flow_records_pages_beside($pages), function ($a, $b) {
+        return $a['id'] - $b['id'];
+    })) : $pages;
+}
+
+/**
+ * The pages that would be offered but show a single record beside their
+ * list: the page's feed, which the box reads, is then the record's part
+ * (pg_sw_page_form_feed_widget()), and publishing refuses the page.
+ *
+ * @param array[]|null $pages ws_flow_records_pages_found(), read when null
+ * @return array[] id, name, title
+ */
+function ws_flow_records_pages_beside($pages = null)
+{
+    $records = array_flip(array_map('intval', array_column(pg_sw_widget_pages('form_item_view'), 'page_id')));
+
+    if (empty($records)) {
+        return array();
+    }
+
+    return array_values(array_filter($pages ?? ws_flow_records_pages_found(), function ($page) use ($records) {
+        // A record view whose form has no RSS field leaves the feed to the list.
+        return isset($records[$page['id']]) && ((pg_sw_page_form_feed_widget($page['id'])['type'] ?? '') !== 'form_list_view');
+    }));
+}
+
+/**
+ * The pages with a list of form records shown to everyone
+ * (pg_sw_form_widget_public()), whose form has an RSS title field, in a
+ * folder everybody may open, by title.
+ *
+ * @param bool $fits false: every page with such a list, whoever may open it
+ * @return array[] id, name, title
+ */
+function ws_flow_records_pages_found($fits = true)
 {
     $out = array();
     $feeds = $fits ? array_flip(array_map('intval', (array) db_values("SELECT DISTINCT page_id FROM form_fields WHERE rss_field != ''"))) : array();

@@ -537,3 +537,106 @@ function test_lang_files_shipped_turkish_says_siz()
 		pg_assert_same(1, count(pg_lang_tone_problems(array('x' => $map[$key]))), 'the allowed key still needs its place: ' . $key);
 	}
 }
+
+// Without OPcache lang() reads a word from the language's index: every key of
+// the shipped languages gives the text its shards give, a changed shard
+// rebuilds the index, and a folder that takes no file means the map.
+function test_lang_files_index_gives_every_word_of_the_map()
+{
+	$temp = sys_get_temp_dir() . '/pg_lang_index_temp_' . getmypid();
+	$local = PG_FUNCTIONS_DIR . '/includes/local';
+	@mkdir($temp);
+
+	foreach (array('tr', 'de') as $code) {
+		$index = pg_lang_index_open($code, $local, $temp);
+
+		pg_assert_true(is_object($index), $code . ': the index is written and opened');
+
+		$wrong = array();
+
+		foreach (pg_lang_read_folder($local . '/' . $code) as $key => $text) {
+			if (pg_lang_index_word($index, (string) $key) !== $text) {
+				$wrong[] = $key;
+			}
+
+			$index->words = array();
+		}
+
+		pg_assert_same(array(), array_slice($wrong, 0, 3), $code . ': every word reads as in the shards');
+		pg_assert_same(null, pg_lang_index_word($index, 'No such text ' . $code), $code . ': a text the language does not know');
+		pg_assert_same(null, pg_lang_index_word($index, 'No such text ' . $code), $code . ': asked again');
+		fclose($index->handle);
+		@unlink($temp . '/lang_' . $code . '.idx');
+	}
+
+	pg_assert_same(array(), glob($temp . '/*'), 'no temporary file left');
+	@rmdir($temp);
+}
+
+function test_lang_files_index_follows_the_files()
+{
+	$local = sys_get_temp_dir() . '/pg_lang_index_local_' . getmypid();
+	$temp = sys_get_temp_dir() . '/pg_lang_index_built_' . getmypid();
+	@mkdir($local);
+	@mkdir($local . '/xx');
+	@mkdir($temp);
+
+	$long = str_repeat('Uzun metin. ', 400);
+	file_put_contents($local . '/xx/a.json', pg_lang_file_encode(array('Both' => 'ilk', 'Long' => $long, 'Empty' => '')));
+	file_put_contents($local . '/xx/b.json', '{"Both": "sonraki", "10001": "sayı", "Broken": ["no text"]}');
+	file_put_contents($local . '/xx/c.json', '{"Broken":');
+
+	$index = pg_lang_index_open('xx', $local, $temp);
+	$read = array();
+
+	foreach (array('Both', 'Long', 'Empty', '10001', 'Broken') as $key) {
+		$read[] = pg_lang_index_word($index, $key);
+	}
+
+	pg_assert_same(array('sonraki', $long, '', 'sayı', null), $read, 'the later shard wins, a long text whole, an empty one, a number, no text');
+
+	// The request that holds the old index open keeps reading it.
+	file_put_contents($local . '/xx/b.json', '{"Both": "yeni metin"}');
+	$new = pg_lang_index_open('xx', $local, $temp);
+	$index->words = array();
+
+	pg_assert_same('yeni metin', pg_lang_index_word($new, 'Both'), 'a changed shard rebuilds it');
+	pg_assert_same('sonraki', pg_lang_index_word($index, 'Both'), 'a request already reading is not disturbed');
+
+	// A file cut short is not read; it is written again.
+	fclose($index->handle);
+	fclose($new->handle);
+	file_put_contents($temp . '/lang_xx.idx', substr((string) file_get_contents($temp . '/lang_xx.idx'), 0, -5));
+	$again = pg_lang_index_open('xx', $local, $temp);
+	pg_assert_same('yeni metin', pg_lang_index_word($again, 'Both'), 'an index cut short is written again');
+	fclose($again->handle);
+
+	pg_assert_same(null, pg_lang_index_open('xx', $local, $temp . '/missing'), 'no folder to write in: the map');
+	pg_assert_same(null, pg_lang_index_open('xx', $local), 'a caller\'s own files without a folder of its own: the map');
+	pg_assert_same(null, pg_lang_index_open('en'), 'a language in a single file: the map');
+	pg_assert_same(null, pg_lang_index_path('../tr', $temp), 'no path from the code');
+
+	array_map('unlink', array_merge(glob($local . '/xx/*'), glob($temp . '/*')));
+	@rmdir($local . '/xx');
+	@rmdir($local);
+	@rmdir($temp);
+}
+
+// lang() itself, in a process without OPcache and in one with it: the same
+// words, filled in the same way.
+function test_lang_files_lang_speaks_the_same_with_and_without_opcache()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("SOFTWARE_LANGUAGE", "tr"); require PG_FUNCTIONS_DIR . "/includes/fn/lang_files.php"; require PG_FUNCTIONS_DIR . "/includes/fn/lang.php";
+$out = array(lang("Save"), lang("no such text here"), lang(array("string" => "{var:1} views", "vars" => 5)), lang(array("string" => "Save", "language" => "de")), lang(array("string" => "no such", "if_known" => true)));
+$words = array_slice(array_keys(pg_lang_read_folder(PG_FUNCTIONS_DIR . "/includes/local/tr")), 0, 5000);
+$out[] = md5(implode("|", array_map(function ($word) { return lang(array("string" => (string) $word, "vars" => array("a", "b"), "suffix" => "s")); }, $words)));
+echo json_encode($out);';
+	$answers = array();
+
+	foreach (array('0', '1') as $value) {
+		$answers[] = json_decode((string) exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $value . ' -r ' . escapeshellarg($code)), true);
+	}
+
+	pg_assert_same('Kaydet', $answers[0][0] ?? null, 'read without OPcache');
+	pg_assert_same($answers[1], $answers[0], 'the same with it');
+}

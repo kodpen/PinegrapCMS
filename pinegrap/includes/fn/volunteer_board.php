@@ -553,7 +553,7 @@ function pg_volunteer_call_people(array $programme, array $shift)
 {
     $people = array();
 
-    foreach ((array) db_items("SELECT volunteers.id, volunteers.contact_id, volunteers.state, volunteers.skills, volunteers.hours, volunteers.calls, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone FROM volunteers
+    foreach ((array) db_items("SELECT volunteers.id, volunteers.contact_id, volunteers.state, volunteers.skills, volunteers.hours, volunteers.calls, volunteers.call_channel, volunteers.link_hash, volunteers.link_issued_at, contacts.first_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . (int) $programme['id'] . "' AND volunteers.state = 'active'") as $row) {
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));

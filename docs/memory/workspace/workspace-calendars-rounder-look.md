@@ -23,7 +23,7 @@ description: The rounder look of the Planning Board and both calendars (RL13, bo
 ## How do the bars stay one row at 375 px?
 - In a wide bar `.ws-bar-frame.pg-round .ws-bar .ws-cal-title` stands in the row and ends with three dots before a control gives way.
 - In a bar of 800 px and less (`@container ws-bar`; My calendar 1000 px, `personal-plan-days-shown.md`) the name has a line of its own under the buttons, whole, with the year: beside them a German panel read "Dezemb…" and My calendar showed no name (#17915). The buttons wrap to a second row before they widen the page: My calendar at 320 px, both calendars at 600 px. Pinned by `tests/workspace_calendars_round_test.php`.
-- My calendar's views keep their width under 576 px (`flex: none`).
+- My calendar's views keep their width under 576 px (`flex: none`). On touch they are three 44 px icons (138 px) in a bar of 400 px and less: one row from 360 px in English, German, Turkish and Spanish, from 390 px in French.
 - Measured on a sandbox (2026-12-22) in all five panel languages at 320, 390, 600 and 1440 px, September (Turkish: August), month, week and list: no name cut, no page wider than the screen.
 - The board's "⋯" ends the row (`margin-inline-start: auto`). Seen on a sandbox (2026-12-06) at 1440, 430 and 375 px, light and dark: no page wider than the screen.
 

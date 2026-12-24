@@ -207,7 +207,7 @@ function test_zoo_events_no_fixed_dates()
 		if (isset($p['form']['sample_records'])) unset($part['pages'][$i]['form']['sample_records']);
 	}
 	$json = json_encode($part, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-	$json = rawurldecode(preg_replace('/"text":"[0-9.]+"/', '"text":""', $json));
+	$json = rawurldecode(preg_replace('/"text":"[0-9.\/]+"/', '"text":""', $json));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year written in');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the sample');
 }

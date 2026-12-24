@@ -797,8 +797,8 @@ function pg_accounting_cards_help($card)
             return array(
                 'intro' => array(
                     'title' => lang('Fiscal year'),
-                    'line' => lang('Reports count the year from this day, document numbers still from 1 January; changing it renumbers nothing.'),
-                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. The years of the reports, and the start the reconciliation letter and the late payment fee propose, follow it. The VAT report and quarters keep the calendar year, and the yearly document numbers still count from 1 January. Changing the day renumbers nothing and rewrites no document.'),
+                    'line' => lang('Reports count the year from this day; changing it renumbers nothing.'),
+                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. The years of the reports, and the start the reconciliation letter and the late payment fee propose, follow it. So do document numbers such as PGF-2026-0001: they start again on this day and print the year it fell in. Numbers in the GİB shape, quarters and the VAT report keep the calendar year. Changing the day renumbers nothing and rewrites no document.'),
                 ),
             );
 

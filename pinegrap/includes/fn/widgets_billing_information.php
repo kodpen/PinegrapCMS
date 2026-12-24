@@ -224,7 +224,8 @@ function _pg_bi_page_settings($page_id, $cfg, $write)
 // the country decides which posts), billing_zip_code, billing_country,
 // billing_phone_number, billing_fax_number, billing_email_address,
 // custom_field_1/2, po_number, referral_source (<select>), tax_number,
-// tax_office, tax_exempt, opt_in, opt_in_sms, update_contact. A control the page does not
+// tax_office, tax_exempt, opt_in, opt_in_sms, update_contact, notes (the
+// buyer's note of the order). A control the page does not
 // ask for is dropped: the custom fields without a label, the PO number when
 // off, the referral source without sources, tax exemption when off, the
 // opt-in for a contact already opted in, the SMS box while it is not offered
@@ -282,7 +283,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     if ($lf->field_in_session('billing_first_name')) {
         $values = array();
         foreach (array_keys(pg_bi_address_fields()) as $name) $values[$name] = (string)$lf->get_field_value($name);
-        foreach (array('tax_number', 'tax_office', 'opt_in', 'opt_in_sms', 'tax_exempt', 'update_contact') as $name) {
+        foreach (array('tax_number', 'tax_office', 'opt_in', 'opt_in_sms', 'tax_exempt', 'update_contact', 'notes') as $name) {
             $values[$name] = (string)$lf->get_field_value($name);
         }
     } else {
@@ -298,6 +299,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         $values = pg_bi_start_values($order, $contact,
             $signed_in && (isset($_SESSION['software']['update_contact']) && $_SESSION['software']['update_contact'] === false), $tax_card);
         if ($values['billing_country'] === '') $values['billing_country'] = _pg_acct_default_country();
+        $values['notes'] = (string)($order['notes'] ?? '');
         // The SMS box starts ticked, as the e-mail box of a new order does.
         $values['opt_in_sms'] = '1';
         if ($custom_form && $order_id > 0) {
@@ -335,6 +337,8 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
             _pg_member_set_attr($node, 'required', $required ? '' : null);
         });
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    _pg_member_edit_control($tree, 'notes', function (&$node) { pg_order_note_box_limit($node); });
     pg_bi_fit_tax_number($tree, function_exists('pg_erp_store_country') ? (string)pg_erp_store_country() : '');
 
     $states = array();

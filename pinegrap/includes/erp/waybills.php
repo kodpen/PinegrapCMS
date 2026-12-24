@@ -886,14 +886,13 @@ function erp_waybill_create_locked($data)
     }
 
     $series = erp_waybill_series();
-    $issue_year = (int) substr($header['issue_date'], 0, 4);
     $now = time();
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
 
-    $numbered = erp_next_number($series, 'waybill', $issue_year);
+    $numbered = erp_next_number($series, 'waybill', $header['issue_date']);
 
     if (!$numbered['success']) {
         erp_tx_rollback();

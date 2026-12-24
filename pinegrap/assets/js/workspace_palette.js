@@ -106,7 +106,7 @@
     function remember(query) {
         query = String(query || '').trim();
 
-        if (query.length < 2) {
+        if (window.pgTyping.length(query) < 2) {
             return;
         }
 
@@ -179,9 +179,10 @@
         return rows;
     }
 
-    // One letter finds too much; after #, @ or / it is enough.
+    // One letter finds too much, unless it is a word ("茶"); after #, @ or /
+    // it is enough.
     function tooShort(typed) {
-        return ((typed.length < 2) && ('#@/'.indexOf(typed) === -1)) ? t('pal_short') : '';
+        return ((window.pgTyping.length(typed) < 2) && ('#@/'.indexOf(typed) === -1)) ? t('pal_short') : '';
     }
 
     // ── The panel's screens and settings ──

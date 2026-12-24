@@ -818,7 +818,7 @@ function test_consent_card_height_follows_the_visible_viewport()
 {
 	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css');
 
-	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px\);/', $css), 'each max-height of the card has its dvh twin');
+	pg_assert_same(2, preg_match_all('/max-height:\s*calc\(100vh - \d+px\);\s*max-height:\s*calc\(100dvh - \d+px - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\);/', $css), 'each max-height of the card has its dvh twin');
 }
 
 // On a right-to-left page the notice's text starts on the right and the

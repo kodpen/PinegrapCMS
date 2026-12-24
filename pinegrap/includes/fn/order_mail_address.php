@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Not for an order a marketplace sold: its address is the relay made for that
  * one order, while the contact is shared by all of the buyer's. A contact with
  * an account is the order's customer when that account placed the order or is
- * known to be older than it.
+ * known to be older than it. The contact of a counter sale was picked by staff
+ * as its buyer, so it always is.
  *
  * @param array $row type, user_id and order_date of the order; account_id
  *                   and account_created (unix time, 0 while unknown) of the
@@ -37,6 +38,10 @@ function pg_order_mail_address_follows($row)
 {
     if ((string) ($row['type'] ?? '') === 'marketplace') {
         return false;
+    }
+
+    if ((string) ($row['type'] ?? '') === 'local') {
+        return true;
     }
 
     $account_id = (int) ($row['account_id'] ?? 0);
@@ -82,23 +87,76 @@ function pg_order_mail_address_of($row)
  */
 function pg_order_mail_address($order_id)
 {
+    return pg_order_mail_addresses(array($order_id))[(int) $order_id] ?? '';
+}
+
+/**
+ * pg_order_mail_address() for many orders at once.
+ *
+ * @param int[] $order_ids
+ * @return array order id => address, '' when there is none; an order that is
+ *               not there is left out
+ */
+function pg_order_mail_addresses(array $order_ids)
+{
     $created = pg_schema_has('user', 'user_created') ? 'user.user_created' : '0';
+    $addresses = array();
 
-    $row = db_item(
-        "SELECT
-            orders.billing_email_address,
-            orders.user_id,
-            orders.order_date,
-            " . (pg_schema_has('orders', 'type') ? 'orders.type' : "''") . " AS type,
-            contacts.email_address AS contact_email_address,
-            user.user_id AS account_id,
-            " . $created . " AS account_created
-        FROM orders
-        LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)
-        LEFT JOIN user ON (contacts.id > 0) AND (user.user_contact = contacts.id)
-        WHERE orders.id = '" . (int) $order_id . "'
-        ORDER BY (user.user_id <=> orders.user_id) DESC, account_created DESC, user.user_id DESC
-        LIMIT 1");
+    foreach (array_chunk(array_unique(array_filter(array_map('intval', $order_ids))), 500) as $ids) {
+        $rows = (array) db_items(
+            "SELECT
+                orders.id,
+                orders.billing_email_address,
+                orders.user_id,
+                orders.order_date,
+                " . (pg_schema_has('orders', 'type') ? 'orders.type' : "''") . " AS type,
+                contacts.email_address AS contact_email_address,
+                user.user_id AS account_id,
+                " . $created . " AS account_created
+            FROM orders
+            LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)
+            LEFT JOIN user ON (contacts.id > 0) AND (user.user_contact = contacts.id)
+            WHERE orders.id IN (" . implode(',', $ids) . ")
+            ORDER BY orders.id, (user.user_id <=> orders.user_id) DESC, account_created DESC, user.user_id DESC");
 
-    return is_array($row) ? pg_order_mail_address_of($row) : '';
+        foreach ($rows as $row) {
+            // The first row of an order is its account's.
+            $addresses += array((int) $row['id'] => pg_order_mail_address_of($row));
+        }
+    }
+
+    return $addresses;
+}
+
+/**
+ * Whether an order's e-mail goes to the address of its contact and not to
+ * the one the order stores: it stores none, or the customer has another
+ * since. Pure.
+ *
+ * @param array  $order orders row: billing_email_address
+ * @param string $to    pg_order_mail_address()
+ * @return bool
+ */
+function pg_order_mail_to_contact(array $order, $to)
+{
+    return ((string) $to !== '')
+        && (mb_strtolower(trim((string) ($order['billing_email_address'] ?? '')), 'UTF-8') !== mb_strtolower((string) $to, 'UTF-8'));
+}
+
+/**
+ * The Site Log line of an e-mail that went to the address of the order's
+ * contact. The address itself is not written: the log outlives an erasure.
+ *
+ * @param array  $order   orders row
+ * @param string $to      pg_order_mail_address()
+ * @param string $subject the e-mail's subject
+ * @return void
+ */
+function pg_order_mail_to_contact_log(array $order, $to, $subject)
+{
+    if (pg_order_mail_to_contact($order, $to)) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order (#{var:1}): the e-mail "{var:2}" was sent to the address on the customer\'s contact, not to one stored on the order.',
+            'vars'   => array(pg_order_log_number($order), (string) $subject))));
+    }
 }

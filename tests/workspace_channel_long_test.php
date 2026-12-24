@@ -194,6 +194,7 @@ function soundOn() { return false; }
 function summaryLookDue() { return false; }
 var screen = { channel: { id: 1, pin: null }, tab: "files", lastId: 50, messages: [{ id: 50 }], answersShown: [], sideKey: "",
 	typingMark: function () {}, drawTyping: function () {}, drawSide: function () {}, refreshDirectHead: function () {}, openThreadId: function () { return 0; }, afterSync: function () {},
+	questionsAsked: function () {}, questionsLook: function () {},
 	findMessage: function (id) { return this.messages.filter(function (m) { return m.id === id; })[0] || null; } };
 sync.call(screen, false, true);
 settle({ messages: [{ id: 50, file_group: 50 }, { id: 51 }], now: 1, channels: [] });

@@ -336,6 +336,24 @@ function pg_page_cache_record_code($uri)
 }
 
 /**
+ * The feed an address asks for: 'rss' for ?rss=true alone, 'list=12' for
+ * ?list=12&rss=true, the address of a further list of the page
+ * (pg_sw_list_feed_links()). '' for every other address: another order or
+ * spelling, a further parameter, a list's own filter (?tag=x&rss=true). Pure.
+ *
+ * @param string $uri the request address
+ * @return string
+ */
+function pg_page_cache_feed($uri)
+{
+    if (!preg_match('/^\?(?:(list=[1-9][0-9]{0,9})&)?rss=true$/D', pg_page_cache_query_string($uri), $match)) {
+        return '';
+    }
+
+    return $match[1] ?? 'rss';
+}
+
+/**
  * Whether a request address is a record's own, letter for letter: its
  * canonical address, read under the base the request came in by (PATH, or a
  * language path). Another case of the name or the code, an encoded letter, a
@@ -395,7 +413,9 @@ function pg_page_cache_record_shown(array $context)
  * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
  * token_left, personal, record (the address is the own one of a record the
- * page shows to everybody, pg_page_cache_record_shown()).
+ * page shows to everybody, pg_page_cache_record_shown()), feed (the answer is
+ * the page's feed, which pg_page_cache_feed_read() and
+ * pg_page_cache_feed_store() ask about; never a page's).
  *
  * @param array $r
  * @return array ['cacheable' => bool, 'reason' => string]
@@ -413,6 +433,13 @@ function pg_page_cache_decide(array $r)
     if (!empty($r['record'])) {
         $parameters[] = 'r';
         $query = (pg_page_cache_record_code($query) !== '') ? '' : $query;
+    }
+
+    // A feed at an address that asks for nothing but the feed.
+    if (!empty($r['feed']) && (pg_page_cache_feed($query) !== '')) {
+        $parameters = array('page', 'rss', 'list');
+        $query = '';
+        $r['rendered_html_page'] = true;
     }
 
     if ((int) ($r['ttl'] ?? 0) <= 0) {
@@ -850,6 +877,10 @@ function pg_page_cache_drop_new_session()
 // Largest page, in bytes, the cache keeps.
 define('PG_PAGE_CACHE_MAX_BYTES', 2097152);
 
+// Largest feed, in bytes, the cache keeps: a shop's product feed holds every
+// product, and the longest one costs the most to build.
+define('PG_PAGE_CACHE_FEED_MAX_BYTES', 16777216);
+
 // Seconds a re-render may hold a stale copy's lock before another request
 // takes it over.
 define('PG_PAGE_CACHE_LOCK_SECONDS', 30);
@@ -905,10 +936,11 @@ function pg_page_cache_request_scheme(array $server)
 /**
  * The name of a stored page: the scheme, the proxy's word on it, the host,
  * the address without its query, the record's reference code when the query
- * asks for one (pg_page_cache_record_code()) and the software version, so an
- * upgrade starts from empty.
+ * asks for one (pg_page_cache_record_code()), the feed when it asks for that
+ * (pg_page_cache_feed()) and the software version, so an upgrade starts from
+ * empty.
  *
- * @param array $parts scheme, forwarded, host, path, record, version
+ * @param array $parts scheme, forwarded, host, path, record, feed, version
  * @return string 40 hex characters
  */
 function pg_page_cache_key(array $parts)
@@ -921,6 +953,7 @@ function pg_page_cache_key(array $parts)
     }
 
     $record = (string) ($parts['record'] ?? '');
+    $feed = (string) ($parts['feed'] ?? '');
 
     return sha1(implode("\n", array(
         'v' . PG_PAGE_CACHE_FORMAT,
@@ -929,7 +962,7 @@ function pg_page_cache_key(array $parts)
         strtolower((string) ($parts['host'] ?? '')),
         $path,
         (string) ($parts['version'] ?? ''),
-    )) . (($record !== '') ? "\nr=" . $record : ''));
+    )) . (($record !== '') ? "\nr=" . $record : '') . (($feed !== '') ? "\nfeed=" . $feed : ''));
 }
 
 /**
@@ -1031,8 +1064,10 @@ function pg_page_cache_serve_check(array $r)
     }
 
     // A record's reference code alone passes: a copy is there only when the
-    // page showed that record to everybody.
-    if ((strpos((string) ($r['uri'] ?? ''), '?') !== false) && (pg_page_cache_record_code($r['uri']) === '')) {
+    // page showed that record to everybody. So does a feed's own address,
+    // which the lookup only names (pg_page_cache_lookup()).
+    if ((strpos((string) ($r['uri'] ?? ''), '?') !== false) && (pg_page_cache_record_code($r['uri']) === '')
+        && (pg_page_cache_feed($r['uri']) === '')) {
         return 'query';
     }
 
@@ -1179,8 +1214,9 @@ function pg_page_cache_freshness($created, $now, $ttl, $ends = 0)
  *
  * Keys of $r: key (what the router named it; only the home page and a page
  * asked for by its own address get one), cacheable (the gate's verdict), bot
- * (IS_BOT), automated (pg_request_is_automated()), bytes, free (the disk's
- * free bytes, disk_free_space(); false or missing when unknown).
+ * (IS_BOT), automated (pg_request_is_automated()), bytes, max_bytes (the
+ * largest kept, PG_PAGE_CACHE_MAX_BYTES when missing), free (the disk's free
+ * bytes, disk_free_space(); false or missing when unknown).
  *
  * @param array $r
  * @return string
@@ -1216,7 +1252,7 @@ function pg_page_cache_store_check(array $r)
         return 'empty';
     }
 
-    if ($bytes > PG_PAGE_CACHE_MAX_BYTES) {
+    if ($bytes > (int) ($r['max_bytes'] ?? PG_PAGE_CACHE_MAX_BYTES)) {
         return 'size';
     }
 
@@ -1272,7 +1308,9 @@ function pg_page_cache_kept_headers(array $headers)
  *                     aud (the audience kinds the page is kept by,
  *                     pg_audience_vary_clean()), ends (when the day it was
  *                     drawn on is over, pg_page_cache_day_end()), record (a
- *                     record's own address, sent on to no shared cache)
+ *                     record's own address, sent on to no shared cache),
+ *                     newest (a feed's newest item date, 0 without one; -1
+ *                     for a feed sent without validators and for a page)
  * @param string $body
  * @return string '' when the headers cannot be written as JSON
  */
@@ -1287,6 +1325,7 @@ function pg_page_cache_pack(array $meta, $body)
         'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
         'ends' => max(0, (int) ($meta['ends'] ?? 0)),
         'record' => empty($meta['record']) ? 0 : 1,
+        'newest' => max(-1, (int) ($meta['newest'] ?? -1)),
     ), JSON_UNESCAPED_SLASHES);
 
     return is_string($line) ? $line . "\n" . (string) $body : '';
@@ -1297,7 +1336,7 @@ function pg_page_cache_pack(array $meta, $body)
  * empty or cut file, another layout).
  *
  * @param string $raw
- * @return array|null ['meta' => [created, headers, page_id, exp, aud, ends, record], 'body' => string]
+ * @return array|null ['meta' => [created, headers, page_id, exp, aud, ends, record, newest], 'body' => string]
  */
 function pg_page_cache_unpack($raw)
 {
@@ -1324,6 +1363,7 @@ function pg_page_cache_unpack($raw)
             'aud' => pg_audience_vary_clean($meta['aud'] ?? null),
             'ends' => max(0, (int) ($meta['ends'] ?? 0)),
             'record' => !empty($meta['record']),
+            'newest' => max(-1, (int) ($meta['newest'] ?? -1)),
         ),
         'body' => (string) substr($raw, $eol + 1),
     );
@@ -1442,7 +1482,9 @@ function pg_page_cache_unlock()
 /**
  * The router's question: may this request be answered from a stored copy?
  * 'hit' (fresh) and 'stale' come with the copy; 'miss' with the key and
- * generation the page is to be stored under; 'bypass' with the reason.
+ * generation the page is to be stored under; 'bypass' with the reason. A
+ * feed is always a 'miss': get_page.php reads its copy itself
+ * (pg_page_cache_feed_read()), once the visit is counted.
  *
  * @param array  $config the config row
  * @param array  $server $_SERVER
@@ -1494,9 +1536,14 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'host' => (string) $server['HTTP_HOST'],
         'path' => (string) $uri,
         'record' => pg_page_cache_record_code($uri),
+        'feed' => pg_page_cache_feed($uri),
         'version' => isset($config['version']) ? (string) $config['version'] : '',
     ));
     $out['file'] = pg_page_cache_file_path(pg_page_cache_directory(), $out['generation'], $out['key']);
+
+    if (pg_page_cache_feed($uri) !== '') {
+        return $out;
+    }
 
     // The address's key keeps the name the page is stored under on a miss;
     // the file is the copy that answers (or is locked while it is drawn).
@@ -1869,6 +1916,131 @@ function pg_page_cache_store_page($content, $page_id, $page_name, $stored_name =
             'record' => pg_page_cache_record_kept()), $body));
 
     pg_page_cache_unlock();
+}
+
+// ── Feeds ──────────────────────────────────────────────────────────────────
+//
+// A page's public feed (?rss=true) is kept in the same folders, for the same
+// lifetime and under the same generation as the pages, and read by
+// get_page.php in place of building it. Not by the router: a feed carries no
+// script that could count the visit afterwards, so the visit is counted, and
+// every access rule asked, before the copy is looked at. Readers' ETag and
+// 304 come from the copy's bytes (pg_feed_conditional_answer()).
+
+/**
+ * Whether this request's feed may come from a copy or become one: the
+ * page's own rules (pg_page_cache_decide()) with the feed's address allowed.
+ *
+ * @param string $access_control_type the page's folder access
+ * @return bool
+ */
+function pg_page_cache_feed_shared($access_control_type)
+{
+    if (!defined('PG_PAGE_CACHE_KEY') || !pg_page_cache_file_enabled() || defined('PRETTY_URL_PATH')
+        || (defined('USER_LOGGED_IN') && USER_LOGGED_IN)) {
+        return false;
+    }
+
+    return pg_page_cache_decide(array(
+        'ttl' => pg_page_cache_ttl(),
+        'method' => isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
+        'status' => http_response_code(),
+        'query_string' => pg_page_cache_query_string(isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : ''),
+        'get' => $_GET,
+        'access_control_type' => (string) $access_control_type,
+        'mobile' => defined('MOBILE') && MOBILE,
+        'maintenance' => function_exists('pg_maintenance_active') && pg_maintenance_active(),
+        'cookies' => $_COOKIE,
+        'session' => (isset($_SESSION) && is_array($_SESSION)) ? $_SESSION : array(),
+        'set_cookies' => pg_page_cache_set_cookie_names(headers_list()),
+        'session_name' => (string) session_name(),
+        'personal' => pg_page_cache_personal(),
+        'feed' => true,
+    ))['cacheable'];
+}
+
+/**
+ * The kept feed that answers this request, null when there is none: only a
+ * fresh one, so no reader is given a feed older than the lifetime.
+ *
+ * @param string $access_control_type the page's folder access
+ * @return array|null body, newest (null when the feed is sent without validators)
+ */
+function pg_page_cache_feed_read($access_control_type)
+{
+    if (!pg_page_cache_feed_shared($access_control_type)) {
+        return null;
+    }
+
+    $entry = pg_page_cache_read(pg_page_cache_file_path(pg_page_cache_directory(), PG_PAGE_CACHE_GENERATION, PG_PAGE_CACHE_KEY));
+
+    if (($entry === null) || ($entry['body'] === '')
+        || (pg_page_cache_freshness($entry['meta']['created'], time(), pg_page_cache_ttl(), $entry['meta']['ends']) !== 'fresh')) {
+        return null;
+    }
+
+    return array('body' => $entry['body'], 'newest' => ($entry['meta']['newest'] < 0) ? null : $entry['meta']['newest']);
+}
+
+/**
+ * Whether the part after the page's name in a feed's address is a product
+ * group's address, letter for letter. A feed answers a made-up part with the
+ * page's whole feed, and each would be one more copy.
+ *
+ * @param string $segment
+ * @return bool
+ */
+function pg_page_cache_feed_group($segment)
+{
+    return ($segment !== '') && in_array($segment, array_map('strval',
+        (array) db_values("SELECT address_name FROM product_groups WHERE address_name = '" . e($segment) . "' AND enabled = '1'")), true);
+}
+
+/**
+ * Keeps the feed get_page.php built, as it is sent, when every signed-out
+ * reader gets the same one: the gate again, now that the feed is built (its
+ * status, a reason a builder named with pg_page_cache_personal()), an
+ * address of its own, at least one item and no part shown by country or
+ * device. An experiment changes nothing here: the feed is the live page's. A
+ * crawler's request stores too, as a feed holds nothing that depends on it.
+ * Its age counts from the request's start, before the first record was read.
+ *
+ * @param string   $content     the feed
+ * @param int|null $newest      its newest item date; null when it is sent without validators
+ * @param int      $page_id
+ * @param string   $stored_name the page's name as stored
+ * @param string   $access_control_type the page's folder access
+ * @param bool     $listed      the list that ?list= names is on the page
+ */
+function pg_page_cache_feed_store($content, $newest, $page_id, $stored_name, $access_control_type, $listed)
+{
+    if (!pg_page_cache_feed_shared($access_control_type) || (isset($_GET['list']) && !$listed)
+        || (strpos((string) $content, '<item>') === false) || (pg_audience_cache_vary() !== array())) {
+        return;
+    }
+
+    $uri = defined('REQUEST_URL') ? (string) REQUEST_URL : '';
+    $asked = (isset($_GET['page']) && is_string($_GET['page'])) ? $_GET['page'] : '';
+    $slash = strpos($asked, '/');
+
+    if (pg_page_cache_store_check(array(
+        'key' => PG_PAGE_CACHE_KEY,
+        'own_address' => pg_page_cache_page_address($uri, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : (defined('PATH') ? PATH : '/'),
+            $asked, $stored_name, ($slash !== false) && pg_page_cache_feed_group((string) substr($asked, $slash + 1))) === $uri,
+        'cacheable' => true,
+        'bytes' => strlen((string) $content),
+        'max_bytes' => PG_PAGE_CACHE_FEED_MAX_BYTES,
+        'free' => function_exists('disk_free_space') ? @disk_free_space(PG_FUNCTIONS_DIR . '/data') : false,
+    )) !== '') {
+        return;
+    }
+
+    $drawn = pg_page_cache_drawn_at();
+
+    pg_page_cache_write(
+        pg_page_cache_file_path(pg_page_cache_directory(), PG_PAGE_CACHE_GENERATION, PG_PAGE_CACHE_KEY),
+        pg_page_cache_pack(array('created' => $drawn, 'page_id' => (int) $page_id, 'ends' => pg_page_cache_ends($drawn),
+            'newest' => ($newest === null) ? -1 : max(0, (int) $newest)), $content));
 }
 
 /**

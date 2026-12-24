@@ -57,7 +57,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     sms_code_answer('method', lang('Method not allowed.'), 405);
 }
 
-pg_request_single_values(array('purpose', 'token', 'phone'));
+pg_request_single_values(array('purpose', 'token', 'phone', 'country'));
 
 if (!pg_sms_code_token_ok($_SESSION['software']['token'] ?? '', $_POST['token'] ?? '')) {
     sms_code_answer('session', pg_session_refusal_message($_COOKIE), 403);
@@ -70,14 +70,15 @@ if ((string) ($_POST['purpose'] ?? '') !== 'cod') {
 $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
 try {
-    $order = ($order_id > 0) ? db_item("SELECT id, billing_phone_number FROM orders WHERE (id = '" . $order_id . "') AND (status = 'incomplete')") : null;
+    $order = ($order_id > 0) ? db_item("SELECT id, billing_phone_number, billing_country FROM orders WHERE (id = '" . $order_id . "') AND (status = 'incomplete')") : null;
 
     if (!$order) {
         sms_code_answer('request', lang('Invalid request.'), 400);
     }
 
     $phone = trim((string) ($_POST['phone'] ?? ''));
-    $sent = pg_sms_code_send('cod', 'order:' . $order_id, ($phone !== '') ? $phone : (string) $order['billing_phone_number']);
+    $country = trim((string) ($_POST['country'] ?? ''));
+    $sent = pg_sms_code_send('cod', 'order:' . $order_id, ($phone !== '') ? $phone : (string) $order['billing_phone_number'], ($country !== '') ? $country : (string) $order['billing_country']);
 } catch (Throwable $error) {
     sms_code_answer('failed', lang('Something went wrong. Please try again.'), 500);
 }

@@ -258,7 +258,7 @@ function pg_explorer_bulk_stock_location_options()
     $options = array();
 
     foreach (pg_stock_screen_locations() as $location) {
-        $options[] = array('id' => (int) $location['id'], 'name' => (string) $location['name']);
+        $options[] = array('id' => (int) $location['id'], 'name' => pg_stock_location_label($location));
     }
 
     return $options;
@@ -1035,6 +1035,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         $message .= ' ' . lang(array(
             'string' => 'The stock quantity was left alone on {var:1} of them, because the new quantity would be too large.',
             'vars' => $quantity_too_large));
+    }
+
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $message .= ' ' . $stock_forgotten;
     }
 
     if ($set_refusals) {

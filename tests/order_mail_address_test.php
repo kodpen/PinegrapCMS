@@ -66,6 +66,15 @@ function test_order_mail_address_marketplace_keeps_the_orders()
 	pg_assert_same('old@example.test', pg_order_mail_address_of(order_mail_address_test_row(array('type' => 'marketplace'))));
 }
 
+// Staff picked the contact at the till: an account it got later is the buyer's.
+function test_order_mail_address_counter_sale_follows_its_contact()
+{
+	$row = order_mail_address_test_row(array('type' => 'local', 'user_id' => 3, 'billing_email_address' => null, 'account_created' => 1700000001));
+
+	pg_assert_same('new@example.test', pg_order_mail_address_of($row));
+	pg_assert_same('', pg_order_mail_address_of(array('contact_email_address' => null) + $row), 'a walk-in sale, an erased contact');
+}
+
 // The mails of a return, a cancellation and its store credit ask the one
 // function, and so do the screens that name the address.
 function test_order_mail_address_asked_by_mails_and_screens()

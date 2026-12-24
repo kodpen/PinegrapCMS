@@ -24,7 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 // Kinds, all read by pg_sw_entity_value():
 //   text        the column as written (shop text, translated with the page)
-//   measure     a decimal; zero gives '', trailing zeros dropped
+//   measure     a weight or a size kept in pounds or inches, in the site's
+//               Units choice (pg_sw_entity_measure()); zero gives ''
 //   count       a whole number; zero gives ''
 //   number      a whole number, zero included ('0' places left)
 //   money       integer minor units; zero gives '', else the visitor's money text
@@ -41,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Options: 'when' => columns that must all be non-zero, else the value is '';
 // 'filled' => text columns that must all hold something ('0' counts);
 // 'is' => the value that means yes (yesno), else any non-zero value does;
+// 'unit' => a measure is written with its unit;
 // 'from' => the table the reader takes the column from, when not the entity's.
 function pg_sw_entity_fields($entity)
 {
@@ -48,8 +50,11 @@ function pg_sw_entity_fields($entity)
         return array(
             '__keywords'            => array('keywords', 'text'),
             '__length'              => array('length', 'measure'),
+            '__length_with_unit'    => array('length', 'measure', array('unit' => true)),
             '__width'               => array('width', 'measure'),
+            '__width_with_unit'     => array('width', 'measure', array('unit' => true)),
             '__height'              => array('height', 'measure'),
+            '__height_with_unit'    => array('height', 'measure', array('unit' => true)),
             '__minimum_quantity'    => array('minimum_quantity', 'count'),
             '__maximum_quantity'    => array('maximum_quantity', 'count'),
             '__preparation_days'    => array('preparation_time', 'count'),
@@ -115,6 +120,7 @@ function pg_sw_entity_fields($entity)
             '__order_refunded_amount'      => array('refunded_amount', 'money'),
             '__order_refunded_date'        => array('refunded_at', 'stamp'),
             '__order_is_tax_exempt'        => array('tax_exempt', 'yesno'),
+            '__order_vat_note'             => array('vat_note', 'text', array('from' => 'pg_vat_customer_billing()')),
         );
     }
 
@@ -294,8 +300,33 @@ function pg_sw_entity_number($value)
     return $text;
 }
 
+// A stored weight (pounds) or size (inches) as a page prints it: in the
+// site's Units choice, trailing zeros dropped, with the page's decimal mark
+// and, for $with_unit, its unit; '' when none is set. $field is 'weight',
+// 'length', 'width' or 'height'. The bare figure stands beside a unit the
+// designer typed, so it is not grouped by thousands. $metric and $decimal:
+// null for the site's and the page's own.
+function pg_sw_entity_measure($value, $field, $with_unit = false, $metric = null, $decimal = null)
+{
+    if (!is_numeric($value) || (float)$value <= 0) return '';
+    if ($metric === null) $metric = pg_site_metric_units();
+    if ($decimal === null) $decimal = pg_number_separators()['decimal'];
+
+    if (!$with_unit) {
+        $text = pg_sw_entity_number(pg_pb_measure_for_screen($value, $field, $metric));
+    } elseif ($field === 'weight') {
+        $text = pg_measure_weight_text($value, $metric);
+    } else {
+        $text = pg_measure_text($value, $field, $metric);
+    }
+
+    // The figure's own point alone: a unit may end with one ("pulg.").
+    return ($decimal === '.') ? $text : preg_replace('/^(\d+)\.(?=\d)/', '${1}' . $decimal, $text);
+}
+
 // One allow-listed value of $row as plain text, not escaped yet.
-// $ctx: currency_symbol (null: the visitor's), date_format (stamp).
+// $ctx: currency_symbol (null: the visitor's), date_format (stamp), metric
+// (measure; the site's Units choice when absent).
 function pg_sw_entity_value($spec, $row, $ctx = array())
 {
     $column = $spec[0];
@@ -318,6 +349,7 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
         case 'text':
             return trim((string)$value);
         case 'measure':
+            return pg_sw_entity_measure($value, $column, !empty($opts['unit']), isset($ctx['metric']) ? (bool)$ctx['metric'] : null);
         case 'rate':
             return pg_sw_entity_number($value);
         case 'count':
@@ -334,7 +366,7 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             }
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
-            return pg_money_text(pg_visitor_price((int)$value / 100), $symbol, $suffix);
+            return pg_money_text(pg_money_converted(pg_visitor_price((int)$value / 100)), $symbol, $suffix);
         case 'stamp':
             if ((int)$value <= 0) return '';
             if (isset($ctx['format_stamp']) && is_callable($ctx['format_stamp'])) return (string)call_user_func($ctx['format_stamp'], (int)$value);
@@ -539,8 +571,10 @@ function pg_sw_entity_order_read($id)
     if (!is_array($row)) return null;
 
     // Tax-exempt as the classic receipt reads it: the box, or a reverse
-    // charge VIES confirmed, as the order was sold.
-    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id), true);
+    // charge VIES confirmed, as the order was sold; the note names that charge.
+    $vat_columns = pg_vat_order_columns($id);
+    $row['vat_note'] = pg_vat_customer_billing(array('tax_exempt' => (string)$row['tax_exempt']) + $vat_columns, true)['note'];
+    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], $vat_columns, true);
 
     $row['custom_field_1_label'] = '';
     $row['custom_field_2_label'] = '';

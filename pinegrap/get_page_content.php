@@ -1205,6 +1205,22 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
     }
 
+    // A later page of a large product group is an address of its own, on the home
+    // page too: the page shown, so a number past the end names the last. Only the
+    // classic catalog, which fills the page's own system region, is asked: the
+    // designed Catalog widget pages by a number of items of its own. A group that is
+    // not there or not on sale, and a shop switched off, list nothing.
+    if (!$email && ($page_type == 'catalog') && !$pg_item_gone && !pg_shop_off_page_feed($page_type)
+        && ((strpos($content, '<system></system>') !== false) || (strpos($content, '<system>' . $page_name . '</system>') !== false))
+    ) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+        $pg_catalog_later_page = pg_catalog_browse_later_page($page_id, (string) ($_GET['page'] ?? ''));
+
+        if ($pg_catalog_later_page['page'] > 0) {
+            $query_string = '?page_number=' . $pg_catalog_later_page['page'];
+        }
+    }
+
     $canonical_url = URL_SCHEME . HOSTNAME_SETTING . $path . $query_string;
 
     // We purposely replace the designer regions up above, before we prepare the JS
@@ -2752,8 +2768,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // ── ItemList JSON-LD ────────────────────────────────
                         //
                         // The products the page lists, as get_catalog() lists
-                        // them while browsing: the group's own products in
-                        // sort order, then name; none while it shows search
+                        // them while browsing: the group's own products on the
+                        // page shown, in its order; none while it shows search
                         // results. Built by the Catalog widget's builder.
                         // Gated up front rather than at the splice: with the
                         // setting off there is no reason to run the queries.
@@ -2781,14 +2797,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
 
                             $legacy_catalog_group_id = _pg_catalog_listing_resolve_active_group($legacy_catalog_group_id, (string) ($_GET['page'] ?? ''));
-                            $legacy_catalog_products = db_items(
-                                "SELECT products.id, products.name, products.short_description, products.address_name
-                                FROM products_groups_xref
-                                INNER JOIN products ON products.id = products_groups_xref.product
-                                WHERE
-                                    (products_groups_xref.product_group = '" . (int) $legacy_catalog_group_id . "')
-                                    AND (products.enabled = '1')
-                                ORDER BY products_groups_xref.sort_order ASC, products.name ASC");
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
+                            $legacy_catalog_products = pg_catalog_browse_products($legacy_catalog_group_id, $_GET['page_number'] ?? null);
 
                             $jsonld = _pg_build_catalog_listing_jsonld(
                                 (array) $legacy_catalog_products,
@@ -5100,6 +5110,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
                         }
                         
+                        // Who the comment is e-mailed to is read before it is sent.
+                        $output_mail_note = $comments_for_search_index ? '' : pg_comment_box_mail_note($system_region_properties, $item_type, $item_id, USER_LOGGED_IN ? (int) USER_ID : 0, USER_LOGGED_IN ? USER_EMAIL_ADDRESS : '');
+
+                        if ($output_mail_note !== '') {
+                            $output_mail_note = '<div ' . ($cm_bs ? 'class="small text-body-secondary mb-3"' : 'style="margin-bottom: 1em"') . '>' . h($output_mail_note) . '</div>';
+                        }
+
                         // display the comment form
 						$added_form_by_label ='';
 						$comment_add_button_value ='';
@@ -5160,6 +5177,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . str_replace('<div style="margin-bottom: 1em">', '<div class="mb-3 small">', $output_publish) . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <div><input type="submit" id="submit_add_comment" name="submit" value="' . $comment_add_button_value . '" class="software_input_submit_primary add_comment_button btn btn-primary" /></div>
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
@@ -5181,6 +5199,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . $output_publish . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <input type="submit" id="submit_add_comment" name="submit" value="'.$comment_add_button_value.'" class="software_input_submit_primary add_comment_button" />
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
@@ -6103,6 +6122,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         } else {
             $page_title = unhtmlspecialchars($pg_style_title);
         }
+    }
+
+    // A later page of a classic catalog's product group has a title of its own.
+    if (!empty($pg_catalog_later_page['page'])) {
+        $page_title .= ' - ' . lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array(pg_format_number($pg_catalog_later_page['page'], 0), pg_format_number($pg_catalog_later_page['pages'], 0))));
+        $content = pg_head_title_replace($content, h($page_title));
     }
 
     // if page does not have a meta description, set meta description to account wide meta description

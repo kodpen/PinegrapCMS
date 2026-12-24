@@ -141,7 +141,6 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
             order_items.quantity,
             " . pg_calendar_event_returned_sql() . " AS returned,
             order_items.recurrence_number,
-            orders.billing_email_address,
             orders.legal_acceptance,
             " . ($counter ? "IF(orders.type <=> 'local', contacts.email_address, user.user_email)" : "user.user_email") . " AS owner_email
         FROM order_items
@@ -153,8 +152,11 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
         ORDER BY orders.id, order_items.id");
     $served = pg_tr_served_languages();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $addresses = pg_order_mail_addresses(array_column($rows, 'order_id'));
+
     foreach ($rows as $i => $row) {
-        $email = pg_stock_notify_email((string) $row['billing_email_address']);
+        $email = pg_stock_notify_email($addresses[(int) $row['order_id']] ?? '');
         $rows[$i]['email'] = ($email !== '') ? $email : pg_stock_notify_email((string) $row['owner_email']);
         $rows[$i]['language'] = pg_order_legal_acceptance_read((string) $row['legal_acceptance'], '', 0, $served)['language'];
     }

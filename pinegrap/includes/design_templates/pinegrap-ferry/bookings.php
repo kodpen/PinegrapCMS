@@ -220,7 +220,7 @@ $booking_pages[] = array(
 
 // One booking request: the request, its status and the messages under it.
 $booking_pages[] = $fy_record_page('booking_view', lang('booking-request'), lang('Booking Request'), 'booking_detail', 'booking_messages',
-    lang('There is a new message about your booking request'));
+    pg_comment_mail_subject(lang('There is a new message about your booking request'), 'route'));
 
 // My Bookings: the traveller's own requests (for the staff, everybody's).
 $booking_pages[] = $fy_mine_page('my_bookings', lang('my-bookings'), lang('My Bookings'),
@@ -323,7 +323,7 @@ $booking_pages[] = array(
 
 // One group enquiry: what was asked, its status and the messages under it.
 $booking_pages[] = $fy_record_page('group_view', lang('group-enquiry-view'), lang('Group Enquiry'), 'group_detail', 'group_messages',
-    lang('There is a new message about your group enquiry'));
+    pg_comment_mail_subject(lang('There is a new message about your group enquiry'), 'route'));
 
 $booking_pages[] = $fy_mine_page('my_groups', lang('my-group-enquiries'), lang('My Group Enquiries'),
     lang('Your group enquiries, their status and the group desk\'s offers, newest first.'), 'my_groups_list',

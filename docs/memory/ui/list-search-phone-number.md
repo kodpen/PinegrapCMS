@@ -10,8 +10,9 @@ module: list_table, list_paging, sms
 - Any country's number is looked for by its national part (`pg_phone_search_national()`, `includes/fn/sms.php`): `+1 555 123 4567` finds `(555) 123-4567` and `+49 171 1234567` finds `0171 1234567`. The calling code is known by the `+` or `00` before it; without one only Turkey's 90 and North America's 1 are. Until #19770 only Turkey's code was dropped.
 
 ## Which pieces are joined?
-- `pg_list_search_phone_words()` (`includes/fn/list_paging.php`): neighbouring pieces of digits and phone separators that make ten digits or more (`pg_phone_search_digits()`); a `+` begins a new number. "Ali 0532 000 00 01" is a name and a number.
+- `pg_list_search_phone_words()` (`includes/fn/list_paging.php`): neighbouring pieces of digits and phone separators that make ten digits or more, nine with a calling code before them (`+298 123 456`), eight when the first piece is a short area code with its 0 (`030 123456`); a `+` begins a new number. "Ali 0532 000 00 01" is a name and a number.
 - A piece that is a whole number by itself takes only a country code or 0 before it, so a postcode beside a number stays a word.
+- Eight or nine digits with neither ("20 12 34 56", Denmark) stay words, as "123 456 789" may be a tax number; each word still has to match, so the number is found when it is stored in the same groups or with none.
 - Quoted phrases and `!words` are left alone; to leave a number out, quote it: `!"0532 000 00 01"`.
 
 ## What must every reader of the box use?

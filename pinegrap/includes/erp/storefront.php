@@ -348,6 +348,8 @@ function erp_storefront_documents($account_id, $limit = 50)
         ORDER BY i.issue_date DESC, i.id DESC
         LIMIT " . $limit);
 
+    $paid = erp_storefront_paid_ids($rows);
+
     foreach ($rows as $index => $row) {
         $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
         // Its returns are asked for only where they tell something: on a
@@ -356,10 +358,65 @@ function erp_storefront_documents($account_id, $limit = 50)
             && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
         $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
 
-        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned) + $row;
+        $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']])) + $row;
     }
 
     return $rows;
+}
+
+/**
+ * Which of these documents belong to an order that is paid, though the ledger
+ * may still wait for the receipt: the reminders' own rule
+ * (erp_overdue_unpaid_documents()).
+ *
+ * @param array $rows  documents with id and order_id
+ * @return array  document id => true
+ */
+function erp_storefront_paid_ids($rows)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $unpaid = array_column(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)), 'id');
+
+    return array_fill_keys(array_map('intval', array_diff(array_column($rows, 'id'), $unpaid)), true);
+}
+
+/**
+ * The ledger's position without what the invoices of paid orders still ask
+ * for: the customer has paid that, only its receipt is not written yet. Money
+ * the account holds unallocated may be that very receipt and is in the
+ * position already, so in each currency it is set against them first. Pure.
+ *
+ * @param array $position  From erp_reconciliation_balance()
+ * @param array $paid      erp_aging_invoices() rows of paid orders
+ * @param array $held      erp_aging_unallocated() of the account: currency => amount
+ * @return array  the position
+ */
+function erp_storefront_paid_orders_off($position, $paid, $held)
+{
+    $open = array();
+
+    foreach ($paid as $row) {
+        $code = erp_fx_money_currency($row);
+        $open[$code]['amount'] = ($open[$code]['amount'] ?? 0) + (int) $row['open'];
+        $open[$code]['base'] = ($open[$code]['base'] ?? 0) + (int) $row['open_base'];
+    }
+
+    foreach ($open as $code => $sum) {
+        $amount = max(0, $sum['amount'] - (int) ($held[$code]['amount'] ?? 0));
+        $base = (int) round($sum['base'] * ($amount / $sum['amount']));
+        $position['base'] -= $base;
+
+        if (((string) $position['currency'] === (string) $code)) {
+            $position['fc'] -= $amount;
+        } else {
+            $position['other'] -= $base;
+        }
+    }
+
+    return $position;
 }
 
 /**
@@ -377,9 +434,12 @@ function erp_storefront_documents($account_id, $limit = 50)
  * @param string     $today     Y-m-d
  * @param int        $returned  erp_invoice_returned_total() of an invoice
  *                              without an aging row
+ * @param bool       $order_paid  its order is paid (erp_storefront_paid_ids()):
+ *                              the customer owes nothing on it, though the
+ *                              ledger waits for the receipt
  * @return array  open, open_base, days, state (erp_storefront_document_state())
  */
-function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
+function erp_storefront_document_figures($row, $aged, $today, $returned = 0, $order_paid = false)
 {
     $open = 0;
     $open_base = 0;
@@ -393,6 +453,10 @@ function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
         $total = (int) $row['grand_total'];
         $open = max(0, $total - (int) $row['paid_total'] - (int) $returned);
         $open_base = ($total > 0) ? (int) round((int) ($row['grand_total_base'] ?? $total) * ($open / $total)) : 0;
+    }
+
+    if ($order_paid && ($open > 0)) {
+        return array('open' => 0, 'open_base' => 0, 'days' => 0, 'state' => 'paid');
     }
 
     return array(
@@ -435,8 +499,11 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency. Money the account holds that no invoice
- * has taken is named beside them and taken off neither.
+ * counts late, in the base currency. The invoice of an order that is paid is in
+ * neither (erp_storefront_paid_ids()). Money the account holds that no invoice
+ * has taken is named beside them and taken off neither; what the invoices of
+ * paid orders still ask for is set against it first, as it may be their
+ * receipt.
  *
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
@@ -452,20 +519,34 @@ function erp_storefront_account_figures($account_id)
     $overdue = 0;
     $count = 0;
 
-    // Both directions and every due date: what is held depends on all of them.
+    // Both directions: the money the account holds is measured against all of
+    // its open documents (erp_aging_unallocated()).
     $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+    $sales = array_values(array_filter($open_rows, function ($row) {
+        return (string) $row['direction'] === 'sales';
+    }));
+    $paid_ids = erp_storefront_paid_ids($sales);
+    $paid = array();
 
-    foreach ($open_rows as $aged) {
-        if (((string) $aged['direction'] === 'sales') && ((int) $aged['days'] > 0)) {
+    foreach ($sales as $aged) {
+        if (isset($paid_ids[(int) $aged['id']])) {
+            $paid[] = $aged;
+        } elseif ((int) $aged['days'] > 0) {
             $overdue += (int) $aged['open_base'];
             $count++;
         }
     }
 
+    if ($paid) {
+        $position = erp_storefront_paid_orders_off($position, $paid, erp_aging_unallocated($open_rows, 'sales', $today)[$account_id] ?? array());
+    }
+
     return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
-        'held' => erp_held_money($account_id, $today, 'sales', $open_rows),
+        'held' => erp_held_money($account_id, $today, 'sales', array_values(array_filter($open_rows, function ($row) use ($paid_ids) {
+            return !isset($paid_ids[(int) $row['id']]);
+        }))),
     );
 }
 

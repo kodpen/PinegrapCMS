@@ -65,8 +65,21 @@ function pg_email_campaign_profile_credit_actions()
 }
 
 /**
+ * The actions of bought folder access (includes/fn/access_ending_mails.php):
+ * tied to no record, they need commerce access like the order actions. Their
+ * length is counted back from the last day of the access.
+ *
+ * @return array
+ */
+function pg_email_campaign_profile_access_actions()
+{
+    return array('access_ending');
+}
+
+/**
  * Whether an action needs commerce access: the order, product and
- * subscription actions and the store credit actions. Pure.
+ * subscription actions, the store credit actions and those of bought access.
+ * Pure.
  *
  * @param string $action
  * @return bool
@@ -74,7 +87,8 @@ function pg_email_campaign_profile_credit_actions()
 function pg_email_campaign_profile_action_needs_commerce($action)
 {
     return in_array($action, pg_email_campaign_profile_commerce_actions(), true)
-        || in_array($action, pg_email_campaign_profile_credit_actions(), true);
+        || in_array($action, pg_email_campaign_profile_credit_actions(), true)
+        || in_array($action, pg_email_campaign_profile_access_actions(), true);
 }
 
 /**
@@ -104,7 +118,8 @@ function pg_email_campaign_profile_actions()
         pg_email_campaign_profile_commerce_actions(),
         pg_email_campaign_profile_booking_actions(),
         pg_email_campaign_profile_group_actions(),
-        pg_email_campaign_profile_credit_actions()
+        pg_email_campaign_profile_credit_actions(),
+        pg_email_campaign_profile_access_actions()
     );
 }
 
@@ -189,7 +204,7 @@ function pg_email_campaign_profile_group_label($name, $kind)
 
 /**
  * The mail-merge fields the subscription actions fill in, as the form lists
- * them (pg_subscription_mail_fields(), then the two of
+ * them (pg_subscription_mail_fields(), then the three of
  * pg_subscription_price_mail_fields() only the price change mail fills in).
  *
  * @return array field name => what it holds
@@ -205,6 +220,7 @@ function pg_email_campaign_profile_subscription_fields()
         'order_number' => lang('the number of the renewal order (renewed)'),
         'subscription_new_amount' => lang('the new amount of each charge (price change)'),
         'subscription_new_date' => lang('the date the new amount takes effect (price change)'),
+        'subscription_change_reason' => lang('why the amount changes, when the VAT id is the cause (price change); a text that leaves it out gets it at its end'),
     );
 }
 
@@ -239,14 +255,15 @@ function pg_email_campaign_profile_action_item_field($action)
 
 /**
  * Which of the action-dependent rows the form opens with: the item picker
- * of the action, and either the before/after + base pickers (calendar event
- * reserved) or the fixed "after action" label (every other action, and no
- * action yet).
+ * of the action, and the before/after + base pickers (calendar event
+ * reserved), the fixed "before the last day" label (bought access) or the
+ * fixed "after action" label (every other action, and no action yet).
  *
  * @param string $action
  * @return array  'calendar_event_id', 'custom_form_page_id',
  *                'email_campaign_profile_id', 'product_id',
- *                'contact_group_id', 'calendar_schedule', 'standard_schedule' => 'show' or ''
+ *                'contact_group_id', 'calendar_schedule', 'standard_schedule',
+ *                'access_schedule' and the rows of an action's fields => 'show' or ''
  */
 function pg_email_campaign_profile_action_rows($action)
 {
@@ -258,9 +275,11 @@ function pg_email_campaign_profile_action_rows($action)
         'contact_group_id' => '',
         'calendar_schedule' => '',
         'standard_schedule' => 'show',
+        'access_schedule' => '',
         'subscription_fields' => '',
         'booking_fields' => '',
         'credit_fields' => '',
+        'access_fields' => '',
     );
 
     if (strpos((string) $action, 'subscription_') === 0) {
@@ -273,6 +292,12 @@ function pg_email_campaign_profile_action_rows($action)
 
     if (in_array((string) $action, pg_email_campaign_profile_credit_actions(), true)) {
         $rows['credit_fields'] = 'show';
+    }
+
+    if (in_array((string) $action, pg_email_campaign_profile_access_actions(), true)) {
+        $rows['access_fields'] = 'show';
+        $rows['access_schedule'] = 'show';
+        $rows['standard_schedule'] = '';
     }
 
     $item_field = pg_email_campaign_profile_action_item_field($action);
@@ -311,7 +336,7 @@ function pg_email_campaign_profile_action_values($action, $fields)
 
     if ($item_field != '') {
         $values['action_item_id'] = isset($fields[$item_field]) ? (string) $fields[$item_field] : '';
-    } elseif (in_array($action, pg_email_campaign_profile_commerce_actions(), true) || in_array($action, pg_email_campaign_profile_booking_actions(), true) || in_array($action, pg_email_campaign_profile_credit_actions(), true)) {
+    } elseif (in_array($action, pg_email_campaign_profile_commerce_actions(), true) || in_array($action, pg_email_campaign_profile_booking_actions(), true) || in_array($action, pg_email_campaign_profile_credit_actions(), true) || in_array($action, pg_email_campaign_profile_access_actions(), true)) {
         $values['action_item_id'] = '0';
     } else {
         return $values;
@@ -1153,6 +1178,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
     }
     $output_booking_fields_row = '';
     $output_credit_fields_row = '';
+    $output_access_fields_row = '';
 
     // The booking actions, once the booking tables are in place, or when the
     // profile already has one.
@@ -1219,9 +1245,28 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                 </div>';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+
+        $commerce_options[lang('Access Ends Soon')] = 'access_ending';
+
+        $output_access_fields = '';
+
+        foreach (pg_access_ending_field_meanings() as $name => $meaning) {
+            $output_access_fields .= '<li><code>^^' . h($name) . '^^</code> ' . h($meaning) . '</li>';
+        }
+
+        $output_access_fields_row =
+            '<div class="col-12 my-3 collapse ' . $rows['access_fields'] . '" id="access_fields_row">
+                <div class="form-text">' . h(lang('One e-mail to each customer whose access to a folder, bought for a number of days, is about to end; when they buy it again, one more before the new last day. A customer whose subscription renews the access gets none.')) . '</div>
+                <div class="form-text">' . h(lang('Choose Transactional, so that every buyer gets it. A text with an offer in it must be marked Commercial.')) . '</div>
+                <div class="form-text">' . h(lang('The subject and the body can use these fields:')) . '</div>
+                <ul class="form-text mb-0">' . $output_access_fields . '</ul>
+                <div class="form-text">' . h(lang('A sentence in double square brackets is left out when its field is empty:')) . ' <code>[[' . h(lang('Buy it again:')) . ' ^^access_buy_url^^]]</code></div>
+            </div>';
+
         $action_options += pg_shop_choices(
             $commerce_options,
-            array_merge(pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_credit_actions()),
+            array_merge(pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_credit_actions(), pg_email_campaign_profile_access_actions()),
             (string) ($keep_pages['action'] ?? '')
         );
 
@@ -1280,6 +1325,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                 ' . $output_subscription_fields_row . '
                                 ' . $output_booking_fields_row . '
                                 ' . $output_credit_fields_row . '
+                                ' . $output_access_fields_row . '
                             </div>
                         </div>
                     </div>
@@ -1378,12 +1424,15 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                     <div class="form-label">' . lang('Send e-mail') . '</div>
                                     <!-- The before/after and base pickers of a calendar event
                                          reservation are a second group, so on a narrow screen
-                                         they wrap below the length instead of squeezing it. -->
+                                         they wrap below the length instead of squeezing it.
+                                         The length and the unit keep their width; the words
+                                         after them take a second line instead. -->
                                     <div class="d-flex flex-wrap gap-3">
                                         <div class="input-group flex-nowrap w-auto">
-                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'schedule_length', 'aria-label'=>lang('Send e-mail'), 'class'=>'form-control text-end', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'0', 'inputmode'=>'numeric', 'data-inputmask-alias'=>'integer', 'data-inputmask-allowminus'=>'false', 'data-inputmask-placeholder'=>'1' )) . '
-                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'schedule_unit', 'aria-label'=>lang('Day(s)/Hour(s)'), 'class'=>'form-control', 'options'=>array(lang('day(s)') => 'days', lang('hour(s)') => 'hours'))) . '
+                                            ' . $liveform->output_field(array('type'=>'text', 'name'=>'schedule_length', 'aria-label'=>lang('Send e-mail'), 'class'=>'form-control w-auto flex-shrink-0 text-end', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'0', 'inputmode'=>'numeric', 'data-inputmask-alias'=>'integer', 'data-inputmask-allowminus'=>'false', 'data-inputmask-placeholder'=>'1' )) . '
+                                            ' . $liveform->output_field(array('type'=>'select', 'name'=>'schedule_unit', 'aria-label'=>lang('Day(s)/Hour(s)'), 'class'=>'form-control w-auto flex-shrink-0', 'options'=>array(lang('day(s)') => 'days', lang('hour(s)') => 'hours'))) . '
                                             <span class="collapse input-group-text ' . $rows['standard_schedule'] . '" id="standard_schedule_period_and_base">&nbsp;' . lang('after action') . '</span>
+                                            <span class="collapse input-group-text text-wrap text-start ' . $rows['access_schedule'] . '" id="access_schedule_period_and_base">' . lang('before the last day') . '</span>
                                         </div>
                                         <div class="input-group flex-nowrap w-auto">
                                             ' . $liveform->output_field(array('type'=>'select', 'class'=>'form-control collapse ' . $rows['calendar_schedule'], 'name'=>'schedule_period', 'aria-label'=>lang('Before/After'), 'id'=>'schedule_period', 'options'=>array('-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Before/After')))) . '-' => '', lang('before') => 'before', lang('after') => 'after'))) . '

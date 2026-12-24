@@ -56,6 +56,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php');
+// As init.php does: a PHP worker hands on the memory of the request before.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lang.php');
 // The forwarded-scheme parser and the peer trust check, which the local
 // check_if_request_is_secure() below decides with, and the request's address

@@ -322,7 +322,7 @@ $sponsor_pages[] = array(
     'title'    => lang('Sponsorship Enquiry Details'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $pd_request_comments(lang('There is a new message about your sponsorship enquiry')),
+    'comments' => $pd_request_comments(pg_comment_mail_subject(lang('There is a new message about your sponsorship enquiry'), 'package')),
     'tree'     => $pd_request_view('sponsor_enquiry_detail', 'sponsor_enquiry_messages'),
 );
 
@@ -367,7 +367,7 @@ $sponsor_pages[] = array(
     'title'    => lang('Guest Pitch Details'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $pd_request_comments(lang('There is a new message about your guest pitch')),
+    'comments' => $pd_request_comments(pg_comment_mail_subject(lang('There is a new message about your guest pitch'), 'topic')),
     'tree'     => $pd_request_view('guest_pitch_detail', 'guest_pitch_messages'),
 );
 

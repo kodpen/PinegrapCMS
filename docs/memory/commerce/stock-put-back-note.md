@@ -4,14 +4,15 @@ description: The sentence that units of an order went back to a stock location t
 module: stock_put_back_note
 ---
 
-## Who hears that units went back to a closed location? (#19439)
+## Who hears that units went back to a location that sells nothing? (#19439)
 - Architect (2026-12-24): the units go back to the order's own location, on or off, as the goods most likely still stand there; the person who cancels is told, and a cancel nobody sits in front of leaves the same sentence on the order and in its answer. Not chosen: sending them to the default location, as the books would then say they are where they are not.
 - Before, the cancel said nothing: the product read as in stock while the cart took it off.
 
 ## What does it say, and from where is it read?
 - "3 units went back to Branch, a stock location that is turned off, so they are not for sale there: Mug × 2, Cup × 1." and "Transfer its units" (`view_stock_moves.php?location_id=<id>&transfer=1`). Five products are named, the rest counted. One sentence a location, also for many orders.
+- A location closed to sale has its own sentence (`location_closed`: not for sale and not counted in the stock), also when it is turned off too.
 - `pg_stock_put_back_notes($order_ids)` (`includes/fn/stock_put_back_note.php`) reads the stock history: moves with reason `cancel` whose `ref` is the order number, less what a Restore took again (reason `panel`). Nothing is stored, so no column was added.
-- It goes away by itself: once the location is on again, or holds no unit of the product any more. A location turned off after the cancel is told too.
+- It goes away by itself: once the location is on and open again, or holds no unit of the product any more. A location turned off after the cancel is told too.
 - An order whose own location no longer exists (no screen deletes one): the units go to the default location, and the sentence says why (`location_gone`).
 
 ## Where is it said?

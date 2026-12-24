@@ -132,7 +132,7 @@ $room_pages[] = array(
 
 // One room booking request: the request, its status and the messages.
 $room_pages[] = $request_view('room_booking_view', lang('room-booking-request'), lang('Room Booking Request'),
-    'room_booking_detail', 'room_booking_messages', lang('There is a new message about your room booking'));
+    'room_booking_detail', 'room_booking_messages', pg_comment_mail_subject(lang('There is a new message about your room booking'), 'room'));
 
 // My Room Bookings: the reader's own requests (for the staff,
 // everybody's).

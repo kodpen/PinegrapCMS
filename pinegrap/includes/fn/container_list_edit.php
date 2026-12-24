@@ -283,9 +283,12 @@ function pg_container_quick_saved(array $cells, $field)
  * @param mixed  $value pg_list_edit_request()'s value
  * @param array  $user  validate_user()
  * @param array  $quick_edit
+ * @param string|null $was the value the cell opened with
+ *                         (pg_list_edit_was()): a size or weight that still
+ *                         says it writes nothing
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_container_quick_update($id, $field, $value, array $user, array $quick_edit)
+function pg_container_quick_update($id, $field, $value, array $user, array $quick_edit, $was = null)
 {
     $refuse = function ($message) {
         return array('ok' => false, 'code' => 'invalid', 'message' => (string) $message);
@@ -295,6 +298,10 @@ function pg_container_quick_update($id, $field, $value, array $user, array $quic
 
     if (!$container) {
         return $refuse(lang('Record not found.'));
+    }
+
+    if (in_array($field, array('length', 'width', 'height', 'weight'), true) && pg_measure_unchanged($value, $was)) {
+        return pg_container_quick_saved(pg_container_list_cells($container, $quick_edit), $field);
     }
 
     $form = new liveform('container_quick_edit');

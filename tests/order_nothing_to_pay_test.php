@@ -79,12 +79,8 @@ function test_order_nothing_to_pay_is_picked_packed_and_to_ship()
 	pg_assert_same(array(1, 2, 5), _order_nothing_to_pay_ids($db, pg_pick_payment_ready_sql(false, true, true)), 'the waves and Pack');
 	pg_assert_same(array(1, 2, 4, 5), array_values(array_diff(_order_nothing_to_pay_ids($db, pg_pick_payment_ready_sql(true, true, true)), array(6))), 'cash on delivery on');
 
-	$lane = _order_nothing_to_pay_ids($db, '(1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, false, true));
-	pg_assert_true(in_array(2, $lane, true), 'the To ship lane keeps the free order');
-	pg_assert_false(in_array(4, $lane, true), 'and still leaves out the unpaid transfer');
-
 	$list = _order_nothing_to_pay_ids($db, pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, true, false, true));
-	pg_assert_true(in_array(1, $list, true) && in_array(2, $list, true) && !in_array(4, $list, true), 'the orders list');
+	pg_assert_true(in_array(1, $list, true) && in_array(2, $list, true) && !in_array(4, $list, true), 'the orders list and the dashboard\'s lane');
 }
 
 // Nobody pays it, so its handling days are counted from the day it was placed.

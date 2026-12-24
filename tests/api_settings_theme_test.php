@@ -3,9 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Source pins for the API applications screen (api_settings.php) on the panel
- * theme: the permission control's filled positions print --pg-on-accent rather
- * than a fixed white on the primary fill, the implied read position stays a
- * tint that reads in both themes, and its icon-only controls carry a name.
+ * theme: no fixed white on the primary fill, a mixed permission rail that is a
+ * tint of the accent and reads in both themes, and controls that carry a name.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,16 +41,18 @@ function test_api_settings_theme_no_fixed_white_on_primary()
 		}
 	}
 
-	pg_assert_contains('.api-seg .btn-check:checked + .btn { color: var(--pg-on-accent);', $style);
+	// The permission picker's rails take the look's own knob; its rules name
+	// no colour of their own.
+	$picker = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
+	pg_assert_true((bool) preg_match('~<style>(.*?)</style>~s', $picker, $match), 'no style block in the picker');
+	pg_assert_same(0, preg_match('/:[^;{}]*#[0-9a-f]{3,8}\b/i', $match[1]), 'a fixed colour in the picker');
 }
 
-function test_api_settings_theme_implied_position_is_a_tint()
+function test_api_settings_theme_mixed_rail_is_a_tint()
 {
-	$style = api_settings_theme_style();
-	pg_assert_true((bool) preg_match('/\.api-seg \.btn\.implied \{([^}]*)\}/', $style, $match), 'no implied rule');
-	pg_assert_contains('var(--pg-primary-bg-subtle)', $match[1]);
-	pg_assert_contains('var(--pg-primary-fg-emphasis)', $match[1]);
-	pg_assert_true(strpos($match[1], 'opacity') === false, 'the implied position fades the whole button, ink included');
+	pg_assert_true((bool) preg_match('/\.pg-reach\.is-mixed::before \{([^}]*)\}/', pg_reach_style(), $match), 'no rule for the mixed rail');
+	pg_assert_contains('color-mix(in srgb, var(--pg-accent)', $match[1]);
+	pg_assert_true(strpos($match[1], 'opacity') === false, 'the mixed rail fades what stands on it');
 }
 
 function test_api_settings_theme_close_buttons_named()
@@ -83,7 +84,8 @@ function test_api_settings_theme_permission_groups_named()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_permissions_view.php');
 
 	pg_assert_contains("<b id=\"' . \$id . '_label\">", $source);
-	pg_assert_contains("role=\"radiogroup\" aria-labelledby=\"' . \$id . '_label\"", $source);
+	pg_assert_contains("\$group, \$labels, \$id . '_label')", $source);
+	pg_assert_contains('role="radiogroup" aria-labelledby="n_scope_x_label"', pg_reach_scale('n_scope[x]', array(array('value' => '', 'label' => 'None', 'icon' => 'bi-lock-fill')), '', 'n_scope_x_label'));
 }
 
 function test_api_settings_theme_dialogs_named()
