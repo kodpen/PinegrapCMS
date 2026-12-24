@@ -1161,6 +1161,7 @@
     "People who may: {var:1}": "Yapabilecek kişiler: {var:1}",
     "People who reserved that could not be told by e-mail: {var:1}. Write to them from their orders.": "Rezervasyon yapanlardan e-postayla haber verilemeyen: {var:1}. Onlara siparişlerinden yazın.",
     "People who reserved told by e-mail: {var:1}. Refund their orders where needed.": "Rezervasyon yapanlardan e-postayla haber verilen: {var:1}. Gerekiyorsa siparişlerinin ücretini iade edin.",
+    "People who use one device or one connection, at a stand, in a shop or in an office, share the visitor address limit: raise it, or turn it off, for the days when many of them fill in a form.": "Bir stantta, mağazada veya ofiste aynı cihazı ya da aynı bağlantıyı kullananlar ziyaretçi adresi sınırını paylaşır: çok kişinin form dolduracağı günler için sınırı yükseltin veya kapatın.",
     "People with an order, booking, course or form in that time.": "O sürede siparişi, rezervasyonu, kursu ya da formu olan kişiler.",
     "People working together at a table": "Bir masada birlikte çalışan insanlar",
     "People, tags, places…": "Kişiler, etiketler, yerler…",
