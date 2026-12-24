@@ -91,7 +91,8 @@ if (!$_POST) {
                 // The designed page: where it leads on to, else itself with
                 // the widget's confirmation message.
                 if ($pg_link_designed) {
-                    $pg_link_done = pg_safe_redirect_path((string) ($_POST['send_to'] ?? ''), '/__none__');
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+                    $pg_link_done = pg_safe_redirect_path(pg_sign_in_landing($_POST['send_to'] ?? '', USER_ID), '/__none__');
 
                     if ($pg_link_done === '/__none__') {
                         $contact = pg_membership_link_account(USER_ID);
