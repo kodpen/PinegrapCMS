@@ -4191,7 +4191,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A classic layout's own lines: its tables, totals, payment part and
         // the billing extras the classic page offered.
         $_eo_page_row = $_eo_page_id > 0 ? db_item("SELECT shopping_cart_label, special_offer_code_label, special_offer_code_message, update_button_label, purchase_now_button_label FROM express_order_pages WHERE page_id = '" . (int)$_eo_page_id . "' LIMIT 1") : array();
-        if (!is_array($_eo_page_row)) $_eo_page_row = array();
+        $_eo_page_row = is_array($_eo_page_row) ? pg_express_order_labels($_eo_page_row) : array();
         $_eo_word = function ($cfg_key, $row_key, $default) use ($cfg, $_eo_page_row) {
             if (isset($cfg[$cfg_key]) && (string)$cfg[$cfg_key] !== '') return (string)$cfg[$cfg_key];
             return (string)($_eo_page_row[$row_key] ?? '') !== '' ? (string)$_eo_page_row[$row_key] : (string)$default;
