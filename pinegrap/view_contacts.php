@@ -454,7 +454,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 contacts.email_address,
                 contacts.website,
                 contacts.lead_source,
-                contacts.opt_in,
+                " . (pg_contact_unasked_ready() ? "IF((contacts.opt_in = '0') AND (contacts.opt_in_unasked = '1'), '', contacts.opt_in)" : "contacts.opt_in") . " AS opt_in,
                 contacts.description,
                 contacts.member_id,
                 contacts.expiration_date,
@@ -475,6 +475,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // Contact text often comes from visitors (forms, sign-ups, orders), so a
     // text cell gets the formula guard (csv_cell()); the number and date
     // cells stay as they are, a guard would turn them into text.
+    // opt_in is empty for a contact nobody asked: a 0 would be a refusal when
+    // the file is imported.
     // mail_status is the kind that stops e-mail to the address (hard, soft,
     // complaint, manual), empty while it is mailed.
     $export_plain_columns = array('mail_status', 'opt_in', 'expiration_date', 'affiliate_approved', 'affiliate_commission_rate');

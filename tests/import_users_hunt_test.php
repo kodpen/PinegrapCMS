@@ -55,7 +55,7 @@ function test_import_users_contact_cells_named()
 	pg_assert_same(array('email_address', 'last_name', 'opt_in', 'expiration_date', 'affiliate_code'), array_keys($read['values']), 'the username column is no contact column');
 	pg_assert_same('ali@example.com', $read['values']['email_address'], 'cells are trimmed');
 	pg_assert_same(50, mb_strlen($read['values']['last_name'], 'UTF-8'), 'a long cell is cut to its column');
-	pg_assert_same('0', $read['values']['opt_in'], 'an unknown yes/no is no');
+	pg_assert_same('', $read['values']['opt_in'], 'an unknown yes/no says nothing');
 	pg_assert_same('2026-12-31', $read['values']['expiration_date'], 'a dotted date in site order is read');
 	pg_assert_same('', $read['values']['affiliate_code'], 'a taken affiliate code is left empty');
 

@@ -2076,6 +2076,7 @@
     "{var:1} of them are over the limit and will not be sent": "{var:1} davon liegen über der Grenze und werden nicht gesendet",
     "{var:1} of them cannot be read and will not be sent": "{var:1} davon können nicht gelesen werden und werden nicht gesendet",
     "{var:1} of them cannot go in a backup folder and will not be sent": "{var:1} davon können nicht in einen Sicherungsordner und werden nicht gesendet",
+    "{var:1} of them opted in, {var:2} not opted in.": "{var:1} davon haben eingewilligt, {var:2} nicht.",
     "{var:1} of them saw no page": "{var:1} davon sahen keine Seite",
     "{var:1} of them wait for another person.": "{var:1} davon warten auf eine andere Person.",
     "{var:1} of them were not sent.": "{var:1} davon wurden nicht gesendet.",
