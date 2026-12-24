@@ -6590,6 +6590,8 @@
     "The movement was cancelled, but the books have another one of this amount.": "Hareket iptal edildi, ama defterde bu tutarda bir hareket daha var.",
     "The movement was cancelled, so this bank line is not in the books.": "Hareket iptal edildi; bu banka satırı defterlerde yok.",
     "The movement, the invoices it closed, and the corrections it allows.": "Hareket, kapattığı faturalar ve yapılabilecek düzeltmeler.",
+    "The movements made in the currency of your account, taken alone, show a credit balance of {var:1} in your favour.": "Yalnızca hesabınızın para biriminde yapılan hareketler lehinize {var:1} alacak bakiyesi vermektedir.",
+    "The movements made in the currency of your account, taken alone, show a debit balance of {var:1} in our favour.": "Yalnızca hesabınızın para biriminde yapılan hareketler lehimize {var:1} borç bakiyesi vermektedir.",
     "The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.": "Kupa kış kampanyasına hazır: bir resim, bir afiş, kısa bir video ve plan, bir de üründe iki değişiklik.",
     "The muscles grow while you rest, not while you train. How to plan a week with the right amount of both.": "Kaslar antrenman yaparken değil, dinlenirken büyür. Her ikisinin de doğru miktarda olduğu bir hafta nasıl planlanır.",
     "The museum": "Müze",
