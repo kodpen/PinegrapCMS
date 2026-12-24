@@ -90,13 +90,18 @@ function pg_dashboard_v2_calendar_counts(array $events, $from, $to)
 /**
  * Where an event coming up opens: Edit Calendar Event on that occurrence, as
  * the calendar links it, so a repeat with its own places shows its own
- * Remaining Spots. Pure.
+ * Remaining Spots; nowhere for a user whom that screen refuses. Pure.
  *
- * @param array $event a get_calendar() row: id, recurrence_number
- * @return string
+ * @param array $event a get_calendar() row: id, recurrence_number, published
+ * @param array $user  role, publish_calendar_events
+ * @return string '' when the user may not open it
  */
-function pg_dashboard_v2_calendar_event_url(array $event)
+function pg_dashboard_v2_calendar_event_url(array $event, array $user)
 {
+    if (!pg_calendar_event_panel_rights($event, $user)['opens']) {
+        return '';
+    }
+
     $url = 'edit_calendar_event.php?id=' . (int) $event['id'];
 
     if ((int) ($event['recurrence_number'] ?? 0) > 0) {
@@ -179,7 +184,7 @@ function pg_dashboard_v2_card_calendars($user, $period, $compare)
             'note' => $all_day
                 ? lang('All day')
                 : pg_dashboard_v2_calendar_time($start),
-            'url'  => pg_dashboard_v2_calendar_event_url($event),
+            'url'  => pg_dashboard_v2_calendar_event_url($event, $user),
         );
     }
 

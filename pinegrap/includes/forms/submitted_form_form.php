@@ -762,6 +762,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // (pgFitTextArea() in backend.src.js); the rich text editor
                 // sizes its own box.
                 $fit_class = ($field['wysiwyg'] == 1) ? '' : ' pg-fit-text';
+                $rich_hint = '';
 
                 // if field is wysiwyg
                 if ($field['wysiwyg'] == 1) {
@@ -777,12 +778,15 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     if (!$field['cols']) {
                         $style = 'width: 100%';
                     }
+
+                    $rich_hint = '<div class="form-text">' . h(lang('On the site this text keeps its links, lists, tables and the pictures of this site. Video players, embedded pages and pictures from other sites are left out.')) . '</div>';
                 }
 
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
                         ' . pg_ai_write_label_row('<label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>', pg_ai_write_form_button($user, $page_id, $field['id'])) . '
                         ' . $liveform->output_field(array('type'=>'textarea', 'name'=>$field['id'], 'id'=>$field['id'], 'value'=>$start_value, 'maxlength'=>$field['maxlength'], 'class'=>'form-control' . $fit_class, 'rows'=>$field['rows'], 'cols'=>$field['cols'], 'style'=>$style)) . '
+                        ' . $rich_hint . '
                         ' . $field_required . '
                     </div>';
                 break;
@@ -1087,7 +1091,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
     // if there is at least one wysiwyg field, prepare wysiwyg fields
     if ($wysiwyg_fields) {
-        $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields);
+        // The site prints an answer without any player
+        // (pg_sanitize_rich_text()), and so does this screen when it opens it
+        // again: the media button would only lose a video.
+        $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false);
     }
 
     // The capture script, once, when this form has a signature pad.

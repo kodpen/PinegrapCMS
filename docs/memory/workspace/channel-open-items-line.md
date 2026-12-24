@@ -24,8 +24,8 @@ description: The open items line under a channel's pin (OI1 #9783) and on GET /w
 - Pure rule: `ws_api_open_items_caller_of($device, $claude, $agent)`; any device row (devices session or OAuth connection) answers null, the person's marks. #9857 fixed `mine: false` on every item for a connection.
 
 ## When is a check-in running?
-- A check-in has no close. It counts while it is the channel's newest, under 7 days old (`WS_OPEN_ITEMS_CHECKIN_DAYS`), and a member not `gone` (`ws_people()`, the card's "waiting") has not answered (`ws_open_items_checkin_waiting()`, `_running()`).
+- A check-in has no close. It counts while it is the channel's newest, under 7 days old (`WS_OPEN_ITEMS_CHECKIN_DAYS`), and a member not `gone` (`ws_people()`, the card's "waiting") and not on leave today (`mail-away-stand-in-told.md`) has not answered (`ws_open_items_checkin_waiting()`, `_running()`).
 
 ## Why?
-- Owner (2026-11-15, channel 25 message 5143): open items scrolled out of sight were missed; the top of the channel names them and goes to them. His look: poll 52 (`workflow/decisions-made-workspace-34.md`). Plan channel-open-items (OI1, OI2), closed with #9827.
+- Owner (2026-11-15, channel 25 message 5143): open items scrolled out of sight were missed; the top of the channel names them and goes to them. His look: poll 52 (`workflow/decisions-made-workspace-34.md`).
 - Owner and architect (2026-12-18): a question asked of one person showed on every member's line; now only on the asked people's, as the bell, Today and the Assistant card.

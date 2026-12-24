@@ -11,7 +11,7 @@ description: The bug hunt of the Workspace channel greeting (includes/workspace/
 - A member of under a week who had not written yet was a "first visit": the catch-up line counted none of their unread and Sum up was not offered. Now every member's unread count.
 - The recap counted each file of a group as a message (morning e-mail "5 new messages", Sum up offered for one): now `ws_file_group_counted_sql()`.
 - "most from Ayşe" named the person with the most of the people's messages even when an agent wrote most of them or nobody had more than half: `ws_recap_most_from()` names only a writer of more than half.
-- `ws_dashboard_signals()` counted handed-over tasks already finished in `new_tasks`, which kept "Your task list is clear." off the dashboard greeting and could hide an older open one: only open tasks count, as `ws_recap_person()` does.
+- `ws_dashboard_signals()` counted handed-over tasks already finished in `new_tasks`, which kept "Your task list is clear." off the dashboard greeting and could hide an older open one: only open tasks still assigned to the reader count, as in `ws_recap_person()` (`ws_task_news_from_sql()`).
 
 ## What read clean?
 - Undated tasks (#7068), the overdue/due-today split, mentions and their target, the event list, the AI recap's gates and its transcript bounds, the e-mail's escaping.

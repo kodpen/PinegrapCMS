@@ -37,6 +37,10 @@ function submit_order($type) {
     // the request before the form's values are kept in the session.
     $payment_blik_code = pg_payment_posted_secret('payment_blik_code');
 
+    // A return from a payment page belongs to a payment this visit started for
+    // this order.
+    pg_payment_return_gate($type_value, $_GET['mode'] ?? '');
+
     $liveform = new liveform($type_value);
 
     $ghost = $_SESSION['software']['ghost'] ?? false;
@@ -2127,8 +2131,10 @@ function submit_order($type) {
 
         // What the driver keeps for the visitor's return stays in the session,
         // never in the page; an answer without it ends the wait.
-        if ($payment_answer['state'] !== array()) {
-            $_SESSION['ecommerce']['payment_state'][$payment_driver] = $payment_answer['state'];
+        $payment_state = pg_payment_return_state($payment_answer, $payment_return_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if ($payment_state !== array()) {
+            $_SESSION['ecommerce']['payment_state'][$payment_driver] = $payment_state;
         } else {
             unset($_SESSION['ecommerce']['payment_state'][$payment_driver]);
         }

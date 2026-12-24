@@ -6,8 +6,8 @@
  * A notifications column names a record only together with the row's
  * action: form_id is a submitted form for form_submited but the return of
  * an order_return row and a goal's span for goal_reached, and reference_id
- * is a booking, a bundle, a page, a prototype comment or verdict, or a
- * launch summary line by action, so every delete asks both. A record moved to the Recycle Bin is not deleted and keeps its
+ * is a booking, a bundle, a page, a connected account, a prototype comment
+ * or verdict, or a launch summary line by action, so every delete asks both. A record moved to the Recycle Bin is not deleted and keeps its
  * rows; the path that deletes it for good calls
  * pg_notification_delete_for_record().
  *
@@ -48,6 +48,7 @@ function pg_notification_record_kinds()
         'page'              => array('column' => 'reference_id', 'table' => 'page', 'key' => 'page_id', 'actions' => array('content_change')),
         'prototype_comment' => array('column' => 'reference_id', 'table' => 'prototype_comments', 'actions' => array('prototype_comment')),
         'prototype_verdict' => array('column' => 'reference_id', 'table' => 'prototype_verdicts', 'actions' => array('prototype_verdict')),
+        'connection'        => array('column' => 'reference_id', 'table' => 'connect_accounts', 'actions' => array('connection_stopped')),
         'launch_line'       => array('column' => 'reference_id', 'table' => 'launch_summary_lines', 'actions' => array('launch_answer')),
     );
 

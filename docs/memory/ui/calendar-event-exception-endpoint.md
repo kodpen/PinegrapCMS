@@ -14,8 +14,11 @@ module: calendar
 ## What does Remove ask when the date has reserved places?
 - The link (GET) answers a screen "Remove this date?" and removes nothing: event, date, how many places are reserved, the switch "Notify the people who reserved" (off), "Cancel" and "Remove" (`pg_calendar_event_notice_remove_question()`). "Remove" posts to the same address (#18720, `commerce/event-changed-notice.md`). A date nobody reserved is removed by the link at once.
 
+## What does Unremove say when the date has reserved places?
+- A warning on the Calendars screen: how many places are reserved on the date, and that those who reserved are not told that it takes place again (`pg_calendar_event_returned_text()`, #19328). No e-mail goes out. The places are counted after the date is back: those of a removed date count as none.
+
 ## Why is the panel's month box positioned?
 - A removed instance is drawn struck through after a `.visually-hidden` "Removed: " (`get_calendar()`, monthly and weekly). That label is `position: absolute`, and the month scrolls sideways inside `div.monthly` (overflow auto) on a phone.
 - With the box static the label's containing block was the outer card, so it stood at its place in the wide grid outside the box: on a 390 px screen the page was 826 px wide (#9035). The panel's box now has `position-relative`; the site's markup is unchanged (`tests/calendar_panel_view_test.php`).
 
-Tests: `tests/calendar_event_exception_test.php`.
+Tests: `tests/calendar_event_exception_test.php`, `tests/calendar_event_told_test.php`.

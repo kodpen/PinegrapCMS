@@ -39,7 +39,35 @@ function test_workspace_ack_take_back_reads_the_reminders()
 {
 	$request = workspace_acks_test_function('includes/workspace/acks.php', 'ws_ack_request');
 
+	pg_assert_contains('ws_ack_reminders_read(array((int) $message[\'id\']))', $request, 'the take back reads them');
+
+	$request = workspace_acks_test_function('includes/workspace/acks.php', 'ws_ack_reminders_read');
+
 	pg_assert_contains("kind = 'ack_reminder'", $request, 'the reminders of the message are found');
 	pg_assert_contains('UPDATE ws_inbox SET read_at', $request, 'and marked read');
 	pg_assert_contains('ws_bell_sync_read(', $request, 'in the bell of each reminded person as well');
+}
+
+// A conversation that was cleared is kept as it was: the button is refused
+// there, so a request under the floor waits for nobody. It is on no list of
+// what waits, offers no button and sends no reminder, and the reminders it
+// already sent stop asking.
+function test_workspace_ack_of_a_cleared_conversation_waits_for_nobody()
+{
+	$acks = 'includes/workspace/acks.php';
+	$waiting = workspace_acks_test_function($acks, 'ws_acks_waiting');
+
+	pg_assert_contains('m.id > c.era_floor', $waiting, 'the list leaves out what is under the floor before it is cut to twenty');
+	pg_assert_contains('ws_eras_ready()', $waiting, 'on a database that has the floor');
+	pg_assert_contains('ws_message_in_past($message)', workspace_acks_test_function($acks, 'ws_ack_set_check'), 'the answer is refused for every caller');
+	pg_assert_contains('!ws_message_in_past($row)', workspace_acks_test_function($acks, 'ws_acks_map'), 'the message offers no button');
+
+	$run = workspace_acks_test_function($acks, 'ws_acks_run');
+
+	pg_assert_true(strpos($run, 'ws_message_in_past($message)') !== false && strpos($run, 'ws_message_in_past($message)') < strpos($run, 'ws_notify('), 'no reminder is sent');
+
+	$clear = workspace_acks_test_function('includes/workspace/eras.php', 'ws_channel_clear');
+
+	pg_assert_true(strpos($clear, 'ws_acks_freeze(') > strpos($clear, 'ws_channel_floor_forget()'), 'the clear reads the reminders sent before it');
+	pg_assert_contains('ws_ack_reminders_read(', workspace_acks_test_function($acks, 'ws_acks_freeze'));
 }

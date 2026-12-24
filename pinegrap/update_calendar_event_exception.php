@@ -241,6 +241,13 @@ if ($request !== null) {
             // Mark a notice so that the user knows we did something with the selected event.
             $liveform = new liveform('calendars');
             $liveform->add_notice(lang('The instance of the repeating event has been unremoved.'));
+
+            // Those who hold a place may have been told that it would not take place.
+            $returned_text = pg_calendar_event_returned_text(pg_calendar_event_places_reserved($calendar_event_id, $recurrence_number));
+
+            if ($returned_text !== '') {
+                $liveform->add_warning(h($returned_text));
+            }
             
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');
             

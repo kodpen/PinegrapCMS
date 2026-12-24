@@ -84,7 +84,7 @@ function panel_light_draw_census_kept_animations()
 function panel_light_draw_census_site_output()
 {
 	return array(
-		'router.php' => 'the error page a visitor sees',
+		'includes/fn/not_installed.php' => 'the error page a visitor sees',
 		'assets/js/style_designer_blocks_cta.js' => 'a block\'s own CSS, written into the design',
 		'includes/fn/image_editor.php' => 'an animated SVG file the image editor saves',
 		'pg-marquee' => 'a component\'s own CSS, written into the design',

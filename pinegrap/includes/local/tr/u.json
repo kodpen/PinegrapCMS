@@ -381,6 +381,7 @@
     "Up to {var:1} day{suffix:1} ahead": "{var:1} gün ileriye kadar",
     "Up to {var:1} installments by card": "Kartla {var:1} taksite kadar",
     "Up to {var:1} per file, and no limit on how many files.": "Dosya başına en fazla {var:1}, dosya sayısında sınır yok.",
+    "Up to {var:1} records can be selected at once.": "Tek seferde en çok {var:1} kayıt seçilebilir.",
     "Up to {var} guests": "En çok {var} misafir",
     "Up-sell Message": "Yukarı Satış Mesajı",
     "Up-sell message": "Yukarı satış mesajı",

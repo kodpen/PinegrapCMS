@@ -46,6 +46,16 @@ function test_abandoned_order_lines_sql_leaves_counter_carts_out()
 	pg_assert_same(false, strpos(pg_abandoned_order_lines_sql('', false), 'orders.type'), 'before the type column, no type test');
 }
 
+// A cart whose only product sold out meanwhile holds nothing the mail's link
+// would bring back: the cart takes the line out as it opens. A product that
+// tracks no stock or takes back orders still counts.
+function test_abandoned_order_lines_sql_leaves_sold_out_lines_out()
+{
+	$sql = preg_replace('/\s+/', ' ', pg_abandoned_order_lines_sql('', false));
+
+	pg_assert_contains("AND ((products.inventory <> '1') OR (products.backorder = '1') OR (products.inventory_quantity >= GREATEST(1, products.minimum_quantity)))", $sql, 'a line counts only while its product can be ordered');
+}
+
 // Both jobs read the cart through the helper with the active-line filter.
 function test_abandoned_order_jobs_read_active_lines()
 {

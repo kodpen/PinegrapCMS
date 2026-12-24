@@ -226,11 +226,11 @@ if (defined('HTACCESS_FILE_PATH') == false) {
     }
 }
 
-// if DB_HOST is not defined, then config.php is not setup properly,
-// so installation has probably not been completed, so output error
+// If DB_HOST is not defined, then config.php is not setup properly, so
+// installation has probably not been completed: the router's answer.
 if (defined('DB_HOST') == false) {
-    print lang('config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.');
-    exit();
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
+    pg_not_installed_stop();
 }
 
 // If we have not already connected to the database in the router.php script, then connect to it.

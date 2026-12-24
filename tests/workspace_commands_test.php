@@ -174,6 +174,22 @@ function test_workspace_command_date_words()
 	pg_assert_same('2026-10-23', ws_parse_date_word('FRIDAY', '2026-10-21'), 'FRIDAY in capitals');
 }
 
+// A day written year first, as a date field and an exported table give it, is
+// that day, a gone one too; what is no day of the calendar stays text.
+function test_workspace_command_date_year_first()
+{
+	pg_assert_same('2027-01-08', ws_parse_date_word('2027-01-08', '2026-12-24'));
+	pg_assert_same('2027-01-08', ws_parse_date_word("2027-01-08'e,", '2026-12-24'), 'with a suffix and a comma');
+	pg_assert_same('2026-01-08', ws_parse_date_word('2026-01-08', '2026-12-24'), 'a day gone by, as with 08.01.2026');
+	pg_assert_same('', ws_parse_date_word('2027-02-30', '2026-12-24'), 'no such day');
+	pg_assert_same('', ws_parse_date_word('2027-1', '2026-12-24'), 'a number of something');
+
+	$task = ws_command_parse_task('Pack the boxes 2027-01-08', strtotime('2026-12-24 10:00:00'));
+
+	pg_assert_same('Pack the boxes', $task['title'], 'the day is not left in the title');
+	pg_assert_same('2027-01-08', $task['due_date']);
+}
+
 // The Turkish names are read in any case, with or without their letters.
 function test_workspace_command_turkish_names()
 {
@@ -1052,4 +1068,22 @@ function test_workspace_commands_api_list_keeps_the_registry_order()
 		return $entry['key'];
 	}, ws_commands(null)), $keys, 'registry order');
 	pg_assert_same(array(), ws_api_commands_present(array()), 'nothing offered, nothing listed');
+}
+
+// Hours typed as a range, "22:00-06:00", are the start and the end, as the
+// two typed apart: read as words, the meeting was at 09:00 with the hours in
+// its title.
+function test_workspace_command_meeting_reads_hours_typed_as_a_range()
+{
+	$now = strtotime('2026-12-23 23:50:00');
+
+	foreach (array('tomorrow 22:00-06:00 Night', 'tomorrow 22:00 – 06:00 Night', 'tomorrow 22:00 06:00 Night') as $text) {
+		$data = ws_command_meeting_data($text, $now);
+
+		pg_assert_same(array('Night', '2026-12-24', '22:00', '2026-12-25', '06:00'), array($data['title'], $data['start'], $data['start_time'], $data['end'], $data['end_time']), $text);
+	}
+
+	$data = ws_command_meeting_data('tomorrow 10:00 Shifts 06:00-14:00 explained', $now);
+
+	pg_assert_same(array('Shifts 06:00-14:00 explained', '10:00', '11:00'), array($data['title'], $data['start_time'], $data['end_time']), 'a range inside the title stays there');
 }
