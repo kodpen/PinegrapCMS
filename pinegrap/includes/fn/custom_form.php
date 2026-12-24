@@ -1327,6 +1327,36 @@ function pg_cf_default_email_body($fields)
 }
 
 /**
+ * Whether a sender's body is the list pg_cf_default_email_body() writes for
+ * these fields: every field the visitor sees, in the form's order, with none,
+ * some or all of the staff-only ones among them. Pure.
+ *
+ * @param string $body
+ * @param array  $fields rows with `name`, `label` and `office_use_only`
+ * @return string 'staff' with a staff-only field in it, 'visitor' without,
+ *                '' for a body somebody wrote
+ */
+function pg_cf_sender_list_kind($body, $fields)
+{
+    $rest = trim(str_replace(array("\r\n", "\r"), "\n", (string)$body));
+    if ($rest === '') return '';
+
+    $rest .= "\n";
+    $kind = 'visitor';
+    foreach ((array)$fields as $f) {
+        $line = trim(pg_cf_default_email_body(array($f)));
+        if ($line === '') continue;
+        if (strncmp($rest, $line . "\n", strlen($line) + 1) === 0) {
+            $rest = substr($rest, strlen($line) + 1);
+            if (!empty($f['office_use_only'])) $kind = 'staff';
+        } elseif (empty($f['office_use_only'])) {
+            return '';
+        }
+    }
+    return ((string)$rest === '') ? $kind : '';
+}
+
+/**
  * The plain text body a submission e-mail goes out with.
  *
  * The mailer refuses an empty message, so an empty body sat in the mail
@@ -1362,13 +1392,15 @@ function pg_cf_email_body_fallback($body, $fields, $for_submitter = false)
 /**
  * pg_cf_email_body_fallback() for a form page; the fields are read only when
  * the body is empty. $for_submitter: the e-mail goes to the submitter, and
- * the fields' labels read in their language, as on the form.
+ * the fields' labels read in their language, as on the form; a stored list
+ * of the form's fields with a staff-only one in it counts as empty. The list
+ * is looked for in the stored body, as $body may be its translation.
  */
 function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
 {
-    if (trim((string)$body) !== '') return (string)$body;
-
     $page_id = (int)$page_id;
+    if (trim((string)$body) !== '' && (!$for_submitter || $page_id <= 0)) return (string)$body;
+
     $fields  = array();
     if ($page_id > 0) {
         $fields = db_items(
@@ -1376,6 +1408,11 @@ function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
              WHERE page_id = '$page_id' AND form_type = 'custom'
                  AND name != '' AND type != 'information'
              ORDER BY sort_order ASC, id ASC");
+    }
+    if (trim((string)$body) !== '') {
+        $stored = db_value("SELECT submitter_email_body FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
+        if (pg_cf_sender_list_kind($stored, $fields) !== 'staff') return (string)$body;
+        $body = '';
     }
     if ($for_submitter && is_array($fields) && function_exists('pg_tr_text')) {
         foreach ($fields as $i => $field) {
@@ -1802,8 +1839,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     if ((string)$row['administrator_email_body'] === '' || (string)$row['administrator_email_body'] === $was) {
         $set['administrator_email_body'] = $now;
     }
-    if ((string)$row['submitter_email_body'] === '' || (string)$row['submitter_email_body'] === $was) {
-        $set['submitter_email_body'] = $now;
+    // The sender's list holds only the fields the visitor sees.
+    if ((string)$row['submitter_email_body'] === '' || pg_cf_sender_list_kind($row['submitter_email_body'], $old_fields) !== '') {
+        $set['submitter_email_body'] = pg_cf_default_email_body(array_filter((array)$new_fields, function ($f) {
+            return empty($f['office_use_only']);
+        }));
     }
 
     if (empty($set)) return;
@@ -1919,12 +1959,12 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, rss_field"
+        "SELECT id, name, label, type, wysiwyg, rss_field, office_use_only"
          . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
-        $old_list[] = array('name' => $row['name'], 'label' => $row['label']);
+        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']));
     }
     // The fields records are named after, before this save moves them.
     $sources_before = pg_cf_address_sources($page_id);
@@ -2052,7 +2092,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 
         $kept[$id] = $name;
         $result['written']++;
-        $written_list[] = array('name' => $name, 'label' => $label);
+        $written_list[] = array('name' => $name, 'label' => $label, 'office_use_only' => !empty($f['office_use_only']));
 
         pg_cf_write_field_options($page_id, $id, $type,
             isset($f['options']) ? $f['options'] : array());
