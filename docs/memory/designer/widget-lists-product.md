@@ -30,10 +30,6 @@ module: widgets_lists_product
 ## What does the editor give?
 - Palette "Lists in a record": three more items; starters are real elements (`_sdProductListStarter()`): images as `col` pictures in a `row g-2`, attributes as `dt`/`dd` in a `dl.row`, related products as cards in a `row g-3` with `limit: 4`. The list panel shows no field row for a source without an arg. `_swBindLabel()` names a row token in every kind.
 
-## What happens to a list when a variant is picked?
-- `pg_civ_variants.js` redraws the cross-sell part, the "Quantity prices" box ([[product-quantity-prices]]) and the attribute list. The list's box is marked `data-pg-civ-attributes`: the nearest box marked Hide when empty around it, else the element holding it (`_civ_list_part_mark()`). The script posts `get_attributes_for_product` and puts the box of the variant in its place; an empty answer hides it.
-- Before (PR #19599) the attribute list kept the size or the colour of the variant the page opened with.
-- The images and the bundle contents still show the product the page opened with.
-
 ## What is not done yet?
+- A picked variant redraws the cross-sell part, the quantity prices and the attributes ([[variant-switch-list-boxes]]); images do not.
 - Group images (`product_groups_images_xref`), keywords, the products of a group: not offered. A browser round is owed.
