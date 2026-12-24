@@ -1,6 +1,7 @@
 ---
 name: typed-submission-fee
 description: A submission staff type in on Add Submitted Form for a form with a fee: its fee order is written unpaid as an offline payment, what waits until the payment is recorded, which other ways in write none
+module: typed_submission_fee
 ---
 
 ## What happens to the fee of a submission typed in by staff? (#19108)
@@ -12,7 +13,7 @@ description: A submission staff type in on Add Submitted Form for a form with a 
 
 ## Who is the order for?
 - Billing comes from the answers of the fields connected to the contact (`form_fields.contact_field`), the business address or else the home address. The order has no user and no contact: `forms.user_id` is the member of staff, and the order must not stand among their own.
-- No legal document is kept with it: nobody accepted one. No account is opened for the payer.
+- No legal document is kept with it: nobody accepted one. No account is opened for the payer: a fee product that sells folder access rings the bell for staff instead.
 
 ## What waits, and what is sent?
 - The form's e-mails, its WhatsApp message and its support request wait until the payment is recorded (`pg_form_payment_mark_paid()`, `custom-form-mails.md`), and then go whatever "Send notification e-mails" said at the save: the record keeps no such choice.
