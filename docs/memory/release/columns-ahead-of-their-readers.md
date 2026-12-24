@@ -12,7 +12,7 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 | `products.access_when_paid` | 466 | the access a product sells opens when the order is paid; after PR #19589 |
 
 ## What happens when such a job is dropped?
-- It takes its column out of the open version's step and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect reads the table above before the release is cut; a job that lands removes its row.
+- It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect reads the table above before the release is cut; a job that lands removes its row.
 
 ## Why are they in one PR?
 - Every step is appended at the same place of `includes/migrations/2026.11.0.php`, so PRs with a step wait for each other (`workflow/schema-step-prs-one-at-a-time.md`). With the columns in place the jobs run side by side.
