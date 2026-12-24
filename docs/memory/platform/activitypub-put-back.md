@@ -11,6 +11,7 @@ module: activitypub_outbox
 ## What is the new address?
 - `<actor>/r/42` first, `<actor>/r/42/2` after the first Delete, `/3` after the second. The number is read from the log (`ap_outbox` rows with no inbox, never deleted), no column: `pg_ap_live_addresses()` (pure).
 - An article never deleted keeps the address it has, and nothing is sent again after the update. Off and on again between two sweeps: no Delete went out, the address stays.
+- Taking a form or folder off Settings › Fediverse and choosing it again puts back everything in it: each article under a new address, 20 a sweep.
 - One put back before the update keeps its old address, which Mastodon refuses; taking it off and on once more brings it back.
 
 ## Which `published` does it carry?
@@ -27,5 +28,5 @@ module: activitypub_outbox
 - Misskey, Pixelfed and WordPress' ActivityPub plugin keep no tombstone for a remote post: they delete the row and would take the old address again; a new one works there too. Not read, the network refused the source: Pleroma, Akkoma, GoToSocial.
 
 ## Where are the tests?
-- `tests/activitypub_put_back_test.php`.
+- `tests/activitypub_put_back_test.php`. Run on a sandbox (a site in London, a receiver with tombstones and the 6 hour window): off, on, changed, planned date moved, a page moved to a private folder and back.
 - The outbox itself: `activitypub-outbox.md`. The planned date: `activitypub-planned-post-date.md`.
