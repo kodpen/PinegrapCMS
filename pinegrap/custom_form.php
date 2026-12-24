@@ -1798,6 +1798,9 @@ if ($liveform->check_form_errors() == false) {
         }
     }
     
+    // The sender follows the public thread their record opens, and can stop.
+    pg_comment_author_follow_sent((int) $_POST['page_id'], (int) $form_id);
+
     // store send to before we remove form
     $send_to = $liveform->get_field_value('send_to');
     

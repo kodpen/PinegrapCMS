@@ -445,7 +445,7 @@ $public_pages[] = array(
                         $pub_faq_group('sc-faq-talking', lang('Comments and saved posts'), array(
                             array(lang('How do I talk to another member?'), lang('Comment on their post: the conversation stays under the picture, where everyone can join in. There are no private messages between members.'), lang('message, chat, contact a member, private message')),
                             array(lang('Can I follow a member?'), lang('There is no following here. Open their profile to see every post they shared, or save a post to come back to it.'), lang('follow, followers, subscribe')),
-                            array(lang('How do I save a post?'), lang('Tick the save box under the comments of a post: it appears in Saved Posts, and you hear by e-mail when someone comments.'), lang('save, bookmark, favourites, notify')),
+                            array(lang('How do I save a post?'), lang('Tick the save box under the comments of a post: it appears in Saved Posts, and you hear by e-mail when someone comments. Your own posts are saved for you; choose Remove this photo from saved under one to stop its e-mails.'), lang('save, bookmark, favourites, notify')),
                         )),
                         $pub_faq_group('sc-faq-profile', lang('Your profile and account'), array(
                             array(lang('What does my profile show?'), lang('The name, picture, city, favourite topic and the few words you choose, and the posts you shared. Your e-mail address is never shown.'), lang('profile, public, visible, e-mail')),

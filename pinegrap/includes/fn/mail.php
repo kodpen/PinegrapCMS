@@ -707,6 +707,11 @@ function send_comment_email_to_custom_form_submitter($comment_id)
     $result = db_q($query, array((string) $item_id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
     $reference_code = $row['reference_code'];
+    // The author of a public thread follows it like anybody else and hears of
+    // this comment by the watchers' e-mail, while they follow.
+    if (pg_comment_author_follows($page_id, $item_id)) {
+        return;
+    }
     $email_address = get_submitter_email_address($item_id);
     // if there is a page to send and an e-mail address to e-mail, e-mail page
     if ($comments_submitter_email_page_id && $email_address) {
@@ -890,6 +895,8 @@ function send_comment_email_to_watchers($comment_id)
         $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
             return pg_comment_watcher_can_view($page_folder, $user_id);
         });
+        // Somebody the submitter e-mail tells of this comment is not told twice.
+        $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
             $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
