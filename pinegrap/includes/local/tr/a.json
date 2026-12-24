@@ -6336,6 +6336,7 @@
     "Agent question (taken back): {var:1}": "Ajan sorusu (geri alındı): {var:1}",
     "Agent question: {var:1} (waiting for {var:2})": "Ajan sorusu: {var:1} ({var:2} yanıtı bekleniyor)",
     "Agent question: {var:1} — {var:2} ({var:3})": "Ajan sorusu: {var:1} — {var:2} ({var:3})",
+    "Agent questions": "Ajan soruları",
     "Agent questions waiting for your answer · {var:1}": "Yanıtınızı bekleyen ajan soruları · {var:1}",
     "Agent request": "Ajan isteği",
     "Agents": "Danışmanlar",
