@@ -114,10 +114,13 @@ function pg_booking_agenda_period($view, $date, $now, $first_day, $zone)
 }
 
 /**
- * Booking rows laid out by the day they start on in the site's zone, each
- * day in start order; rows outside the days are left out.
+ * Booking rows laid out on every day they touch in the site's zone, each day
+ * in start order; rows outside the days are left out. The end is the moment
+ * a booking stops, so one until midnight stays on its own day. A row carries
+ * piece_start: where it begins on that day, the day's first minute when it
+ * began on an earlier one.
  *
- * @param array  $rows rows with start_at
+ * @param array  $rows rows with start_at and end_at
  * @param array  $days list of 'YYYY-MM-DD'
  * @param string $zone
  * @return array 'YYYY-MM-DD' => list of rows
@@ -127,13 +130,18 @@ function pg_booking_agenda_by_day($rows, $days, $zone)
     $zone = new DateTimeZone((string) $zone);
     $by_day = array_fill_keys($days, array());
 
-    foreach ((array) $rows as $row) {
-        $moment = new DateTime('@' . (int) $row['start_at']);
-        $moment->setTimezone($zone);
-        $key = $moment->format('Y-m-d');
+    foreach (array_keys($by_day) as $day) {
+        $day_start = pg_booking_wall_time($day, '00:00', $zone);
+        $day_end = pg_booking_wall_time($day, '24:00', $zone);
 
-        if (isset($by_day[$key])) {
-            $by_day[$key][] = $row;
+        foreach ((array) $rows as $row) {
+            $start = (int) $row['start_at'];
+            $goes_on = ($start < $day_start) && ((int) ($row['end_at'] ?? 0) > $day_start);
+
+            if ($goes_on || (($start >= $day_start) && ($start < $day_end))) {
+                $row['piece_start'] = max($start, $day_start);
+                $by_day[$day][] = $row;
+            }
         }
     }
 
@@ -145,6 +153,22 @@ function pg_booking_agenda_by_day($rows, $days, $zone)
     }
 
     return $by_day;
+}
+
+/**
+ * When a booking drawn on a later day than its first began, '' on the day it
+ * starts.
+ *
+ * @param array $row a row of pg_booking_agenda_by_day()
+ * @return string plain text
+ */
+function pg_booking_agenda_began($row)
+{
+    if ((int) $row['piece_start'] <= (int) $row['start_at']) {
+        return '';
+    }
+
+    return lang(array('string' => 'Started at {var:1}', 'vars' => pg_booking_agenda_time($row['start_at'], true)));
 }
 
 /**
@@ -656,16 +680,49 @@ function pg_booking_agenda_scope_sql($scope)
 }
 
 /**
+ * The condition of a period on the bookings table, kept to a staff member
+ * (pure). With $under_way the bookings begun before the period and still on
+ * in it come too; the longest service is a day (25 hours when the clocks go
+ * back), so two days before the period bound the read on start_at's index.
+ *
+ * @param int  $start     unix, inclusive
+ * @param int  $end       unix, exclusive
+ * @param int  $staff_id  0 for every staff member
+ * @param bool $under_way
+ * @return array sql, params
+ */
+function pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way)
+{
+    $start = (int) $start;
+    $sql = 'bookings.start_at >= ? AND bookings.start_at < ?';
+    $params = array($under_way ? $start - 172800 : $start, (int) $end);
+
+    if ($under_way) {
+        $sql .= ' AND (bookings.start_at >= ? OR bookings.end_at > ?)';
+        $params[] = $start;
+        $params[] = $start;
+    }
+
+    if ((int) $staff_id > 0) {
+        $sql .= " AND bookings.staff_id = '" . (int) $staff_id . "'";
+    }
+
+    return array('sql' => $sql, 'params' => $params);
+}
+
+/**
  * The bookings that start in a period, with their service's name, kept to
- * a staff member and to statuses.
+ * a staff member and to statuses; with $under_way also those begun before it
+ * and still on in it, as a day's view shows them.
  *
  * @param int      $start    unix, inclusive
  * @param int      $end      unix, exclusive
  * @param int      $staff_id 0 for every staff member
  * @param string[] $statuses
+ * @param bool     $under_way
  * @return array
  */
-function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
+function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way = false)
 {
     $statuses = array_values(array_intersect((array) $statuses, pg_booking_statuses()));
 
@@ -673,6 +730,7 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
         return array();
     }
 
+    $where = pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way);
     $result = db_q(
         "SELECT bookings.id, bookings.service_id, bookings.staff_id, bookings.name, bookings.email, bookings.phone,
             bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.source,"
@@ -680,11 +738,10 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
             booking_services.name AS service_name
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
-        WHERE bookings.start_at >= ? AND bookings.start_at < ?"
-        . (((int) $staff_id > 0) ? " AND bookings.staff_id = '" . (int) $staff_id . "'" : '') . "
+        WHERE " . $where['sql'] . "
             AND bookings.status IN ('" . implode("', '", $statuses) . "')
         ORDER BY bookings.start_at, bookings.id",
-        array((int) $start, (int) $end));
+        $where['params']);
 
     $rows = array();
 
