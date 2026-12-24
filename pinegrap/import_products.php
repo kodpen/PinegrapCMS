@@ -793,6 +793,16 @@ if (!$_POST) {
                         continue;
                     }
 
+                    // A product a bundle holds is not switched to what a
+                    // bundle cannot sell; the bundles' parts are read once.
+                    $bundle_part_ids = $bundle_part_ids ?? pg_bundle_part_ids();
+                    $bundle_part_refusal = isset($bundle_part_ids[(int) $product_id]) ? pg_bundle_part_refusal($product_id, pg_bundle_part_row_switches($row, $column_names)) : '';
+
+                    if ($bundle_part_refusal !== '') {
+                        $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
+                        continue;
+                    }
+
                     // The HS code cell against the stored code: one a
                     // spreadsheet rewrote as a number leaves the stored code
                     // (an empty cell is never written), one that is not whole
