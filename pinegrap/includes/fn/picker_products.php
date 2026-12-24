@@ -158,8 +158,9 @@ function pg_picker_product_items($rows)
 /**
  * The product rows the typed text finds in the ID / SKU (name) or in the
  * name the Product screen shows (short_description), folded as the picker
- * folds; a row where either starts with it first, each group in the order
- * read. Pure.
+ * folds, the SKU also without its dashes and slashes
+ * (pg_list_search_code()); a row where either starts with it first, each
+ * group in the order read. Pure.
  *
  * @param array $rows
  * @param mixed $query
@@ -173,11 +174,12 @@ function pg_picker_product_matches($rows, $query)
         return array();
     }
 
+    $code = pg_list_search_code($query);
     $first = array();
     $rest = array();
 
     foreach ((array) $rows as $row) {
-        $at = false;
+        $at = ($code === '') ? false : mb_strpos(pg_list_search_code((string) ($row['name'] ?? '')), $code, 0, 'UTF-8');
 
         foreach (array('name', 'short_description') as $key) {
             $text = (string) ($row[$key] ?? '');
@@ -226,9 +228,11 @@ function pg_picker_product_answer($request, $user)
             }
 
             $term = pg_picker_like_term($query);
+            $code = pg_list_search_code($query);
+            $code_sql = ($code === '') ? '' : " OR (" . pg_list_search_code_sql('products.name', pg_list_search_connection_charset()) . " LIKE '" . e(pg_list_like_pattern($code)) . "')";
             $rows = db_items(
                 "SELECT " . pg_picker_product_columns() . " FROM products
-                WHERE " . $live . " AND ((LOWER(name) LIKE '%" . e($term) . "%') OR (LOWER(short_description) LIKE '%" . e($term) . "%'))
+                WHERE " . $live . " AND ((LOWER(name) LIKE '%" . e($term) . "%') OR (LOWER(short_description) LIKE '%" . e($term) . "%')" . $code_sql . ")
                 " . pg_picker_search_order('name', $term) . "
                 LIMIT " . pg_picker_scan_limit());
             $rows = array_slice(pg_picker_product_matches(is_array($rows) ? $rows : array(), $query), pg_picker_offset($request['page'], $request['per_page']), $request['per_page'] + 1);

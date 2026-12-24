@@ -347,6 +347,7 @@
 - designer-regions-hunt.md: Bug hunt of the Designer Regions screens (Create, Edit, Duplicate Designer Region, the All Designer Regions list): what was fixed, what read clean, what was left
 - detail-screen-values.md: Read-only values on details screens (Visit Details, submitted forms) as text not headings, escaped once, long links wrapping; Visit Details' wide layout; ERP quarter option wording
 - details-panel-rule.md: The one structure rule of a list's details panel ("Detaylar"): name, buttons with their names, pictures, lines without hairlines, SEO last; empty and dash-only values left out [decision: decisions-made-product-144.md, decisions-made-product-185.md]
+- device-notifications.md: How a wake-up becomes a banner on a person's device: the push queue with several devices, what push_pending names, which banners sw.js draws, a tap, a renewed subscription, a shared computer
 - dialog-escape-asked-again.md: Escape on a panel window is taken by pg_ui.js escapeKey() and asks each time; one the browser closed still gives hidden; Cancel in the file chooser never closes it
 - dialog-focus-on-open.md: Dialogs and drawers take focus when shown (pg_ui.js focusShown()): [autofocus], else the first field, else the dialog; never a button; pgConfirm() focuses Cancel when danger [decision: decisions-made-product-149.md]
 - dialog-hide-while-showing.md: pgUI.hide() on a Bootstrap 6 dialog or drawer still showing waits for 'shown' and hides then; one asked while hiding settles on 'hidden' (#14425, File Manager name window, #14399)
@@ -694,7 +695,7 @@
 - launch-journey-go-live.md: The go-live check: "Ready to go live?", its dialog, "Go live" turning maintenance mode off and removing the robots catch-all, the confirmation, Site Log lines, the go-live time
 - launch-journey-hunt.md: Bug hunt of the launch journey screens (2026-12-11, PR #15010): what was fixed on the go-live check, First week, Start here and hint lines, what read clean, what was left [decision: here]
 - launch-journey-mail-line.md: The set-up card's mail line "SPF record found, DKIM record missing, DMARC record needs a look": its four keys of its own and why it does not use "{var:1} found" (#13080)
-- launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key
+- launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, how long "Later" keeps it away, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key [decision: here]
 - launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field [decision: here]
 - launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part [decision: decisions-made-product-122.md, decisions-made-product-93.md, decisions-made-schema-46.md]
 - launch-summary-agency.md: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw [decision: here]
@@ -949,6 +950,7 @@
 - offer-editor.md: Offer editor (edit_offer.php, offer_editor.js) rules: single JSON save, auto names, copy shared rows, two-sided type registry, write order, currency entity.
 - offers-list-chips.md: Offers list (view_offers.php) Flow chips and status filter chips: gift only when free, both usage limits, optional chips drawn hidden and shown by recount(), the offer-only 'Shipping {var:1}' key
 - older-version-hunt.md: Bug hunt of going back to an older version (2026-12-23, #18482): snapshots, page revisions, collection items, canvas pictures, notes, flows; what was fixed, what read clean, what was left
+- one-notice-five-ways-hunt.md: Bug hunt of one piece of news on its five ways to a person (bell, e-mail, push, SMS, daily digest), 2026-12-23: the table of ten kinds, what was fixed, what read clean, what was left
 - one-person-two-tabs-hunt.md: Bug hunt of one person with the site or the panel open in two tabs (2026-12-22): one tab's filters reached the other's export, deletion and next rows; list_tab, the import form's file, what read clean
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
 - order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by
@@ -1110,6 +1112,7 @@
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
 - product-page-screens-hunt.md: Bug hunt of the Product, Product group and Page screens after the second ease round (#15292): refused group save keeps what was typed, Chosen count, product search by name; what read clean
 - product-quantity-groups.md: Product screen: the Product Form's and the Submit Form/Add Comment quantity choices, two settings each in its own group (ES6) [decision: here]
+- product-search-preview.md: "In search results" in the side preview of Create and Edit Product (updateSerp() in product_builder.js): what stands there while Web Browser Title or Web Browser Description is empty
 - progressbar-names.md: Names of panel progress bars (role="progressbar"): the sentence goes on the bar as aria-label, the hover title is only for the mouse; which Workspace bars are named, which are not yet
 - range-value-bubble.md: Panel sliders as the Bootstrap 6 Range with a value bubble (step B9e, #2207): markup, pgUI.range.bubble(), data-pg-range, where it is used, the site Range that stays v5
 - referral-report-hunt.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
@@ -1288,6 +1291,7 @@
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-by-touch.md: The public site under a finger (#18388): a classic Pop-up menu's first tap opens the sub-items, fields an iPhone does not zoom in on, a pop-up's close button, pinch zoom on sign-in screens
 - site-calendar-view-hunt.md: Bug hunt of the site side of calendars (calendar view, event page, RSS feed, .ics), 2026-12-15: what was fixed, what read clean, what was left
+- site-chat-keyboard.md: The site chat window (chat_site.src.js and its hand-made twin) without a mouse: a picture is a link, a member's list rows open with Enter, the puzzle piece moves with the arrow keys
 - site-chat-operator-gone.md: No chat bubble while the person chosen under "Who answers visitors" is deleted or disabled (#18268): the one check, what an open chat does, what Site Settings says
 - site-chat-text-size.md: The site chat window (#pg-chat-site, chat.php) follows the browser's text size with max(px, rem); which boxes grow, the message box's ceiling, how to try it on a sandbox
 - site-date-required-marks.md: A required or refused date, date-and-time or time field with a hidden store: the box takes its marks and its focus, is drawn refused, and a designed form's text goes after it

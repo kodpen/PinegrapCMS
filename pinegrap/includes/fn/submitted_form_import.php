@@ -147,6 +147,46 @@ function pg_submitted_form_import_number($text, $comma = null)
 }
 
 /**
+ * A typed number that can be read two ways: on a page whose decimal mark is
+ * a comma, 250.000 is 250000 with its thousands marked or 250 with three
+ * decimals. Pure with $comma given.
+ *
+ * @param string    $text
+ * @param bool|null $comma whether the page's decimal mark is a comma, null to read it
+ * @return array|null how to write the one and the other without doubt
+ *                    ('250000', '250,000'), null for a number read one way
+ */
+function pg_submitted_form_number_ways($text, $comma = null)
+{
+    if (!preg_match('/^([-+]?)([1-9][0-9]{0,2})\.([0-9]{3})$/', trim((string) $text), $match)) {
+        return null;
+    }
+
+    if ($comma === null) {
+        $comma = (pg_number_separators()['decimal'] === ',');
+    }
+
+    $sign = ($match[1] === '-') ? '-' : '';
+
+    return $comma ? array($sign . $match[2] . $match[3], $sign . $match[2] . ',' . $match[3]) : null;
+}
+
+/**
+ * What a form says about such a number, '' for a number read one way.
+ *
+ * @param string    $label the field's label
+ * @param string    $text
+ * @param bool|null $comma
+ * @return string
+ */
+function pg_submitted_form_number_ways_message($label, $text, $comma = null)
+{
+    $ways = pg_submitted_form_number_ways($text, $comma);
+
+    return ($ways === null) ? '' : lang(array('string' => 'Please write {var:1} as {var:2}, or as {var:3} if a fraction is meant.', 'vars' => array($label, $ways[0], $ways[1])));
+}
+
+/**
  * Whether a reference, product or page field may name $code, by the rule
  * of its choices (pg_coll_reference_options(), pg_coll_product_options(),
  * pg_coll_page_options()) but without their 500 most recent: a completed

@@ -17,6 +17,8 @@
  *                          that stay, the list read again and the pane's
  *                          head and rows.
  *   security_scan_step     The Security Scan alone, a few seconds a request.
+ *   signature_left_list    The signature drawings no record points at.
+ *   signature_left_run     Moves the first batch of them to the Recycle Bin.
  *   security_scan_act      Quarantine, Restore, Ignore, Reopen or Turn it off
  *                          on one finding; answers with the pane's head and
  *                          rows drawn again.
@@ -316,4 +318,53 @@ function pg_panel_clean_up_run($request, $action)
         'problems' => $view['problems'],
         'faces'    => $view['faces'] + array('tools' => pg_maintenance_fold_tools($tools)),
     );
+}
+
+function pg_panel_signature_left_list($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/signature_leftovers.php');
+
+    // Every text column is read: the operator's next page must not wait.
+    session_write_close();
+
+    return pg_signature_left_answer(pg_signature_left_read());
+}
+
+function pg_panel_signature_left_run($request, $action)
+{
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    $user = pg_panel_security_scan_user();
+
+    // A delete changes files and records: a GET changes nothing.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/signature_leftovers.php');
+
+    session_write_close();
+
+    // One delete at a time: a second press waits for the first one's list.
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_signature_left_', MD5(DATABASE())), 5)") !== 1) {
+        return array('status' => 'success', 'busy' => true, 'ok' => false, 'message' => lang('The drawings are being moved already. Try again in a moment.'), 'warning' => '');
+    }
+
+    $said = pg_signature_left_said(pg_signature_left_delete((isset($request['key']) && is_string($request['key'])) ? $request['key'] : '', $user));
+
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_signature_left_', MD5(DATABASE())))");
+
+    return array('busy' => false) + $said + pg_signature_left_answer(pg_signature_left_read());
 }

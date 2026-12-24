@@ -4975,7 +4975,7 @@ function validate_order_item_for_arrival_date($order_item_id)
                 'country' => $country
             ));
             $delivery_date = $response['delivery_date'];
-            if (!$delivery_date or $delivery_date > $arrival_date) {
+            if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                 return false;
             } else {
                 return true;

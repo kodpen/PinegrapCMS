@@ -209,3 +209,52 @@ function test_calendar_event_changed_message_of_a_cancelled_reservation()
 	pg_assert_true(strpos($job, 'pg_calendar_event_messages_cancel_unreserved(') !== false, 'asked by the campaign job');
 	pg_assert_true(strpos($job, 'pg_calendar_event_messages_cancel_unreserved(') < strpos($job, 'function email_campaign_job_prepare('), 'before it sends');
 }
+
+function test_calendar_event_changed_place_given_back()
+{
+	$line = function ($status, $quantity = 1, $returned = 0) {
+		return array('status' => $status, 'quantity' => (string) $quantity, 'returned' => (string) $returned);
+	};
+
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'))), 'the order was cancelled');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('complete', 2, 2))), 'both places were returned');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'), $line('exported', 1, 1))), 'one order cancelled, the other returned');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('complete', 2, 1))), 'one of two places is kept');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('cancelled'), $line('complete'))), 'cancelled, then signed up again');
+	pg_assert_true(pg_calendar_event_place_given_back(array($line('cancelled'), $line('incomplete'))), 'a cart holds no place');
+	pg_assert_false(pg_calendar_event_place_given_back(array($line('incomplete'))), 'a cart gave none back');
+	pg_assert_false(pg_calendar_event_place_given_back(array()), 'no order is known: the message stays');
+}
+
+// A flow's reminder waits as a campaign does: after a move it still went to
+// the old day.
+function test_calendar_event_changed_flow_wait_moves_with_the_event()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+
+	$now = mktime(12, 0, 0, 5, 1, 2026);
+	$start = mktime(19, 0, 0, 5, 15, 2026);
+	$box = array('mode' => 'until', 'at' => '{{trigger.start_at}}', 'amount' => 1, 'unit' => 'days', 'time' => '', 'passed' => 'end');
+
+	pg_assert_same(mktime(19, 0, 0, 5, 14, 2026), pg_calendar_event_flow_wait_moved($box, $start, $now), 'a day before the new start');
+	pg_assert_same(mktime(19, 0, 0, 5, 15, 2026), pg_calendar_event_flow_wait_moved(array('amount' => 0) + $box, $start, $now), 'the start itself');
+	pg_assert_same($now, pg_calendar_event_flow_wait_moved($box, $now + 3600, $now), 'moved nearer than the day before: at once');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, $now - 3600, $now), 'the new start has passed');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('at' => '2026-05-10') + $box, $start, $now), 'a written date is its own');
+	pg_assert_same(null, pg_calendar_event_flow_wait_moved(array('mode' => 'for') + $box, $start, $now), 'a time to wait counts from the reservation');
+}
+
+function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stands()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
+
+	pg_assert_same('', ws_flow_reservation_over_line(array('event' => 'order.created', 'event_payload' => array('id' => 1))), 'a run of another start is not asked');
+
+	foreach (array('flow_mail_person.php' => 'ws_flow_mail_person', 'flow_sms_box.php' => 'ws_step_sms_person') as $file => $function) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		$body = substr($source, (int) strpos($source, 'function ' . $function . '('), 1500);
+
+		pg_assert_contains('ws_flow_reservation_over_line(', $body, $function . ' asks before it writes');
+	}
+}

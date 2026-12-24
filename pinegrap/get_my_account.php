@@ -33,13 +33,13 @@ function get_my_account($properties) {
     $form = new liveform('my_account');
 
     // If the user has a start page then prepare info for that. A start page
-    // that was deleted or lies in the Recycle Bin has no name: the row is left
-    // out, not linked to the home page with no text.
+    // that was deleted, lies in the Recycle Bin or is in a private folder the
+    // user cannot open now has no name: the row is left out.
     $start_page_name = '';
     $start_page_url = '';
 
     if (USER_START_PAGE_ID) {
-        $start_page_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_page_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
 
         if ($start_page_name != '') {
             $start_page_url = PATH . encode_url_path($start_page_name);

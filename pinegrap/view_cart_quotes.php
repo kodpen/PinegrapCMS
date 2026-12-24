@@ -68,6 +68,8 @@ $rows = $ready ? pg_cart_quote_panel_rows($contact_id, PG_CART_QUOTE_PANEL_LIMIT
 $now = time();
 $badges = array('open' => 'badge theme-success', 'ordered' => 'badge theme-primary', 'expired' => 'badge theme-secondary', 'cancelled' => 'badge theme-danger');
 $list_rows = array();
+// The catalogue as it is now, for what an open quote can no longer sell.
+$quote_products = $rows ? pg_cart_quote_products(array_merge(...array_column($rows, 'lines'))) : array();
 
 // The list asks only for the ecommerce right; a contact name links only when
 // edit_contact.php admits the viewer (contacts right and contact group).
@@ -104,6 +106,9 @@ foreach ($rows as $row) {
         ? '<div class="small"><a href="view_order.php?id=' . (int) $row['order_id'] . '">' . h(lang('Open the order')) . '</a></div>'
         : '';
 
+    $unorderable = ($state === 'open') ? pg_cart_quote_unorderable_text($row['lines'], $quote_products) : '';
+    $output_unorderable = ($unorderable !== '') ? '<br><span class="small fg-secondary">' . h($unorderable) . '</span>' : '';
+
     // The last day the link works, as the screen shows it, is a date in an
     // Excel export; a quote with no end keeps its words.
     $valid_until = pg_list_cell(h(((int) $row['valid_until'] > 0) ? pg_short_time_text($row['valid_until'], 'date') : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until']));
@@ -116,7 +121,7 @@ foreach ($rows as $row) {
             'quote' => pg_list_cell('<a href="view_cart_quotes.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Cart quote') . ' #' . $id) . '">#' . $id . '</a><div class="small fg-secondary">' . h((string) $row['token_hint']) . '…</div>', 'align-middle', array('data-pg-sort-value' => $id)),
             'customer' => pg_list_cell($output_contact),
             'items' => pg_list_cell(h(lang(array('string' => '{var:1} product(s)', 'vars' => array($products)))) . (($names !== '') ? '<br><span class="small fg-secondary">' . h($names) . '</span>' : ''), 'align-middle', array('data-pg-sort-value' => $products)),
-            'status' => pg_list_cell('<span class="' . h($badges[$state] ?? 'badge theme-secondary') . '">' . h(pg_cart_quote_state_label($state)) . '</span>' . $output_order),
+            'status' => pg_list_cell('<span class="' . h($badges[$state] ?? 'badge theme-secondary') . '">' . h(pg_cart_quote_state_label($state)) . '</span>' . $output_unorderable . $output_order),
             'valid_until' => $valid_until,
             // The moment the quote was made carries its value for "Export
             // this view to Excel"; the maker's name is a column's subline.

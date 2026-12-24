@@ -468,36 +468,21 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     }
 
     if ($plan['administrator_send']) {
-        // The signed links belong to the sender alone: empty in the administrator's
-        // e-mail, filled into the template before the submitted values go in.
-        $administrator_email_subject = pg_cf_fill_mail_links($administrator_email_subject, array(), 'plain_text');
+        // The administrator's e-mail in the site's own language, whatever
+        // language the form was sent from.
+        list($administrator_email_subject, $body) = pg_staff_lang(function () use ($administrator_email_subject, $administrator_email_format, $administrator_email_page_id, $administrator_email_body, $page_id, $form_id, $offer, $key_code) {
+            // The signed links belong to the sender alone: empty in the administrator's
+            // e-mail, filled into the template before the submitted values go in.
+            $administrator_email_subject = pg_cf_fill_mail_links($administrator_email_subject, array(), 'plain_text');
 
-        // check the subject line for variable data and replace any variables with content from the submitted form
-        $administrator_email_subject = get_variable_submitted_form_data_for_content($page_id, $form_id, $administrator_email_subject, $prepare_for_html = FALSE);
-
-        // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
-        // with the key code that was created, or a blank value if no key code was created.
-        if ($offer) {
-            $administrator_email_subject = replace_variables(array(
-                'content' => $administrator_email_subject,
-                'fields' => array(array(
-                    'name' => 'key_code',
-                    'data' => $key_code,
-                    'type' => '')),
-                'format' => 'plain_text'));
-        }
-
-        // if the format of the e-mail should be plain text, then prepare that
-        if ($administrator_email_format == 'plain_text') {
-            // Check the body for variable data and replace any variables with content from the submitted form.
-            // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-            $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $administrator_email_body), array(), 'plain_text'), $prepare_for_html = FALSE);
+            // check the subject line for variable data and replace any variables with content from the submitted form
+            $administrator_email_subject = get_variable_submitted_form_data_for_content($page_id, $form_id, $administrator_email_subject, $prepare_for_html = FALSE);
 
             // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
             // with the key code that was created, or a blank value if no key code was created.
             if ($offer) {
-                $body = replace_variables(array(
-                    'content' => $body,
+                $administrator_email_subject = replace_variables(array(
+                    'content' => $administrator_email_subject,
                     'fields' => array(array(
                         'name' => 'key_code',
                         'data' => $key_code,
@@ -505,42 +490,53 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                     'format' => 'plain_text'));
             }
 
-            // If a user account was created via the auto-registration feature,
-            // then say so. The set password link belongs to the visitor alone.
-            $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), '', false);
+            // if the format of the e-mail should be plain text, then prepare that
+            if ($administrator_email_format == 'plain_text') {
+                // Check the body for variable data and replace any variables with content from the submitted form.
+                // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
+                $body = get_variable_submitted_form_data_for_content($page_id, $form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $administrator_email_body), array(), 'plain_text'), $prepare_for_html = FALSE);
 
-        // else the format of the e-mail should be HTML, so prepare that
-        } else {
+                // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
+                // with the key code that was created, or a blank value if no key code was created.
+                if ($offer) {
+                    $body = replace_variables(array(
+                        'content' => $body,
+                        'fields' => array(array(
+                            'name' => 'key_code',
+                            'data' => $key_code,
+                            'type' => '')),
+                        'format' => 'plain_text'));
+                }
 
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-            
-            // The administrator's e-mail in the site's own language, whatever
-            // language the form was sent from.
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(true);
+                // If a user account was created via the auto-registration feature,
+                // then say so. The set password link belongs to the visitor alone.
+                $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), '', false);
+
+            // else the format of the e-mail should be HTML, so prepare that
+            } else {
+
+                require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+                $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+
+                // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
+                // with the key code that was created, or a blank value if no key code was created.
+                if ($offer) {
+                    $body = replace_variables(array(
+                        'content' => $body,
+                        'fields' => array(array(
+                            'name' => 'key_code',
+                            'data' => $key_code,
+                            'type' => '')),
+                        'format' => 'html'));
+                }
+
+                $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
+
             }
 
-            $body = get_page_content($administrator_email_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
-
-            if (function_exists('pg_tr_suspend')) {
-                pg_tr_suspend(false);
-            }
-
-            // If this form grants an offer, then replace ^^key_code^^ mail-merge field,
-            // with the key code that was created, or a blank value if no key code was created.
-            if ($offer) {
-                $body = replace_variables(array(
-                    'content' => $body,
-                    'fields' => array(array(
-                        'name' => 'key_code',
-                        'data' => $key_code,
-                        'type' => '')),
-                    'format' => 'html'));
-            }
-
-            $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
-
-        }
+            return array($administrator_email_subject, $body);
+        });
 
         // In the past we would set the from info to the submitter's address (if one existed),
         // however this caused issues with mail providers using DMARC (e.g. Yahoo, AOL),

@@ -438,7 +438,7 @@ function ws_home_calendar_rows($items, $start, $end, $now)
 
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
-        $to = min((int) $end, (int) $event['ends_at']);
+        $to = min((int) $end + 1, (int) $event['ends_at']);
 
         $rows[] = array(
             'id'          => (int) ($event['id'] ?? 0),
@@ -446,7 +446,8 @@ function ws_home_calendar_rows($items, $start, $end, $now)
             'kind'        => (string) ($event['kind'] ?? ''),
             'all_day'     => $all_day,
             'time'        => $all_day ? '' : date('H:i', $from),
-            'until'       => $all_day ? '' : date('H:i', $to),
+            // "24:00" when it runs on past the day, as the calendars say.
+            'until'       => ws_calendar_until($event, (int) $end + 1),
             'now'         => !$all_day && ($from <= $now) && ($now < $to),
             'past'        => !$all_day && ($to <= $now),
             'meeting_url' => (string) ($event['meeting_url'] ?? ''),
@@ -499,7 +500,8 @@ function ws_home_digest($viewer, $channels, $limit = 5)
     foreach ((array) db_items("SELECT channel_id, MAX(id) AS id FROM ws_messages
         WHERE channel_id IN (" . implode(',', array_keys($unread)) . ") AND deleted_at = 0 AND sender_kind <> 'system'"
         // A group of files reads as its head, the one carrying the words.
-        . ws_file_group_counted_sql() . "
+        // One the person deleted for themselves is not quoted back to them.
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql($viewer['id']) . "
         GROUP BY channel_id") as $row) {
         $last[(int) $row['channel_id']] = (int) $row['id'];
     }
@@ -621,7 +623,7 @@ function ws_home_talk($viewer, $limit = 5)
     $rows = array();
 
     foreach ((array) db_items("SELECT * FROM ws_messages
-        WHERE id IN (" . implode(',', array_keys($found)) . ") AND deleted_at = 0
+        WHERE id IN (" . implode(',', array_keys($found)) . ") AND deleted_at = 0" . ws_unread_hidden_sql($me) . "
         ORDER BY id DESC") as $row) {
         $rows[] = $row;
     }

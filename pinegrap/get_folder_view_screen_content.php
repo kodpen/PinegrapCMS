@@ -37,9 +37,9 @@ function get_folder_view_screen_content($properties)
         && (USER_START_PAGE_ID != $current_page_id)
     ) {
         // Get start page name.
-        $start_page_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_page_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
         
-        // If a start page name was found, then the page still exists, so prepare to output start page link.
+        // If a start page name was found, then the user can open the page, so prepare to output start page link.
         if ($start_page_name != '') {
             $output_my_start_page = '<div class="my_start_page" style="margin-bottom: 1em"><a class="software_button_tiny_secondary" href="' . OUTPUT_PATH . h(encode_url_path($start_page_name)) .'">' . lang('My Start Page') . '</a></div>';
         }

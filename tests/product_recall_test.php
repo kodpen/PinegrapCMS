@@ -30,7 +30,7 @@ function test_product_recall_group_rules_read_bundles()
 		pg_assert_same(1, preg_match('/\(\(contacts\.id IN \(.+\)\) OR \(contacts\.id IN \(.+\)\)\)/', $yes['sql']), $key . ': either way counts');
 
 		$no = pg_audience_sql(array('conditions' => array(array('key' => $key, 'op' => 'no', 'value' => 12))), 1800000000);
-		pg_assert_same(1, preg_match('/\(\(contacts\.id NOT IN \(.+\)\) AND \(contacts\.id NOT IN \(.+\)\)\)/', $no['sql']), $key . ': neither way');
+		pg_assert_same(1, preg_match('/\(\(\(contacts\.id NOT IN \(.+\)\).*\) AND \(\(contacts\.id NOT IN \(.+\)\).*\)\)/', $no['sql']), $key . ': neither way');
 	}
 }
 

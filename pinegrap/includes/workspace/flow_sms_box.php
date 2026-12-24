@@ -196,6 +196,12 @@ function ws_step_sms_person($owner, $run)
         return $none;
     }
 
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+
+    if ($over !== '') {
+        return array('number' => '', 'error' => $over);
+    }
+
     if ($kind === 'mail') {
         $row = db_item("SELECT contact_id, channel_id FROM ws_mail_conversations WHERE id = '" . (int) $id . "'");
         $channel = is_array($row) ? db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $row['channel_id'] . "'") : null;

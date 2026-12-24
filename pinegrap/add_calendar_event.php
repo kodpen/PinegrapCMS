@@ -321,6 +321,12 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_calendars = new liveform('calendars');
     $liveform_calendars->add_notice(lang(array('string'=>'{var:1} was created successfully','vars'=>lang('Calendar Event') )));
+
+    $draft_text = pg_calendar_event_draft_text($user);
+
+    if ($draft_text !== '') {
+        $liveform_calendars->add_notice(h($draft_text));
+    }
     
     pg_form_saved_once_remember('add_calendar_event', PATH . SOFTWARE_DIRECTORY . '/calendars.php', 'calendars');
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');

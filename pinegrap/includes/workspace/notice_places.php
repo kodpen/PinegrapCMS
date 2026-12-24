@@ -133,6 +133,9 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'removed'            => '',
         'scheduled_message'  => '',
         'scheduled_notice'   => '',
+        'stand_in_moved'     => '',
+        'stand_in_named'     => '',
+        'stand_in_released'  => '',
         'thread'             => '',
     );
 }

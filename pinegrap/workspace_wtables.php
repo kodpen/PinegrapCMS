@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     validate_token_field();
 
-    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back', 'shown'));
+    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back', 'shown', 'to', 'decimals', 'flows_seen'));
 
     $action = (string) ($_POST['wt_action'] ?? '');
     $table = ws_wtable((int) ($_POST['wt_table'] ?? 0));
@@ -199,7 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($column) {
-                $result = ws_wtable_column_update($viewer, $table, $column, $input);
+                $result = ws_wtable_column_update($viewer, $table, $column, $input + ws_wtable_retype_flows_input($field('flows_seen')));
             } else {
                 $result = ws_wtable_column_create($viewer, $table, $input + array('type' => $type));
             }
@@ -210,7 +210,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // the reason stands under the column too, with the cells fewer
             // decimals would cut, as a type change lists them.
             if (!$result['ok'] && $table) {
-                $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result);
+                $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
             }
 
             $back .= '#ws-wt-columns';
@@ -218,7 +219,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'column_retype':
             $column = ws_wtable_column((int) ($table['id'] ?? 0), (int) ($_POST['wt_column'] ?? 0));
-            $result = ws_wtable_column_retype($viewer, $table, $column, ws_wtable_screen_retype_input($field('to'), $field('decimals'), (array) $column));
+            $result = ws_wtable_column_retype($viewer, $table, $column, ws_wtable_screen_retype_input($field('to'), $field('decimals'), (array) $column)
+                + ws_wtable_retype_flows_input($field('flows_seen')));
 
             if ($result['ok']) {
                 $liveform->add_notice(h(lang('The column\'s type was changed.')));
@@ -228,7 +230,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // The reason, and the cells that do not convert, stand under
                 // the column.
                 if ($table && $column) {
-                    $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result);
+                    $_SESSION['software']['ws_wtable_retype'] = ws_wtable_screen_column_refused($table, $column, $result)
+                    + array('flows' => ws_wtable_retype_flows_state($result, $_POST));
                 }
             }
 
@@ -1879,7 +1882,7 @@ if (!$table) {
 
         $faults = '';
 
-        if (!empty($retype_state['faults']) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
+        if ((!empty($retype_state['faults']) || !empty($retype_state['flows'])) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id)) {
             $items = '';
 
             foreach ((array) $retype_state['faults'] as $fault) {
@@ -1887,14 +1890,15 @@ if (!$table) {
             }
 
             $more = (int) $retype_state['count'] - count((array) $retype_state['faults']);
-            $faults = '<div class="alert theme-danger small mt-3" role="alert" id="ws-wt-retype-' . (int) $column_id . '">'
+            $faults = ((int) $retype_state['count'] === 0) ? '' : '<div class="alert theme-danger small mt-3" role="alert" id="ws-wt-retype-' . (int) $column_id . '">'
                 . '<p class="fw-semibold mb-2">' . h(lang(array('string' => '{var:1} cells do not fit the new type:', 'vars' => (int) $retype_state['count']))) . '</p>'
                 . '<ul class="mb-0">' . $items . '</ul>'
                 . (($more > 0) ? '<p class="mb-0 mt-2">' . h(lang(array('string' => 'And {var:1} more.', 'vars' => $more))) . '</p>' : '')
                 . '</div>';
+            $faults .= ws_wtable_retype_flows_html((array) ($retype_state['flows'] ?? array()), $column, $self_url);
         }
 
-        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . '">
+        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . ' ' . h(lang('Flows that use the column are named before anything changes.')) . '">
                 ' . get_token_field() . '
                 <input type="hidden" name="wt_action" value="column_retype">
                 <input type="hidden" name="wt_table" value="' . $id . '">

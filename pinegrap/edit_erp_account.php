@@ -170,10 +170,12 @@ if (!$_POST) {
     // What the account has run up in late payment fees this year, with the
     // button that writes it on an invoice draft (includes/erp/late_fee.php).
     // The status column stands inside the account form, so the panel's own
-    // form is printed after it and the button names that form.
-    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, '', '', 'account', 'erp_late_fee_form') : '';
+    // form is printed after it and the button names that form. late_fee_from
+    // is the start the panel's own link chose.
+    $late_fee_from = function_exists('erp_late_fee_day') ? erp_late_fee_day($_GET['late_fee_from'] ?? '') : '';
+    $output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, '', '', 'account', 'erp_late_fee_form', $late_fee_from) : '';
     $output_late_fee_form = (strpos($output_late_fee, 'form="erp_late_fee_form"') !== false)
-        ? erp_late_fee_form($account_id, '', '', 'account', 'erp_late_fee_form') : '';
+        ? erp_late_fee_form($account_id, '', '', 'account', 'erp_late_fee_form', '', $late_fee_from) : '';
 
     // ------------------------------------------------------------ statement
     //

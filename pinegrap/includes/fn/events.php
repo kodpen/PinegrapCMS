@@ -99,9 +99,11 @@ function pg_announce_listeners($event, $data)
     }
 
     // Contacts put into a group get the mail of the campaign profiles that
-    // follow the group (includes/fn/mail.php).
-    if (function_exists('pg_contact_group_joined_heard')) {
-        pg_contact_group_joined_heard($event, (array) $data);
+    // follow the group (includes/fn/mail.php), an address once however many
+    // contacts it has.
+    if (((string) $event === 'contact_group.members_changed') && function_exists('pg_contact_group_joined_heard')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_group_joined_once.php');
+        pg_contact_group_joined_heard($event, pg_contact_group_joins_once($event, (array) $data));
     }
 
     // A booking done, a ticket checked in, a course completed, a form sent,

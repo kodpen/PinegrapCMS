@@ -501,7 +501,7 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         'affiliate_approved' => (int) $row['affiliate_approved'],
         'orders'             => (int) db_value(
             "SELECT COUNT(*) FROM orders
-            WHERE ((user_id = '" . (int) $row['user_id'] . "') OR (contact_id = '" . (int) $row['contact_id'] . "'))
+            WHERE (" . pg_order_rights_orders_sql((int) $row['user_id']) . " OR (contact_id = '" . (int) $row['contact_id'] . "'))
                 AND (status IN ('complete', 'exported'))
                 AND (id <> '" . (int) $order_id . "')"),
     );
@@ -566,14 +566,16 @@ function pg_referral_email_like($folded)
  * @param array    $order   id
  * @param int      $user_id the buyer's account, 0 for none
  * @param string[] $emails  pg_referral_buyer_emails()
+ * @param string   $own_sql the condition on the account's own orders
+ *                          (pg_order_rights_orders_sql()), '' for user_id alone
  * @return string
  */
-function pg_referral_friend_orders_sql(array $order, $user_id, array $emails)
+function pg_referral_friend_orders_sql(array $order, $user_id, array $emails, $own_sql = '')
 {
     $who = array();
 
     if ((int) $user_id > 0) {
-        $who[] = "(user_id = '" . (int) $user_id . "')";
+        $who[] = ($own_sql !== '') ? $own_sql : "(user_id = '" . (int) $user_id . "')";
     }
 
     foreach ($emails as $email) {
@@ -624,13 +626,15 @@ function pg_referral_friend_orders(array $order, $user_id)
     $user_id = (int) $user_id;
     $account_email = ($user_id > 0) ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'") : '';
     $emails = pg_referral_buyer_emails($order['billing_email_address'], $account_email);
-    $where = pg_referral_friend_orders_sql($order, $user_id, $emails);
+    // Sales a cashier rang up are other people's orders, not their own.
+    $own_sql = ($user_id > 0) ? pg_order_rights_orders_sql($user_id) : '';
+    $where = pg_referral_friend_orders_sql($order, $user_id, $emails, $own_sql);
 
     if ($where === '') {
         return 0;
     }
 
-    $rows = db_items("SELECT user_id, billing_email_address FROM orders WHERE " . $where);
+    $rows = db_items("SELECT " . (($own_sql !== '') ? "IF(" . $own_sql . ", " . $user_id . ", 0)" : "0") . " AS user_id, billing_email_address FROM orders WHERE " . $where);
 
     return pg_referral_friend_orders_count(is_array($rows) ? $rows : array(), $user_id, $emails);
 }

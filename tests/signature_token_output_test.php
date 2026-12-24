@@ -28,7 +28,7 @@ function test_signature_token_list_view_selects_the_file_name()
 
 	pg_assert_same(0, substr_count($source, "} else if (\$field['type'] == 'file upload') {\n                        \$sql_select"), 'the field list select names the signature too');
 	pg_assert_same(0, substr_count($source, "} else if (\$custom_field['type'] == 'file upload') {\n                    \$sql_select"), 'the layout select names the signature too');
-	pg_assert_same(2, substr_count($source, "array('file upload', 'signature')"), 'both output selects read the file name of a signature');
+	pg_assert_same(2, preg_match_all('/array\(\'file upload\', \'signature\'\), true\)\) \{\s*\$sql_select \.= "\(SELECT files\.name /', $source), 'both output selects read the file name of a signature');
 }
 
 // The image the token prints for a file name.

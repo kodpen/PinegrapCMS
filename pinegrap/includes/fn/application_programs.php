@@ -684,6 +684,29 @@ function pg_application_program_create($name, $page_id, $user_id)
 }
 
 /**
+ * A stamp of what the Set-up tab saves. The form posts the one it was drawn
+ * from, so a save from a page older than a colleague's is seen. The status,
+ * the round and each round's cut are written elsewhere and not in it. Pure.
+ *
+ * @param array $program decoded
+ * @return string
+ */
+function pg_application_setup_stamp(array $program)
+{
+    $settings = array();
+
+    foreach (array('name', 'opens_at', 'closes_at', 'category_field_id', 'reviewers_per_entry', 'blind', 'waitlist_auto', 'rounds', 'eligibility', 'blind_fields', 'texts') as $column) {
+        $settings[$column] = $program[$column] ?? null;
+    }
+
+    foreach ((array) $settings['rounds'] as $i => $round) {
+        unset($settings['rounds'][$i]['cut']);
+    }
+
+    return md5((string) json_encode($settings));
+}
+
+/**
  * Saves the Set-up tab's settings (pg_application_program_input()) on a
  * programme.
  *

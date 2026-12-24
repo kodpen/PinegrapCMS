@@ -5,7 +5,7 @@ module: store_credit_refunds
 ---
 
 ## Where can a refund become store credit?
-- The return's Payment Refund card (`view_return.php`): method `credit` beside driver and manual, offered when the order has a customer account (`pg_credit_refund_possible()`: `orders.user_id` > 0, the user exists, `pg_credit_ready()`). A guest order cannot.
+- The return's Payment Refund card (`view_return.php`): method `credit` beside driver and manual, offered when the order has a customer account (`pg_credit_refund_possible()`: the user exists, `pg_credit_ready()`). A guest order cannot. A cancelled counter sale: its buyer's account.
 - A cancelled order that still owes money (`refund_status` manual_required, failed, pending): the "Mark refund as processed" dialog of `view_order.php` offers "Give it as store credit" for the same customers; the amount is `pg_order_cancel_refund_owed()['total']` (payment money left and the gift card part), not typed.
 - The external API refund keeps `driver` and `manual` (any other method is a 422); `OrderReturn.refund.method` and the event's `refund_method` read `credit` for a credit refund.
 

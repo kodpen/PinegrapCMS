@@ -115,6 +115,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     // The details as they were, for what follows them after the save.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
     $company_before = pg_company_identity();
+    $mail_senders_before = pg_mail_queue_senders();
 
     // Only what the cards on this screen edit.
     db("UPDATE config
@@ -151,6 +152,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
     foreach ($company_said['warnings'] as $company_line) {
         $liveform->add_warning(h($company_line));
+    }
+
+    // The system e-mail still waiting to be sent leaves from the new address.
+    $mail_senders_moved = pg_mail_queue_senders_follow($mail_senders_before);
+
+    if ($mail_senders_moved > 0) {
+        $liveform->add_notice(h(lang(array('string' => '{var:1} e-mail(s) in the mail queue will leave from the new address.', 'vars' => array(number_format($mail_senders_moved))))));
     }
 
     // A new Hostname: the campaigns waiting to be sent take the new address

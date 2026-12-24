@@ -11,13 +11,14 @@ module: application_programs
 ## What does the programme row keep?
 - `rounds` JSON: list of `{criteria: [{id, name, weight}], reviewers, ends_at, spread, rank_by, cut, cid_top}` (ranking: `application-review-ranking.md`; ids: `application-review-criterion-ids.md`). `reviewers_per_entry` mirrors round 1.
 - `eligibility` JSON: rules of `pg_application_eligibility()` keyed by the form field's name. Typed as "18-30" (either end may be left out) or "A, B" (`pg_application_rule_from_input()`).
-- `waitlist_auto`: the Decision e-mails card's switch (`application-review-decisions.md`).
+- `waitlist_auto`: a switch (`application-review-decisions.md`).
+- A Save from a page older than a colleague's is refused once (`pg_application_setup_stamp()`), typed values kept.
 - `blind_fields` JSON: field names; `texts` JSON: `outside`, and `accepted`/`rejected`/`waitlisted` each `{subject, body}`; `category_field_id`: a pick list, radio button or check box field.
 - Criteria templates: `config_text` row `application_criteria_templates`, list of `{name, criteria}`; "Save as a template" names it after the programme and round, same name replaced, 50 kept.
 
 ## When does the form refuse an entry?
 - Status 0 (draft): never, the form works as before. Status 1: before `opens_at` and from `closes_at` on. Status 2 (closed): always (`pg_application_period_state()`).
-- `custom_form.php` refuses a new entry or a new draft with the programme's `texts.outside` (fallback "This form does not take entries at the moment.").
+- `custom_form.php` refuses a new entry or a new draft with the programme's `texts.outside`.
 - A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it until the close, a forms manager always.
 
 - The status pill says "Planned" before the opening time and "Closed" past the closing time (`pg_application_program_status_pill()`); the stored status stays 1.
@@ -27,7 +28,7 @@ module: application_programs
 
 ## How is a not eligible entry let in?
 - The submitted form's screen shows an "Application" card to forms managers: pill Eligible, Not eligible (amber), Let in, with the reasons in words (`pg_application_reason_text()`).
-- A not eligible entry can be sent a correction link from the same card (`application-review-correction-link.md`).
+- A not eligible entry can be sent a correction link from the same card.
 - "Let it in" needs a note: `eligible` 3, the note beside the reasons as `override {note, by, at}`, an `audit_log` line on `application_entry`, written only when the row changed (a second press writes none).
 
 ## How does a programme open and close?

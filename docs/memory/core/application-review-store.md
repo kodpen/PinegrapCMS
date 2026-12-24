@@ -11,6 +11,7 @@ description: Application review desk tables (11.0.258, #10832): defaults, person
 
 ## What does the personal data erasure do?
 - `pg_privacy_erase_tables()`: `application_reviews` (by `entry_id` in the scope's `application_entry_ids`) and `application_entries` (by `form_id` in `form_ids`) are deleted, before `forms`; the person's applications go with their submissions and the reviews given on them.
+- The retention rule for form submissions (`forms`) reaches both tables too.
 - `application_reviewers` found by `user_id` or `email` is kept: `name` '', `email` the person token. `_pg_privacy_erase_apply_application_reviewers()` first sets `token_hash` NULL and `revoked_at`, so the juror link stops; the reviews they gave on others' entries stay.
 - The scope's `application_entry_ids` also finds the trail's `application_entry` lines; their label is cleared (`pg_privacy_erase_audit_row()`).
 - Each table has a line in `pg_privacy_inventory()`.

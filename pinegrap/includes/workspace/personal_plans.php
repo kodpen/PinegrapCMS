@@ -379,6 +379,16 @@ function ws_personal_plan_save_check($user_id, $clean, $rule, $plan_id, $removed
         && !empty(array_diff(array_column(ws_personal_plan_step_rows(array($plan_id))[$plan_id] ?? array(), 'id'), (array) $removed));
     $count = ($plan_id > 0) ? 0 : (int) db_value("SELECT COUNT(*) FROM ws_personal_plans WHERE user_id = '" . $user_id . "'");
 
+    // The "Away" plan keeps the limit of the range it stands for (mail_away.php).
+    if (($plan_id > 0) && function_exists('ws_mail_away_plan_refusal')) {
+        $days = ws_personal_plan_days($clean);
+        $refusal = ws_mail_away_plan_refusal($user_id, $plan_id, $days['start'], $days['end']);
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+    }
+
     return ws_personal_plan_save_problem($user_id, $clean, $rule, $plan_id === 0, ws_team_ids(), $has_steps, $count);
 }
 
@@ -423,6 +433,17 @@ function ws_personal_plan_save_problem($user_id, $clean, $rule, $is_new, $team_i
 function ws_personal_plan_people_kept($user_id, $people, $team_ids)
 {
     return array_values(array_diff(array_intersect(array_map('intval', (array) $people), array_map('intval', (array) $team_ids)), array((int) $user_id)));
+}
+
+/**
+ * The first and the last day a plan stands on, its end being exclusive. Pure.
+ *
+ * @param array $plan starts_at, ends_at
+ * @return array start, end (Y-m-d)
+ */
+function ws_personal_plan_days($plan)
+{
+    return array('start' => date('Y-m-d', (int) $plan['starts_at']), 'end' => date('Y-m-d', max((int) $plan['starts_at'], (int) $plan['ends_at'] - 1)));
 }
 
 /**
@@ -532,6 +553,13 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
 
         if ($rule_changed) {
             ws_personal_plan_changed_times_free($plan_id, $user_id);
+        }
+
+        // The "Away" plan moved: the automatic answer goes by the same days.
+        $days = ws_personal_plan_days($clean);
+
+        if (($days !== ws_personal_plan_days($plan)) && function_exists('ws_mail_away_plan_changed')) {
+            ws_mail_away_plan_changed($user_id, $plan_id, $days + array('plan_id' => $plan_id));
         }
     } else {
         // Add to my calendar: a new plan made from a mail the person may
@@ -723,7 +751,7 @@ function ws_personal_plan_delete($viewer, $plan_id, $mode = '', $day = '')
             WHERE repeat_of = '" . (int) $plan['id'] . "' AND user_id = '" . (int) $plan['user_id'] . "'")));
     }
 
-    ws_personal_plans_remove($ids);
+    ws_personal_plans_remove($ids, (int) $plan['user_id']);
 
     return array('ok' => true);
 }
@@ -733,8 +761,10 @@ function ws_personal_plan_delete($viewer, $plan_id, $mode = '', $day = '')
  * ws_inbox_delete(), so an application syncing the inbox hears of them.
  *
  * @param int[] $plan_ids
+ * @param int   $owner    their owner, whose "I am away" range goes with its
+ *                        plan (mail_away.php); 0 when the account goes too
  */
-function ws_personal_plans_remove($plan_ids)
+function ws_personal_plans_remove($plan_ids, $owner = 0)
 {
     $plan_ids = array_values(array_filter(array_map('intval', (array) $plan_ids)));
 
@@ -757,6 +787,12 @@ function ws_personal_plans_remove($plan_ids)
         db("DELETE FROM ws_personal_plan_skips WHERE plan_id IN (" . $in . ")");
     }
     db("DELETE FROM ws_personal_plans WHERE id IN (" . $in . ")");
+
+    if (($owner > 0) && function_exists('ws_mail_away_plan_changed')) {
+        foreach ($plan_ids as $plan_id) {
+            ws_mail_away_plan_changed((int) $owner, $plan_id, null);
+        }
+    }
 }
 
 /**
@@ -836,6 +872,9 @@ function ws_personal_plan_for_reader($user_id, $plan, $viewer = null)
     $owner = $mine ? null : ws_people(array((int) $plan['user_id']));
 
     $out['mine'] = $mine;
+    // Their "I am away" days: a change here moves or clears the automatic
+    // answer and the stand-in too (mail_away.php).
+    $out['away'] = $mine && function_exists('ws_mail_away_plan_is') && ws_mail_away_plan_is((int) $user_id, (int) $plan['id']);
     $out['people'] = ($mine && ($out['visibility'] === 'people')) ? ws_personal_plan_people_ids((int) $plan['id']) : array();
     $out['owner_name'] = $mine ? '' : (string) ($owner[(int) $plan['user_id']]['name'] ?? '');
     // The mail a plan was made from (Add to my calendar): its subject and
@@ -1079,6 +1118,8 @@ function ws_personal_plan_js_strings()
         'plan_private'   => lang('Only you see this plan.'),
         'plan_saved'     => lang('The plan is saved.'),
         'plan_deleted'   => lang('The plan is deleted.'),
+        'plan_away'      => lang('These are your "I am away" days: the automatic answer to e-mails and your stand-in follow them.'),
+        'plan_delete_away_q' => lang('Delete this plan? The automatic answer to e-mails stops and your stand-in is released. It cannot be brought back.'),
         'plan_delete_q'  => lang('Delete this plan? It cannot be brought back.'),
         'save'           => lang('Save'),
         'delete'         => lang('Delete'),

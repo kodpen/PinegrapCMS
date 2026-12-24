@@ -213,7 +213,7 @@
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = time.today;
-            day.max = time.today;
+            day.max = time.last_day;
             cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var person = null;
@@ -344,7 +344,7 @@
             var day = h.el('input', 'pg-input pg-input-sm');
             h.dateField(day, 'date');
             day.value = entry.worked_on;
-            day.max = time.today;
+            day.max = time.last_day;
             cell('col-6 md:col-4', h.t('tt_day'), day);
 
             var note = h.el('input', 'pg-input pg-input-sm');
@@ -564,20 +564,27 @@
                 body.appendChild(h.el('div', 'small fw-semibold mt-5 mb-1', h.t('tt_invoices')));
 
                 data.invoices.forEach(function (invoice) {
-                    var line = h.el('div', 'ws-task-time-row');
-                    var label = h.el(invoice.url ? 'a' : 'span', 'ws-grow', invoice.label);
+                    var line = h.el('div', 'ws-task-time-row mb-2');
+                    var main = h.el('div', 'ws-grow');
+                    var label = h.el(invoice.url ? 'a' : 'span', '', invoice.label);
 
                     if (invoice.url) {
                         label.href = invoice.url;
                     }
 
-                    line.appendChild(label);
+                    main.appendChild(label);
+
+                    if (invoice.note) {
+                        main.appendChild(h.el('div', 'small fg-secondary', invoice.note));
+                    }
+
+                    line.appendChild(main);
                     line.appendChild(h.el('span', 'ws-task-time-amount', invoice.time_label));
 
                     if (invoice.can_unlink) {
                         var unlink = h.button('pg-icon-button pg-icon-button-sm', '', 'bi-link-45deg', h.t('tt_unlink'));
                         unlink.addEventListener('click', function () {
-                            h.ask(h.t('tt_unlink_confirm'), h.t('tt_unlink'), true).then(function (yes) {
+                            h.ask(invoice.confirm, h.t('tt_unlink'), true).then(function (yes) {
                                 if (!yes) {
                                     return;
                                 }
@@ -611,7 +618,8 @@
             var form = h.el('div', 'ws-task-time-invoice row g-3 mt-3');
 
             function cell(label, control) {
-                var box = h.el('div', 'col-6 lg:col-3');
+                // Two a line at every width: the card is a narrow column.
+                var box = h.el('div', 'col-6');
                 var caption = h.el('label', 'pg-field-label', label);
 
                 control.id = h.nextId('ws-task-time-inv-');
@@ -637,9 +645,13 @@
 
             form.appendChild(h.el('div', 'col-12 small fg-secondary', h.t('tt_invoice_help')));
 
-            var from = cell(h.t('tt_from'), dayInput(data.month_start));
+            if (data.held_note) {
+                form.appendChild(h.el('div', 'col-12 small fg-secondary', data.held_note));
+            }
+
+            var from = cell(h.t('tt_from'), dayInput(data.from));
             var to = cell(h.t('tt_to'), dayInput(data.today));
-            var rate = cell(h.t('tt_rate'), input('text', ''));
+            var rate = cell(h.t('tt_rate', data.currency), input('text', ''));
             var tax = cell(h.t('tt_tax'), input('text', '20'));
 
             rate.inputMode = 'decimal';

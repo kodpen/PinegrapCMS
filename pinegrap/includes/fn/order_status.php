@@ -25,6 +25,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A card the store charges by hand is marked paid as a bank transfer is.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
+
 /**
  * What moving an order from the status it has ($from) to another one ($to)
  * asks of the store. Pure: the caller reads the order and carries the answer
@@ -229,7 +232,8 @@ function pg_order_to_ship_sql($column = 'orders.status')
 }
 
 /**
- * Put a paid bank transfer order back to waiting for its payment: paid_at
+ * Put a paid bank transfer order, or one whose card the store charges by hand
+ * (pg_order_card_by_hand()), back to waiting for its payment: paid_at
  * goes to 0, and Payment Received or the receipt that closes its invoice
  * records the payment again (pg_order_mark_paid()).
  *
@@ -267,8 +271,10 @@ function pg_order_unmark_paid($order_id, $user_id = 0)
 
 /**
  * The UPDATE of pg_order_unmark_paid(). Its conditions are the gate: only a
- * paid bank transfer order that is complete or exported changes, so a second
- * press, or a cancellation in between, changes no row. Pure.
+ * paid bank transfer order, or a card order charged by hand, that is complete
+ * or exported changes, so a second press, or a cancellation in between,
+ * changes no row. A gateway that took a card without naming a transaction
+ * wrote the order date as paid_at, which Payment Received never does.
  *
  * @param int $order_id
  * @return string
@@ -277,7 +283,7 @@ function pg_order_unmark_paid_sql($order_id)
 {
     return "UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
         WHERE id = '" . (int) $order_id . "' AND paid_at > 0
-            AND payment_method = 'Offline Payment' AND " . pg_order_to_ship_sql();
+            AND ((payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql() . " AND (paid_at > order_date))) AND " . pg_order_to_ship_sql();
 }
 
 /**
@@ -300,9 +306,10 @@ function pg_order_unpaid_log_text($order_number, $user_id)
 
 /**
  * Why Payment Received cannot be taken back by hand on an order, or '' when
- * it can. Pure.
+ * it can.
  *
- * @param array $order    status, payment_method, paid_at, gift_card_short,
+ * @param array $order    status, payment_method, transaction_id, paid_at,
+ *                        order_date, type, gift_card_short,
  *                        refunded_amount, refund_status
  * @param bool  $returned money or goods of the order went back
  *                        (pg_order_has_return())
@@ -314,7 +321,9 @@ function pg_order_payment_undo_refusal(array $order, $returned = false)
         return lang('This order was cancelled, so its payment cannot be taken back.');
     }
 
-    if (((string) ($order['payment_method'] ?? '') !== 'Offline Payment')
+    $by_hand = pg_order_card_by_hand($order) && ((int) ($order['paid_at'] ?? 0) > (int) $order['order_date']);
+
+    if ((((string) ($order['payment_method'] ?? '') !== 'Offline Payment') && !$by_hand)
         || ((int) ($order['paid_at'] ?? 0) <= 0)
         || !in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
         || pg_order_awaiting_payment($order)) {
@@ -378,11 +387,12 @@ function pg_order_payment_undo_question($paid_invoice, $cancel_days)
 
 /**
  * The days setting of the unpaid orders' automatic cancellation when an order
- * put back to waiting would be old enough for it, else 0. An invoiced order
- * and one on the customer's account are never cancelled by it
+ * put back to waiting would be old enough for it, else 0. An invoiced order,
+ * one on the customer's account and a card order are never cancelled by it
  * (pg_offline_payment_cancel_sql()). Pure.
  *
- * @param array $order order_date, status, erp_invoice_id, erp_on_account
+ * @param array $order order_date, status, payment_method (absent: a bank
+ *                     transfer), erp_invoice_id, erp_on_account
  * @param int   $days  the setting, 0 for off
  * @param int   $now
  * @return int
@@ -392,6 +402,7 @@ function pg_order_payment_undo_cancel_days(array $order, $days, $now)
     $days = (int) $days;
 
     if (($days <= 0) || ((string) ($order['status'] ?? '') !== 'complete')
+        || ((string) ($order['payment_method'] ?? 'Offline Payment') !== 'Offline Payment')
         || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account'])) {
         return 0;
     }

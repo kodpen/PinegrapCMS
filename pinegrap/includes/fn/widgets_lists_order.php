@@ -873,7 +873,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // label, type, information, wysiwyg) in their order; $data: the item's
 // form_data rows (form_field_id, name, type, data, quantity_number). An item with no saved
 // answer has no form. 'One Form per Quantity' gives a block per unit (at
-// most 100), numbered when there is more than one; a heading shows when
+// most 100), numbered when there is more than one; a form changed since the
+// order still gives every piece answered (pg_product_form_pieces()), and one
+// switched off or deleted the answers alone. A heading shows when
 // the form has a name or a number. A block's key is the item id times
 // 1000 plus its number. Answers as the order pages print them: several
 // values of one field joined with ", ", rich text filtered, the rest
@@ -884,14 +886,14 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
-    if ($id <= 0 || !$fields || !$data) return $out;
+    if ($id <= 0 || !$data) return $out;
 
     $by_q = array();
     foreach ((array)$data as $r) {
         $by_q[max(1, (int)$r['quantity_number'])][] = $r;
     }
-    $per_qty = isset($item['form_quantity_type']) && $item['form_quantity_type'] === 'One Form per Quantity';
-    $count   = $per_qty ? min(100, max(1, isset($item['qty']) ? (int)$item['qty'] : 1)) : 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    $count   = pg_product_form_pieces($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, max(array_keys($by_q)));
     $name    = isset($item['form_name']) ? (string)$item['form_name'] : '';
 
     for ($q = 1; $q <= $count; $q++) {
@@ -977,9 +979,9 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
     $card_items = array();
     $products   = array();
     foreach ((array)$items as $item) {
-        if ($forms && !empty($item['has_form']) && (int)$item['product_id'] > 0) {
+        if ($forms) {
             $form_items[(int)$item['id']] = true;
-            $products[(int)$item['product_id']] = true;
+            if ((int)$item['product_id'] > 0) $products[(int)$item['product_id']] = true;
         }
         if ($cards && !empty($item['is_gift_card'])) $card_items[(int)$item['id']] = true;
     }
@@ -987,7 +989,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
     $fields = array();
     $data   = array();
     if ($form_items) {
-        foreach ((array)db_items(
+        if ($products) foreach ((array)db_items(
             "SELECT id, product_id, name, label, type, information, wysiwyg
              FROM form_fields
              WHERE product_id IN (" . implode(',', array_keys($products)) . ") AND form_type = 'product'
@@ -1034,10 +1036,10 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
     foreach ($items as $i => $item) {
         $id  = isset($item['id']) ? (int)$item['id'] : 0;
         $pid = isset($item['product_id']) ? (int)$item['product_id'] : 0;
-        if (!empty($item['has_form']) && !empty($fields[$pid]) && !empty($data[$id])) {
+        if (!empty($data[$id])) {
             $name = isset($item['form_name']) ? (string)$item['form_name'] : '';
             $item['form_name'] = ($name !== '') ? (string)lang($name) : '';
-            $rows = pg_sw_list_order_item_form_rows($item, $fields[$pid], $data[$id]);
+            $rows = pg_sw_list_order_item_form_rows($item, $fields[$pid] ?? array(), $data[$id]);
             if ($rows['order.item_forms']) {
                 $items[$i]['has_form_data'] = true;
                 $out['order.item_forms'] += $rows['order.item_forms'];

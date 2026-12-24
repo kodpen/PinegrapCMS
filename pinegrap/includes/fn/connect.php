@@ -1126,23 +1126,54 @@ function pg_connect_account($id)
 }
 
 /**
- * Marks a connection as needing to be connected again and says so in the log.
+ * Marks a connection as needing to be connected again, says so in the log
+ * and tells who has to act (includes/fn/connect_stopped.php). Only the call
+ * that finds the stop does: a connection already marked, or one being ended
+ * (pg_connect_ending()), tells nobody.
  *
  * @param array  $row
  * @param string $reason
  */
 function pg_connect_mark_reauth($row, $reason)
 {
-    db(
+    $marked = db(
         "UPDATE connect_accounts
         SET status = 'reauth', last_error = '" . e(pg_connect_clip($reason)) . "'
-        WHERE id = '" . (int) $row['id'] . "'");
+        WHERE id = '" . (int) $row['id'] . "' AND status <> 'reauth'");
+
+    if (!$marked || (mysqli_affected_rows(db::$con) < 1) || pg_connect_ending($row['id'])) {
+        return;
+    }
 
     if (function_exists('log_activity')) {
         log_activity(lang(array(
             'string' => 'the connected account {var:1} ({var:2}) stopped working and has to be connected again: {var:3}',
             'vars'   => array((string) $row['label'], (string) $row['provider'], pg_connect_clip($reason)))), '');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+    pg_connect_stopped_tell($row);
+}
+
+/**
+ * Whether a connection is being ended by this request. Ending one calls the
+ * provider with its token, and a permission withdrawn earlier is found out
+ * only then; nobody is asked to connect again what is being removed.
+ *
+ * @param int  $id
+ * @param bool $start marks it as being ended
+ * @return bool
+ */
+function pg_connect_ending($id, $start = false)
+{
+    static $ending = array();
+
+    if ($start) {
+        $ending[(int) $id] = true;
+    }
+
+    return isset($ending[(int) $id]);
 }
 
 /**
@@ -1185,6 +1216,8 @@ function pg_connect_disconnect($id)
     if (!is_array($row)) {
         return null;
     }
+
+    pg_connect_ending($row['id'], true);
 
     // The webhooks this account added to repositories go first, while its
     // token still works (includes/workspace/github_links.php). The
@@ -1280,6 +1313,9 @@ function pg_connect_disconnect($id)
     }
 
     db("DELETE FROM connect_accounts WHERE id = '" . (int) $row['id'] . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+    pg_connect_stopped_clear($row['id']);
 
     return pg_connect_account_public($row) + array('hooks_kept' => $hooks_kept);
 }
@@ -1963,6 +1999,9 @@ function pg_connect_save_account($provider, $purpose, $purposes, $owner_id, $use
         db("UPDATE connect_accounts SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
 
         $connection_id = (int) $existing['id'];
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+        pg_connect_stopped_clear($connection_id);
     } else {
         db(
             "INSERT INTO connect_accounts SET

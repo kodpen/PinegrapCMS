@@ -1313,6 +1313,10 @@ function erp_api_invoices_recurrence($params)
         api_fail(409, 'invoice_already_repeats', lang('This invoice already repeats. Stop it first to start it again differently.'));
     }
 
+    if (($refusal = erp_invoice_recurring_written_refusal((int) $invoice['id'])) !== '') {
+        api_fail(409, 'invoice_already_repeats', $refusal);
+    }
+
     $every = (int) $params['every_months'];
 
     if (!array_key_exists($every, erp_expense_recurring_periods())) {

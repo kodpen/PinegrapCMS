@@ -315,9 +315,19 @@ $track_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOF
 
 // The footer: about the store, the categories, help and the account.
 $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $category_url, $attr, $track_url) {
+    // A list link only a signed-in or only a signed-out visitor gets.
+    $signed_in = function ($l) { return array('show_if' => 'not_empty', 'link' => $l); };
+    $signed_out = function ($l) { return array('show_if' => 'empty', 'link' => $l); };
     $list = function ($title, $links) use ($el, $heading) {
         $items = array();
-        foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
+        foreach ($links as $l) {
+            $items[] = isset($l['show_if'])
+                ? $el('li', 'mb-2', lang('List Item'), array($l['link']), array(
+                    '_bindings'   => array('show_if' => '__visit_signed_in'),
+                    '_bindParams' => array('show_if' => array('op' => $l['show_if'])),
+                ))
+                : $el('li', 'mb-2', lang('List Item'), array($l));
+        }
         return $el('div', 'col-6 col-lg-2', $title, array(
             $heading('h2', $title, 'h6 text-uppercase small fw-bold mb-3'),
             $el('ul', 'list-unstyled small mb-0', lang('Links'), $items),
@@ -355,13 +365,15 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                     $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                 )),
                 $list(lang('My Account'), array(
-                    $link(lang('My Account'), '{{page:my_account}}', $plain),
+                    $signed_out($link(lang('Log In'), '{{page:login}}', $plain)),
+                    $signed_out($link(lang('Sign Up'), '{{page:register}}', $plain)),
+                    $signed_in($link(lang('My Account'), '{{page:my_account}}', $plain)),
+                    $signed_in($link(lang('My Orders'), '{{page:my_account}}', $plain)),
                     $link(lang('Inbox'), '{{page:inbox}}', $plain),
-                    $link(lang('Log In'), '{{page:login}}', $plain),
-                    $link(lang('Sign Up'), '{{page:register}}', $plain),
                     $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                     $link(lang('Favourites'), '{{page:favourites}}', $plain),
                     $link(lang('Affiliate Program'), '{{page:affiliate}}', $plain),
+                    $signed_in($link(lang('Log out'), '{{page:logout}}', $plain)),
                 )),
                 $el('div', 'col-6 col-lg-3', lang('Contact Details'), array(
                     $heading('h2', lang('Get in Touch'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -474,7 +486,7 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
             $rise($row(array(
                 $item('bi-truck', lang('Free shipping'), lang('On every order over $50, sent the same working day.')),
                 $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
-                $item('bi-shield-check', lang('Secure payment'), lang('Card details are encrypted and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
             ), '4')),
         )),
@@ -1374,7 +1386,7 @@ $pages[] = array(
                 $row(array(
                     $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. Shipping is free over $50.')),
                     $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money is refunded to the card you paid with within a week.')),
-                    $help_card('bi-credit-card', lang('Payment'), lang('Pay by card or bank transfer. Card payments are processed by the payment provider; we never see or keep your card details.')),
+                    $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
             )),
         )),
@@ -3274,7 +3286,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

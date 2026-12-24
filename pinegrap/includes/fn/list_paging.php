@@ -305,6 +305,62 @@ function pg_list_search_bare($text)
 }
 
 /**
+ * A typed product code without its dashes, slashes, dots and blanks:
+ * "ab1200 3" and "AB-1200/3" are both "ab12003", with I, İ, ı and i as one
+ * letter. '' for a text that is no code: another sign in it, no digit, an
+ * amount of money (1.234,50), under three characters, or under five without
+ * a letter (a number that short would match across the dashes of codes it
+ * has nothing to do with).
+ *
+ * @param string $term
+ * @return string
+ */
+function pg_list_search_code($term)
+{
+    if (!preg_match('/^[\p{L}\p{N}\s\-\x{2010}-\x{2014}\/._,:+()]+$/u', (string) $term)
+        || preg_match('/^\s*(?:\d+(?:[.,]\d{3})*[.,]\d{1,2}|\d{1,3}(?:[.,]\d{3})+)\s*$/', (string) $term)) {
+        return '';
+    }
+
+    $code = (string) preg_replace('/[^\p{L}\p{N}]+/u', '', (string) $term);
+    $least = preg_match('/\p{L}/u', $code) ? 3 : 5;
+
+    return ((mb_strlen($code, 'UTF-8') >= $least) && preg_match('/\d/', $code)) ? pg_list_search_fold($code) : '';
+}
+
+/**
+ * The SQL of a product code column read as pg_list_search_code() reads the
+ * typed one; '' for a column that holds no such code. The signs are the ones
+ * codes are written with; a code holding another sign is still found as it
+ * is written. Search keywords, where the codes a part replaces are kept,
+ * stay apart: their blanks and commas are left in.
+ *
+ * @param string $column  a trusted column name
+ * @param string $charset the connection charset, '' leaves out the İ/ı fold
+ * @return string
+ */
+function pg_list_search_code_sql($column, $charset)
+{
+    $signs = array('-', '/', '.', '_', ':', '+', '(', ')');
+
+    if (in_array($column, array('products.name', 'products.gtin', 'products.mpn'), true)) {
+        $signs = array_merge($signs, array(' ', ','));
+    } elseif ($column !== 'products.keywords') {
+        return '';
+    }
+
+    $sql = ((string) $charset !== '')
+        ? 'REPLACE(REPLACE(CONVERT(' . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i')"
+        : $column;
+
+    foreach ($signs as $sign) {
+        $sql = 'REPLACE(' . $sql . ", '" . $sign . "', '')";
+    }
+
+    return $sql;
+}
+
+/**
  * The search condition of a list: every word must be found in one of the
  * columns, or name one of the labels a column shows for a stored value (a
  * role number shown as "Manager"). Answers '' and no values when there is
@@ -377,6 +433,16 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             if ($plain && ($turkish !== '') && preg_match('/[iIıİ]/u', $column_term)) {
                 $alternatives[] = 'REPLACE(REPLACE(CONVERT(' . $column . ' USING ' . $turkish . "), 'İ', 'i'), 'ı', 'i') LIKE ?";
                 $params[] = pg_list_like_pattern(pg_list_search_fold($column_term));
+            }
+
+            // A product code is read off a worn part without its dashes and
+            // slashes, or with others.
+            $code = $plain ? pg_list_search_code($column_term) : '';
+            $code_sql = ($code !== '') ? pg_list_search_code_sql($column, $turkish) : '';
+
+            if ($code_sql !== '') {
+                $alternatives[] = $code_sql . ' LIKE ?';
+                $params[] = pg_list_like_pattern($code);
             }
         }
 
