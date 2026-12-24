@@ -8,6 +8,7 @@ module: courses
 - The earlier of two days: the member's first counting order (status complete or exported) with a line that opens the course's folder, and the first-open row. Either one alone gives its own day; neither gives ''. Cancelled and incomplete orders do not count, even when earlier than the open.
 - Owner (2026-12-19): whichever is earlier, the first open or the first order. A student put on the course by hand, by a form or for a trial, who studied and bought later, should not lose the timed lessons already open.
 - Before this, a counting order always won over an earlier first open: the later purchase day closed lessons the student already had open.
+- A line sold on pre-order counts from the day it opened, and not at all before (`preorder-file-opens-on-its-day.md`); the learners list still takes the order's day.
 - No row names an order: owner (2026-11-05, #7204) refused a grants-per-order table, so the day is read from the orders each time.
 
 ## What when the course is sold through another product?
