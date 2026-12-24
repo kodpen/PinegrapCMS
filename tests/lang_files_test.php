@@ -258,6 +258,24 @@ function test_lang_files_cache_only_with_opcache()
 	}
 }
 
+// The words are the same read from the compiled cache and from the shards.
+function test_lang_files_cache_gives_the_shards_words()
+{
+	$temp = sys_get_temp_dir() . '/pg_lang_same_temp_' . getmypid();
+	@mkdir($temp);
+
+	$shards = pg_lang_read_folder(PG_FUNCTIONS_DIR . '/includes/local/tr');
+
+	pg_assert_true(count($shards) > 10000, 'the shipped Turkish is read');
+	pg_assert_true($shards === pg_lang_map('tr', null, $temp), 'the map that writes the cache');
+	pg_assert_true(is_file($temp . '/lang_tr.php'), 'the cache is written');
+	pg_assert_true($shards === pg_lang_map('tr', null, $temp), 'the map read from the cache');
+	pg_assert_true($shards === pg_lang_map('tr'), 'the map lang() reads');
+
+	@unlink($temp . '/lang_tr.php');
+	@rmdir($temp);
+}
+
 // The signature changes with any source file's name, time or size, and with
 // a file added or gone; the order the files are listed in does not matter.
 function test_lang_files_cache_signature()

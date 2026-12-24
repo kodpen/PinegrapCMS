@@ -160,3 +160,38 @@ echo "answer:" . json_encode($answer);', '-1');
 	pg_assert_same(array(), $answer['wrong'], 'the index shows what the templates show; run php tools/build_design_index.php and commit pinegrap/includes/design_templates/index.json');
 	pg_assert_true(count($answer['stale']) <= INSTALL_MEMORY_LIMIT_TEST_STALE, count($answer['stale']) . ' templates are read from their files, not from the index; run php tools/build_design_index.php and commit pinegrap/includes/design_templates/index.json');
 }
+
+// A template's hash is the same on a checkout with Windows line endings, and
+// another once a part in its folder changes or is added.
+function test_install_memory_limit_index_hash()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/install/design_index.php');
+
+	$folder = sys_get_temp_dir() . '/pg_design_index_' . getmypid();
+	@mkdir($folder);
+	@mkdir($folder . '/one');
+	$file = $folder . '/one.php';
+	$part = $folder . '/one/parts.php';
+
+	file_put_contents($file, "<?php\nreturn 1;\n");
+	file_put_contents($part, "<?php\n\$a = 1;\n");
+	$hash = pg_install_design_index_hash($file);
+
+	file_put_contents($file, "<?php\r\nreturn 1;\r\n");
+	file_put_contents($part, "<?php\r\n\$a = 1;\r\n");
+	pg_assert_same($hash, pg_install_design_index_hash($file), 'line endings do not count');
+
+	file_put_contents($part, "<?php\n\$a = 2;\n");
+	pg_assert_true($hash !== pg_install_design_index_hash($file), 'a changed part');
+
+	file_put_contents($part, "<?php\n\$a = 1;\n");
+	file_put_contents($folder . '/one/more.php', "<?php\n");
+	pg_assert_true($hash !== pg_install_design_index_hash($file), 'a part added');
+
+	foreach (array($folder . '/one/more.php', $part, $file) as $path) {
+		@unlink($path);
+	}
+
+	@rmdir($folder . '/one');
+	@rmdir($folder);
+}

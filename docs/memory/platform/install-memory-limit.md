@@ -5,7 +5,8 @@ description: The installer under the default memory_limit of 128 MB: the index o
 
 ## How does the Design step read the templates?
 - From `pg_install_ui_design_templates()` (`includes/install/design.php`), which reads the index `includes/design_templates/index.json` (`includes/install/design_index.php`): one line a template with what its tile shows, its pages' keys, which of them a preview can open, and its starter kinds. The words are English; `lang()` translates them on reading.
-- A line counts only while its `hash` is the hash of the template's file and the parts in its folder (CR not counted). A template changed or added since is read from its own files, so it is shown right without the index.
+- A line counts only while its `hash` is the hash of the template's file and the parts in its folder (CR not counted). A template changed or added since is read from its own files, so it is shown right without the index. After each one read so `gc_collect_cycles()` frees the circular references it leaves.
+- How many stale ones 128 MB bears, the largest first, the page included (PHP 7.1, no OPcache): about 25 in Turkish; in English all 57, only just. The release packages carry the index (they are the whole tree).
 - Its pages carry no titles: the step counts pages and opens them by key. A new thing on the tile needs its key in `pg_install_design_index_entry()`.
 
 ## Who builds the index?
