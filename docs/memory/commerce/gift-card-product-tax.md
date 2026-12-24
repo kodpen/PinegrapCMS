@@ -6,7 +6,7 @@ module: gift_card_product_tax
 
 ## Does a new gift card product start with the Taxable box ticked?
 - No. Tax is taken when the card is spent, so a taxed card is taxed twice: at its sale and again on the goods bought with it. Any other new product starts ticked while the shop charges tax. One rule: `pg_new_product_taxable()` (`includes/fn/gift_card_product_tax.php`).
-- Owner (2026-12-24): off on a new card, with a warning (poll 471, `decisions-made-product-333.md`).
+- Owner (2026-12-24): off on a new card, with a warning (poll 471, `decisions-made-product-334.md`).
 
 ## What does the Gift Card switch do to the box in the product form?
 - On a product not yet saved it unticks Taxable and gives the tick back when switched off again. A box the person sets while the switch is on is kept from then on (`pgGiftCardTax()` in `assets/js/product_builder.js`).
