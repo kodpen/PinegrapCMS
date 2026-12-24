@@ -99,7 +99,9 @@ function pg_order_access_waits($user_id, array $lines)
  * The line the checkout shows before payment, as an alert of the site's
  * page: to a visitor who is not signed in, while the cart holds a line that
  * grants a folder or sells membership days; to a customer who is signed in,
- * while it sells them what they already have without an end. '' otherwise.
+ * while it sells them what they already have without an end; and to both what
+ * a quantity of timed access gives (pg_order_access_quantity_line()). ''
+ * otherwise.
  *
  * @param int  $order_id  the cart's order
  * @param bool $signed_in
@@ -113,16 +115,19 @@ function pg_order_access_checkout_line($order_id, $signed_in)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+    $quantity_line = pg_order_access_quantity_line($order_id);
+
     if ($signed_in) {
         // Staff order for somebody else, so what they hold says nothing.
-        return (defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
+        return $quantity_line . ((defined('USER_ID') && defined('USER_ROLE') && (USER_ROLE == 3))
             ? pg_order_access_checkout_line_html(false, false, '', pg_order_access_held_lines($order_id, (int) USER_ID))
-            : '';
+            : '');
     }
 
     $lines = pg_order_access_cart_lines($order_id);
 
-    return pg_order_access_checkout_line_html(
+    return $quantity_line . pg_order_access_checkout_line_html(
         pg_order_access_folders($lines) !== array(),
         pg_order_access_membership_units($lines) > 0,
         ($lines !== array()) ? pg_order_access_sign_in_url() : '');
