@@ -12,7 +12,9 @@ description: Bug hunt of the external API customers resource, 2026-12-05, #13610
 - An `opt_in` sent to either write changed one record, while every other writer (Create/Edit Contact, sign-up, e-mail preferences, İYS) gives all contacts of an address one status and campaigns read it per record: an API opt-out was still mailed through a duplicate. `api_customer_sync_opt_in()` passes the status sent to the address's other contacts after the rehearsal stop, with Audit Trail lines.
 
 ## What does a customer made without `opt_in` start with?
-- Not subscribed, with the mark that nobody asked (`core/new-contact-keeps-opt-out.md`). Before, the column's default of 1 made every such customer a campaign recipient. Customers stored before keep their value.
+- Not subscribed, with the mark that nobody asked (`core/new-contact-keeps-opt-out.md`), so it is no refusal of its address (#19902). Before, the column's default of 1 made every such customer a campaign recipient. Customers stored before keep their value; updates are unchanged.
+- An `opt_in` sent, true or false, is an answer and clears the mark. The Customer answer carries `opt_in` and `opt_in_unasked`, what is stored.
+- Filed in a group that takes subscriptions (`contact_group_id`): the `opt_in` sent is the list's choice; without one no row is written, as a 0 there is a refusal of the list that a merge and the send check read for the whole address. Only a list the address left stays left (`pg_contact_import_keep_list_opt_outs()`). Before, a 0 was written.
 
 ## What read clean?
 - The user-role row rule on every route, the create's group choice, refusal of rule-filled groups, delete refusals (account, ERP) and its three deletes as the screens do, lead source check, e-mail check, cursor and keyset paging, include_count, wishlist, consents (cookie rows left out), subscription moves and their dry runs, allow-mail refusal, the buyer's name and card digits only with orders:read.
