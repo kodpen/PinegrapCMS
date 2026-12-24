@@ -55,7 +55,7 @@ function ws_step_row_get_check($viewer, $config)
     }
 
     if ($gate !== '') {
-        return $refuse(lang('Choose a table you may read.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'tables', (int) ($config['table_id'] ?? 0)) ?: lang('Choose a table you may read.'));
     }
 
     $by = (string) ($config['by'] ?? 'id');

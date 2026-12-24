@@ -121,7 +121,10 @@ function test_api_variant_set_the_route_and_the_kind_take_the_same_fields()
 	sort($route);
 	sort($kind);
 
-	pg_assert_same($kind, $route, 'the same fields');
+	// The route names the unit of a weight or size in a field of its own; a
+	// change takes it beside the figure ("300 g").
+	pg_assert_same(array('dimension_unit', 'weight_unit'), array_values(array_diff($route, $kind)), 'only the units are the route\'s own');
+	pg_assert_same($kind, array_values(array_diff($route, array('dimension_unit', 'weight_unit'))), 'the same fields');
 
 	foreach (array('barcode', 'images', 'compare_at_price') as $name) {
 		pg_assert_contains($name, $row, 'a variant of the route has its own ' . $name);

@@ -157,7 +157,7 @@ function test_workspace_channel_panes_tasks_are_cards_in_a_grid()
 {
 	$tasks = workspace_channel_look_method('drawTasks');
 
-	pg_assert_contains("self.taskListInto(pane, { status: self.taskStatus || 'open' });", $tasks, 'the Tasks tab draws the list the Board tab\'s List view draws');
+	pg_assert_contains("self.taskListInto(pane, { status: self.taskStatus || 'open', stamped: true });", $tasks, 'the Tasks tab draws the list the Board tab\'s List view draws');
 	pg_assert_contains("el('div', 'pg-toolbar ws-pane-toolbar mb-3')", $tasks, 'under a quiet toolbar');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');

@@ -403,8 +403,13 @@ function _pg_privacy_form_rows(array $form_ids)
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT id, contact_id, IF((contact_id = 0) AND (ip_address <> 0), user_id, 0) AS user_id FROM forms WHERE " . $where) as $row) {
-        $rows[(int) $row['id']] = $row + array('value' => '', 'name' => '', 'parts' => array());
+    $found = (array) db_items("SELECT id, contact_id, user_id, ip_address FROM forms WHERE " . $where);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+    $member_ids = pg_privacy_member_accounts(pg_privacy_own_forms_asked($found));
+
+    foreach ($found as $row) {
+        $rows[(int) $row['id']] = array('id' => $row['id'], 'contact_id' => $row['contact_id'], 'user_id' => pg_privacy_own_form_user_id($row, $member_ids), 'value' => '', 'name' => '', 'parts' => array());
     }
 
     foreach ((array) db_items("SELECT d.form_id, d.data, f.contact_field FROM form_data AS d INNER JOIN form_fields AS f ON f.id = d.form_field_id WHERE " . _pg_privacy_export_in('d.form_id', array_keys($rows) ?: array(0)) . " AND (f.contact_field IN ('first_name', 'last_name')) ORDER BY d.id") as $answer) {

@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Source pins for two panel timers in backend.src.js: error and warning
- * toasts (pgToast) stay until they are closed and are not stacked twice,
+ * toasts (pgToast) stay until they are closed, an equal one is not stacked,
  * and the 20 s unread poll rebuilds the open notifications list only when
  * the unread count really rises above the count the open list shows,
  * keeping its scroll and focused row.
@@ -42,7 +42,7 @@ function test_panel_toast_errors_stay_until_closed()
 	pg_assert_contains('autohide: !sticky', $toast, 'sticky toasts do not hide on a timer');
 	pg_assert_contains('if (!sticky) {', $toast, 'the fallback timer skips sticky toasts');
 	pg_assert_false(strpos($toast, "setTimeout(function () { el.remove(); }, delay);\n            return null;") !== false, 'the fallback no longer removes every toast on a timer');
-	pg_assert_contains("getAttribute('data-pg-toast-key') === key", $toast, 'an identical sticky toast on screen is not stacked again');
+	pg_assert_contains("getAttribute('data-pg-toast-key') === key", $toast, 'an identical toast on screen is not stacked again');
 }
 
 function test_panel_notification_poll_keeps_the_open_list()

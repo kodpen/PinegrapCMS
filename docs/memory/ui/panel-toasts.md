@@ -18,7 +18,7 @@ description: Every panel toast comes from pgToast() with one look (Look A: toast
 - The Design examples screen's "Toasts" section is the reference (`pg_look_examples_toast_section()`).
 
 ## What can a caller ask of pgToast()?
-- `message` or `html` (already escaped markup), `variant`, `delay`, `sticky` (overrides the rule that danger and warning stay, `panel-toast-timing.md`), `link {url, label}`, `action {label, onClick}` (the toast hides once pressed), `host` (Site Settings), `container` (a screen's own stack: the Workspace's bottom start, the File Manager's bottom end, the designer's `.sd-toast-container`), `className`.
+- `message` or `html` (already escaped markup), `variant`, `delay`, `sticky` (overrides the rule that danger and warning stay, `panel-toast-timing.md`), `link {url, label}`, `action {label, onClick}` (the toast hides once pressed), `host` (Site Settings), `apart` (a toast of its own, never renewed: `panel-toast-timing.md`), `container` (a screen's own stack: the Workspace's bottom start, the File Manager's bottom end, the designer's `.sd-toast-container`), `className`.
 - `pgToast()` returns the Bootstrap instance; `pgToast.make()` returns `{element, instance, hide}` for a caller that needs the element (`sdToast()` returns it).
 - Close has its own click handler with `stopPropagation()`, so a toast that is a route as a whole (a designer note) does not take the Close click.
 

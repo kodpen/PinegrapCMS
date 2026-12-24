@@ -36,8 +36,14 @@ $filters = array(
     'query' => trim(mb_substr(is_string($_GET['q'] ?? null) ? $_GET['q'] : '', 0, 100)),
 );
 
-if (preg_match('/^year-(\d{4})$/', $period_choice, $parts)) {
+if (preg_match('/^year-(\d{4}(?:-\d{2}-\d{2})?)$/D', $period_choice, $parts)) {
     $period = erp_profit_period(array('range' => 'year', 'year' => $parts[1]));
+
+    // A year of another start, from an address older than the setting, is
+    // shown as its two dates.
+    if ($period['range'] === 'dates') {
+        $period_choice = 'dates';
+    }
 } elseif ($period_choice === 'dates') {
     $period = erp_profit_period(array('range' => 'dates', 'from' => is_string($_GET['from'] ?? null) ? $_GET['from'] : '', 'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : ''));
 
@@ -274,8 +280,8 @@ $period_years = erp_expense_period_years($ready ? (string) db_value("SELECT MIN(
 
 if (preg_match('/^\d{4}-\d{2}$/', $period_choice) && !in_array($period_choice, $period_months, true)) {
     $period_months[] = $period_choice;
-} elseif (preg_match('/^year-(\d{4})$/', $period_choice, $parts) && !in_array((int) $parts[1], $period_years, true)) {
-    $period_years[] = (int) $parts[1];
+} elseif (($period['range'] === 'year') && !in_array(erp_fiscal_year_of($period['from'], erp_fiscal_year_start())['year'], $period_years, true)) {
+    $period_years[] = erp_fiscal_year_of($period['from'], erp_fiscal_year_start())['year'];
 }
 
 $output_periods = '';
@@ -284,7 +290,9 @@ foreach ($period_months as $month) {
         . h(get_month_name_from_number(substr($month, 5, 2)) . ' ' . substr($month, 0, 4)) . '</option>';
 }
 foreach ($period_years as $year) {
-    $output_periods .= '<option value="year-' . $year . '"' . (($period_choice === 'year-' . $year) ? ' selected' : '') . '>' . h(lang(array('string' => 'Year {var:1}', 'vars' => $year))) . '</option>';
+    $year = erp_fiscal_year($year, erp_fiscal_year_start());
+    $year_value = 'year-' . erp_fiscal_year_key($year);
+    $output_periods .= '<option value="' . h($year_value) . '"' . (($period_choice === $year_value) ? ' selected' : '') . '>' . h(lang(array('string' => 'Year {var:1}', 'vars' => $year['name']))) . '</option>';
 }
 $output_periods .= '<option value="all"' . (($period_choice === 'all') ? ' selected' : '') . '>' . lang('All dates') . '</option>';
 $output_periods .= '<option value="dates"' . (($period_choice === 'dates') ? ' selected' : '') . '>' . lang('From - to') . '</option>';

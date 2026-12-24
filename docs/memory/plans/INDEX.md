@@ -107,6 +107,7 @@
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
+- open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
 - photo-search-route-contract.md: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
@@ -157,6 +158,7 @@
 - task-fields-on-cards-look.md: Plan task-fields-on-cards, how each part is put together: a field's badge by type, the row on list lines and the task card message, the window, the filter, a column's add line
 - task-fields-on-cards-steps.md: Plan task-fields-on-cards, what each step TC1-TC6 changes: the limits, the reads that carry a task's card parts, the files and functions, the tests, the memory each corrects
 - task-fields-on-cards.md: Plan (owner 2026-12-23): a channel's task fields show on every card and row of a task as badges, no limit of two, 50 fields a channel; steps TC1-TC7; details in its -steps and -look files
+- tax-exemption-certificates.md: Plan (owner 2026-12-24, poll 475): a tax exemption is a certificate on the contact card by country and state with a last day; checkout, counter, orders and subscriptions follow it; steps TE1-TE6
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each
