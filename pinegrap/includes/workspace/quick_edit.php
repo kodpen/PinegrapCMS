@@ -568,7 +568,8 @@ function ws_quick_create_has_switch($type)
 /**
  * A kind's required list as the catalogue reads it (ws_change_create_check()):
  * at least one of its fields filled - a product or a group its name, a
- * contact one of first name, last name, company and e-mail. Nothing when
+ * contact one of its names, its company, its e-mail address and its phone
+ * numbers (ws_change_contact_required()). Nothing when
  * one is filled; else the whole list, in the catalogue's order. The /create
  * card and the save both ask it. Pure.
  *
@@ -613,7 +614,7 @@ function ws_quick_create_starred($required)
 function ws_quick_create_missing_error($type, $label)
 {
     return ($type === 'contact')
-        ? lang('A customer needs at least a name, a company or an e-mail address.')
+        ? pg_contact_identity_message()
         : lang(array('string' => '{var:1} is required', 'vars' => array($label)));
 }
 
@@ -648,7 +649,7 @@ function ws_quick_create_short_list($type)
     $lists = array(
         'product'       => array('name', 'short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'group_ids'),
         'product_group' => array('name', 'short_description', 'enabled', 'parent_id'),
-        'contact'       => array('first_name', 'last_name', 'company', 'email'),
+        'contact'       => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'kind', 'is_person', 'tax_number', 'email', 'phone'),
         'calendar_event' => array('name', 'start_time', 'end_time', 'all_day', 'calendar_ids', 'location'),
     );
