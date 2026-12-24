@@ -332,7 +332,9 @@ function test_site_log_payment_driver_lines_translated()
 }
 
 // The lines a visitor's request writes on a designed form (access denied,
-// auto-login, key code), on member log-out (logout() from logout.php and
+// auto-login, key code, a contact group held back until the e-mail is
+// confirmed, a WhatsApp message not queued), on a submitted form's page, on a
+// member's own comment taken off, on member log-out (logout() from logout.php and
 // kiosk.php) and on a quote's guest signature (erp_quote.php) take the
 // software language. The panel's own lines in those files stay lang():
 // the orphaned form adoption (includes/fn/custom_form.php, reached only from
@@ -343,6 +345,10 @@ function test_site_log_visitor_form_logout_signature_lines_translated()
 	$patterns = array(
 		'custom_form.php'              => '/log_activity\(lang\(/',
 		'includes/fn/forms.php'        => '/log_activity\(lang\(\'user logged out\'\)/',
+		'includes/fn/form_subscription.php' => '/log_activity\(\s*lang\(/',
+		'includes/fn/whatsapp_forms.php'    => '/log_activity\(\s*lang\(/',
+		'get_form_item_view.php'            => '/log_activity\(\s*lang\(/',
+		'includes/fn/comment_own.php'       => '/log_activity\(\s*lang\(array\(\'string\' => \'comment on page/',
 		'includes/erp/quote_links.php' => '/log_activity\(lang\(array\(\s*\'string\' => \'erp quote \(\{var:1\}\) was signed by/',
 	);
 

@@ -316,7 +316,7 @@ function pg_comment_own_delete($facts)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('comment_id', (int) $id);
     pg_comment_refresh_record_info((int) $comment['page_id'], (string) $comment['item_type'], (int) $comment['item_id']);
-    log_activity(lang(array('string' => 'comment on page ({var:1}) was deleted', 'vars' => get_page_name((int) $comment['page_id']))));
+    log_activity(pg_log_lang(array('string' => 'comment on page ({var:1}) was deleted', 'vars' => get_page_name((int) $comment['page_id']))));
 
     return true;
 }
