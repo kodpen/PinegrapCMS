@@ -19,4 +19,7 @@ description: Bell notices of a repeating invoice that ended or was not written (
 
 Tests: `tests/erp_invoice_repeats_run_test.php`, `tests/erp_invoice_recurring_test.php`, `tests/erp_quote_links_test.php`, `tests/bell_row_test.php`.
 
+## What does the card say of a second repeat? (#20235)
+- A price that goes up is a new invoice repeated; the old repeat runs on until it is stopped, and both were billed. "Repeat this invoice" names the account's other running repeats with a link to each (`erp_invoice_recurrences_beside()`, `erp_invoice_recurring_beside_html()`) and refuses nothing: an account may well have two.
+
 Related: docs/memory/erp/erp-alerts.md, docs/memory/erp/erp-recurring-invoice-run.md
