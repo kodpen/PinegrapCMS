@@ -45615,6 +45615,16 @@ const StyleDesigner = (function () {
         var _cmtHint = function (text) {
             return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(text) + '</div>';
         };
+        // The page mails its comments past its access, as
+        // pg_comment_mails_past_access() (comments.php) decides it, on a page
+        // whose comments are about a sender's record.
+        var _cmtFolder = document.getElementById('pg_page_folder');
+        var _cmtFolderOpt = (_cmtFolder && _cmtFolder.selectedIndex >= 0) ? _cmtFolder.options[_cmtFolder.selectedIndex] : null;
+        var _cmtAccess = (_cmtFolderOpt && _cmtFolderOpt.getAttribute('data-access')) || 'public';
+        var _cmtMailPage = _getCmtVal('pg_comments_email_page');
+        var _cmtRecordPage = (typeof _pgActivePage === 'function') ? _pgActivePage() : null;
+        var _cmtMailsPast = _cmtAccess !== 'public' && _cmtMailPage !== '' && _cmtMailPage !== '0' &&
+            !!_cmtRecordPage && _swTabHasWidget(_cmtRecordPage, ['form_item_view']);
         var title = _sdT('Comment Settings');
         var lead = '';
         var offWarn = '';
@@ -45681,7 +45691,8 @@ const StyleDesigner = (function () {
                 '<select class="form-control form-control-sm" data-cmt-page="pg_comments_email_page">' +
                     _swPageOptions(_getCmtVal('pg_comments_email_page'), _allPagesCache, { none: _sdT('— No e-mail —') }) +
                 '</select>' +
-                _cmtHint(_sdT('Sent when a comment is published: to the sender of the record shown (on a Form Item View page) and to the visitors watching the page. A System region on that page shows the comment and a "View or Reply" button.'))
+                _cmtHint(_sdT('Sent when a comment is published: to the sender of the record shown (on a Form Item View page) and to the visitors watching the page. A System region on that page shows the comment and a "View or Reply" button.')) +
+                (_cmtMailsPast ? _cmtHint(_sdT('The sender of the form gets the comment\'s text by e-mail even if they cannot open this page.')) : '')
             ) +
             row(_sdT('E-mail subject'),
                 '<input type="text" class="form-control form-control-sm" data-cmt-txt="pg_comments_email_subject" ' +

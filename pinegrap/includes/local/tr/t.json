@@ -8979,6 +8979,7 @@
     "The sender name is not defined on this Netgsm account.": "Gönderici adı bu Netgsm hesabında tanımlı değil.",
     "The sender name {var:1} is not approved on this {var:2} account. Approved sender names: {var:3}": "{var:1} gönderici adı bu {var:2} hesabında onaylı değil. Onaylı gönderici adları: {var:3}",
     "The sender number is not registered with the Cloud API.": "Gönderen numara Cloud API'ye kayıtlı değil.",
+    "The sender of the form gets the comment's text by e-mail even if they cannot open this page.": "Formu gönderen kişi bu sayfayı açamasa bile yorumun metni kendisine e-postayla gönderilir.",
     "The sender's domain is": "Gönderenin alan adı şu ise",
     "The sender's logo with one line and a thin line under it.": "Gönderenin logosu, altında bir satır ve ince bir çizgi.",
     "The sending hours of the box {var:1} end before they start.": "{var:1} kutusunun gönderim saatleri başlamadan bitiyor.",
