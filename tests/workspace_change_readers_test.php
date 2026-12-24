@@ -144,8 +144,9 @@ function test_workspace_change_readers_place_of_the_record()
 		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');
 	}
 
-	foreach (array('page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment') as $type) {
-		pg_assert_true(in_array($type, ws_change_place_gated(), true), $type);
+	foreach (array('page', 'page_text', 'page_publish', 'file', 'translation', 'comment') as $type) {
+		pg_assert_false(workspace_change_readers_test_sees($type, 6), $type . ' that names no record');
+		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');
 	}
 
 	$source = pg_test_function_source('ws_change_place_reached');
