@@ -222,7 +222,7 @@ function test_assistant_windows_abilities()
 		pg_assert_same(1, $times, $name . ' stands once');
 	}
 
-	$names = array_merge(ws_ai_tool_names(), array_keys(ws_ai_parity_tools()), assistant_windows_names(pg_design_ai_tools()), assistant_windows_names(pg_design_ai_site_tools()));
+	$names = array_merge(ws_ai_tool_names(), array_keys(ws_ai_parity_tools()), pg_design_ai_console_tool_names(), assistant_windows_names(pg_design_ai_tools()), assistant_windows_names(pg_design_ai_site_tools()));
 
 	foreach (ws_ai_tool_groups() as $group) {
 		$names = array_merge($names, $group['tools']);
@@ -257,6 +257,8 @@ function test_assistant_windows_offered()
 	foreach (assistant_windows_rows() as $kind => $row) {
 		$names = assistant_windows_names(awt_ws_ai_tools($row));
 		$offered = array();
+
+		pg_assert_same(array(), array_values(array_diff($names, array_merge(...array_values($abilities)))), $kind . ' is given a tool that needs an ability in ws_assistant_abilities()');
 
 		foreach ($abilities as $ability => $tools) {
 			if (array_intersect($tools, $names)) {

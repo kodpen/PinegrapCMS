@@ -86,7 +86,7 @@ function ws_assistant_abilities()
             'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
             'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration',
         ),
-        'studio'       => array('console_read', 'list_pages', 'find_text'),
+        'studio'       => array('console_read', 'console_run', 'list_pages', 'find_text'),
         'live_page'    => array('make_live_page', 'read_live_page', 'edit_live_page'),
         'canvas'       => array('draw_canvas', 'read_canvas', 'edit_canvas'),
         'photos'       => array('find_photos'),
