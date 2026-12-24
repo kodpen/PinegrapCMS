@@ -69,21 +69,23 @@ function pg_booking_staff_bell_target($account, $takes, $actors)
 /**
  * What happened and to which start, as the row keeps it (pure).
  *
- * @param string $event    requested, created, rescheduled or cancelled
+ * @param string $event    requested, created, rescheduled, cancelled,
+ *                         deposit_cancelled or deposit_refunded
  * @param int    $start_at
  * @return string '' for an event that is not told
  */
 function pg_booking_staff_bell_fact($event, $start_at)
 {
-    return in_array($event, array('requested', 'created', 'rescheduled', 'cancelled'), true) ? $event . ' ' . (int) $start_at : '';
+    return in_array($event, array('requested', 'created', 'rescheduled', 'cancelled', 'deposit_cancelled', 'deposit_refunded'), true) ? $event . ' ' . (int) $start_at : '';
 }
 
 /**
- * Tells the staff that a customer made, moved or cancelled a booking. A
+ * Tells the staff that a customer made, moved or cancelled a booking, or that
+ * its deposit's order was cancelled or refunded (pg_booking_deposit_tell()). A
  * throw is logged and stops nothing: the booking stands.
  *
  * @param int    $id
- * @param string $event requested, created, rescheduled or cancelled
+ * @param string $event as for pg_booking_staff_bell_fact()
  * @return int the bell row's id, 0 when nobody was told
  */
 function pg_booking_staff_bell($id, $event)
@@ -212,6 +214,12 @@ function pg_booking_staff_bell_words($fact, $service, $customer, $when)
             break;
         case 'cancelled':
             $words = array(lang('A customer cancelled a booking.'), lang('Booking cancelled'), 'bi-calendar-x');
+            break;
+        case 'deposit_cancelled':
+            $words = array(lang('A booking\'s deposit order was cancelled. The booking stays.'), lang('Deposit order cancelled'), 'bi-coin');
+            break;
+        case 'deposit_refunded':
+            $words = array(lang('A booking\'s deposit was refunded. The booking stays.'), lang('Deposit refunded'), 'bi-coin');
             break;
         default:
             $words = array(lang('A customer made a booking.'), lang('New booking'), 'bi-calendar-check');

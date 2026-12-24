@@ -263,7 +263,9 @@ function pg_customer_rhythm_link_apply($parsed)
     // A cart that took no line is not remembered: the next press would read
     // it as the same cart again and add nothing.
     if ($added === 0) {
-        return array('ok' => false, 'error' => pg_gift_card_quantity_refusal_take() ? pg_gift_card_line_quantity_error() : lang('None of these products can be ordered now.'), 'added' => 0, 'again' => false);
+        $quantity_refusal = pg_line_quantity_refusal_take();
+
+        return array('ok' => false, 'error' => ($quantity_refusal !== '') ? $quantity_refusal : lang('None of these products can be ordered now.'), 'added' => 0, 'again' => false);
     }
 
     update_order_item_prices();

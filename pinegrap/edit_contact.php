@@ -50,6 +50,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_bookings.php');
 
 // if user does not have access to contact, then output error
 if (validate_contact_access($user, $id) == false) {
@@ -169,6 +170,9 @@ if (!$_POST) {
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
+    // Whose bookings they are is asked of the stored address, name and
+    // numbers, not of a refused save's.
+    $stored_row = $row;
 
     // The browser title names the stored contact.
     $page_title = pg_contact_form_edit_title($row);
@@ -298,6 +302,7 @@ if (!$_POST) {
                             . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)), null, pg_erp_store_country())
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
+                            . pg_contact_bookings_card($id, $stored_row, $user)
                             . pg_feedback_contact_card($id, $row),
                         pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . $output_connected_card,
                         '

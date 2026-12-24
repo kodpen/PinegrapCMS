@@ -204,8 +204,9 @@ function pg_booking_manage_url($id, $end_at)
 
 /**
  * A booking's row with the names its messages need: the service's name and
- * the staff member's (pg_booking_staff_public_name()). Null when the tables
- * are not there or the booking is gone.
+ * the staff member's (pg_booking_staff_public_name()), and what became of its
+ * deposit (pg_booking_deposit_rows()). Null when the tables are not there or
+ * the booking is gone.
  *
  * @param int $id
  * @return array|null
@@ -236,7 +237,7 @@ function pg_booking_message_row($id)
 
     $row['staff_name'] = pg_booking_staff_public_name($row['staff_first_name'], $row['staff_last_name']);
 
-    return $row;
+    return pg_booking_deposit_rows(array($row))[0];
 }
 
 /**
