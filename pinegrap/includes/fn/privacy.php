@@ -3164,6 +3164,8 @@ function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope,
 
     pg_privacy_forget_copies($form_ids, true);
     pg_notification_delete_for_record('form_id', $form_ids);
+    // An e-mail still waiting quotes the texts replaced below.
+    pg_submitted_form_mails_drop($form_ids);
     pg_privacy_kept_replace($form_ids, $fields, isset($scope['user_ids']) ? (array) $scope['user_ids'] : array(), isset($scope['gone_form_ids']) ? (array) $scope['gone_form_ids'] : array());
 }
 

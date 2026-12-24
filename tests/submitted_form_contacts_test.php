@@ -89,6 +89,12 @@ function test_submitted_form_contacts_messages_leave_with_the_form()
 	$privacy = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy.php');
 	pg_assert_contains('pg_submitted_form_mails_drop($form_ids);', substr($privacy, strpos($privacy, 'function _pg_privacy_erase_apply_forms('), 900));
 
+	// A submission kept for other people's answers loses its texts, and a
+	// waiting e-mail would still send them.
+	$kept = pg_test_function_source('_pg_privacy_erase_apply_kept_forms');
+	pg_assert_contains('pg_submitted_form_mails_drop($form_ids);', $kept);
+	pg_assert_true(strpos($kept, 'pg_submitted_form_mails_drop(') < strpos($kept, 'pg_privacy_kept_replace('), 'before the texts go');
+
 	$drop = pg_test_function_source('pg_submitted_form_mails_drop');
 	pg_assert_same(3, substr_count($drop, "status = 'queued'"), 'one being sent, sent or given up is left');
 
