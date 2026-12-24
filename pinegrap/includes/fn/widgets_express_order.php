@@ -5248,12 +5248,13 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             // the mask instantly puts it back. Formatters receive this flag so
             // they can skip APPENDING a trailing separator while deleting.
             var deleting = !!(ev && ev.inputType && ev.inputType.indexOf('delete') === 0);
-            var before = el.value;
+            // The digits of an Arabic or Persian keyboard are digits too.
+            var before = el.value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) & 15; });
             var caret  = el.selectionStart;
             var digitsBeforeCaret = (before.slice(0, caret).match(/\d/g) || []).length;
             var digits = before.replace(/\D/g, '').slice(0, maxDigits);
             var after  = formatter(digits, deleting);
-            if (after === before) return;
+            if (after === el.value) return;
             el.value = after;
             // Walk forward until we've passed the same number of digits.
             var seen = 0, newCaret = after.length;

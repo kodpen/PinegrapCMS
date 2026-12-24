@@ -430,7 +430,7 @@ function test_legal_documents_page_html()
 
 	pg_assert_contains('<html lang="tr">', $page, 'language');
 	pg_assert_contains('<title>A &lt;b&gt;</title>', $page, 'title escaped');
-	pg_assert_contains('<main><h2>Body</h2><p class="pg-legal-note">Accepted &amp; kept</p></main>', $page, 'body and note');
+	pg_assert_contains('<main dir="auto"><h2>Body</h2><p class="pg-legal-note">Accepted &amp; kept</p></main>', $page, 'body and note');
 	pg_assert_contains('noindex', $page, 'not indexed');
 	pg_assert_false(strpos(pg_legal_document_page_html('T', 'B', 'en'), 'pg-legal-note">') !== false, 'no note');
 }

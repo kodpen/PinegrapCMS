@@ -10,9 +10,12 @@
  *   - a left-to-right mark before a telephone number and a signed amount,
  *     which the browser would otherwise show turned round ("4567 123 50 971+",
  *     "$36.50-"),
- *   - the card number and its expiry date typed from left to right.
+ *   - the card number and its expiry date typed from left to right,
+ *   - Arabic digits taken by a number box.
  *
  * A page read from left to right passes unchanged, byte for byte.
+ *
+ * And the numbers an Arabic or Persian keyboard types (pg_posted_digits()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -184,6 +187,16 @@ function pg_tr_rtl_page($content)
         $content = preg_replace('~</head>~i', '<style>input[name="card_number"],input[name="expiration"],input[autocomplete^="cc-n"],input[autocomplete^="cc-e"]{direction:ltr}</style></head>', $content, 1);
     }
 
+    // A number box takes 0-9 alone and drops what an Arabic keyboard types
+    // without a word: the digit is typed again as the box reads it.
+    if (preg_match('~<input\b[^>]*\stype=["\']?number\b~i', $content)) {
+        $script = '<script>document.addEventListener("beforeinput",function(e){var d=e.data,t=e.target;'
+            . 'if(!d||!t||t.type!=="number"||!/[\u0660-\u0669\u06F0-\u06F9]/.test(d))return;e.preventDefault();'
+            . 'document.execCommand("insertText",false,d.replace(/[\u0660-\u0669\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)&15}))},true);</script>';
+        $at = strripos($content, '</body>');
+        $content = ($at === false) ? $content : substr_replace($content, $script, $at, 0);
+    }
+
     return $content;
 }
 
@@ -204,4 +217,32 @@ function pg_tr_rtl_mail($html)
     $marked = pg_tr_rtl_page($html);
 
     return (string) preg_replace('~<body\b(?![^>]*\sdir\s*=)~i', '<body dir="rtl"', $marked, 1);
+}
+
+/**
+ * A visitor's posted values with the digits of an Arabic or Persian keyboard
+ * (٠-٩, ۰-۹) written as 0-9, where the whole value is a number: a telephone
+ * number, a postcode, a quantity, a code, the answer to the sum of a CAPTCHA.
+ * Every check behind them reads 0-9 alone. A text with a word in it keeps the
+ * digits it was typed with, and so does a password.
+ *
+ * @param array $post
+ * @return array
+ */
+function pg_posted_digits(array $post)
+{
+    foreach ($post as $key => $value) {
+        if (is_array($value)) {
+            $post[$key] = pg_posted_digits($value);
+        } elseif (is_string($value) && preg_match('~[\xD9\xDB]~', $value) && !preg_match('~pass|token~i', (string) $key)
+            && preg_match('~^(?=.*[\x{0660}-\x{0669}\x{06F0}-\x{06F9}])[0-9\x{0660}-\x{0669}\x{06F0}-\x{06F9}\x{066B}\x{066C}\x{200E}\x{200F}\x{061C}\s+().,/:-]+$~Du', $value)) {
+            $post[$key] = strtr($value, array(
+                '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+                '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+                '٫' => '.', '٬' => ',',
+            ));
+        }
+    }
+
+    return $post;
 }

@@ -86,6 +86,8 @@ function test_text_direction_card_fields()
 
 	pg_assert_true(strpos($page, 'input[name="card_number"]') !== false, 'the rule is in the head');
 	pg_assert_true(strpos(pg_tr_rtl_page('<html dir="rtl"><head></head><body></body></html>'), '<style>') === false, 'only where there is a card field');
+	pg_assert_true(strpos(pg_tr_rtl_page('<html dir="rtl"><body><input type="number" name="quantity"></body></html>'), 'beforeinput') !== false, 'a number box takes Arabic digits');
+	pg_assert_true(strpos(pg_tr_rtl_page('<html dir="rtl"><body><input type="text"></body></html>'), 'beforeinput') === false, 'no number box, no script');
 }
 
 function test_text_direction_mail_body()
@@ -110,4 +112,16 @@ function test_text_direction_customer_text_in_a_panel_line()
 	pg_assert_contains('<bdi>برج 3B</bdi><br>Dubai', $block);
 
 	pg_assert_same('<p class="pg-record-head-meta">Online · <bdi>محمد</bdi> · 2 items</p>', pg_record_head_meta(array('Online', 'محمد', '2 items')));
+}
+
+function test_text_direction_arabic_digits_posted()
+{
+	pg_assert_same(
+		array('phone' => '+971 50 123 4567', 'captcha_submitted_answer' => '9', 'quantity' => array(12 => '3'), 'price' => '1,234.50', 'date' => '24/12/2026'),
+		pg_posted_digits(array('phone' => '+٩٧١ ٥٠ ١٢٣ ٤٥٦٧', 'captcha_submitted_answer' => '٩', 'quantity' => array(12 => '۳'), 'price' => '١٬٢٣٤٫٥٠', 'date' => '٢٤/١٢/٢٠٢٦')),
+		'numbers'
+	);
+
+	$kept = array('message' => 'الطلب ١٠٠١', 'password' => '١٢٣٤٥٦', 'name' => 'محمد', 'plain' => '12', 'broken' => "\xD9", 'id' => 5, 'file' => null);
+	pg_assert_same($kept, pg_posted_digits($kept), 'a text with words, a password and everything else stay');
 }

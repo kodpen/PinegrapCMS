@@ -493,7 +493,7 @@ function pg_shipment_lookup_page_html($number, $email, $answer, $language, $home
     $title = lang('Track Your Shipment');
 
     return '<!DOCTYPE html>
-<html lang="' . h((string) $language) . '">
+<html lang="' . h((string) $language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
