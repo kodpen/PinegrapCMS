@@ -2504,6 +2504,9 @@ function pg_designer_start_place($query)
  *   &place=form           with new_page or a new design: the new page
  *                         starts with a Custom Form block placed (the
  *                         Forms screen's "New form")
+ *   &frame=1              with new_page: the new page starts with the
+ *                         design's own header and footer round an empty
+ *                         main (pg_design_frame()), when it has them
  *
  * Design-level only: a content-level operator adds no pages. A folder the
  * operator may not edit is dropped (the page goes to the root folder, as
@@ -2511,7 +2514,7 @@ function pg_designer_start_place($query)
  *
  * @param array $user
  * @param int   $style_id 0 for a new design
- * @return array|null kind, folder [, place] | page_id, from_id, from_name [, name]
+ * @return array|null kind, folder [, place] [, frame] | page_id, from_id, from_name [, name]
  */
 function pg_designer_start_action($user, $style_id)
 {
@@ -2535,6 +2538,10 @@ function pg_designer_start_action($user, $style_id)
     if (!empty($_GET['new_page'])) {
         $out = array('kind' => 'new_page', 'folder' => $folder);
         if ($place !== '') $out['place'] = $place;
+        if (isset($_GET['frame']) && $_GET['frame'] === '1') {
+            $frame = pg_design_frame_tree(pg_design_frame($style_id));
+            if ($frame !== null) $out['frame'] = $frame;
+        }
         return $out;
     }
 

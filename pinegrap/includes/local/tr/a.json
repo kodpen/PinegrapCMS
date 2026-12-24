@@ -722,6 +722,7 @@
     "A coordinator on the day": "Düğün günü bir koordinatör",
     "A coordinator reads it, calls you if needed and approves you. A welcome e-mail follows.": "Bir koordinatör başvurunuzu okur, gerekirse sizi arar ve onaylar. Ardından bir hoş geldiniz e-postası gelir.",
     "A copied brand name": "Kopyalanan bir marka adı",
+    "A copied page brings its own header and footer. Send copy_from or frame, not both.": "Kopyalanan sayfa kendi üst ve alt bölümünü getirir. copy_from ya da frame gönderin, ikisini birden değil.",
     "A copy goes to the same people on every date. No new copy is handed out within the days of the one before or while it is open: an unfinished copy stays open, overdue, and the next one comes on the first date after it is done. \"Complete for good\" stops the copies, and so does the day the repeat ends.": "Her tarihte aynı kişilere bir kopya açılır. Bir kopyanın süresi içinde ya da o açıkken yenisi açılmaz: bitmemiş kopya gecikmiş olarak kalır, sıradaki o bittikten sonraki ilk tarihte gelir. \"Tamamen tamamla\" kopyaları durdurur; tekrarın sonu gelince de durur.",
     "A copy goes to the same people on every date; the one before stays open if it is not finished. Completing the task for good stops the copies, and so does the end date.": "Her tarihte aynı kişilere bir kopya açılır; bitmemiş olan önceki kopya açık kalır. Görevi tamamen tamamlamak kopyaları durdurur, bitiş tarihinin gelmesi de.",
     "A copy is in your notes now.": "Bir kopyası artık notlarınızda.",

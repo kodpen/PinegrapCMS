@@ -144,7 +144,7 @@ function test_designer_add_page_menu_closes_on_new_page()
 	$body = substr($source, $from, 600);
 
 	$hide = strpos($body, 'pgUI.menu.hide(btn)');
-	$add = strpos($body, '_pgTabsAddNew()');
+	$add = strpos($body, '_pgTabsAddNew(');
 	pg_assert_true($hide !== false && $add !== false && $hide < $add, 'the menu is hidden before the page is added');
 }
 
