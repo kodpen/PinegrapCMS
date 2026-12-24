@@ -99,12 +99,12 @@ function test_contact_import_update_names_an_unread_opt_in()
 
 function test_contact_import_update_refuses()
 {
-	foreach (array('', ' ', 'yes', 'ja', 'Oui', 'maybe', 'belki', '?') as $cell) {
-		pg_assert_same(false, pg_contact_import_update_refuses($cell), '"' . $cell . '" takes no consent away');
+	foreach (array('', ' ', 'yes', 'ja', 'Oui', 'maybe', 'belki', '?', "'-") as $cell) {
+		pg_assert_same(false, pg_contact_import_opt_in(true, $cell, '')['refused'], '"' . $cell . '" takes no consent away');
 	}
 
-	foreach (array('no', '0', ' NEIN ', 'Hayır', 'non', "'-", 'FALSCH') as $cell) {
-		pg_assert_same(true, pg_contact_import_update_refuses($cell), '"' . $cell . '" is a no');
+	foreach (array('no', '0', ' NEIN ', 'Hayır', 'non', 'FALSCH') as $cell) {
+		pg_assert_same(true, pg_contact_import_opt_in(true, $cell, '')['refused'], '"' . $cell . '" is a no');
 	}
 }
 
@@ -149,6 +149,9 @@ function test_contact_import_result()
 	pg_assert_contains('4', $result['notices'][0], 'imported');
 	pg_assert_contains('6', $result['notices'][1], 'joined');
 	pg_assert_contains('5', $result['notices'][2], 'without an address');
+
+	$one = pg_contact_import_result('import_all_contacts', array('created' => 1, 'updated' => 0, 'skipped' => 0, 'joined' => 0, 'unaddressed' => 0));
+	pg_assert_same('1 contact was imported', $one['notices'][0], 'one contact in the singular');
 
 	$result = pg_contact_import_result('import_all_contacts', array('created' => 4, 'updated' => 0, 'skipped' => 2, 'joined' => 0, 'unaddressed' => 5));
 	pg_assert_same(1, count($result['notices']), 'as before');

@@ -9280,6 +9280,7 @@ function get_tables() {
 		'prototype_verdicts',
 		'security_finding',
 		'form_old_address',
+		'form_old_file',
 	);
 
 }

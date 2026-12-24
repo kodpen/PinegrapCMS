@@ -5,7 +5,7 @@ module: contact_import
 ---
 
 ## Which opt-in status does the contact of an imported user get?
-- The one Import Contacts gives (`contact-import-opt-in.md`): with an Opt In column the cell decides and an empty cell is a no; without one the switch "These contacts agreed to receive commercial messages" does, off each time a file is chosen, also after a refused file.
+- The one Import Contacts gives (`contact-import-opt-in.md`): with an Opt In column the cell decides, and an empty or unknown one asked nobody: the new contact is marked and contacts on file stay as they are; without one the switch "These contacts agreed to receive commercial messages" does, off each time a file is chosen, also after a refused file.
 - The status stands on the contact made with the user; `user` has no opt-in column, so the two cannot part.
 - Before, `opt_in` was left out of the contact's INSERT for a file without the column, and the database default of 1 opted everybody in (#17935).
 

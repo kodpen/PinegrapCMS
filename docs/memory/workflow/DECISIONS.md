@@ -744,6 +744,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-330.md: Does a tick on a mailing list count as consent? (owner, 2026-12-24, #19688)
 - decisions-made-product-330.md: Whose tick is it?
 - decisions-made-product-331.md: How do the sales figures show a gift card's sale? (owner, 2026-12-24, agent channel poll 437)
+- decisions-made-product-332.md: May a shop state its prices with the tax inside? (owner, 2026-12-23, agent channel poll 408)
+- decisions-made-product-332.md: What does a running shop's price become when it turns the setting on? (owner, 2026-12-24, agent channel poll 415)
+- decisions-made-product-332.md: What does a buyer who pays no tax pay? (owner, 2026-12-24, agent channel polls 416 and 425)
+- decisions-made-product-332.md: Where does a new installation start with it? (owner, 2026-12-23, agent channel poll 417)
+- decisions-made-product-332.md: What did the architect settle inside these? (2026-12-24)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -985,6 +990,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product.md: What does a personal data erasure keep?
 - decisions-made-product.md: Who may put scheduled work live over the API?
 - decisions-made-schema-10.md: Which columns were approved?
+- decisions-made-schema-100.md: May the open version add the two columns of prices with tax? (owner, 2026-12-24, agent channel poll 414)
+- decisions-made-schema-100.md: Why does an order keep the rule beside the setting?
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1171,18 +1178,23 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-92.md: May the open version append "offer" to the levels of a saved order report? (owner, 2026-12-23, agent channel poll 405, message 6486)
 - decisions-made-schema-95.md: May a fixed-list column be turned to plain text without asking each time? (owner, 2026-12-24, agent channel poll 468)
 - decisions-made-schema-95.md: When does the architect say yes? (architect, 2026-12-24)
-- decisions-made-schema-96.md: Where are the rules and the other parts?
 - decisions-made-schema-96.md: May the action of a campaign profile and of a campaign become plain text? (owner, 2026-12-24, agent channel poll 468)
 - decisions-made-schema-96.md: What was built for the two action columns?
 - decisions-made-schema-96.md: What else reads the type of a column that turns from ENUM to text?
 - decisions-made-schema-96.md: How do I add a campaign action now?
-- decisions-made-schema-97.md: Where are the rules and the other parts?
 - decisions-made-schema-97.md: May the open version keep the account's name and tax number on cash rows and cheques? (owner, 2026-12-24, agent channel poll 434)
 - decisions-made-schema-97.md: May the open version add a switch that keeps a currency's rate? (owner, 2026-12-24, agent channel poll 438)
 - decisions-made-schema-97.md: May the open version add a limit of pre-orders to a product? (owner, 2026-12-24, agent channel poll 439)
 - decisions-made-schema-97.md: May the open version add an index for a contact's orders? (owner, 2026-12-24, agent channel poll 453)
 - decisions-made-schema-97.md: May the open version add a language to an account? (owner, 2026-12-24, agent channel poll 456)
 - decisions-made-schema-97.md: May the open version add a setting that opens a product's access when the order is paid? (owner, 2026-12-24, agent channel poll 466)
+- decisions-made-schema-98.md: May the open version add a column for the provider that took an order's card? (owner, 2026-12-24, agent channel poll 435)
+- decisions-made-schema-98.md: May the open version stamp a comment as announced? (owner, 2026-12-24, agent channel poll 441)
+- decisions-made-schema-98.md: How do old orders stay out of "Invoice an Order" when a shop starts the accounting later? (owner, 2026-12-24, agent channel poll 444)
+- decisions-made-schema-98.md: May the open version keep the earlier file names of a record's upload fields? (owner, 2026-12-24, agent channel poll 458)
+- decisions-made-schema-99.md: May the open version add a column for the buyer's order note? (owner, 2026-12-24, agent channel poll 464)
+- decisions-made-schema-99.md: May the levels of a saved order report become plain text? (owner, 2026-12-24, agent channel poll 465)
+- decisions-made-schema-99.md: May the open version add columns for damaged goods? (owner, 2026-12-24, agent channel poll 454)
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
 - decisions-made-schema.md: Which schema was approved on 2026-10-28 and later?
@@ -1652,6 +1664,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115)
 - commerce/pick-pack-notes.md: The Pack screen shows what the buyer wrote for the parcel (#18731), the form answers under the scan field and in their line; the packing right alone reads no e-mail address; the pick list has none
+- commerce/pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
 - commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), the count movement note, the held query
 - commerce/pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
@@ -1744,6 +1757,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/contact-holders-flow-runs.md: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189)
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)
 - core/contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups
+- core/contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts
 - core/contact-merge-note.md: A contact merge keeps every different note (Description), one under the other; notes that do not fit the column leave the group unmerged, with a notice (pg_contact_merge_note())
 - core/content-translation-calendar-events.md: Calendar events in the site translation: the Calendar Events group, which events enter and when they leave, their texts, where they are drawn, which saves open a job
 - core/content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job
@@ -1803,6 +1817,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
 - data/product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost
 - data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
+- data/slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name
 - designer/accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4
 - designer/assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation
 - designer/bound-media-src.md: audio, video and source take src (video also poster) from a record field binding under the bound address rule; an empty value prints none (#7654, PR #8211)
@@ -2082,12 +2097,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-accountant-screen.md: Accounting › Accountant (erp_accountant.php), the accountant's own screen: period and Build the pack in the head; tabs Summary, Sales, Purchases, Packs, Settings; why its figures are the pack's
 - erp/erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008)
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
-- erp/erp-auto-receipts-writer.md: What binds the part that writes an automatic receipt when an order is paid and takes it back on a refund (not built yet): the guard, the account, the Accounting pane's row, what is open
+- erp/erp-auto-receipts-writer.md: What binds the part that takes an automatic receipt back when its order is refunded or cancelled (not built yet): a payment out of the same till, the receipt never edited, how the receipt is found
 - erp/erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why
 - erp/erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock
 - erp/erp-close-remainder.md: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
 - erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
+- erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
 - erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in
@@ -2123,6 +2139,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column
 - erp/erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, a return puts nothing back into the count, and no mark says a unit sells again
 - erp/erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687
+- erp/erp-store-credit-other-currency.md: An order paid in another currency than its invoice's and given back as store credit on the ERP account: the rate the money counts at, the exchange difference, part returns, money above the invoice
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card
 - erp/erp-till-back-dated-outflow.md: A payment, transfer or expense payment dated back is held against what the cash till held on its own date and every later day (#15948); the sentence that names the day; entry order
 - erp/erp-till-opening-lock.md: A till's Opening Balance cannot change while the period lock covers a movement of the till; the same figure saves, no correction movement is written, the field is drawn read only (#15949)
@@ -2172,7 +2189,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-overview.md: Start file of the installer's memory (install/index.php): five steps, the baseline a new site starts from, Design step, design later, run, owed last steps, command line, decisions
 - platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
 - platform/install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352)
-- platform/install-region-files.md: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source
+- platform/install-region-files.md: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source
 - platform/install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
 - platform/install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why
 - platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
@@ -2223,6 +2240,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/share-card.md: The share card (og:image drawn from the title, logo and site name for a page with no share picture): what it is, each feature with the PR that built it, the decisions, what was left out
 - platform/sheet-reader-html-table.md: Why the importers read a workbook-named file that is an HTML table (a bank's ".xls" statement), the order its character set is chosen in, what stays out
 - platform/sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods, .xls and a bank's HTML table rows one at a time as typed cells, its limits
+- platform/short-link-closed-destination.md: A short link to a page, file, product or address of this site the visitor may not open: what it answers, where it asks, when the visit counts, the line on the link's screens
 - platform/short-link-csv-hunt.md: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left
 - platform/short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried
 - platform/short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md.
@@ -2750,6 +2768,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-agent-rights.md: Who adds, changes or removes a channel's agents ("Agents in this channel" in Channel settings, workspace.channels.agents.*): who may post; the tier and a private channel's new agent only its manager
 - workspace/channel-agents-panel.md: "Agents in this channel" of Channel settings (PF7, #9615): one compact row an agent, its settings asked in plain words, the state pill's words, the picture; owner's look 2026-11-15
 - workspace/channel-back-asks-links.md: "Bring back from the archive" asks about guest and share links (#19012): the window and its tick, who may keep them, keep_links and the dry run of the API, what is not asked
+- workspace/channel-clear-closes-open.md: Clear the conversation closes what its messages had started (approvals, polls, agent questions, read receipts); how many is said before the press; leftovers of earlier clears
 - workspace/channel-comforts.md: Start file of the four channel comforts (Mark as unread, Make the owner, the typing line, the grouped message menu): decision, rules, files, what was left out and not tried
 - workspace/channel-event-lines-rule.md: The rule that every change of a Workspace channel or of who is in it writes a quiet system line, the guard test that holds it, what stays silent and why, and which file lists each event's line
 - workspace/channel-info-agents-block.md: Channel info's one agents block over Info and Activity (#11617): where it stands, a row's two lines in each state, an opened row's facts, the head, six rows and "n more", what the read gives it
@@ -2821,6 +2840,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/mail-send-later.md: Send later (IB6): a time on the New e-mail form and the reply drawer, send_state later and ws_mail_items.send_at, the job that hands due mail to the queue, Send now and Cancel, the step 11.0.207
 - workspace/mail-send-scope.md: Sending Workspace e-mail in a person's name over the API and MCP: the workspace:mail_send scope, who holds it, the gate for a key allowed in Application Access, the send tools, the log line
 - workspace/mail-support-box.md: A mailbox's "Support box" switch (WM14, #9061): what a plain box leaves out (status, holder, first-answer time, automatic answer), how lists count its conversations, the default
+- workspace/mail-unheld-told.md: A customer's e-mail, SMS or WhatsApp message in a conversation nobody holds tells the people of the box: inbox kind mail_unheld, who, how often a device wakes, what tells nobody, when the line is read
 - workspace/mail-workspace-off.md: Incoming e-mail with the Workspace off (MA10c): the gate ws_mail_on(), who asks it (tab, actions, jobs, frame, API, bell), a new box kept in the mailbox itself, the test
 - workspace/message-delete-trace-guest.md: The Workspace guest page draws "This message was deleted." as the panel does (#14702): which deleted rows it reads, the bare line, what it never carries
 - workspace/message-delete-trace.md: A message deleted for everyone leaves "This message was deleted." only when somebody else wrote after it (DT1): who counts, ws_delete_trace_from, trace, the dialog

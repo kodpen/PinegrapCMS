@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The "View your order" button of an order's e-mails: which order's e-mail
- * draws it, how it is taken out of an e-mail's HTML, and who is asked to sign
- * in when the address it opens is visited.
+ * The "View your order" button of an order's e-mails: how it is taken out of
+ * an e-mail's HTML, and who is asked to sign in when the address it opens is
+ * visited. Which order's e-mail draws it: counter_sale_buyer_access_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,16 +22,6 @@ require_once(dirname(__DIR__) . '/pinegrap/includes/fn/order_mail_button.php');
 function order_mail_button_test_cut($html, $order_id = 12)
 {
 	return pg_order_mail_button_removed($html, $order_id, array('host' => 'shop.example', 'software' => 'pinegrap', 'order_page' => '/my-order'));
-}
-
-function test_order_mail_button_needs_an_account()
-{
-	pg_assert_true(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7')), 'an account');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '0', 'account_id' => null)), 'a guest');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => null)), 'an account deleted since');
-	pg_assert_false(pg_order_mail_button_has_account(false), 'no order');
-	pg_assert_true(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => '')), 'a site order');
-	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => 'local')), 'a counter sale: the account is the cashier\'s');
 }
 
 function test_order_mail_button_removed_once_and_twice()

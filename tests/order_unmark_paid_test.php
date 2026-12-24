@@ -75,6 +75,7 @@ function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_A
 function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql) { return $GLOBALS['pdo']->exec($sql); }
 function erp_db_error() { return ''; }
+function erp_lock_refusal($date) { return ''; }
 function erp_lock_rows($table, array $ids) { return true; }
 function erp_tx_begin() { return true; }
 function erp_tx_commit() { return true; }
@@ -83,6 +84,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
 	// The writers around the UPDATE need a MySQL connection
@@ -168,7 +170,7 @@ function test_order_unmark_paid_receipt_cancelled_and_cheque_bounced()
 
 	$cash = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$cheques = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
-	pg_assert_contains('erp_txn_unsettle_all($ledger_id, $created_by)', $cash, 'the receipt cancel takes its allocations off');
+	pg_assert_contains("erp_txn_unsettle_all(\$ledger_id, \$created_by, date('Y-m-d'))", $cash, 'the receipt cancel takes its allocations off');
 	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id']", $cheques, 'the bounce takes its allocations off');
 }
 

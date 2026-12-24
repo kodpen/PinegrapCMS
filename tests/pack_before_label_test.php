@@ -44,7 +44,7 @@ function test_pack_before_label_read_in_the_one_check()
 	pg_assert_true(strpos($source, "pg_config_text('pack_before_label') === '1'") !== false, 'the switch is the config_text row');
 
 	// Create Label, Create Labels, the automatic label and the API all reach it.
-	pg_assert_true(strpos($source, '$check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection);') !== false, 'create() under its lock');
+	pg_assert_true(strpos($source, '$check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection, $confirm_refunded);') !== false, 'create() under its lock');
 	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_auto.php'), 'pg_shipment_label_create_check(') !== false, 'the automatic run');
 }
 

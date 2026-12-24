@@ -619,7 +619,11 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
     }
 
     erp_event_quote((int) $quote['id'], 'erp.quote.signed');
-    erp_alert_quote_signed((int) $quote['id']);
+    // The bell keeps the amount as text: written as the panel writes figures,
+    // while the customer's page is in the site's language.
+    pg_staff_lang(function () use ($quote) {
+        return erp_alert_quote_signed((int) $quote['id']);
+    });
 
     log_activity(pg_log_lang(array(
         'string' => 'erp quote ({var:1}) was signed by {var:2} through its guest link',

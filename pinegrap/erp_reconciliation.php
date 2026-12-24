@@ -84,6 +84,24 @@ if (erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !
     $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance['fc'], $balance['base'], $balance['currency'])) . '</span>';
 }
 
+// Money no document has taken: the balance has it taken off already.
+$output_held = '';
+$held_open_rows = erp_aging_invoices('', $options['as_of'], array('account_id' => $account_id));
+
+foreach (array('sales', 'purchase') as $held_direction) {
+    foreach (erp_held_money($account_id, $options['as_of'], $held_direction, $held_open_rows) as $held_row) {
+        $held_amounts = array();
+
+        foreach (array('held', 'open', 'left') as $held_key) {
+            $held_amounts[] = erp_money_out_currency((int) $held_row[$held_key], $held_row['currency'], false);
+        }
+
+        $output_held .= '<div class="pg-text-2 mb-3">' . h(($held_row['open'] > 0)
+            ? lang(array('string' => 'Unallocated money: {var:1}. Open invoices: {var:2}, after this money {var:3}. The letter says so.', 'vars' => $held_amounts))
+            : lang(array('string' => 'Unallocated money: {var:1}, in a currency no open invoice has. The letter says so.', 'vars' => $held_amounts[0]))) . '</div>';
+    }
+}
+
 $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
 
 // The late payment fee over the letter's period, beside the balance: on
@@ -226,7 +244,7 @@ pg_page_shell([
                             <span class="h4 mb-0 ' . $balance_class . '">' . h(erp_money_out(abs($balance['base']))) . '</span>
                             <span class="fg-secondary">' . h($balance_side) . '</span>
                         </div>
-                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . '
+                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . $output_held . '
                         <div class="pg-text-2">' . h(lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array($movement_count, prepare_form_data_for_output($options['from'], 'date', false), prepare_form_data_for_output($options['as_of'], 'date', false))))) . '</div>
                     </div>
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '

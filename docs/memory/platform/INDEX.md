@@ -35,6 +35,7 @@
 - auto-dialog-page-gone.md: An auto dialog whose address is a page off the site (draft, scheduled off, Recycle Bin, archived) is not printed: an urgent notice's bar ends with its page (#19309)
 - auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what [decision: decisions-made-schema-23.md, decisions-made-schema-28.md, decisions-made-schema-29.md]
 - auto-dialogs-hunt.md: Bug hunt of Auto Dialogs (list, Create, Edit, the site's pick, open and close): what was fixed, what read clean, what was left
+- automatic-mails-wait.md: Automatic e-mails (Order Shipped, bookings, forms) that wait because "Enable Email Campaign Job" is off or its job does not run: what the switch asks, the System Status line and the bell say
 - aws-sigv4-signing.md: includes/fn/aws_sign.php: AWS Signature Version 4 without an SDK (header signing, presigned links), tested against the AWS test suite; used by Amazon SES, written for object storage too
 - background-render-hunt.md: Bug hunt in the background page renderer (2026-12-06, #13847): pg_background_render() and its passes (structure, records, accessibility, search index); what was fixed and what read clean
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
@@ -142,6 +143,7 @@
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - export-file-whole-lists.md: Gift Cards, Key Codes, Campaign Profiles, order rhythm (Customers Report) and ShipWorks: a read that fails gives no file (ShipWorks: its XML error) and marks no order
 - export-file-whole.md: ERP Audit Trail, Visitor Report, Orders and Submitted Forms exports: the file is sent only once every row was read; a failed read gives an error page and no file, and marks no order
+- export-rows-by-portion.md: Contacts, Products, Gift Cards, Key Codes and ERP exports read their rows a portion at a time, in the order of the file; the reader they share, the measured sizes, why an order ends in the id
 - failed-query-answer.md: What a request or scheduled job answers when a database query fails: output_error() asks the guard first, API code database_unavailable, pg_db_failed() for the jobs (#18185)
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
 - feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
@@ -276,7 +278,8 @@
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
 - install-region-built.md: A new site in a country without a region file: currency and time zone from countries.php (ISO 4217, CLDR, IANA), no tax or shipping; the suggested country; currencies the shop cannot hold
 - install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
-- install-region-files.md: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
+- install-region-euro-countries.md: The region files of Germany, Spain and France (regions/de.php, es.php, fr.php): VAT rate and source, one home zone with Standard Shipping, Spain's provinces, places outside the country's VAT area
+- install-region-files.md: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -515,7 +518,7 @@
 - record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
-- record-without-address-name.md: A record whose title gives no address name (Cyrillic, Greek, Arabic, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
+- record-without-address-name.md: A record whose title gives no address name (Arabic, Hebrew, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
 - recurring-payment-job-hunt.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean [decision: decisions-made-product-298.md]
 - redirect-after-hostname.md: Never append raw input after HOSTNAME in a redirect; use pg_safe_redirect_path() everywhere, why it checks only the first two characters, and why it percent-encodes non-ASCII bytes.
 - redirect-validator-context.md: Redirect validation corner rules: leave escape_url() alone, validators are context-bound (pg_safe_back_url vs go()), go() hardening, no hand-written checks. [decision: decisions-made-access.md]
@@ -565,6 +568,7 @@
 - sheet-reader-leading-zeros.md: Spreadsheet import keeps the leading zeros a number format shows (phone, post code, tax ID under 00000000000): which .xlsx, .ods, .xls formats count, what stays (#10622)
 - sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods, .xls and a bank's HTML table rows one at a time as typed cells, its limits [decision: here]
 - short-link-api.md: The short-link API routes cover the Short Links screen and its redirects (checked 2026-12-10): list, read, add, change, delete, answer code, patterns, the bin; restore stays in the File Manager
+- short-link-closed-destination.md: A short link to a page, file, product or address of this site the visitor may not open: what it answers, where it asks, when the visit counts, the line on the link's screens [decision: here]
 - short-link-csv-hunt.md: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left [decision: here]
 - short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried [decision: here]
 - short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators and heading, the formula guard.

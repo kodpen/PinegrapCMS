@@ -5,7 +5,7 @@
  * Tests for the device notice of a customer who writes: a WhatsApp message
  * (includes/fn/whatsapp_webhook.php) and a guest's message in a Workspace
  * room (includes/workspace/notify.php): once for a burst, again after an
- * hour while the line is unread, never twice beside the holder's own line.
+ * hour while the line is unread, never beside the conversation's own line.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,7 +57,7 @@ function test_customer_message_wakes_device_kinds()
 	pg_assert_same(array(), pg_whatsapp_webhook_events($echo, '106540352242922'), 'the shop\'s own message');
 }
 
-// The holder's own wake-up does not draw the bell row of the same message.
+// No other wake-up draws a row that woke nobody.
 function test_customer_message_wakes_device_not_drawn_twice()
 {
 	$row = array('action' => 'whatsapp_message', 'send_to' => '');
@@ -69,12 +69,12 @@ function test_customer_message_wakes_device_not_drawn_twice()
 // pg_whatsapp_inbox_wake() on a fake database: three people with a device,
 // an administrator (1), a manager (2) and a user without the contacts right
 // (3). $earlier are the sender's earlier rows, $read who has read which.
-function customer_message_wakes_device_test_whatsapp($earlier, $read, $kind = 'text', $told = false)
+function customer_message_wakes_device_test_whatsapp($earlier, $read, $kind = 'text')
 {
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
 $earlier = ' . var_export($earlier, true) . ';
 $read = ' . var_export($read, true) . ';
-$call = ' . var_export(array($kind, $told), true) . ';
+$kind = ' . var_export($kind, true) . ';
 ' . <<<'PHP'
 class db { public static $con = null; }
 $queued = array();
@@ -104,7 +104,7 @@ function db_items($sql) { if (strpos($sql, 'FROM notifications') === false) { re
 require PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php';
 foreach ($earlier as $i => $row) { $earlier[$i] = array('id' => $row[0], 'timestamp' => time() - $row[1], 'readed' => 0); }
-pg_whatsapp_inbox_wake(90, 7, array('kind' => $call[0], 'from' => '905321234567', 'from_user_id' => ''), $call[1]);
+pg_whatsapp_inbox_wake(90, 7, array('kind' => $kind, 'from' => '905321234567', 'from_user_id' => ''));
 echo json_encode(array('queued' => $queued, 'marked' => $marked, 'asked' => $asked));
 PHP
 	);
@@ -132,11 +132,9 @@ function test_customer_message_wakes_device_whatsapp()
 	$read = customer_message_wakes_device_test_whatsapp(array(array(80, 300)), array(2 => array(80)));
 	pg_assert_same(array('2 notification 90'), $read['queued'] ?? null, 'only the one who read the earlier message');
 
-	foreach (array(array('text', true), array('reaction', false)) as $case) {
-		$quiet = customer_message_wakes_device_test_whatsapp(array(), array(), $case[0], $case[1]);
-		pg_assert_same(array(), $quiet['queued'] ?? null, $case[0] . ' wakes nobody');
-		pg_assert_same(array(array('bell-only', 90)), $quiet['marked'] ?? null, $case[0] . ' is marked');
-	}
+	$quiet = customer_message_wakes_device_test_whatsapp(array(), array(), 'reaction');
+	pg_assert_same(array(), $quiet['queued'] ?? null, 'a reaction wakes nobody');
+	pg_assert_same(array(array('bell-only', 90)), $quiet['marked'] ?? null, 'and is marked');
 }
 
 // ws_notify() for a guest's message on a fake inbox of one line, written
@@ -229,15 +227,18 @@ function test_customer_message_wakes_device_guest_line_counts()
 	pg_assert_same('99+ new messages: Is it ready?', ws_inbox_guest_body('Is it ready?', 100), 'counted to a hundred');
 }
 
-// The conversation says whether its holder heard of the message.
-function test_customer_message_wakes_device_holder_wiring()
+// A message of a conversation has no bell row of its own: the conversation
+// tells its people (mail_notice.php).
+function test_customer_message_wakes_device_not_beside_a_conversation()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
+	foreach (array('stored', 'held', 'duplicate') as $status) {
+		pg_assert_true(pg_whatsapp_inbox_in_conversation(array('status' => $status)), $status);
+	}
 
-	$ingest = pg_test_function_source('ws_mail_phone_ingest');
-	pg_assert_contains("'told'            => \$told,", $ingest, 'a stored message');
-	pg_assert_contains("array('status' => 'held', 'told' =>", $ingest, 'a message over the hourly limit');
+	pg_assert_false(pg_whatsapp_inbox_in_conversation(null), 'the Workspace off, or no channel chosen');
+	pg_assert_false(pg_whatsapp_inbox_in_conversation(array('status' => 'refused')), 'no number, or the channel is archived');
 
 	$receive = pg_test_function_source('pg_whatsapp_inbox_receive');
-	pg_assert_true(strpos($receive, 'pg_whatsapp_inbox_wake(') > strpos($receive, 'pg_whatsapp_inbox_to_channel('), 'asked after the conversation');
+	$asked = strpos($receive, 'if (!pg_whatsapp_inbox_in_conversation(pg_whatsapp_inbox_to_channel(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($receive, 'create_notification(')), 'the conversation first, then the row it did not make needless');
 }

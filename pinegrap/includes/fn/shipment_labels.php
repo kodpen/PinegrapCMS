@@ -923,13 +923,18 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  *                       not collect (the order screen's question, the API's
  *                       confirm_no_collection); never given by a bulk or
  *                       automatic run
+ * @param bool   $confirm_refunded the person confirmed the label of an
+ *                       address with units refunded before they were sent in
+ *                       its box, or with nothing left to send (asked and
+ *                       given as the one before)
  * @return array ok, code, error (pg_shipment_label_create_refusal(),
- *               not_packed from pg_shipment_label_pack_refusal(), or
- *               cod_not_collected from pg_shipment_label_collect_refusal()),
+ *               not_packed from pg_shipment_label_pack_refusal(),
+ *               cod_not_collected from pg_shipment_label_collect_refusal(),
+ *               or refunded_before_sending),
  *               ship_to (with method_carrier), order, driver, uncollected
  *               (minor units the label goes without collecting, 0 for none)
  */
-function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0);
     $ready = pg_shipment_labels_ready();
@@ -997,6 +1002,16 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
         $out['uncollected'] = (!$collects && ($refusal['code'] === '')) ? $collect : 0;
     }
 
+    // What was refunded since the box was packed is asked about last.
+    if (($refusal['code'] === '') && !$return && !$confirm_refunded) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $refunded = pg_pack_box_refunded_text(pg_pack_box_refunded((int) $ship_to['id']));
+
+        if ($refunded !== '') {
+            $refusal = array('code' => 'refunded_before_sending', 'error' => $refunded);
+        }
+    }
+
     $out['code'] = $refusal['code'];
     $out['error'] = $refusal['error'];
     $out['ok'] = ($refusal['code'] === '');
@@ -1008,6 +1023,31 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
     }
 
     return $out;
+}
+
+/**
+ * A label's lines with the units its parcel holds: a line refunded before it
+ * was sent is left out, one refunded in part counts for what is left. An
+ * address with nothing left keeps its lines as ordered: a person confirmed
+ * its label. Pure.
+ *
+ * @param array $items order_items rows: id, quantity
+ * @param array $lines line id => units (pg_pack_address_units()'s lines)
+ * @return array
+ */
+function pg_shipment_label_items_to_send($items, $lines)
+{
+    $out = array();
+
+    foreach ((array) $items as $item) {
+        $item['quantity'] = $lines[(int) $item['id']]['want'] ?? $item['quantity'];
+
+        if ((int) $item['quantity'] > 0) {
+            $out[] = $item;
+        }
+    }
+
+    return $out ? $out : (array) $items;
 }
 
 /**
@@ -1078,12 +1118,13 @@ function pg_shipment_label_pack_refusal($required, $status)
  *                       for the method's pick (the bulk run, the automatic
  *                       label, the API)
  * @param bool   $confirm_no_collection as pg_shipment_label_create_check()
+ * @param bool   $confirm_refunded as pg_shipment_label_create_check()
  * @return array ok, error, code (the check's or busy, '' past it), unclear,
  *               id (the label row), number, row; past the check also
  *               uncollected and uncollected_text (the amount a confirmed
  *               label goes without collecting, 0 and '' for none)
  */
-function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $lock = pg_shipment_label_lock_name($ship_to_id);
 
@@ -1091,7 +1132,7 @@ function pg_shipment_label_create($ship_to_id, $user_id, $return = false, $chose
         return pg_shipment_label_busy_refusal();
     }
 
-    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen, $confirm_no_collection);
+    $result = pg_shipment_label_create_locked($ship_to_id, $user_id, $return, $chosen, $confirm_no_collection, $confirm_refunded);
 
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
@@ -1141,12 +1182,13 @@ function pg_shipment_label_busy_refusal()
  * @param bool   $return
  * @param string $chosen as pg_shipment_label_create()
  * @param bool   $confirm_no_collection as pg_shipment_label_create()
+ * @param bool   $confirm_refunded as pg_shipment_label_create()
  * @return array as pg_shipment_label_create()
  */
-function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false)
+function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false)
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array());
-    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection);
+    $check = pg_shipment_label_create_check($ship_to_id, $return, $chosen, $confirm_no_collection, $confirm_refunded);
 
     if (!$check['ok']) {
         $out['error'] = $check['error'];
@@ -1174,6 +1216,14 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.ship_to_id = '" . (int) $ship_to['id'] . "')" . pg_order_item_active_sql());
     $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
+
+    // The parcel holds what is still to send; a return brings back what the
+    // customer has.
+    if (!$return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $items = pg_shipment_label_items_to_send($items, pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array());
+    }
+
     $ship_to['total'] = 0;
 
     foreach ($items as $item) {
@@ -2911,23 +2961,38 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
 
 /**
  * Keeps, for the order screen's next load, the Create Label request that
- * was refused with cod_not_collected, so the screen asks whether to create
- * the label anyway. One per session; a later refusal replaces it.
+ * was refused with a question (pg_shipment_label_confirm_names()), so the
+ * screen asks whether to create the label anyway. One per session; a later
+ * refusal replaces it.
  *
  * @param int    $order_id
  * @param string $request  create-<ship_to_id>
  * @param string $chosen   the carrier chooser's driver, '' for none
  * @param string $question the refusal's sentence
+ * @param array  $confirm  the confirmations a yes sends: those given
+ *                         already and the one asked now
  * @return void
  */
-function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question)
+function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question, $confirm = array('confirm_no_collection'))
 {
     $_SESSION['software']['shipment_label_confirm'] = array(
         'order_id' => (int) $order_id,
         'request'  => (string) $request,
         'driver'   => (string) $chosen,
         'question' => (string) $question,
+        'confirm'  => array_values((array) $confirm),
     );
+}
+
+/**
+ * The refusals of Create Label a person may confirm, each with the field of
+ * the yes. Pure.
+ *
+ * @return array refusal code => field name
+ */
+function pg_shipment_label_confirm_names()
+{
+    return array('cod_not_collected' => 'confirm_no_collection', 'refunded_before_sending' => 'confirm_refunded');
 }
 
 /**
@@ -2935,7 +3000,7 @@ function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question)
  * the question is asked once; null when none was kept for this order.
  *
  * @param int $order_id
- * @return array|null order_id, request, driver, question
+ * @return array|null order_id, request, driver, question, confirm
  */
 function pg_shipment_label_confirm_take($order_id)
 {
@@ -2952,7 +3017,7 @@ function pg_shipment_label_confirm_take($order_id)
 
 /**
  * The order screen's question for a kept Create Label request: a hidden
- * form that sends the same request with confirm_no_collection, and the
+ * form that sends the same request with its confirmations, and the
  * script that asks in the panel's confirm dialog and sends it on a yes. ''
  * for no request or one of another shape. Pure but for the token field.
  *
@@ -2976,17 +3041,23 @@ function pg_shipment_label_confirm_markup($kept, $token, $send_to)
         'afterClose'  => true,
     );
 
+    $confirm = '';
+
+    foreach (array_intersect(pg_shipment_label_confirm_names(), (array) ($kept['confirm'] ?? array('confirm_no_collection'))) as $name) {
+        $confirm .= '
+            <input type="hidden" name="' . $name . '" value="1">';
+    }
+
     return '<form method="post" action="shipment_label.php" id="shipment-label-confirm-form" class="d-none">
             ' . $token . '
             <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="label_request" value="' . h($kept['request']) . '">
-            <input type="hidden" name="label_driver" value="' . h((string) ($kept['driver'] ?? '')) . '">
-            <input type="hidden" name="confirm_no_collection" value="1">
+            <input type="hidden" name="label_driver" value="' . h((string) ($kept['driver'] ?? '')) . '">' . $confirm . '
         </form>
         <script>
         (function () {
-            // A cash-on-delivery order whose carrier does not collect: the
-            // label is created only after a yes here.
+            // A cash-on-delivery order whose carrier does not collect, or a
+            // box with refunded units: the label is created only after a yes.
             var ask = ' . json_encode($ask, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
             function run() {
                 var form = document.getElementById("shipment-label-confirm-form");

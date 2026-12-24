@@ -187,7 +187,7 @@ function test_contact_import_screen()
 	pg_assert_contains('accept=".csv,.txt,text/csv,\' . PG_SHEET_IMPORT_ACCEPT . \'"', $source, 'the file box suggests CSV and the workbooks');
 	pg_assert_contains('A file exported from the contacts list can be imported as it is.', $source, 'the screen names the export');
 	pg_assert_contains('pg_import_unique_columns($column_names)', $source, 'repeated headings are left out');
-	pg_assert_same(2, substr_count($source, '$contact_values($row, $line)'), 'both import modes read the cells with their problems');
+	pg_assert_same(2, substr_count($source, '$contact_values($row, $line, $row_opt_in[\'values\'])'), 'both import modes read the cells with their problems');
 }
 
 function test_contact_import_affiliate_code_taken()

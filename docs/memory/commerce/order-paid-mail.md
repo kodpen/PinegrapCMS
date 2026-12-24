@@ -11,11 +11,11 @@ module: order_paid_mail
 
 ## When is it not sent?
 - `pg_order_paid_mail_amount()` (pure) answers 0: an order paid at checkout never comes here; nothing to pay, a cart, a cancelled order, a marketplace order (the marketplace tells its buyer), a gift card part still unpaid, a payment no longer recorded.
-- A receipt for a part of the money: only the one that makes the order paid sends it. Nor when a payment is taken back, or the order has no buyer address.
+- A receipt for a part of the money: only the one that makes the order paid sends it. Nor when a payment is taken back, or the order has no buyer address: a counter sale completed on the till stores none, so its buyer gets this mail only once an address is written on the order.
 
 ## What does it say?
 - The order's language (`pg_order_mail_lang()`): "The payment of your order #1004 has been received", and the amount in the order's currency: `orders.total`, or the gift card part when that is what was recorded last.
-- "View your order" opens the site's order page, only for an order whose account still exists (a counter sale's user is the cashier). It asks `pg_order_mail_button_drawn()`, the receipt mail's rule, where that file is installed.
+- "View your order" opens the site's order page, only for an order whose buyer has an account that still exists: it asks `pg_order_mail_button_drawn()`, the receipt mail's rule.
 
 ## Why does it wait inside an ERP receipt?
 - `erp_invoice_refresh_paid()` marks the order paid inside the receipt's transaction, which may still be rolled back. The mail is built at the end of the request from the order as it is stored then: a receipt that was undone sends nothing.

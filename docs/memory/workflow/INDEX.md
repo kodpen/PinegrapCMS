@@ -55,7 +55,7 @@
 - coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: System Info behind a switch, public test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets on screen, TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
-- decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
+- decisions-made-data.md: Decisions list, data part: starter dumps, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
 - decisions-made-files.md: Decisions list, files part: form files no view shows stay refused; RSS media counts as shown with its record; folders and files live in the File Manager; chat attachments open only for the sides
 - decisions-made-marketplace.md: Decisions list, marketplace part: n11 orders of products shipped from the n11 warehouse are not imported.
 - decisions-made-messages.md: Decisions list, messages part: which text messages are transactional (no İYS consent), the back-in-stock SMS, the cash-on-delivery code's orders, the member's SMS sign-in code.
@@ -345,6 +345,7 @@
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-330.md: Decisions made, product part 330 (2026-12-24), owner: a tick on a mailing list counts as consent to marketing e-mail, on E-mail Preferences and at the newsletter form
 - decisions-made-product-331.md: Decisions made, product part 331 (2026-12-24): how the sales figures show a gift card's sale apart (poll 437): Gift cards sold and Net sales, goals, best sellers, what customers paid
+- decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
@@ -419,6 +420,7 @@
 - decisions-made-product-99.md: Decisions list, product part 99 (2026-11-22 on): the starter sites' three dead Twitter feeds leave both dumps (social links in the footer, two regions emptied); running sites only where untouched
 - decisions-made-product.md: Decisions list, product part: express order and order preview totals, cookie window as the only translated UI text, publish-only editing, robots.txt vs noindex, ERP limits, erasure.
 - decisions-made-schema-10.md: Decisions list, schema part 10 (2026-11-01 on): search engines appended to the visitors ENUM; the ActivityPub reactions table; the joined-a-group profile action; booking deposits
+- decisions-made-schema-100.md: Decisions made, schema part 100 (2026-12-24), owner: two columns for prices stated with their tax, config.ecommerce_prices_include_tax and orders.prices_include_tax
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
@@ -508,10 +510,12 @@
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): the switch that holds known video players until the visitor answers is the config_text row cookie_consent_players, no column
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
-- decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): the three level columns of order_reports gain the value offer, so a saved order report holds the grouping by offer
+- decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): a saved order report holds the grouping by offer; the form of its columns is part 99
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
 - decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column
 - decisions-made-schema-97.md: Decisions made, schema part 97 (2026-12-24): six approvals for columns and an index of 2026.11.0 (polls 434, 438, 439, 453, 456, 466), added before their readers
+- decisions-made-schema-98.md: Decisions made, schema part 98 (2026-12-24): orders.payment_driver, a comment's announced stamp, orders invoiced outside Pinegrap, the table form_old_file
+- decisions-made-schema-99.md: Decisions made, schema part 99 (2026-12-24): the buyer's order note (orders.notes) and where it shows, a saved order report's levels as plain text, a stock location for damaged goods
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.
@@ -698,7 +702,7 @@
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]
 - sandbox-on-windows.md: A throwaway Pinegrap install on the owner's Windows machine without touching dev: a private mysqld on its own port, a git archive export, php -S, the installer by curl, CLI scripts, the API over HTTP [decision: decisions-made-workspace-31.md]
 - schema-batch-pr.md: A coordinator's schema batch PR: approved columns of several waiting jobs in one schema-only PR in the migration file's turn; what each step needs, the record, a dropped job [decision: decisions-made-schema-95.md]
-- schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: decisions-made-schema-92.md]
+- schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: here]
 - screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20) [decision: decisions-made-product-106.md, decisions-made-product-209.md, decisions-made-product-229.md, decisions-made-product-77.md]
 - screen-description-checks.md: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line [decision: here]
 - screen-follows-drawing.md: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21) [decision: here]

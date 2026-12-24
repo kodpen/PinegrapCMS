@@ -850,6 +850,7 @@ function erp_invoice_return($data)
             carrier_title = '" . escape($parent['carrier_title'] ?? '') . "',
             carrier_vkn = '" . escape($parent['carrier_vkn'] ?? '') . "',
             web_address = '" . escape($parent['web_address']) . "',
+            notes = '" . escape(($parent['direction'] === 'sales') ? erp_order_return_notes((int) $parent['order_id'], $built['lines']) : '') . "',
             created_by = '" . $created_by . "',
             created_at = '" . time() . "',
             updated_at = '" . time() . "'");
@@ -1167,7 +1168,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         // return was drawn in the parent's currency. Left in place, the
         // difference made the next closing post nothing.
         if (!erp_invoice_refresh_paid((int) $invoice['parent_invoice_id'])
-            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by)) {
+            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by, date('Y-m-d'))) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);

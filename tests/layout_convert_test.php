@@ -1032,7 +1032,7 @@ function test_lc_view_order_template()
 {
 	$r = pg_layout_convert('view order', _test_lc_template('view order'), array('state' => pg_layout_convert_state('view order', array())));
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$applied_offers', '$recurring_items', '$billing_form', '$applied_gift_cards'),
+	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$applied_offers', '$recurring_items', '!empty($vat_note)', '$billing_form', '$applied_gift_cards'),
 		array_column($r['dropped'], 'piece'));
 	$json = json_encode($r['tree'], JSON_UNESCAPED_SLASHES);
 	pg_assert_same(false, strpos($json, '<?'), 'no PHP');

@@ -3322,10 +3322,11 @@
 
     /* The address a visitor lands on, built the way the server builds it.
        The steps are prepare_catalog_item_address_name()'s: trim, transliterate
-       with the server's own accent table (cfg.asciiTable, from
-       pg_transliterate_ascii_table()), every character outside A-Z a-z 0-9
+       with the server's own table of letters (cfg.asciiTable, from
+       pg_address_ascii_table(), in its order: a pair of letters comes before
+       the letters it is made of), every character outside A-Z a-z 0-9
        [ ] _ - to an underscore, runs of underscores to one, none at either
-       end, and 'item' when nothing is left. The duplicate number the server
+       end, cut at 245 characters, and 'item' when nothing is left. The duplicate number the server
        appends ("[1]") needs the database and is not shown.
 
        The source falls back the way the save does: the catalog name, then the
@@ -3362,7 +3363,9 @@
         return raw
             .replace(/[^A-Za-z0-9\[\]_-]/g, '_')
             .replace(/_{2,}/g, '_')
-            .replace(/^_+|_+$/g, '') || 'item';
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 245)
+            .replace(/_+$/, '') || 'item';
     }
 
     /* Rich text fields are CKEditor 4 instances, and CKEditor hides the original

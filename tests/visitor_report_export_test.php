@@ -72,7 +72,7 @@ function test_visitor_report_export_cells_use_screen_names()
 function test_visitor_report_export_file_name_is_transliterated()
 {
 	$block = visitor_report_export_block();
-	$transliterate = strpos($block, 'pg_transliterate_to_ascii($export_name)');
+	$transliterate = strpos($block, 'pg_address_to_ascii($export_name)');
 	$filter = strpos($block, "preg_replace('/[^A-Za-z0-9_-]+/'");
 	pg_assert_true($transliterate !== false, 'the name is transliterated');
 	pg_assert_true($filter !== false && $transliterate < $filter, 'before the safe-set filter');

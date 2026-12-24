@@ -1566,12 +1566,16 @@ function get_view_order_screen_body($properties)
             $output_billing_information .= h(lang('PO Number')) . ': ' . h($po_number) . '<br />';
         }
         
-        if (ECOMMERCE_TAX_EXEMPT == true) {
-            // if tax-exempt was checked, or the reverse charge left a line
-            // without VAT
-            if ($tax_exempt && pg_vat_order_tax_exempt_shown(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id))) {
-                $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
-            }
+        // The tax-exempt line and the reverse charge note, as the receipt
+        // prints them: how the order was sold, whatever the setting is now.
+        $vat_billing = pg_vat_customer_billing(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id), true);
+
+        if ($vat_billing['tax_exempt']) {
+            $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
+        }
+
+        if ($vat_billing['note'] !== '') {
+            $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
         $output_unconverted_total = '';
@@ -2445,15 +2449,11 @@ function get_view_order_screen_body($properties)
             }
         }
 
-        // If tax is enabled and tax-exempt is allowed, then prepare tax-exempt
-        // value from the customer.
-        if (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT) {
-            settype($tax_exempt, 'bool');
-
-        // Otherwise force tax-exempt to be false.
-        } else {
-            $tax_exempt = false;
-        }
+        // The exemption and the reverse charge note as the receipt prints them:
+        // how the order was sold, whatever the setting is now.
+        $vat_billing = pg_vat_customer_billing(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id), true);
+        $tax_exempt = $vat_billing['tax_exempt'];
+        $vat_note = $vat_billing['note'];
 
         // get custom field information
         $query =
@@ -2658,6 +2658,7 @@ function get_view_order_screen_body($properties)
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
             'tax_exempt' => $tax_exempt,
+            'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,
             'billing_form' => $billing_form,
             'billing_form_title' => $billing_form_title,

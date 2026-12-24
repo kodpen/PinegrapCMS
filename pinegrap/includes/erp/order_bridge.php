@@ -1413,6 +1413,9 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // Still under the order's lock: a note written before the invoice.
     $written_back = erp_order_invoice_take_waybill($order_id, $invoice_id);
 
+    // The receipt the payment wrote before there was an invoice.
+    erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 
@@ -1973,14 +1976,19 @@ function erp_auto_invoice_refused($order, $reason)
 }
 
 /**
- * The note an order's invoice is issued with: the reverse charge of a VAT id
- * VIES confirmed at checkout, with the id, the time of the check and the
- * consultation number (pg_vat_order_note()); '' for any other order.
+ * The note an order's invoice is issued with, why it carries no tax: the
+ * reverse charge of a VAT id VIES confirmed at checkout, with the id, the
+ * time of the check and the consultation number (pg_vat_order_note()), or
+ * "Tax-Exempt", as the receipt says it, for an order sold with the checkout's
+ * box ticked; '' for any other order. A Turkish store's document names its
+ * reason by the lines' exemption code, and the note goes to GİB as the reason
+ * of two of them, so there the store writes it.
  *
- * @param array $order a row of orders
+ * @param array     $order   a row of orders
+ * @param bool|null $turkish the store writes Turkish documents; null asks erp_turkish_features()
  * @return string
  */
-function erp_order_invoice_notes($order)
+function erp_order_invoice_notes($order, $turkish = null)
 {
     if (!is_array($order) || !function_exists('pg_vat_order_note')) {
         return '';
@@ -1992,5 +2000,32 @@ function erp_order_invoice_notes($order)
         $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
     }
 
+    if ((pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt')
+        && !(($turkish === null) ? erp_turkish_features() : $turkish)) {
+        return lang('Tax-Exempt');
+    }
+
     return pg_vat_order_note($order);
+}
+
+/**
+ * The note a return of an order's invoice is issued with: the invoice's own
+ * reason for no tax, while a line without tax comes back. Read from the order,
+ * not from the invoice, whose note is the store's own once it is issued.
+ *
+ * @param int   $order_id
+ * @param array $lines    the return's lines (tax_rate)
+ * @return string
+ */
+function erp_order_return_notes($order_id, $lines)
+{
+    $untaxed = array_filter((array) $lines, function ($line) {
+        return (float) ($line['tax_rate'] ?? 0) == 0;
+    });
+
+    if (((int) $order_id <= 0) || !$untaxed) {
+        return '';
+    }
+
+    return erp_order_invoice_notes(db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'"));
 }

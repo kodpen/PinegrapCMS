@@ -1773,7 +1773,7 @@ th { font-weight: 600; }
  */
 function pg_legal_document_file_name($label, $order_number)
 {
-    $base = strtolower(pg_transliterate_to_ascii((string) $label));
+    $base = strtolower(pg_address_to_ascii((string) $label));
     $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', $base), '-');
     $number = preg_replace('/[^0-9A-Za-z]+/', '', (string) $order_number);
 
