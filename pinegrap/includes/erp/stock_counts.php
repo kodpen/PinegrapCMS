@@ -647,7 +647,8 @@ function erp_stock_count_line_skip_text($skip)
 /**
  * What an open count says on a site that keeps stock at several locations:
  * it sets the stock of all of them together, so a count of one shelf takes
- * the pieces of the others off. Pure.
+ * the pieces of the others off. The locations closed to sale are named as
+ * left out: their pieces are not in the stock a count sets. Pure.
  *
  * @param array $locations  pg_stock_locations()
  * @return string  '' with one location or none
@@ -660,17 +661,25 @@ function erp_stock_count_locations_text(array $locations)
 
     $default_id = pg_stock_pick_default($locations);
     $default = '';
+    $closed = array();
 
     foreach ($locations as $location) {
         if ((int) $location['id'] === $default_id) {
             $default = (string) $location['name'];
+        }
+
+        if (pg_stock_location_is_closed($location)) {
+            $closed[] = (string) $location['name'];
         }
     }
 
     return lang(array(
         'string' => 'Count the pieces at every stock location together: pieces of a counted product that you leave out are taken off its stock. The difference is written to {var:1}. To correct one location alone, change its quantity on the product screen.',
         'vars' => array($default),
-    ));
+    )) . ($closed ? ' ' . lang(array(
+        'string' => 'Leave out the pieces at locations closed to sale ({var:1}): they are not in this stock.',
+        'vars' => array(implode(', ', $closed)),
+    )) : '');
 }
 
 /**
@@ -693,7 +702,7 @@ function erp_stock_count_places_text(array $locations, array $rows, $total)
 
     foreach ($locations as $location) {
         if ($quantities[(int) $location['id']] > 0) {
-            $places[] = (string) $location['name'] . ': ' . erp_quantity_text($quantities[(int) $location['id']]);
+            $places[] = pg_stock_location_label($location) . ': ' . erp_quantity_text($quantities[(int) $location['id']]);
         }
     }
 
@@ -756,6 +765,14 @@ function erp_stock_count_apply($count_id, $user_id)
     if (!is_array($count) || ((string) $count['status'] !== 'open')) {
         erp_tx_rollback();
         return $fail(lang('Only an open count can be applied.'));
+    }
+
+    // Which locations count is held first, as every stock writer holds it
+    // before a product's rows.
+    if (pg_stock_closed_hold() === null) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     $items = (array) db_items("SELECT i.product_id, i.counted, " . (erp_stock_count_scan_stock_ready() ? "i.scan_stock, " : "") . "p.inventory, p.inventory_quantity,

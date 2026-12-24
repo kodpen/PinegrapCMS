@@ -3951,6 +3951,7 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             <label for="inventory_quantity_total" class="form-label">' . lang('Total') . '</label>
             <input type="number" id="inventory_quantity_total" class="form-control" value="' . h((int) $total) . '" readonly />
             ' . $held_line . '
+            ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
         </div>';
 }
 

@@ -1501,6 +1501,7 @@
     "What is done next, by how the action went: tell somebody when a check failed, start another scheduled action when it went well. They run in their order.": "Eylemin sonucuna göre sırada ne yapılacağı: bir kontrol başarısız olursa birine haber verin, başarılı olursa başka bir programlanmış işlemi başlatın. Sırayla çalışırlar.",
     "What is done stays. The records left wait for the next run.": "Yapılanlar kalır. Kalan kayıtlar sıradaki çalıştırmayı bekler.",
     "What is erased": "Silinecekler",
+    "What is for sale: units at a location closed to sale are not counted.": "Satılabilecek adet: satışa kapalı konumlardaki adetler sayılmaz.",
     "What is happening on our sites": "Şantiyelerimizde neler oluyor",
     "What is in it today. Movements are added on top of this figure.": "Bugün içinde ne varsa. Hareketler bu rakamın üstüne eklenir.",
     "What is in season": "Mevsimde neler var",

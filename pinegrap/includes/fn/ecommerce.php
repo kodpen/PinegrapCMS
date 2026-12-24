@@ -15054,7 +15054,7 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // The stock the cancellation put back is taken again, as far as the
     // stock holds (pg_order_stock_take_again(): never more than went back).
     $stock_again = pg_order_stock_take_again($order_id, 'panel');
-    $stock_line = pg_order_restore_stock_line(pg_order_log_number($cancelled_order), $stock_again['taken'], $stock_again['short']);
+    $stock_line = pg_order_restore_stock_line(pg_order_log_number($cancelled_order), $stock_again['taken'], $stock_again['short'], $stock_again['closed']);
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
