@@ -123,7 +123,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
 		'vat_checked_at' => array_key_exists('vat_checked_at', $row) ? api_time($row['vat_checked_at']) : null,
-		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null
+		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
+		// What the buyer wrote with the order, plain text with its line
+		// breaks; '' for none.
+		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null
 	);
 
 	foreach (api_order_money_fields() as $field) {
@@ -301,7 +304,7 @@ function api_order_shipment_answers($ship_to_id) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 
-	return api_order_shipment_answers_present(pg_recipient_answers_rows($ship_to_id));
+	return api_order_shipment_answers_present(pg_recipient_answers_rows($ship_to_id), api_order_answers_base());
 
 }
 
@@ -310,13 +313,13 @@ function api_order_shipment_answers($ship_to_id) {
 // box group's values joined by commas. The form is filled in once per address
 // and takes no file, so unit is 1 and file null. It stores a row for a field
 // left empty too; that is no answer. Pure.
-function api_order_shipment_answers_present($rows) {
+function api_order_shipment_answers_present($rows, $base_url = '/') {
 
 	$answers = array();
 
 	foreach ((array)$rows as $row) {
 
-		$value = (string)$row['data'];
+		$value = api_order_answer_out($row['data'], $base_url);
 
 		if (trim($value) === '') { continue; }
 
@@ -347,15 +350,16 @@ function api_order_shipment_answers_present($rows) {
 }
 
 // The order's kind, cancellation state, EU VAT id, payment time, the part
-// its gift cards left unpaid and the driver that took its payment, each added
-// by a later migration (type 2026.1.4, refunded_amount 2026.1.14, the
-// cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the VAT
-// id, gift_card_short and payment_driver 2026.11.0): a site that missed one
+// its gift cards left unpaid, the driver that took its payment and the buyer's
+// note, each added by a later migration (type 2026.1.4, refunded_amount
+// 2026.1.14, the cancellation 2026.1.26, refund_status 2026.1.27, paid_at
+// 2026.4.4, the VAT id, gift_card_short, payment_driver and notes 2026.11.0):
+// the API also answers while an update has yet to run them, so a site without one
 // still answers, with that field null (gift_card_short only feeds
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
 
 }
 
@@ -530,6 +534,16 @@ function api_orders_list_where($params, $statuses) {
 
 	}
 
+	// Listed unless the call leaves them out: a client that keeps the orders
+	// it reads has to see the ones it knows, also once their last line is gone.
+	if (isset($params['empty_carts']) && ($params['empty_carts'] === 'exclude')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+		$where[] = pg_order_cart_lines_sql();
+
+	}
+
 	return $where;
 
 }
@@ -701,7 +715,7 @@ function api_order_full($id) {
 	$item_rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.quantity,
 			order_items.price, order_items.tax_total, order_items.shipping,
 			order_items.product_name, order_items.ship_to_id,
-			products.name AS catalogue_name
+			products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
 		FROM order_items
 		LEFT JOIN products ON order_items.product_id = products.id
 		WHERE order_items.order_id = '" . $id . "'" . pg_order_item_active_sql('order_items') . "
@@ -728,6 +742,10 @@ function api_order_full($id) {
 			// the quantity would count it again.
 			'tax'            => api_money($item['tax_total']),
 			'shipping'       => api_money($item['shipping']),
+			// The first day of the access the line gives to a private folder:
+			// null for a line that gives none, and for one sold on pre-order
+			// until its product is out.
+			'access_from'    => pg_preorder_access_from($item, $row),
 			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array(),
 			'components'     => api_order_item_components_present(
 				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
@@ -896,11 +914,27 @@ function api_order_item_answers($order_id) {
 			AND (form_data.form_id = '0')
 		ORDER BY form_data.id ASC");
 
-	$base = (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
+	return api_order_item_answers_present($rows, api_order_answers_base());
+
+}
+
+// The site's address, with its path and the slash at the end, that an
+// answer's links and files are given under.
+function api_order_answers_base() {
+
+	return (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
 		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
 		. (defined('PATH') ? PATH : '/');
 
-	return api_order_item_answers_present($rows, $base);
+}
+
+// An answer as something outside the site can use: a rich text answer keeps
+// its links and pictures with the site's {path} token, which the order screen
+// fills when it is drawn. Here it becomes the site's address, the markup
+// stays. $base_url ends with a slash. Pure.
+function api_order_answer_out($data, $base_url) {
+
+	return str_replace('{path}', (string)$base_url, (string)$data);
 
 }
 
@@ -922,7 +956,7 @@ function api_order_item_answers_present($rows, $base_url) {
 
 		if (isset($lines[$line_id][$key])) {
 
-			$lines[$line_id][$key]['value'] .= ', ' . (string)$row['data'];
+			$lines[$line_id][$key]['value'] .= ', ' . api_order_answer_out($row['data'], $base_url);
 
 			continue;
 
@@ -947,7 +981,7 @@ function api_order_item_answers_present($rows, $base_url) {
 			'field_id' => ((int)$row['form_field_id'] > 0) ? (int)$row['form_field_id'] : null,
 			'name'     => (string)$row['name'],
 			'label'    => (isset($row['label']) && ($row['label'] !== null)) ? (string)$row['label'] : null,
-			'value'    => ($file !== null) ? $file['name'] : (string)$row['data'],
+			'value'    => ($file !== null) ? $file['name'] : api_order_answer_out($row['data'], $base_url),
 			'file'     => $file
 		);
 
@@ -990,17 +1024,6 @@ function api_order_item_file_schema() {
 
 }
 
-// Does this installation keep notes on orders?
-//
-// Asked once per request and answered from the table itself rather than from a
-// version number: the column was added by an upgrade, so its presence does not
-// follow from anything else the software can check.
-function api_orders_has_notes() {
-
-	return pg_schema_has('orders', 'notes');
-
-}
-
 // What a status change asks of an order, from the status it has ($from) to the
 // one sent ($to): 'none', 'set', 'cancel', 'restore' or 'refuse'. The store's
 // one rule, pg_order_status_move() (includes/fn/order_status.php), which the
@@ -1031,9 +1054,9 @@ function api_orders_update($params) {
 	//
 	// The order matters: cancelling runs the store's own cancellation path,
 	// which refunds and mails, and it must not run only for the call to be
-	// refused a few lines later over a notes column this installation does not
-	// have. It is also what lets a dry run mean something on this endpoint - the
-	// checks are above the first write, so X-Dry-Run answers after all of them.
+	// refused a few lines later. It is also what lets a dry run mean something
+	// on this endpoint - the checks are above the first write, so X-Dry-Run
+	// answers after all of them.
 	$move = isset($params['status'])
 		? api_orders_status_move($existing['status'], $params['status'])
 		: 'none';
@@ -1058,19 +1081,11 @@ function api_orders_update($params) {
 
 	if (isset($params['notes'])) {
 
-		// orders.notes is not part of the base schema. It arrived with an
-		// upgrade path and a good share of installations do not have it, which
-		// is why the order screen probes for it too (functions.php, the order
-		// view). Writing it blind turned a field an integration is entitled to
-		// send into a 500 with nothing in it.
-		if (!api_orders_has_notes()) {
-
-			api_fail_validation(
-				lang('This installation does not keep notes on orders.'), 'notes');
-
-		}
-
-		$set[] = "notes = '" . escape($params['notes']) . "'";
+		// A longer text was refused by the parameter's max_length; the rest
+		// of what the checkout does to a note is done here as well.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+		$note = pg_order_note_stored($params['notes']);
+		$set[] = 'notes = ' . (($note === null) ? 'NULL' : "'" . escape($note) . "'");
 
 	}
 
@@ -1132,7 +1147,9 @@ function api_orders_update($params) {
 
 		$reason = isset($params['cancellation_reason'])
 			? $params['cancellation_reason']
-			: lang(array('string' => 'Cancelled through the API by {var:1}.', 'vars' => $app['name']));
+			: function () use ($app) {
+				return lang(array('string' => 'Cancelled through the API by {var:1}.', 'vars' => $app['name']));
+			};
 
 		// put_stock_back left out: the default, put back unless the order has
 		// a tracking number (pg_order_cancel_puts_stock_back()).
@@ -2546,6 +2563,7 @@ function api_order_schema() {
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
+		'notes'               => 'string?',
 		'items' => array(array(
 			'id'             => 'integer',
 			'product_id'     => 'integer?',
@@ -2556,6 +2574,7 @@ function api_order_schema() {
 			'price'          => 'integer',
 			'tax'            => 'integer',
 			'shipping'       => 'integer',
+			'access_from'    => 'date?',
 			'answers'        => array(api_order_answer_schema()),
 			'components'     => array(array(
 				'product_id'  => 'integer',

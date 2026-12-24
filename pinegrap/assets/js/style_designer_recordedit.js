@@ -232,10 +232,8 @@ StyleDesigner.definePart('recordedit', function (K) {
     function dateText(v) {
         var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || '').trim());
         if (!m) return String(v || '');
-        var lang = (R.doc && R.doc.documentElement.lang) || undefined;
-        try {
-            return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
-        } catch (e) { return String(v); }
+        return window.PGWsDates.words(Date.UTC(+m[1], +m[2] - 1, +m[3], 12) / 1000, { day: 'numeric', month: 'long', year: 'numeric' }, 'UTC',
+            R.doc && R.doc.documentElement.lang);
     }
 
     // A field's value as one line, for the cards of a field changed meanwhile.
@@ -595,14 +593,13 @@ StyleDesigner.definePart('recordedit', function (K) {
     function calendar(s, month) {
         var v = valueOf(s.fid), m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v), now = new Date();
         var at = month || (m ? new Date(+m[1], +m[2] - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1));
-        var lang = R.doc.documentElement.lang || undefined, h = '';
-        var name;
-        try { name = at.toLocaleDateString(lang, { month: 'long', year: 'numeric' }); } catch (e) { name = (at.getMonth() + 1) + '/' + at.getFullYear(); }
+        var lang = R.doc.documentElement.lang, h = '';
+        var name = window.PGWsDates.words(Date.UTC(at.getFullYear(), at.getMonth(), 1, 12) / 1000, { month: 'long', year: 'numeric' }, 'UTC', lang);
         h += '<div class="pg-re-cal-h"><button type="button" data-re-cal="-1" aria-label="' + esc(_sdT('Previous month')) + '">&lsaquo;</button><span>' + esc(name) +
             '</span><button type="button" data-re-cal="1" aria-label="' + esc(_sdT('Next month')) + '">&rsaquo;</button></div><div class="pg-re-cal-g">';
         for (var w = 0; w < 7; w++) {
-            var wd = new Date(2024, 0, 1 + w); // a Monday
-            try { h += '<span>' + esc(wd.toLocaleDateString(lang, { weekday: 'narrow' })) + '</span>'; } catch (e) { h += '<span></span>'; }
+            // 1 January 2024 is a Monday.
+            h += '<span>' + esc(window.PGWsDates.words(Date.UTC(2024, 0, 1 + w, 12) / 1000, { weekday: 'narrow' }, 'UTC', lang)) + '</span>';
         }
         var lead = (at.getDay() + 6) % 7, days = new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate();
         for (var i = 0; i < lead; i++) h += '<span></span>';

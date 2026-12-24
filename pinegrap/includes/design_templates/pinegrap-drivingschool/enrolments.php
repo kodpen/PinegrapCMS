@@ -456,7 +456,7 @@ $enrolment_pages[] = array(
     'title'    => lang('Course Enrolment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $ds_messages_settings(lang('There is a new message about your course enrolment')),
+    'comments' => $ds_messages_settings(pg_comment_mail_subject(lang('There is a new message about your course enrolment'), 'course')),
     'tree'     => $page(array(
         $widget('enrolment_detail'),
         $comments_section(lang('Messages'), 'enrolment_messages'),

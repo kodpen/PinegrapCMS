@@ -504,6 +504,7 @@
     "If you prefer the light theme, choose Light under Appearance in My Menu at the top right.": "Açık temayı seviyorsanız sağ üstteki Menüm içinde Görünüm altından Açık'ı seçin.",
     "If you prefer the light theme, it is in the user menu at the top right.": "Açık temayı seviyorsanız sağ üstteki kullanıcı menüsünde duruyor.",
     "If you provide an IndexNow Key, search engines that support IndexNow will be automatically notified when your sitemap.xml file is updated.": "Bir IndexNow Anahtarı sağlarsanız, IndexNow'u destekleyen arama motorlarına sitemap.xml dosyanız güncellendiğinde otomatik olarak bildirilir.",
+    "If you raised a price to cover VAT, lower it.": "Bir fiyatı KDV'yi karşılamak için yükselttiyseniz düşürün.",
     "If you refuse, Google Analytics still gets a measurement without cookies: your IP address and browser details reach Google, no cookie is set.": "Reddederseniz Google Analytics yine de çerezsiz bir ölçüm alır: IP adresiniz ve tarayıcı bilgileriniz Google'a ulaşır, çerez konmaz.",
     "If you rename a status in the control panel, change the list filters with it; otherwise articles leave the site.": "Yönetim panelinde bir durumun adını değiştirirseniz liste filtrelerini de değiştirin; yoksa haberler siteden düşer.",
     "If you see a post that breaks them, report it. Only the moderators see your report, and the member who wrote the post is not told who reported it.": "Yönergelere uymayan bir gönderi görürseniz şikâyet edin. Şikâyetinizi yalnızca moderatörler görür; gönderiyi yazan üyeye kimin şikâyet ettiği söylenmez.",
@@ -735,6 +736,7 @@
     "In a few words, for example \"Sync stops after the update\".": "Birkaç kelimeyle, örneğin \"Güncellemeden sonra eşitleme duruyor\".",
     "In a hurry?": "Acil mi?",
     "In a jar": "Kavanozda",
+    "In a layout without them, add two links to the comment and choose their actions: Edit one's own comment and Delete one's own comment.": "Düzende bu bağlantılar yoksa yoruma iki bağlantı ekleyin ve eylemlerini seçin: Kendi yorumunu düzenle ve Kendi yorumunu sil.",
     "In a market, every feed gives its currency and the price the cart there charges: the fixed price, else the converted and rounded one.": "Bir pazar seçilince her besleme o pazarın para birimini ve oradaki sepetin aldığı fiyatı verir: sabit fiyatı, yoksa çevrilip yuvarlanmış fiyatı.",
     "In a meeting": "Toplantıda",
     "In a paragraph": "Bir paragrafta",
@@ -977,6 +979,7 @@
     "Inbox item": "Gelen kutusu satırı",
     "Inbox zero - nothing is waiting for you.": "Gelen kutusu tertemiz - sizi bekleyen bir şey yok.",
     "Inches": "İnç",
+    "Inches (in)": "İnç (in)",
     "Include": "Dahil Et",
     "Include Files": "Dosyaları Dahil Et",
     "Include Forms for Form Editors": "Form Düzenleyicilerinin Gönderdiği Formları Dahil Et",
@@ -1703,6 +1706,7 @@
     "It changes with every update that changes them. A run takes a request only with the version it read at its start.": "Talimatları değiştiren her güncellemeyle değişir. Bir çalışma isteği yalnızca başında okuduğu sürümle alır.",
     "It chooses the heading and text fonts from the fonts the site ships, and their weights.": "Sitenin getirdiği yazı tiplerinden başlık ve metin yazı tiplerini ve kalınlıklarını seçer.",
     "It comes by e-mail": "E-postayla gelir",
+    "It costs more and arrives two days earlier.": "Daha pahalı, iki gün erken varır.",
     "It could be": "Şunlardan biri olabilir",
     "It could be {var:1} or {var:2}: both fit the words.": "{var:1} veya {var:2} olabilir: ikisi de metne uyuyor.",
     "It could not be applied.": "Uygulanamadı.",
@@ -1898,6 +1902,8 @@
     "It will also be removed from {var:1} tax zone{suffix:1}.": "Ayrıca {var:1} vergi bölgesinden çıkarılacak.",
     "It will assist you in your local sales transactions by scanning with your barcode device.": "Barkod cihazınız ile okutarak yerel satış işlemlerinizde size yardımcı olacaktır.",
     "It will be able to:": "Şunları yapabilecek:",
+    "It will be charged as follows: {var:1}.": "Karttan şu çekimler yapılacak: {var:1}.",
+    "It will be charged {var:1} on {var:2}.": "Karttan {var:2} tarihinde {var:1} çekilecek.",
     "It will be my first time at the club: should I have read the whole book before I come?": "Kulübe ilk kez geleceğim: gelmeden önce kitabın tamamını okumuş olmam gerekir mi?",
     "It will help you to decrease the amount of product stock with the barcode device.": "Barkod cihazı ile ürün stok miktarını azaltmanıza yardımcı olacaktır.",
     "It will help you to increase the amount of product stock with the barcode device.": "Barkod cihazı ile ürün stok miktarını arttırmanıza yardımcı olacaktır.",
@@ -2270,5 +2276,6 @@
     "iyzico gave no card-side reason for this refusal. The bank's own answer is shown on the payment's detail in the iyzico panel; iyzico support can say what it means.": "iyzico bu ret için karta bağlı bir neden bildirmedi. Bankanın kendi yanıtı iyzico panelinde ödemenin detayında görünür; ne anlama geldiğini iyzico destek söyleyebilir.",
     "iyzico kept the replaced card of subscription #{var:1}: {var:2}.": "iyzico, {var:1} numaralı aboneliğin değiştirilen kartını silmedi: {var:2}.",
     "iyzico logo address": "iyzico logosunun adresi",
-    "iyzico names payment {var:1} of {var:2} {var:3}, which is not what the order was sent away with.": "iyzico'nun bildirdiği ödeme {var:1} ({var:2} {var:3}), siparişin gönderildiği ödemeyle uyuşmuyor."
+    "iyzico names payment {var:1} of {var:2} {var:3}, which is not what the order was sent away with.": "iyzico'nun bildirdiği ödeme {var:1} ({var:2} {var:3}), siparişin gönderildiği ödemeyle uyuşmuyor.",
+    "iyzico says that the renewal of subscription #{var:1} was paid ({var:2}).": "iyzico, #{var:1} numaralı aboneliğin yenilemesinin ödendiğini bildiriyor ({var:2})."
 }

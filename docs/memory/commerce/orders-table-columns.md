@@ -16,7 +16,7 @@ description: Real column names of orders and order_items (tax, shipping, user_id
 - `order_items` has NO `item_number` (SKU): take `products.name` ("Product ID / SKU") via a JOIN. `products.code` is NOT a code: it holds the product's image block HTML (`^^image_url^^` loop, the "Code" box of the product screen).
 
 ## Which columns exist only on upgraded installs?
-- `notes` (order notes): absent in legacy schema; probe with `SHOW COLUMNS FROM orders LIKE 'notes'` (`api_orders_has_notes()` does it).
+- `notes`: the buyer's note, there from 2026.11.0 on; read and written through `includes/fn/order_note.php` (`order-buyer-note.md`).
 - `member_id` is NOT on orders: it is `contacts.member_id` (FK via `orders.contact_id`).
 - Status enum: `'incomplete', 'complete', 'exported', 'cancelled'` (`'cancelled'` added 2026.1.26).
 

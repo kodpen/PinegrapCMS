@@ -1025,7 +1025,7 @@ echo
                         <hr>
                         <div class="fw-semibold">' . (($order && pg_can_open_contact($user, $order['contact_id'])) ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $order['contact_id'] . '">' . h($customer) . '</a>' : h($customer)) . '</div>
                         ' . $output_mail_to . '
-                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
+                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . pg_phone_call_link($order['billing_phone_number']) . '</div>' : '') . '
                     </div>
                 </div>
                 <div class="card mb-7">

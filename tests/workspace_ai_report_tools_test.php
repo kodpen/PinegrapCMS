@@ -153,6 +153,7 @@ function test_workspace_ai_report_tools_query()
 
 	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'interval' => 'day'), ws_report_ai_query('sales', $month, ''));
 	pg_assert_same('month', ws_report_ai_query('sales', $year, '')['interval'], 'a year by month');
+	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10', 'group_by' => 'payment_method', 'limit' => '12'), ws_report_ai_query('sales', $month, 'payment_method'), 'sales by one of the route\'s groups');
 	pg_assert_same('channel', ws_report_ai_query('visitors', $month, '')['by'], 'visitors by channel when left out');
 	pg_assert_same('country', ws_report_ai_query('visitors', $month, 'country')['by']);
 	pg_assert_same(array('from' => '2026-03-01', 'to' => '2026-03-10'), ws_report_ai_query('lead_sources', $month, ''));
@@ -202,6 +203,36 @@ function test_workspace_ai_report_tools_figures_only()
 
 	pg_assert_same(array('data' => array(array('path' => '/old', 'hits' => 3)), 'has_more' => true), $missing, 'referrer and cursor left out');
 	pg_assert_same(array('periods' => array()), ws_report_ai_figures('sales', array('periods' => array())), 'a report of figures as it is');
+}
+
+// Sales by a group: every value of the route is told to the model, and the
+// longest answer (twelve groups, the one without a value and the rest, each
+// in three currencies) stays under the tool answer's 12,000 characters.
+function test_workspace_ai_report_tools_sales_by_group()
+{
+	$tool = function ($name, $description, $properties, $required) {
+		return $properties;
+	};
+	$by = ws_report_ai_tools($tool, array('sales'))[0]['by']['description'];
+
+	foreach (array_keys(api_reports_sales_levels()) as $value) {
+		pg_assert_contains($value, $by, 'by names ' . $value);
+	}
+
+	$rows = array();
+
+	for ($number = 0; $number < 14; $number++) {
+		foreach (array('EUR', 'SEK', 'PLN') as $currency) {
+			$rows[$number . $currency] = array_merge(
+				array('group' => 'summer-campaign-' . $number, 'name' => 'summer-campaign-' . $number, 'country' => null, 'currency' => $currency, 'rest' => false, 'orders' => 1234),
+				array_fill_keys(array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total', 'gift_cards_sold', 'net_sales', 'base_total', 'base_net_sales'), 12345678)
+			);
+		}
+	}
+
+	$body = ws_report_ai_figures('sales', array('groups' => array_values($rows)));
+	pg_assert_same(array('name', 'country', 'currency', 'rest', 'orders', 'subtotal', 'discount', 'tax', 'total', 'net_sales', 'base_total'), array_keys($body['groups'][0]));
+	pg_assert_true(strlen(json_encode($body)) < 11000, 'the longest answer fits: ' . strlen(json_encode($body)));
 }
 
 // The pages and products of SEO findings become known records.

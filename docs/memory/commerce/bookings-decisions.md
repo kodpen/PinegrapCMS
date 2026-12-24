@@ -13,7 +13,7 @@ module: bookings
 - Installed templates keep working: the Salon, Clinic and Law booking pages reach new installs only (`designer/booking-templates.md`).
 
 ## Where is each part?
-- Model and slot engine [[bookings-model]]; settings `ui/booking-settings.md`; agenda `ui/booking-agenda.md`; widget `designer/booking-widget.md`, `designer/booking-widget-confirm.md`; mails, SMS, reminders [[booking-messages]]; manage page and My bookings [[booking-manage]]; API `api/api-bookings.md`; Workspace record and events `workspace/workspace-booking-record.md`.
+- Model and slot engine [[bookings-model]]; settings `ui/booking-settings.md`; agenda `ui/booking-agenda.md`; contact group rules [[booking-group-rules]]; widget `designer/booking-widget.md`, `designer/booking-widget-confirm.md`; mails, SMS, reminders [[booking-messages]]; manage page and My bookings [[booking-manage]]; API `api/api-bookings.md`; Workspace record and events `workspace/workspace-booking-record.md`.
 
 ## How long are bookings kept?
 - Cancelled rows 400 days; the privacy export and erasure cover bookings (#5032): [[booking-retention]].

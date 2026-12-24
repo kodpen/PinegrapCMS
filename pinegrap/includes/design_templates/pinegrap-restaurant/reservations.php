@@ -197,7 +197,7 @@ $reservation_pages[] = array(
 
 // One reservation request: the request, its status and the messages.
 $reservation_pages[] = $request_view('reservation_view', lang('reservation-request'), lang('Reservation Request'),
-    'reservation_detail', 'reservation_messages', lang('There is a new message about your reservation'));
+    'reservation_detail', 'reservation_messages', pg_comment_mail_subject(lang('There is a new message about your reservation'), 'reservation_date'));
 
 // My Reservations: the guest's own requests (for the staff, everybody's).
 $reservation_pages[] = array(

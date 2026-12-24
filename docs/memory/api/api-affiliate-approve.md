@@ -1,6 +1,6 @@
 ---
 name: api-affiliate-approve
-description: POST /affiliates/{id}/approve (customers:write) through pg_affiliate_approve(), its 409 answers, the Affiliate object and affiliate.approved
+description: POST /affiliates/{id}/approve (customers:write) through pg_affiliate_approve(), its 409 answers, the Affiliate object
 module: contacts
 ---
 
@@ -13,9 +13,9 @@ module: contacts
 - Answers `Affiliate` (id, email, affiliate_name, affiliate_code, approved, commission_rate as per cent: the contact's own, or the program's default while it has none, as an order earns it; it answered 0 for the default before). The rate, name and code stay the contact screen's (`POST /customers/{id}` leaves affiliate fields alone).
 
 ## Which event?
-- `affiliate.approved`: id (contact), affiliate_code, affiliate_name. Not announced: the sign-up form's automatic approval (`customer.created` is).
+- `affiliate.approved`; a new application is `affiliate.applied`. Fields, moments and who receives them: `api-affiliate-events.md`.
 
 ## Tested?
-- `tests/api_commissions_test.php`: the route and scope, the affiliate object, the event payload. Not run against a database.
+- `tests/api_commissions_test.php`: the route and scope, the affiliate object, the event payloads.
 
-Related: docs/memory/api/api-commission-writes.md
+Related: docs/memory/api/api-commission-writes.md, docs/memory/api/api-affiliate-events.md

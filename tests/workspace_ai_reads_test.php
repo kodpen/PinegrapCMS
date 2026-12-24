@@ -242,7 +242,7 @@ function test_workspace_ai_reads_orders_left_out_said()
 	);
 
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'updated_since' => '2026-12-16T10:00:00+03:00'),
+		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'updated_since' => '2026-12-16T10:00:00+03:00'),
 		ws_ai_reads_left_out_query($catalogue['orders'], array('limit' => 5), $listed),
 		'the orders left out since the oldest row listed'
 	);
@@ -250,13 +250,13 @@ function test_workspace_ai_reads_orders_left_out_said()
 	$all = $listed;
 	$all['page'] = array('has_more' => false);
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1'),
+		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1'),
 		ws_ai_reads_left_out_query($catalogue['orders'], array(), $all),
 		'every one when the list is whole'
 	);
 
 	pg_assert_same(
-		array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
+		array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1', 'email' => 'a@example.com'),
 		ws_ai_reads_left_out_query($catalogue['orders'], array('search' => ' a@example.com '), $all),
 		'one customer\'s only'
 	);

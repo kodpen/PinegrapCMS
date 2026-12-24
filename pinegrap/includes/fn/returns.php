@@ -982,6 +982,50 @@ function pg_return_held($order_id)
 }
 
 /**
+ * The product columns that say a product hands nothing over: a membership,
+ * folder access, a subscription, an event ticket. pg_return_counter_goods()
+ * and its SQL twin read them; a new kind of product is placed here.
+ *
+ * @return string[]
+ */
+function pg_return_counter_no_goods_columns()
+{
+    return array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets');
+}
+
+/**
+ * pg_return_counter_goods() as a SQL condition over a products row, joined
+ * with LEFT JOIN: a product that is gone is goods.
+ *
+ * @param bool       $shipping_on ECOMMERCE_SHIPPING
+ * @param string     $table       the products table's name or alias
+ * @param array|null $columns     the columns of
+ *                                pg_return_counter_no_goods_columns() the
+ *                                table has; null asks the schema
+ * @return string
+ */
+function pg_return_counter_goods_sql($shipping_on, $table = 'products', $columns = null)
+{
+    $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
+    // The columns may hold NULL, which the pure rule reads as not set.
+    $goods = '(COALESCE(' . $table . '.shippable, 1) = 1)';
+
+    if (!$shipping_on) {
+        $kinds = "(COALESCE(" . $table . ".selection_type, '') <> 'donation')";
+
+        foreach (pg_return_counter_no_goods_columns() as $column) {
+            if (($columns === null) ? pg_schema_has('products', $column) : in_array($column, $columns, true)) {
+                $kinds .= ' AND (COALESCE(' . $table . '.' . $column . ', 0) <= 0)';
+            }
+        }
+
+        $goods .= ' OR (' . $kinds . ')';
+    }
+
+    return '(' . $goods . ')';
+}
+
+/**
  * Whether a counter sale's line is goods handed over at the counter. The line
  * has no recipient to tell it, so its product does: a shippable one is goods,
  * and so is one deleted since, which only the person holding it can judge.
@@ -1006,7 +1050,7 @@ function pg_return_counter_goods($product, $shipping_on)
         return false;
     }
 
-    foreach (array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets') as $column) {
+    foreach (pg_return_counter_no_goods_columns() as $column) {
         if (isset($product[$column]) && ((int) $product[$column] > 0)) {
             return false;
         }
@@ -5367,6 +5411,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     pg_audit('update', 'order_return', (int) $return['id'], $old, $after,
         lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $return['id'], $plan['order']['order_number']))));
+
+    // The till an automatic receipt came into gives the money back.
+    pg_order_auto_receipt_back((int) $return['order_id']);
 
     // Announced once the outcome stands and the lock is let go: a refund the
     // service made or that was recorded, and one the service gave no clear

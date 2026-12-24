@@ -153,6 +153,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/files.php::ws_root_folder_id'                  => array('key:folder_id'),
 		'includes/workspace/flow_start_gone.php::ws_flow_start_record_state' => array('id'),
 		'includes/workspace/flow_mail_person.php::ws_flow_mail_person'     => array('id'),
+		// Whether a box of a flow has a channel to choose.
+		'includes/workspace/flow_box_lists.php::ws_flow_list_channels'     => array('kinds'),
 		'includes/workspace/flow_sms_box.php::ws_step_sms_person'          => array('id'),
 		'includes/workspace/flows.php::ws_flows_channel_names'             => array('id'),
 		'includes/workspace/flows.php::ws_flows_nav_visible'               => array('kinds', 'kinds'),

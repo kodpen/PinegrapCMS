@@ -320,6 +320,7 @@ function test_booking_confirmation_draws_the_manage_link()
 function test_booking_manage_link_is_of_an_open_booking()
 {
 	$code = '<?php define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); define("ENCRYPTION_KEY", "k");'
+		. 'require PG_FUNCTIONS_DIR . "/includes/fn/encryption_key.php";'
 		. 'function lang($text) { return $text; }'
 		. 'function pg_tr_script_url($url) { return $url; }'
 		. 'function db_item($sql) { return $GLOBALS["row"]; }'

@@ -1391,7 +1391,7 @@ function pg_whatsapp_design_own_number()
         return '';
     }
 
-    return pg_sms_number((string) db_value("SELECT mobile_phone FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'"));
+    return pg_sms_contact_number((int) USER_CONTACT_ID);
 }
 
 

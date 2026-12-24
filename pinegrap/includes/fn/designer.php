@@ -1063,9 +1063,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_item_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
-                return pg_sw_name_quantity_boxes(
+                return pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(
                     _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg), '/^quantity$/'
-                );
+                ), '/^quantity$/');
             }
 
             // 'form_item_view' — single submitted-form detail. Reads ?r= from URL,
@@ -1156,9 +1156,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 // The visitor's last submit is read before rendering: the
                 // widget drops the form from the session as it draws.
                 $legal_values = pg_legal_documents_form_values('express_order');
-                return pg_legal_documents_inject(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
+                return pg_legal_documents_inject(pg_sw_quantity_boxes_as_text(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_express_order($tree_json, $sid, $cfg);
-                }), $legal_values);
+                }), '/^quantity\[\d+\]$/'), $legal_values);
             }
 
             // 'order_view' — renders a single completed order (id from $_GET['order_id']).
@@ -5528,7 +5528,7 @@ function _pg_fancybox_assets_once()
          // The viewer names a picture after data-alt, else "Image #0": the
          // link's own name or its picture's alt is given first.
          . '<script>(function(){'
-         . 'var opts={Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
+         . 'var opts={' . pg_fancybox_rtl_option(pg_tr_mail_language()) . 'Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
          . 'function names(){'
          .   'document.querySelectorAll("[data-fancybox]:not([data-alt])").forEach(function(a){'
          .     'var i=a.querySelector("img"),n=a.getAttribute("aria-label")||(i&&i.getAttribute("alt"))||a.getAttribute("title");'
@@ -5544,6 +5544,19 @@ function _pg_fancybox_assets_once()
          . '};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",pgInit);}else{pgInit();}'
          . '})();</script>';
+}
+
+/**
+ * The option by which the picture viewer goes from right to left on a page in
+ * such a language: next stands on the left, and the arrow keys and the swipe
+ * follow. '' for any other language.
+ *
+ * @param string $language the language the page is drawn in
+ * @return string
+ */
+function pg_fancybox_rtl_option($language)
+{
+    return pg_tr_language_rtl($language) ? 'Carousel:{rtl:true},' : '';
 }
 
 /**
@@ -7943,6 +7956,8 @@ function get_style_designer_regions_as_json()
     // The city and state label words of the store's default country, for
     // the address widgets' starters and canvas (İlçe and İl for Turkey).
     $data['address_labels'] = pg_address_labels_editor_config(pg_address_default_country());
+    // The store's word for its tax and whether an order asks a tax office.
+    $data['country_words'] = pg_country_words_editor_config();
 
     // JSON_HEX_TAG ensures < and > are Unicode-escaped (\u003C / \u003E),
     // so a value containing "</script>" never closes the surrounding <script> tag.
@@ -9234,7 +9249,8 @@ function pg_design_template($id)
     if (array_key_exists($id, $one)) return $one[$id];
     $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php';
     if (is_file($file)) {
-        $tpl = _pg_tpl_builtin_load($file);
+        // In the words of the store's country (its tax, the sample number).
+        $tpl = pg_design_template_for_store(_pg_tpl_builtin_load($file));
     } else {
         $tpl = function_exists('pg_design_template_custom_get') ? pg_design_template_custom_get($id) : null;
         if ($tpl && !_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) $tpl = null;
@@ -11244,7 +11260,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
         $tree = ($kind !== '' && isset($starters[$kind]))
-            ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
+            ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {

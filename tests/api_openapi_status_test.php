@@ -173,7 +173,7 @@ function test_api_openapi_status_dry_run_answer_requires_its_fields()
 	$schema = api_openapi_dry_run_schema();
 
 	pg_assert_same(array('dry_run', 'would', 'resource'), $schema['required']);
-	pg_assert_same(array('dry_run', 'would', 'resource', 'detail'), array_keys($schema['properties']));
+	pg_assert_same(array('dry_run', 'would', 'resource', 'detail', 'warnings'), array_keys($schema['properties']));
 
 	$objects = api_openapi_objects() + ws_openapi_objects() + erp_openapi_objects() + translate_openapi_objects();
 

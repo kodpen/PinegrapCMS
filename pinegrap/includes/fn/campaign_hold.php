@@ -524,6 +524,10 @@ function pg_email_campaign_close_begun($campaign, $now, $log_user)
 {
     static $events = array();
 
+    if (($campaign['action'] ?? '') === 'booking_reminder') {
+        return pg_email_campaign_close_begun_booking($campaign, $now, $log_user);
+    }
+
     if (($campaign['action'] ?? '') !== 'calendar_event_reserved') {
         return false;
     }
@@ -569,6 +573,40 @@ function pg_email_campaign_close_begun($campaign, $now, $log_user)
 }
 
 /**
+ * pg_email_campaign_close_begun() for a booking's reminder: it says that the
+ * booking is ahead, whatever time its profile sends it at.
+ *
+ * @param array  $campaign  id, action_item_id (the booking),
+ *                          email_campaign_profile_id
+ * @param int    $now
+ * @param string $log_user
+ * @return bool whether it was closed
+ */
+function pg_email_campaign_close_begun_booking($campaign, $now, $log_user)
+{
+    $start = pg_booking_ready() ? (int) db_value("SELECT start_at FROM bookings WHERE id = '" . (int) $campaign['action_item_id'] . "'") : 0;
+
+    if (($start <= 0) || ($start > (int) $now)) {
+        return false;
+    }
+
+    $result = db_q("UPDATE email_campaigns SET status = 'complete' WHERE (id = ?) AND (status = 'ready')", array((string) (int) $campaign['id']));
+
+    if (($result === false) || (mysqli_affected_rows(db::$con) !== 1)) {
+        return false;
+    }
+
+    pg_email_campaign_create_follow_ups((int) $campaign['id'], (int) $campaign['email_campaign_profile_id']);
+
+    log_activity(lang(array(
+        'string' => 'The reminder of booking #{var:1} was not sent: the booking has begun.',
+        'vars'   => array((int) $campaign['action_item_id']),
+    )), $log_user);
+
+    return true;
+}
+
+/**
  * pg_email_campaign_close_begun() for every event message that is due. Asked
  * by the campaign job before it picks recipients.
  *
@@ -585,7 +623,7 @@ function pg_email_campaigns_close_begun($now, $log_user)
         FROM email_campaigns
         WHERE
             (status = 'ready')
-            AND (action = 'calendar_event_reserved')
+            AND (action IN ('calendar_event_reserved', 'booking_reminder'))
             AND (start_time <= NOW())
         ORDER BY id") as $campaign) {
 

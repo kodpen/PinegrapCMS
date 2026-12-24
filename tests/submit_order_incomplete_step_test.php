@@ -41,6 +41,7 @@ function submit_order_step($recipient, $shipping_id, $billing_id, $without = arr
 		function db($sql) { return (strpos($sql, "FROM ship_tos") !== false) ? ' . (int) $recipient . ' : 0; }
 		function go($url) { echo json_encode(array($url, $GLOBALS["marked"])); exit; }
 		function log_activity($message) {}
+		function pg_log_lang($text) { return $text["string"]; }
 		function check_banned_ip_addresses($action) {}
 		function pg_payment_posted_secret($name) { return ""; }
 		function pg_payment_is_return_mode($mode) { return $mode !== ""; }

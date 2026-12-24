@@ -31,16 +31,59 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The mapping rows: the group the categories are made under and the folder
- * the pictures are stored in.
+ * the pictures are stored in. A heading naming a unit that is not known
+ * ("Length (cubit)") adds the row that asks it, with the heading under it.
  *
+ * @param string $file the uploaded export
  * @return array
  */
-function pg_import_woocommerce_mapping()
+function pg_import_woocommerce_mapping($file = '')
 {
-    return array(
+    $handle = ((string) $file !== '') ? @fopen($file, 'rb') : false;
+    $header = array();
+    $unknown = array();
+
+    if ($handle) {
+        $header = pg_import_woocommerce_header($handle)['header'];
+        fclose($handle);
+    }
+
+    foreach (pg_import_woocommerce_measure_columns($header) as $heading => $column) {
+        if (!$column[2]) {
+            $unknown[($column[0] === 'weight') ? 'weight_unit' : 'dimension_unit'][] = $heading;
+        }
+    }
+
+    $rows = array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
         'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
     );
+
+    foreach ($unknown as $name => $headings) {
+        $rows[$name] = pg_import_measure_unit_row($name, '', lang(array('string' => 'The file names a unit that is not known here: {var:1}. Choose the unit its figures are in.', 'vars' => array(implode(', ', $headings)))));
+    }
+
+    return $rows;
+}
+
+/**
+ * The separator and the headings, in lower case, of an open file; the
+ * handle is left at the first row.
+ *
+ * @param resource $handle
+ * @return array{separator:string,header:string[]}
+ */
+function pg_import_woocommerce_header($handle)
+{
+    if (fread($handle, 3) !== "\xEF\xBB\xBF") {
+        rewind($handle);
+    }
+
+    $separator = pg_csv_read_separator($handle);
+
+    return array('separator' => $separator, 'header' => array_map(function ($cell) {
+        return mb_strtolower(trim((string) $cell));
+    }, (array) fgetcsv($handle, 0, $separator, '"', '\\')));
 }
 
 /**
@@ -61,14 +104,7 @@ function pg_import_woocommerce_open($file)
         return $cursor;
     }
 
-    if (fread($handle, 3) !== "\xEF\xBB\xBF") {
-        rewind($handle);
-    }
-
-    $cursor['separator'] = pg_csv_read_separator($handle);
-    $cursor['header'] = array_map(function ($cell) {
-        return mb_strtolower(trim((string) $cell));
-    }, (array) fgetcsv($handle, 0, $cursor['separator'], '"', '\\'));
+    $cursor = array_merge($cursor, pg_import_woocommerce_header($handle));
     $cursor['offset'] = (int) ftell($handle);
 
     while (true) {
@@ -405,38 +441,69 @@ function pg_import_woocommerce_options($row)
 }
 
 /**
- * The weight of a row in pounds, the unit products.weight holds. The
- * column is named with the shop's unit, as "Weight (kg)", "Weight (g)",
- * "Weight (lbs)" or "Weight (oz)"; one without a unit is in kilograms,
- * WooCommerce's default. A decimal comma is read too; '' when the cell is
- * empty or not a number. Pure.
+ * The weight, length, width and height headings of the file and the unit
+ * each names, as "Weight (kg)", "Weight (lbs)" or "Length (cm)":
+ * heading => array(field, unit, known). A heading without a unit is in
+ * kilograms or centimetres, WooCommerce's defaults. known is false for a
+ * unit pg_measure_units() has not, which the plan step asks. Pure.
  *
- * @param array $row lower-case header => cell
- * @return string
+ * @param string[] $header lower-case headings
+ * @return array<string,array{0:string,1:string,2:bool}>
  */
-function pg_import_woocommerce_weight($row)
+function pg_import_woocommerce_measure_columns($header)
 {
-    foreach ($row as $column => $cell) {
-        if (strpos((string) $column, 'weight') !== 0) {
+    $columns = array();
+
+    foreach ($header as $heading) {
+        if (!preg_match('/^(weight|length|width|height)\s*(?:\((.*)\))?$/us', (string) $heading, $match)) {
             continue;
         }
 
-        $figure = trim((string) $cell);
+        $unit = rtrim(trim((string) ($match[2] ?? '')), '.');
+
+        if ($unit === '') {
+            $unit = ($match[1] === 'weight') ? 'kg' : 'cm';
+        }
+
+        $columns[(string) $heading] = array($match[1], $unit, isset(pg_measure_units($match[1])[$unit]));
+    }
+
+    return $columns;
+}
+
+/**
+ * The weight and sizes of a row by the keys the product writer reads:
+ * 'weight' in pounds and 'length', 'width', 'height' in inches, as products
+ * keeps them, '' when the cell is empty or not a number; a figure whose unit
+ * is not known goes as written under weight_figure, length_figure and so on.
+ * A decimal comma is read too. Pure.
+ *
+ * @param array $row lower-case header => cell
+ * @return array<string,string>
+ */
+function pg_import_woocommerce_measures($row)
+{
+    $measures = array('weight' => '', 'length' => '', 'width' => '', 'height' => '');
+
+    foreach (pg_import_woocommerce_measure_columns(array_keys($row)) as $heading => $column) {
+        $figure = trim((string) $row[$heading]);
 
         if ((strpos($figure, ',') !== false) && (strpos($figure, '.') === false)) {
             $figure = str_replace(',', '.', $figure);
         }
 
         if (!is_numeric($figure)) {
-            return '';
+            continue;
         }
 
-        $unit = preg_match('/\(\s*([a-z]+)\s*\)/', (string) $column, $match) ? $match[1] : 'kg';
-
-        return pg_import_weight_pounds((float) $figure, $unit);
+        if ($column[2]) {
+            $measures[$column[0]] = pg_import_measure($figure, $column[1], $column[0]);
+        } else {
+            $measures[$column[0] . '_figure'] = $figure;
+        }
     }
 
-    return '';
+    return $measures;
 }
 
 /**
@@ -477,14 +544,13 @@ function pg_import_woocommerce_item($row, $children, $line)
         'price'       => $money['price'],
         'compare_at'  => $money['compare_at'],
         'stock'       => pg_import_woocommerce_stock($row),
-        'weight'      => '',
         'axes'        => array(),
         'variants'    => array(),
         'notes'       => array(),
         'error'       => '',
     );
 
-    $data['weight'] = pg_import_woocommerce_weight($row);
+    $data += pg_import_woocommerce_measures($row);
 
     if ($type === 'variation') {
         $data['error'] = lang(array('string' => 'Its parent product ({var:1}) is not in the file.', 'vars' => array($row['parent'])));
@@ -544,7 +610,7 @@ function pg_import_woocommerce_variant($row, $parent)
         'images'     => pg_import_woocommerce_list($row['images']),
         'options'    => pg_import_woocommerce_options($row),
         'error'      => '',
-    );
+    ) + pg_import_woocommerce_measures($row);
 
     if ($money['refused'] !== '') {
         $variant['error'] = lang(array('string' => 'Variation {var:1} is left out: {var:2}', 'vars' => array($label, $money['refused'])));

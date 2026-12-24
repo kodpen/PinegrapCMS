@@ -237,11 +237,12 @@ function pg_sms_code_on($purpose)
  *                               ('On Account' already read as offline)
  * @param bool   $on_account     the order goes on the member's account
  * @param bool   $on             pg_sms_code_on('cod')
+ * @param bool   $hands_over          pg_order_hands_over()
  * @return bool
  */
-function pg_sms_cod_applies($payment_method, $on_account, $on)
+function pg_sms_cod_applies($payment_method, $on_account, $on, $hands_over)
 {
-    return $on && pg_order_is_cod($payment_method, $on_account, true);
+    return $on && pg_order_is_cod($payment_method, $on_account, true, $hands_over);
 }
 
 /**
@@ -277,7 +278,7 @@ function pg_sms_signin_number($user_id)
     }
 
     $row = db_item(
-        "SELECT user.user_role, contacts.mobile_phone
+        "SELECT user.user_role, contacts.mobile_phone, contacts.home_country, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_id = '" . (int) $user_id . "'");
@@ -286,7 +287,7 @@ function pg_sms_signin_number($user_id)
         return '';
     }
 
-    $number = pg_sms_number((string) $row['mobile_phone']);
+    $number = pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row));
 
     return pg_sms_signin_offered($row['user_role'], pg_mfa_has_factor($user_id), true, $number) ? $number : '';
 }
@@ -372,11 +373,13 @@ function pg_sms_code_throttled($purpose, $subject, $number)
  * @param string $purpose
  * @param string $subject
  * @param string $phone the number as typed
+ * @param string $country the billing country, by which a number without a
+ *                        country code is read
  * @return array error ('' sent, 'off', 'number', 'limit', 'send'), masked
  */
-function pg_sms_code_send($purpose, $subject, $phone)
+function pg_sms_code_send($purpose, $subject, $phone, $country = '')
 {
-    $number = pg_sms_number($phone);
+    $number = pg_sms_number($phone, $country);
 
     if (!pg_sms_code_on($purpose) || ((string) $subject === '')) {
         return array('error' => 'off', 'masked' => '');
@@ -419,12 +422,13 @@ function pg_sms_code_send($purpose, $subject, $phone)
  * @param string $subject
  * @param string $phone the number the code must have gone to, as stored
  * @param string $code
+ * @param string $country as pg_sms_code_send() was given it
  * @return string '' accepted, 'number', 'code_missing', 'code_wrong',
  *                'code_expired'
  */
-function pg_sms_code_verify($purpose, $subject, $phone, $code)
+function pg_sms_code_verify($purpose, $subject, $phone, $code, $country = '')
 {
-    $number = pg_sms_number($phone);
+    $number = pg_sms_number($phone, $country);
 
     if ($number === '') {
         return 'number';
@@ -479,11 +483,12 @@ function pg_sms_code_sentence($error, $masked = '')
  * button asks sms_code.php for a code to the billing phone number typed on
  * the form, or the one the order has.
  *
- * @return string '' while the code is not asked for
+ * @return string '' while the code is not asked for, and for a cart that
+ *                hands no goods over
  */
 function pg_sms_cod_field_html()
 {
-    if (!pg_sms_code_on('cod')) {
+    if (!pg_sms_code_on('cod') || !pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
         return '';
     }
 
@@ -521,6 +526,9 @@ function pg_sms_cod_field_html()
         // The page's language, so the sentence and the SMS come in it.
         .   'var lang=document.documentElement.getAttribute("data-pg-lang");if(lang)data.append("pg_lang",lang);'
         .   'if(phone&&phone.value)data.append("phone",phone.value);'
+        // The country chosen beside it, by which a number without a country
+        // code is read, as the order is when it is placed.
+        .   'var country=form.querySelector("[name=billing_country]");if(country&&country.value)data.append("country",country.value);'
         .   'button.disabled=true;status.textContent=texts.sending;'
         .   'fetch(box.getAttribute("data-url"),{method:"POST",body:data,credentials:"same-origin",headers:{"X-Requested-With":"XMLHttpRequest"}})'
         .   '.then(function(r){return r.json();})'

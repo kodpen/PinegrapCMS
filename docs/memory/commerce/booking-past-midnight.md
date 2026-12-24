@@ -22,7 +22,12 @@ module: bookings, booking_agenda
 - What the customer reads (`pg_booking_message_times()`) dates the end of a whole day only; a night booking stays `22:00 – 02:00` there.
 - An end that is offered comes from `pg_booking_end_at()`, never from start plus minutes: a whole day is 23 or 25 hours when the clocks change.
 - In the hour the clocks repeat, New booking and "Move or hand over" name the zone of two times that read the same (`1:00 AM – 1:30 AM CDT`, `… CST`: `pg_booking_agenda_slot_labels()`), and a range that would read backwards names it on both ends. Before, New booking kept its times by their text and offered only the second of the two.
-- The day and week views draw a booking on the day it starts only; the Workspace calendars draw it on every day it touches, until `24:00`.
+
+## On which days do the staff screens draw it?
+- Bookings by day and by week: on every day it touches (#20061), as the Workspace calendars do. On a later day it reads from the day's first minute, `00:00 – 02:00`, with "Started at 12/23/2026 22:00" under it; both pieces open the same booking, and each day's count holds it. One that ends exactly at midnight is not on the next day.
+- Before, a night stood on its first day only, so the staff of the second day read the place as free.
+- `pg_booking_agenda_rows(…, $under_way = true)` also reads what began up to two days before the period and is still on (a service is a day at most); `pg_booking_agenda_by_day()` adds `piece_start`. The staff member's own scope is the same condition.
+- The month's list names a booking once, on its start. The dashboard's Bookings card lists one still on from yesterday, its time with the date.
 
 Tests: `tests/three_branches_hunt_test.php`, `tests/booking_agenda_test.php`.
 

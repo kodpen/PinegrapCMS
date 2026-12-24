@@ -236,7 +236,7 @@ function test_provider_keys_a_bank_refusal_stays_the_customers()
 	$rows = array(7 => provider_keys_test_row(7));
 	$calls = array();
 	$missing = array();
-	$answers = array('stripe' => array('success' => false, 'error' => 'Declined', 'raw' => array('code' => 'card_declined')));
+	$answers = array('stripe' => array('success' => false, 'charge' => 'refused', 'error' => 'Declined', 'raw' => array('code' => 'card_declined')));
 
 	pg_assert_same('failed', pg_subscription_renewal_run_row(7, mktime(10, 0, 0, 4, 1, 2027), provider_keys_test_io($rows, $calls, $missing, $answers)));
 	pg_assert_same(array('past_due', 1), array($rows[7]['status'], $rows[7]['retry_count']));
@@ -338,7 +338,7 @@ function test_provider_keys_alert_names_the_service()
 		}
 	}
 
-	pg_assert_same(4, $found);
+	pg_assert_same(7, $found);
 }
 
 function test_provider_keys_card_page_sends_the_customer_to_the_shop()

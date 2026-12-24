@@ -87,11 +87,13 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// Each unit ordered gives an event ticket with a QR code once the
 		// order is completed and Tickets is on (includes/fn/event_tickets.php).
 		'gives_tickets'     => !empty($row['gives_tickets']),
-		// In pounds as it is kept, or in the site's unit where the caller asked
-		// for it (units=site). dimension_unit is the one of the product's
-		// length, width and height, which a write takes.
+		// In pounds and inches as they are kept, or in the site's units where
+		// the caller asked for them (units=site). Null where none is set.
 		'weight'            => api_product_measure_weight($row['weight'], $metric),
 		'weight_unit'       => api_product_measure_unit_names($metric)['weight_unit'],
+		'length'            => api_product_measure_size($row['length'], $metric),
+		'width'             => api_product_measure_size($row['width'], $metric),
+		'height'            => api_product_measure_size($row['height'], $metric),
 		'dimension_unit'    => api_product_measure_unit_names($metric)['dimension_unit'],
 		// Customs data declared on labels of parcels sent abroad; null means
 		// none, and the label service's shop default is used.
@@ -350,6 +352,7 @@ function api_product_select() {
 			products.title, products.short_description, products.brand,
 			products.gtin, products.mpn, products.image_name, products.taxable,
 			products.shippable, products.free_shipping, products.weight,
+			products.length, products.width, products.height,
 			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.tax_rate,
 			" . api_product_fields_select() . "
@@ -1709,6 +1712,20 @@ function api_products_update($params) {
 	// API keep the score of the title it replaced.
 	$set[] = "seo_analysis_current = '0'";
 
+	// Taken off sale, the product goes on in the bundles that hold it and the
+	// subscriptions that renew it: said in warnings, in a rehearsal too.
+	$off_sale = '';
+
+	if (array_key_exists('enabled', $params) && !$params['enabled']) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+		$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(pg_products_on_sale_among(array($id))), false);
+
+	}
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	api_dry_run_stop('updated', 'product', array('id' => $id, 'fields' => count($set)));
 
 	$audit_before = pg_audit_fetch('products', $id);
@@ -1849,6 +1866,9 @@ function api_products_update($params) {
 	pg_bundle_preorder_moved($id, $ships_from_was);
 
 	pg_audit_record('update', 'products', $id, $audit_before);
+
+	// Pre-order switched off or stock put in: the files sold on it open now.
+	pg_preorder_files_open($id);
 
 	log_activity(lang(array(
 		'string' => 'Product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -2907,6 +2927,9 @@ function api_product_schema() {
 		'gives_tickets'     => 'boolean',
 		'weight'            => 'number?',
 		'weight_unit'       => 'string',
+		'length'            => 'number?',
+		'width'             => 'number?',
+		'height'            => 'number?',
 		'dimension_unit'    => 'string',
 		// '' in the column (the shop default) answers null.
 		'hs_code'           => 'string?',
@@ -2927,6 +2950,14 @@ function api_product_schema() {
 		'updated_at_unix' => 'integer',
 		'seo'             => 'Seo'
 	) + api_product_fields_schema();
+
+}
+
+// What POST and PATCH /products/{id} answer with: the product, and what the
+// write has to say beside it (api_answer_warnings()).
+function api_product_updated_schema() {
+
+	return api_product_schema() + array('warnings' => 'string[]');
 
 }
 

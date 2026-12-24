@@ -52,7 +52,7 @@ $commerce_head = '
 // tax zone (or, where the switch is on, its country's rate), and a shipped
 // product goes out by a method whose zone lists a country.
 $commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
-    || (bool) db_value("SELECT 1 FROM tax_zones INNER JOIN tax_zones_countries_xref ON tax_zones_countries_xref.tax_zone_id = tax_zones.id LIMIT 1");
+    || (bool) db_value(pg_tax_zone_covers_sql());
 $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
 
 // ── Store ──
@@ -628,7 +628,7 @@ $commerce_parts['payments'] = array('html' => '
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
                             <input type="number" min="0" max="255" step="1" class="form-ghost text-end" id="ecommerce_offline_payment_cancel_days" name="ecommerce_offline_payment_cancel_days" value="' . (int) $ecommerce_offline_payment_cancel_days . '" aria-describedby="ecommerce_offline_payment_cancel_days_help"/>
                         </label>
-                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period does not apply: those orders count as cash on delivery and are never cancelled for a missing transfer.') . '</div>
+                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period applies only to orders without goods (a download, a membership, an event ticket): an order with goods counts as cash on delivery and is never cancelled for a missing transfer.') . '</div>
                     </div>' . pg_commerce_settings_group(lang('After the order')) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="ecommerce_private_folder_id">' . lang('Grant private access') . '</label>

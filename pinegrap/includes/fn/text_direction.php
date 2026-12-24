@@ -7,6 +7,8 @@
  * last pass (pg_tr_finalize()) adds for them:
  *
  *   - Bootstrap's own right-to-left file in place of the usual one,
+ *   - assets/css/pg_rtl.css: the software's own texts take the direction of
+ *     their first letter, and icons that point sideways are mirrored,
  *   - a left-to-right mark before a telephone number and a signed amount,
  *     which the browser would otherwise show turned round ("4567 123 50 971+",
  *     "$36.50-"),
@@ -15,7 +17,8 @@
  *
  * A page read from left to right passes unchanged, byte for byte.
  *
- * And the numbers an Arabic or Persian keyboard types (pg_posted_digits()).
+ * And the numbers an Arabic or Persian keyboard, or a Japanese or Chinese
+ * input method, types (pg_posted_digits()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -170,19 +173,80 @@ function pg_html_says_rtl($html)
 }
 
 /**
+ * The address of the stylesheet of a page read from right to left. The page
+ * links it, and so do the designer's canvas and preview.
+ *
+ * @return string
+ */
+function pg_rtl_sheet_url()
+{
+    return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '')
+        . '/assets/css/pg_rtl.css?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+}
+
+/**
+ * The text containers of pg_rtl.css for the <style> of an e-mail, which can
+ * load no file of the site. Only the selectors every mail program that reads
+ * a <style> knows: a tag, a class, one inside the other. A mail program that
+ * reads none, or not unicode-bidi, shows the text as it did.
+ *
+ * @return string
+ */
+function pg_rtl_mail_css()
+{
+    static $css = null;
+
+    if ($css === null) {
+        $sheet = (string) preg_replace('~/\*.*?\*/~s', '', (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css'));
+        $list = array();
+
+        foreach (explode(',', (string) strstr($sheet, '{', true)) as $selector) {
+            $selector = trim($selector);
+
+            if (preg_match('~^[a-z0-9._ -]+$~i', $selector) && !preg_match('~pg-cc|^button$~', $selector)) {
+                $list[] = $selector;
+            }
+        }
+
+        $css = $list ? implode(',', $list) . '{unicode-bidi:plaintext}html,body{text-align:right}' : '';
+    }
+
+    return $css;
+}
+
+/**
+ * Markup put at the start of a document's <head>, so that whatever the design
+ * says about the same element comes after it.
+ *
+ * @param string $html
+ * @param string $markup
+ * @return string the document as it came when it has no <head>
+ */
+function pg_rtl_head_start($html, $markup)
+{
+    return (string) preg_replace_callback('~<head\b[^>]*>~i', function ($match) use ($markup) {
+        return $match[0] . $markup;
+    }, $html, 1);
+}
+
+/**
  * The last pass of a page whose <html> says dir="rtl"; any other page comes
  * back as it was.
  *
  * @param string $content the assembled page
+ * @param bool   $mail    an e-mail, which carries the rules for texts itself
  * @return string
  */
-function pg_tr_rtl_page($content)
+function pg_tr_rtl_page($content, $mail = false)
 {
     if (!pg_html_says_rtl($content)) {
         return $content;
     }
 
     $content = pg_rtl_html_marks(pg_tr_bootstrap_rtl($content));
+    $content = pg_rtl_head_start($content, $mail
+        ? '<style>' . pg_rtl_mail_css() . '</style>'
+        : '<link rel="stylesheet" href="' . h(pg_rtl_sheet_url()) . '">');
 
     // Groups of digits typed with spaces between them ("4242 4242", "12 / 28")
     // would stand in the opposite order. A browser does this for a telephone
@@ -218,7 +282,7 @@ function pg_tr_rtl_mail($html)
         return $html;
     }
 
-    $marked = pg_tr_rtl_page($html);
+    $marked = pg_tr_rtl_page($html, true);
 
     return (string) preg_replace('~<body\b(?![^>]*\sdir\s*=)~i', '<body dir="rtl"', $marked, 1);
 }
@@ -238,6 +302,11 @@ function pg_posted_digits(array $post)
     foreach ($post as $key => $value) {
         if (is_array($value)) {
             $post[$key] = pg_posted_digits($value);
+        } elseif (is_string($value) && preg_match('~\xEF\xBC~', $value) && !preg_match('~pass|token~i', (string) $key)
+            && preg_match('~^(?=.*[\x{FF10}-\x{FF19}])[0-9\x{FF10}-\x{FF19}\x{FF08}\x{FF09}\x{FF0B}-\x{FF0F}\x{FF1A}\x{2010}-\x{2015}\x{2212}\x{30FC}\x{3000}\s+().,/:-]+$~Du', $value)) {
+            // Full-width digits; between them the dash is often the long sound
+            // mark or the minus sign, which stand on the same key.
+            $post[$key] = trim((string) preg_replace('~[\x{2010}-\x{2015}\x{2212}\x{30FC}]~u', '-', pg_full_width_plain($value)));
         } elseif (is_string($value) && preg_match('~[\xD9\xDB]~', $value) && !preg_match('~pass|token~i', (string) $key)
             && preg_match('~^(?=.*[\x{0660}-\x{0669}\x{06F0}-\x{06F9}])[0-9\x{0660}-\x{0669}\x{06F0}-\x{06F9}\x{066B}\x{066C}\x{200E}\x{200F}\x{061C}\s+().,/:-]+$~Du', $value)) {
             $post[$key] = strtr($value, array(

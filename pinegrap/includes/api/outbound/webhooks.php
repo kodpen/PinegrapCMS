@@ -102,8 +102,8 @@ function api_webhook_core_events() {
 		// product_id, status, previous_status, kind (the history event),
 		// order_id (the renewal order), amount, currency, next_charge_at,
 		// retry_count, product_name, order_number (the renewal order's),
-		// new_amount and new_amount_date (a price change told but not charged
-		// yet) follow, never the card or its links. next_charge_at is null for a
+		// new_amount, new_amount_date and new_amount_reason (a price change told
+		// but not charged yet) follow, never the card or its links. next_charge_at is null for a
 		// subscription cancelled with a payment due (it ends at the renewal
 		// job's next run) or while a renewal payment is being settled; a paused
 		// one keeps its date, and a resume after it moves to the next of the
@@ -166,11 +166,12 @@ function api_webhook_core_events() {
 		// the order's completion; a restore giving it again is credit.issued.
 		'referral.rewarded' => 'A friend\'s completed order earned its referrer the referral reward as store credit (once per reward: a reward taken back by a cancel or a refund, and one given again when the order is restored, are not announced; credit.issued is)',
 		'commission.status_changed' => 'A commission was moved to another status on the commissions screen or through the API (not the voiding by an order\'s cancellation or its restore; a new commission is not announced)',
-		// An affiliate approved (includes/fn/contacts.php, pg_affiliate_approve()
-		// and the contact form's tick): id is the contact's; affiliate_code and
-		// affiliate_name follow. An automatic approval on the sign-up form is
-		// not announced; customer.created is.
-		'affiliate.approved'        => 'A contact was approved as an affiliate from the approval link, on the contact form or through the API (not the sign-up form\'s automatic approval)',
+		// An application or an approval for the affiliate program
+		// (includes/fn/contacts.php): id is the contact's; affiliate_code and
+		// affiliate_name follow. A send of the sign-up form gives one of the
+		// two at most (pg_affiliate_sign_up_event()).
+		'affiliate.applied'         => 'An application for the affiliate program was sent on the sign-up form, or a waiting one was changed, and it waits for approval (not one the program approves by itself, which is affiliate.approved, nor one sent again unchanged)',
+		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form, through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact created already approved)',
 		'product.created'      => 'A new product was added',
 		'product.updated'      => 'A product was changed',
 		// Moving a product to the Recycle Bin through the API announces this
@@ -416,6 +417,7 @@ function api_webhook_core_event_scopes() {
 		'subscription.cancelled'         => 'customers:read',
 		'subscription.paused'            => 'customers:read',
 		'subscription.resumed'           => 'customers:read',
+		'affiliate.applied'              => 'customers:read',
 		'affiliate.approved'             => 'customers:read',
 		'mail.bounced'                   => 'customers:read',
 		'mail.complained'                => 'customers:read',

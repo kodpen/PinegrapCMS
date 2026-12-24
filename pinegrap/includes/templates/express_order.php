@@ -166,7 +166,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($quick_add['quantity']): ?>
 	<div id="quick_add_quantity_row" class="form-group">
 		<label for="quick_add_quantity"><?=h(lang('Qty'))?></label>
-		<input type="number" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
+		<input type="text" inputmode="numeric" autocomplete="off" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
 	</div>
 	<?php endif ?>
 	<?php if ($quick_add['amount']): ?>
@@ -295,6 +295,9 @@ if (!defined('PG_INIT_LOADED')) {
 								<?php endif ?>
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
+								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
 								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
@@ -433,7 +436,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -979,6 +982,9 @@ if (!defined('PG_INIT_LOADED')) {
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
 								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -1077,7 +1083,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -1484,6 +1490,9 @@ if (!defined('PG_INIT_LOADED')) {
 		// fields to be dynamically shown/hidden as necesssary.
 		?>
 	<div class="credit_debit_card" style="display: none">
+		<?php if ($card_saved_text !== ''): ?>
+		<p class="card_saved_message"><?=h($card_saved_text)?></p>
+		<?php endif ?>
 		<div class="row">
 			<div class="col-sm-4">
 				<div class="form-group">
