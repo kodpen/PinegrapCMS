@@ -5445,6 +5445,17 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // "Send the answer by choice": who gets the answer of each choice of the
+    // page's own form (assets/js/pg_choice_mail.js).
+    var _cfMailApi = null;
+    function _cfMail() {
+        return _cfMailApi || (_cfMailApi = window.PGChoiceMail({
+            _sdT: _sdT, esc: esc, pages: function () { return _pages || []; },
+            _pgActivePage: _pgActivePage, _pgTreeOf: _pgTreeOf, _cfWidgetsOn: _cfWidgetsOn, _cfControls: _cfControls,
+            _cfFieldsOf: _cfFieldsOf, _cfNodeAttr: _cfNodeAttr, _cfIsOtherInput: _cfIsOtherInput, _sdReadChoices: _sdReadChoices
+        }));
+    }
+
     // A custom form widget just placed or turned into a page form: when the
     // page has no form record yet, its notification address starts as the
     // site's own address. A page whose form already exists keeps what it
@@ -7218,6 +7229,8 @@ const StyleDesigner = (function () {
         if (_sdLgState && !_sdLgDrawing) _sdLgKeep();
         var key = _saveStateRun.one || ((typeof coalesceKey === 'string' && coalesceKey !== '') ? coalesceKey : null);
         var now = Date.now();
+
+        _cfMail().bindAll();
 
         // The tree is about to change; anything indexed by its shape is stale.
         // Before the coalescing check, because a coalesced call still mutates —
@@ -48834,6 +48847,7 @@ const StyleDesigner = (function () {
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
                             '</div>'
                         ) +
+                        _cfMail().partHtml(_cfActive, row) +
                         row(_sdT('Notification subject'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('New form submission')) + '">'
                         ) +
@@ -49006,6 +49020,9 @@ const StyleDesigner = (function () {
                                 _cfFL += '<div style="font-size:.66rem;color:#888;line-height:1.4">' + _sdT('The fields are <strong>read-only</strong>: they are edited on that form\'s own page.') + '</div>';
                             }
                             _cfExistingRows += row(_sdT('Fields ({var})', _cfF.fields.length), _cfFL);
+                            var _cfMailOf = _swFormCollRow(_cfFormId);
+                            var _cfMailSeen = _cfMail().foreignHtml(_cfF, (_cfMailOf && (_cfMailOf.page_name || _cfMailOf.form_name)) || (_cfF.settings && _cfF.settings.form_name) || '');
+                            if (_cfMailSeen) _cfExistingRows += row(_sdT('Send the answer by choice'), _cfMailSeen);
                         }
                     }
                 }
@@ -51225,6 +51242,8 @@ const StyleDesigner = (function () {
             });
         });
 
+        _cfMail().wire();
+
         // The fee: written as one object in the server's shape; the product
         // and the amount source show or hide the rows under them.
         document.querySelectorAll('.sd-cf-pay').forEach(function (el) {
@@ -51310,6 +51329,7 @@ const StyleDesigner = (function () {
                 }
                 delete _cfForeign[from];
                 p.formSettings = (res.settings && typeof res.settings === 'object') ? res.settings : {};
+                p.choiceMail = null;
                 // The rows moved page; the controls point at them under the
                 // new page's id from now on.
                 _cfAdoptIds(p, res.fields || []);
@@ -63279,7 +63299,8 @@ const StyleDesigner = (function () {
             }).map(function (o) {
                 var v = _sdAttr(o, 'value');
                 var txt = _sdTextOf(o);
-                return { value: (v === null ? txt : v),
+                return { cid: o._id,
+                         value: (v === null ? txt : v),
                          label: txt,
                          selected: _sdAttr(o, 'selected') !== null,
                          node: o };
@@ -63297,7 +63318,8 @@ const StyleDesigner = (function () {
                 // A picture choice's tile carries the option's picture.
                 var pText = lbl ? _cfPictureTextNode(lbl) : null;
                 var pImg = pText ? _cfPictureImg(lbl) : null;
-                return { value: _sdAttr(inp, 'value') || '',
+                return { cid: inp._id,
+                         value: _sdAttr(inp, 'value') || '',
                          label: _sdTextOf(pText || lbl),
                          selected: _sdAttr(inp, 'checked') !== null,
                          picture: pText ? String((pImg && pImg.props.src) || '') : null,
@@ -63416,6 +63438,11 @@ const StyleDesigner = (function () {
      * blocks are AMENDED and only the surplus is removed / the shortfall
      * cloned — a designer who styled the first checkbox keeps that styling on
      * every choice, and does not lose it by adding a fifth answer.
+     *
+     * A choice keeps the `_id` of its element (`cid`, _sdReadChoices()): the
+     * boxes stay where they are and take the ids of the choices they now
+     * hold, so what is held by element (PGChoiceMail bind()) follows a removed or
+     * a renamed choice, and undo finds it again.
      */
     /* @pg-site-output */
     function _sdWriteChoices(n, list) {
@@ -63424,8 +63451,10 @@ const StyleDesigner = (function () {
             n.children = list.map(function (c) {
                 var attrs = [{ name: 'value', value: c.value }];
                 if (c.selected) attrs.push({ name: 'selected', value: '' });
-                return createNode('semantic', { tag: 'option', customName: _sdT('Option'),
-                                                text: c.label || c.value, _attrs: attrs });
+                var option = createNode('semantic', { tag: 'option', customName: _sdT('Option'),
+                                                      text: c.label || c.value, _attrs: attrs });
+                if (c.cid) option._id = c.cid;
+                return option;
             });
             return;
         }
@@ -63465,6 +63494,10 @@ const StyleDesigner = (function () {
             if (idx !== -1) kids.splice(idx, 1);
         }
         g.owner.children = kids;
+        list.forEach(function (c, at) {
+            var box = _sdBlockInput(existing[at]);
+            if (box) box._id = c.cid || gid();
+        });
     }
 
     function _sdApplyChoiceToBlock(block, choice, template, stem, index) {
@@ -63538,7 +63571,7 @@ const StyleDesigner = (function () {
         };
 
         var read = function () { return _sdReadChoices(n).map(function (c) {
-            return { value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
+            return { cid: c.cid, value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
         var isPic = _sdChoiceKind(n) === 'check' && !!_cfPictureRowOf(n);
 
         document.querySelectorAll('.sd-choice-row').forEach(function (rowEl) {
@@ -63669,6 +63702,8 @@ const StyleDesigner = (function () {
                 var lb = (parts[1] !== undefined && parts[1].trim() !== '') ? parts[1].trim() : v;
                 l.push({ value: v, label: lb, selected: (parts[2] || '').trim().toLowerCase() === 'on' });
             });
+            var had = read(), same = _cfMail().same(had, l);
+            l.forEach(function (c, i) { if (same[i] !== undefined) c.cid = had[same[i]].cid; });
             commit(l);
         });
     }
@@ -99522,6 +99557,7 @@ const StyleDesigner = (function () {
             // are the widget's controls, and the copy is a different page —
             // its rows are created under its own id on the first save.
             formSettings: JSON.parse(JSON.stringify(src.formSettings || {})),
+            choiceMail: null,
             // The copied texts keep their marks while they stay as they are.
             aiText: JSON.parse(JSON.stringify(src.aiText || {}))
         };
@@ -102371,7 +102407,7 @@ const StyleDesigner = (function () {
             // the server reads them off the widget tree flushed before this
             // request. `page_id: 0` means "this page", resolved on the server.
             if (!rec.unchanged && p.formSettings && typeof p.formSettings === 'object' && _cfPageHasOwnForm(t)) {
-                rec.forms = [{ page_id: p.page_id || 0, settings: p.formSettings }];
+                rec.forms = [{ page_id: p.page_id || 0, settings: _cfMail().send(p) }];
             }
             out.push(rec);
         }
@@ -102443,6 +102479,7 @@ const StyleDesigner = (function () {
                 _cfAdoptIds(p, Array.isArray(f.fields) ? f.fields : []);
                 _cfDropFieldCache(f.page_id);
                 p.formSettings = (f.settings && typeof f.settings === 'object') ? f.settings : {};
+                _cfMail().bind(p);
                 // A page form that e-mails nobody is published as asked; it
                 // is said once per page and editor session, not blocked.
                 if (p.formSettings.exists && _cfSettingsSilent(p.formSettings) && !_cfSilentWarned[f.page_id] &&
