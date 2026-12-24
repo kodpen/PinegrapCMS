@@ -15,6 +15,9 @@ module: calendar_event_waits, calendar_event_back, contacts
 - Those who may publish it, by the bell line "Event waits for being published": `pg_calendar_event_waits_saved()` runs after the write in `ws_change_write_calendar_event()` and in the create, update and delete of `api/resources/calendars.php`, as in Add Event and Edit Event (#19624). The person is the one the change is written for; for the API it is the application's owner.
 - Where a move clears the cancelled dates, or the event is deleted, `pg_calendar_event_back_forget()` drops who was kept of them.
 
+## Who may change or delete a published calendar event by a proposal?
+- A proposal keeps Edit Event's rule for a published event: roles above User, and a User with the publish right. `ws_change_event_published_refusal()` is asked in `ws_change_check()` and again by the writer.
+
 Tests: `tests/workspace_shared_rules_on_write_test.php`.
 
 Related: docs/memory/core/contact-delete-refusals.md, docs/memory/ui/bell-event-waits.md, docs/memory/commerce/order-save-ship-lock.md

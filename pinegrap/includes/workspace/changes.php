@@ -2315,6 +2315,25 @@ function ws_change_order_tracking($order_id)
 }
 
 /**
+ * The parcels of an order that neither the change's list nor the numbers it
+ * was laid against know: recorded by somebody else meanwhile, and kept.
+ * Another spelling of a number is the same parcel. Pure.
+ *
+ * @param string[] $shown  what the change was laid against
+ * @param string[] $asked  what it asks for
+ * @param string[] $stored what the order holds after the write
+ * @return string[]
+ */
+function ws_change_order_tracking_kept($shown, $asked, $stored)
+{
+    $known = array_map('pg_shipment_number_key', array_merge(array_values($shown), array_values($asked)));
+
+    return array_values(array_filter($stored, function ($number) use ($known) {
+        return !in_array(pg_shipment_number_key($number), $known, true);
+    }));
+}
+
+/**
  * The record a change is aimed at, or null.
  *
  * @param string $type
@@ -2456,7 +2475,7 @@ function ws_change_id_tables()
  * A person's rights that the workspace viewer does not carry, read once.
  *
  * @param int $user_id
- * @return array role, delete_pages, publish_events
+ * @return array role, username, delete_pages, publish_events
  */
 function ws_change_person($user_id)
 {
@@ -2465,19 +2484,51 @@ function ws_change_person($user_id)
     $user_id = (int) $user_id;
 
     if (!isset($cache[$user_id])) {
-        $row = db_item("SELECT user_role, user_delete_pages, user_publish_calendar_events FROM user WHERE user_id = '" . $user_id . "'");
+        $row = db_item("SELECT user_role, user_username, user_delete_pages, user_publish_calendar_events FROM user WHERE user_id = '" . $user_id . "'");
         $yes = function ($value) {
             return in_array($value, array(1, '1', 'yes', true), true);
         };
 
         $cache[$user_id] = array(
             'role'           => is_array($row) ? (int) $row['user_role'] : 3,
+            'username'       => is_array($row) ? (string) $row['user_username'] : '',
             'delete_pages'   => is_array($row) && $yes($row['user_delete_pages']),
             'publish_events' => is_array($row) && $yes($row['user_publish_calendar_events']),
         );
     }
 
     return $cache[$user_id];
+}
+
+/**
+ * The person an event is written for, as pg_calendar_event_waits_saved()
+ * asks for whoever saved it.
+ *
+ * @param array $viewer
+ * @return array role, publish_calendar_events, username
+ */
+function ws_change_event_saver($viewer)
+{
+    $person = ws_change_person($viewer['id']);
+
+    return array('role' => (int) $viewer['role'], 'publish_calendar_events' => $person['publish_events'], 'username' => $person['username']);
+}
+
+/**
+ * Edit Event's rule: a published event is changed or deleted only by those
+ * who may publish events.
+ *
+ * @param array      $viewer
+ * @param array|null $record the event as it is now, null for a new one
+ * @return string '' when it may be
+ */
+function ws_change_event_published_refusal($viewer, $record)
+{
+    if (!is_array($record) || ((int) ($record['published'] ?? 0) !== 1) || ((int) $viewer['role'] < 3) || ws_change_person($viewer['id'])['publish_events']) {
+        return '';
+    }
+
+    return lang('This event is published, and you may not publish calendar events, so you cannot change or delete it.');
 }
 
 /**
@@ -3165,8 +3216,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return '';
 
         case 'calendar_event':
-            if ($action === 'delete') {
-                return '';
+            $refusal = ws_change_event_published_refusal($viewer, $record);
+
+            if (($refusal !== '') || ($action === 'delete')) {
+                return $refusal;
             }
 
             $start = $values['start_time'] ?? ($record['start_time'] ?? '');
@@ -3504,6 +3557,20 @@ function ws_change_binned($type)
 }
 
 /**
+ * Why a contact is not deleted, by the rule and in the words of Edit Contact,
+ * or '' when nothing holds it.
+ *
+ * @param int $contact_id
+ * @return string
+ */
+function ws_change_contact_held($contact_id)
+{
+    $refusals = pg_contact_delete_refusals(array((int) $contact_id));
+
+    return isset($refusals[(int) $contact_id]) ? pg_contact_delete_refusal_text($refusals[(int) $contact_id]) : '';
+}
+
+/**
  * Why a record cannot be deleted, or '' when it can.
  *
  * @param string $type
@@ -3526,10 +3593,9 @@ function ws_change_delete_blocked($type, $record)
         }
     }
 
-    // A contact that is somebody's account would leave that account without
-    // its name and address.
-    if (($type === 'contact') && ((int) db_value("SELECT COUNT(*) FROM user WHERE user_contact = '" . (int) $record['id'] . "'") > 0)) {
-        return lang('This contact belongs to a user account and is not deleted from here.');
+    // A contact a user account or an ERP account holds stays.
+    if ($type === 'contact') {
+        return ws_change_contact_held((int) $record['id']);
     }
 
     // The theme the site is drawn with, for desktop or for mobile.
@@ -6598,12 +6664,20 @@ function ws_change_write_order($viewer, $action, $record, $values)
                 'id'               => $ship_to_id,
                 'shipped'          => false,
                 'tracking_numbers' => array_values((array) $values['tracking_numbers']),
+                // Only these are removed: a parcel recorded since stays.
+                'tracking_numbers_shown' => (array) ($record['__tracking_numbers'] ?? array()),
                 'items'            => array(),
             )),
         )));
 
         if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
             return array('ok' => false, 'error' => lang('The tracking numbers could not be saved.'), 'id' => 0);
+        }
+
+        $kept = ws_change_order_tracking_kept((array) ($record['__tracking_numbers'] ?? array()), (array) $values['tracking_numbers'], ws_change_order_tracking($record['id']));
+
+        if ($kept) {
+            $notice = trim($notice . "\n" . lang(array('string' => 'Recorded on the order meanwhile and kept: {var:1}.', 'vars' => implode(', ', $kept))));
         }
     }
 
@@ -6661,6 +6735,14 @@ function ws_change_write_contact($viewer, $action, $record, $values)
     $fields = ws_change_types()['contact']['fields'];
 
     if ($action === 'delete') {
+        // Asked here as well: a scheduled action and an Undo come past the
+        // card's own check.
+        $held = ws_change_contact_held((int) $record['id']);
+
+        if ($held !== '') {
+            return array('ok' => false, 'error' => $held, 'id' => (int) $record['id']);
+        }
+
         // What the contact screen's delete removes.
         db("DELETE FROM contacts WHERE id = '" . (int) $record['id'] . "'");
         db("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . (int) $record['id'] . "'");
@@ -7998,6 +8080,17 @@ function ws_change_calendar_event_dates_back($fields, $record)
  */
 function ws_change_write_calendar_event($viewer, $action, $record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+
+    // Asked here as well: the event may have been published since the check.
+    $published = is_array($record) ? db_value("SELECT published FROM calendar_events WHERE id = '" . (int) $record['id'] . "'") : 0;
+    $refusal = ws_change_event_published_refusal($viewer, is_array($record) ? array('published' => $published) : null);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => (int) $record['id']);
+    }
+
     if ($action === 'delete') {
         $id = (int) $record['id'];
 
@@ -8007,6 +8100,10 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         db("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
         pg_stock_notify_forget_event($id);
+
+        // So do the people kept of its cancelled dates and its line in the bell.
+        pg_calendar_event_back_forget($id);
+        pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
@@ -8060,6 +8157,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
                 db("INSERT INTO calendar_events_calendars_xref (calendar_event_id, calendar_id) VALUES ('" . $id . "', '" . (int) $calendar_id . "')");
             }
         }
+
+        // Those who may publish read in the bell that it waits.
+        pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
         // Translate on save, as the event screen does.
         pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
@@ -8124,7 +8224,14 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('The event could not be saved.'), 'id' => $id);
     }
 
+    if ($clears) {
+        pg_calendar_event_back_forget($id);
+    }
+
     pg_calendar_event_messages_follow($id, $waiting_messages);
+
+    // Those who may publish read in the bell that it waits, or no longer.
+    pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
     // Translate on save, as the event screen does.
     pg_tr_owner_auto_saved('calendar_event', $id, (int) $viewer['id']);
