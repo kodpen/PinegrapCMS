@@ -6043,6 +6043,14 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     // the total.
     pg_stock_tracking_sync(array((int) $record['id']));
 
+    // The orders that already wait take their units first; what is left is
+    // announced below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    if (pg_stock_give_waiting((int) $record['id'], ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null) > 0) {
+        $quantity = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $record['id'] . "'");
+    }
+
     ws_change_log(lang(array('string' => 'Stock for product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 
     pg_announce('inventory.changed', array(

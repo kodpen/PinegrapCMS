@@ -18,7 +18,7 @@ module: stock_moves
 - After a refused second half the total is written again from the rows (a `products` table still MyISAM keeps the first half's sum through the rollback). A bundle is refused (`bundle`): its rows are never kept up, the sum would replace its cached stock. Both moves share the ref `T<time>-<product>-<from>-<to>` (`pg_stock_transfer_ref()`).
 - A product in the Recycle Bin is refused (`recycled`), as Edit Product refuses one (`stock-moves-hunt.md`).
 - With the history filtered by a location the dialog takes it as From and offers its products (`pg_stock_location_products()`); `&transfer=1` opens it.
-- The total does not change, so nothing is announced (`pg_product_stock_changed()`) and no marketplace is queued. A refused transfer comes back with the dialog open, the fields kept and the field `pg_stock_transfer_error_field()` names marked with `pg_stock_transfer_error_text()`'s sentence.
+- The total does not change, so nothing is announced and no marketplace is queued (but: `arrived-goods-waiting-orders.md`). A refused transfer comes back to the open dialog, fields kept, the field `pg_stock_transfer_error_field()` names marked with `pg_stock_transfer_error_text()`'s sentence.
 
 ## What does the product screen show?
 - `product_builder.php`'s side column prints `pg_stock_product_moves_card()` in edit mode: the quantity per location, the last 10 moves and a link to the history filtered by `#<id>` (the Transfer dialog takes the filter's text); nothing without locations, for an untracked product or for a bundle.

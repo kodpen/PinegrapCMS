@@ -224,6 +224,7 @@
     "Taken back": "Geri alındı",
     "Taken back by {1}.": "{1} geri aldı.",
     "Taken back · {var:1}": "Geri alındı · {var:1}",
+    "Taken for an order that waited for the goods.": "Ürünü bekleyen bir sipariş için alındı.",
     "Taken from a customer": "Müşteriden alınan",
     "Taken from a customer, it is a collection: their debt comes down now. Given to a supplier, it is a payment.": "Müşteriden alınan tahsilattır: borcu şimdi azalır. Tedarikçiye verilen ödemedir.",
     "Taken from each product's own option.": "Her ürünün kendi seçeneğinden alınır.",
