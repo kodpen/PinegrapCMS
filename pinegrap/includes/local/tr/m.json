@@ -1620,6 +1620,7 @@
     "Money is written in minor units: 1250 for 12.50.": "Para alt birim cinsinden yazılır: 12,50 için 1250.",
     "Money moving between your own accounts. No customer or supplier is involved.": "Kendi hesaplarınız arasında para hareketi. Cari hesap etkilenmez.",
     "Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.": "Hesapta duran ve hiçbir faturayla eşleştirilmemiş para bu vade farkını {var:1} azalttı; para kendi para biriminde ve geldiği günden itibaren sayıldı.",
+    "Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.": "Faturadaki para {var:1} tarihine kadar kilitli defterler içinde gelmiştir ve faturadan ayrılamaz; bu yüzden fatura iptal edilemez, iade faturasıyla geri alınır.",
     "Money out": "Para çıkışı",
     "Money out today": "Bugün çıkan",
     "Money received": "Tahsilat alındı",

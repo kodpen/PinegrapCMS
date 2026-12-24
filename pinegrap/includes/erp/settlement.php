@@ -1314,6 +1314,25 @@ function erp_txn_unallocated($account_txn_id)
 }
 
 /**
+ * Why the period lock keeps the money on an invoice where it is, or '' when
+ * every allocation can be taken off. An allocation carries its receipt's
+ * date, so the oldest one answers for all. The gift card's goes with the
+ * invoice and is judged by the invoice's date.
+ *
+ * Asked before a step that takes several off, so none is taken when one of
+ * them would be refused.
+ *
+ * @param int $invoice_id
+ * @return string
+ */
+function erp_invoice_settlements_lock_refusal($invoice_id)
+{
+    return erp_lock_refusal((string) db_value("SELECT MIN(s.doc_date) FROM erp_settlements s
+        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
+        WHERE s.invoice_id = '" . (int) $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')"));
+}
+
+/**
  * Remove one allocation, as an operation of its own.
  *
  * The money stays on the account, unallocated; the invoice asks for it
@@ -1321,6 +1340,9 @@ function erp_txn_unallocated($account_txn_id)
  * for itself and is reversed with that invoice, not on its own. If the
  * invoice was foreign and no longer counts as paid, the exchange difference
  * that its closing posted is reversed too.
+ *
+ * One dated inside the locked books stays, as its receipt cannot be cancelled
+ * there: the invoice would read open again on the days already filed.
  *
  * A screen names the record the allocation must hang on ($owner: the
  * invoice it shows, or the receipt's ledger row); an allocation of another
@@ -1368,6 +1390,10 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
 
     if ((string) $settlement['status'] === 'cancelled') {
         return $fail(lang('That invoice has been cancelled.'));
+    }
+
+    if (($refusal = erp_lock_refusal((string) $settlement['doc_date'])) !== '') {
+        return $fail($refusal);
     }
 
     $invoice_id = (int) $settlement['invoice_id'];
