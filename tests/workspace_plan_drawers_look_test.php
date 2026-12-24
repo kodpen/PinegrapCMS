@@ -215,7 +215,7 @@ function test_workspace_event_form_closes_what_a_leave_keeps()
 	$actions = workspace_plan_drawers_look_test_source('includes/workspace/actions.php');
 	$schedule = workspace_plan_drawers_look_test_source('includes/workspace/schedule.php');
 
-	pg_assert_contains("\$event['kept_reason'] = (\$right === 'leave') ? ws_leave_kept_reason() : '';", $actions, 'the reason comes with the item');
+	pg_assert_contains("\$event['kept_reason'] = (ws_event_edit_right_of(\$viewer, \$event) === 'leave') ? ws_leave_kept_reason() : '';", $actions, 'the reason comes with the item');
 	pg_assert_contains('return $fail(ws_leave_kept_reason(), ', $schedule, 'the save refuses with the same sentence');
 	pg_assert_contains('kept ? event.people : undefined', $form, 'only the people it names are listed');
 
