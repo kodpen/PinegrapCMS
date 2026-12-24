@@ -26,6 +26,7 @@ function product_search_doors()
 		'add_order.php' => array("if (\$request === 'search_products') {", 'pg_product_search_sql('),
 		'add_cart_quote.php' => array("if (\$request === 'products') {", 'pg_product_search_sql('),
 		'includes/local_sale.php' => array('function local_sale_find_product(', 'pg_product_search_whole_sql('),
+		'includes/panel/search.php' => array("\$rows = \$find('product'", 'pg_product_search_rank_sql('),
 		'includes/erp/products.php' => array('function erp_product_search(', 'pg_product_search_sql('),
 		'includes/erp/stock_levels.php' => array('function erp_stock_minimum_rows(', 'pg_product_search_sql('),
 		'includes/erp/api_resources.php' => array('function erp_api_stock_levels(', 'pg_product_search_sql('),
@@ -121,7 +122,7 @@ function test_product_search_the_site_asks_for_no_barcode()
 	pg_assert_false(strpos($site, 'product_barcodes') !== false);
 
 	foreach (array('includes/fn/content.php', 'includes/fn/widgets_catalog.php') as $file) {
-		pg_assert_same(0, preg_match("/pg_product_search_(sql|whole_sql)\(|pg_product_search_columns\((\)|'(panel|codes)')/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
+		pg_assert_same(0, preg_match("/pg_product_search_(sql|whole_sql)\(|pg_product_search_columns\((\)|'panel')/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
 	}
 
 	// The products it finds pass the rules of every other field.
@@ -183,10 +184,40 @@ function test_product_search_order()
 function test_product_search_picker_keeps_what_a_code_found()
 {
 	$rows = array(
-		array('id' => 1, 'name' => 'ZX-1', 'short_description' => 'Cap', 'by_code' => '1'),
-		array('id' => 2, 'name' => 'ZX-2', 'short_description' => 'Cap', 'by_code' => '0'),
-		array('id' => 3, 'name' => 'MP-77', 'short_description' => 'Cap', 'by_code' => '0'),
+		array('id' => 1, 'name' => 'ZX-1', 'short_description' => 'Cap', 'found' => '1', 'found_rank' => '2'),
+		array('id' => 2, 'name' => 'ZX-2', 'short_description' => 'Cap', 'found' => '0', 'found_rank' => '3'),
+		array('id' => 4, 'name' => 'ZX-4', 'short_description' => 'Mp bolt 77a', 'found' => '1', 'found_rank' => '3'),
+		array('id' => 3, 'name' => 'MP-77', 'short_description' => 'Cap', 'found' => '0', 'found_rank' => '3'),
 	);
 
-	pg_assert_same(array(3, 1), array_column(pg_picker_product_matches($rows, 'mp77'), 'id'));
+	pg_assert_same(array(3, 1, 4), array_column(pg_picker_product_matches($rows, 'mp77'), 'id'));
+}
+
+// "kapak büyük" finds "Kapak Contası Büyük": below what holds the whole text.
+function test_product_search_words_in_any_order()
+{
+	pg_assert_same(array('kapak', 'büyük'), pg_product_search_words(' kapak  büyük kapak '));
+	pg_assert_same(array('Kapak', 'Conta'), pg_product_search_words('Kapak - Conta'), 'a lone dash is no word');
+	pg_assert_same(array('77', 'housing', 'part'), pg_product_search_words('part housing 77'), 'the rarest first');
+
+	foreach (array('', 'kapak', 'kapak -', '"kapak büyük"', 'a1 a2 a3 a4 a5 a6 a7 a8 a9') as $typed) {
+		pg_assert_same(array(), pg_product_search_words($typed), $typed);
+	}
+
+	$sql = pg_product_search_sql('conta kapak', 'p', 'panel', array(), '', false);
+	pg_assert_contains("p.name LIKE '%conta kapak%'", $sql, 'the whole text');
+	pg_assert_contains("p.name LIKE '%conta%'", $sql);
+	pg_assert_contains(") AND (", $sql, 'every word');
+	pg_assert_contains("p.name LIKE '%kapak%'", $sql);
+	pg_assert_same(substr_count($sql, '('), substr_count($sql, ')'));
+
+	pg_assert_contains(' THEN 2 ELSE 3 END', pg_product_search_rank_sql('conta kapak', 'p', false), 'the words last');
+	pg_assert_contains(' THEN 1 ELSE 2 END', pg_product_search_rank_sql('conta', 'p', false));
+
+	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	$body = substr($content, strpos($content, 'function get_catalog_search_results('), 9000);
+	pg_assert_true(strpos($body, "get_catalog_search_results_for_words(\$search_query") > strpos($body, "get_catalog_search_results_for_codes('options'"), 'the site search asks the words last');
+
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	pg_assert_contains("(\$sort_url_key === '') && pg_product_search_words(\$search_query)", $widget, 'a sort the visitor chose stays');
 }

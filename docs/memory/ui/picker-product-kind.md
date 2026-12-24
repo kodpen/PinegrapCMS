@@ -5,9 +5,9 @@ module: picker_products
 ---
 
 ## What is the product kind?
-- Row `product` of `pg_picker_kinds()` (`pg_picker_product_kind()`, `includes/fn/picker_products.php`): source `products`, stores the product id, no tree, no upload. The first record kind (`picker-overview.md`: "a later record kind brings its own search and list").
+- Row `product` of `pg_picker_kinds()` (`pg_picker_product_kind()`, `includes/fn/picker_products.php`): source `products`, stores the product id, no tree, no upload. The first record kind (`picker-overview.md`).
 - Every request of the kind goes to `pg_picker_product_answer()`: `search` (the picker's LIKE term and folded match, see below; binned products left out by `pg_catalog_bin_live_sql('products')`), `list` (every product by name, paged), `tree` (no nodes, the count), `resolve` (`pg_picker_product_resolve_answer()`: missing, binned or ok).
-- The search matches the ID / SKU (`name`) or the name the Product screen calls "Product Name" (`short_description`), `pg_picker_product_matches()`: "isik" finds "Işık", "pen" finds "Leather Pen Case"; and what the shared product search finds by a code (`data/product-code-spelling-search.md`), marked `by_code` in the query, after those.
+- The search matches the ID / SKU (`name`) or the name the Product screen calls "Product Name" (`short_description`), `pg_picker_product_matches()`: "isik" finds "Işık", "pen" finds "Leather Pen Case"; and what the shared product search finds by a code (`data/product-code-spelling-search.md`), after those; `found_rank` 3 (its words alone) last.
 - An item: id, value, text (name), type `product`, detail (short description, "Disabled" for a disabled product), thumb (the product picture's panel thumbnail). The field's line under the name is `detail` (`pg_picker_field_meta()` and `fieldMeta()` in `pg_picker.js`).
 
 ## Who may ask for it?

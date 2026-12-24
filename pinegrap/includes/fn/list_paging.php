@@ -376,14 +376,12 @@ function pg_list_search_code_sql($column, $charset, $as = null)
  *
  * - 'panel': the ID / SKU, the name, MPN, GTIN and the barcodes; for people
  *   and keys that may read the product's codes.
- * - 'codes': MPN, GTIN and the barcodes alone, for a panel search that has
- *   the ID / SKU and the name already.
  * - 'site': MPN and GTIN, which a product's own page gives out; never the
  *   barcodes, which are the shop's own. The caller keeps to the products a
  *   visitor may see.
  * - 'options': the labels of the product's attribute options.
  *
- * @param string    $where    'panel', 'codes', 'site' or 'options'
+ * @param string    $where    'panel', 'site' or 'options'
  * @param string    $alias    the name the query gives the products table
  * @param bool|null $barcodes the barcodes table is there; null looks
  * @return array
@@ -477,14 +475,74 @@ function pg_product_search_column_where($term, $column, $charset)
 }
 
 /**
+ * The words of a product search that are also looked for each on its own, so
+ * "kapak büyük" finds "Kapak Contası Büyük". None for one word, a text in
+ * quotes (a phrase) and more than eight words. Pure.
+ *
+ * @param string $query as typed
+ * @return string[] two to eight words, or none
+ */
+function pg_product_search_words($query)
+{
+    $query = (string) $query;
+
+    if (strpos($query, '"') !== false) {
+        return array();
+    }
+
+    // A dash standing alone between two words is no word.
+    $words = array_values(array_unique((array) preg_grep('/[\p{L}\p{N}]/u', (array) preg_split('/\s+/u', trim($query)))));
+
+    if ((count($words) < 2) || (count($words) > 8)) {
+        return array();
+    }
+
+    // The rarest first, so a product is given up at its first word: a word
+    // with a digit, then the longer one.
+    $order = array_flip($words);
+
+    usort($words, function ($a, $b) use ($order) {
+        return (preg_match('/\d/', $b) <=> preg_match('/\d/', $a))
+            ?: (mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'))
+            ?: ($order[$a] <=> $order[$b]);
+    });
+
+    return $words;
+}
+
+/**
+ * The condition of a product search over some columns: the whole text in one
+ * of them or, where several words are typed, every word in any of them.
+ * What only the words find is sorted below by the caller. Pure.
+ *
+ * @param string $query
+ * @param array  $columns as pg_list_search_where() takes them
+ * @param string $charset
+ * @return array array('sql' => '(…)', 'params' => array)
+ */
+function pg_product_search_where($query, $columns, $charset)
+{
+    $where = pg_list_search_where(array((string) $query), $columns, array(), (string) $charset);
+    $words = pg_product_search_words($query);
+
+    if (!$words) {
+        return $where;
+    }
+
+    $each = pg_list_search_where($words, $columns, array(), (string) $charset);
+
+    return array('sql' => '(' . $where['sql'] . ' OR (' . $each['sql'] . '))', 'params' => array_merge($where['params'], $each['params']));
+}
+
+/**
  * The condition of a product search with its values written in, for a query
- * built as text: the text typed, whole, in any column of
- * pg_product_search_columns(). Pure apart from e() when the last two
- * arguments are given.
+ * built as text: the text typed, whole or word by word
+ * (pg_product_search_where()), in any column of pg_product_search_columns().
+ * Pure apart from e() when the last two arguments are given.
  *
  * @param string      $query    as typed; '' matches every product
  * @param string      $alias    the name the query gives the products table
- * @param string      $where    'panel', 'codes', 'site' or 'options'
+ * @param string      $where    'panel', 'site' or 'options'
  * @param string[]    $more     further columns of the query, never input
  * @param string|null $charset  null asks pg_list_search_connection_charset()
  * @param bool|null   $barcodes null looks for the barcodes table
@@ -500,7 +558,7 @@ function pg_product_search_sql($query, $alias = 'products', $where = 'panel', $m
 
     $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
 
-    return pg_list_search_filled(pg_list_search_where(array($query), array_merge(pg_product_search_columns($where, $alias, $barcodes), $more), array(), $charset));
+    return pg_list_search_filled(pg_product_search_where($query, array_merge(pg_product_search_columns($where, $alias, $barcodes), $more), $charset));
 }
 
 /**
@@ -548,10 +606,40 @@ function pg_product_search_whole_sql($query, $alias = 'products', $charset = nul
 }
 
 /**
- * The sort of a short product list: the product whose ID / SKU, MPN, GTIN or
- * barcode is the typed text first, then those found by the ID / SKU or the
- * name, then the rest, so a part of somebody's barcode never pushes a
- * product out of the ten lines a box shows.
+ * How well a found product matches, as a SQL number: 0 its ID / SKU, MPN,
+ * GTIN or barcode is the typed text, 1 the text stands in its ID / SKU or
+ * name, 2 in another code, 3 only its words were found.
+ *
+ * @param string    $query
+ * @param string    $alias
+ * @param bool|null $barcodes
+ * @return string
+ */
+function pg_product_search_rank_sql($query, $alias = 'products', $barcodes = null)
+{
+    $query = mb_substr(trim((string) $query), 0, 100, 'UTF-8');
+
+    if ($query === '') {
+        return '0';
+    }
+
+    $like = e(pg_list_like_pattern($query));
+    $rest = '2';
+
+    if (pg_product_search_words($query)) {
+        $columns = pg_product_search_columns('panel', $alias, $barcodes);
+        $rest = 'WHEN ' . pg_list_search_filled(pg_list_search_where(array($query), $columns, array(), pg_list_search_connection_charset())) . ' THEN 2 ELSE 3';
+    }
+
+    return 'CASE WHEN ' . pg_product_search_whole_sql($query, $alias, null, $barcodes) . ' THEN 0'
+        . ' WHEN ' . $alias . ".name LIKE '" . $like . "' OR " . $alias . ".short_description LIKE '" . $like . "' THEN 1 "
+        . (($rest === '2') ? 'ELSE 2' : $rest) . ' END';
+}
+
+/**
+ * The sort of a short product list, the best match first
+ * (pg_product_search_rank_sql()), so a part of somebody's barcode or a word
+ * never pushes a product out of the ten lines a box shows.
  *
  * @param string    $query
  * @param string    $alias
@@ -560,16 +648,7 @@ function pg_product_search_whole_sql($query, $alias = 'products', $charset = nul
  */
 function pg_product_search_order_sql($query, $alias = 'products', $barcodes = null)
 {
-    $query = mb_substr(trim((string) $query), 0, 100, 'UTF-8');
-
-    if ($query === '') {
-        return '';
-    }
-
-    $like = e(pg_list_like_pattern($query));
-
-    return 'CASE WHEN ' . pg_product_search_whole_sql($query, $alias, null, $barcodes) . ' THEN 0'
-        . ' WHEN ' . $alias . ".name LIKE '" . $like . "' OR " . $alias . ".short_description LIKE '" . $like . "' THEN 1 ELSE 2 END, ";
+    return (trim((string) $query) === '') ? '' : pg_product_search_rank_sql($query, $alias, $barcodes) . ', ';
 }
 
 /**

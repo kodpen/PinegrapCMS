@@ -141,6 +141,7 @@ function ws_record_kinds()
                 'exact'  => array(),
                 'people' => array(),
                 'by'     => 'pg_product_search_sql',
+                'rank'   => 'pg_product_search_order_sql',
                 'number' => true,
                 'sort'   => 'products.enabled DESC, products.short_description',
             ),
@@ -2703,6 +2704,11 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             if ($search['number'] && ($number !== '')) {
                 $first = '(' . $search['title'] . " = '" . $number . "') DESC, (" . $search['title'] . " LIKE '" . $number . "%') DESC, ("
                     . $search['id'] . " = '" . (int) $number . "') DESC, ";
+            }
+
+            // A kind that says how well a record matches: the best first.
+            if (isset($search['rank'])) {
+                $first .= call_user_func($search['rank'], $query);
             }
 
             $found = db_values("SELECT " . $search['id'] . " FROM " . $search['from'] . "

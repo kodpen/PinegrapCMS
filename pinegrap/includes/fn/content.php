@@ -3222,6 +3222,10 @@ function get_catalog_search_results($search_query, $product_group_id)
     $search_results = get_catalog_search_results_for_codes('options', $search_query, $items_that_can_appear_in_search_results, $added_items);
     $items = array_merge($items, $search_results['items']);
     $added_items = array_merge($added_items, $search_results['added_items']);
+    // last, the items that hold every typed word, each in any of the fields
+    $search_results = get_catalog_search_results_for_words($search_query, $items_that_can_appear_in_search_results, $added_items);
+    $items = array_merge($items, $search_results['items']);
+    $added_items = array_merge($added_items, $search_results['added_items']);
     return $items;
 }
 // we will use the function below to get all product groups and products that can appear in search results,
@@ -3312,6 +3316,36 @@ function get_catalog_search_results_for_field($field, $operator, $search_query, 
     $product_condition = pg_catalog_search_condition('products.' . $field, $operator, $search_query, $charset);
 
     return get_catalog_search_results_for_condition($group_condition, $product_condition, $items_that_can_appear_in_search_results, $added_items);
+}
+
+/**
+ * The items a search of several words finds by its words, in any order and
+ * each in any of the fields the search reads (pg_product_search_words()).
+ *
+ * @return array array('items' => …, 'added_items' => …)
+ */
+function get_catalog_search_results_for_words($search_query, $items_that_can_appear_in_search_results, $added_items)
+{
+    $words = pg_product_search_words($search_query);
+
+    if (!$words) {
+        return array('items' => array(), 'added_items' => $added_items);
+    }
+
+    $charset = pg_list_search_connection_charset();
+    $fields = array('name', 'keywords', 'short_description', 'full_description', 'details', 'meta_keywords');
+    $columns = array();
+
+    foreach ($fields as $field) {
+        $columns[] = 'products.' . $field;
+    }
+
+    return get_catalog_search_results_for_condition(
+        pg_list_search_where($words, $fields, array(), $charset),
+        pg_list_search_where($words, array_merge($columns, pg_product_search_columns('site'), pg_product_search_columns('options')), array(), $charset),
+        $items_that_can_appear_in_search_results,
+        $added_items
+    );
 }
 
 /**
