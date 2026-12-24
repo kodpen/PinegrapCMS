@@ -7793,6 +7793,7 @@
     "The quote was e-mailed.": "Das Angebot wurde per E-Mail gesendet.",
     "The quote was signed and is accepted.": "Das Angebot wurde unterschrieben und ist angenommen.",
     "The quote was turned into an invoice; changes are made on the invoice.": "Das Angebot wurde in eine Rechnung umgewandelt; Änderungen werden an der Rechnung vorgenommen.",
+    "The quote we send you says how and when to pay, before you confirm the order.": "In unserem Angebot steht, wie und wann Sie zahlen, bevor Sie die Bestellung bestätigen.",
     "The quote's lines could not be read.": "Die Zeilen des Angebots konnten nicht gelesen werden.",
     "The range is not one in A1 notation, such as B2:D40.": "Der Bereich ist nicht in A1-Schreibweise, etwa B2:D40.",
     "The rate limit is a whole number of requests a minute, from 1 to 6000.": "Das Ratenlimit ist eine ganze Zahl von Anfragen pro Minute, von 1 bis 6000.",

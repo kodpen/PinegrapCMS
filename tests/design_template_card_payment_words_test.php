@@ -113,9 +113,6 @@ function _test_payment_method_allowed()
 		'pinegrap-dealership/pages_public.php' => array('or cash: how each way to pay works'),
 		'pinegrap-gym.php'              => array('Unlimited renewed monthly by card'),
 		'pinegrap-podcast.php'          => array('the Friend tier renewed monthly by card'),
-		// Issue #20130
-		'pinegrap-cafe.php'             => array('By bank transfer against an invoice'),
-		'pinegrap-clinic.php'           => array('You can pay by card or cash at reception.'),
 	);
 }
 
