@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/preconditions.php');
+require_once(dirname(__FILE__) . '/openapi_examples.php');
 
 function api_openapi_base_url() {
 
@@ -116,7 +117,7 @@ function api_openapi_build() {
 
 			if ($where === 'body') {
 
-				$property = api_openapi_type($param);
+				$property = api_openapi_document_type($param);
 
 				// A body field is described in its own schema: unlike a query
 				// parameter it has no entry of its own to carry the text.
@@ -164,7 +165,7 @@ function api_openapi_build() {
 				'name'     => $param['name'],
 				'in'       => ($where === 'path') ? 'path' : 'query',
 				'required' => ($where === 'path') ? true : !empty($param['required']),
-				'schema'   => api_openapi_type($param)
+				'schema'   => api_openapi_document_type($param)
 			);
 
 			if (isset($param['description'])) {
@@ -398,7 +399,8 @@ function api_openapi_build() {
 			'version'     => (string)api_version(),
 			'description' => 'Read and write products, stock, orders and customers. '
 				. 'Money is always a whole number of minor units - 1999 is 19.99. '
-				. 'Times are ISO-8601 in UTC. Listings are cursor paged: follow page.next_cursor until it is null. '
+				. 'Times in answers are ISO-8601 in UTC; a time sent without a Z or an offset is read in the site\'s own time zone. '
+				. 'Listings are cursor paged: follow page.next_cursor until it is null. '
 				. 'Every read answers with an ETag and takes If-None-Match (304 when unchanged) and fields= (only the fields named). '
 				. 'An integration authenticates with its application key and secret (HTTP Basic). A person\'s own team devices session (POST /auth/login) and an OAuth connection send their access token as Authorization: Bearer. The security schemes say which calls each of the three can make; while the site runs an OAuth server, the oauth2 scheme names its addresses.'
 		),
@@ -663,95 +665,6 @@ function api_openapi_tags(array $names)
 }
 
 /**
- * One value a client would send for a parameter, read only from its
- * declaration: the smallest accepted number, the first enum value, one item.
- * The document's example bodies and tests/helpers/api_route_examples_run.php
- * (which sends every one through the router's validator) both use it.
- *
- * @param array $param a route parameter
- * @return mixed
- */
-function api_openapi_example_value($param)
-{
-    $type = isset($param['type']) ? $param['type'] : 'string';
-
-    switch ($type) {
-
-        case 'int':
-        case 'money':
-
-            return isset($param['min']) ? (int)$param['min'] : (isset($param['max']) ? min(1, (int)$param['max']) : 1);
-
-        case 'decimal':
-
-            return isset($param['min']) ? $param['min'] : (isset($param['max']) ? min(1, $param['max']) : 1);
-
-        case 'bool':
-
-            return true;
-
-        case 'enum':
-
-            return isset($param['values'][0]) ? $param['values'][0] : '';
-
-        case 'datetime':
-
-            return '2026-11-07';
-
-        case 'object':
-
-            return array('key' => 'value');
-
-        case 'list':
-
-            $of = isset($param['of']) ? $param['of'] : null;
-
-            if ($of === 'integer') {
-
-                return array(1);
-
-            }
-
-            if ($of === 'string') {
-
-                return array('a');
-
-            }
-
-            return array(array());
-
-        default:
-
-            return 'a';
-
-    }
-}
-
-/**
- * An example body for a route: every body field with the value
- * api_openapi_example_value() gives it. Null when the route takes no body.
- *
- * @param array $route
- * @return array|null
- */
-function api_openapi_example_body($route)
-{
-    $body = array();
-
-    foreach ($route['params'] as $param) {
-
-        if ((isset($param['in']) ? $param['in'] : 'query') === 'body') {
-
-            $body[$param['name']] = api_openapi_example_value($param);
-
-        }
-
-    }
-
-    return empty($body) ? null : $body;
-}
-
-/**
  * A parameter's description as a reader is shown it. A parameter may name in
  * 'kinds' a function that gives the text for {kinds} in its description: a
  * list that depends on the site, which is asked for only when the text is
@@ -845,6 +758,25 @@ function api_openapi_tag($route_id) {
 	$parts = explode('.', $route_id);
 
 	return ucfirst($parts[0]);
+
+}
+
+// A parameter's type as the document says it. A time sent without a zone is
+// read in the site's own, while every time in an answer is UTC: a client that
+// drops the Z asks some hours off. The MCP tools read api_openapi_type(),
+// since the sentence on every time would take them past their size budget
+// (pg_mcp_tool_budgets()).
+function api_openapi_document_type($param) {
+
+	$schema = api_openapi_type($param);
+
+	if ((isset($param['type']) ? $param['type'] : 'string') === 'datetime') {
+
+		$schema['description'] .= ' Without a Z or an offset such as +03:00 it is read in the site\'s own time zone (timezone in GET /meta), not in UTC.';
+
+	}
+
+	return $schema;
 
 }
 
@@ -1687,6 +1619,14 @@ function api_openapi_responses($route) {
 		// different request is a conflict; the endpoint's own conflicts are
 		// named in its description.
 		$responses['409'] = array('description' => 'The change conflicts with the state of the record, the Idempotency-Key was already used for a different request (idempotency_key_reused), or a request with the same key is still being carried out (idempotency_in_progress). The description of the endpoint names its own codes.', 'content' => $error_content);
+
+	}
+
+	// A status only this route answers, with what it means there:
+	// 'also_answers' => array('410' => text).
+	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
+
+		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
 
 	}
 
