@@ -564,6 +564,7 @@
     "You have {var:1} meetings on the calendar today.": "Sie haben heute {var:1} Besprechungen im Kalender.",
     "You have {var:1} on the calendar today: {var:2}.": "Sie haben heute {var:1} im Kalender: {var:2}.",
     "You have {var:1} tables already, the most one person may have.": "Sie haben bereits {var:1} Tabellen, die Höchstzahl für eine Person.",
+    "You have {var:1} with this account that is not tied to an invoice yet.": "Sie haben bei diesem Konto {var:1}, die noch mit keiner Rechnung verknüpft sind.",
     "You hear what happened": "Sie erfahren, was geschah",
     "You hear what it built": "Sie hören, was daraus entstand",
     "You joined the discussion.": "Sie sind der Diskussion beigetreten.",
