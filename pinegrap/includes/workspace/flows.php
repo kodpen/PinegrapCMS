@@ -4059,6 +4059,7 @@ function ws_flow_js_strings()
         'fl_post_box_home_only' => lang('The site\'s only place for posts'),
         'fl_post_box_home_pick' => lang('Choose where the post goes'),
         'fl_post_box_home_none' => lang('No place chosen'),
+        'fl_post_box_home_gone' => lang('The place the box writes in is gone, or posts may not be written there.'),
         'fl_post_box_prompt'  => lang('What about'),
         'fl_post_box_prompt_help' => lang('What the post is to be about. Pinegrap AI reads the newest posts of that place first and writes in their shape; the site\'s Pinegrap AI quota is used.'),
         'fl_post_box_publish' => lang('Publish without asking'),
@@ -5174,8 +5175,11 @@ function ws_flow_js_config($viewer, $mode)
         // (ws_step_ai_check()).
         $steps['ai'] = function_exists('ws_ai_ready') && ws_ai_ready();
         // The places a "Write a post" box may write in; none, and the
-        // palette has no such box (flow_post_box.php).
-        $steps['posts'] = (!$member['member'] && $steps['ai'] && function_exists('ws_ai_posts_card_homes')) ? ws_ai_posts_card_homes($viewer) : array();
+        // palette has no such box, and one on the canvas says why
+        // (flow_post_box.php).
+        $places = ws_step_post_box_form($viewer);
+        $steps['posts'] = $places['posts'];
+        $steps['posts_why'] = $places['why'];
         // The SMS box is offered while the site can send SMS
         // (ws_step_sms_check()).
         $steps['sms'] = function_exists('pg_sms_ready') && pg_sms_ready();

@@ -1758,10 +1758,12 @@ function ws_tasks_filters_sql($filters)
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
 
-    // Case and the dotted or dotless i ignored, as the messages' search
-    // finds them (ws_text_like_sql()).
-    if (!empty($filters['search'])) {
-        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
+    // Every word in the title, as the messages' search finds them
+    // (search_words.php), or the task whose number was typed.
+    if (trim((string) ($filters['search'] ?? '')) !== '') {
+        $number = ws_task_number_asked($filters['search']);
+        $titled = ws_search_words_sql((string) $filters['search'], array(array('sql' => 't.title')));
+        $where[] = ($number > 0) ? '(' . $titled . " OR t.id = '" . $number . "')" : $titled;
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
@@ -1839,7 +1841,7 @@ function ws_tasks_filters_sql($filters)
  *                       today (Y-m-d: the reader's day the due labels and
  *                       "overdue" read; the site's day when left out),
  *                       ids (int[]: these tasks alone; none when empty),
- *                       search (words of the title), priority (a priority
+ *                       search (words of the title, or a number: T-41), priority (a priority
  *                       or hot), label (a label id; -1 none), people
  *                       (int[]: user ids that are all on the task; -1
  *                       nobody is, 0 no condition), stage (a

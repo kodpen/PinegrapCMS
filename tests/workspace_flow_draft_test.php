@@ -1280,7 +1280,7 @@ function test_ws_flow_ai_sketch_left_out()
 	pg_assert_same(array('Not in this flow, as no box does it: Publish the post; Print it.', 'Writes it.'), ws_flow_ai_sketch_notes(array('left_out' => array('Publish the post', 'Print it'), 'reason' => 'Writes it.')));
 	pg_assert_same(array('Writes it.'), ws_flow_ai_sketch_notes(array('left_out' => array(), 'reason' => 'Writes it.')));
 	pg_assert_same(array(), ws_flow_ai_sketch_notes(array('left_out' => array(), 'reason' => '')));
-	pg_assert_contains('ws_flow_ai_sketch_notes($draft)', workspace_flow_draft_code('ws_flow_ai_sketch'), 'the strip under the draft shows them');
+	pg_assert_contains('ws_flow_ai_sketch_notes($draft, ', workspace_flow_draft_code('ws_flow_ai_sketch'), 'the strip under the draft shows them');
 
 	$draft = ws_flow_ai_sketch_draft('x', ws_flow_kind_catalogue(), 'English', workspace_flow_sketch_asker(array(workspace_flow_sketch_answer(array('left_out' => array('Print it')))), $asked), 'workspace_flow_sketch_problems');
 	pg_assert_same(array('Print it'), $draft['left_out']);

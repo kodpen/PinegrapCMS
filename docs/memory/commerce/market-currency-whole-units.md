@@ -1,6 +1,6 @@
 ---
 name: market-currency-whole-units
-description: A market cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
+description: A cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
 module: order_currency, market_cart
 ---
 
@@ -11,7 +11,7 @@ module: order_currency, market_cart
 - ISK joined the list in the 2026-12-16 hunt: an Icelandic króna market (the ECB feed offers ISK) priced its cart in aurar, which Stripe rounds away when it charges (`stripe-driver-hunt.md`), so the charge and `orders.total` disagreed.
 
 ## Which cart is rounded?
-- Only a market cart whose currency is not the base one: `pg_market_cart_state_for()` sets `step`, read by `pg_market_cart_step()` / `pg_order_money_step($order_id)`. A market in the base currency, a cart in no market and a site without such a market keep step 1 and the figures they had.
+- Every cart, by the currency it is in: `pg_market_cart_state_for()` sets `step`, read by `pg_market_cart_step()` / `pg_order_money_step($order_id)`. A market in the base currency and a cart in no market count in the shop's own currency: whole units in a yen shop, hundredths in a dollar, euro or lira one (`own-currency-whole-units.md`).
 
 ## Where is it rounded?
 - At the place each amount is made, never in the drivers: converted amounts (`pg_market_cart_amount_for()`: shipping rates, offer amounts, ladder rungs, member prices), a price under the rule "none" and a fixed market price (`pg_market_price_minor(..., $step)`, `pg_market_cart_price()`), a typed donation (`pg_market_cart_typed_minor()`).

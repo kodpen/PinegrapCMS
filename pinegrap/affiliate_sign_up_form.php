@@ -316,8 +316,12 @@ if (!isset($_POST['submit'])) {
                 $affiliate_approved = 0;
             }
             
+            // The form asks for no opt-in, so the contact starts off, marked.
+            $opt_in_columns = pg_contact_opt_in_columns(false, true, 0);
+
             // create contact
             $query = "INSERT INTO contacts (
+                         " . implode(', ', array_keys($opt_in_columns)) . ",
                          first_name,
                          last_name,
                          business_address_1,
@@ -337,6 +341,7 @@ if (!isset($_POST['submit'])) {
                          user,
                          timestamp)
                      VALUES (
+                         '" . implode("', '", $opt_in_columns) . "',
                          ?,
                          ?,
                          ?,
@@ -377,8 +382,9 @@ if (!isset($_POST['submit'])) {
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
 
-            // The form asks for no opt-in, so an opt-out of the address stays.
-            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true);
+            // An opt-out of the address holds for the new contact as well; its
+            // own 0 is none.
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, false);
 
             // The affiliate sign-up form just created this contact.
             pg_audit_site_record('create', 'contacts', (int) $contact_id);

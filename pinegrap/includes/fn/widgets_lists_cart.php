@@ -453,7 +453,7 @@ function pg_sw_list_cart_read_items($rows, $fmt_money, $detail, $base, $soft, $s
             'qty'               => $qty,
             'unit_price'        => $fmt_money($unit),
             'line_total'        => $fmt_money($unit * $qty),
-            'image'             => ((string)$r['image_name'] !== '') ? $base . encode_url_path((string)$r['image_name']) : '',
+            'image'             => pg_product_picture_url($r['image_name'], $base),
             'url'               => pg_sw_order_item_url($r['address_name'], !empty($r['product_enabled']), $detail, $base),
             'remove_url'        => $base . $soft . '/remove_item_from_cart.php?order_item_id=' . (int)$r['item_id']
                                    . '&screen=shopping_cart&send_to=' . urlencode($send) . '&token=' . $token,

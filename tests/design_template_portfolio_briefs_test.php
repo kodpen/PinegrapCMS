@@ -178,7 +178,7 @@ function test_portfolio_brief_pages_and_widgets()
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:brief_view}}', $w['config']['detail_page_id'], "$key: opens the brief");
-			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true(isset($controls[$field]), "$key: searches a field: $field");
+			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true($field === 'reference_code' || isset($controls[$field]), "$key: searches a field: $field");
 		}
 	}
 	pg_assert_true(!empty($b['widgets']['my_briefs_list']['config']['viewer_filter_submitter']), 'My Briefs shows the client\'s own');

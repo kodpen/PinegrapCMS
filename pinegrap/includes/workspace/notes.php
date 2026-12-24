@@ -1205,12 +1205,12 @@ function ws_notes_filter_sql($search, $updated_since = 0, $shared_at = '', $behi
     $search = trim(mb_substr((string) $search, 0, 100));
 
     if ($search !== '') {
-        $charset = pg_list_search_connection_charset();
-        $body = ws_palette_text_columns('n.body', $search);
+        $title = array(array('sql' => 'n.title'));
+        $anywhere = ws_search_words_sql($search, array_merge($title, array(array('sql' => 'n.body', 'text' => true, 'tags' => 'inline'))));
 
         $filter .= ' AND ' . (((string) $behind_lock !== '')
-            ? ws_notes_search_closed_sql(ws_search_like_sql($search, array('n.title'), $charset), ws_search_like_sql($search, $body, $charset), (string) $behind_lock)
-            : ws_search_like_sql($search, array_merge(array('n.title'), $body), $charset));
+            ? ws_notes_search_closed_sql(ws_search_words_sql($search, $title), $anywhere, (string) $behind_lock)
+            : $anywhere);
     }
 
     if ((int) $updated_since > 0) {
@@ -1222,6 +1222,40 @@ function ws_notes_filter_sql($search, $updated_since = 0, $shared_at = '', $behi
     }
 
     return $filter;
+}
+
+/**
+ * Which of these notes hold the whole of what is typed as one phrase: the
+ * search box puts them first. A note behind the closed lock is asked by its
+ * title alone, as it is found.
+ *
+ * @param array[] $notes ws_notes_present() rows
+ * @param string  $search
+ * @return array note id => true
+ */
+function ws_notes_phrase_ids($notes, $search)
+{
+    $whole = ws_search_whole($search);
+    $ids = array('open' => array(), 'closed' => array());
+
+    if ($whole === '') {
+        return array();
+    }
+
+    foreach ($notes as $note) {
+        $ids[empty($note['lock_closed']) ? 'open' : 'closed'][] = (int) $note['id'];
+    }
+
+    $title = array(array('sql' => 'n.title'));
+    $fields = array('open' => array_merge($title, array(array('sql' => 'n.body', 'text' => true, 'tags' => 'inline'))), 'closed' => $title);
+    $out = array();
+
+    foreach (array_filter($ids) as $lock => $group) {
+        $out += array_fill_keys(array_map('intval', (array) db_values('SELECT n.id FROM ws_notes n WHERE n.id IN (' . implode(',', $group) . ') AND '
+            . ws_search_phrase_sql($whole, $fields[$lock], ws_search_people_for($fields[$lock], null)))), true);
+    }
+
+    return $out;
 }
 
 /**
@@ -1502,7 +1536,7 @@ function ws_note_channel_page_rows($channel_id, $options)
     $after = is_array($options['after'] ?? null) ? $options['after'] : null;
     $search = trim(mb_substr((string) ($options['search'] ?? ''), 0, 100));
     $where = "n.owner_channel_id = '" . (int) $channel_id . "'"
-        . (($search !== '') ? ' AND ' . ws_search_like_sql($search, array('n.title'), pg_list_search_connection_charset()) : '');
+        . (($search !== '') ? ' AND ' . ws_search_words_sql($search, array(array('sql' => 'n.title'))) : '');
 
     $total = (int) db_value("SELECT COUNT(*) FROM ws_notes n WHERE " . $where);
     $rows = (array) db_items("SELECT " . ws_notes_list_columns() . ", 0 AS list_group FROM ws_notes n

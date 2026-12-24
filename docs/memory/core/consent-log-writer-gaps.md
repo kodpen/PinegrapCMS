@@ -4,7 +4,7 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 ---
 
 ## What writes no row?
-- Question not shown: provider sign-up, a checkout that hid the box, a widget without the control (an existing contact keeps its `opt_in`, a new one starts 0: `opt-in-not-asked.md`); contacts created with DEFAULT 1 (forms, affiliate; an address that opted out stays out: `new-contact-keeps-opt-out.md`), retrieve-order resets. POS sales are staff writes.
+- Question not shown: provider sign-up, a checkout that hid the box, a widget without the control (an existing contact keeps its `opt_in`, a new one starts 0: `opt-in-not-asked.md`); a form, an affiliate sign-up or a campaign's typed address that did not ask (the new contact starts 0, marked: `new-contact-keeps-opt-out.md`), retrieve-order resets. POS sales are staff writes.
 - A checkout while staff are ghosting: the order's contact (or a new one) takes the staff member's answer, and the log adds no row, so it can differ from `contacts.opt_in`. Nothing in the tree sets `$_SESSION['software']['ghost']` today.
 - A signed-in buyer whose card is not updated: the contact keeps its old `opt_in`, so the log does too.
 
@@ -22,6 +22,6 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 ## Open for the owner?
 - Boxes start ticked (registration, membership, widgets; checkout from `orders.opt_in` DEFAULT 1): untick?
 - A signed-in buyer whose card is not updated (every member on a designed express order without an `update_contact` control, the default tree included) keeps the old `contacts.opt_in`, so a refusal there is neither stored nor logged: write an asked answer to the contact anyway?
-- DEFAULT-1 contacts have no row: step 5 must not push them to İYS as consent.
+- Contacts a form, an affiliate sign-up or Create Campaign made at the column's 1 before PR #19764 have no row: step 5 must not push them to İYS as consent.
 
 Related: docs/memory/core/consent-log-writers.md, docs/memory/platform/sms-and-iys-rules.md

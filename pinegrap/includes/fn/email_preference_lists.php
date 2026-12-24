@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Which mailing lists the E-mail Preferences page shows a person as being on,
- * and which contacts an answer given there is written to. One address can
- * have several contacts: a guest who joined a list and opened an account
- * later has the guest's contact and the account's.
+ * what a save of it answers, and which contacts the answer is written to. One
+ * address can have several contacts: a guest who joined a list and opened an
+ * account later has the guest's contact and the account's.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -133,4 +133,168 @@ function pg_email_lists_shown($contact_id, $address, $proven)
             FROM opt_in
             INNER JOIN contacts ON contacts.id = opt_in.contact_id
             WHERE " . $where));
+}
+
+/**
+ * What a person's boxes answer. A tick on a mailing list is the person's own
+ * yes to marketing e-mail: a list ticked now switches the general opt-in on
+ * even where its box, the first one, was left empty or not drawn. The first
+ * box cleared stops everything: every list shown goes with it. A first box
+ * that was not drawn is never read as a no, and a list that stood ticked
+ * already is no new answer. The newsletter form and the confirmation link
+ * decide here too (pg_fs_sign_up_opts_in()). Pure.
+ *
+ * @param array $first drawn, shown (it was drawn ticked), ticked
+ * @param array $lists by contact group id, only the lists drawn: shown, ticked
+ * @return array  opt_in ('1', '0', null to leave it), lists (bool by id),
+ *                ticked_now (ids of the lists switched on by this answer)
+ */
+function pg_email_preferences_answer(array $first, array $lists)
+{
+    $ticked = array();
+    $ticked_now = array();
+
+    foreach ($lists as $id => $list) {
+        $ticked[$id] = (bool) $list['ticked'];
+
+        if ($list['ticked'] && !$list['shown']) {
+            $ticked_now[] = $id;
+        }
+    }
+
+    $cleared = $first['drawn'] && $first['shown'] && !$first['ticked'];
+
+    if (!$cleared && ($ticked_now || ($first['drawn'] && $first['ticked']))) {
+        return array('opt_in' => '1', 'lists' => $ticked, 'ticked_now' => $ticked_now);
+    }
+
+    if (!$first['drawn']) {
+        return array('opt_in' => null, 'lists' => $ticked, 'ticked_now' => array());
+    }
+
+    return array('opt_in' => '0', 'lists' => array_fill_keys(array_keys($ticked), false), 'ticked_now' => array());
+}
+
+/**
+ * The lists as their boxes are drawn: ticked while the list's mail reaches
+ * the person, so never while all marketing e-mail is off. A tick beside an
+ * empty first box is then always the person's own. Pure.
+ *
+ * @param bool[] $lists  pg_email_lists_shown()
+ * @param bool   $opt_in pg_email_opt_in_shown()
+ * @return bool[]
+ */
+function pg_email_lists_drawn(array $lists, $opt_in)
+{
+    foreach ($lists as $id => $on) {
+        $lists[$id] = $on && $opt_in;
+    }
+
+    return $lists;
+}
+
+/**
+ * The hidden field that says which of the boxes the page drew and which stood
+ * ticked. The save reads it, not the database: a form sent twice, or once
+ * more after the browser's Back, would else read its own first save as the
+ * state the person answered to.
+ *
+ * @param bool[] $states by control name: opt_in, contact_group_<id>
+ * @return string
+ */
+function pg_email_preferences_drawn_field(array $states)
+{
+    $parts = array();
+
+    foreach ($states as $name => $on) {
+        $parts[] = $name . ':' . ($on ? '1' : '0');
+    }
+
+    return '<input type="hidden" name="preferences_drawn" value="' . h(implode(',', $parts)) . '">';
+}
+
+/**
+ * Reads the posted field back. Pure.
+ *
+ * @param mixed $posted
+ * @return bool[]|null  by control name; null for a page drawn without the field
+ */
+function pg_email_preferences_drawn_read($posted)
+{
+    if (!is_string($posted)) {
+        return null;
+    }
+
+    preg_match_all('/(?:^|,)(opt_in|contact_group_[1-9][0-9]{0,9}):([01])(?=,|$)/', $posted, $parts, PREG_SET_ORDER);
+    $states = array();
+
+    foreach ($parts as $part) {
+        $states[$part[1]] = ($part[2] === '1');
+    }
+
+    return $states;
+}
+
+/**
+ * The states of the boxes a rendered layout really draws: a site's own layout
+ * may leave the first box or a list out. Pure.
+ *
+ * @param string $html
+ * @param bool   $opt_in the first box stands ticked
+ * @param bool[] $lists  by contact group id, whether its box stands ticked
+ * @return bool[] by control name
+ */
+function pg_email_preferences_drawn_in($html, $opt_in, array $lists)
+{
+    $html = (string) preg_replace('/<!--.*?-->/s', '', (string) $html);
+    $states = array('opt_in' => (bool) $opt_in);
+    $drawn = array();
+
+    foreach ($lists as $id => $on) {
+        $states['contact_group_' . $id] = (bool) $on;
+    }
+
+    foreach ($states as $name => $on) {
+        if (preg_match('/<input\b[^>]*\sname\s*=\s*(["\']?)' . $name . '\1(?=[\s\/>])/i', $html)) {
+            $drawn[$name] = $on;
+        }
+    }
+
+    return $drawn;
+}
+
+/**
+ * The script that shows the person what the save will do: a list ticked ticks
+ * the first box, the first box cleared greys the lists. The first box the
+ * script ticked goes back when the last list is unticked again. Without
+ * script the save decides the same. Printed inside the form.
+ *
+ * @return string
+ */
+function pg_email_preferences_script()
+{
+    return '<noscript><style>.contact_groups{display:block!important}</style></noscript>'
+        . '<script>(function(){var s=document.currentScript;'
+        . 'function run(){'
+        .   'var f=(s&&s.closest("form"))||document.querySelector("form[action$=\"/email_preferences.php\"]");if(!f)return;'
+        .   'var o=f.querySelector("input[type=checkbox][name=opt_in]"),d=f.querySelector("input[name=preferences_drawn]"),'
+        .     'l=[].slice.call(f.querySelectorAll("input[type=checkbox][name^=contact_group_]")),off=false,auto=false,own=false;'
+        // A site's own layout may still hide the lists until the first box is ticked.
+        .   'f.querySelectorAll(".contact_groups").forEach(function(b){b.style.removeProperty("display");b.classList.remove("d-none");});'
+        .   'if(!o||!l.length)return;'
+        .   'function lab(b){return b.closest("label")||(b.id&&f.querySelector("label[for=\""+b.id+"\"]"));}'
+        .   'function grey(){l.forEach(function(b){b.disabled=off;var t=lab(b);'
+        .     '[t,t&&t.contains(b)?null:b].forEach(function(e){if(e)e.style.opacity=off?".5":"";});});}'
+        // The label is pressed as a person would: a theme may draw the tick
+        // from its own click handler, not from the box.
+        .   'function put(v){own=true;(lab(o)||o).click();own=false;if(o.checked!==v)o.checked=v;auto=v;}'
+        .   'function read(){auto=false;off=!o.checked&&!!d&&/(^|,)opt_in:1/.test(d.value);'
+        .     'if(!off&&!o.checked&&l.some(function(x){return x.checked;}))put(true);grey();}'
+        .   'o.addEventListener("change",function(){if(own)return;auto=false;off=!o.checked;grey();});'
+        .   'l.forEach(function(b){b.addEventListener("change",function(){'
+        .     'if(b.checked){if(!o.checked)put(true);}'
+        .     'else if(auto&&!l.some(function(x){return x.checked;}))put(false);});});'
+        .   'read();window.addEventListener("pageshow",read);}'
+        . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",run);else run();'
+        . '})();</script>';
 }

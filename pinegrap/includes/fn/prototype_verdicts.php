@@ -902,8 +902,12 @@ function pg_proto_verdict_receipt($link, $row, $page_name)
 
     $token = pg_proto_link_token($link);
     $design = pg_proto_link_design_name((int) $link['style_id']);
-    $words = pg_proto_verdict_receipt_words($row, $page_name, ($design !== null) ? $design : '',
-        date('Y-m-d', (int) $row['created_at']), ($token !== '') ? pg_proto_link_url($token) : '');
+    // The approver is outside the panel: the site's language, or that of
+    // the page they answered on.
+    $words = pg_site_lang(function () use ($row, $page_name, $design, $token) {
+        return pg_proto_verdict_receipt_words($row, $page_name, ($design !== null) ? $design : '',
+            date('Y-m-d', (int) $row['created_at']), ($token !== '') ? pg_proto_link_url($token) : '');
+    }, true);
 
     return (bool) email(array(
         'to' => $to,

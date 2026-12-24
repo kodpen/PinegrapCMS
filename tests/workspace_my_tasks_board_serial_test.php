@@ -48,13 +48,13 @@ function test_workspace_my_tasks_board_writes_the_counts_only_for_the_latest_ans
 
 	pg_assert_true($guard !== false, 'the reading checks the serial');
 
-	foreach (array('taskCounts(data)', 'sideDue(data)', 'countLine.textContent') as $write) {
+	foreach (array('taskCounts(data)', 'sideDue(data)', 'sayCount(') as $write) {
 		$at = strpos($body, $write);
 
 		pg_assert_true($at !== false && $at > $guard, $write . ' stands under the serial check');
 	}
 
-	pg_assert_true(strpos($body, 'return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);') > strrpos($body, 'countLine.textContent'), 'the board is still handed every answer');
+	pg_assert_true(strpos($body, 'return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);') > strrpos($body, 'sayCount('), 'the board is still handed every answer');
 }
 
 function test_workspace_my_tasks_counts_write_every_view_and_the_agent_switch()
