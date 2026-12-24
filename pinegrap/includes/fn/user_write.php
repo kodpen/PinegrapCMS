@@ -106,6 +106,8 @@ function pg_user_write_site_page_types()
  */
 function pg_user_write_problem($username, $email, $user_id = 0, $check = array('username', 'email'))
 {
+    $username = pg_email_one_spelling($username);
+    $email = pg_email_one_spelling($email);
     $check_username = in_array('username', $check, true);
     $check_email = in_array('email', $check, true);
 
@@ -117,10 +119,12 @@ function pg_user_write_problem($username, $email, $user_id = 0, $check = array('
         return 'email_invalid';
     }
 
-    $taken = "SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)";
+    $taken = function ($name) use ($user_id) {
+        return "SELECT user_id FROM user WHERE ((" . pg_email_address_sql('user_username', $name) . ") OR (" . pg_email_address_sql('user_email', $name) . ")) AND (user_id != '" . (int) $user_id . "')";
+    };
 
     if ($check_username) {
-        $result = db_q($taken, array((string) $username, (string) $username, (string) (int) $user_id)) or output_error('Query failed.');
+        $result = db_q($taken($username)) or output_error('Query failed.');
 
         if (mysqli_num_rows($result) > 0) {
             return 'username_taken';
@@ -128,7 +132,7 @@ function pg_user_write_problem($username, $email, $user_id = 0, $check = array('
     }
 
     if ($check_email) {
-        $result = db_q($taken, array((string) $email, (string) $email, (string) (int) $user_id)) or output_error('Query failed.');
+        $result = db_q($taken($email)) or output_error('Query failed.');
 
         if (mysqli_num_rows($result) > 0) {
             return 'email_taken';
@@ -318,8 +322,8 @@ function pg_user_create($fields, $editor_id)
             user_contact,
             user_timestamp,
             user_user",
-        "'" . escape($fields['username'] ?? '') . "',
-            '" . escape($fields['email'] ?? '') . "',
+        "'" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
+            '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
             " . $sql_password['password'] . ",
             {$sql_password['algo_value']}
             '" . escape($fields['role'] ?? '') . "',
@@ -560,9 +564,9 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     $query =
         "UPDATE user
         SET
-            user_username = '" . escape($fields['username'] ?? '') . "',
+            user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
             " . pg_user_reset_link_clear_sql($fields['email'] ?? '') . "
-            user_email = '" . escape($fields['email'] ?? '') . "',
+            user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
             $sql_role
             $sql_disabled
             user_home = '" . (int) ($fields['home_page'] ?? 0) . "',

@@ -233,6 +233,17 @@ if (ECOMMERCE && pg_stock_closed_ready()) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('bundle_stock');
+try {
+// With stock locations: the bundles are counted again when the places the
+// shop sells from are others than last time (includes/fn/bundles.php).
+if (ECOMMERCE) {
+    pg_bundle_refresh_due();
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('stock_hold_sweep');
 try {
 // Stock holds that ran out a day ago (includes/fn/stock_holds.php): they
@@ -1520,6 +1531,17 @@ if (pg_privacy_requests_ready()) {
         )), 'UNKNOWN');
     }
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('record_import');
+try {
+// The previews and restore files of records corrected from a file
+// (includes/fn/record_import.php): a preview nobody confirmed goes after a
+// day, a restore file after a week.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import.php');
+pg_record_import_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

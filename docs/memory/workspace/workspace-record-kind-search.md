@@ -5,7 +5,7 @@ description: The ten record kinds the panel's Ctrl+K box and the Workspace's sea
 
 ## Where is it said how a kind is searched?
 - In `ws_record_kinds()` (includes/workspace/refs.php), the parts `address` and `search` of order, product, product_group, offer, contact, user_account, form, booking, file and page. `search`: `from` and `id`, `title` (what the panel ranks by), `names` (folded), `exact` (numbers, SKUs, e-mail), `people` (first and last name pairs; a query with a space asks the two joined), `number` (a whole number typed is the id too), `sort` (the Workspace's order).
-- `by`: a condition of the kind's own. A product is found by `pg_product_search_sql()` (MPN, GTIN and barcode too), so its `names` and `exact` are empty.
+- `by`: a condition of the kind's own. A product is found by `pg_product_search_sql()` (MPN, GTIN and barcode too), so its `names` and `exact` are empty; an order also by what it carries (`order-search-own-address.md`).
 - `ws_record_search_where($kind, $query, $match)` makes the condition; `$match` is the caller's own fold: `pg_panel_search_match_sql()` in the panel (only on a Turkish panel), `ws_ref_search_like_sql()` in the Workspace (always).
 - `ws_record_address($kind, $id, $base)` gives the record's screen: to the panel's results (`pg_panel_search_address()`, sent as `url`) and to the tags (`ws_refs_resolve()`).
 - A new column, or a moved screen, is changed there only. Pinned by `tests/search_shared_record_kinds_test.php`.

@@ -74,7 +74,7 @@
     "Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).": "En échec : {var:1} en nouvel essai, {var:2} laissés où ils sont après trois tentatives (nommés dans le Journal du site).",
     "Failing": "En échec",
     "Fails when fewer days are left than": "Échoue quand il reste moins de jours que",
-    "Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.": "Les échecs d’abord, puis les 50 plus récents. Une livraison est essayée six fois sur environ un jour ; les lignes envoyées et en échec sont supprimées après 30 jours.",
+    "Failures first, then the newest 50. A delivery is tried six times over about eight and a half hours; sent and failed rows are removed after 30 days.": "Les échecs d’abord, puis les 50 plus récents. Une livraison est essayée six fois sur environ huit heures et demie ; les lignes envoyées et en échec sont supprimées après 30 jours.",
     "Fair": "Correct",
     "Fairy Tales": "Contes de fées",
     "Fairy chimneys, cave hotels and balloons over the valleys at sunrise.": "Cheminées de fées, hôtels troglodytes et montgolfières au-dessus des vallées au lever du soleil.",

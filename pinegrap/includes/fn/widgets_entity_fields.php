@@ -324,6 +324,24 @@ function pg_sw_entity_measure($value, $field, $with_unit = false, $metric = null
     return ($decimal === '.') ? $text : preg_replace('/^(\d+)\.(?=\d)/', '${1}' . $decimal, $text);
 }
 
+// A variant's weight and sizes as the page's bindings print them, under the
+// names the variant chooser looks for (pg_civ_variants.js): weight,
+// weight_with_unit, length, ... One that is not set is '', so the figure of
+// the variant shown before is cleared. $row: the stored columns; $metric and
+// $decimal as pg_sw_entity_measure().
+function pg_sw_entity_variant_measures($row, $metric = null, $decimal = null)
+{
+    $values = array();
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        $stored = isset($row[$field]) ? $row[$field] : '';
+        $values[$field] = pg_sw_entity_measure($stored, $field, false, $metric, $decimal);
+        $values[$field . '_with_unit'] = pg_sw_entity_measure($stored, $field, true, $metric, $decimal);
+    }
+
+    return $values;
+}
+
 // One allow-listed value of $row as plain text, not escaped yet.
 // $ctx: currency_symbol (null: the visitor's), date_format (stamp), metric
 // (measure; the site's Units choice when absent).

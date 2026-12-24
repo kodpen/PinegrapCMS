@@ -67,6 +67,10 @@ function db_items($sql)
 }
 function db($sql) { return true; }
 
+// No product here is a bundle.
+function pg_bundles_ready() { return false; }
+function pg_bundle_quantity_at($product_id, $location_id) { return null; }
+
 function lang($text)
 {
 	if (is_array($text)) {

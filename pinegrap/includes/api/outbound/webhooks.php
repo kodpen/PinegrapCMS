@@ -171,7 +171,7 @@ function api_webhook_core_events() {
 		// affiliate_name follow. A send of the sign-up form gives one of the
 		// two at most (pg_affiliate_sign_up_event()).
 		'affiliate.applied'         => 'An application for the affiliate program was sent on the sign-up form, or a waiting one was changed, and it waits for approval (not one the program approves by itself, which is affiliate.approved, nor one sent again unchanged)',
-		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form, through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact created already approved)',
+		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form (a contact created there as approved too), through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact an import creates already approved)',
 		'product.created'      => 'A new product was added',
 		'product.updated'      => 'A product was changed',
 		// Moving a product to the Recycle Bin through the API announces this
