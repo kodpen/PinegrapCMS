@@ -5,7 +5,7 @@ description: AI on a designed form item view (2026.4.8): four assistant links an
 
 ## Which AI tokens does a form item view fill?
 - `pg_sw_ai_tokens($page_url, $cfg)` (`includes/fn/widgets.php`): `__ai_summary` (always an empty box) and four assistant addresses `__ai_chatgpt_url`, `__ai_claude_url`, `__ai_perplexity_url`, `__ai_google_url` (Google's AI Mode: Gemini takes no question in its address).
-- The addresses are filled only for a found record anybody may open (access `public`), on the page itself, never in an e-mail: an assistant cannot open a page behind a sign-in, and an e-mail has no page. Flag `has_ai_links`.
+- The addresses are filled only for a found record anybody may open (the widget's access and the page's folder both `public`, #19420), on the page itself, never in an e-mail: an assistant cannot open a page behind a sign-in, and an e-mail has no page. Flag `has_ai_links`.
 - The question is the widget setting `ai_prompt_text` (read through `pg_tr_text()`) or the software's `lang()` sentence; `{url}` stands for the page's address, and a wording without it gets the address at its end.
 
 ## How is the in-browser summary wired?
