@@ -510,6 +510,34 @@ function pg_pick_pack_pill($status)
     return '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>';
 }
 
+// The name an address of ship_tos is told by: first and last name, else the
+// name it was given in the cart ("Ship to"), '' without one.
+function pg_pick_recipient_sql()
+{
+    return "COALESCE(NULLIF(TRIM(CONCAT(ship_tos.first_name, ' ', ship_tos.last_name)), ''), ship_tos.ship_to_name, '')";
+}
+
+/**
+ * The recipients' names of these addresses, plain text: escape them where
+ * they are drawn.
+ *
+ * @param int[] $ship_to_ids
+ * @return array ship_tos.id => name
+ */
+function pg_pick_recipients($ship_to_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ship_to_ids));
+    $names = array();
+
+    if ($ids) {
+        foreach (db_items("SELECT ship_tos.id, " . pg_pick_recipient_sql() . " AS recipient FROM ship_tos WHERE ship_tos.id IN (" . implode(',', $ids) . ")") as $row) {
+            $names[(int) $row['id']] = (string) $row['recipient'];
+        }
+    }
+
+    return $names;
+}
+
 /**
  * A wave's addresses for its Addresses view: ship-by day first, those that
  * left the wave last.
@@ -527,7 +555,7 @@ function pg_pick_wave_addresses($wave_id)
         "SELECT
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
             COALESCE(orders.order_number, '') AS order_number,
-            COALESCE(NULLIF(TRIM(CONCAT(ship_tos.first_name, ' ', ship_tos.last_name)), ''), ship_tos.ship_to_name, '') AS recipient,
+            " . pg_pick_recipient_sql() . " AS recipient,
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
             COALESCE(order_packs.status, -1) AS pack_status,

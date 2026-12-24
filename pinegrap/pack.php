@@ -81,10 +81,13 @@ if ($request !== '') {
         }
 
         // An order sent to two addresses is two parcels: the packer picks one.
+        // The label is drawn as text (textContent), so it is not escaped here.
         $choices = array();
+        $recipients = pg_pick_recipients($ids);
 
         foreach ($ids as $index => $id) {
-            $choices[] = array('url' => 'pack.php?ship_to=' . $id, 'label' => lang(array('string' => 'Address {var:1}', 'vars' => array($index + 1))));
+            $name = $recipients[(int) $id] ?? '';
+            $choices[] = array('url' => 'pack.php?ship_to=' . $id, 'label' => lang(array('string' => 'Address {var:1}', 'vars' => array($index + 1))) . (($name !== '') ? ' · ' . $name : ''));
         }
 
         pack_json(array('ok' => true, 'url' => (count($ids) === 1) ? $choices[0]['url'] : '', 'choices' => $choices));
@@ -256,7 +259,7 @@ if ($ship_to_id > 0 && !$address) {
         <a class="pg-button pg-button-fill" href="pack.php">' . h(lang('Next order')) . '</a></div>';
 } elseif ($address) {
     $pack = pg_pack_read($address);
-    $heading = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number'])));
+    $heading = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number']))) . (($address['recipient'] !== '') ? ' · ' . $address['recipient'] : '');
     $description = ($address['ship_by'] > 0)
         ? lang(array('string' => 'Ship by {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => $address['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))))
         : lang('Ship-by day not known');
@@ -351,7 +354,7 @@ if ($ship_to_id > 0 && !$address) {
     foreach (pg_pack_choices() as $choice) {
         $day = ($choice['ship_by'] > 0) ? get_absolute_time(array('timestamp' => $choice['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')) : lang('Not known');
         $options .= '<option value="' . (int) $choice['ship_to_id'] . '">'
-            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . ' · ' . $day . ' · ' . lang(array('string' => '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
+            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
     }
 
     $body = '

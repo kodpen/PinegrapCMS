@@ -251,3 +251,16 @@ function test_pick_waves_print_one_code_per_order()
 		array('order_number' => '1002', 'recipients' => array()),
 	), $codes, 'one code an order with its recipients; a cancelled or deleted order has none');
 }
+
+// The Pack screen opens one address of an order: its select, the choices
+// after a scan and the opened address name the recipient.
+function test_pick_waves_pack_screen_names_the_recipient()
+{
+	pg_assert_contains("'recipient' =>", pg_test_function_source('pg_pack_address'), 'the opened address');
+	pg_assert_contains("'recipient' =>", pg_test_function_source('pg_pack_choices'), 'the addresses to pick from');
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php');
+	pg_assert_contains("\$choice['recipient']", $screen, 'in the select');
+	pg_assert_contains("\$address['recipient']", $screen, 'above the opened address');
+	pg_assert_contains('pg_pick_recipients($ids)', $screen, 'on the choices after a scan');
+}
