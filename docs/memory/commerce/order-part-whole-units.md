@@ -28,7 +28,7 @@ module: returns, store_credit_refunds, subscription_renewal, ecommerce
 - The OSS report works out each line's tax and discount share in the order's currency, then shares the order's own figures in the shop's currency out by them (`pg_oss_order_in_base()`).
 
 ## Which places still count in hundredths?
-- Those listed in issue #19916: the gift card part, the order list's tax column, iyzico's installment charge, the credit of a cancelled market order, `pg_order_card_to_base()`, a typed amount off, hand-made ERP documents.
+- Those listed in issue #19916: the gift card part, iyzico's installment charge, the credit of a cancelled market order, `pg_order_card_to_base()`, a typed amount off, hand-made ERP documents.
 - A typed price (19.99 in a yen shop) is stored as typed on purpose: `own-currency-whole-units.md`.
 
 ## What guards it?

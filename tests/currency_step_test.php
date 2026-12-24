@@ -720,6 +720,7 @@ function test_currency_step_part_wiring()
 	$wanted = array(
 		'fn/returns.php'            => array('pg_order_money_step((int) $order[\'id\'])', '$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
 		'fn/order_export.php'       => array('(int) $order[\'tax\'], pg_currency_minor_step(pg_order_amount_currency($order'),
+		'fn/order_list.php'         => array("(int) \$order['tax'],\n                pg_currency_minor_step(pg_order_amount_currency(\$order"),
 		'fn/ecommerce.php'          => array('pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step)'),
 		'erp/returns.php'           => array('$lines[$index][\'money_step\'] = $step;'),
 		'api/outbound/connectors/base.php' => array('pg_currency_minor_step(BASE_CURRENCY_CODE)'),
