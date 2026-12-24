@@ -146,7 +146,7 @@ function test_sign_in_return_is_wired()
 	$home = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 	pg_assert_true(strpos($home, 'pg_sign_in_landing(') < strpos($home, 'pg_sign_in_site_page_closed('), 'the landing, then the closed check');
 
-	foreach (array('includes/fn/content.php', 'registration_entrance.php') as $file) {
+	foreach (array('includes/fn/content.php', 'includes/fn/membership_activation.php', 'membership_entrance.php', 'registration_entrance.php') as $file) {
 		pg_assert_contains('pg_sign_in_landing(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 

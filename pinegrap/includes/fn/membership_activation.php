@@ -1052,7 +1052,10 @@ function pg_membership_activation_done(array $activated, $form, array $page)
         return PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . (($send_to !== '') ? '?send_to=' . urlencode($send_to) : '');
     }
 
-    $done_url = pg_safe_redirect_path($send_to, '/__none__');
+    // A page that refused the visitor is followed only when the account may
+    // open it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $done_url = pg_safe_redirect_path(pg_sign_in_landing($send_to, $activated['user_id']), '/__none__');
 
     if ($done_url !== '/__none__') {
         return $done_url;

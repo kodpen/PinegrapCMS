@@ -24,7 +24,7 @@ module: order_mail_button
 ## Why does a sign-in not always lead to My Account?
 - The shipped templates give the sign-in, registration and membership widgets a next page of their own (My Account), which goes before `send_to`. An order's address or a page that refused the visitor goes before it (#19425): `pg_order_sign_in_return()`, asked by all three.
 - How is a refusal known? The page that refuses writes its address into the visitor's session (`pg_sign_in_refused()`, from `get_page.php` and the order view). `send_to` counts only when it equals that note, so one typed into a link never does. A note leads one sign-in; the last five are kept.
-- After the sign-in `pg_sign_in_landing()` asks the page's folder for the account: closed to it, the widget's own page stands (unless that is closed too, `core/start-page-passed-over.md`), and My Account names the products that open the page.
+- After the sign-in, sign-up or activation `pg_sign_in_landing()` asks the page's folder for the account: closed to it, the widget's own page stands (unless that is closed too, `core/start-page-passed-over.md`), and My Account names the products that open the page.
 - Not covered: a file's address (the sign-in goes where the widget says).
 
 ## What was left?
