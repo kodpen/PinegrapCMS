@@ -273,6 +273,25 @@ function pg_order_report_default_filters()
 }
 
 /**
+ * Whether a column can keep a value: an ENUM takes one it does not list as ''
+ * without an error, so a report would be saved without it. Pure.
+ *
+ * @param mixed  $type  pg_schema_column_type(), '' when it is not known
+ * @param string $value
+ * @return bool
+ */
+function pg_report_column_keeps($type, $value)
+{
+    $type = (string) $type;
+
+    if (stripos($type, 'enum(') === 0) {
+        return stripos($type, "'" . str_replace("'", "''", (string) $value) . "'") !== false;
+    }
+
+    return (preg_match('/^(?:var)?char\((\d+)\)/i', $type, $match) === 1) && (mb_strlen((string) $value) <= (int) $match[1]);
+}
+
+/**
  * The SQL a filter field compares, or '' for an empty or unknown field: such
  * a filter adds nothing to the report, so a report saved with one still
  * opens. A field of the order's lines reads order_items, one of its
@@ -324,6 +343,9 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
 
         case 'order_status':
             return 'orders.status';
+
+        case 'payment_driver':
+            return pg_payment_provider_listed('order_report_filters', array('field')) ? pg_payment_provider_sql() : '';
 
         case 'opt_in_status':
             return 'orders.opt_in';

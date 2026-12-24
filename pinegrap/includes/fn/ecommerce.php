@@ -13929,7 +13929,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 billing_first_name, billing_last_name, billing_email_address,
                 order_number, order_date,
                 " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
-                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . "
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
          FROM orders
          WHERE id = '" . e($order_id) . "'
          LIMIT 1"
@@ -14143,7 +14143,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // an order refunded in full is not voided and not flagged, and one partly
     // refunded is not voided either (a void reverses the whole payment); its
     // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver((string) $order['payment_method']);
+    $cancel_driver = pg_payment_cancel_driver($order);
     $payment_plan  = pg_order_cancel_payment_plan(
         $order['total'],
         $order['refunded_amount'],
@@ -14201,7 +14201,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
                 ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, (string) $order['payment_method'], pg_order_money($order, $payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
@@ -14390,11 +14390,17 @@ function pg_order_log_number(array $order)
 
 // What the panel tells the operator to do with payment money a cancellation
 // did not return: a bank transfer goes back by another transfer, any other
-// payment is refunded in its provider's dashboard.
-function pg_order_refund_instruction($payment_method)
+// payment is refunded in its provider's dashboard. $provider is the provider's
+// name (pg_payment_provider_name()), '' when it is not known; the sentence is
+// HTML.
+function pg_order_refund_instruction($payment_method, $provider = '')
 {
-    return ((string) $payment_method === 'Offline Payment')
-        ? lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.')
+    if ((string) $payment_method === 'Offline Payment') {
+        return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
+    }
+
+    return ((string) $provider !== '')
+        ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
 }
 

@@ -247,17 +247,21 @@ function _pg_cf_is_submit($node)
  * @param string $method
  * @param string $transaction_id '' for offline payment
  * @param int    $total          minor units
+ * @param array  $provider       pg_payment_provider_values() of the driver
  * @return array|null sql, params
  */
-function pg_form_payment_settle_query($order_id, $method, $transaction_id, $total)
+function pg_form_payment_settle_query($order_id, $method, $transaction_id, $total, array $provider = array())
 {
     if ((int) $order_id <= 0) {
         return null;
     }
 
     return array(
-        'sql'    => "UPDATE orders SET payment_method = ?, transaction_id = ?, subtotal = ?, total = ? WHERE id = ? AND status = 'incomplete'",
-        'params' => array((string) $method, (string) $transaction_id, (string) (int) $total, (string) (int) $total, (string) (int) $order_id),
+        'sql'    => 'UPDATE orders SET payment_method = ?, transaction_id = ?, subtotal = ?, total = ?' . (isset($provider['payment_driver']) ? ', payment_driver = ?' : '') . " WHERE id = ? AND status = 'incomplete'",
+        'params' => array_merge(
+            array((string) $method, (string) $transaction_id, (string) (int) $total, (string) (int) $total),
+            isset($provider['payment_driver']) ? array((string) $provider['payment_driver']) : array(),
+            array((string) (int) $order_id)),
     );
 }
 
@@ -729,7 +733,7 @@ function pg_form_payment_charge($page_id, $method, $token)
     $total = (int) $order['total'];
 
     if ($method === 'Offline Payment') {
-        return pg_form_payment_finish($order, $method, '', 'paid', array());
+        return pg_form_payment_finish($order, $method, '', 'paid', array(), '');
     }
 
     $key = pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
@@ -770,7 +774,7 @@ function pg_form_payment_charge($page_id, $method, $token)
     $pending['state'] = $answer['state'];
     pg_form_payment_pending_set($page_id, $pending);
 
-    return pg_form_payment_answered($order, $method, $answer);
+    return pg_form_payment_answered($order, $method, $answer, $key, false);
 }
 
 /**
@@ -799,7 +803,7 @@ function pg_form_payment_return($page_id)
     $pending['state'] = $answer['state'];
     pg_form_payment_pending_set($page_id, $pending);
 
-    pg_form_payment_respond($page_id, pg_form_payment_answered($order, (string) $order['payment_method'], $answer), true);
+    pg_form_payment_respond($page_id, pg_form_payment_answered($order, (string) $order['payment_method'], $answer, $key, true), true);
 }
 
 /**
@@ -828,25 +832,35 @@ function pg_form_payment_retry($page_id)
 }
 
 // A driver's answer: its log lines written, the order settled and completed
-// or kept for the service's page.
-function pg_form_payment_answered($order, $method, $answer)
+// or kept for the service's page. $key is the driver that was asked, $return
+// whether the visitor came back from its page. A payment nobody knows the
+// result of is told to the staff, as the checkout does.
+function pg_form_payment_answered($order, $method, $answer, $key, $return)
 {
+    $unclear_line = pg_payment_unclear_line($key, (int) $order['id'], $answer);
+
+    if (($unclear_line !== '') && !$answer['log']) {
+        $answer['log'][] = $unclear_line;
+    }
+
     foreach ($answer['log'] as $line) {
         log_activity($line);
     }
+
+    pg_payment_unclear_alert($unclear_line, $order, $return);
 
     $outcome = pg_form_payment_answer_outcome($answer);
 
     if ($outcome['outcome'] === 'complete') {
         $paid = is_int($answer['amount']) ? array('amount' => $answer['amount'], 'installments' => $answer['installments']) : array();
 
-        return pg_form_payment_finish($order, $method, (string) $answer['transaction_id'], $outcome['status'], $paid);
+        return pg_form_payment_finish($order, $method, (string) $answer['transaction_id'], $outcome['status'], $paid, $key);
     }
 
     // The service's own message completes the order when the visitor never
     // comes back: it finds the order by the payment id kept here.
     if ($outcome['outcome'] === 'redirect') {
-        $query = pg_form_payment_settle_query($order['id'], $method, (string) $answer['transaction_id'], (int) $order['total']);
+        $query = pg_form_payment_settle_query($order['id'], $method, (string) $answer['transaction_id'], (int) $order['total'], pg_payment_provider_values($key));
         db_q($query['sql'], $query['params']) or output_error('Query failed.');
     }
 
@@ -856,13 +870,14 @@ function pg_form_payment_answered($order, $method, $answer)
 // Settles and completes the fee order (pg_order_complete_from_payment()):
 // the record is marked paid when the order is, an offline order stays
 // unpaid. A completion refused after the service took the money is logged
-// for the operator; the visitor is not asked to pay again.
-function pg_form_payment_finish($order, $method, $transaction_id, $status, $paid)
+// for the operator; the visitor is not asked to pay again. $key is the driver
+// that took the payment, '' for none.
+function pg_form_payment_finish($order, $method, $transaction_id, $status, $paid, $key)
 {
-    $query = pg_form_payment_settle_query($order['id'], $method, $transaction_id, (int) $order['total']);
+    $query = pg_form_payment_settle_query($order['id'], $method, $transaction_id, (int) $order['total'], pg_payment_provider_values($key));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
-    $result = pg_order_complete_from_payment((int) $order['id'], $status, $paid);
+    $result = pg_order_complete_from_payment((int) $order['id'], $status, $paid, $key);
 
     if ($result['status'] === 'refused') {
         log_activity('The fee order ' . (int) $order['id'] . ' of a submitted form was paid but not completed: ' . $result['reason'], 'SYSTEM');

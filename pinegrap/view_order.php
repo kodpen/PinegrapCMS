@@ -569,6 +569,7 @@ if (!$_POST) {
         $output_payment_rows = ((($order_paid_at !== null) && ($order_paid_at > 0)) ? pg_order_view_kv(lang('Paid on'), get_absolute_time(array('timestamp' => $order_paid_at))) : '')
             . pg_order_part_payment_rows($head_order, $head_order['part_payment'], pg_order_part_payment_receipt_url($head_order, $head_order['part_payment']))
             . $output_card_rows
+            . (($payment_method == 'Credit/Debit Card') ? pg_order_view_kv(lang('Payment Provider'), h(pg_payment_provider_name($head_order))) : '')
             . pg_order_view_kv(lang('Transaction ID'), h($transaction_id))
             . pg_order_view_kv(lang('Authorization Code'), h($authorization_code))
             . ((($installment_charges != 0) && ($payment_installment >= 2)) ? pg_order_view_kv(lang('Number of Installments'), (int) $payment_installment) : '');
@@ -2085,30 +2086,22 @@ if (!$_POST) {
 	// the refund stays on the bar.
 	$output_gateway_menu_item = '';
 	$output_refund_button = '';
-    $output_payment_mode = '';
-	if(ECOMMERCE_PAYMENT_GATEWAY == 'Iyzipay'){
-        // if test or live mode for iyzipay gateway. 
-		if (ECOMMERCE_PAYMENT_GATEWAY_MODE == 'test') {
-			$output_payment_mode = 'sandbox-merchant';
-		}else {
-            $output_payment_mode = 'merchant';
-		}
-        // The payment provider's own merchant panel, at this order's
-        // transaction when one is known, in a tab of its own.
-        $gateway_url = 'https://' . $output_payment_mode . '.iyzipay.com/' . ($transaction_id ? 'transactions/' . rawurlencode($transaction_id) : 'dashboard');
-        $output_gateway_menu_item = '<a class="menu-item pg-link-body-emphasis" href="' . h($gateway_url) . '" target="_blank" rel="noopener noreferrer" title="' . h(ECOMMERCE_PAYMENT_GATEWAY) . '"><i class="bi bi-box-arrow-up-right me-3" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => ECOMMERCE_PAYMENT_GATEWAY))) . '</a>';
-
-	}
+    // The provider's own panel, at this order's payment when that provider is
+    // known to have taken it, in a tab of its own.
+    $gateway_panel = pg_payment_provider_panel($head_order);
+    if ($gateway_panel !== null) {
+        $output_gateway_menu_item = '<a class="menu-item pg-link-body-emphasis" href="' . h($gateway_panel['url']) . '" target="_blank" rel="noopener noreferrer" title="' . h($gateway_panel['label']) . '"><i class="bi bi-box-arrow-up-right me-3" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => $gateway_panel['label']))) . '</a>';
+    }
 
     // The refund goes through the driver that took the order's payment
-    // (pg_payment_refund_driver(): the gateway's for a card order, the
-    // method's own otherwise), only when the payment completed and the order
-    // is not cancelled and still has money on it. The cancel button is
+    // (pg_payment_provider_refund_offer()), only when the payment completed
+    // and the order is not cancelled and still has money on it. Without that
+    // provider's keys the window says where the money is given back. The cancel button is
     // NOT built here - it stays gateway-independent (see $output_cancel_button
     // below) so bank-transfer / cash-on-delivery orders can be cancelled.
-    $refund_driver = pg_payment_refund_driver($payment_method);
+    $refund_offer = pg_payment_provider_refund_offer($head_order);
     $refund_remaining_cents = $total_cents - $refunded_amount_cents;
-    $refund_offered = ($refund_driver !== '')
+    $refund_offered = ($refund_offer['service'] !== '')
         && $transaction_id
         && ($status != 'cancelled')
         && ($status != 'incomplete')
@@ -2136,8 +2129,11 @@ if (!$_POST) {
     // Build the refund modal (separate form, placed outside the main form).
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
-    if ($refund_offered) {
-        $refund_service = pg_payment_driver_label($refund_driver);
+    if ($refund_offered && ($refund_offer['driver'] === '')) {
+        $output_payment_refund_modal = pg_payment_provider_elsewhere_dialog($head_order, ((int) $user['role'] <= 2)
+            ? pg_payment_gateway_connections_url(pg_payment_provider_page(pg_payment_provider_known($head_order))) : '');
+    } elseif ($refund_offered) {
+        $refund_service = $refund_offer['service'];
         // A text box: a number box drops the comma of "5,00" in a browser of
         // another language and gives 500 back.
         $refund_remaining_value = pg_format_input_amount($refund_remaining_cents / 100);
@@ -2294,7 +2290,7 @@ if (!$_POST) {
 
     $refund_instructions = '';
     if ($refund_owed['payment'] > 0 || $refund_owed['gift_card'] <= 0) {
-        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method) . '</div>';
+        $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
     }
     // What the cards really gave, less what a return gave back of it: a card
     // that failed at checkout paid nothing and is owed nothing.
@@ -2399,7 +2395,7 @@ if (!$_POST) {
         // same driver, the money left after earlier refunds, and whether a
         // bank transfer or pending payment arrived at all (paid_at). The
         // window speaks of a refund only when the cancellation flags one.
-        $cancel_driver = pg_payment_cancel_driver($payment_method);
+        $cancel_driver = pg_payment_cancel_driver($head_order);
         $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at, pg_order_card_uncharged($head_order));
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
@@ -2456,6 +2452,9 @@ if (!$_POST) {
             'event_places' => $cancel_event_places,
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
         ));
+
+        $cancel_effects = pg_payment_provider_cancel_effects($cancel_effects, $cancel_payment_plan, h(pg_payment_provider_name($head_order)),
+            $order_amount($cancel_payment_plan['refunded'] / 100), $order_amount($cancel_payment_plan['remaining'] / 100));
 
         // The membership days its lines sold, by the plan the cancel follows.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
@@ -3122,7 +3121,7 @@ if (!$_POST) {
             $liveform->add_notice(lang('The payment has been refunded.'));
         } elseif (($response['refund_status'] == 'manual_required' || $response['refund_status'] == 'failed')
             && ($cancelled_total_cents > 0 || $cancelled_gift_card_cents <= 0)) {
-            $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? ''));
+            $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
         }
 
         if ($cancelled_gift_card_cents > 0) {
@@ -3223,10 +3222,10 @@ if (!$_POST) {
 
         // The driver that took the order's payment gives the money back, the
         // same one the modal was offered for.
-        $refund_driver = pg_payment_refund_driver((string) $order_row['payment_method']);
+        $refund_driver = pg_payment_refund_driver($order_row);
 
         if ($refund_driver === '') {
-            $liveform->mark_error('_error', lang('This payment method cannot do that.'));
+            $liveform->mark_error('_error', h(pg_payment_provider_refund_refusal($order_row)));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 

@@ -37,7 +37,7 @@ function pg_order_complete_columns()
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
-        'checkout_page_id', 'charged_currency', 'charged_rate',
+        'checkout_page_id', 'charged_currency', 'charged_rate', 'payment_driver',
     );
 }
 
@@ -559,11 +559,13 @@ function pg_order_auto_register($email_address, $contact_id)
  *                       that holds none) and transaction_id (optional: the
  *                       payment's id, recorded on the order); array() keeps
  *                       the order's total
+ * @param string|null $driver the driver that took the payment, '' for none
+ *                       (an offline payment); null leaves what the order holds
  * @return array status: completed (order_number), nothing (another request
  *               completed it, or it is no longer incomplete) or refused
  *               (reason, for the log)
  */
-function pg_order_complete_from_payment($order_id, $status, array $paid = array())
+function pg_order_complete_from_payment($order_id, $status, array $paid = array(), $driver = null)
 {
     $order_id = (int) $order_id;
     $page_column = pg_schema_has('orders', 'checkout_page_id');
@@ -689,7 +691,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     $order_number = pg_order_complete(
         $order_id,
-        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? '')),
+        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), ($driver === null) ? array() : pg_payment_provider_values($driver)),
         $legal['types'],
         array(
             'lines' => $lines,
@@ -960,8 +962,9 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
  * @param array    $started  pg_payment_started_order_values()
  * @param array    $settled  payment_method, subtotal, discount, tax,
  *                           shipping, gift_card_discount, surcharge,
- *                           checkout_page_id, legal_acceptance (JSON or null)
- * @param string[] $optional the columns of those two that exist
+ *                           checkout_page_id, legal_acceptance (JSON or
+ *                           null), payment_driver (the driver's key)
+ * @param string[] $optional the columns of those three that exist
  * @return array|null array('sql' => string, 'params' => array); null for
  *                    no order or no payment id
  */
@@ -985,6 +988,11 @@ function pg_order_payment_started_query($order_id, array $started, array $settle
     if (in_array('checkout_page_id', $optional, true)) {
         $set[] = 'checkout_page_id = ?';
         $params[] = (string) pg_order_checkout_page_id($settled['checkout_page_id'] ?? 0);
+    }
+
+    if (in_array('payment_driver', $optional, true)) {
+        $set[] = 'payment_driver = ?';
+        $params[] = pg_payment_provider_key($settled['payment_driver'] ?? '');
     }
 
     if (in_array('legal_acceptance', $optional, true)) {

@@ -4283,7 +4283,8 @@ function pg_return_refund_waiting_text()
  *                    that is not given back yet), credit_remaining (the two
  *                    together: what store credit or a recorded refund can
  *                    give back), driver (key, '' when the money cannot be
- *                    sent back from here), driver_label, estimate,
+ *                    sent back from here), driver_label, elsewhere (the
+ *                    provider whose keys are gone, ''), estimate,
  *                    suggested, erp (invoice_id, invoice_number, quantities);
  *                    null when the order is gone
  */
@@ -4304,7 +4305,7 @@ function pg_return_refund_plan($return)
     // come back as store credit or a recorded refund, never through the
     // payment service.
     $gift_card_owed = pg_order_gift_card_owed((int) $order['id']);
-    $driver = function_exists('pg_payment_refund_driver') ? pg_payment_refund_driver((string) $order['payment_method']) : '';
+    $driver = function_exists('pg_payment_refund_driver') ? pg_payment_refund_driver($order) : '';
 
     // The same conditions the order screen offers its refund on.
     if (($driver !== '') && ((trim((string) $order['transaction_id']) === '') || in_array($status, array('cancelled', 'incomplete'), true) || ($remaining <= 0))) {
@@ -4389,6 +4390,8 @@ function pg_return_refund_plan($return)
         'credit_remaining' => $remaining + $gift_card_owed,
         'driver'           => $driver,
         'driver_label'     => is_array($definition) ? (string) $definition['label'] : '',
+        // The provider that took the payment, when the store has no keys for it.
+        'elsewhere'        => pg_payment_provider_without_keys($order),
         'estimate'         => $estimate,
         // The form opens on the driver when there is one, which can give
         // back payment money alone.
