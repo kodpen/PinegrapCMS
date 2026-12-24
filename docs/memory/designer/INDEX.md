@@ -416,6 +416,7 @@
 - design-template-florist-shop.md: Florist template's shop: bouquets listed on public pages, renewing subscriptions and My Subscriptions, the gift card product, product reviews, Favourites and Track Your Shipment links, features
 - design-template-florist-theme.md: Florist template 2.1.1: its fonts only under its own look (organic) and with no look, no pill buttons or badges; what keeps a fixed colour and why
 - design-template-florist.md: Florist template (pinegrap-florist): bouquets, occasions, subscriptions, event flowers, delivery, Our Work collection, order requests from the account, consultations, shop catalog, pfl- look, tests.
+- design-template-footer-account-links.md: A design template's footer offers Log In and Sign Up only to a signed-out visitor, and My Account, My Orders and Log out to a signed-in one; the page condition it uses and the test over all templates
 - design-template-form-fees.md: Fees and branches of the template forms (FL7): hidden fee products in the catalog, {{product:<key>}}, the Events optional fee, Cafe deposit, Courses enrolment fee, Cafe and Clinic shown_when
 - design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread [decision: here]
 - design-template-forum-decisions.md: Owner decisions behind the forum template (2026-10-23): general features only, replies as comments, what is not built, and the general features it was built on, with their PRs

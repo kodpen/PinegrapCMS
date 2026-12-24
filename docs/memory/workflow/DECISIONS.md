@@ -1411,6 +1411,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open
 - api/api-channel-notes-hunt.md: The bug hunt of the site API's channel-note endpoints (api_channel_notes.php): what was fixed, what read clean, what was left
 - api/api-conditional-discovery-hunt.md: Bug hunt of the Site API's conditional requests (ETag, 304, If-Match, Range, no-store, CORS) and the discovery document (2026-12-19): two fixes, what read clean, what was left
+- api/api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent
 - api/api-content-review.md: GET /content-review and POST /content-review/{kind}/{id} (CH4): the screen's filters, the keyset over its branches, the fields, partial writes, the dry run, the scope and a user-role caller's rows
 - api/api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
 - api/api-design-bundles-hunt.md: Bug hunt of the Site API's release bundle routes (/design/bundles): what was fixed, what read clean, what was left
