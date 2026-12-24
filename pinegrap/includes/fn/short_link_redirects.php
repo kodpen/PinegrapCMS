@@ -1568,6 +1568,9 @@ function pg_short_link_not_found()
         return false;
     }
 
+    // The exact old address of a record's file before a pattern.
+    pg_record_old_file_send($name);
+
     $live = pg_schema_has('short_links', 'recycled') ? " AND short_links.recycled = '0'" : '';
     $open = pg_short_link_modes_ready() ? " AND (short_links.expires_at = '0' OR short_links.expires_at > ?)" : '';
 
