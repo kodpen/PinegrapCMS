@@ -2001,16 +2001,16 @@ function initialize_user()
     $row = mysqli_fetch_assoc($result);
     $remember_me = $row['remember_me'];
 
-    // Remember-me via the software[auth] token, but only when no session user is
+    // Remember-me via the sign-in cookie's token, but only when no session user is
     // set yet. Same shape as initialize_user(): verify the token, load the row by
     // id, adopt it into the session. This used to be a second copy of the cookie
     // auto-login; it now shares pg_load_user_row() with initialize_user().
     if (
         ($remember_me == 1)
-        && (isset($_COOKIE['software']['auth']) == TRUE)
         && (isset($_SESSION['sessionuserid']) == FALSE)
+        && (pg_sign_in_cookie() !== '')
     ) {
-        $token_user_id = pg_auth_token_verify($_COOKIE['software']['auth']);
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
 
         // The refusals initialize_user() makes, from the same function: a
         // disabled account's or a blocked member's token signs nobody in and
@@ -2028,7 +2028,7 @@ function initialize_user()
 
             if (is_array($user) && isset($user['id'])) {
                 pg_session_sign_in($user['id'], $user['username']);
-                pg_session_bind_token((string) strtok((string) $_COOKIE['software']['auth'], ':'), $user['id']);
+                pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
                 log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
@@ -2036,7 +2036,7 @@ function initialize_user()
 
         // else the token is not valid, so delete the cookie
         } else {
-            setcookie('software[auth]', '', time() - 1000, '/');
+            pg_sign_in_cookie_clear();
         }
 
     // else if there is a signed-in user id in the session, load that row
@@ -2053,8 +2053,7 @@ function initialize_user()
 
             session_unset();
             session_destroy();
-            setcookie('software[auth]', '', time() - 1000, '/');
-            unset($_COOKIE['software']['auth']);
+            pg_sign_in_cookie_clear();
         } elseif (!pg_auth_user_disabled((int) $_SESSION['sessionuserid'])) {
             // A disabled account's live session is treated as signed out.
             $user = pg_load_user_row((int) $_SESSION['sessionuserid']);
