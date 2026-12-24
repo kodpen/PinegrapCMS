@@ -96,7 +96,7 @@ function test_privacy_erase_tables_are_pinned()
 			'erp_invoices' => 'anonymise', 'erp_quotes' => 'anonymise', 'erp_waybills' => 'anonymise', 'erp_document_mails' => 'anonymise',
 			'comments' => 'anonymise', 'prototype_comments' => 'anonymise', 'prototype_verdicts' => 'anonymise', 'prototype_link_approvers' => 'anonymise', 'remote_comments' => 'delete', 'ap_followers' => 'delete', 'ap_reactions' => 'delete', 'consent_log' => 'anonymise', 'ws_approval_guests' => 'anonymise', 'ws_events' => 'anonymise', 'ws_personal_plans' => 'anonymise', 'cart_quotes' => 'anonymise', 'privacy_requests' => 'anonymise',
 			'audit_log' => 'anonymise', 'ws_events_in' => 'delete', 'ws_scheduled_queue' => 'delete', 'ws_flow_runs_open' => 'anonymise', 'ws_flow_runs' => 'anonymise', 'ws_wtable_added' => 'delete', 'ws_wtable_bin_added' => 'delete', 'record_revisions' => 'delete', 'files' => 'delete', 'form_data_cells' => 'anonymise',
-			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'seo_record' => 'delete',
+			'form_data' => 'delete', 'form_signatures' => 'delete', 'form_old_address' => 'delete', 'form_old_file' => 'delete', 'seo_record' => 'delete',
 			'application_reviews' => 'delete', 'application_entries' => 'delete', 'application_reviewers' => 'anonymise',
 			'kept_forms' => 'anonymise', 'forms' => 'delete',
 			'watchers' => 'delete', 'wishlist_items' => 'delete', 'comment_likes' => 'delete', 'ws_wtable_site_people' => 'delete', 'membership_activations' => 'delete', 'stock_notify' => 'delete', 'customer_rhythm' => 'delete', 'bookings' => 'anonymise',
@@ -154,6 +154,9 @@ function test_privacy_erase_tables_are_pinned()
 			'erp_waybills' => array(
 				'ship_to_title' => '{name}', 'ship_to_address' => '', 'ship_to_district' => '',
 				'ship_to_city' => '', 'ship_to_state' => '',
+				'account_title' => '{name}', 'account_tax_number' => '', 'account_tax_office' => '',
+				'account_address' => '', 'account_district' => '', 'account_city' => '', 'account_state' => '',
+				'account_postcode' => '',
 			),
 			'erp_document_mails' => array('to_address' => '{token}', 'message' => ''),
 			'comments' => array('name' => '', 'created_user_id' => 0),
@@ -239,6 +242,7 @@ function test_privacy_erase_find_columns_are_pinned()
 			'form_data' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'),
 			'form_signatures' => array('form_id' => 'form_ids'),
 			'form_old_address' => array('form_id' => 'form_ids'),
+			'form_old_file' => array('form_id' => 'form_ids'),
 			'seo_record' => array('submitted_form_id' => 'form_ids'),
 			'application_reviews' => array('entry_id' => 'application_entry_ids'),
 			'application_entries' => array('form_id' => 'form_ids'),
@@ -545,7 +549,7 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 
 	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", $scope, 'orders by account leave counter sales out');
-	pg_assert_contains(" AND (contact_id = 0) AND (ip_address <> 0))", $scope, 'submissions by account: sent from the site for nobody else');
+	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');
 	pg_assert_contains("(id <> '\" . \$walkin . \"')", $scope, 'walk-in account left out');

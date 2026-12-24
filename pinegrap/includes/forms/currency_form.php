@@ -28,7 +28,7 @@ if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
 
 /**
  * The form column (Options card: name, code, symbol; Exchange Rate card: the
- * rate and the base switch) and the sticky status column (a Summary of the
+ * rate, the switch "Keep my rate" and the base switch) and the sticky status column (a Summary of the
  * code, the symbol, the base flag and the rate as "1 BASE = rate CODE",
  * following the fields as they are typed), in the edit screen layout of
  * product_builder.php. Below lg the status column follows the form in
@@ -39,11 +39,15 @@ if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
  * store without a base currency falls back to USD for every price and
  * payment. The base moves by making another currency the base.
  *
+ * "Keep my rate" is not drawn for the stored base, whose rate is always 1,
+ * nor before its column is there ($keep_rate).
+ *
  * @param liveform $liveform
  * @param bool $locked_base
+ * @param bool $keep_rate pg_store_currency_keep_rate_ready()
  * @return string
  */
-function pg_currency_form_cards($liveform, $locked_base = false)
+function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = true)
 {
     $is_base = $locked_base || ($liveform->get_field_value('base') == 1);
 
@@ -56,8 +60,22 @@ function pg_currency_form_cards($liveform, $locked_base = false)
         'vars' => array(h($base_code !== '' ? $base_code : lang('Base')), h($example_code), h(pg_format_number(0.02, 2))),
     ));
 
-    // The update writes over every rate it fetches, one set here too.
-    $rate_kept_help = lang('The next exchange rate update replaces a rate entered here.');
+    // The update writes over a rate set here too, unless the switch keeps it;
+    // the base's rate is never updated. The script below follows both.
+    $kept = $keep_rate && !$is_base && ($liveform->get_field_value('keep_rate') == 1);
+    $rate_kept_help = '<span id="exchange_rate_replaced"' . (($kept || $is_base) ? ' hidden' : '') . '>' . lang('The next exchange rate update replaces a rate entered here.') . '</span>';
+    $keep_field = '';
+
+    if ($keep_rate && !$locked_base) {
+        $keep_field = '
+                                        <div id="keep_rate_field" class="col-12 md:col-4 my-3"' . ($is_base ? ' hidden' : '') . '>
+                                            <div class="form-field">
+                                                <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'id'=>'keep_rate', 'name'=>'keep_rate', 'value'=>'1', 'class'=>'no-bs', 'aria-describedby'=>'keep_rate_help')) . '</div>
+                                                <label class="" for="keep_rate">' . lang('Keep my rate') . '</label>
+                                            </div>
+                                            <div id="keep_rate_help" class="form-text">' . lang('Exchange rate updates leave this rate as you entered it.') . '</div>
+                                        </div>';
+    }
 
     $rate_attributes = array('type'=>'text', 'name'=>'exchange_rate', 'id'=>'exchange_rate', 'class'=>'form-control text-end', 'maxlength'=>'22','inputmode'=>'decimal', 'aria-describedby'=>'exchange_rate_help') + pg_money_mask_attributes(null, PG_STORE_CURRENCY_RATE_DECIMALS);
 
@@ -127,8 +145,8 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                                             <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '<span id="exchange_rate_marker" class="pg-required-marker fg-danger ms-1' . ($is_base ? ' d-none' : '') . '" aria-hidden="true">*</span></label>
                                             ' . $liveform->output_field($rate_attributes) . '
                                             <div id="exchange_rate_help" class="form-text">' . $rate_help . ' ' . $rate_kept_help . '</div>
-                                        </div>
-                                        <div class="col-12 md:col-6 my-3">
+                                        </div>' . $keep_field . '
+                                        <div class="col-12 md:col-5 my-3">
                                             <div class="form-field">
                                                 ' . $base_field . '
                                                 <label class="" for="base">' . lang('Base') . '</label>
@@ -211,6 +229,23 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                             return;
                         }
 
+                        var keep = document.getElementById("keep_rate");
+                        var keepField = document.getElementById("keep_rate_field");
+                        var replaced = document.getElementById("exchange_rate_replaced");
+
+                        // The base has no rate to keep and none is replaced.
+                        function kept() {
+                            if (keepField) {
+                                keepField.hidden = base.checked;
+                            }
+
+                            replaced.hidden = base.checked || !!(keep && keep.checked);
+                        }
+
+                        if (keep) {
+                            keep.addEventListener("change", kept);
+                        }
+
                         var baseNote = document.getElementById("base_move_note");
 
                         base.addEventListener("change", function () {
@@ -220,6 +255,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
 
                             rate.required = !base.checked;
                             marker.classList.toggle("d-none", base.checked);
+                            kept();
                             summary();
                         });
                     })();

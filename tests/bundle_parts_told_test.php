@@ -260,7 +260,7 @@ function test_bundle_parts_told_contents_on_the_receipt()
 	pg_assert_same(array(), pg_order_receipt_layout_messages($notes, '<?=$item[\'member_line\']?>'));
 	pg_assert_same(array('contents_line' => '<p><strong>Set &lt;A&gt;</strong> - Contents: 1 × Mug &amp; Tea</p>'), pg_order_receipt_layout_messages($notes, '<table>'));
 
-	$told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => $notes['contents'], 'return_url' => '');
+	$told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => $notes['contents'], 'bookings' => array(), 'return_url' => '');
 	pg_assert_contains('Contents: 1 × Mug &amp; Tea', pg_order_view_told_html($told, '{}'), 'a designed page without the token');
 	pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^__item_contents^^"}'), 'with it, under the line');
 

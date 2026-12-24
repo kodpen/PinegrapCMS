@@ -89,6 +89,7 @@ require_once($pg_api_directory . '/resources/queue.php');
 require_once($pg_api_directory . '/resources/store.php');
 require_once($pg_api_directory . '/resources/store_regions.php');
 require_once($pg_api_directory . '/resources/store_currencies.php');
+require_once($pg_api_directory . '/resources/store_markets.php');
 require_once($pg_api_directory . '/resources/store_lookups.php');
 require_once($pg_api_directory . '/resources/gift_cards.php');
 require_once($pg_api_directory . '/resources/commissions.php');

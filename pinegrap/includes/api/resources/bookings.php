@@ -392,9 +392,16 @@ function api_bookings_get_for($owner, $params) {
 
 function api_bookings_slots($params) {
 
+	api_bookings_slots_for(api_current_app()['owner'], $params);
+
+}
+
+// api_bookings_slots() for one owner, as api_bookings_list_for().
+function api_bookings_slots_for($owner, $params) {
+
 	api_bookings_ready_or_fail();
 
-	$scope = api_bookings_scope();
+	$scope = api_bookings_scope($owner);
 
 	$day = (string)$params['day'];
 

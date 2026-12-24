@@ -1846,6 +1846,7 @@ function pg_pb_create_product($product, $relations = array())
     $address_source = isset($product['address_name']) ? trim($product['address_name']) : '';
     unset($product['address_name']);
 
+    $product = pg_product_day_added_row($product, $product['timestamp']);
     $product_id = pg_pb_insert_row('products', $product);
 
     // The first price of the product starts its history, right after the row

@@ -206,16 +206,9 @@ function ws_step_post_box_form($viewer)
     $why = ws_step_post_box_why($viewer);
 
     if ($why !== null) {
-        $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
-        // Loads the settings registry with it, which asks who may open the
-        // category.
-        $settings = pg_settings_workspace_link('ws-ai');
-        $may = pg_settings_may_open('workspace_assistants', $viewer);
-
         return array('posts' => array(), 'why' => ws_step_post_box_way($why, array(
-            'settings' => $may ? $url . $settings : '',
-            // The studio's home admits managers and up as its menu row does.
-            'studio'   => ((int) ($viewer['role'] ?? 3) < 3) ? $url . 'view_system_styles.php' : '',
+            'settings' => ws_flow_list_door($viewer, 'ws-ai')['url'],
+            'studio'   => ws_flow_list_door($viewer, 'studio')['url'],
         )));
     }
 

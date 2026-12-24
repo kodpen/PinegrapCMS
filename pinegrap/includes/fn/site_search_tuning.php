@@ -451,6 +451,19 @@ function pg_search_result_address($url)
 }
 
 /**
+ * What tells a result apart from the others: a catalog item by its kind and
+ * id, since its address is read only once it is drawn
+ * (_pg_sw_search_catalog_details()), anything else by its address. Pure.
+ *
+ * @param array $r a result row
+ * @return string
+ */
+function pg_search_result_key(array $r)
+{
+    return isset($r['item_id']) ? $r['type'] . ':' . (int) $r['item_id'] : pg_search_result_address($r['url']);
+}
+
+/**
  * A search's results with the synonyms' results added and the promoted
  * results put first. $found is _pg_sw_search_collect()'s answer for the
  * typed query; $collect runs one more search (a query in, the same shape
@@ -463,15 +476,18 @@ function pg_search_result_address($url)
  * @param array    $groups   pg_search_synonyms()
  * @param array    $promoted pg_search_promoted()
  * @param callable $row      promoted entry => row or null
+ * @param callable|null $items list of addresses => the keys
+ *                           (pg_search_result_key()) of the catalog items
+ *                           they open
  * @return array
  */
-function pg_search_tuning_apply($query, array $found, $collect, $groups, $promoted, $row)
+function pg_search_tuning_apply($query, array $found, $collect, $groups, $promoted, $row, $items = null)
 {
     $seen = array();
 
     foreach (array('featured', 'catalog', 'pages') as $list) {
         foreach ($found[$list] as $r) {
-            $seen[pg_search_result_address($r['url'])] = true;
+            $seen[pg_search_result_key($r)] = true;
         }
     }
 
@@ -483,9 +499,9 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
 
         foreach (array('featured', 'catalog', 'pages') as $list) {
             foreach (isset($more[$list]) ? $more[$list] : array() as $r) {
-                $address = pg_search_result_address($r['url']);
-                if (!isset($seen[$address])) {
-                    $seen[$address] = true;
+                $key = pg_search_result_key($r);
+                if (!isset($seen[$key])) {
+                    $seen[$key] = true;
                     $found[$list][] = $r;
                 }
             }
@@ -507,9 +523,16 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
     }
 
     if ($pinned) {
+        // A promoted product is in the catalog list under its kind and id.
+        $listed = $pinned;
+
+        if (($items !== null) && $found['catalog']) {
+            $listed += array_fill_keys($items(array_keys($pinned)), true);
+        }
+
         foreach (array('featured', 'catalog', 'pages') as $list) {
-            $found[$list] = array_values(array_filter($found[$list], function ($r) use ($pinned) {
-                return !isset($pinned[pg_search_result_address($r['url'])]);
+            $found[$list] = array_values(array_filter($found[$list], function ($r) use ($listed) {
+                return !isset($listed[pg_search_result_key($r)]);
             }));
         }
 

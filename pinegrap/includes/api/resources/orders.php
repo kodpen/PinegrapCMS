@@ -360,7 +360,8 @@ function api_order_state_columns() {
 }
 
 // $present lists the state columns the site has; null asks the schema.
-function api_order_select($present = null) {
+// $more is a further column of the caller's own.
+function api_order_select($present = null, $more = '') {
 
 	$state = '';
 
@@ -392,7 +393,7 @@ function api_order_select($present = null) {
 			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
-			contacts.member_id
+			contacts.member_id" . (($more !== '') ? ', ' . $more : '') . "
 		FROM orders
 		LEFT JOIN contacts ON orders.contact_id = contacts.id";
 
@@ -673,7 +674,7 @@ function api_order_full($id) {
 
 	$id = (int)$id;
 
-	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
+	$row = api_row(api_order_select(null, pg_booking_deposit_order_column()) . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
 	if ($row === null) {
 
@@ -740,6 +741,8 @@ function api_order_full($id) {
 
 	$order = api_order_present($row, $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
 
+	$order['booking'] = api_order_booking_present(pg_booking_deposit_of_order($id, null, (int)$row['deposit_booking_id']));
+
 	// A marketplace order carries its packages' notes, as View Order shows
 	// them; an empty list when none has one. The key is absent on every
 	// other order, so a client tells a site that answers it by the key.
@@ -750,6 +753,43 @@ function api_order_full($id) {
 	}
 
 	return $order;
+
+}
+
+// The booking whose deposit the order charges, as View Order names it, from
+// pg_booking_deposit_of_order(); null for an order that is none's. Pure.
+function api_order_booking_present($facts) {
+
+	if (!is_array($facts)) {
+
+		return null;
+
+	}
+
+	return array(
+		'id'            => (int)$facts['id'],
+		'order_item_id' => (int)$facts['order_item_id'],
+		'service_name'  => ($facts['service'] !== '') ? $facts['service'] : null,
+		'staff_name'    => ($facts['staff'] !== '') ? $facts['staff'] : null,
+		'start_at'      => api_time($facts['start_at']),
+		'end_at'        => api_time($facts['end_at']),
+		'state'         => $facts['state']
+	);
+
+}
+
+// What api_order_booking_present() returns.
+function api_order_booking_schema() {
+
+	return array(
+		'id'            => 'integer',
+		'order_item_id' => 'integer',
+		'service_name'  => 'string?',
+		'staff_name'    => 'string?',
+		'start_at'      => 'datetime?',
+		'end_at'        => 'datetime?',
+		'state'         => 'string'
+	);
 
 }
 
@@ -2385,8 +2425,8 @@ function api_order_shipment_schema() {
 
 // What api_order_present() returns, declared for the OpenAPI document. items
 // and shipments are carried by the single-order endpoint only, and
-// marketplace_notes by it only on a marketplace order; stock_put_back_notes
-// by it and by the answer of a change.
+// marketplace_notes by it only on a marketplace order; booking by it;
+// stock_put_back_notes by it and by the answer of a change.
 function api_order_schema() {
 
 	return array(
@@ -2518,6 +2558,8 @@ function api_order_schema() {
 			)),
 			'text' => 'string'
 		)),
+		// GET /orders/{id}; null for an order that is no booking's deposit.
+		'booking' => 'OrderBooking?',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',
