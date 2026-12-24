@@ -90,9 +90,12 @@ function test_workspace_board_field_filter_finds_the_stored_values()
 		return;
 	}
 
-	$pdo = new PDO('sqlite::memory:');
+	// PDO's own method for this is deprecated from PHP 8.5.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+	$pdo = new $class('sqlite::memory:');
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->sqliteCreateFunction('SUBSTRING_INDEX', function ($text, $mark, $count) {
+	$pdo->$define('SUBSTRING_INDEX', function ($text, $mark, $count) {
 		return ($text === null) ? null : implode($mark, array_slice(explode($mark, $text), min(0, $count), abs($count)));
 	}, 3);
 	$pdo->exec('CREATE TABLE ws_tasks (id INTEGER, channel_id INTEGER, fields TEXT)');
