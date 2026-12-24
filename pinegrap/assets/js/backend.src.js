@@ -210,14 +210,18 @@ window.pgLicenseKeyMask = function () {
     };
 };
 
-// Folds text for the panel's live filters: lowercase, then the dot that
-// toLowerCase() leaves on a capital İ (i + U+0307) removed and ı, ğ, ü, ş, ö,
-// ç folded to their plain letters, so "ist" finds "İstanbul" and "cerez"
-// finds "Çerez". String() first: a stray number must not stop a filter.
+// Folds text for the panel's live filters: lowercase, the marks of every
+// alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
+// U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
+// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
-    return String(s).toLowerCase().replace(/\u0307/g, '')
-        .replace(/\u011f/g, 'g').replace(/\u00fc/g, 'u').replace(/\u015f/g, 's')
-        .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
+    s = String(s).toLowerCase();
+    // The marks off (NFD), then composed again so that a Korean syllable,
+    // which NFD takes apart, is one letter as before.
+    s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
+
+    // The dotless i is no letter with a mark.
+    return s.replace(/\u0131/g, 'i');
 };
 
 // The line a search box shows when a request fails (assets/js/
