@@ -1669,12 +1669,11 @@ function pg_privacy_erase_scope(array $found)
     // Form submissions are the person's by their contact, or when their
     // account sent them from the site for nobody else
     // (pg_privacy_own_forms_sql()); one filled in for somebody else names
-    // that person's contact.
+    // that person's contact. One that carries only the address is theirs too
+    // (pg_privacy_address_only_forms()). The export takes this list.
     $where = pg_privacy_export_forms_where($scope['user_ids'], $scope['contact_ids'], array(), '', $scope['member_ids']);
-
-    if ($where !== '') {
-        $scope['form_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $where));
-    }
+    $own = ($where !== '') ? db_values("SELECT id FROM forms WHERE " . $where) : array();
+    $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
 

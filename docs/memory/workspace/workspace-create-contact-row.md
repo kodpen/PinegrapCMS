@@ -9,9 +9,10 @@ description: /create contact (/oluştur kişi) in a channel: how the line is rea
 - Written only by Create, through `ws_quick_create_save()` and the contacts writer of the catalogue (`ws_change_write_contact()`, `customer.created`). Several lines or a tag in the line are refused.
 
 ## What if the line leaves a field out?
-- The required list is the catalogue's, read as `ws_change_create_check()` reads it: at least one of first name, last name, company, e-mail (architect, 2026-11-17, agent channel message 8140). `ws_quick_create_missing()` says that for every kind (a product's list is its name alone) and both the card and `ws_quick_create_input()` ask it.
-- A line with one of the four answers with the card (no row for what was not written). A line with none answers `create_preview` with `preview.missing`, and the composer opens the drawer's empty new contact.
-- The drawer stars only a list of one (`ws_quick_create_starred()`): none of a contact's four. Create with all four empty is refused with "A customer needs at least a name, a company or an e-mail address." (`ws_quick_create_missing_error()`).
+- The required list is the catalogue's, read as `ws_change_create_check()` reads it: the contact screens' own rule, a phone number alone being enough (`core/contact-identity-doors.md`, #19125). `ws_quick_create_missing()` says that for every kind (a product's list is its name alone) and both the card and `ws_quick_create_input()` ask it.
+- A part between commas that is a phone number (seven digits or more) is the mobile phone, not a name or a company.
+- A line with one of them answers with the card (no row for what was not written). A line with none answers `create_preview` with `preview.missing`, and the composer opens the drawer's empty new contact.
+- The drawer stars only a list of one (`ws_quick_create_starred()`): none of a contact's. Create with all of them empty is refused with "Enter a name, a company, an e-mail address or a phone number." (`ws_quick_create_missing_error()`).
 
 ## What does the strip show?
 - Once the kind word is typed, the registry entry's `variants` line for it (architect, message 8138): `/oluştur kişi <ad soyad>, <şirket>, <e-posta>` with its own example. Product and group keep the command's line; before a kind, `<tür>`. `commandArgument()` in workspace.js swaps the arguments; an argument's `after` writes the comma. CC7b and CC8 add their kinds' lines there.

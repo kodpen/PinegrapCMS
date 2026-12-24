@@ -695,6 +695,7 @@ function pg_member_register($form, $opts = array())
 
     // The account. create_member_user() writes the modern hash and returns
     // the id; contact, start page and hint travel as data.
+    $start_page_id = pg_sign_up_start_page_id();
     $create = array(
         'username'      => $username,
         'email'         => $email,
@@ -702,8 +703,8 @@ function pg_member_register($form, $opts = array())
         'password_hint' => $password_hint,
         'contact_id'    => $contact_id,
     );
-    if (!empty($_SESSION['software']['start_page_id'])) {
-        $create['home'] = $_SESSION['software']['start_page_id'];
+    if ($start_page_id > 0) {
+        $create['home'] = $start_page_id;
     }
     $new_user_id = (int) create_member_user($create);
 
@@ -1002,8 +1003,9 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     if ($google_pending !== null) {
         unset($_SESSION['software']['google_membership_pending']);
     }
-    if (!empty($_SESSION['software']['start_page_id'])) {
-        $create['home'] = $_SESSION['software']['start_page_id'];
+    $start_page_id = pg_sign_up_start_page_id($contact_id);
+    if ($start_page_id > 0) {
+        $create['home'] = $start_page_id;
     }
     $new_user_id = (int) create_member_user($create);
     if ($new_user_id && ($pending_provider !== '') && function_exists('pg_signin_identity_add')) {

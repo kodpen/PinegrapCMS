@@ -400,6 +400,8 @@ function ws_flow_event_outputs()
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
         $value('staff_name', 'text', lang('Staff member')));
+    // An affiliate's application or approval (pg_affiliate_applied_event()).
+    $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
     $queue = array($value('number', 'text', lang('Number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
@@ -424,6 +426,8 @@ function ws_flow_event_outputs()
         'customer.rhythm_stage_changed' => $rhythm,
         'customer.hot'           => $lead,
         'customer.returned'      => $lead,
+        'affiliate.applied'      => $affiliate,
+        'affiliate.approved'     => $affiliate,
         'customer.reorder_due'   => array_merge($rhythm, array($value('products_text', 'text', lang('Products due')), $value('reorder_url', 'text', lang('Reorder link')))),
         'cart_quote.created'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact'))),
         'cart_quote.ordered'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact')), $order),

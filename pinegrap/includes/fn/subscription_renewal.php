@@ -388,7 +388,7 @@ function pg_subscription_renewal_next_at($created_at, $period, $now)
  * in another currency than the store's base) the first order's line is
  * scaled to the amount. Pure.
  *
- * @param array $subscription the subscriptions row (amount)
+ * @param array $subscription the subscriptions row (amount, currency)
  * @param array $item         the first order's line (price, quantity,
  *                            tax_total, tax_rate; today:
  *                            pg_subscription_price_today(), with last, the
@@ -423,6 +423,13 @@ function pg_subscription_renewal_figures($subscription, $item)
             if ($price * $quantity > $amount) {
                 $price = intdiv($amount, $quantity);
             }
+
+            // In whole units of the money, as the amount is: half a yen
+            // cannot be written. A line too cheap for that keeps its price.
+            $step = pg_money_step_kept(pg_currency_minor_step((string) ($subscription['currency'] ?? '')), array($amount));
+            $most = intdiv($amount, $quantity);
+            $whole = min((int) pg_round_to_step($price, $step), $most - $most % $step);
+            $price = ($whole > 0) ? $whole : $price;
         }
     }
 
