@@ -104,6 +104,30 @@ function test_api_orders_ship_carrier_goes_on_each_number()
 	pg_assert_same(array('1234567890123'), $none['tracking_numbers'], 'no carrier: each row keeps its own');
 }
 
+// The lines the parcel counts as sent travel with the list, as the tracking
+// number file sends them (pg_shipping_sent_items_read()): without them the
+// order stayed Unshipped in the Orders list, the shipping report and the
+// dashboard.
+function test_api_orders_ship_counts_the_lines_the_parcel_sent()
+{
+	$lines = array(array('id' => 41, 'shipped_quantity' => 2), array('id' => 42, 'shipped_quantity' => 1));
+
+	$request = api_orders_ship_recipient(api_orders_ship_test_address(),
+		array('tracking_numbers' => array('1234567890123')), array('1234567890123'), $lines);
+
+	pg_assert_same($lines, $request['items']);
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$source = substr($source, (int) strpos($source, 'function api_orders_ship($params)'));
+	$source = substr($source, 0, (int) strpos($source, 'function api_orders_ship_refusal('));
+	$lock = strpos($source, 'pg_order_ship_mark_lock(');
+	$read = strrpos($source, 'api_orders_ship_plan(');
+
+	pg_assert_true($lock !== false && $read !== false && $lock < $read && $read < strrpos($source, 'update_order(array('),
+		'the lines are read under the lock, so a call sent twice at once counts them once');
+	pg_assert_contains('pg_shipping_sent_items_read(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php'));
+}
+
 // An order that was never placed (a basket) takes no shipment, as on View
 // Order, the bulk "Mark Shipped Selected" and orders.update: recording one
 // would mail its owner that an order they never placed has shipped.
