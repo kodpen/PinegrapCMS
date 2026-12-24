@@ -9,7 +9,7 @@ description: The channel bar: tabs left, chips right (Shared outside, catch-up, 
 
 ## Which chips?
 - `barChips(state)` (pure): Shared outside (amber, on every tab, an earlier version too), catch-up (count, "new", "@" when mentioned; late tasks alone their count), pin, Waiting for you (amber with "wait for you" and the count of the reader's own while there is one, else quiet with the count of all; tooltip and panel name both figures where they differ; architect, 2026-12-24). The last three on Messages only, never over an earlier version.
-- From 576 px Waiting for you leaves out the agent questions asked of the reader (`openItemsBesideStack()`): they stand in the stack (`agent-question-stack-cards.md`).
+- Waiting for you leaves out the agent questions asked of the reader (`openItemsBesideStack()`): they stand in the stack (`agent-question-stack-cards.md`).
 - The row's own width decides (`ResizeObserver`), so Channel info and a discussion count. Words leave while the tabs do not fit: "new", "wait for you", "Shared outside" last and only under 576 px. Then the tabs scroll under a fading edge. Under 576 px three chips: with four the pin's is left out, not its part.
 
 ## What does the panel hold?

@@ -18,7 +18,7 @@ module: sms, order_ship_mark, mailchimp_sync
 
 ## What is left?
 - The ERP account form's contact search finds by phone, but its rows do not show the number and its placeholder does not name it (`includes/erp/account_form.php`; `erp_contact_search()` already answers `phone`).
-- The Workspace's tags for ERP accounts and cart quotes do not search by phone (`includes/workspace/refs.php`), and its new customer form refuses a phone number alone, which the contact list accepts.
+- `POST /customers` refuses a phone number alone (`core/contact-identity-doors.md`).
 
 Tests: `tests/phone_customer_hunt_test.php`, `tests/api_orders_ship_test.php`, `tests/workspace_change_order_ship_test.php`, `tests/mailchimp_sync_hunt_test.php`, `tests/erp_contact_search_rights_test.php`.
 

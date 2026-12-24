@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // An order with a File Upload field posts multipart: a body over
 // post_max_size arrives empty and would read as a missing token.
@@ -69,12 +70,12 @@ require_cookies();
 
 // The form names the express order page it was posted from, and the order is
 // checked and placed with that page's settings (custom forms and fields,
-// terms, receipt e-mail, next page). An id that names no such page (unknown,
-// empty or posted as an array) stops here, as on the shipping address and
-// arrival step, instead of placing the order without them. A gateway callback
-// brings back the id its submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'express order')) {
-    output_error(lang('An express order page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// terms, receipt e-mail, next page). An id that names no such page the visitor
+// may open (unknown, empty or posted as an array) stops here instead of placing
+// the order without them. A gateway callback brings back the id its submit was
+// checked with.
+if (!pg_checkout_step_page_known('express order', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before
