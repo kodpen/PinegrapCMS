@@ -1,6 +1,6 @@
 ---
 name: order-files-download
-description: How a customer's files of an order download: the name built from order number and field name, one zip of the whole order from View Order, the customer's own file name, why an order and its form record are not linked
+description: How a customer's files of an order download: name from order number and field, one zip from View Order, the customer's own file name, why an order and its form record are not linked
 module: order_files
 ---
 
