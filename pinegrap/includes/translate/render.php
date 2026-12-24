@@ -1038,20 +1038,25 @@ function pg_tr_render_finalize($content)
             return '<html' . $attrs . '>';
         }, $content, 1);
 
-        // The texts the widgets, the forms and the catalog printed from the
-        // database (and the custom HTML blocks), swapped for their
-        // translations before the links are rewritten.
-        $content = pg_tr_render_db_texts($content);
+        // A protected mail link is a script by now and tears its paragraph
+        // apart: these passes read the page with the links in place
+        // (mail_links.php).
+        $content = pg_tr_mail_links_pass($content, function ($content) use ($prefix, $current) {
+            // The texts the widgets, the forms and the catalog printed from
+            // the database (and the custom HTML blocks), swapped for their
+            // translations before the links are rewritten.
+            $content = pg_tr_render_db_texts($content);
 
-        $content = pg_tr_rewrite_links($content, $prefix);
+            $content = pg_tr_rewrite_links($content, $prefix);
 
-        // A link to a script of the visitor's has no language directory.
-        $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
+            // A link to a script of the visitor's has no language directory.
+            $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
 
-        // A Design Canvas picture drawn in this language in place of the
-        // source's (includes/fn/picture_translation.php); the links are
-        // root-relative by now.
-        $content = pg_picture_tr_page_pass($content, $current);
+            // A Design Canvas picture drawn in this language in place of the
+            // source's (includes/fn/picture_translation.php); the links are
+            // root-relative by now.
+            return pg_picture_tr_page_pass($content, $current);
+        });
 
         // A form that posts carries the language, so the script that handles
         // it answers in it (init.php reads pg_lang): its messages, its

@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/addresses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/mail_links.php');
 
 /**
  * The groups of non-page owners the Translations screen lists below the
