@@ -1141,7 +1141,11 @@ function erp_edoc_isbasi_new_cards($lines, $sent, $since)
  * What the invoice screen says before an invoice goes to İşbaşı: which of
  * its products get a new product card there (erp_edoc_isbasi_new_cards()),
  * since the stock İşbaşı counts stays on the old one. Said until the product
- * has gone once under its own code.
+ * has gone once under its own code, then no more by itself.
+ *
+ * Its limit: what code a product went with is not kept, so it is judged by
+ * the image block the product has today. A block deleted since the old send
+ * is not named; one written since is named without need.
  *
  * @param array $invoice  An erp_invoices row
  * @return string  '' when no product gets a new card
