@@ -8,6 +8,9 @@ description: Which function builds address/slug names for forms, products, files
 - Two tables, no third: `pg_transliterate_to_ascii()` (`includes/fn/content.php`, table in `pg_transliterate_ascii_table()`) for address names, and the map inside `pg_ascii_file_name()` (`includes/fn/files.php`, called by `prepare_file_name()`) for file names, which turns anything left outside `A-Za-z0-9._-[]` into `_`. A new name goes through one of them (a file: `prepare_file_name()`); never write a new accent table.
 - Do not restore the old accent table of `create_address_name()` (until 2026.4.4): it had collapsed to U+FFFD in a broken encoding conversion, 66 keys identical, dead.
 
+## What address does a title in another alphabet get?
+- Cyrillic, Greek, Armenian and Georgian titles are written in Latin letters by a table made for addresses. Arabic, Hebrew, Chinese, Japanese, Korean, Thai and the Indic scripts keep the number address (`?r=`): a table cannot write them truthfully, and a wrong name is worse than a number.
+
 ## Which function for which name?
 | What | Function | Format |
 |---|---|---|
