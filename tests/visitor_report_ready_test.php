@@ -100,7 +100,7 @@ function test_visitor_report_screen_opens_a_ready_report()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
 
 	pg_assert_contains("\$ready_report = isset(\$_GET['id']) ? null : pg_ready_report_requested(\$_GET['ready'] ?? null, 'visitor_report');", $source, 'read once, an id wins');
-	pg_assert_contains("\$open_settings_at_load = ((isset(\$_GET['id']) == false) && (\$ready_report === null)) || \$returned_with_error;", $source, 'a ready report shows its results');
+	pg_assert_contains("\$open_settings_at_load = pg_list_period_settings_open(\$_GET, isset(\$_GET['id']) || (\$ready_report !== null), \$returned_with_error);", $source, 'a ready report shows its results');
 	pg_assert_contains("\$liveform->assign_field_value('summarize_by_' . \$level, \$ready_report['levels'][\$level - 1]['by'] ?? '');", $source, 'levels');
 	pg_assert_contains("\$liveform->assign_field_value('order_by_' . \$level, \$ready_report['levels'][\$level - 1]['order'] ?? '');", $source, 'order by');
 	pg_assert_contains("\$liveform->assign_field_value('name', lang(\$ready_report['title']));", $source, 'name for a save');

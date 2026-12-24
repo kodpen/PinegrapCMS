@@ -21,7 +21,7 @@ module: shipment_later
 - Decided: a return puts nothing back in stock; no exchange; 0 as refund marks goods the order screen refunded.
 
 ## What was left?
-- Issues: the return period opens again (#19173), Ctrl+K by the order's own e-mail, phone or parcel number (#19174), form answers on My Account (#19175), a second repair cannot be recorded (#19176), which address a return's e-mails use (#19177), a gift card line whose product is deleted (#19178).
+- Issue: Ctrl+K by the order's own e-mail, phone or parcel number (#19174). The five about returns and form answers (#19173, #19175 to #19178) are answered in order-returns-after-a-repair.md.
 - An order keeps no copy of a product's name or texts: once the product is deleted the line shows its SKU.
 
 Tests: `tests/shipment_later_test.php`.

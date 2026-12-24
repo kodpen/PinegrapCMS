@@ -683,6 +683,11 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
         $cards[(int) $change['message_id']][] = ws_talk_card($change);
     }
 
+    foreach ($answers ? (array) db_items("SELECT * FROM ws_ai_drafts
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $draft) {
+        $cards[(int) $draft['message_id']][] = ws_ai_card_task_told($draft);
+    }
+
     // What an answered request kept in its work file (a document, a
     // picture, a video, a design), each with its handle (ai_cards.php).
     foreach (function_exists('ws_ai_card_work_told') ? $requests : array() as $request) {
@@ -757,7 +762,7 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     }
 
     $parts[] = 'When the request needs what was said earlier and is not above, ' . $read . '. Look only when it helps.';
-    $parts[] = 'Each card you made in this talk carries its handle, like [card d34.1]: when the request needs a card\'s whole content (a document\'s text, a draft flow\'s boxes, a proposal\'s values, a picture\'s file), ' . $card . ' instead of writing it again.';
+    $parts[] = 'Each card you made in this talk carries its handle, like [card d34.1]: when the request needs a card\'s whole content (a document\'s text, a draft flow\'s boxes, a proposal\'s values, a picture\'s file), ' . $card . ' instead of writing it again. When the person corrects a proposal that still waits, propose the whole corrected one with its handle in replaces: the old card is set aside.';
 
     // Claude's halves of write_document and of the work rows Pinegrap AI's
     // tool calls leave (api_claude_talk.php).
