@@ -27,4 +27,7 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - A shipping label drawn as SVG goes in as base64, which the HTML pass cannot see: `pg_shipment_label_svg_pdf()` cleans the SVG itself.
 - A document kept at issue is not made again: it keeps its boxes.
 
+## What happens to a currency sign the font lacks?
+- DejaVu Sans has no Saudi riyal sign (U+20C1), manat, lari or som: each amount of an invoice began with an empty box. `pg_pdf_currency_signs()` (`includes/fn/pdf_merge.php`) writes the currency's code there (`SAR 129.00`), in every ERP paper (#20072). A paper issued before keeps its stored copy.
+
 Related: docs/memory/core/file-header-and-embedded-libraries.md
