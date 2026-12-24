@@ -14,7 +14,10 @@ description: Social Community 1.1.7: the staff page says a report's notes stay w
 ## What is the subject of the e-mail about a new comment?
 - `New comment on a photo[[: ^^caption^^]]` (page `post`, `comments.email_subject`): the caption is the post's title. A post without one gets the words before the colon (`[[…]]` prints nothing while its field is empty).
 - "a photo", not "a photo you saved": one subject serves the post's sender and those who saved it (`pg_designer_save_page()` writes both columns).
-- The caption goes in as typed: quotes and an ampersand stay characters, never entities. It has no length limit in the form; the queue's own column is cut to 255 and the header is folded by the mailer.
+- The caption goes in as typed: quotes and an ampersand stay characters, never entities. The form sets it no length: the list of queued mails cuts its copy to 255, the e-mail carries it whole. A line break in it is dropped by the mailer, so the words around it run together; no header can be added that way.
 - Sites already made keep their stored pages and subject.
+
+## Which tests cover it?
+- `test_social_staff_page_says_who_reads_the_notes`, `test_social_public_samples_carry_no_comment_count`, `test_social_posts_comment_mail_subject_names_the_post`: the last reads all five languages.
 
 Related: docs/memory/designer/design-template-social.md, docs/memory/designer/design-template-social-pages.md, docs/memory/designer/comments-watcher-mail.md
