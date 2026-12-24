@@ -651,6 +651,17 @@ foreach (array_keys($waiting_moves) as $to) {
     $status_field = preg_replace('/<option value="' . preg_quote(h($to), '/') . '"/', '$0 disabled', $status_field, 1);
 }
 
+// A stored number is called from its own box, as on the contact form.
+$phone_field = $booking_field('phone', lang('Phone'), 'tel', array('maxlength' => '40', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help'));
+$phone_call = pg_phone_call_address($booking['phone']);
+
+if ($phone_call !== '') {
+    $phone_field = preg_replace_callback('/<input[^>]*>/', function ($found) use ($phone_call) {
+        return '<span class="pg-input">' . str_replace('class="form-control', 'class="', $found[0])
+            . '<a class="pg-icon-button pg-icon-button-sm" href="' . h($phone_call) . '" aria-label="' . h(lang('Call this number')) . '"><span class="bi bi-telephone" aria-hidden="true"></span></a></span>';
+    }, $phone_field, 1);
+}
+
 $facts_html = '';
 
 foreach ($facts as $label => $value) {
@@ -719,7 +730,7 @@ pg_page_shell(array(
                         ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">
                             <div class="col-12 md:col-6">' . $booking_field('email', lang('E-mail'), 'email', array('maxlength' => '191', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>
-                            <div class="col-12 md:col-4">' . $booking_field('phone', lang('Phone'), 'tel', array('maxlength' => '40', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>
+                            <div class="col-12 md:col-4">' . $phone_field . '</div>
                         </div>
                         <div class="form-text mb-5" id="booking_reach_help">' . h(lang('An e-mail address or a phone number is needed to reach the customer.')) . '</div>
                         ' . $booking_field('notes', lang('Notes'), 'textarea', array('rows' => '4')) . '
