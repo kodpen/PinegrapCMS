@@ -755,8 +755,7 @@ function get_form_item_view($properties) {
             
             $output = 
                 $output_wysiwyg_javascript . '
-                ' . $liveform->output_errors() . '
-                ' . $liveform->output_notices() . '
+                ' . $liveform->get_messages() . '
                 <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?form_item_view_page_id=' . (int) $page_id . '" method="post" style="margin: 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . $submitted_form['id'] . '" />

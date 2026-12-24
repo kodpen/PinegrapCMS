@@ -128,3 +128,14 @@ function test_client_documents_record_page_buttons_name_the_act()
 	pg_assert_true(preg_match('/name="complete_button"[^>]*>\' \. lang\(\'Submit\'\)/', $page) === 1, 'sends the form');
 	pg_assert_true(preg_match('/name="incomplete_button"[^>]*>\' \. lang\(\'Convert Incomplete\'\)/', $page) === 1, 'takes it back');
 }
+
+// The system layouts drew errors and notices alone, so a warning (the files
+// to choose again, an upload the server could not keep) was never read.
+function test_client_documents_system_layouts_draw_the_warnings()
+{
+	foreach (array('/get_custom_form_screen_content.php' => '$form', '/get_form_item_view.php' => '$liveform') as $file => $name) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_same(0, preg_match('/->output_errors\(\) \. \'\s*\' \. ' . preg_quote($name, '/') . '->output_notices\(\)/', $source), $file . ' prints every kind of message');
+		pg_assert_contains("' . " . $name . "->get_messages() . '", $source, $file);
+	}
+}

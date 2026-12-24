@@ -294,8 +294,7 @@ function get_custom_form_screen_content($properties) {
                             ' . $form->output_field(array('type' => 'hidden', 'name' => 'folder_id', 'value' => $folder_id_for_default_value)) . '
                             ' . $output_connect_to_contact_field . '
                             ' . $output_hidden_add_watcher_fields . '
-                            ' . $form->output_errors() . '
-                            ' . $form->output_notices() . '
+                            ' . $form->get_messages() . '
                             <table style="margin-bottom: 15px">
                                 ' . $form_info['content'] . '
                                 ' . $output_captcha_fields . '
