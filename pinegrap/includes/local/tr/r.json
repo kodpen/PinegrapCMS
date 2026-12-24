@@ -2790,6 +2790,7 @@
     "Row {1}: insert or delete": "Satır {1}: ekle veya sil",
     "Row {var:1}": "Satır {var:1}",
     "Row {var:1} has no name.": "{var:1}. satırda ad yok.",
+    "Row {var:1} has the same options in the same variant set.": "{var:1}. satır aynı varyant setinde aynı seçeneklere sahip.",
     "Row {var:1}: insert, delete or move": "Satır {var:1}: ekle, sil veya taşı",
     "Row {var:1}: the name {var:2} is already on row {var:3}.": "{var:1}. satır: {var:2} adı zaten {var:3}. satırda var.",
     "Row {var:1}: {var:2}": "{var:1}. satır: {var:2}",

@@ -104,22 +104,20 @@ function test_product_guide_shapes_are_taken()
 	pg_assert_same(null, pg_compare_at_price_value(0), 'as it is stored');
 }
 
-// What waits until the product is made is what the check refuses on a create.
-function test_product_guide_names_what_waits()
+// A new product takes every one of them; filed into a variant set it needs
+// its options.
+function test_product_guide_says_what_a_new_product_needs()
 {
 	$fields = pg_test_ws_change_types()['product']['fields'];
-
-	pg_assert_contains('options, compare_at_price, market_prices, address are set only on a product already made', ws_pr_guide('product', $fields));
-
-	foreach (array('options' => array(), 'compare_at_price' => 100, 'market_prices' => array(3 => 1), 'address' => 'mug') as $name => $value) {
-		pg_assert_true(ws_pr_check(array('id' => 1), 'create', null, array($name => $value)) !== '', $name . ' is refused on a create');
-	}
-
-	unset($fields['compare_at_price'], $fields['market_prices']);
 	$text = ws_pr_guide('product', $fields);
 
-	pg_assert_contains('options, address are set only', $text, 'a site without the two columns');
-	pg_assert_false(strpos($text, 'compare_at_price') !== false, 'is not told of them');
+	pg_assert_false(strpos($text, 'already made') !== false, 'nothing waits until it is made');
+	pg_assert_contains('A new product filed into a variant set with group_ids needs options: one option of each attribute the set varies on', $text);
+	pg_assert_contains('compare_at_price', $text);
+	pg_assert_contains('option ids are the shop\'s attributes', ws_pr_guide('product_new', $fields), 'a job\'s new product is told where the ids are');
+
+	unset($fields['compare_at_price'], $fields['market_prices']);
+	pg_assert_false(strpos(ws_pr_guide('product', $fields), 'compare_at_price') !== false, 'a site without the column is not told of it');
 }
 
 function test_product_guide_names_the_two_name_fields()
@@ -224,5 +222,5 @@ function test_product_guide_bulk_row_takes_pictures()
 
 	pg_assert_same(array('scarf.jpg'), $checked['rows'][0]['images'] ?? null);
 	pg_assert_contains("ws_change_write(\$viewer, \$type, 'create', null, \$values, true)", pg_test_function_source('ws_bulk_create_row'));
-	pg_assert_contains("ws_pr_write(array('id' => \$id), array('images' =>", pg_test_function_source('ws_change_write_product'));
+	pg_assert_contains("ws_pr_write(array('id' => \$id), array_filter(", pg_test_function_source('ws_change_write_product'));
 }

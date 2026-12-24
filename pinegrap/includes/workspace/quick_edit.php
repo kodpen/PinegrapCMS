@@ -621,8 +621,8 @@ function ws_quick_create_missing_error($type, $label)
  * The fields of a kind's create the drawer does not draw: a group's
  * products are put in from each product (its groups) or with a proposal,
  * not picked one by one in an empty group's form; a product's pictures are
- * a list the drawer has no input for, and its options, compare-at price,
- * prices by market and catalog name are set once the product is made.
+ * a list the drawer has no input for, and so are its options and its prices
+ * by market; its compare-at price and catalog name are set on its own page.
  *
  * @param string $type
  * @return string[]

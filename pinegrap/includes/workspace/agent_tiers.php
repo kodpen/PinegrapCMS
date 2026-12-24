@@ -53,6 +53,7 @@ function ws_change_tier3_fields()
         'order'   => array('status', 'cancellation_reason'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
+        'product_new' => array('track_stock', 'backorder'),
         'contact' => array('member_id', 'expiration_date'),
     );
 }
@@ -234,6 +235,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         // A kind that moves money or reaches the customer on every change
         // (a return's move, a gift card) waits for a person whatever the tier.
         if (!empty($types[(string) ($row['record_type'] ?? '')]['ask_always'])) {
+            return false;
+        }
+
+        // So does a new product put on sale.
+        if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($row['record_type'] ?? '', $row['action'] ?? 'update', ws_assist_change_fields($row))) {
             return false;
         }
     }
