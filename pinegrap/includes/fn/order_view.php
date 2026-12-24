@@ -1443,12 +1443,12 @@ function pg_order_view_address_block(array $address, $id = '')
 
     if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
         $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . h($name) . '</span> · ' . h($a['company']);
+        $html[0] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($a['company']));
     } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
         $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
     }
 
-    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
+    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', array_map('pg_rtl_isolate', $html)) . '</address>';
 }
 
 /**
