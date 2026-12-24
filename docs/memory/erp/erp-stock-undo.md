@@ -1,6 +1,6 @@
 ---
 name: erp-stock-undo
-description: A cancelled or returned ERP invoice changes the stock by no more than the invoice's own move did; where that figure is kept (stock history, or stock_changed on the move) and the older moves that have none
+description: A cancelled or returned ERP invoice changes the stock by no more than its own move did; where that figure is kept (stock history, or stock_changed on the move)
 module: stock_locations
 ---
 
