@@ -195,8 +195,11 @@ if (isset($_GET['page']) && $_GET['page'])
 					// the page that shows it: never drawn at the old name.
 					if (((string) $_GET['r'] === '') && function_exists('pg_record_old_address_record')) {
 						$pg_old_record = pg_record_old_address_record($form_list_view['custom_form_page_id'], $address_name);
-						if ($pg_old_record && ((string) $pg_old_record['address_name'] !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
-							pg_record_address_redirect(pg_sw_record_url($page_name_before_slash, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
+						if ($pg_old_record && ((string) $page_name !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
+							// A record without a name today is opened by its
+							// code, on the page that shows it.
+							$pg_old_record_page = ((string) $pg_old_record['address_name'] !== '') ? $page_name_before_slash : $page_name;
+							pg_record_address_redirect(pg_sw_record_url($pg_old_record_page, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
 						}
 					}
 				}

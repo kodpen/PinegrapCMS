@@ -592,17 +592,24 @@ foreach ($fields as $field_key => $field) {
 
         // If this field is a title field and there is not already an error for this field,
         // and the visitor entered a value for this field, and pretty URLs are enabled,
-        // then check if address name is already in use.
+        // then check if address name is already in use: only while the title
+        // makes the address, a filled slug field comes first.
         if (
             ($field['rss_field'] == 'title')
             && ($liveform->check_field_error($field['id']) == false)
             && ($liveform->get_field_value($field['id']) != '')
             && ($pretty_urls == true)
+            && ($address_field = pg_coll_address_field(array_map(function ($row) use ($liveform, $collection_kinds) {
+                return array(
+                    'id' => $row['id'],
+                    'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
+                    'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
+                    'rss' => $row['rss_field']);
+            }, $fields)))
+            && ((string) $address_field['id'] === (string) $field['id'])
         ) {
-            $address_name = create_address_name($liveform->get_field_value($field['id']));
-
             // If that address name is already in use, then output error.
-            if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($_POST['page_id'] ?? '') . "') AND (address_name = '" . escape($address_name) . "')") > 0) {
+            if (pg_record_address_taken($liveform->get_field_value($field['id']), $_POST['page_id'] ?? 0)) {
                 $liveform->mark_error($field['id'], lang(array('string'=>'Sorry, that {var:1} is already in use. Can you please enter a different {var:1}?','vars'=>h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']))) );
             }
         }

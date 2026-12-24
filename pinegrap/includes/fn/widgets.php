@@ -4037,7 +4037,8 @@ function pg_sw_route_record_address($page_id, $segment)
  * checks a list's redirect to it makes (a public record view, a folder the
  * visitor may open, the view's filters), so an old name tells no more than a
  * live one. '' when no record had the name or a check fails: the page then
- * answers as for an unknown name.
+ * answers as for an unknown name. A record without a name today (a title in
+ * Cyrillic) is sent on to its reference code.
  *
  * @param int    $page_id      the page asked for
  * @param array  $cfg          its Form Item View widget's settings
@@ -4049,7 +4050,7 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
 {
     if (!function_exists('pg_record_old_address_record')) return '';
     $record = pg_record_old_address_record($form_page_id, $segment);
-    if (!$record || trim((string)$record['address_name']) === '') return '';
+    if (!$record) return '';
     if (!pg_sw_form_widget_public($cfg)) return '';
     $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1");
     $page_name = is_array($page) ? (string)$page['page_name'] : '';

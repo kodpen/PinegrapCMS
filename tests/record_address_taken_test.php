@@ -57,3 +57,40 @@ function test_record_address_taken_with_a_whole_name()
 	}
 	pg_assert_same(false, pg_record_address_taken('Winter', 3, '', function () { return false; }), 'a name nobody has');
 }
+
+// Every place that asks goes through the one rule; none compares an empty
+// name with the records that have none.
+function test_record_address_taken_is_asked_everywhere()
+{
+	foreach (array('/custom_form.php', '/includes/forms/submitted_form_form.php') as $path) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $path);
+		pg_assert_contains('if (pg_record_address_taken(', $source, $path);
+		pg_assert_true(strpos($source, 'AND (address_name = ') === false, $path . ' has no query of its own');
+	}
+
+	$io = array('taken' => function () { return true; });
+	pg_assert_same(false, pg_rec_new_address_taken('Зима у моста', 11, $io), 'the "New post" window');
+	pg_assert_same(false, pg_rec_new_address_taken('Зима 2026', 11, $io));
+	pg_assert_same(true, pg_rec_new_address_taken('Winter', 11, $io));
+}
+
+// A record renamed from "Winter" to "Зима" has no name today: its old
+// address leads to its reference code, it does not become an unknown one.
+function test_record_without_a_name_keeps_its_old_address()
+{
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	$start = (int) strpos($widgets, 'function pg_sw_route_old_record_address(');
+	$body = substr($widgets, $start, (int) strpos($widgets, "\n}\n", $start) - $start);
+	pg_assert_contains("if (!\$record) return '';", $body, 'the record page sends it on');
+	pg_assert_same('/blog-post?r=ABC', pg_sw_record_url('blog-post', 'ABC', '', true, '/'), 'to its code');
+
+	$get_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	pg_assert_contains("(\$pg_old_record['address_name'] !== '') ? \$page_name_before_slash : \$page_name", str_replace('(string) ', '', $get_page), 'a classic list sends it to the page that shows it');
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	pg_assert_contains("&& (\$new_address_name != '')", $edit, 'the save does not go back to an address cut short');
+
+	$found = pg_search_index_delta_named(array('winter' => 100), array(), array(
+		array('old_name' => 'winter', 'reference_code' => 'ABC', 'address_name' => '')));
+	pg_assert_same(array('winter' => array('reference_code' => 'ABC', 'address_name' => '')), $found['moved'], 'its search row moves to its code');
+}

@@ -1045,7 +1045,7 @@ function pg_search_index_delta_named(array $rows, array $live, array $old)
         $name = mb_strtolower((string) $form['old_name'], 'UTF-8');
 
         // A name another record has today is that record's row.
-        if (!isset($rows[$name]) || isset($taken[$name]) || isset($out['moved'][$name]) || ((string) $form['address_name'] === '')) {
+        if (!isset($rows[$name]) || isset($taken[$name]) || isset($out['moved'][$name])) {
             continue;
         }
 
