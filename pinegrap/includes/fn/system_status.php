@@ -5335,6 +5335,27 @@ function get_system_status_checks()
         );
     }
 
+    // Notices that wait a day (includes/fn/campaign_profile_start.php)
+    //
+    // A grey tile, never a fault: the form offered every action the same
+    // delay and purpose, and the site may have meant them. Its rows lead to
+    // the profiles; nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
+    $late_notices = pg_campaign_profile_late_status();
+
+    if ($late_notices !== null) {
+        $output .= $makeIcon(
+            'bi-envelope-exclamation',
+            'fg-secondary',
+            'Late Notices',
+            'These campaign profiles tell customers of their own booking, order, subscription or credit, but they wait a day and reach only opted-in contacts. To tell every customer at once, open the profile, set Send e-mail to 0 and Purpose to Transactional.',
+            pg_format_number($late_notices['count'], 0),
+            '',
+            $late_notices['rows']
+        );
+    }
+
     // Gift card products that carry tax (includes/fn/gift_card_product_tax.php)
     //
     // A grey tile, never a fault: a card that buys goods of one known rate may
