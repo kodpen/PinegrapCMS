@@ -6455,7 +6455,9 @@ function pg_sw_feed_reference_label($spec, $code)
 }
 
 // The <guid> of a form feed item. A record with its own address
-// ($permalink, the detail page) keeps it as a permalink guid; a list
+// ($permalink, the detail page, under the first name the record had there:
+// readers take another guid for another item, and the first address leads on
+// to the one of today) keeps it as a permalink guid; a list
 // without a detail page links every item to the page, so the guid is the
 // page address $page_url with the record's reference code, marked as not
 // a permalink: readers de-duplicate by guid, and a shared one would fold
@@ -6826,20 +6828,35 @@ function pg_sw_feed_page_access($page_id)
 
 // One <item> of a form feed. $item holds title, link and description as
 // text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
-// optionally creator as text (the record's author). A teaser leaves out the
+// optionally creator as text (the record's author) and page_title, the name
+// an item without a title and a description takes. A teaser leaves out the
 // description, the enclosure and the author; an empty description leaves its
 // element out, which RSS allows beside a title. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
+    $described = !$teaser && trim((string)$item['description']) !== '';
     return '
         <item>
-            <title>' . h((string)$item['title']) . '</title>
+            ' . pg_sw_feed_title_xml((string)$item['title'], $described, isset($item['page_title']) ? (string)$item['page_title'] : '') . '
             <link>' . h((string)$item['link']) . '</link>
             ' . $item['guid'] . '
-            ' . (($teaser || trim((string)$item['description']) === '') ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
+            ' . ($described ? '<description>' . h((string)$item['description']) . '</description>' : '') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
             ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
+}
+
+// The <title> of a feed item. RSS asks for a title or a description: one
+// without a title leaves the element out beside a description ($described),
+// else it takes the page's name $page_title. Pure.
+function pg_sw_feed_title_xml($title, $described, $page_title)
+{
+    $title = trim((string)$title);
+    if ($title === '') {
+        if ($described) return '';
+        $title = trim((string)$page_title);
+    }
+    return '<title>' . h($title) . '</title>';
 }
 
 // The <dc:creator> of a form feed item: the name the record's JSON-LD
@@ -7153,6 +7170,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     $media_rss         = pg_feed_structured_data_on();
     $content_field_id  = pg_feed_content_field_id($form_page_id);
 
+    // The name each record was first on the site under, for its guid.
+    $first_names = $detail_pretty ? pg_record_first_address_names(array_column((array)$records, 'id')) : array();
+    $item_name   = trim((string)$page_title) !== '' ? (string)$page_title : (string)$page_name;
+
     $items = '';
     foreach ((array)$records as $record) {
         $form_id = (int)$record['id'];
@@ -7161,7 +7182,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $detail_pretty, $base_path)
             : '';
         $link    = ($permalink !== '') ? $permalink : $site . $base_path . encode_url_path($page_name);
-        $guid    = pg_sw_feed_guid_xml($permalink, $link, $record['reference_code']);
+        $first   = ($permalink !== '' && isset($first_names[$form_id]))
+            ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $first_names[$form_id], true, $base_path)
+            : $permalink;
+        $guid    = pg_sw_feed_guid_xml($first, $link, $record['reference_code']);
 
         $categories = '';
         if ($category_field_id > 0) {
@@ -7175,7 +7199,8 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             : '';
 
         $items .= pg_sw_feed_item_xml(array(
-            'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),
+            'title'       => $text['title'],
+            'page_title'  => $item_name,
             'link'        => $link,
             'guid'        => $guid,
             'description' => $text['description'],
