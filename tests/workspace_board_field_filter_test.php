@@ -183,7 +183,7 @@ function test_workspace_board_field_filter_control()
 	}
 
 	$script = <<<'JS'
-var document = { activeElement: null };
+var document = { activeElement: null, addEventListener: function () {} };
 function el(tag, className, text) {
 	var node = { tag: tag, className: className || '', own: text === undefined ? '' : String(text), attrs: {}, on: {}, children: [], style: { setProperty: function () {} },
 		appendChild: function (kid) { node.children.push(kid); return kid; },
