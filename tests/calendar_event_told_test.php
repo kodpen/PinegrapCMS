@@ -30,3 +30,18 @@ function test_calendar_event_unremoved_date_names_its_reserved_places()
 	pg_assert_true(($back !== false) && ($count > $back), 'the places are read after the date is put back');
 	pg_assert_true(strpos($source, 'pg_calendar_event_returned_text(', $back) !== false);
 }
+
+// Edit Event opened from the event's page on the site went back there without
+// showing how many were told by e-mail and how many could not be.
+function test_calendar_event_saved_from_the_site_shows_who_was_told()
+{
+	$none = array('notices' => array(), 'warnings' => array());
+
+	pg_assert_same('/etkinlik?id=3', pg_calendar_event_saved_return('/etkinlik?id=3', $none));
+	pg_assert_same('', pg_calendar_event_saved_return('/etkinlik?id=3', array('warnings' => array('x')) + $none));
+	pg_assert_same('', pg_calendar_event_saved_return('/etkinlik?id=3', array('notices' => array('x')) + $none));
+	pg_assert_same('', pg_calendar_event_saved_return('', $none));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
+	pg_assert_true(strpos($source, "pg_calendar_event_saved_return(\$send_to, \$reserved_words)") !== false);
+}

@@ -309,3 +309,17 @@ function pg_calendar_event_returned_text($places)
         'string' => 'Places reserved on this date: {var:1}. Those who reserved are not told that it takes place again: write to them.',
         'vars'   => array((int) $places)));
 }
+
+/**
+ * Where a saved event leads when Edit Event was opened from the site: back to
+ * that page, but to the Calendars screen ('') when there is something to say
+ * about those who reserved it, as only that screen shows it. Pure.
+ *
+ * @param string $send_to the page Edit Event was opened from, '' for none
+ * @param array  $words   pg_calendar_event_notice_words()
+ * @return string
+ */
+function pg_calendar_event_saved_return($send_to, array $words)
+{
+    return (empty($words['notices']) && empty($words['warnings'])) ? (string) $send_to : '';
+}
