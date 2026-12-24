@@ -89,3 +89,27 @@ function pg_phone_number_pasted($text)
 
     return is_string($number) ? $number : (string) $text;
 }
+
+/**
+ * The tel: address that calls a stored phone number, '' when it holds none.
+ * The number stands as people write it ("0532 111 22 33", "+90 (212) 555 00
+ * 00 ext. 12"): the call goes to the digits before the first letter, comma,
+ * semicolon or slash, so neither an extension nor a second number is dialled
+ * into it. Fewer than three digits are no number. Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_phone_call_address($text)
+{
+    $number = pg_phone_number_pasted(is_scalar($text) ? (string) $text : '');
+    $first = preg_split('/[\p{L},;\/]/u', ltrim($number), 2);
+    $number = is_array($first) ? $first[0] : '';
+    $digits = (string) preg_replace('/[^0-9]/', '', $number);
+
+    if (strlen($digits) < 3) {
+        return '';
+    }
+
+    return 'tel:' . (preg_match('/^[\s(]*\+/', $number) ? '+' : '') . $digits;
+}

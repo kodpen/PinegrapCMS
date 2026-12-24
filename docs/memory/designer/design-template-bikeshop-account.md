@@ -11,7 +11,7 @@ description: Bike Shop template's account part (pinegrap-bikeshop/account.php): 
 ## Which widget does each page place?
 - Starter (`'tree' => 'starter'`, the look from the theme): `login` `login_form`, `register` `registration`, `forgot_password`, `set_password`, `logout`, `profile` `account_profile`, `change_password`, `email_preferences`, `address_book`; on `my_account` also `account_security` and `account_invoices`.
 - Own tree: `my_account` (greeting, "Your bike" cards to `my_services`, `my_fits`, `inbox`, "Your account" cards bound to `__profile_url` and the other account links, `__staff_url` under `is_staff`, sections `bookings` and `order_history` under `has_bookings` / `has_orders`).
-- Own tree: `login_region` (page `''`, placed by `$account_bar_tree` in cards.php): Sign In / Register under `is_signed_out`; under `is_signed_in` a `button` dropdown toggle with `__user_initials` and `__user_first_name`, then My Account, My Service Requests, My Fit Requests, Inbox, Staff Area (`is_staff`), Log Out.
+- Own tree: `login_region` (page `''`, placed by `$account_bar_tree` in cards.php): Log In / Sign Up under `is_signed_out`; under `is_signed_in` a `button` dropdown toggle with `__user_initials` and `__user_first_name`, then My Account, My Service Requests, My Fit Requests, Inbox, Staff Area (`is_staff`), Log Out.
 - `staff`: two `form_list_view` widgets, `staff_newest_services` and `staff_newest_fits` (five newest, the staff rows `$service_row(true)` / `$fit_row(true)` of requests.php), then boxes to the directory, `blog_new` and `ride_new`.
 - `staff_directory`: `staff_directory_list` (`form_list_view` of the staff form, search over name, role, area, email); `staff_entry`: `staff_entry_form` (`custom_form`); `blog_new`: `blog_form` (`custom_form`).
 - `email_account_welcome` / `email_password_reset`: `account_welcome_email` / `password_reset_email` (`account_email`, own tree; the reset button bound to `__set_password_url`, the welcome's to `__my_account_url`).
@@ -28,4 +28,4 @@ description: Bike Shop template's account part (pinegrap-bikeshop/account.php): 
 ## Where does the assembly take it?
 - `pinegrap-bikeshop.php` includes `account.php` last and merges its pages and widgets; the folders `public`, `registration`, `private` are declared there. `staff_entry` presets `schema_type` ItemPage; the template's shared lists: [[design-template-bikeshop]].
 
-Related: docs/memory/designer/design-template-bikeshop.md, docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/designer-blocks-bikeshop.md
+Related: docs/memory/designer/design-template-bikeshop.md, docs/memory/designer/design-template-widget-map-standard.md, docs/memory/designer/design-template-account-words.md

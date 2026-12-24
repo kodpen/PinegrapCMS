@@ -166,7 +166,7 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
@@ -189,7 +189,7 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
@@ -222,7 +222,7 @@ function get_order_form($properties) {
                                 $discounted_price = $discounted_product_prices[$product['id']];
                             }
                             
-                            $output_price = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html')
+                            $output_price = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html')
                                 . pg_price_reference_html(isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null);
                             
                             // if the product is available then prepare various info
@@ -459,7 +459,7 @@ function get_order_form($properties) {
                     }
                     
                     // set label for option for product in pick list
-                    $label = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                    $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
                     
                     // if inventory is enabled for the product,
                     // and the product is out of stock,
@@ -693,7 +693,7 @@ function get_order_form($properties) {
                 // reference_price_info (the line the system layout prints).
                 $product_reference = isset($reference_prices[$product['id']]) ? $reference_prices[$product['id']] : null;
                 $product['reference_label'] = pg_price_reference_label($product_reference);
-                $product['reference_price'] = ($product['reference_label'] !== '') ? prepare_price_for_output($product_reference['price'], false, '', 'plain_text', true, false) : '';
+                $product['reference_price'] = pg_price_reference_amount($product_reference);
                 $product['reference_price_info'] = pg_price_reference_html($product_reference);
 
                 $product['price_info'] = '';
@@ -710,7 +710,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -731,7 +731,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -767,7 +767,7 @@ function get_order_form($properties) {
                             $discounted_price = $discounted_product_prices[$product['id']];
                         }
                         
-                        $product['price_info'] = prepare_price_for_output($product['price'], $discounted, $discounted_price, 'html');
+                        $product['price_info'] = pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'html');
                         
                         // if the product is available then prepare various info
                         if ($available == TRUE) {
@@ -910,7 +910,7 @@ function get_order_form($properties) {
                 }
                 
                 // set label for option for product in pick list
-                $label = h($product['short_description']) . ' (' . prepare_price_for_output($product['price'], $discounted, $discounted_price, 'plain_text') . ')';
+                $label = h($product['short_description']) . ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')';
                 
                 // if inventory is enabled for the product,
                 // and the product is out of stock,

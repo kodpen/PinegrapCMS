@@ -386,6 +386,10 @@ function get_shopping_cart_content($properties) {
             if (mysqli_num_rows($result) > 0) {
                 // get prices for products that have been discounted by offers, so we can show the discounted price
                 $discounted_product_prices = get_discounted_product_prices();
+
+                // a market's fixed prices of all of them, in one query
+                pg_market_prices_read(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id'));
+                mysqli_data_seek($result, 0);
                 
                 // initialize variables for determining which type of products are in quick add pick list
                 $quantity_products = false;
@@ -492,7 +496,7 @@ function get_shopping_cart_content($properties) {
                             $discounted_price = $discounted_product_prices[$id];
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($price, $discounted, $discounted_price, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($id, $price, $discounted, $discounted_price, 'plain_text') . ')';
                         
                     } else {
                         $output_price = '';
@@ -1917,6 +1921,8 @@ function get_shopping_cart_content($properties) {
                 // so we can show the discounted price.
                 $discounted_product_prices = get_discounted_product_prices();
 
+                pg_market_prices_read($quick_add['products']);
+
                 foreach ($quick_add['products'] as $key => $product) {
 
                     // assume that a recipient is not required until we find out otherwise
@@ -1973,7 +1979,7 @@ function get_shopping_cart_content($properties) {
                             $product['discounted_price'] = $discounted_product_prices[$product['id']] / 100;
                         }
                         
-                        $output_price = ' (' . prepare_price_for_output($product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
+                        $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
                     $output_label = $output_name . h($product['short_description']) . $output_price;

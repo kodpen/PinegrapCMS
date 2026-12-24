@@ -585,8 +585,8 @@ $friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, 
                     $link($f['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $friend_reference($key),
                     )),

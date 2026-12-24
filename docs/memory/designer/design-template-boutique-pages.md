@@ -4,9 +4,8 @@ description: Boutique 1.4.0 (boutique-2): the home opens on the Edit Hero, the g
 ---
 
 ## What does the home show since 1.4.0?
-- It opens on the **Boutique: Edit Hero** (`$edit_hero()`, `boutique-edit`): eyebrow, `h1`, lead, Shop the edit `btn-primary` → `{{page:shop}}`, See the lookbook → `{{page:lookbook}}`; under them "In this edit": four catalog products, one from each category (Moon & Stars Necklace, Heart Clutch, Cat-Eye Sunglasses, Gift Box), each with its category's name and its dollar price, each line opening its category.
+- It opens on the **Boutique: Edit Hero** (`$edit_hero()`, `boutique-edit`): eyebrow, `h1`, lead, Shop the edit `btn-primary` → `{{page:shop}}`, See the lookbook → `{{page:lookbook}}`; under them "In this edit": the `home_edit` listing of the group The autumn edit, one product from each category (Moon & Stars Necklace, Heart Clutch, Cat-Eye Sunglasses, Gift Box), each line with the shop's own price and opening its product ([[design-template-home-own-prices]]).
 - The picture stack is the Jewellery group's picture with the Gifts group's laid over its corner. The old hero (`btn-secondary`, a 4:3 picture) is gone.
-- The index's prices are dollar keys in the `95,00 $` form, as in the family; on a Turkish site the cards beside it show the catalog's lira price. `$145.00` was not used: its Turkish is a lira figure (`₺5.499,00`), the product cards' sample.
 
 ## What does the gift guide show?
 - The tabs, then **Boutique: Ring Size Guide** (`$ring_sizes()`, anchor `bq-ring-sizes`) and **Boutique: Gift Wrapping** (`$gift_wrapping()`), both search sections of the support center.
@@ -28,4 +27,4 @@ description: Boutique 1.4.0 (boutique-2): the home opens on the Edit Hero, the g
 - No new fixed colour was found; the hero's button moved from `btn-secondary` to the palette's `btn-primary`.
 
 ## How is it tested?
-- `tests/design_template_boutique_test.php`, `test_boutique_pages_on_the_boutique_blocks`: version 1.4.0, labels, one `h1`, motion kept by `pg_fx_normalize()`, every `pg-boutique-` rule shipped, widgets on their pages, cart and checkout still, index prices and categories equal the catalog's, six hidden rings, three wraps with one marked, the two search anchors.
+- `tests/design_template_boutique_test.php`, `test_boutique_pages_on_the_boutique_blocks`: version, labels, one `h1`, motion kept by `pg_fx_normalize()`, every `pg-boutique-` rule shipped, widgets on their pages, cart and checkout still, the index a listing of its group, six hidden rings, three wraps with one marked, the two search anchors.

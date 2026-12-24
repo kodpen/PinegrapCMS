@@ -25,6 +25,7 @@ module: user_write
 
 ## What was left?
 - In files open PRs held: #17897 (an old order screen deletes a tracking number and the shipped quantity), #17898 (the same partial refund sent by two people), #17899 (an old product form puts the price back and switches the product on), #17900 (an old page form moves the page out of its private folder).
+- ERP documents: an invoice draft saved or issued from an old screen is refused once (`erp/erp-draft-invoice-stale-save.md`); a purchase order is not yet (#19045).
 - No notice says that somebody else has the record open: a product decision, not built.
 
 Related: docs/memory/commerce/product-stock-edit-was.md, docs/memory/commerce/gift-card-balance-edit.md, docs/memory/ui/calendar-event-edit-screen.md

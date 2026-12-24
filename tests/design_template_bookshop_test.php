@@ -130,7 +130,7 @@ function test_bookshop_pages_on_the_bookshop_blocks()
 	}
 
 	$want = array(
-		'home'      => array('home_bestsellers', 'home_new', 'home_stationery', 'home_events', 'google_reviews', 'home_posts'),
+		'home'      => array('home_picks', 'home_bestsellers', 'home_new', 'home_stationery', 'home_events', 'google_reviews', 'home_posts'),
 		'shop'      => array('shop_catalog'),
 		'product'   => array('product_detail', 'product_reviews', 'product_questions'),
 		'cart'      => array('cart'),
@@ -149,12 +149,11 @@ function test_bookshop_pages_on_the_bookshop_blocks()
 		}
 	}
 
-	// Home: the staff picks hold the h1, four covers (the book of the week
-	// and three picks, each with its shelf talker linking its shelf), the
-	// first page has the dropped letter and four facts, and the pick's
-	// "Read the first page" opens it.
+	// Home: the staff picks hold the h1 and the book of the week's cover, the
+	// first page has its own cover, the dropped letter and four facts, and
+	// the pick's "Read the first page" opens it.
 	$home = _tpl_threads_page($tpl, 'home');
-	$covers = $talkers = $dropcaps = $facts = 0;
+	$covers = $dropcaps = $facts = 0;
 	$first_page = false;
 	foreach (_tpl_threads_nodes($home['tree']) as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
@@ -162,20 +161,60 @@ function test_bookshop_pages_on_the_bookshop_blocks()
 			$covers++;
 			pg_assert_contains('{{product_group_image:', $n['props']['src'], 'a cover is a shelf\'s picture');
 		}
-		if (strpos($cls, ' pg-bookshop-talker ') !== false) $talkers++;
 		if (strpos($cls, ' pg-bookshop-dropcap ') !== false) $dropcaps++;
 		if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'dt') $facts++;
 		if ((isset($n['props']['id']) ? $n['props']['id'] : '') === 'first-page') $first_page = true;
 	}
-	pg_assert_same(5, $covers, 'the picks\' four covers and the first page\'s');
-	pg_assert_same(3, $talkers, 'three shelf talkers');
+	pg_assert_same(2, $covers, 'the book of the week\'s cover and the first page\'s');
 	pg_assert_same(1, $dropcaps, 'the opening page drops its first letter');
 	pg_assert_same(4, $facts, 'four facts of the book');
 	pg_assert_true($first_page, 'the first page has its anchor');
 	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_true(strpos($json, '"text":"' . lang('Read the first page') . '","href":"#first-page"') !== false, 'the pick opens the first page');
-	pg_assert_same(3, substr_count($json, 'stretched-link'), 'each pick links its shelf');
 	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\bpg-bookshop-price\b/', $json), 'no price for a book the catalogue does not hold');
+
+	// The three picks beside it are a listing of their own group: the
+	// product's cover, name, description and address, with the shelf and who
+	// picked it tied to the product by SKU.
+	$groups = $tpl['catalog']['groups'];
+	$picks = array();
+	foreach ($groups['staff_picks']['products'] as $p) $picks[] = $p['sku'];
+	pg_assert_same(3, count($picks), 'three picks');
+	$w = $tpl['widgets']['home_picks'];
+	pg_assert_same('{{product_group:staff_picks}}', $w['config']['product_group_id'], 'the listing shows the picks');
+	pg_assert_same(3, $w['config']['max_results'], 'three cards at most');
+	$bound = $words = array();
+	$classes = '';
+	foreach (_tpl_threads_nodes($w['tree']) as $n) {
+		$props = $n['props'];
+		$classes .= ' ' . ($props['cssClass'] ?? '');
+		$b = $props['_bindings'] ?? array();
+		foreach (array('text', 'href', 'src') as $k) {
+			if (isset($b[$k])) $bound[] = $b[$k];
+		}
+		if (($b['show_if'] ?? '') === '__name') $words[$props['_bindParams']['show_if']['value']][] = $props['text'];
+	}
+	foreach (array('__short_description', '__image_url', '__description', '__detail_url') as $token) {
+		pg_assert_true(in_array($token, $bound, true), "a pick shows $token");
+	}
+	pg_assert_same($picks, array_keys($words), 'each pick has words of its own');
+	foreach (array('notebooks', 'pens', 'cards') as $i => $shelf) {
+		$skus = array();
+		foreach ($groups[$shelf]['products'] as $p) $skus[] = $p['sku'];
+		pg_assert_true(in_array($picks[$i], $skus, true), $picks[$i] . " stands on $shelf");
+		pg_assert_same(2, count($words[$picks[$i]]), $picks[$i] . ': its shelf and who picked it');
+		pg_assert_same($groups[$shelf]['title'], $words[$picks[$i]][0], $picks[$i] . ' names its shelf');
+	}
+	preg_match_all('/(?<![\w-])pg-bookshop-[a-z0-9-]+(?![\w-])/', $classes, $m);
+	foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "a pick: the rule of $c ships");
+	pg_assert_contains('stretched-link', $classes, 'the whole card opens the product');
+	// The words are the shop's description, not what the person named under
+	// them said: no quotation, and no box when a product has none.
+	foreach (_tpl_threads_nodes($w['tree']) as $n) {
+		pg_assert_true(($n['props']['tag'] ?? '') !== 'blockquote', 'a pick quotes nobody');
+	}
+	pg_assert_true(strpos($classes, 'fst-italic') === false && strpos($classes, 'pg-bookshop-talker') === false, 'nor is it drawn as a quotation');
+	pg_assert_contains('pg-hide-if-empty', $classes, 'the description\'s box goes when it is empty');
 
 	// The book club reads along: four weeks, the numbers hidden from a
 	// screen reader, one "This week"; its button opens the sign-up, and the

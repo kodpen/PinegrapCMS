@@ -26,6 +26,7 @@ function pg_install_owed_keys()
     return array(
         'old_address',
         'legal_documents',
+        'secure_settings',
         'image_preview',
         'structured_data',
         'site_name',
@@ -141,6 +142,7 @@ function pg_install_owed_pending($owed)
     $applies = array(
         'old_address' => !$starter && !empty($owed['moved']['hostname']),
         'legal_documents' => $starter,
+        'secure_settings' => $starter,
         'image_preview' => $starter,
         'structured_data' => $starter,
         'site_name' => $starter && !empty($owed['site_name']),
@@ -314,6 +316,21 @@ function pg_install_owed_step($key, array $owed)
                 db("UPDATE config SET ecommerce_legal_documents = 1");
                 $answer['line'] = array(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'), 'ok');
             }
+            break;
+
+        // The settings a new site is safer with from its first day (pg_install_secure_settings()),
+        // over whatever the starter's own row says; the versions added the firewall's columns.
+        case 'secure_settings':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+            $written = true;
+            foreach (pg_install_secure_settings() as $column => $value) {
+                if (install_column_exists('config', $column) && !db_q("UPDATE config SET " . $column . " = ?", array((string) $value))) {
+                    $written = false;
+                }
+            }
+            $answer['line'] = $written
+                ? array(lang('Strong passwords are required, the password hint is off and the firewall watches in monitor mode'), lang('Site Settings › Accounts and sign-in, Firewall and HTTPS'), 'ok')
+                : array(lang('The strong password, password hint or firewall setting could not be saved. Check them in Site Settings.'), lang('Site Settings › Accounts and sign-in, Firewall and HTTPS'), 'warning');
             break;
 
         // Search engines may show a new site's pictures large (max-image-preview:large).
