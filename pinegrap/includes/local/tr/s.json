@@ -2599,6 +2599,7 @@
     "Sends reminders for receivables past their due date.": "Vadesi geçen alacaklar için hatırlatma gönderir.",
     "Sends the automatic backup to this account's cloud storage, into a folder only the site writes to.": "Otomatik yedeği bu hesabın bulut deposuna, yalnız sitenin yazdığı bir klasöre gönderir.",
     "Sends the e-mail campaigns that are ready, and the ones scheduled for later.": "Hazır olan ve sonraya zamanlanan e-posta kampanyalarını gönderir.",
+    "Sends the moved-booking e-mail and text.": "Randevunun taşındığını bildiren e-postayı ve SMS'i gönderir.",
     "Sends the site's e-mail from this account instead of an SMTP server.": "Sitenin e-postalarını SMTP sunucusu yerine bu hesaptan gönderir.",
     "Sends the site's invoices and dispatch notes to its Paraşüt company.": "Sitenin faturalarını ve irsaliyelerini Paraşüt şirketine gönderir.",
     "Sends the site's sales, customers and payments to its QuickBooks company.": "Sitenin satışlarını, müşterilerini ve ödemelerini QuickBooks şirketine gönderir.",
