@@ -10214,6 +10214,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
     $_ov_told = pg_order_view_told($order, $just_completed, !empty($sw_ctx['email']));
     $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_order_view_told_flags($_ov_told));
+    // What the layout places no token for stands above the order.
+    pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10230,8 +10232,6 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
     // Where the money of a bank transfer still awaited goes.
     pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
-    // What the layout places no token for stands above the order.
-    pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, $_ov_tree_json));
 
     // The cancel and return request forms' parts (widgets_parts_forms.php):
     // their address, hidden fields and controls' names are the system's.

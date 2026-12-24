@@ -287,7 +287,8 @@ function pg_order_access_quantity_html(array $rows)
             : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars))) . '</div>';
     }
 
-    return '<div class="alert alert-info pg-order-access-quantity" role="status">' . implode('', $lines) . '</div>';
+    return '<div class="alert alert-info pg-order-access-quantity" role="status">' /* @pg-site-output */
+        . implode('', $lines) . '</div>';
 }
 
 /**
