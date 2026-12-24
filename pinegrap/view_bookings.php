@@ -192,11 +192,15 @@ if ($bookings_view === 'list') {
         foreach ($bookings_list as $bookings_row) {
             $bookings_who = pg_booking_agenda_staff_label($bookings_staff, (int) $bookings_row['staff_id']);
 
+            // The line may break in a narrow column, never between a time and
+            // its AM or PM.
+            $bookings_time = str_replace(array(' AM', ' PM'), array("\u{00A0}AM", "\u{00A0}PM"), pg_booking_agenda_range($bookings_row['start_at'], $bookings_row['end_at']));
+
             $bookings_items .= '
                         <li class="list-group-item">
                             <a class="d-block pg-link-body-emphasis text-decoration-none" href="edit_booking.php?id=' . (int) $bookings_row['id'] . '">
                                 <span class="d-flex justify-content-between align-items-start gap-2">
-                                    <span class="fw-semibold">' . h(pg_booking_agenda_range($bookings_row['start_at'], $bookings_row['end_at'])) . '</span>
+                                    <span class="fw-semibold">' . h($bookings_time) . '</span>
                                     <span class="text-nowrap">' . pg_booking_agenda_badge($bookings_row['status']) . pg_booking_deposit_badge($bookings_row) . '</span>
                                 </span>
                                 <span class="d-block text-break">' . h($bookings_row['name']) . '</span>

@@ -20,6 +20,7 @@ module: bookings, booking_agenda
 - Before (#19333), a whole day read "12:00 AM – 12:00 AM" to staff.
 - What the customer reads (`pg_booking_message_times()`) dates the end of a whole day only; a night booking stays `22:00 – 02:00` there.
 - An end that is offered comes from `pg_booking_end_at()`, never from start plus minutes: a whole day is 23 or 25 hours when the clocks change.
+- In the hour the clocks repeat, New booking and "Move or hand over" name the zone of two times that read the same (`1:00 AM – 1:30 AM CDT`, `… CST`: `pg_booking_agenda_slot_labels()`), and a range that would read backwards names it on both ends. Before, New booking kept its times by their text and offered only the second of the two.
 - The day and week views draw a booking on the day it starts only; the Workspace calendars draw it on every day it touches, until `24:00`.
 
 Tests: `tests/three_branches_hunt_test.php`, `tests/booking_agenda_test.php`.
