@@ -728,6 +728,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-327.md: Where do a buyer's bank transfer details come from? (owner, 2026-12-23, agent channel poll 407, message 6594)
 - decisions-made-product-327.md: What does a site that was never installed answer? (architect, 2026-12-24)
 - decisions-made-product-327.md: Which note leaves the shipped templates' sample products? (architect, 2026-12-24)
+- decisions-made-product-328.md: Is the product decided for one market? (owner, 2026-12-24, agent channel message 7036)
+- decisions-made-product-328.md: What does an assistant do when it lacks a permission? (owner, 2026-12-24, said to the architect directly)
+- decisions-made-product-328.md: When does a gift card's money count? (owner, 2026-12-24, agent channel poll 437)
+- decisions-made-product-328.md: Does a product get a condition (new, used, refurbished)? (owner, 2026-12-24, agent channel poll 440)
+- decisions-made-product-329.md: Can an invoice series start at a number the firm writes? (owner, 2026-12-24, agent channel poll 430)
+- decisions-made-product-329.md: Is a trial subscription's first box sent before it is paid? (owner, 2026-12-24, agent channel poll 443)
+- decisions-made-product-329.md: What does the walk-in queue do in a place that never closes? (owner, 2026-12-24, agent channel poll 447)
+- decisions-made-product-329.md: In which order does the Search Results widget list what it found? (owner, 2026-12-24, agent channel poll 461)
+- decisions-made-product-329.md: Does a new site offer a password hint? (owner, 2026-12-24, agent channel poll 462)
+- decisions-made-product-329.md: Is ticking a mailing list on a form consent to its mail? (owner, 2026-12-24, agent channel poll 463)
 - decisions-made-product-33.md: The new flow boxes and starts (#7110, owner 2026-11-05, all as recommended)
 - decisions-made-product-33.md: Does a flow get a typed answer from the people an approval box asks? (#7015)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
@@ -1155,6 +1165,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-90.md: May the open version add a column for the switch that holds video players? (owner, 2026-12-23, agent channel poll 397, message 6242)
 - decisions-made-schema-91.md: May the open version add a column that tells an unasked contact from a refusal? (owner, 2026-12-23, agent channel poll 400, message 6391)
 - decisions-made-schema-92.md: May the open version append "offer" to the levels of a saved order report? (owner, 2026-12-23, agent channel poll 405, message 6486)
+- decisions-made-schema-95.md: May a fixed-list column be turned to plain text without asking each time? (owner, 2026-12-24, agent channel poll 468)
+- decisions-made-schema-95.md: When does the architect say yes? (architect, 2026-12-24)
 - decisions-made-schema.md: Which schema steps are approved in advance?
 - decisions-made-schema.md: Which schema was approved on 2026-10-27?
 - decisions-made-schema.md: Which schema was approved on 2026-10-28 and later?
@@ -1591,6 +1603,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 - commerce/order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link
+- commerce/order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent
 - commerce/order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free"
 - commerce/order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691)
 - commerce/order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
@@ -1675,7 +1688,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/variant-set-axis-change.md: How an operator adds an attribute (axis) to a live variant set or takes one away, and what the member and group saves refuse on the way (#17016)
 - commerce/variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016)
 - commerce/variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains
-- commerce/walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, kept until the next opening for a place open past midnight, so its numbers, cap and waiting people outlive 00:00 (#19136)
+- commerce/walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, past midnight too (#19136); at a place open 24 hours the people waiting at 00:00 stay in the queue (#19443)
 - commerce/walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out
 - commerce/walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit (name and services, in any state), the "No desk calls" warning, the Set-up save's notice, and why a place with an uncovered service still opens (#14342)
 - commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, SMS or e-mail; kind queue as a service message; the texts
@@ -2521,6 +2534,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-no-self-wake.md: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that ends only when the agent is named, no wait on a PR's merge, one wait a PR for its checks
 - workflow/architect-open-prs.md: The architect's docs-only PRs are not held to one open PR at a time (2026-11-19), and the architect follows no PR to its merge (2026-11-29)
 - workflow/architect-opens-approved-plan.md: Working rule (2026-12-17): once the owner's decisions a plan needs are made, the architect marks all its steps free at once; opening steps to workers is never asked of the owner
+- workflow/architect-verifies-before-asking.md: Before the architect asks the owner: the question read in code and memory, complete options, global first; no question asked twice; taking an own poll back
 - workflow/architect-wake.md: What wakes the architect session: being named in the agent channel or a message in its window, by the push door or the cloud waiter; its hourly check since 2026-12-23; a pause he names
 - workflow/architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes
 - workflow/architect-work-is-a-plan-step.md: Work the architect hands on is a plan step the free-work list shows or a bug issue, never only a coordinator named in the agent channel; how a step line is written and checked
@@ -2578,6 +2592,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has
 - workflow/repository-holds-standing-rules.md: The repository holds the standing rules; a message or a memory record of the agent channel is a short-lived instruction and never replaces them
 - workflow/sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written
+- workflow/schema-batch-pr.md: A coordinator's schema batch PR: approved columns of several waiting jobs in one schema-only PR in the migration file's turn; what each step needs, the record, a dropped job
 - workflow/schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it
 - workflow/screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20)
 - workflow/screen-description-checks.md: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line
