@@ -2422,7 +2422,7 @@ function get_express_order_content($properties) {
                 $output_grand_shipping =
                     '<tr class="order_totals data">
                         <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Shipping')) . ':</td>
-                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html') . '</span>' . pg_order_shipping_untaxed_note((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) . '</td>
+                        <td class="mobile_right" style="text-align: right"><span class="shipping">' . pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html')) . '</span></td>
                         <td class="mobile_hide">&nbsp;</td>
                     </tr>';
             }
@@ -5254,8 +5254,8 @@ function get_express_order_content($properties) {
 
                 $total += $shipping;
 
-                $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html')
-                    . pg_order_shipping_untaxed_note((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+                $shipping_info = pg_order_shipping_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
             // If gift cards are enabled then get applied gift cards

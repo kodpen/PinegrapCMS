@@ -494,14 +494,19 @@ function pg_order_shipping_untaxed_text(array $costs, $picked = true)
 }
 
 /**
- * pg_order_shipping_untaxed_text() as the small line under the amount.
+ * An open order's shipping as its totals print it: the amount, with
+ * pg_order_shipping_untaxed_text() as a small line under it. Both stand at
+ * the end of the row, whatever the row is drawn with.
  *
- * @param int $order_id
- * @return string HTML, '' for none
+ * @param int    $order_id
+ * @param string $amount   the formatted amount, HTML
+ * @return string HTML
  */
-function pg_order_shipping_untaxed_note($order_id)
+function pg_order_shipping_amount_html($order_id, $amount)
 {
     $text = pg_order_shipping_untaxed_text(pg_order_shipping_costs($order_id));
 
-    return ($text !== '') ? '<small class="text-muted pg-shipping-untaxed" style="display: block">' . h($text) . '</small>' : '';
+    return ($text === '') ? $amount
+        : '<span style="display: block; text-align: end">' . $amount . '</span>'
+            . '<small class="text-muted pg-shipping-untaxed" style="display: block; text-align: end">' . h($text) . '</small>';
 }

@@ -5966,14 +5966,15 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // worded it; it goes while nothing is charged.
     function drawUntaxedNote(show) {
         document.querySelectorAll('.pg-eo-shipping-formatted').forEach(function (el) {
-            var note = el.nextElementSibling;
-            if (!note || !note.classList.contains('pg-shipping-untaxed')) {
-                if (!show) return;
-                note = document.createElement('small');
-                note.className = 'pg-shipping-untaxed d-block text-muted';
-                el.parentNode.insertBefore(note, el.nextSibling);
-            }
-            note.textContent = show ? SHIP_UNTAXED : '';
+            var note = el.querySelector('.pg-shipping-untaxed');
+            if (note) note.remove();
+            if (!show) return;
+            note = document.createElement('small');
+            note.className = 'pg-shipping-untaxed text-muted';
+            note.style.display = 'block';
+            note.textContent = SHIP_UNTAXED;
+            el.style.textAlign = 'end';
+            el.appendChild(note);
         });
     }
     function redrawShipping() {
