@@ -303,7 +303,7 @@ $config_file = $web_root . '/data/config.php';
 $config_saved = is_file($config_file) ? file_get_contents($config_file) : null;
 file_put_contents($config_file, '<?php ?>');
 $env = 'PG_INSTALL_STARTER=english_default PG_INSTALL_LANGUAGE=en PG_INSTALL_ADMIN_EMAIL=baseline@example.invalid'
-    . ' PG_INSTALL_ADMIN_PASSWORD=' . escapeshellarg(bin2hex(random_bytes(12)));
+    . ' PG_INSTALL_ADMIN_PASSWORD=' . escapeshellarg('Baseline-10-' . bin2hex(random_bytes(12)));
 $php = escapeshellarg(PHP_BINARY);
 $status_install = 1;
 $status_clean = 1;

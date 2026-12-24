@@ -117,8 +117,8 @@ install_once() {
 			-d "db_password=$DB_PASSWORD" \
 			-d "db_database=$DB_DATABASE" \
 			-d "admin_username=admin" \
-			-d "admin_password=Check-install-1" \
-			-d "admin_confirm_password=Check-install-1" \
+			-d "admin_password=Check-Install-2026" \
+			-d "admin_confirm_password=Check-Install-2026" \
 			-d "admin_email_address=admin@example.test" \
 			-d "admin_confirm_email_address=admin@example.test" \
 			-d "default_software_language=en" \
@@ -209,7 +209,7 @@ panel_smoke() {
 	curl -sS -o /dev/null -b "$cookies" -c "$cookies" \
 		-d "token=$token" \
 		-d "email=admin" \
-		-d "password=Check-install-1" \
+		-d "password=Check-Install-2026" \
 		-d "send_to=" \
 		-d "require_cookies=true" \
 		"$BASE_URL/pinegrap/index.php"

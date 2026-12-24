@@ -48,7 +48,7 @@ if ($pg_eap_link !== null) {
 }
 
 if ($pg_eap_post && ($pg_eap_state === 'confirm')) {
-    $pg_eap_state = pg_eap_confirm($pg_eap_link['o'], $pg_eap_link['n']) ? 'confirmed' : 'failed';
+    $pg_eap_state = pg_eap_confirm($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_contact_id) ? 'confirmed' : 'failed';
 }
 
 $pg_eap_old = ($pg_eap_link !== null) ? $pg_eap_link['o'] : '';

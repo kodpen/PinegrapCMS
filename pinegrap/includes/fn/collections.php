@@ -322,7 +322,7 @@ function pg_coll_ref_load($page_id, $codes)
  * none: no link), its price as the visitor reads it (plain text, the
  * product's own price before offers) and the address of its image.
  *
- * @param array  $row           products row: name, short_description, address_name, price, image_name
+ * @param array  $row           products row: id, name, short_description, address_name, price, image_name
  * @param string $detail_prefix the detail page's address with a trailing '/', or ''
  * @param string $base_path     the site's output path
  * @return array show => text
@@ -332,10 +332,12 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
     $title = trim((string)(isset($row['short_description']) ? $row['short_description'] : ''));
     $address = (string)(isset($row['address_name']) ? $row['address_name'] : '');
     $image = (string)(isset($row['image_name']) ? $row['image_name'] : '');
+    $price = round((float)(isset($row['price']) ? $row['price'] : 0));
+    $market = pg_market_visitor_list_price(isset($row['id']) ? $row['id'] : 0, $price);
     return array(
         'name'  => ($title !== '') ? $title : (string)(isset($row['name']) ? $row['name'] : ''),
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
-        'price' => pg_money_text(pg_visitor_price(round((float)(isset($row['price']) ? $row['price'] : 0)) / 100), null,
+        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_visitor_price($price / 100), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
         'image' => ($image !== '') ? $base_path . encode_url_path($image) : '',
     );
@@ -372,6 +374,7 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    pg_market_prices_read($ids);
     foreach ((array)db_items(
         "SELECT id, name, short_description, address_name, price, image_name
          FROM products

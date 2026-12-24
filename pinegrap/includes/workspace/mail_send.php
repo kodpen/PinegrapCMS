@@ -722,6 +722,16 @@ function ws_mail_send_outcome($outbox_id, $outcome, $ref, $error, $mime)
         ws_message_touch((int) $item['message_id']);
     }
 
+    // An answer that could not leave is no answer; one that left after all
+    // is one again (mail_later.php).
+    if (function_exists('ws_mail_answer_not_left')) {
+        if ($change['set']['send_state'] === 'failed') {
+            ws_mail_answer_not_left($item, time());
+        } elseif ((string) $item['send_state'] === 'failed') {
+            ws_mail_answer_leaves($item, time());
+        }
+    }
+
     $box = ws_mail_box((int) $item['box_id']);
 
     if ($change['copy'] && $box && ((string) $mime !== '')) {
@@ -1309,6 +1319,10 @@ function ws_mail_resend($viewer, $item_id)
     $item['send_state'] = 'queued';
     $item['send_error'] = '';
 
+    if (function_exists('ws_mail_answer_leaves')) {
+        ws_mail_answer_leaves($item, time());
+    }
+
     return array('ok' => true, 'error' => '', 'detail' => '', 'state' => ws_mail_send_dispatch($item, (int) $item['outbox_id']));
 }
 
@@ -1387,5 +1401,6 @@ function ws_mail_send_js_strings()
         'mail_send_again_done' => lang('The e-mail is on its way again.'),
         'mail_send_anyway'     => lang('Send anyway'),
         'mail_change_address'  => lang('Change the address'),
+        'mail_keep_writing'    => lang('Keep writing'),
     );
 }

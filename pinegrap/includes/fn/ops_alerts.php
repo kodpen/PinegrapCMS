@@ -2762,7 +2762,7 @@ function pg_ops_alerts_check_certificate($now)
         return $found;
     }
 
-    $date = date('d.m.Y', (int) $known['ends']);
+    $date = pg_short_time_text((int) $known['ends'], 'date');
 
     pg_ops_alert('cert_expiring', ($verdict === 'expired')
         ? lang(array('string' => 'The certificate of {var:1} ran out on {var:2}', 'vars' => array($host, $date)))

@@ -449,7 +449,7 @@ function pg_waiting_take_check($place, $values, $way, $now)
     $booking = null;
 
     if (!empty($values['booking']) && ($error !== 'closed')) {
-        $booking = pg_waiting_booking_find($place, $values['phone'], $values['email'], $now);
+        $booking = pg_waiting_booking_find($place, $values['phone'], $values['email'], $now, $values['name']);
         $error = $booking ? '' : 'booking';
     }
 

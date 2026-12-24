@@ -2459,7 +2459,7 @@ $pages[] = array(
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The newest Lead Story is the large one on the front page.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('If you rename a status in the control panel, change the list filters with it; otherwise articles leave the site.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Site search changes only when the index is rebuilt: after a scheduled article goes live, and after you take an article off the site, run Update Search Index in the control panel. Until then search shows the old state, and an old headline also matches every page that showed it in the breaking strip, the most read box or the newest articles.'))),
-                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The article\'s structured data and the RSS feeds name the time it reached the desk, not the publication time, and feeds order articles by that time; the structured data names the byline as the author.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The article\'s structured data names the time it reached the desk, not the publication time, and the byline as the author; the RSS feeds date and order articles by the time they went live.'))),
                                 $el('li', '', lang('Note'), array(), array('text' => lang('A photo uploaded with an article opens only for the newsroom while the article is not live. Pictures that an author\'s text loads from other sites are fetched when you open the piece.'))),
                             )),
                         )),

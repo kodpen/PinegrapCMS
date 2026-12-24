@@ -272,7 +272,7 @@ function pg_mail_sending_fold_test($last, $now)
         return array('line' => lang('No test sent yet'), 'pill' => null, 'attention' => false, 'result' => '');
     }
 
-    $when = (date('Y-m-d', $last['time']) === date('Y-m-d', (int) $now)) ? date('H:i', $last['time']) : date('d.m.Y H:i', $last['time']);
+    $when = (date('Y-m-d', $last['time']) === date('Y-m-d', (int) $now)) ? pg_short_time_text($last['time'], 'time') : pg_short_time_text($last['time']);
 
     if ($last['ok']) {
         return array('line' => lang(array('string' => 'Last test {var:1} · accepted', 'vars' => array($when))), 'pill' => array(lang('Sent'), 'pg-tone-teal'), 'attention' => false,

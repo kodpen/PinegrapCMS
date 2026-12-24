@@ -1816,6 +1816,19 @@
   box-shadow: 0 0 0 2px var(--pgie-sel);
 }
 
+/* The wrapper's ring is the field's only one: the input drops the
+   editor's shared ring. */
+.pgie .pgie-num > input:focus-visible {
+  outline: 0;
+}
+
+/* Forced colours drop the shadow. */
+@media (forced-colors: active) {
+  .pgie-num:focus-within {
+    outline: 2px solid Highlight;
+  }
+}
+
 .pgie-num.is-scrub {
   background: var(--pgie-pw);
 }

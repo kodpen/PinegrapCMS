@@ -905,6 +905,21 @@ function pg_contact_form_keyboard_attributes($keyboard)
  */
 function pg_contact_form_text_field($values, $name, $label, $maxlength, $keyboard = '', $column = 'col-12')
 {
+    $call = in_array($name, array('mobile_phone', 'business_phone', 'home_phone'), true) ? pg_phone_call_address($values[$name] ?? '') : '';
+
+    // A stored number is called from its own box, as the e-mail box writes
+    // to its address.
+    if ($call !== '') {
+        return '
+                                        <div class="' . $column . ' my-3">
+                                            <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
+                                            <span class="pg-input">
+                                                <input value="' . pg_contact_form_value($values, $name) . '" type="text" name="' . $name . '" id="' . $name . '" maxlength="' . (int) $maxlength . '"' . pg_contact_form_keyboard_attributes($keyboard) . ' />
+                                                <a class="pg-icon-button pg-icon-button-sm" href="' . h($call) . '" aria-label="' . h(lang('Call this number')) . '"><span class="bi bi-telephone" aria-hidden="true"></span></a>
+                                            </span>
+                                        </div>';
+    }
+
     return '
                                         <div class="' . $column . ' my-3">
                                             <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>

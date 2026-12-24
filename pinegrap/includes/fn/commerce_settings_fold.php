@@ -96,15 +96,22 @@ function pg_commerce_fold_state($store_on, $line, $pill, $attention = false)
 
 /**
  * Store's line: the next order number and whether tax-exempt orders are
- * allowed.
+ * allowed; or, with Tax on and no tax zone to take a rate from, that no tax
+ * is charged (pg_order_line_tax_rate() charges none without a zone's rate, a
+ * product's own rate included).
  *
  * @param bool $store_on
  * @param int  $next_order_number
  * @param bool $tax_exempt Tax and Allow tax-exempt are both on
+ * @param bool $tax_set    Tax is off, or something gives an address its rate
  * @return array line, pill, attention
  */
-function pg_commerce_fold_store($store_on, $next_order_number, $tax_exempt)
+function pg_commerce_fold_store($store_on, $next_order_number, $tax_exempt, $tax_set = true)
 {
+    if ($store_on && !$tax_set) {
+        return pg_commerce_fold_state($store_on, lang('Tax is on, but no tax zone covers a country: no tax is charged'), array(lang('No tax zone'), 'pg-tone-amber'), true);
+    }
+
     $line = lang(array('string' => 'Next order number {var:1}', 'vars' => array((int) $next_order_number)));
 
     if ($tax_exempt) {
@@ -161,6 +168,20 @@ function pg_commerce_fold_unconnected($methods)
 }
 
 /**
+ * The query that finds one enabled shipping method whose zone lists a
+ * country; with none the checkout refuses every order that ships.
+ *
+ * @return string
+ */
+function pg_shipping_method_reaches_sql()
+{
+    return "SELECT 1 FROM shipping_methods
+        INNER JOIN shipping_methods_zones_xref ON shipping_methods_zones_xref.shipping_method_id = shipping_methods.id
+        INNER JOIN zones_countries_xref ON zones_countries_xref.zone_id = shipping_methods_zones_xref.zone_id
+        WHERE shipping_methods.status = 'enabled' LIMIT 1";
+}
+
+/**
  * Shipping's line: one or several recipients an order, then the carriers
  * connected by name.
  *
@@ -171,9 +192,11 @@ function pg_commerce_fold_unconnected($methods)
  * @param string   $unconnected the first carrier or label service switched on
  *                              whose keys are not on Connections
  *                              (pg_commerce_fold_unconnected()), '' for none
+ * @param bool     $method_set  a shipping method on reaches a country
+ *                              (pg_shipping_method_reaches_sql())
  * @return array line, pill, attention
  */
-function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '')
+function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '', $method_set = true)
 {
     if (!$shipping_on) {
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
@@ -183,6 +206,10 @@ function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $
 
     if ($unconnected !== '') {
         return pg_commerce_fold_state($store_on, lang(array('string' => 'Connect {var:1} in Connections', 'vars' => array($unconnected))), array(lang('Not connected'), 'pg-tone-amber'), true);
+    }
+
+    if ($store_on && !$method_set) {
+        return pg_commerce_fold_state($store_on, lang('No shipping method reaches a country yet'), array(lang('None'), 'pg-tone-amber'), true);
     }
 
     $line = $multi ? lang('Several recipients an order') : lang('One recipient an order');

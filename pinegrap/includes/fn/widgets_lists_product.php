@@ -211,7 +211,7 @@ function pg_sw_list_product_bundle_rows($items, $url_prefix)
 // (pg_offer_quantity_breaks(): quantity, price in minor units), in their
 // order: the smallest quantity, the price of one piece as text and the
 // sentence "10 or more: each for …". The price is written as the product
-// page writes its own (pg_visitor_money_text()), the sign as a character:
+// page writes its own (pg_shown_money_text()), the sign as a character:
 // the list pass escapes every row value once. $symbol null is the
 // visitor's currency.
 function pg_sw_list_product_quantity_price_rows($breaks, $symbol = null)
@@ -220,7 +220,7 @@ function pg_sw_list_product_quantity_price_rows($breaks, $symbol = null)
     foreach (is_array($breaks) ? $breaks : array() as $b) {
         if (!is_array($b) || empty($b['quantity'])) continue;
         $quantity = (int)$b['quantity'];
-        $price    = pg_visitor_money_text(((int)(isset($b['price']) ? $b['price'] : 0)) / 100, $symbol);
+        $price    = pg_shown_money_text((int)(isset($b['price']) ? $b['price'] : 0), $symbol);
         $out[] = array(
             '__qty_break_quantity' => (string)$quantity,
             '__qty_break_price'    => $price,
@@ -308,6 +308,7 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     // price where the ERP gives one: a break must be cheaper than it.
     if (isset($sources['product.quantity_prices'])) {
         $member = pg_erp_member_prices();
+        pg_market_prices_read(array_keys($price));
         foreach ($price as $pid => $list) {
             $own = (isset($member[$pid]['price']) && (int)$member[$pid]['price'] < $list) ? (int)$member[$pid]['price'] : $list;
             $out['product.quantity_prices'][$pid] = pg_sw_list_product_quantity_price_rows(pg_offer_quantity_breaks($pid, $list, $own));

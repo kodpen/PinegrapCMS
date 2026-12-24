@@ -780,7 +780,8 @@ function pg_proto_verdict_bell_words($verdict, $page_name, $guest_name)
 }
 
 /**
- * Tells the link's maker of a verdict: one bell line for each, addressed to
+ * Tells the link's maker of a verdict (the designers and administrators, once
+ * the maker cannot open the design): one bell line for each, addressed to
  * them, referring to the verdict. The comments' burst bounds how many a guest
  * can send.
  *
@@ -803,9 +804,16 @@ function pg_proto_verdict_bell($link, $row, $page_name)
         return false;
     }
 
-    return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
-        VALUES ('prototype_verdict', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr((string) $page_name, 0, 250, 'UTF-8'), $maker, (int) $row['id']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
+    $written = false;
+
+    foreach (pg_bell_readers(array($maker), 1) as $user_id) {
+        $written = (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, user, readed, timestamp)
+            VALUES ('prototype_verdict', 'info', ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            array(mb_substr((string) $page_name, 0, 250, 'UTF-8'), $user_id, (int) $row['id'])) || $written;
+    }
+
+    return $written;
 }
 
 /**
