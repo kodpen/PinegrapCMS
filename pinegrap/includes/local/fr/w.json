@@ -1999,7 +1999,7 @@
     "When a booking is cancelled, a line in the channel and a task to offer the guest another time.": "Quand une réservation est annulée, une ligne dans le canal et une tâche pour proposer un autre horaire au client.",
     "When a booking is confirmed": "Quand une réservation est confirmée",
     "When a booking is made": "Quand une réservation est faite",
-    "When a booking is moved to another time": "Quand une réservation est déplacée à un autre horaire",
+    "When a booking is moved to another time or staff member": "Quand une réservation est déplacée à un autre horaire ou confiée à un autre membre du personnel",
     "When a call-out charge applies": "Quand des frais de déplacement s’appliquent",
     "When a called walk-in queue number is marked Not here": "Quand un numéro appelé de la file sans rendez-vous est marqué Absent",
     "When a cart quote is made": "Quand un devis de panier est créé",
