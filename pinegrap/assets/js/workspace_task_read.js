@@ -2787,7 +2787,7 @@
         }
 
         if (drawer.delegatePart) {
-            box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node));
+            box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node, drawer.delegatePart.underHeading()));
         }
 
         if (time) {

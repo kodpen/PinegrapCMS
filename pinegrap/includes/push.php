@@ -1012,7 +1012,7 @@ function pg_push_queue_still_relevant($row)
 			return false;
 		}
 
-		// Asked again at send time: a row waits here up to a day of retries,
+		// Asked again at send time: a row waits here through hours of retries,
 		// and somebody whose rights were taken in the meantime (an order
 		// right, a form folder, a channel left) is not woken about it.
 		include_once(dirname(__FILE__) . '/authentication.php');
@@ -1204,21 +1204,21 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		} else {
 
-			// The push service is having a moment. Six tries over about
-			// fourteen and a half hours, then the row is given up: a banner
-			// nobody could be shown for that long is not news any more. MySQL
-			// sets the columns from left to right, so the CASE reads the
-			// raised count: the waits are 5 and 30 minutes, 2, 6 and 6 hours,
-			// and the minute is not used. A service that answered 429 is not asked again before
-			// its Retry-After.
+			// The push service is having a moment. Six tries over about eight
+			// and a half hours, then the row is given up: a banner nobody
+			// could be shown for that long is not news any more. The waits are
+			// 1, 5 and 30 minutes, 2 and 6 hours. MySQL sets the columns from
+			// left to right, so send_after stands before attempts: its CASE
+			// reads the count not raised yet. A service that answered 429 is
+			// not asked again before its Retry-After.
 			db("UPDATE push_queue
-				SET attempts = attempts + 1,
-					send_after = '" . $now . "' + GREATEST(" . (int) $wait . ", CASE
+				SET send_after = '" . $now . "' + GREATEST(" . (int) $wait . ", CASE
 						WHEN attempts < 1 THEN 60
 						WHEN attempts < 2 THEN 300
 						WHEN attempts < 3 THEN 1800
 						WHEN attempts < 4 THEN 7200
 						ELSE 21600 END),
+					attempts = attempts + 1,
 					last_error = '" . escape(substr($error, 0, 255)) . "'
 				WHERE id IN (" . implode(',', $relevant) . ")");
 

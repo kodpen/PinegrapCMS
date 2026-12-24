@@ -18,7 +18,7 @@ description: How a wake-up becomes a banner on a person's device: the push queue
 - It opens the row's page and marks the bell row read (`edit_notifications`, `mark_read`), so no other device goes on counting it. A chat is read by its own screen.
 
 ## What happens with two devices when one cannot be reached?
-- The queue row stays, up to six tries over about 14.5 hours (waits 5 and 30 min, 2, 6 and 6 h, measured; the `CASE` reads the count already raised, so its first step, a minute, is never used). A device that took a push since the row was written is passed over (`pg_push_device_woken()`, by `push_subscriptions.last_ok_timestamp`); one gone for good (404, 410) is not waited for (`pg_push_unreached()`).
+- The queue row stays, up to six tries over about 8.5 hours: waits of 1, 5 and 30 min, 2 and 6 h. In the `UPDATE`, `send_after` stands before `attempts`: MySQL sets columns from left to right, and the other way round the first wait was 5 minutes (#20084). A device that took a push since the row was written is passed over (`pg_push_device_woken()`, by `push_subscriptions.last_ok_timestamp`); one gone for good (404, 410) is not waited for (`pg_push_unreached()`).
 - The same event queued again starts the row over, for every device.
 
 ## Can two runs of the queue send the same row?
