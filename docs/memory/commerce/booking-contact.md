@@ -1,6 +1,6 @@
 ---
 name: booking-contact
-description: How a customer reaches the business about a booking: Settings › Bookings › Contact for bookings, the one function that gives it, what the booking page, mails and texts say once the window has closed, reminders at 48 and 2
+description: Settings › Bookings › Contact for bookings: whom a customer reaches once a booking can no longer be changed online; what page, mails and texts say then; start reminders 48 and 2
 module: booking_contact
 ---
 
