@@ -13,10 +13,10 @@ module: layout_convert
 - Login: `REMEMBER_ME` → flag `shows_remember_me`, `$forgot_password_url` → `has_forgot_password_link` (new, set in `_render_system_widget_login_form()`: the box's label holds words of its own). `$google_signin` → section `google_signin`.
 - Forgot password: `!$screen` kept; the hint screen (`elseif $screen == 'password_hint'`) is left out unreported: `forgot_password.php` no longer shows it.
 - Set password: `h($email)` → `__email`. Change password: `!empty($password_not_set)` → `password_not_set`, else `has_password`.
-- E-mail preferences: the mailing lists loop → the widget's list under `has_contact_groups` (`flag_list`); the row box `contact_group_^^__group_id^^` is named by the widget. New: row flag `group_has_description`, flag `shows_opt_in_sms`, tokens `__opt_in_label`, `__opt_in_sms_label`.
+- E-mail preferences: the mailing lists loop → the widget's list under `has_contact_groups` (`flag_list`); the row box `contact_group_^^__group_id^^` is named by the widget. A list's description is left out unreported (the page shows none). New: flag `shows_opt_in_sms`, tokens `__opt_in_label`, `__opt_in_sms_label`.
 
 ## Known differences
-- E-mail preferences: the lists are always shown (the classic script showed them once the opt-in was ticked; `replace` removes the `display: none`).
+- E-mail preferences: `replace` removes the `display: none` an older layout hides the lists with.
 - The profile template's `$account_security` block drops (reported): it is the account security widget's.
 
 ## Starting sites and tests?

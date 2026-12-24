@@ -4,7 +4,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 ---
 
 ## How does the second notice work? (migration 4.56)
-- Candidates are `new / second / known / snoozed`.
+- Candidates are `new / second / known / snoozed / covered`; covered: the money on the account pays them, `erp-money-on-account.md`.
 - The second and final notice fires at delay ≥ threshold + 30 days (`erp_overdue_second_notice_days()`, constant 30, no setting); stamp `erp_invoices.overdue_second_notified_at`. A document already past threshold + 30 at its first notice gets both stamps at once.
 - Bell row: `title` = new count, `form_id` = second count; the three sentences live in `pg_notification_display()`, and the summary mail headline also comes from there (`erp_overdue_notify_headline()`).
 - Code on a site that has not run 4.56 falls back to single-notice behaviour (`erp_overdue_notify_followups_ready()`). Column existence is checked with `erp_overdue_column_exists()` (`WHERE Field =`, not LIKE).

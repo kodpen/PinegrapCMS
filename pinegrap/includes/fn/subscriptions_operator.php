@@ -127,6 +127,11 @@ function pg_subscription_operator_filter($input)
         $filter['status'] = $status;
     }
 
+    // The payment service, only when one is chosen.
+    if (is_scalar($input['driver'] ?? null) && pg_payment_key_valid((string) $input['driver'])) {
+        $filter['driver'] = (string) $input['driver'];
+    }
+
     foreach (array('next_from', 'next_to') as $key) {
         $value = is_scalar($input[$key] ?? null) ? trim((string) $input[$key]) : '';
 
@@ -205,6 +210,10 @@ function pg_subscription_operator_where($filter)
         }
 
         $where[] = '(' . implode(' OR ', $alternatives) . ')';
+    }
+
+    if ((string) ($filter['driver'] ?? '') !== '') {
+        $where[] = "(s.driver = '" . e((string) $filter['driver']) . "')";
     }
 
     return $where ? implode(' AND ', $where) : '1 = 1';
@@ -443,6 +452,33 @@ function pg_subscription_operator_product_html($row)
     $code = (string) ($row['product_code'] ?? '');
 
     return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
+}
+
+/**
+ * The choices of the list's Payment service filter: the services any
+ * subscription is charged through, by name, and the one filtered by.
+ *
+ * @param string     $chosen the filter's driver
+ * @param array|null $keys   driver keys (the tests); null reads the database
+ * @return array driver key => shown name, '' first for all of them
+ */
+function pg_subscription_operator_driver_options($chosen, $keys = null)
+{
+    if ($keys === null) {
+        $keys = pg_subscriptions_ready() ? array_column((array) db_items("SELECT DISTINCT driver FROM subscriptions WHERE driver <> ''"), 'driver') : array();
+    }
+
+    $names = array();
+
+    foreach (array_merge($keys, array((string) $chosen)) as $key) {
+        if ((string) $key !== '') {
+            $names[(string) $key] = pg_subscription_driver_name($key);
+        }
+    }
+
+    natcasesort($names);
+
+    return array('' => lang('All payment services')) + $names;
 }
 
 /**

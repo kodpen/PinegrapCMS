@@ -198,6 +198,12 @@ function test_api_order_present_paid_with()
 
 	pg_assert_same('', api_order_present(api_order_present_test_row())['payment']['paid_with'], 'a row without the column');
 	pg_assert_same('string', api_order_schema()['payment']['paid_with']);
+
+	// The provider that took the payment, kept with the order.
+	pg_assert_same('iyzico', api_order_present(array('payment_method' => 'Credit/Debit Card', 'payment_driver' => 'iyzico') + $row)['payment']['provider']);
+	pg_assert_same('stripe', api_order_present(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'pi_1') + $row)['payment']['provider'], 'an older order');
+	pg_assert_same('', api_order_present(api_order_present_test_row())['payment']['provider']);
+	pg_assert_same('string', api_order_schema()['payment']['provider']);
 	pg_assert_true(strpos(api_order_select(array()), 'orders.card_type') !== false);
 }
 

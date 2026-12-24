@@ -31,7 +31,9 @@ also announces `form.submission.deleted`. The import undo
 
 The erasure of a person and the retention rule for form submissions delete
 the row through the privacy engine; `_pg_privacy_erase_apply_forms()`
-(`includes/fn/privacy.php`) takes the thread, bell and view rows first.
+(`includes/fn/privacy.php`) takes the thread, bell and view rows first. A
+submission other people answered on a public page is kept there with its
+thread (`core/erased-member-topic-stays.md`).
 
 ## Why?
 

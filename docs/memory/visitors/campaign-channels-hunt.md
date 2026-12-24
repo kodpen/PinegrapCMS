@@ -28,7 +28,7 @@ module: seo, short_link_redirects, lead_touch
 
 ## What was left?
 - A second code in an open visit, and the channel of a campaign e-mail's visits: settled in `visit-last-campaign.md` (#19620).
-- People behind one address with the same code within 30 minutes share a visit; all IPv6 visitors count as one address (#19059).
+- People behind one address with the same code within 30 minutes share a visit; IPv6 visitors are told apart since #19059 (`visitor-counter-dedup-key.md`).
 - Not walked: a form sent with a differently written address, unsubscribing, a real send.
 
 Related: docs/memory/visitors/visitor-channel-rule.md, docs/memory/platform/short-link-redirects.md, docs/memory/platform/email-campaign-report-hunt.md

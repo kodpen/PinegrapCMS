@@ -410,21 +410,25 @@ function pg_privacy_link_resend(array $request, array $operator, array $choice =
 
     $site = pg_privacy_request_site();
     $name = (string) $request['name'];
-    $body = (($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,')) . "\n\n"
-        . lang('Here is a new link to your personal data. An earlier link no longer works.') . "\n\n"
-        . pg_privacy_link_mail_lines($prepared['url']) . "\n\n"
-        . lang('Kind regards,') . "\n" . $site;
 
-    $sent = (bool) email(array(
-        'to'                 => (string) $request['email'],
-        'from_name'          => $site,
-        'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang(array('string' => '{var:1}: your request about your personal data', 'vars' => array($site))),
-        'format'             => 'plain_text',
-        'body'               => $body,
-        'type'               => 'system',
-        'secret'             => true,
-    ));
+    // The person is outside the panel, whoever sends the link again.
+    $sent = pg_site_lang(function () use ($request, $prepared, $site, $name) {
+        $body = (($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,')) . "\n\n"
+            . lang('Here is a new link to your personal data. An earlier link no longer works.') . "\n\n"
+            . pg_privacy_link_mail_lines($prepared['url']) . "\n\n"
+            . lang('Kind regards,') . "\n" . $site;
+
+        return (bool) email(array(
+            'to'                 => (string) $request['email'],
+            'from_name'          => $site,
+            'from_email_address' => EMAIL_ADDRESS,
+            'subject'            => lang(array('string' => '{var:1}: your request about your personal data', 'vars' => array($site))),
+            'format'             => 'plain_text',
+            'body'               => $body,
+            'type'               => 'system',
+            'secret'             => true,
+        ));
+    });
 
     if (!$sent) {
         pg_privacy_link_discard($prepared);

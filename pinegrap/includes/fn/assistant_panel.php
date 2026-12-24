@@ -1173,7 +1173,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('card' => $done['card']) + $job())
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1198,7 +1198,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'bulk', 'flow_url', 'left'))) + $job())
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 

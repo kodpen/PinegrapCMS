@@ -296,7 +296,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         'snapshot'  => array(
             'sentence'   => '',
             'data'       => array('name' => $checked['sets']['name'], 'channel_id' => $home, 'graph' => $checked['graph']),
-            'notes'      => array_merge($input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
+            'notes'      => array_merge(ws_step_post_box_empty_notes($viewer, $checked['graph']), $input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
             'channel_id' => $home,
         ),
     ));
@@ -2521,7 +2521,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept = array('type' => 'flow', 'action' => 'draft', 'record_id' => 0, 'fields' => array(), 'reason' => '', 'snapshot' => array(
             'sentence'   => '',
             'data'       => array('name' => (string) $flow['name'], 'channel_id' => (int) $flow['channel_id'], 'graph' => $checked['graph']),
-            'notes'      => array_merge(($reason !== '') ? array($reason) : array(), ws_step_post_box_draft_notes($checked['graph'], $patch['touched'])),
+            'notes'      => array_merge(ws_step_post_box_empty_notes($asker, $checked['graph']), ($reason !== '') ? array($reason) : array(), ws_step_post_box_draft_notes($checked['graph'], $patch['touched'])),
             'channel_id' => (int) $flow['channel_id'],
             // The flow it changes and the changes themselves, made again on
             // its draft as it is when the card is opened.
@@ -2533,7 +2533,8 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     $state['proposals']['flows'][] = $kept;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
-    $posts = ws_step_post_box_draft_notes(ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['touched'] : null);
+    $drawn = ws_flow_graph_normalize($kept['snapshot']['data']['graph']);
+    $posts = array_merge(ws_step_post_box_empty_notes($asker, $drawn), ws_step_post_box_draft_notes($drawn, ($patch !== null) ? $patch['touched'] : null));
     $said = array();
 
     foreach ($outline['lines'] as $line) {
@@ -2979,16 +2980,17 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
 }
 
 /**
- * What the strip under a drafted flow says: first the parts of the request
- * that are not in it, then what it does, then that a post it writes is a
- * draft. Pure but for lang().
+ * What the strip under a drafted flow says: first why a post it writes has
+ * no place, then the parts of the request that are not in it, then what it
+ * does, then that a post it writes is a draft. Pure but for lang().
  *
- * @param array $draft ws_flow_ai_sketch_draft()
+ * @param array    $draft ws_flow_ai_sketch_draft()
+ * @param string[] $empty ws_step_post_box_empty_notes()
  * @return string[]
  */
-function ws_flow_ai_sketch_notes($draft)
+function ws_flow_ai_sketch_notes($draft, $empty = array())
 {
-    $notes = array();
+    $notes = array_values($empty);
 
     if (!empty($draft['left_out'])) {
         $notes[] = lang(array('string' => 'Not in this flow, as no box does it: {var:1}.', 'vars' => implode('; ', $draft['left_out'])));
@@ -3129,6 +3131,6 @@ function ws_flow_ai_sketch($viewer, $sentence, $channel_id = 0, $ask = null)
         'error'    => '',
         'flow_id'  => (int) $saved['flow_id'],
         'problems' => $draft['problems'],
-        'notes'    => ws_flow_ai_sketch_notes($draft),
+        'notes'    => ws_flow_ai_sketch_notes($draft, ws_step_post_box_empty_notes($viewer, $draft['graph'])),
     );
 }

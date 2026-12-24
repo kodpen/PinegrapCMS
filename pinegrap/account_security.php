@@ -71,11 +71,7 @@ if ($action === 'logout_all') {
     pg_auth_token_revoke_user($user_id, true);
     // Only end THIS browser's session when its own token actually went; a
     // pinned browser stays signed in, which is what pinning means.
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $current_selector = (string) $auth_parts[0];
-    }
+    $current_selector = pg_sign_in_cookie_selector();
 
     log_activity(pg_log_lang(array('string' => 'user signed out of all devices')), $_SESSION['sessionusername'] ?? '');
 
@@ -83,8 +79,7 @@ if ($action === 'logout_all') {
         go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
     }
 
-    setcookie('software[auth]', '', time() - 1000, '/');
-    unset($_COOKIE['software']['auth']);
+    pg_sign_in_cookie_clear();
     session_unset();
     session_destroy();
     pg_session_end_clear_cache();
@@ -135,14 +130,9 @@ if ($action === 'revoke_device') {
             pg_auth_token_revoke($selector);
             log_activity(pg_log_lang(array('string' => 'user signed out one device')), $_SESSION['sessionusername'] ?? '');
 
-            $current_selector = '';
-            if (isset($_COOKIE['software']['auth'])) {
-                $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-                $current_selector = (string) $auth_parts[0];
-            }
+            $current_selector = pg_sign_in_cookie_selector();
             if (($current_selector !== '') && hash_equals($selector, $current_selector)) {
-                setcookie('software[auth]', '', time() - 1000, '/');
-                unset($_COOKIE['software']['auth']);
+                pg_sign_in_cookie_clear();
                 session_unset();
                 session_destroy();
                 pg_session_end_clear_cache();

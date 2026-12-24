@@ -10,7 +10,7 @@ description: Decisions made, product part 319 (2026-12-23): with the switch "Hol
 - Why asked: the notice held scripts, but a YouTube or Vimeo player on a page loaded, and set its cookies, before the visitor had answered (#18901).
 - Owner (2026-12-23): "Ayar eklensin, yeni sitelerde açık".
 - A switch "Hold video players until consent" beside the cookie notice's settings. A new installation starts with it on. A running site keeps it off until its operator turns it on; its card says that players load before the answer while it is off.
-- The column that keeps it: `decisions-made-schema-90.md`.
+- What keeps it, a `config_text` row: `decisions-made-schema-90.md`. How it works: `platform/cookie-consent-held-players.md`.
 
 ## What are the architect's settlings, not his words?
 - Known services: YouTube, its no-cookie address too, and Vimeo. Each is an entry of the consent catalogue with its category, listed in Settings.

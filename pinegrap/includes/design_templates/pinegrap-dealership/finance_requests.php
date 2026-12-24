@@ -200,7 +200,7 @@ $fin_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $span, $
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'vehicle', 'plan', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'vehicle', 'plan', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by customer, vehicle, plan or status...'),
             'empty_message'  => lang('No finance requests yet.'),

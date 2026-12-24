@@ -1,6 +1,6 @@
 ---
 name: workspace-task-fields-screens
-description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields", the card line
+description: A channel's own task fields on screen: the part "Fields" with controls in place on the task page (TF1) and in "New task" (TF2), a field made from the task, the window "Task fields"
 ---
 
 ## Where are the parts?
@@ -28,7 +28,7 @@ description: A channel's own task fields on screen: the part "Fields" with contr
 - The foot: "Add a field" (the task page's form, `newFieldFields()`, `formNode()`); at 50 fields the limit's line.
 
 ## What else shows them?
-- A board card (the channel's Board, My Tasks' Board): `field_line`, every field "On the card" as one 12 px line under the labels (`workspace-task-fields-card-parts.md`). "Duplicate" carries the values (`ws_task_duplicate_defaults()`) into the "New task" part.
+- A board card: a badge a field "On the card" (`workspace-task-fields-badges.md`). "Duplicate" carries the values (`ws_task_duplicate_defaults()`) into the "New task" part.
 
 ## Why?
 - Owner (2026-12-21, `workflow/decisions-made-workspace-89.md`): one value took ten presses and nothing on the task said fields exist. TF1 (#17315) page, TF2 (#17330) "New task".

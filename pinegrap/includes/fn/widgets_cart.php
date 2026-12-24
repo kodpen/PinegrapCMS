@@ -1052,6 +1052,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         _pg_inject_html_after_messages($tree_decoded,
             '<div class="pg-cart-upsell-auto mb-3">' . $_pg_cart_upsell_html . '</div>');
     }
+    // What a quantity of timed access gives.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+    _pg_inject_html_after_messages($tree_decoded, pg_order_access_quantity_line($_SESSION['ecommerce']['order_id'] ?? 0));
     // Put in last, so it stands above the upsell offers.
     if ($_pg_cart_received !== '') {
         _pg_inject_html_after_messages($tree_decoded, $_pg_cart_received);
