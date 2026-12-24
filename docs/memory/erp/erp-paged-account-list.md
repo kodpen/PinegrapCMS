@@ -17,6 +17,7 @@ module: erp_account_list
 
 ## What does the search find?
 - What the row shows, as in the browser before: name, tax number, city, type and side by label, "Over limit" and its sentence, the missing e-document fields, and amounts as written ("1.234,56", "$5.260", the foreign figure). Amounts are built in SQL with `FORMAT()` and the panel's separators.
+- The account's e-mail address and phone number too, which no column shows: a caller who gives a number is found, however it was typed or stored (`pg_phone_search_column()`, `ui/list-search-phone-number.md`).
 
 ## Which traps did it meet?
 - A literal with an introducer (`_utf8mb4 X'2c'`) has the character set's default collation and fails beside `FORMAT()` with "Illegal mix of collations", since the site's connection collation is `utf8mb4_unicode_ci`. Plain quoted literals take the connection's. The `mysql` client does not show it: its connection is `utf8mb4_general_ci`.

@@ -11,6 +11,7 @@ description: Decisions made, product part 239 (2026-12-15): a sign-up or order t
 - Where the opt-in box was not drawn (a registration widget without the box, a provider sign-up, a designed express order without the box), `contacts.opt_in` of an existing contact is not written: the answer it holds stays.
 - A contact made there starts with `opt_in = 0`, written by the code, never left to the column's default; nobody is subscribed without having been asked.
 - The consent log writes no row there, as before: nothing was answered.
+- Owner (2026-12-23, poll 400): such a contact is marked as not asked and is no refusal of its address: `decisions-made-product-321.md`.
 
 ## Why?
 - Before, a member sign-up on such a widget wrote 0 to every contact with the same address (`pg_member_register()`), so a newsletter subscriber who signed up there left the newsletter without a word and without a log row.

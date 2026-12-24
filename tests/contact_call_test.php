@@ -1,0 +1,59 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for calling a contact from the panel: the tel: address of a stored
+ * number (includes/fn/pasted_address.php), the button in the phone boxes of
+ * the contact form and the numbers of the Contacts list.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+
+function test_contact_call_address()
+{
+	$numbers = array(
+		'+90 532 000 00 00' => 'tel:+905320000000',
+		'0532 000 00 00' => 'tel:05320000000',
+		'(+90) 212-555-00-00' => 'tel:+902125550000',
+		"\u{200E}0212 555 00 00\u{200E}" => 'tel:02125550000',
+		'0212 555 00 00 ext. 12' => 'tel:02125550000',
+		'0212 555 00 00 / 0532 000 00 00' => 'tel:02125550000',
+		'112' => 'tel:112',
+		'12' => '', '' => '', 'ask at the desk' => '',
+	);
+
+	foreach ($numbers as $number => $address) {
+		pg_assert_same($address, pg_phone_call_address($number), (string) $number);
+	}
+
+	pg_assert_same('', pg_phone_call_address(array('0532')), 'not a text');
+}
+
+function test_contact_form_calls_a_stored_number()
+{
+	foreach (array('mobile_phone', 'business_phone', 'home_phone') as $name) {
+		$html = pg_contact_form_text_field(array($name => '+90 532 000 00 00'), $name, 'Phone', 50, 'tel');
+
+		pg_assert_contains('href="tel:+905320000000"', $html, $name);
+		pg_assert_contains('name="' . $name . '" id="' . $name . '" maxlength="50" inputmode="tel" />', $html, $name . ' box');
+	}
+
+	pg_assert_false(strpos(pg_contact_form_text_field(array(), 'mobile_phone', 'Phone', 50, 'tel'), 'tel:'), 'no number yet');
+	pg_assert_false(strpos(pg_contact_form_text_field(array('home_fax' => '0212 555 00 00'), 'home_fax', 'Fax', 50, 'tel'), 'tel:'), 'a fax is not called');
+}
+
+function test_contact_list_calls_a_number()
+{
+	pg_assert_same(pg_list_cell('<a class="pg-link-secondary" href="tel:05320000000">0532 000 00 00</a>'), pg_contact_list_phone_cell('0532 000 00 00'), 'a number is a link');
+	pg_assert_same(pg_list_cell('at the desk'), pg_contact_list_phone_cell('at the desk'), 'other text is text');
+}

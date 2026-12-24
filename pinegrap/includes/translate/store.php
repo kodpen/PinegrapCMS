@@ -383,11 +383,35 @@ function pg_tr_sanitize_incoming($text, $format = 'text')
 
     // A plain text: the renderer escapes it, so it is kept as words. Markup
     // that came back anyway is stripped; entities the engine wrote are
-    // resolved so the page does not show "&amp;".
+    // resolved so the page does not show "&amp;". A "<" no tag can start with
+    // ("<5 kg") is a sign to the browser too; strip_tags() would take the
+    // rest of the text with it.
+    $text = preg_replace('~<(?![a-zA-Z/!?])~', '&lt;', $text);
     $text = strip_tags($text);
     $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     return pg_tr_normalize($text, 'text');
+}
+
+/**
+ * Whether pg_tr_sanitize_incoming() would leave out part of a plain text
+ * because it reads as a tag ("Size <M>"). For a text typed by hand, which is
+ * then refused instead of stored without those words. An inline text's tags
+ * are compared with the source's by pg_tr_result_check().
+ *
+ * @param string $text
+ * @param string $format text | inline
+ * @return bool
+ */
+function pg_tr_text_loses_words($text, $format)
+{
+    if ($format === 'inline') {
+        return false;
+    }
+
+    $whole = pg_tr_normalize(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'text');
+
+    return $whole !== pg_tr_sanitize_incoming($text, 'text');
 }
 
 /* ---------------------------------------------------------------------------
@@ -1221,6 +1245,53 @@ function pg_tr_invalidate_sql($where, $verdicts, $verdict_ready)
    --------------------------------------------------------------------------- */
 
 /**
+ * The wording a place of a text had before the one it has now. A wording
+ * replaced before anybody translated it gives way to the one before it, so
+ * two changes in a row still lead to the translation of the first.
+ *
+ * @param array|null $use        the place as it was: string_id, prev_string_id;
+ *                               null for a new place
+ * @param int        $string_id  the text it has now
+ * @param array      $translated string id => true of the texts that have a
+ *                               translation in any language
+ * @return int string id, 0 for none
+ */
+function pg_tr_use_previous_id($use, $string_id, $translated)
+{
+    if (!is_array($use)) {
+        return 0;
+    }
+
+    $was = (int) $use['string_id'];
+    $earlier = (int) $use['prev_string_id'];
+
+    if ($was === (int) $string_id) {
+        return $earlier;
+    }
+
+    return (!isset($translated[$was]) && isset($translated[$earlier]) && ($earlier !== (int) $string_id)) ? $earlier : $was;
+}
+
+/**
+ * Which of these strings have a translation in any language.
+ *
+ * @param array $string_ids
+ * @return array string id => true
+ */
+function pg_tr_translated_ids($string_ids)
+{
+    $translated = array();
+
+    foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $string_ids)))), 500) as $chunk) {
+        foreach ((array) db_values("SELECT DISTINCT string_id FROM translations WHERE string_id IN (" . implode(',', $chunk) . ")") as $string_id) {
+            $translated[(int) $string_id] = true;
+        }
+    }
+
+    return $translated;
+}
+
+/**
  * Rewrites where an owner's texts are. The previous rows of the owner are
  * read first so a text that changed in place (same node, same field, a new
  * hash) remembers the string it replaced: the review screen shows the old
@@ -1247,6 +1318,19 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
 
     db("DELETE FROM translation_uses WHERE owner_type = '" . e($owner_type) . "' AND owner_id = '$owner_id'");
 
+    // Only a changed text that had an earlier wording needs the question.
+    $asked = array();
+
+    foreach ($segments as $segment) {
+        $key = $segment['node_id'] . '|' . $segment['field'];
+
+        if (isset($previous[$key]) && ((int) $previous[$key]['prev_string_id'] > 0) && ((int) $previous[$key]['string_id'] !== (int) $segment['string_id'])) {
+            $asked[] = $previous[$key]['string_id'];
+            $asked[] = $previous[$key]['prev_string_id'];
+        }
+    }
+
+    $translated = pg_tr_translated_ids($asked);
     $values = array();
 
     foreach ($segments as $segment) {
@@ -1254,16 +1338,8 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
         $node_id = (string) $segment['node_id'];
         $field = (string) $segment['field'];
         $position = (int) $segment['position'];
-        $prev = 0;
         $key = $node_id . '|' . $field;
-
-        if (isset($previous[$key])) {
-            if ((int) $previous[$key]['string_id'] !== $string_id) {
-                $prev = (int) $previous[$key]['string_id'];
-            } else {
-                $prev = (int) $previous[$key]['prev_string_id'];
-            }
-        }
+        $prev = pg_tr_use_previous_id(isset($previous[$key]) ? $previous[$key] : null, $string_id, $translated);
 
         $values[] = "('$string_id', '" . e($owner_type) . "', '$owner_id', '" . e($node_id) . "', '" . e($field) . "', '$position', '$prev', '$now')";
     }

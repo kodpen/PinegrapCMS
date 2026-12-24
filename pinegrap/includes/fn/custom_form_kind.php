@@ -799,6 +799,10 @@ function pg_cf_ranking_assets()
          . 'function up(){g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);g.removeEventListener("pointercancel",up);'
          . 'rows(l).forEach(function(r){r.classList.remove("pg-ranking-drag");});}'
          . 'g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up);mv(e);});'
+         // The places set elsewhere (a kept draft put back, "Start over"; both
+         // tell the form) and the browser's own refill after Back.
+         . 'if(l.closest("form"))l.closest("form").addEventListener("change",function(){sync(l);});'
+         . 'window.addEventListener("pageshow",function(){sync(l);});'
          . 'sync(l);}'
          . 'function all(){document.querySelectorAll("ol[data-pg-ranking]").forEach(init);}'
          . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",all);else all();})();</script>';

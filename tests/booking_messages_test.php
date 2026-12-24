@@ -440,3 +440,23 @@ function test_booking_messages_staff_public_name()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
 	pg_assert_same(false, strpos($source, 'user_username'), 'the message row reads no login name');
 }
+
+// A whole day read "00:00 – 00:00" in the mail, the text message, on the
+// manage page and in My bookings, which says neither how long nor until when:
+// its end is given with its day, in no language of its own.
+function test_booking_messages_whole_day()
+{
+	$at = function ($local) {
+		return (new DateTime($local, new DateTimeZone('America/Chicago')))->getTimestamp();
+	};
+
+	foreach (array('2027-01-08' => '2027-01-09', '2027-03-14' => '2027-03-15', '2027-11-07' => '2027-11-08') as $day => $next) {
+		$times = pg_booking_message_times($at($day), $at($next), 'America/Chicago', 'Y-m-d', 'H:i');
+
+		pg_assert_same(array($day, '00:00 – ' . $next . ' 00:00'), array($times['date'], $times['time']));
+	}
+
+	$evening = pg_booking_message_times($at('2027-01-08 18:00'), $at('2027-01-09'), 'America/Chicago', 'Y-m-d', 'H:i');
+
+	pg_assert_same('18:00 – 00:00', $evening['time'], 'an evening keeps its times');
+}

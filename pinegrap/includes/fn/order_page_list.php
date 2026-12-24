@@ -41,7 +41,7 @@ function pg_order_page_list_allowed($user)
 function pg_order_page_list_state($state)
 {
     $state = is_array($state) ? $state : array();
-    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id');
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles');
 
     if (!empty($state['advanced_filters'])) {
         $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
@@ -249,7 +249,8 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
     // directly, without the order_items join.
     if ($value('product_name')) {
         $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
-            . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . ')))';
+            . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . '))'
+            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components')) . ')';
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
@@ -406,8 +407,10 @@ function pg_order_page_list_filter(array $state, $user)
     // One product by its id (product_id=), as Edit Product's Performance card
     // links to it: its orders and carts only. Not an advanced filter, so it
     // applies with the panel closed; the Product Name search stays a search.
+    // The orders of a bundle it was sold in come with product_bundles=1.
     $filter['product_id'] = pg_order_list_product_id($state['product_id'] ?? '');
-    $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'));
+    $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
+    $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
 
     $advanced = $advanced_on
         ? pg_order_page_list_advanced($state, $date_type)

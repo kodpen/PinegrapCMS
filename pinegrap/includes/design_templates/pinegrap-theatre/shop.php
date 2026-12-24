@@ -362,8 +362,8 @@ $shop_card = function ($icon_name, $p, $lg) use ($el, $span, $col, $bind, $money
                 $icon_tile($icon_name, 'align-self-start mb-3'),
                 $shop_name($p['title'], 'pth-display h5 mb-1 position-static'),
                 $shop_words($p['description']),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($p['price']), 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($money($p['price'])),
                     )),

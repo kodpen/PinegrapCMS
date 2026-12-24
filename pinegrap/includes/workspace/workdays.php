@@ -1693,16 +1693,17 @@ function ws_holidays_settings_refused($action, $input)
 }
 
 /**
- * Who a day off or a calendar address is for, as markup.
+ * Who a day off or a calendar address is for, as markup; a department in the
+ * archive is marked so.
  *
- * @param array $departments ws_departments()
+ * @param array $departments ws_departments(), archived ones included
  * @param int   $department_id 0 for the whole company
  * @return string
  */
 function ws_holidays_whom($departments, $department_id)
 {
     return ((int) $department_id > 0)
-        ? h($departments[(int) $department_id]['name'] ?? lang('Department'))
+        ? h(($departments[(int) $department_id]['name'] ?? lang('Department')) . (!empty($departments[(int) $department_id]['archived']) ? ' ' . lang('(archived)') : ''))
         : h(lang('The whole company'));
 }
 

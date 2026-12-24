@@ -177,6 +177,8 @@ foreach ($sittings as $s) {
     list($h, $m) = explode(':', $s['last']);
     for ($last = (int)$h * 60 + (int)$m; $t <= $last; $t += 30) $time_choices[] = sprintf('%02d:%02d', intdiv($t, 60), $t % 60);
 }
+// The answer of a guest who comes for an event: the event says the hour.
+$event_time_choice = lang('When the event starts');
 
 // The courses of the menu, in the order of the menu page's tabs: each tab
 // lists the dishes of its course (a list filtered by its words, the Menu
@@ -221,7 +223,7 @@ $money = function (array $prices) use ($base_currency) {
 // currency), edited or deleted like any other.
 $V = lang('Vegetarian'); $VG = lang('Vegan'); $GF = lang('Gluten free'); $NUT = lang('Contains nuts'); $HOT = lang('Spicy');
 $dishes = array(
-    'bread'    => array('course' => 'snacks', 'name' => lang('Wood Oven Bread'), 'diet' => array($VG), 'badge' => '', 'featured' => false,
+    'bread'    => array('course' => 'snacks', 'name' => lang('Wood Oven Bread'), 'diet' => array($V), 'badge' => '', 'featured' => false,
         'text'  => lang('Sourdough from this morning\'s bake, cultured butter and olive oil from the coast.'),
         'price' => array('USD' => 6, 'EUR' => 5, 'GBP' => 5, 'TRY' => 180)),
     'oysters'  => array('course' => 'snacks', 'name' => lang('Oysters with Green Apple'), 'diet' => array($GF), 'badge' => '', 'featured' => false,
@@ -757,7 +759,7 @@ $reserve_band = function () use ($el, $heading, $para, $link, $container, $row, 
             $row(array(
                 $col(array(
                     $heading('h2', lang('Your table is waiting'), 'prt-display h2 mb-2'),
-                    $para(lang('Book lunch or dinner in a minute and we confirm by e-mail. For twelve guests or more, ask about the private rooms.'), 'mb-0'),
+                    $para(lang('Book lunch or dinner in a minute and we confirm by e-mail. For more than eight guests, ask about the private rooms.'), 'mb-0'),
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(

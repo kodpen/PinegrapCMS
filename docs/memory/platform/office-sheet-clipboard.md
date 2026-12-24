@@ -12,7 +12,7 @@ module: office
 ## What text goes on and comes off the clipboard?
 - Tab-separated text as Excel, LibreOffice and a browser's sheets write it: values joined by tabs, rows by CRLF, a value holding a tab, a line break or a quote is quoted with its quotes doubled (`clipText()`). Copy writes each cell as its editor opens it (`shownValue()`), so a paste into this grid gives the same values.
 - `clipRows()` reads LF or CRLF, drops the last line break, keeps empty values and rows; a quote that does not close a whole value is text.
-- Only drawn rows count: a row number the sheet does not draw (a gap) is skipped by copy, and a paste goes down the drawn rows.
+- Only drawn rows count: a row number the sheet does not draw (a gap, a hidden row) is skipped by copy, and a paste goes down the drawn rows and across the drawn columns (`office-sheet-hidden-rows.md`).
 
 ## What is kept and what is refused?
 - Every pasted, filled or cleared cell is a typed cell of the list of changes (`office-sheet-change-list.md`), all of one key press one change of Undo (`listValues()`); a cell given the value it holds makes no entry.

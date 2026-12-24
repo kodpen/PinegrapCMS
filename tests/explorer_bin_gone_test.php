@@ -61,6 +61,7 @@ function explorer_bin_gone_run($items)
 		function pg_recycle_park_name($kind, $id, $user) {}
 		function pg_recycle_keep_home_mark($kind, $id) {}
 		function pg_audit_record($what, $table, $id, $before) {}
+		function pg_cloudflare_note_files($file_ids, $folder_ids = array()) {}
 		function pg_explorer_change_level($id, $level) {}
 		function log_activity($text, $user) {}
 		function respond($answer) { print json_encode($answer); exit; }

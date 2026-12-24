@@ -306,7 +306,10 @@ if ($ship_to_id > 0 && !$address) {
     }
 
     if ($pack['status'] === PG_PACK_OPEN) {
-        $body = '
+        // A box packed for an address that has already sent its own is a
+        // second parcel of the same goods.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+        $body = pg_order_sent_already_html(pg_order_sent_already_read($address['ship_to_id'])) . '
         <div class="pg-card pg-look-pad mb-4">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <p class="pg-title-section mb-0" data-pg-pack-count>' . h($pack_count_text($pack)) . '</p>

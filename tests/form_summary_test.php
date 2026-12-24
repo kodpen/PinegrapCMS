@@ -104,7 +104,7 @@ function form_summary_test_db()
 	);
 }
 
-function form_summary_test_summary(&$log, $filter = null, $db = null)
+function form_summary_test_summary(&$log, $filter = null, $db = null, $kinds = array())
 {
 	$log = array();
 
@@ -112,6 +112,7 @@ function form_summary_test_summary(&$log, $filter = null, $db = null)
 		'run' => form_summary_test_run($db === null ? form_summary_test_db() : $db, $log),
 		'filter' => ($filter === null) ? form_summary_test_filter() : $filter,
 		'rules' => true,
+		'kinds' => $kinds,
 	));
 }
 
@@ -448,7 +449,7 @@ function test_form_summary_a_form_name_on_several_pages()
 	$db['GROUP BY answer'] = array(array('answer' => 'blue', 'answers' => '4'));
 	$log = array();
 	$summary = pg_form_summary(array('role' => 3), array('44', '45'), array(
-		'run' => form_summary_test_run($db, $log), 'filter' => form_summary_test_filter(), 'rules' => true));
+		'run' => form_summary_test_run($db, $log), 'filter' => form_summary_test_filter(), 'rules' => true, 'kinds' => array()));
 
 	pg_assert_same(1, count($summary['fields']), 'one card for the name');
 	pg_assert_same(array(3, 33), $summary['fields'][0]['ids']);
@@ -621,4 +622,21 @@ function test_form_summary_table_title_of_a_cut_label()
 	pg_assert_same(120, mb_strlen($entries[0]['label'], 'UTF-8'));
 	pg_assert_same('…', mb_substr($entries[0]['label'], -1, 1, 'UTF-8'));
 	pg_assert_same($legend, $entries[0]['title']);
+}
+
+function test_form_summary_names_referenced_records()
+{
+	$label = function ($kind, $code) {
+		$titles = array('AAA' => 'Flat by the sea', 'BBB' => 'Flat by the sea', 'CCC' => 'Stone house');
+
+		return ($kind['reference_page_id'] === 95) ? ($titles[$code] ?? null) : null;
+	};
+	$bars = pg_form_summary_choice(array(), array(
+		array('answer' => 'AAA', 'answers' => '3'), array('answer' => 'CCC', 'answers' => '2'),
+		array('answer' => 'BBB', 'answers' => '1'), array('answer' => 'GONE', 'answers' => '1')), 7);
+	$named = pg_form_summary_reference_labels($bars, array('kind' => 'reference', 'reference_page_id' => 95), $label);
+
+	pg_assert_same(array('Flat by the sea (AAA)', 'Stone house', 'Flat by the sea (BBB)', 'GONE'), array_column($named, 'label'));
+	pg_assert_same(array('AAA', 'CCC', 'BBB', 'GONE'), array_column($named, 'value'), 'the stored answer stays the bar\'s value');
+	pg_assert_same(array(3, 2, 1, 1), array_column($named, 'count'));
 }

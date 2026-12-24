@@ -2088,25 +2088,35 @@ var software = {
 
             event.preventDefault();
 
+            var copy = function() {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(url).then(function() {
+                        var note = software_$('<span class="small ms-1" role="status"></span>').text(control.attr('data-pg-comment-copied') || '');
+
+                        control.after(note);
+                        setTimeout(function() {
+                            note.remove();
+                        }, 2000);
+                    }, ask);
+                } else {
+                    ask();
+                }
+            };
+
             // The device's own share sheet where the browser has one; a
-            // closed sheet is no error. Else the link is copied.
+            // closed sheet (AbortError) is no error. Else the link is copied,
+            // also where the sheet is refused: the browser inside an app
+            // often has the function and never the permission.
             if (navigator.share) {
-                navigator.share({title: document.title, url: url})['catch'](function() {});
+                navigator.share({title: document.title, url: url})['catch'](function(error) {
+                    if (!error || error.name !== 'AbortError') {
+                        copy();
+                    }
+                });
                 return;
             }
 
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(url).then(function() {
-                    var note = software_$('<span class="small ms-1" role="status"></span>').text(control.attr('data-pg-comment-copied') || '');
-
-                    control.after(note);
-                    setTimeout(function() {
-                        note.remove();
-                    }, 2000);
-                }, ask);
-            } else {
-                ask();
-            }
+            copy();
         });
 
         // A comment's time said as how long ago (data-pg-comment-time, its

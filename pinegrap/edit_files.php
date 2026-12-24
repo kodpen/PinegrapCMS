@@ -151,6 +151,8 @@ if (!$_POST) {
 
                         if ($sql_folder or $sql_design) {
 
+                            pg_cloudflare_note_files(array($file_id));
+
                             $audit_before = pg_audit_fetch('files', $file_id);
 
                             db(
@@ -316,6 +318,8 @@ if (!$_POST) {
 
                     $audit_before = pg_audit_fetch('files', $file_id);
 
+                    pg_cloudflare_note_files(array($file_id));
+
                     $query = "DELETE FROM files WHERE id = ?";
                     $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');
                     pg_file_versions_delete_file($file_id);
@@ -348,6 +352,9 @@ if (!$_POST) {
                 
                 break;
         }
+
+        // Says so when a file that left the public was cleared at Cloudflare.
+        pg_cloudflare_files_notice($liveform);
 
         if ($number_of_missing_files > 0) {
             $liveform->add_warning(lang(array('string' => '{var:1} of the selected files no longer exist, so they were skipped.', 'vars' => array(pg_format_number($number_of_missing_files, 0)))));

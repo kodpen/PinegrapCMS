@@ -11,7 +11,7 @@ module: publish_weight
 ## What does `pg_publish_weight_measure($html, $files)` count?
 - `markup`: the page's bytes without its inline `<style>` and JavaScript `<script>` (JSON-LD stays markup). `styles`: inline plus each linked stylesheet once. `scripts`: inline plus each `src` once. `images`: the first screen's pictures, an `<img>` without `loading="lazy"` (none in `noscript`/`template`). `total`: the four.
 - A file whose size is not given adds nothing and is listed in `unknown`.
-- `oversized`: natural width above twice the `width` attribute (by the height when the width is no number); exactly twice stays; SVG has no pixel size. `unsized`: no number in `width` or `height`. `blocking`: a classic `<script src>` in the head without `async`/`defer`.
+- `oversized`: natural width above twice the `width` attribute (by the height when the width is no number); exactly twice stays; SVG has no pixel size. `unsized`: no number in `width` or `height`, and the page does not keep the picture's place (`pg_img_place_kept()`, the mark `pg_img_place_html()` leaves; `picture-place-kept.md`, #19036): an address elsewhere, a file of unknown size, an SVG, a width alone. `blocking`: a classic `<script src>` in the head without `async`/`defer`.
 
 ## What is the budget?
 - `pg_publish_weight_budget()`, bytes: markup 100 KB, styles 150 KB, scripts 300 KB, first-screen pictures 1,000 KB, total 1,500 KB. `pg_publish_weight_grade()`: green at or under, amber up to twice, red above; `state` is the worst measure. The sheet shows these numbers.

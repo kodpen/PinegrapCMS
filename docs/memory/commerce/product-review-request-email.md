@@ -5,7 +5,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 
 ## What starts it?
 - `update_order()` (`update_order.php`), right after it starts the `order_shipped` campaign: `pg_review_request_start()` (`includes/fn/reviews.php`) runs the enabled profiles of `order_review_request` through `create_auto_email_campaigns()`. A profile has no item; its delay is the usual "after" schedule.
-- So the first shipment that mails the customer starts it, and it asks about every bought line of the order, shipped or not; later shipments do not ask again. An order that never ships (downloads, services) gets none.
+- So the first shipment that mails the customer starts it, and it asks about every bought line of the order, shipped or not; later ones do not ask again (`old-order-breaks-hunt.md`). An order that never ships (downloads, services) gets none.
 
 ## When is nothing started?
 - A save that keeps the shipping mail back: API `POST /orders/{id}/shipment` without `notify=true` (the default, so a backfill mails no one), the Workspace's tracking edit. `shipworks.php` and the marketplace import do not go through `update_order()`.
@@ -21,7 +21,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 - Filled in at creation; in HTML format escaped, line breaks as `<br>`. For a button link to `^^review_url^^` with the Link dialog or `<a href="^^review_url^^">`: `pg_mail_merge_address_hrefs()` (`includes/fn/mail.php`) takes off the `http://` the dialog adds, and an `href` starting with `^^` gets no site address or tracking code.
 
 ## Where does the link land?
-- The page products open on. A legacy catalog detail page has the form at `#software_add_comment`; a visual-designer product page has it through the comments widget (`designer/comments-widget-product-page.md`).
+- A legacy catalog detail page has the form at `#software_add_comment`; a visual-designer product page has it through the comments widget (`designer/comments-widget-product-page.md`).
 
 ## What cancels it?
 - `delete_order()` cancels the order's `ready`/`paused` `order_abandoned` and `order_review_request` campaigns.

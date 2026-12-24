@@ -87,6 +87,7 @@ function test_record_file_ownership_doors()
 {
 	pg_test_record_files_door('pg_submitted_form_remove_upload()', pg_test_record_files_function_source('pg_submitted_form_remove_upload'));
 	pg_test_record_files_door('pg_submitted_form_delete()', pg_test_record_files_function_source('pg_submitted_form_delete'));
+	pg_assert_contains("array('form_signatures' => \"form_id = '\" . \$form_id . \"'\")", pg_test_record_files_function_source('pg_submitted_form_delete'), 'the record\'s own signature row does not keep its drawing');
 
 	foreach (array('delete_fields.php', 'edit_field.php') as $file) {
 		pg_test_record_files_door($file, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));

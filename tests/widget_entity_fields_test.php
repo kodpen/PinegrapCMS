@@ -140,6 +140,15 @@ function test_widget_entity_fields_event_gates()
 	pg_assert_same('', $v['__event_reservation_price'], 'free reservation');
 }
 
+// In a market the reservation price is the market's own, printed as it is.
+function test_widget_entity_fields_event_market_price()
+{
+	$v = pg_sw_entity_values('calendar_event', _wef_event(array('product_price' => 4500, 'product_price_market' => 12000)), array('currency_symbol' => '€'));
+
+	pg_assert_contains('120', $v['__event_reservation_price']);
+	pg_assert_contains('€', $v['__event_reservation_price']);
+}
+
 function test_widget_entity_fields_wanted()
 {
 	pg_assert_true(pg_sw_entity_wanted('calendar_event', '{"_bindings":{"show_if":"__event_is_recurring"}}'));

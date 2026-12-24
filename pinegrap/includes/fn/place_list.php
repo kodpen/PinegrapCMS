@@ -97,6 +97,7 @@ function pg_place_list_labels()
         'The places could not be loaded.' => lang('The places could not be loaded.'),
         'Show the map' => lang('Show the map'),
         'The map shows once you allow marketing in the cookie settings.' => lang('The map shows once you allow marketing in the cookie settings.'),
+        'The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.' => lang('The map cannot be shown: something in your browser, an ad blocker for example, stops the cookie settings from opening.'),
         'Map of places' => lang('Map of places'),
         'Show on the map' => lang('Show on the map'),
         'Near me' => lang('Near me'),
