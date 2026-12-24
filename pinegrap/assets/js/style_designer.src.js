@@ -2078,8 +2078,9 @@ const StyleDesigner = (function () {
      *   rules               visitor rules (form_fields.rules): min_date
      *                       'today' on a day picker, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
-     *                       (or the first shape {field, answers}); on the
-     *                       field's first control
+     *                       (or the first shape {field, answers}), and
+     *                       kind {is, …} (_cfKindOf()); on the field's
+     *                       first control
      *   url_param           the page-address parameter the field starts with
      *                       (?topic=…), on the field's first control
      *                       (_cfFieldLeadOf); read when the page is drawn
@@ -3243,9 +3244,29 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        var fieldKind = _cfKindOf(ruleLead);
+        // A text box that takes the address of a video, and a date and time
+        // that tells when the record was updated (record_video_update.php).
+        if (_cfControlType(ruleLead) === 'text box') {
+            html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
+                    _cfSwitch('sd-cf-video', !!fieldKind && fieldKind.is === 'video', _sdT('Address of a video')) +
+                    _cfHint(esc(_sdT('A YouTube or Vimeo address; any other one is refused at the save. In Bind Data, "{var}: player" puts the video\'s play button on a page: nothing is asked of the service before the visitor presses it. It shows on every page that shows the record, so place it where the page\'s filters show only the records you approved.', _cfFieldLabelOf(w.tree, ruleLead)))) +
+                    '</div></div>';
+        }
+        if (_cfControlType(ruleLead) === 'date and time') {
+            var updatedKind = (fieldKind && fieldKind.is === 'updated') ? fieldKind : null;
+            html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
+                    _cfSwitch('sd-cf-updated', !!updatedKind, _sdT('Tells when the record was updated')) +
+                    '</div></div>';
+            if (updatedKind) {
+                html += row(_sdT('Later than'), _cfSel('sd-cf-updated-after', updatedKind.after,
+                    _cfFieldsOf(w.tree).filter(function (f) { return f.lead !== ruleLead && ['date', 'date and time'].indexOf(f.type) !== -1; })
+                        .map(function (f) { return [f.name, f.label]; }), _sdT('— Any time —')) +
+                    _cfHint(esc(_sdT('The pages print this time only once it has come and when it is later than the field chosen here, the publication. Search engines read it as the date of the last change.'))));
+            }
+        }
         // A star rating: how many and in what shape. The numbers are its
         // options, so the Options panel stays closed for it.
-        var fieldKind = _cfKindOf(ruleLead);
         var ratingKind = (fieldKind && fieldKind.is === 'rating') ? fieldKind : null;
         if (ratingKind) {
             var counts = [];
@@ -3377,9 +3398,23 @@ const StyleDesigner = (function () {
 
     var CF_RATING_SHAPES = ['star', 'heart', 'number'];
 
+    // Whether a field of a form (list_form_fields) is a video's address.
+    function _swFieldIsVideo(ff) {
+        var r = (ff && ff.rules) || null;
+        try { if (typeof r === 'string') r = JSON.parse(r); } catch (e) { r = null; }
+        return !!(r && r.kind && r.kind.is === 'video' && ff.type === 'text box');
+    }
+
+    // The label a field's panel names it by.
+    function _cfFieldLabelOf(root, lead) {
+        var f = _cfFieldsOf(root).filter(function (x) { return x.lead === lead; })[0];
+        return f ? f.label : _cfControlName(lead);
+    }
+
     // The control's kind: a rating {is, count 3..10, shape}, a scale
-    // {is, from 0|1, to 5..10, left, right} or a table question's row
-    // {is, table, row}; null for any other control.
+    // {is, from 0|1, to 5..10, left, right}, a table question's row
+    // {is, table, row}, a video's address {is} or an update time
+    // {is, after}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
         if (!k || typeof k !== 'object') return null;
@@ -3390,6 +3425,10 @@ const StyleDesigner = (function () {
         if (k.is === 'picture') {
             var pType = _cfInputType(lead);
             return (pType === 'radio' || pType === 'checkbox') ? { is: 'picture' } : null;
+        }
+        if (k.is === 'video') return _cfControlType(lead) === 'text box' ? { is: 'video' } : null;
+        if (k.is === 'updated') {
+            return _cfControlType(lead) === 'date and time' ? { is: 'updated', after: typeof k.after === 'string' ? _cfCleanFieldName(k.after) : '' } : null;
         }
         if (_cfInputType(lead) !== 'radio') return null;
         if (k.is === 'table') {
@@ -4406,6 +4445,8 @@ const StyleDesigner = (function () {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                // An update time counts from the field it names.
+                if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
         }
         return true;
@@ -4639,6 +4680,15 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
+        var kindSet = function (kind) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (kind) r.kind = kind; else delete r.kind;
+            _cfWriteRules(fl, r);
+            commit(true);
+        };
+        on('sd-cf-video', 'change', function (el) { kindSet(el.checked ? { is: 'video' } : null); });
+        on('sd-cf-updated', 'change', function (el) { kindSet(el.checked ? { is: 'updated', after: '' } : null); });
+        on('sd-cf-updated-after', 'change', function (el) { kindSet({ is: 'updated', after: el.value }); });
         // A text box redraws only the canvas: redrawing the panel while it
         // loses focus would take the box out from under its own blur.
         var ratingSet = function (fn, is, keepPanel) {
@@ -22306,6 +22356,8 @@ const StyleDesigner = (function () {
                     }
                 }
             }
+            // The play button of a video field.
+            if (!_ffPrev && node && /^[^_].*__player$/.test(String(fieldName || ''))) return '\u25B6 ' + _sdT('Video');
             if (_ffPrev) return _sdFormFieldSample(_ffPrev);
             if (fieldName && _SD_CURRENCY_TOKENS[fieldName]) {
                 return _sdGetCurrencyPlaceholder();
@@ -60085,6 +60137,8 @@ const StyleDesigner = (function () {
         var _swCfg = _isItemView ? _sdSystemWidgetCfgOf(node) : null;
         var _withLabels = !!(_swCfg && _swCfg.show_field_labels);
         var _labelToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__label'; };
+        // What prints a video field's play button (pg_sw_player_suffix()).
+        var _playerToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__player'; };
 
         // No form selected → render guidance instead of empty dropdowns
         if (!formId) {
@@ -60135,6 +60189,10 @@ const StyleDesigner = (function () {
                     var label = ff.label || ff.name || ('#' + ff.id);
                     if (ff.type) label += ' (' + ff.type + ')';
                     html += '<option value="' + esc(token) + '"' + (token === currentVal ? ' selected' : '') + '>' + esc(label) + '</option>';
+                    if (prop === 'text' && _swFieldIsVideo(ff)) {
+                        var player = _playerToken(ff);
+                        html += '<option value="' + esc(player) + '"' + (player === currentVal ? ' selected' : '') + '>' + esc(_sdT('{var}: player', ff.label || ff.name)) + '</option>';
+                    }
                 });
                 html += '</optgroup>';
             }
@@ -60167,6 +60225,7 @@ const StyleDesigner = (function () {
                               !_listRows.some(function (o) { return o.token === currentVal; }) &&
                               !formFields.some(function (ff) { return ((ff.name && ('' + ff.name).trim()) || ('field_' + ff.id)) === currentVal; }) &&
                               !(_withLabels && formFields.some(function (ff) { return _labelToken(ff) === currentVal; })) &&
+                              !(prop === 'text' && formFields.some(function (ff) { return _swFieldIsVideo(ff) && _playerToken(ff) === currentVal; })) &&
                               !_builtins.some(function (o) { return o[0] === currentVal; }));
             html += '<option value="__custom"' + (isCustom ? ' selected' : '') + '>' + esc(_sdT('Custom…')) + '</option>';
             return { html: html, isCustom: isCustom };
