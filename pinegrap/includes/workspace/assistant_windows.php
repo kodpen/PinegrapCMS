@@ -6,8 +6,9 @@
  * what the assistant can do in each. An ability is offered in every window;
  * the one a window lacks is a line here with its reason: "left_out: ..."
  * where the window has nothing for it, "owed: ..." where a person misses it.
- * The list is the last gate of ws_ai_tools(): ws_assistant_window_tools()
- * takes out what the window lacks.
+ * The list is the last gate of ws_ai_request_tools(): there
+ * ws_assistant_window_tools() takes out what the window lacks, and
+ * ws_ai_tool_run() refuses it when it is called all the same.
  *
  * tests/assistant_windows_test.php fails on a new place, a new function that
  * starts a request, a new tool or tool group, and a window that is given
@@ -134,7 +135,6 @@ function ws_assistant_window_kinds()
         'schedule'     => 'owed: a scheduled action cannot be drafted from here',
         'flow'         => 'owed: a flow cannot be read or drafted from here',
         'bulk'         => 'owed: one change for many records cannot be proposed from here',
-        'screen'       => 'owed: a screen of the panel cannot be found and linked from here',
     );
 
     return array(
@@ -287,15 +287,16 @@ function ws_assistant_window_of($row)
 }
 
 /**
- * The tools a window is given: without those of the abilities it lacks. A
+ * Whether a window lacks a tool: it is neither offered nor run there. A
  * channel whose asker chose "Remember" keeps the talk's reading tools, which
- * have their own gate (ws_talk_channel_read()). Pure.
+ * have their own gate (ws_talk_channel_read()). A tool of no ability, and
+ * every tool of a request no window asked, is not judged here. Pure.
  *
- * @param array[] $tools ws_ai_tools()
- * @param string  $kind  ws_assistant_window_of()
- * @return array[]
+ * @param string $name a tool's name
+ * @param string $kind ws_assistant_window_of()
+ * @return bool
  */
-function ws_assistant_window_tools($tools, $kind)
+function ws_assistant_window_refuses($name, $kind)
 {
     $lacks = ws_assistant_window_kinds()[$kind] ?? array();
 
@@ -303,13 +304,25 @@ function ws_assistant_window_tools($tools, $kind)
         unset($lacks['talk_read']);
     }
 
-    $out = array();
-
     foreach (array_intersect_key(ws_assistant_abilities(), $lacks) as $names) {
-        $out = array_merge($out, $names);
+        if (in_array((string) $name, $names, true)) {
+            return true;
+        }
     }
 
-    return array_values(array_filter((array) $tools, function ($tool) use ($out) {
-        return !in_array((string) ($tool['function']['name'] ?? ''), $out, true);
+    return false;
+}
+
+/**
+ * The tools a window is given: without those it lacks. Pure.
+ *
+ * @param array[] $tools ws_ai_tools()
+ * @param string  $kind  ws_assistant_window_of()
+ * @return array[]
+ */
+function ws_assistant_window_tools($tools, $kind)
+{
+    return array_values(array_filter((array) $tools, function ($tool) use ($kind) {
+        return !ws_assistant_window_refuses((string) ($tool['function']['name'] ?? ''), $kind);
     }));
 }

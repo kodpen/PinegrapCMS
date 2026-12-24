@@ -49,7 +49,8 @@ function assistant_windows_load()
 	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
-		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel');
+		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
+		'ws_assistant_window_of', 'ws_ai_tool_run');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -288,6 +289,62 @@ function test_assistant_windows_gate()
 	pg_assert_same(array('answer', 'read_report', 'a_new_tool'), assistant_windows_names(ws_assistant_window_tools($tools, 'channel')));
 	pg_assert_same(array('answer', 'look_at_screen', 'read_report', 'a_new_tool'), assistant_windows_names(ws_assistant_window_tools($tools, 'talk')));
 	pg_assert_same(4, count(ws_assistant_window_tools($tools, '')), 'a request of no window keeps its own list');
+}
+
+// The windows draw their tools from the list: both the step's tools and
+// load_tools go through ws_ai_request_tools(), and it asks the list last.
+function test_assistant_windows_wired()
+{
+	$source = pg_test_function_source('ws_ai_request_tools');
+
+	pg_assert_same(1, substr_count($source, 'return '), 'one way out');
+	pg_assert_contains('return ws_assistant_window_tools($tools, ws_assistant_window_of($row));', $source);
+	pg_assert_contains('/includes/workspace/assistant_windows.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php'));
+
+	foreach (array('ws_ai_tools_offered', 'ws_ai_load_tools_run') as $function) {
+		pg_assert_contains('ws_ai_request_tools($row)', pg_test_function_source($function));
+	}
+}
+
+// A task's and a note's answer may link a screen; the Studio's may not.
+function test_assistant_windows_screens()
+{
+	$kinds = ws_assistant_window_kinds();
+
+	foreach (array('talk', 'canvas', 'channel', 'task', 'note') as $kind) {
+		pg_assert_true(!isset($kinds[$kind]['screen']), $kind . ' finds screens');
+	}
+
+	pg_assert_true(isset($kinds['studio']['screen']));
+}
+
+// A tool that is not offered is refused when it is called by its name, by the
+// same list, in every kind of window; one that is offered is not.
+function test_assistant_windows_refused()
+{
+	assistant_windows_load();
+	$abilities = ws_assistant_abilities();
+
+	foreach (assistant_windows_rows() as $kind => $row) {
+		foreach (array_keys(ws_assistant_window_kinds()[$kind]) as $ability) {
+			// A channel's reading of the talk has its own gate.
+			if (($kind === 'channel') && ($ability === 'talk_read')) {
+				continue;
+			}
+
+			foreach ($abilities[$ability] as $name) {
+				$state = array();
+				pg_assert_same(array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.'), awt_ws_ai_tool_run($row, $state, $name, array()), $kind . ': ' . $name);
+			}
+		}
+
+		foreach (assistant_windows_names(awt_ws_ai_tools($row)) as $name) {
+			pg_assert_same(false, ws_assistant_window_refuses($name, $kind), $kind . ': ' . $name . ' is offered');
+		}
+	}
+
+	pg_assert_same(false, ws_assistant_window_refuses('read_talk', 'channel'), 'read where the asker chose "Remember"');
+	pg_assert_same(false, ws_assistant_window_refuses('change_canvas', ''), 'a request of no window keeps its own gates');
 }
 
 // Which kind a row is.
