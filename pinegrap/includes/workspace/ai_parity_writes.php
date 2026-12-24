@@ -397,6 +397,9 @@ function ws_ai_parity_writes()
             'erp.invoice_recurrences.stop'  => 'owed:an invoice repeated, or the repeating stopped',
             'erp.receipts.create'           => 'owed:a receipt or a payment recorded or cancelled',
             'erp.receipts.cancel'           => 'owed:a receipt or a payment recorded or cancelled',
+            'erp.receipts.allocate'         => 'owed:a receipt matched with the invoices it pays, or the match taken off',
+            'erp.receipts.unallocate'       => 'owed:a receipt matched with the invoices it pays, or the match taken off',
+            'erp.invoices.free_over_allocated' => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.cash_transfers.create'     => 'owed:money moved between two tills',
             'erp.waybills.create'           => 'owed:a delivery note written, cancelled or invoiced',
             'erp.waybills.cancel'           => 'owed:a delivery note written, cancelled or invoiced',
@@ -493,7 +496,7 @@ function ws_ai_parity_writes()
             'calendars.location_delete' => 'propose_change:event_location',
             'bookings.create'           => 'propose_change:booking',
             'bookings.status'           => 'propose_change:booking',
-            'bookings.move'             => 'owed:a booking moved to another time or handed to another staff member',
+            'bookings.move'             => 'propose_change:booking',
             'bookings.cancel'           => 'propose_change:booking',
         ),
         'campaigns' => array(

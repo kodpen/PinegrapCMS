@@ -5,8 +5,8 @@ description: Pinegrap AI writing tasks and Workspace notes (PP5a): a task made, 
 
 ## What can Pinegrap AI write in the Workspace?
 - Through `propose_change`, as change kinds of `ws_change_types()` the person who asked applies, or the job's leave card applies (`assistant-job-leave.md`):
-- `task` create: title (required), description, status, priority, start_date, due_date, assignees, channel_id. Written by `ws_task_create()` as the person who applies it, the same as New task on the Tasks screen.
-- `task` update: the same fields but channel_id. assignees replaces the list (people by user id, members of the team only). Close a task: status done (Mark as done) or cancelled. Its parts (due time, estimate, labels, column, checklist, cover) and `task_file`: `workspace-task-parts-assistants.md`.
+- `task` create: title (required) and everything New task takes, its steps too (`assistant-whole-task.md`), written by `ws_task_create()` as the person who applies it.
+- `task` update: the same but channel_id. assignees replaces the list, an empty one takes everybody off (people by user id, members of the team only). Close a task: status done (Mark as done) or cancelled. Its cover and `task_file`: `workspace-task-parts-assistants.md`.
 - `task_note` create: a note on a task (unchanged); `add_task_note` stays for a note written at once.
 - `note` create and update: title and body. An update replaces the whole body, so propose_change takes a note's id only after read_record type note read it whole (`ws_ai_seen_record()` in `record_ai.php`; a note cut short or behind its lock is not marked). Written by `ws_note_save()`, so the version, the lock and the "changed meanwhile" refusal are the notes screen's.
 - Under a job's leave a task change and a note are applied at once (tier 2). A new task with channel_id is asked one by one: a create-only field is tier 3 (`ws_change_tier()`). Deciding "create or propose_task": create when the request asks for a task to be made, propose_task when it asks for tasks to be suggested (`ws_ai_ws_writes_guide()`).

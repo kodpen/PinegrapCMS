@@ -58,7 +58,7 @@ if ($filter === 'cancelled') {
         AND NOT (o.id IS NOT NULL AND (" . erp_order_outside_sql('o') . ' OR ' . erp_order_before_books_sql('o') . '))';
 }
 
-$waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_number, o.id AS order_exists, o.order_date,
+$waybills = (array) db_items("SELECT w.*, a.title AS live_account_title, o.order_number, o.id AS order_exists, o.order_date,
         " . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside,
         i.full_number AS invoice_number, i.status AS invoice_status,
         (SELECT COUNT(*) FROM erp_waybill_items l WHERE l.waybill_id = w.id) AS line_count
@@ -115,8 +115,9 @@ foreach ($waybills as $waybill) {
 
     $output_order = erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null);
 
+    $account_title = erp_waybill_account_title($waybill);
     $ship_to = trim((string) $waybill['ship_to_city']);
-    if (trim((string) $waybill['ship_to_title']) !== '' && trim((string) $waybill['ship_to_title']) !== trim((string) $waybill['account_title'])) {
+    if (trim((string) $waybill['ship_to_title']) !== '' && trim((string) $waybill['ship_to_title']) !== trim($account_title)) {
         $ship_to = trim((string) $waybill['ship_to_title']) . (($ship_to !== '') ? ', ' . $ship_to : '');
     }
 
@@ -127,7 +128,7 @@ foreach ($waybills as $waybill) {
             'number' => pg_list_cell('<a href="' . h('edit_erp_waybill.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" class="pg-link-body-emphasis" data-pg-open>' . h($waybill['full_number']) . '</a>', 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['full_number'])),
             'date' => pg_list_cell(h(prepare_form_data_for_output($waybill['issue_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['issue_date'])),
             'ship_date' => pg_list_cell(h(prepare_form_data_for_output($waybill['ship_date'], 'date')), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $waybill['ship_date'])),
-            'account' => pg_list_cell(h($waybill['account_title']), 'align-middle text-nowrap text-truncate'),
+            'account' => pg_list_cell(h($account_title), 'align-middle text-nowrap text-truncate'),
             'ship_to' => pg_list_cell(h($ship_to), 'align-middle text-nowrap text-truncate'),
             'carrier' => pg_list_cell(h($waybill['carrier_title']), 'align-middle text-nowrap text-truncate'),
             'lines' => pg_list_cell((string) (int) $waybill['line_count'], 'align-middle', array('data-pg-sort-value' => (int) $waybill['line_count'])),

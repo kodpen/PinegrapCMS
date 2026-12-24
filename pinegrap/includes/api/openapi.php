@@ -669,7 +669,8 @@ function api_openapi_tags(array $names)
  * 'kinds' a function that gives the text for {kinds} in its description: a
  * list that depends on the site, which is asked for only when the text is
  * read and not when the routes are declared on every request. A figure may
- * name in 'unit' the unit it is taken in ('pounds'), which is said after it.
+ * name in 'unit' the unit it is taken in ('pounds'), which is said after it,
+ * and in 'unit_by' the parameter that may name another.
  *
  * @param array $param a row of a route's params
  * @return string '' when it has none
@@ -686,7 +687,7 @@ function api_param_said($param)
 
     if (!empty($param['unit'])) {
 
-        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . '.';
+        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . (!empty($param['unit_by']) ? ', unless ' . $param['unit_by'] . ' is sent' : '') . '.';
 
     }
 
@@ -1080,6 +1081,7 @@ function api_openapi_objects()
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
         'Order'        => 'api_order_schema',
+        'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',
         'LocalSaleInvoice' => 'api_local_sale_invoice_schema',
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',

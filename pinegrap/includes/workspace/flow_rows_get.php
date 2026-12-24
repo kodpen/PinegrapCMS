@@ -316,7 +316,7 @@ function ws_step_rows_get_check($viewer, $config)
     }
 
     if ($gate !== '') {
-        return $refuse(lang('Choose a table you may read.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'tables', (int) ($config['table_id'] ?? 0)) ?: lang('Choose a table you may read.'));
     }
 
     $refusal = ws_step_where_refusal(ws_wtable_columns((int) $table['id']), $config, false);
