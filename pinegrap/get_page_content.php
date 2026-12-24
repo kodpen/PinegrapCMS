@@ -4825,8 +4825,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $liveform->assign_field_value('name', pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']));
                             }
                             
+                            // Staff's answer in a customer's conversation is signed with the site's
+                            // name when the name is left empty (add_comment.php); the field says so.
+                            $comment_name_hint = '';
+
+                            if ($comment_form_signed_in && ($item_type == 'submitted_form')) {
+                                $comment_conversation = pg_comment_is_conversation($item_type, $comments_record, ($comments_record !== null) ? 0
+                                    : db_value("SELECT submitter_security FROM form_item_view_pages WHERE (page_id = '" . (int) $system_region_properties['page_id'] . "') AND (collection = 'a')"));
+
+                                if (pg_comment_signed_by_site($comment_conversation, 'typed', $user['id'], $form_submitter_user_id)) {
+                                    $comment_name_hint = pg_comment_name_hint();
+                                }
+                            }
+
                             // output the name input field
-                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'class'=>$cm_text));
+                            $output_comment_name_field = $liveform->output_field(array('type'=>'text', 'name'=>'name', 'id'=>'comment_name', 'maxlength'=>'50', 'size'=>'32', 'placeholder'=>$comment_name_hint, 'class'=>$cm_text));
                         
                         // Else the user is signed in and may not type a name: the name comes from
                         // pg_comment_member_name(), which add_comment.php asks too. On a page of a

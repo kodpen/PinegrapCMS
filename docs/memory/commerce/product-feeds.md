@@ -25,7 +25,7 @@ description: Product feed builder (includes/fn/product_feeds.php, PR #561): whic
 
 ## What differs per format?
 - OpenAI: needs title, brand, a JPEG/PNG image, price; `is_eligible_search` true and `is_eligible_checkout` always false until the storefront API exists; seller URL/privacy/terms only when given.
-- Google: brand optional; WebP/GIF images allowed; back order is `in_stock` (as in RSS; Google's backorder needs a date); `identifier_exists` "no" without GTIN and MPN; `product_type` = category trail.
+- Google: brand optional; WebP/GIF images allowed; back order is `in_stock` (as in RSS); a pre-order: `book-launch-hunt.md`; `identifier_exists` "no" without GTIN and MPN; `product_type` = category trail.
 
 ## How are files written?
 - JSONL: one object per line, unescaped Unicode and slashes, invalid UTF-8 substituted. CSV by hand (RFC 4180 quoting, no fputcsv escape rules); TSV with tabs and line breaks turned into spaces. Lists comma-joined with `%2C` inside URLs; `variant_dict` cast to an object so numeric labels stay an object. Only filled columns are written; an empty feed keeps the header.

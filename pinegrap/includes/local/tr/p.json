@@ -3360,6 +3360,7 @@
     "Product row — Recurring Payment": "Ürün satırı — Yinelenen Ödeme",
     "Product row — Row Type": "Ürün satırı — Satır Tipi",
     "Product row — Stock": "Ürün satırı — Stok",
+    "Product saved: {var:1}": "Ürün kaydedildi: {var:1}",
     "Product screen": "Ürün ekranı",
     "Product sections": "Ürün bölümleri",
     "Product structured data has no price or availability": "Ürün yapılandırılmış verisinde fiyat veya stok durumu yok",

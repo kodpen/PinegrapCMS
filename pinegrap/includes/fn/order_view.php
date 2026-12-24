@@ -1217,6 +1217,8 @@ function pg_order_view_states(array $order, array $addresses, $today)
                 $payment = array(lang('On account'), 'amber');
             } elseif (pg_order_payment_pending($order)) {
                 $payment = array(pg_order_payment_pending_label($order), 'amber');
+            } elseif (pg_order_card_uncharged($order)) {
+                $payment = array(pg_order_card_uncharged_label(), 'amber');
             } else {
                 $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
@@ -1620,7 +1622,9 @@ function pg_order_cancel_effects(array $facts)
         $refunded = (int) ($plan['refunded'] ?? 0);
         $remaining = (int) ($plan['remaining'] ?? 0);
 
-        if ($action === 'void') {
+        if (!empty($plan['card_uncharged'])) {
+            $add('payment', 'info', 'bi-credit-card', array('string' => 'The card is not recorded as charged, so the cancellation refunds nothing. If you charged it, use Payment Received first.'));
+        } elseif ($action === 'void') {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(
