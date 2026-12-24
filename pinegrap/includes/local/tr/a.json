@@ -2061,6 +2061,7 @@
     "A menu that never changes": "Hiç değişmeyen bir menü",
     "A menu we plan with you": "Sizinle birlikte planladığımız bir menü",
     "A message WhatsApp did not pass on": "WhatsApp'ın iletmediği bir mesaj",
+    "A message about the event \"{var:1}\" cancelled: its reservation was cancelled or refunded.": "\"{var:1}\" etkinliğinin bir mesajı iptal edildi: rezervasyonu iptal edildi ya da iade edildi.",
     "A message about your registration? Write under the registration itself, from My Registrations: it keeps everything in one place.": "Kaydınızla ilgili bir mesaj mı? Kayıtlarım'dan kaydın kendisinin altına yazın: her şey tek yerde kalır.",
     "A message can be at most {var:1} characters long.": "Bir mesaj en fazla {var:1} karakter olabilir.",
     "A message can be scheduled at most a year ahead.": "Bir mesaj en çok bir yıl sonrasına zamanlanabilir.",

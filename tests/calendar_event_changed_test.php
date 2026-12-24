@@ -182,3 +182,30 @@ function test_calendar_event_changed_tells_staff_who_has_reserved()
 	pg_assert_true(strpos($remove, 'pg_calendar_event_places_reserved(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
 	pg_assert_contains('pg_calendar_event_notice_words(', $remove, 'and says so');
 }
+
+// A reservation that was cancelled, or refunded whole, leaves nobody to
+// remind: the message "your pick-up is tomorrow" still went out. The query
+// asks for a line the person once had on the date and none that still stands.
+function test_calendar_event_changed_message_of_a_cancelled_reservation()
+{
+	$sql = (string) preg_replace('/\s+/', ' ', pg_calendar_event_messages_unreserved_sql());
+	$parts = explode(' AND NOT EXISTS ', $sql);
+
+	pg_assert_same(2, count($parts), 'one group that stands is asked for');
+	pg_assert_contains("(email_campaigns.status = 'ready')", $parts[0], 'only one that waits');
+	pg_assert_contains('(email_campaigns.start_time <= NOW())', $parts[0], 'only when due, so a restored order loses nothing');
+	pg_assert_contains("(orders.status <> 'incomplete')", $parts[0], 'the person had a placed order of the date');
+	pg_assert_contains("(orders.status NOT IN ('incomplete', 'cancelled'))", $parts[1], 'a cancelled one does not stand');
+	pg_assert_contains('(order_items.quantity > ', $parts[1], 'nor one refunded whole');
+
+	foreach ($parts as $part) {
+		pg_assert_contains('order_items.calendar_event_id = email_campaigns.action_item_id', $part, 'the same event');
+		pg_assert_contains('order_items.recurrence_number = email_campaigns.calendar_event_recurrence_number', $part, 'the same date');
+		pg_assert_contains('orders.contact_id = email_recipients.contact_id', $part, 'the same person');
+	}
+
+	$job = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
+
+	pg_assert_true(strpos($job, 'pg_calendar_event_messages_cancel_unreserved(') !== false, 'asked by the campaign job');
+	pg_assert_true(strpos($job, 'pg_calendar_event_messages_cancel_unreserved(') < strpos($job, 'function email_campaign_job_prepare('), 'before it sends');
+}

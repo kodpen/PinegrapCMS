@@ -15,6 +15,6 @@ module: stock_notify
 ## When does the mail go?
 - `pg_stock_notify_event_freed()` after a cancel gave places back and when Edit Event raises Remaining Spots above what was stored (`edit_calendar_event.php`). Not from the API or the Workspace.
 - `pg_stock_notify_event_send()` reads the date again (must be `open`, and still take place: `pg_calendar_event_date_gone_now()`; a date removed from the series mails nobody and its requests wait on, #18559), then per waiting row: `pg_stock_notify_claim()` (conditional UPDATE) and only then the mail, so two frees at once mail once. Queued while the mail job runs (500), else 10 in the request.
-- Mail only: event, date, site link; no place held.
+- Mail only: event, the date as the event page words it, first and last day on the site's clock (`pg_stock_notify_event_when()`; before, the clock of whoever freed the place), site link; no place held.
 
 Related: docs/memory/commerce/event-tickets-waiting-list.md
