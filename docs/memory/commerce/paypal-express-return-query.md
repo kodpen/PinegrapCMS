@@ -11,4 +11,7 @@ description: How the classic PayPal Express Checkout return in submit_order.php 
 - Both went straight into `urlencode()`: `token[]=` threw a TypeError on PHP 8 (a blank error page), a missing one passed `null` (deprecated from PHP 8.1).
 - Test: `tests/submit_order_paypal_return_test.php`.
 
+## When is a PayPal Express return taken?
+- A return from a payment page belongs to a payment this visit started for this order (`payment-return-belongs-to-order.md`).
+
 Related: docs/memory/commerce/payment-driver-paypal.md
