@@ -1475,7 +1475,6 @@
     "Only the first {var:1} ticked rows are handled per click; {var:2} were left for the next one.": "Pro Klick werden nur die ersten {var:1} angekreuzten Zeilen bearbeitet; {var:2} bleiben für den nächsten.",
     "Only the generic invoice CSV writes purchase invoices.": "Nur die allgemeine Rechnungs-CSV schreibt Einkaufsrechnungen.",
     "Only the last four characters are kept for display. A new secret is shown once; the previous one keeps working for 24 hours.": "Nur die letzten vier Zeichen werden zur Anzeige behalten. Ein neues Geheimnis wird einmal angezeigt; das vorherige funktioniert noch 24 Stunden.",
-    "Only the latest {var:1} of the {var:2} matching invoices are shown; pick a due-date or e-document view to narrow the list.": "Nur die neuesten {var:1} der {var:2} passenden Rechnungen werden angezeigt; wählen Sie eine Fälligkeits- oder E-Dokument-Ansicht, um die Liste einzugrenzen.",
     "Only the manager of the channel changes what it may do by itself.": "Nur der Manager des Kanals ändert, was er selbst tun darf.",
     "Only the markup changed: links, formatting or styles.": "Nur das Markup wurde geändert: Links, Formatierung oder Stile.",
     "Only the members of the channel take part in its calls.": "Nur die Mitglieder des Kanals nehmen an seinen Anrufen teil.",
