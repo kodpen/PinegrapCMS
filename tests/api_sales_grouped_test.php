@@ -245,19 +245,37 @@ function test_api_sales_grouped_by_offer()
 // order is an answer without a row.
 function test_api_sales_grouped_carts_and_an_empty_window()
 {
+	// Order 3 is opened by a refused Add to cart and holds no line; order 4 has
+	// one saved for later alone.
 	$answers = api_sales_grouped_test_run(array(
 		'base' => 'GBP',
 		'statuses' => array('incomplete'),
-		'orders' => array(array('id' => 1, 'status' => 'incomplete', 'utm_medium' => 'cpc'), array('id' => 2, 'status' => 'complete', 'total' => 100)),
-		'order_items' => array(array('id' => 1, 'order_id' => 1, 'price' => 300, 'quantity' => 2, 'tax_total' => 120)),
-		'ask' => array('utm_medium' => 50),
+		'orders' => array(
+			array('id' => 1, 'status' => 'incomplete', 'utm_medium' => 'cpc'),
+			array('id' => 2, 'status' => 'complete', 'total' => 100),
+			array('id' => 3, 'status' => 'incomplete', 'utm_medium' => 'cpc'),
+			array('id' => 4, 'status' => 'incomplete', 'utm_medium' => 'email'),
+			array('id' => 5, 'status' => 'incomplete'),
+		),
+		'order_items' => array(
+			array('id' => 1, 'order_id' => 1, 'price' => 300, 'quantity' => 2, 'tax_total' => 120),
+			array('id' => 2, 'order_id' => 4, 'price' => 500, 'saved_for_later' => 1),
+		),
+		'ask' => array('utm_medium' => 50, 'offer' => 50, 'status' => 50),
 	));
 
 	if ($answers === null) {
 		return;
 	}
 
-	pg_assert_same(array(array('cpc', 'GBP', 1, 720)), api_sales_grouped_test_rows($answers['utm_medium']));
+	pg_assert_same(array(array('cpc', 'GBP', 1, 720), array('email', 'GBP', 1, 0)), api_sales_grouped_test_rows($answers['utm_medium']));
+
+	// The groups add up to the carts of the report's own totals.
+	foreach ($answers as $group_by => $answer) {
+		pg_assert_same($answer['counted'], array_sum(array_column($answer['groups'], 'orders')), $group_by . ': as many carts as the report counts');
+	}
+
+	pg_assert_same(2, $answers['utm_medium']['counted']);
 
 	$empty = api_sales_grouped_test_run(array('base' => 'GBP', 'ask' => array('offer' => 50, 'country' => 50)));
 	pg_assert_same(array(array(), array()), array($empty['offer']['groups'], $empty['country']['groups']));

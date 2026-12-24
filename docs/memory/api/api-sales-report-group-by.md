@@ -26,6 +26,9 @@ module: order_report
 ## What does Pinegrap AI read?
 - `read_report` of sales takes the same values in `by` (12 groups, the main figures only, so that three currencies stay under the tool answer's 12,000 characters).
 
+## Which carts does it count?
+- `status=incomplete`: groups and totals read one WHERE (`api_reports_sales_where()`), which leaves out an incomplete order without a line, as the Orders list does (docs/memory/commerce/cart-without-lines.md), so the groups add up to the total.
+
 ## What does it cost?
 - 20,000 orders, eight countries, three currencies (sandbox, #19973): 270 to 400 ms, 2 to 4 queries more than the 35 of the report by month; the count does not grow with the groups.
 

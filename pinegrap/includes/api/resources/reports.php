@@ -60,16 +60,7 @@ function api_reports_sales($params) {
 
 	}
 
-	$in = array();
-
-	foreach ($statuses as $status) {
-
-		$in[] = "'" . escape($status) . "'";
-
-	}
-
-	$where = "WHERE (status IN (" . implode(',', $in) . "))
-		AND (order_date >= '" . $from . "') AND (order_date <= '" . $to . "')";
+	$where = api_reports_sales_where($statuses, $from, $to);
 
 	$max = api_reports_sales_max_periods();
 
@@ -171,6 +162,35 @@ function api_reports_sales($params) {
 		'groups'   => $grouped['groups'],
 		'groups_left_out' => $grouped['groups_left_out']
 	));
+
+}
+
+// The orders a sales report adds up: those of the statuses in the window. An
+// incomplete order nobody put anything in is no cart, so the carts counted
+// are the ones the Orders list and the Order Report count
+// (pg_order_cart_lines_sql()). Pure but for escape().
+function api_reports_sales_where($statuses, $from, $to) {
+
+	$in = array();
+
+	foreach ($statuses as $status) {
+
+		$in[] = "'" . escape($status) . "'";
+
+	}
+
+	$where = "WHERE (status IN (" . implode(',', $in) . "))
+		AND (order_date >= '" . (int)$from . "') AND (order_date <= '" . (int)$to . "')";
+
+	if (in_array('incomplete', $statuses, true)) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+		$where .= ' AND ' . pg_order_cart_lines_sql();
+
+	}
+
+	return $where;
 
 }
 

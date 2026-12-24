@@ -109,7 +109,7 @@ foreach (array('fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation'
 
 $statuses = $shop['statuses'] ?? array('complete', 'exported');
 $carts = ($statuses === array('incomplete'));
-$where = "WHERE (orders.status IN ('" . implode("','", $statuses) . "')) AND (orders.order_date >= 0) AND (orders.order_date <= 1000)";
+$where = api_reports_sales_where($statuses, 0, 1000);
 $joins = $carts ? api_reports_sales_cart_joins(0, 1000, pg_order_item_active_sql('cart_items')) : '';
 $out = array();
 
@@ -118,6 +118,7 @@ foreach ($shop['ask'] as $group_by => $limit) {
     $sales = pg_gift_card_sales('SELECT orders.id FROM orders ' . $where);
     $answer = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit);
     $answer['queries'] = $queries;
+    $answer['counted'] = (int) db_value('SELECT COUNT(*) FROM orders ' . $where);
 
     // The same orders as the screen files them (view_order_report.php).
     $levels = api_reports_sales_levels()[$group_by];
