@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
 
 // Settings opened in Turkish and saved after the panel went to German: the
 // built-in contract nobody touched is not the shop's own text.
@@ -39,4 +40,22 @@ function test_panel_language_switched_legal_template()
 
 	pg_assert_contains('name="ecommerce_legal_templates_language"', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.php'), 'the form names the language it was drawn in');
 	pg_assert_contains("post_value('ecommerce_legal_templates_language')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php'), 'the save reads it');
+}
+
+// Somebody outside the team who is asked to approve reads the site's
+// language, not that of the member who asks.
+function test_panel_language_switched_approval_guest_mail()
+{
+	$site = pg_tr_source_language();
+	$panel = ($site === 'tr') ? 'de' : 'tr';
+	$words = function () {
+		return ws_approval_guest_mail_words(array('name' => 'Ayşe'), 'Can', 'Acme', 'Logo', 'Two drafts', 'https://example.com/a', 1760900000);
+	};
+	$expected = pg_tr_hold_language($site, $words);
+
+	pg_assert_same($expected, pg_tr_hold_language($panel, $words), 'the site\'s language whatever the panel speaks');
+	pg_assert_contains(lang(array('string' => 'Hello {var:1},', 'vars' => 'Ayşe', 'language' => $site)), $expected['body'], 'worded');
+	pg_assert_contains("Logo\n\nTwo drafts", $expected['body'], 'the title and the details');
+	pg_assert_contains('https://example.com/a', $expected['body'], 'the link');
+	pg_assert_contains('ws_approval_guest_mail_words(', pg_test_function_source('ws_approval_guest_mail'), 'the mail takes them');
 }
