@@ -133,6 +133,9 @@ foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
     $order = ($pw_sees_orders && !$gone) ? '<a href="view_order.php?id=' . (int) $row['order_id'] . '" data-pg-open>' . $number . '</a>' : $number;
+    // An order sent to several addresses has a row for each: the name tells
+    // them apart.
+    $order .= ((string) $row['recipient'] !== '') ? '<div class="small fg-secondary text-wrap">' . h((string) $row['recipient']) . '</div>' : '';
     $tone = pg_pick_ship_by_tone($row['ship_by'], $pw_today);
     $day = ((int) $row['ship_by'] > 0)
         ? h(get_absolute_time(array('timestamp' => (int) $row['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))

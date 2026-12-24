@@ -515,7 +515,7 @@ function pg_pick_pack_pill($status)
  * left the wave last.
  *
  * @param int $wave_id
- * @return array rows: ship_to_id, order_id, order_number, ship_by,
+ * @return array rows: ship_to_id, order_id, order_number, recipient, ship_by,
  *               removed_at, units, pack_status (-1 none), pack_missing
  *               (order_packs.missing, null none)
  */
@@ -527,6 +527,7 @@ function pg_pick_wave_addresses($wave_id)
         "SELECT
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
             COALESCE(orders.order_number, '') AS order_number,
+            COALESCE(NULLIF(TRIM(CONCAT(ship_tos.first_name, ' ', ship_tos.last_name)), ''), ship_tos.ship_to_name, '') AS recipient,
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
             COALESCE(order_packs.status, -1) AS pack_status,
@@ -534,8 +535,40 @@ function pg_pick_wave_addresses($wave_id)
         FROM pick_wave_orders AS wave_row
         LEFT JOIN orders ON orders.id = wave_row.order_id
         LEFT JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id
+        LEFT JOIN ship_tos ON ship_tos.id = wave_row.ship_to_id
         WHERE wave_row.wave_id = '" . (int) $wave_id . "'
         ORDER BY (wave_row.removed_at > 0), (wave_row.ship_by = 0), wave_row.ship_by, wave_row.order_id, wave_row.ship_to_id");
+}
+
+/**
+ * The order codes a printed pick list ends with: one for each order, with
+ * the recipients whose addresses are in the wave. Every address of an order
+ * carries the same code. Pure.
+ *
+ * @param array $addresses pg_pick_wave_addresses()
+ * @return array rows: order_number, recipients
+ */
+function pg_pick_wave_order_codes(array $addresses)
+{
+    $codes = array();
+
+    foreach ($addresses as $address) {
+        $number = (string) $address['order_number'];
+
+        if ((int) $address['removed_at'] > 0 || $number === '') {
+            continue;
+        }
+
+        if (!isset($codes[$number])) {
+            $codes[$number] = array('order_number' => $number, 'recipients' => array());
+        }
+
+        if ((string) $address['recipient'] !== '') {
+            $codes[$number]['recipients'][] = (string) $address['recipient'];
+        }
+    }
+
+    return array_values($codes);
 }
 
 /**
