@@ -7489,7 +7489,9 @@ function pg_sw_record_named_on_page($page_id, $form_page_id)
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
- *                    image_name
+ *                    image_name; title_typed and description_typed (not for
+ *                    a record): the item's own title or meta description,
+ *                    not one made from its content
  */
 function pg_sw_page_item($page_id, $page_name, $home = false)
 {
@@ -7565,6 +7567,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => $query,
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $group['title']) !== ''),
+            'description_typed' => (trim((string) $group['meta_description']) !== ''),
             'image_name'  => (string) $group['image_name'],
         );
     };
@@ -7645,6 +7649,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => ($address !== '') ? '' : '?pid=' . (int) $product['id'],
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $product['title']) !== ''),
+            'description_typed' => (trim((string) $product['meta_description']) !== ''),
             'image_name'  => (string) $product['image_name'],
         );
     }
