@@ -1,16 +1,32 @@
 ---
 name: counter-sale-returns
-description: How staff record a return of a counter sale (order type local): the lines that can come back, received at once with ship_to_id 0, the refund and its till, stock, who may not (customer form)
+description: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
 module: returns
 ---
 
 ## Can the goods of a counter sale be recorded as a return?
-- Yes, by staff: Record a Return, or the Returns card on View Order. The architect chose it (#19102, 2026-12-24); before, the screen answered that nothing on the order could be returned.
-- A counter sale has no delivery, so its return is written with `order_returns.ship_to_id` 0, the column's default: no schema step.
-- Its physical lines count as handed over on the day of the sale. Each quantity follows the rule of every return: one piece of three may come back, a piece already in a return is refused.
+- Yes, by staff: Record a Return with the order number, or the Returns card on View Order. The architect chose it (#19102, 2026-12-24, PR #19609); before, the screen answered that nothing on the order could be returned.
+- `order_returns.ship_to_id` is 0, the column's default: no schema step. `pg_return_delivery_state($order_id, 0)` answers for a `local` order alone, with `counter` true.
+- One piece of three may come back; a piece already in a return is refused, as on every order.
+
+## Which lines are goods?
+- `pg_return_counter_goods()`: a shippable product, or one deleted since. With shipping switched off the product screen never asks, so every product is goods but a donation, a membership, folder access, a subscription and an event ticket.
+- None left: "Nothing on this counter sale can be returned: …".
 
 ## Which steps does it go through?
-- Received at once: the goods are on the counter, so there is no approval, carrier or parcel step. Then it is refunded like any return.
-- The customer's own form does not offer it.
+- Written as `received`, approved by the person who records it: no approval, carrier or parcel step, no request-received e-mail. `order.return.requested` and `order.return.received` are both announced, with status `received`. The refund reminders count from that moment.
+- The day of the sale shows as "Handed over". There is no return period: withdrawal is a distance sale's right, so `withdrawal` in the API is null and no "too late" warning is drawn.
+
+## How does the money go back?
+- As every return (`order-returns-refund.md`): given from the till or on the card terminal by hand, then recorded; no driver is offered.
+- With the ERP on, the refund opens the return invoice with the same lines, and View Order's "Record the refund" then opens Record a Payment: the operator picks the till, the date starts as today. The sale's own till is not preselected.
+- Never more than the receipts on the sale's invoice (`pg_return_counter_received()`). A Collect later sale has none: the card says to enter 0, and the return invoice takes the goods off what is owed. ERP off or no invoice: the sale counts as paid.
+- Store credit goes to the buyer's account (`pg_return_customer_id()`), never to `orders.user_id`, who is the operator; a walk-in customer has none.
+- Stock is not touched, as on every return.
+
+## Who cannot record one?
+- The customer: My Account does not offer it, `order_return.php` is refused. An app: `POST /orders/{id}/returns` still answers 409 `no_shipping_address`; the GET routes list such a return.
+
+Tests: `tests/returns_counter_sale_test.php`.
 
 Related: docs/memory/commerce/order-returns-scope.md, docs/memory/commerce/order-returns-staff-request.md, docs/memory/commerce/counter-sale-overview.md

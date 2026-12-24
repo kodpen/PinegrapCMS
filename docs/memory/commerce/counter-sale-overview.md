@@ -15,6 +15,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - The site checkout's line stages, rights, gift cards refused: `counter-sale-site-line-stages.md`.
 - Focus and keyboard on the Create Order screen: `counter-sale-keyboard-focus.md`; on a phone: `counter-sale-phone.md`.
 - The order screen of a counter sale (Walk-in customer, Sold by, Payment): `counter-sale-order-screen.md`.
+- Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 
 ## How is a new part added?
