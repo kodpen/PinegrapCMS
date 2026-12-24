@@ -121,7 +121,8 @@ function test_api_product_fields_round_trip()
 	);
 
 	$answer = api_product_fields_present($stored, $stored['market_prices']);
-	$answer['market_prices'] = (array)$answer['market_prices'];
+	// As a client reads it: PHP 7.1 keeps the keys of a cast object as strings.
+	$answer['market_prices'] = json_decode(json_encode($answer['market_prices']), true);
 
 	pg_assert_same(1250, $answer['extra_shipping_cost']);
 	pg_assert_same(true, $answer['backorder']);
