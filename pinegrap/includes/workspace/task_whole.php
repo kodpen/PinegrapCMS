@@ -183,7 +183,7 @@ function ws_task_whole_refs($value)
     foreach (is_array($value) ? $value : array($value) as $one) {
         $one = is_array($one) ? ($one['type'] ?? '') . ':' . (int) ($one['id'] ?? 0) : (is_scalar($one) ? trim((string) $one, " <#>") : '');
 
-        if (!preg_match('/^([a-z_]+):([1-9][0-9]{0,9})$/', $one, $match) || !in_array($match[1], ws_record_type_keys(), true)) {
+        if (!preg_match('/^([a-z_]+):([1-9][0-9]{0,9})$/', $one, $match) || !in_array($match[1], ws_task_ref_kinds(), true)) {
             return null;
         }
 
@@ -603,7 +603,7 @@ function ws_task_whole_record($row)
     foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . $id . "'") as $ref) {
         $key = $ref['ref_type'] . ':' . (int) $ref['ref_id'];
 
-        if (!isset($written[$key]) && in_array($ref['ref_type'], ws_record_type_keys(), true)) {
+        if (!isset($written[$key]) && in_array($ref['ref_type'], ws_task_ref_kinds(), true)) {
             $refs[] = $key;
         }
     }
@@ -1315,7 +1315,7 @@ function ws_ai_task_whole_params()
         'department'     => array('type' => 'string', 'description' => 'The department, by name.'),
         'remind_minutes' => array('type' => 'integer', 'description' => 'Minutes before it is due its people get an e-mail; needs due_date.'),
         'blocked_by'     => $texts + array('description' => 'Tasks it waits for: ids, or new:a for one proposed before it.'),
-        'refs'           => $texts + array('description' => 'Records it is about, as tags such as <#order:ID>.'),
+        'refs'           => $texts + array('description' => 'Records it is about, as tags such as <#order:ID>, and the message or decision it comes from, <#message:ID>.'),
         'fields'         => array('type' => 'string', 'description' => 'Values of the channel\'s own task fields, a JSON object of field name => value.'),
     );
 }

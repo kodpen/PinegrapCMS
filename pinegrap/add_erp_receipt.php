@@ -633,7 +633,7 @@ if ($preset_refusal !== '') {
         }
     }
 
-    $result = erp_post_receipt(array(
+    $receipt = array(
         'direction' => $direction,
         'account_id' => (int) $liveform->get_field_value('account_id'),
         'cash_account_id' => (int) $liveform->get_field_value('cash_account_id'),
@@ -648,7 +648,16 @@ if ($preset_refusal !== '') {
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
         'order_id' => $back_order_id,
         'created_by' => (int) $user['id'],
-    ));
+    );
+
+    // A confirmed refund's money comes off the other invoice in the same
+    // transaction as the payment.
+    if (!empty($refund_elsewhere['takes']) && (pg_refund_elsewhere_open($refund_elsewhere) !== array()) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
+        $result = erp_refund_elsewhere_pay(pg_refund_elsewhere_open($refund_elsewhere), (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
+    } else {
+        $result = erp_post_receipt($receipt);
+    }
 
     if (!$result['success']) {
         $liveform->mark_error('_error', h($result['error']));
@@ -658,7 +667,7 @@ if ($preset_refusal !== '') {
     log_activity($is_collection ? lang('erp receipt was recorded') : lang('erp payment was recorded'), $_SESSION['sessionusername']);
 
     if (!empty($refund_elsewhere['amount'])) {
-        pg_refund_elsewhere_log((string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $refund_elsewhere, $_SESSION['sessionusername']);
+        pg_refund_elsewhere_log((string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $refund_elsewhere, $_SESSION['sessionusername'], false);
     }
 
     // Read before the form is thrown away, not after.

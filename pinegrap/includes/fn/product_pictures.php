@@ -21,6 +21,37 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(__DIR__ . '/asset_version.php');
 
 /**
+ * The kinds of picture a product may be given from another site: those every
+ * browser shows. Pure.
+ *
+ * @return string[]
+ */
+function pg_product_picture_kinds()
+{
+    return array('jpg', 'png', 'gif', 'webp', 'avif', 'svg');
+}
+
+/**
+ * A picture's name out of this site's own address of it, written with http,
+ * https or neither; anything else comes back as it is. Pure.
+ *
+ * @param string $name a file name or an address
+ * @param string $base the site's full address, with its folder and last slash
+ * @return string
+ */
+function pg_product_picture_own_name($name, $base)
+{
+    $name = trim((string) $name);
+    $own = '~^(?:https?:)?//' . preg_quote((string) preg_replace('~^(?:https?:)?//~i', '', (string) $base), '~') . '(.+)$~Dis';
+
+    if (((string) $base !== '') && preg_match($own, $name, $match)) {
+        return rawurldecode($match[1]);
+    }
+
+    return $name;
+}
+
+/**
  * Whether a file with a picture's extension is no whole picture: its bytes
  * are no picture at all, or a JPEG or PNG stops before its end (a copy or a
  * transfer that was cut). Browsers draw such a file as a broken picture or

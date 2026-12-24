@@ -618,40 +618,111 @@ function pg_encryption_key_first_set(array $io)
 /**
  * The links kept as a hash of their token, by kind: table, column of the
  * hash, its empty value (NULL where the column is unique), the rows whose
- * link still leads somewhere, and the token of a row
- * under a key. A set password link and the launch summary's are remade beside
- * them (pg_encryption_key_links_remake()). Pure.
+ * link still leads somewhere, the token of a row under a key, and what a row
+ * has to be besides for somebody to miss its link (what a reset counts). A
+ * set password link and the launch summary's are remade beside them
+ * (pg_encryption_key_links_remake()). Pure.
  *
  * @param int $now
- * @return array kind => array(table, column, empty value, where, token: (row, key) => string)
+ * @return array kind => array(table, column, empty value, where, token: (row, key) => string, counted)
  */
 function pg_encryption_key_link_kinds($now)
 {
     return array(
         'booking' => array('bookings', 'manage_token', "''", 'end_at >= ' . (int) $now, function ($row, $key) {
             return pg_booking_manage_token((int) $row['id'], (int) $row['end_at'], $key);
-        }),
+        }, "status IN ('requested', 'confirmed')"),
         'waiting' => array('waiting_tickets', 'token_hash', "''", "cleared_at = 0 AND state IN ('waiting', 'called')", function ($row, $key) {
             return pg_waiting_ticket_token((int) $row['id'], (int) $row['joined_at'], $key);
-        }),
+        }, '1 = 1'),
         'volunteer' => array('volunteers', 'link_hash', 'NULL', "link_issued_at > 0 AND link_hash <> ''", function ($row, $key) {
             return pg_volunteer_link_token((int) $row['id'], (int) $row['link_issued_at'], $key);
-        }),
+        }, "state <> 'left'"),
         'juror' => array('application_reviewers', 'token_hash', 'NULL', "user_id = 0 AND token_hash <> ''", function ($row, $key) {
             return pg_application_juror_token((int) $row['id'], (int) $row['created_at'], $key);
-        }),
+        }, 'revoked_at = 0'),
     );
+}
+
+/**
+ * The words for each kind of pg_encryption_key_link_kinds(), as the
+ * confirmation of a reset names them.
+ *
+ * @return array kind => string
+ */
+function pg_encryption_key_link_labels()
+{
+    return array(
+        'booking'   => lang('upcoming bookings'),
+        'waiting'   => lang('people waiting now'),
+        'volunteer' => lang('volunteers with a link'),
+        'juror'     => lang('jurors invited'),
+    );
+}
+
+/**
+ * How many links of each kind a reset stops now.
+ *
+ * Pure but for $count.
+ *
+ * @param int           $now
+ * @param callable|null $count (table, where, column) => number; null asks the
+ *                             database
+ * @return array kind => int, without the kinds that have none
+ */
+function pg_encryption_key_link_counts($now, $count = null)
+{
+    if ($count === null) {
+        // The files arrive before the upgrade step makes the tables.
+        $count = function ($table, $where, $column) {
+            return pg_schema_has($table, $column) ? db_value("SELECT COUNT(*) FROM " . $table . " WHERE " . $where) : 0;
+        };
+    }
+
+    $counts = array();
+
+    foreach (pg_encryption_key_link_kinds($now) as $name => $kind) {
+        list($table, $column, , $where, , $counted) = $kind;
+
+        $number = (int) $count($table, $where . " AND " . $column . " <> '' AND " . $counted, $column);
+
+        if ($number > 0) {
+            $counts[$name] = $number;
+        }
+    }
+
+    return $counts;
+}
+
+/**
+ * The sentence that says which links a reset stops. Pure but for lang().
+ *
+ * @param array $counts pg_encryption_key_link_counts()
+ * @return string '' when there are none
+ */
+function pg_encryption_key_link_text(array $counts)
+{
+    $labels = pg_encryption_key_link_labels();
+    $parts = array();
+
+    foreach ($counts as $kind => $count) {
+        $parts[] = $labels[$kind] . ' (' . (int) $count . ')';
+    }
+
+    return $parts
+        ? lang(array('string' => 'The links sent for these stop working: {var:1}.', 'vars' => array(implode(', ', $parts))))
+        : '';
 }
 
 /**
  * Makes the stored hashes of the links under a new key: a link the site
  * writes again (a reminder, My Account) opens, and one made with the value
- * the key takes the place of does not. For a first key and for a reset from a
- * value that is not the site's own, before that key is written; making them
- * twice gives the same.
+ * the key takes the place of does not. For a first key and for every reset
+ * (pg_encryption_key_reset_write()); making them twice gives the same.
  *
  * @param string $old_key '' for none
  * @param string $new_key
+ * @return bool false when a query failed: some hashes may be the earlier ones
  */
 function pg_encryption_key_links_remake($old_key, $new_key)
 {
@@ -659,6 +730,7 @@ function pg_encryption_key_links_remake($old_key, $new_key)
 
     $old_key = (string) $old_key;
     $new_key = (string) $new_key;
+    $done = true;
 
     foreach (pg_encryption_key_link_kinds(time()) as $kind) {
         list($table, $column, $none, $where, $token) = $kind;
@@ -669,37 +741,94 @@ function pg_encryption_key_links_remake($old_key, $new_key)
         }
 
         $rows = db_q("SELECT * FROM " . $table . " WHERE " . $where);
+        $done = is_object($rows) && $done;
         $rows = is_object($rows) ? mysqli_fetch_all($rows, MYSQLI_ASSOC) : array();
 
         if ($old_key !== '') {
-            db_q("UPDATE " . $table . " SET " . $column . " = " . $none . " WHERE " . $column . " <> ''");
+            $done = (db_q("UPDATE " . $table . " SET " . $column . " = " . $none . " WHERE " . $column . " <> ''") !== false) && $done;
         }
 
         foreach ($rows as $row) {
-            db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ?", array(hash('sha256', $token($row, $new_key)), (int) $row['id']));
+            $done = (db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ?", array(hash('sha256', $token($row, $new_key)), (int) $row['id'])) !== false) && $done;
         }
     }
 
     if ($old_key === '') {
-        return;
+        return $done;
     }
 
     // An account's "Forgot password" token is a random one and stays.
     $rows = db_q("SELECT user_id, token, token_timestamp FROM user WHERE token <> '' AND token_timestamp > ?", array(time() - 86400));
+    $done = is_object($rows) && $done;
 
     foreach (is_object($rows) ? mysqli_fetch_all($rows, MYSQLI_ASSOC) : array() as $row) {
         $signed = pg_set_password_link_token((int) $row['user_id'], (int) $row['token_timestamp'], $old_key);
 
         if (hash_equals((string) $row['token'], hash('sha256', $signed))) {
-            db_q("UPDATE user SET token = ? WHERE user_id = ? AND token = ?", array(hash('sha256', pg_set_password_link_token((int) $row['user_id'], (int) $row['token_timestamp'], $new_key)), (int) $row['user_id'], (string) $row['token']));
+            $done = (db_q("UPDATE user SET token = ? WHERE user_id = ? AND token = ?", array(hash('sha256', pg_set_password_link_token((int) $row['user_id'], (int) $row['token_timestamp'], $new_key)), (int) $row['user_id'], (string) $row['token'])) !== false) && $done;
         }
     }
 
     $link = pg_launch_summary_link();
 
     if ($link['hash'] !== '') {
-        pg_launch_summary_link_store(array('hash' => hash('sha256', pg_launch_summary_token($link['issued_at'], $new_key))) + $link);
+        $done = pg_launch_summary_link_store(array('hash' => hash('sha256', pg_launch_summary_token($link['issued_at'], $new_key))) + $link) && $done;
     }
+
+    return $done;
+}
+
+/**
+ * Writes a reset's new key and the link hashes made with it.
+ *
+ * On a site with its own key they are one: the hashes are made in a
+ * transaction that is committed only once config.php holds the key, so a
+ * reset that ends half way leaves no hash of a key that was never written. A
+ * site without one makes them first: no link is accepted there until the key
+ * is written, and one made before must not open after it.
+ *
+ * Pure but for the callables.
+ *
+ * @param bool  $own whether the key it takes the place of is the site's own
+ * @param array $io  'begin', 'commit', 'rollback' the transaction, 'remake'
+ *                   the hashes, 'write' config.php: () => bool
+ * @return string 'written', 'unwritable' config.php does not take the key,
+ *                'failed' the hashes could not be made; the key is then not
+ *                written
+ */
+function pg_encryption_key_reset_write($own, array $io)
+{
+    if (!$own) {
+        if (!call_user_func($io['remake'])) {
+            return 'failed';
+        }
+
+        return call_user_func($io['write']) ? 'written' : 'unwritable';
+    }
+
+    if (!call_user_func($io['begin'])) {
+        return 'failed';
+    }
+
+    if (!call_user_func($io['remake'])) {
+        call_user_func($io['rollback']);
+
+        return 'failed';
+    }
+
+    if (!call_user_func($io['write'])) {
+        call_user_func($io['rollback']);
+
+        return 'unwritable';
+    }
+
+    // The key is on disk: without its hashes the links from before would
+    // go on opening.
+    if (!call_user_func($io['commit'])) {
+        call_user_func($io['remake']);
+    }
+
+    return 'written';
 }
 
 /**

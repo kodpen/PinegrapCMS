@@ -262,13 +262,13 @@ function pg_order_ship_report_new($entries, $stored, $counts_more, $address_chan
     $by_key = array();
 
     foreach ((array) $stored as $row) {
-        $by_key[pg_shipping_import_number_key($row['number'] ?? '')] = $row;
+        $by_key[pg_shipment_number_key($row['number'] ?? '')] = $row;
     }
 
     unset($by_key['']);
 
     foreach ((array) $entries as $entry) {
-        $key = pg_shipping_import_number_key(is_array($entry) ? $entry['number'] : $entry);
+        $key = pg_shipment_number_key(is_array($entry) ? $entry['number'] : $entry);
 
         if ($key === '') {
             continue;
@@ -492,14 +492,96 @@ function pg_order_ship_mark_lock_name($database, $order_id)
  * only the first may reach it. Let go with pg_order_ship_mark_unlock(); a
  * request that ends lets it go as well.
  *
+ * A request may take it again while it holds it (update_order() takes it for
+ * the callers that do not): each take has its own unlock, and the last one
+ * lets it go.
+ *
  * @param  int $order_id
  * @return bool false when another mark still held it after the wait
  */
 function pg_order_ship_mark_lock($order_id)
 {
     $name = pg_order_ship_mark_lock_name(DB_DATABASE, $order_id);
+    $held = &pg_order_ship_mark_held();
 
-    return (int) db_value("SELECT GET_LOCK('" . e($name) . "', " . PG_ORDER_SHIP_MARK_LOCK_WAIT . ")") === 1;
+    if (!pg_order_ship_mark_lock_step($held, $name, 1)) {
+        return true;
+    }
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($name) . "', " . PG_ORDER_SHIP_MARK_LOCK_WAIT . ")") === 1) {
+        return true;
+    }
+
+    unset($held[$name]);
+
+    return false;
+}
+
+/**
+ * The ship mark locks this request holds: lock name => times taken.
+ *
+ * @return array by reference
+ */
+function &pg_order_ship_mark_held()
+{
+    static $held = array();
+
+    return $held;
+}
+
+/**
+ * Counts one take (1) or one unlock (-1) of a lock, and says whether the
+ * database is to be asked: only for the first take and the last unlock. Pure
+ * but for $held.
+ *
+ * @param  array  $held lock name => times taken
+ * @param  string $name
+ * @param  int    $step 1 or -1
+ * @return bool
+ */
+function pg_order_ship_mark_lock_step(&$held, $name, $step)
+{
+    $times = ($held[$name] ?? 0) + $step;
+
+    if ($times > 0) {
+        $held[$name] = $times;
+    } else {
+        unset($held[$name]);
+    }
+
+    return ($step > 0) ? ($times === 1) : ($times <= 0);
+}
+
+/**
+ * Whether an update_order() request writes anything of a shipment: a date, a
+ * tracking number, a shipped quantity or the mark itself. One that writes
+ * none has nothing to cross, and does not wait for the lock. Pure.
+ *
+ * @param  mixed $recipients the request's recipients
+ * @return bool
+ */
+function pg_order_ship_request_writes($recipients)
+{
+    foreach (is_array($recipients) ? $recipients : array() as $recipient) {
+        if (is_array($recipient) && (!empty($recipient['items'])
+            || isset($recipient['ship_date']) || isset($recipient['delivery_date'])
+            || isset($recipient['tracking_numbers']) || !empty($recipient['shipped']))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What a save answers when another shipment of the order held the lock for
+ * the whole wait.
+ *
+ * @return string
+ */
+function pg_order_ship_mark_busy_text()
+{
+    return lang('This order is being shipped by somebody else at this moment. Nothing was saved, press Save again.');
 }
 
 /**
@@ -510,5 +592,10 @@ function pg_order_ship_mark_lock($order_id)
  */
 function pg_order_ship_mark_unlock($order_id)
 {
-    db_value("SELECT RELEASE_LOCK('" . e(pg_order_ship_mark_lock_name(DB_DATABASE, $order_id)) . "')");
+    $name = pg_order_ship_mark_lock_name(DB_DATABASE, $order_id);
+    $held = &pg_order_ship_mark_held();
+
+    if (pg_order_ship_mark_lock_step($held, $name, -1)) {
+        db_value("SELECT RELEASE_LOCK('" . e($name) . "')");
+    }
 }
