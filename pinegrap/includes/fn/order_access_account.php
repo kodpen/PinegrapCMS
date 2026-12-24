@@ -795,6 +795,8 @@ function pg_order_access_order_link_html($order_number, $order_url)
  */
 function pg_order_access_bought($user_id, $today)
 {
+    pg_preorder_visit_open(pg_order_rights_orders_sql($user_id), $today);
+
     $rows = db_items(
         "SELECT DISTINCT
             products.id,

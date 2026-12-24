@@ -152,3 +152,24 @@ function test_preorder_file_access_schema_step()
 	pg_assert_true(preg_match('/if \(\$new\) \{\s+db\("UPDATE order_items/', $step) === 1);
 	pg_assert_contains('`access_from` date DEFAULT NULL', _preorder_file_access_source('includes/install/baseline.sql'));
 }
+
+function test_preorder_access_from_is_null_until_it_opens()
+{
+	$order = array('status' => 'complete', 'order_date' => strtotime('2026-03-05 10:00:00'));
+	$line = array('gives_access' => '1', 'access_waits' => '0', 'access_from' => null);
+
+	pg_assert_same('2026-03-05', pg_preorder_access_from($line, $order), 'a line sold from stock');
+	pg_assert_same('2026-04-01', pg_preorder_access_from(array('access_from' => '2026-04-01') + $line, $order), 'opened later');
+	pg_assert_same(null, pg_preorder_access_from(array('access_waits' => '1') + $line, $order), 'waits');
+	pg_assert_same(null, pg_preorder_access_from(array('gives_access' => '0', 'access_from' => '2026-04-01') + $line, $order), 'a T-shirt');
+	pg_assert_same(null, pg_preorder_access_from($line, array('status' => 'cancelled') + $order), 'cancelled');
+}
+
+// Read from the order lines first, every hour would go through the whole
+// table: the products that give access come first, the lines by their index.
+function test_preorder_open_orders_are_read_from_the_products()
+{
+	$sql = preg_replace('/\s+/', ' ', pg_preorder_open_orders_sql('2026-12-24', 0, 0, ''));
+
+	pg_assert_contains('FROM products STRAIGHT_JOIN order_items ON order_items.product_id = products.id STRAIGHT_JOIN orders FORCE INDEX (PRIMARY)', $sql, 'the order of the tables');
+}

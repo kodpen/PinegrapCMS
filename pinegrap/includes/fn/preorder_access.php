@@ -29,8 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
-/** Seconds one pass of the general job opens files for; the next minute goes on. */
-define('PG_PREORDER_OPEN_SECONDS', 20);
+/** Seconds one pass opens files for: mail goes out at once on a site without the job. */
+define('PG_PREORDER_OPEN_SECONDS', 10);
 
 /**
  * Whether a line can keep the day its access opened.
@@ -81,6 +81,52 @@ function pg_preorder_access_day(array $line)
 }
 
 /**
+ * The moment an order line's access began, as an SQL expression over
+ * order_items and orders: the order's own, or the day a pre-order opened.
+ *
+ * @return string
+ */
+function pg_preorder_access_at_sql()
+{
+    return pg_preorder_access_ready()
+        ? "IF(order_items.access_from IS NULL, orders.order_date, GREATEST(orders.order_date, UNIX_TIMESTAMP(order_items.access_from)))"
+        : 'orders.order_date';
+}
+
+/**
+ * What pg_preorder_access_from() reads of an order line joined with its
+ * product, for a SELECT, with a comma in front.
+ *
+ * @return string
+ */
+function pg_preorder_access_select_sql()
+{
+    return ", (IFNULL(products.grant_private_access, 0) = 1) AND (IFNULL(products.private_folder, 0) > 0) AS gives_access"
+        . (pg_preorder_access_ready()
+            ? ", order_items.access_from, (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL) AS access_waits"
+            : ", NULL AS access_from, 0 AS access_waits");
+}
+
+/**
+ * The first day of the access an order line gives, or null: the line gives
+ * none, waits for its pre-order day, or its order is not completed. Pure but
+ * for the site's time zone.
+ *
+ * @param  array $line  pg_preorder_access_select_sql()'s fields
+ * @param  array $order status, order_date
+ * @return string|null Y-m-d
+ */
+function pg_preorder_access_from(array $line, array $order)
+{
+    if (empty($line['gives_access']) || !empty($line['access_waits'])
+        || !in_array((string) $order['status'], array('complete', 'exported'), true)) {
+        return null;
+    }
+
+    return pg_preorder_access_day(array('access_from' => $line['access_from'], 'order_date' => $order['order_date']));
+}
+
+/**
  * The query of the orders with a line whose product is out while its access
  * still waits. It starts at the products that give access, few in any shop,
  * and reads the order lines by their product_id index.
@@ -96,7 +142,7 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
     return "SELECT DISTINCT order_items.order_id
         FROM products
         STRAIGHT_JOIN order_items ON order_items.product_id = products.id
-        STRAIGHT_JOIN orders ON orders.id = order_items.order_id
+        STRAIGHT_JOIN orders FORCE INDEX (PRIMARY) ON orders.id = order_items.order_id
         WHERE (products.grant_private_access = '1')"
         . (($product_id > 0) ? " AND (products.id = '" . (int) $product_id . "')" : '') . "
             AND ((products.private_folder > 0) OR (products.send_to_page > 0))
@@ -113,11 +159,9 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
 
 /**
  * Opens the access of lines sold on pre-order whose product is out, and
- * tells each buyer once per order. One batch: the general job calls it until
- * nothing is left, the product screen once.
- *
- * Inside an open transaction nothing is done: opening needs its own, and the
- * general job opens the lines within the hour.
+ * tells each buyer once per order. One batch of orders, stopped when its
+ * time is up: the general job goes on from there, the product screen leaves
+ * the rest to the job.
  *
  * @param  int $product_id one product, 0 for all
  * @param  int $after      the last order id of the batch before
@@ -125,19 +169,33 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
  */
 function pg_preorder_files_open($product_id = 0, $after = 0)
 {
-    if (!pg_preorder_access_ready() || (function_exists('erp_tx_depth') && (erp_tx_depth() > 0))) {
+    if (!pg_preorder_access_ready()) {
         return 0;
     }
+
+    $started = time();
 
     $today = pg_preorder_today();
 
     pg_preorder_access_none_close($product_id, $today);
+
+    // Most shops sell no file: the order lines are not read at all then.
+    if (((int) $product_id === 0) && !db_value(
+        "SELECT 1 FROM products
+        WHERE (grant_private_access = '1') AND ((private_folder > 0) OR (send_to_page > 0))
+        LIMIT 1")) {
+        return 0;
+    }
 
     $ids = db_values(pg_preorder_open_orders_sql($today, (int) $product_id, (int) $after, pg_order_item_active_sql()));
     $ids = is_array($ids) ? $ids : array();
 
     foreach ($ids as $order_id) {
         pg_preorder_order_open((int) $order_id, $today);
+
+        if ((time() - $started) >= PG_PREORDER_OPEN_SECONDS) {
+            return (int) $order_id;
+        }
     }
 
     return (count($ids) >= PG_PREORDER_OPEN_ORDERS) ? (int) end($ids) : 0;
@@ -171,6 +229,8 @@ function pg_preorder_access_none_close($product_id, $today)
 /**
  * Opens what is out of one order, in one transaction, then sends its mail;
  * for an order without an account the staff are told, as at its completion.
+ * Inside an open transaction nothing is done: opening needs its own, and the
+ * general job opens the lines within the hour.
  *
  * @param  int    $order_id
  * @param  string $today
@@ -178,7 +238,8 @@ function pg_preorder_access_none_close($product_id, $today)
  */
 function pg_preorder_order_open($order_id, $today)
 {
-    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+    $busy = function_exists('erp_tx_depth') && (erp_tx_depth() > 0);
+    $order = $busy ? null : db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (!is_array($order) || empty($order['id'])) {
         return 0;
@@ -260,6 +321,38 @@ function pg_preorder_order_open($order_id, $today)
     }
 
     return $claimed;
+}
+
+/**
+ * Opens what is out by now of an order, or of an account's orders, when the
+ * buyer looks at it: the day begins at midnight, the job comes within the
+ * hour, and a site may have no job.
+ *
+ * @param  string $where condition on orders
+ * @param  string $today
+ * @return void
+ */
+function pg_preorder_visit_open($where, $today)
+{
+    if (!pg_preorder_access_ready()) {
+        return;
+    }
+
+    $ids = db_values(
+        "SELECT DISTINCT orders.id
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE " . $where . "
+            AND (orders.status IN ('complete', 'exported'))
+            AND (products.grant_private_access = '1')
+            AND (order_items.preorder_date IS NOT NULL)
+            AND (order_items.access_from IS NULL)
+            AND NOT " . pg_preorder_line_waits_sql($today) . pg_order_item_active_sql());
+
+    foreach (is_array($ids) ? $ids : array() as $order_id) {
+        pg_preorder_order_open((int) $order_id, $today);
+    }
 }
 
 /**
@@ -425,8 +518,14 @@ function pg_preorder_receipt_messages($order_id)
     $today = pg_preorder_today();
     $placing = pg_order_receipt_audience() !== 'screen';
 
+    if (!$placing) {
+        pg_preorder_visit_open("(orders.id = '" . (int) $order_id . "')", $today);
+    }
+
     $lines = db_items(
         "SELECT
+            order_items.id AS order_item_id,
+            order_items.quantity,
             order_items.product_id,
             order_items.preorder_date AS sold_date,
             order_items.access_from,
@@ -445,12 +544,17 @@ function pg_preorder_receipt_messages($order_id)
             AND ((products.private_folder > 0) OR (products.send_to_page > 0))" . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
+    $lines = is_array($lines) ? $lines : array();
+    $returned = ($lines !== array()) ? pg_credit_points_order_refunded($order_id)['returned'] : array();
     $texts = array();
 
-    foreach (is_array($lines) ? $lines : array() as $line) {
+    foreach (pg_order_folder_access_held($lines, $returned) as $line) {
         $sold = ($line['sold_date'] !== null) ? ($line['access_from'] === null) : ($placing && pg_preorder_active($line, $today));
 
-        if ($sold) {
+        // Returned before its day: neither the sentence nor the product's own.
+        if ($sold && ((int) $line['quantity'] <= 0)) {
+            $texts += array((int) $line['product_id'] => '');
+        } elseif ($sold) {
             $texts[(int) $line['product_id']] = '<p>' . h((string) pg_tr_data_text((string) $line['name'])) . ': ' . h(pg_preorder_opens_text($line, $today)) . '</p>';
         }
     }
@@ -474,7 +578,10 @@ function pg_preorder_bought_rows($user_id, $today)
     }
 
     $rows = db_items(
-        "SELECT DISTINCT
+        "SELECT
+            orders.id AS order_id,
+            order_items.id AS order_item_id,
+            order_items.quantity,
             products.id,
             products.short_description AS name,
             products.preorder,
@@ -494,10 +601,22 @@ function pg_preorder_bought_rows($user_id, $today)
         ORDER BY products.short_description ASC, products.id ASC");
 
     $list = array();
+    $returned = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $list[] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today));
+        $order_id = (int) $row['order_id'];
+
+        if (!isset($returned[$order_id])) {
+            $returned[$order_id] = pg_credit_points_order_refunded($order_id)['returned'];
+        }
+
+        // One row for a product, and none for what was returned before its day.
+        if (isset($list[(int) $row['id']]) || (pg_order_folder_access_held(array($row), $returned[$order_id])[0]['quantity'] <= 0)) {
+            continue;
+        }
+
+        $list[(int) $row['id']] = array('name' => (string) $row['name'], 'until' => '', 'ended' => false, 'opens' => pg_preorder_opens_text($row, $today));
     }
 
-    return $list;
+    return array_values($list);
 }

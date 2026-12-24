@@ -691,7 +691,7 @@ function api_order_full($id) {
 	$item_rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.quantity,
 			order_items.price, order_items.tax_total, order_items.shipping,
 			order_items.product_name, order_items.ship_to_id,
-			products.name AS catalogue_name
+			products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
 		FROM order_items
 		LEFT JOIN products ON order_items.product_id = products.id
 		WHERE order_items.order_id = '" . $id . "'" . pg_order_item_active_sql('order_items') . "
@@ -718,6 +718,10 @@ function api_order_full($id) {
 			// the quantity would count it again.
 			'tax'            => api_money($item['tax_total']),
 			'shipping'       => api_money($item['shipping']),
+			// The first day of the access the line gives to a private folder:
+			// null for a line that gives none, and for one sold on pre-order
+			// until its product is out.
+			'access_from'    => pg_preorder_access_from($item, $row),
 			'answers'        => isset($answers[(int)$item['id']]) ? $answers[(int)$item['id']] : array(),
 			'components'     => api_order_item_components_present(
 				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
@@ -2297,6 +2301,7 @@ function api_order_schema() {
 			'price'          => 'integer',
 			'tax'            => 'integer',
 			'shipping'       => 'integer',
+			'access_from'    => 'date?',
 			'answers'        => array(api_order_answer_schema()),
 			'components'     => array(array(
 				'product_id'  => 'integer',
