@@ -619,6 +619,7 @@
     "On {var:1} at {var:2}": "{var:1} saat {var:2}",
     "On {var:1} pages": "{var:1} sayfada",
     "On {var:1} press {var:2}, name it {var:3} and paste this text into {var:4} as it is.": "{var:1} adresinde {var:2} düğmesine basın, adını {var:3} koyun ve bu metni olduğu gibi {var:4} kutusuna yapıştırın.",
+    "On {var:1} prices were sent again, now with the VAT the checkout adds ({var:2}% for a standard product). Listings changed: {var:3}.": "Fiyatlar {var:1} günü yeniden gönderildi; artık ödeme sayfasının eklediği KDV içindedir (standart ürün için %{var:2}). Değişen ilan: {var:3}.",
     "On {var:1} tasks": "{var:1} görevde",
     "On {var:1}'s proposal": "{var:1} önerisiyle",
     "On {var:1}'s proposal: {var:2}. {var:3}": "{var:1} önerisiyle: {var:2}. {var:3}",

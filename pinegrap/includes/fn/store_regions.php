@@ -75,6 +75,11 @@ function pg_store_country_save($country_id, $values, $user_id)
         }
     }
 
+    // System Status names a shop whose own country has no tax zone.
+    if (function_exists('pg_system_status_forget')) {
+        pg_system_status_forget();
+    }
+
     return $country_id;
 }
 
@@ -121,6 +126,11 @@ function pg_store_country_delete($country_id)
     // country: a market sold only to it would still look set up.
     if (pg_schema_has('market_countries') && !db_q("DELETE FROM market_countries WHERE country_id = ?", array($country_id))) {
         return false;
+    }
+
+    // System Status names a shop whose own country has no tax zone.
+    if (function_exists('pg_system_status_forget')) {
+        pg_system_status_forget();
     }
 
     return (bool) db_q("DELETE FROM countries WHERE id = ?", array($country_id));

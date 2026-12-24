@@ -88,6 +88,7 @@ function pg_maintenance_scan_fix_map()
     foreach (array(
         'Encryption Key', 'Directory File Integrity', 'SSL Status', 'Certificate Chain', 'Post-Quantum Key Exchange', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
         'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow',
+        'Tax Zone', 'Marketplace Prices',
         'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Database Answer Time', 'Visitor Summary',
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',

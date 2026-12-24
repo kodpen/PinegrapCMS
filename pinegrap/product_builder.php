@@ -5664,9 +5664,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     // What a product with no rate of its own is charged at. Shown as the
     // placeholder so the operator can see what leaving the field empty costs
-    // before deciding to override it. False when the site's own country sits in
-    // no tax zone, in which case there is no figure to show.
-    $pg_default_tax_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
+    // before deciding to override it. False when the shop has no rate of its own
+    // (pg_shop_own_rate()), in which case there is no figure to show.
+    $pg_default_tax_rate = pg_shop_own_rate((string) $v('tax_class', 'standard'));
 
     // The box, its placeholder and the sentence write a rate with the panel
     // language's decimal mark; the save reads a comma or a point.

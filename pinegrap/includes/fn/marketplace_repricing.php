@@ -362,7 +362,7 @@ function mp_repricing_listings($account, $product_ids = null)
     $commission = pg_schema_has('marketplace_product_map', 'commission');
 
     $rows = (array) db_items("SELECT products.id, products.name, products.short_description, products.title,
-            products.price, products.taxable, products.tax_rate, products.brand, map.remote_code,
+            products.price, products.taxable, products.tax_rate, products.brand, map.remote_code" . pg_shop_tax_class_sql('products.') . ",
             " . ($cost ? "COALESCE(costs.avg_cost, 0)" : "0") . " AS cost,
             " . ($commission ? "map.commission" : "NULL") . " AS commission,
             COALESCE(state.own_floor, 0) AS own_floor, COALESCE(state.own_price, 0) AS own_price,

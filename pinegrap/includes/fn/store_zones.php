@@ -318,6 +318,11 @@ function pg_store_tax_zone_save($tax_zone_id, $name, $tax_rate, $country_ids, $s
         return 0;
     }
 
+    // System Status names a shop whose own country has no tax zone.
+    if (function_exists('pg_system_status_forget')) {
+        pg_system_status_forget();
+    }
+
     pg_announce($created ? 'tax_zone.created' : 'tax_zone.updated', array('id' => $tax_zone_id, 'name' => (string) $name));
 
     return $tax_zone_id;
@@ -343,6 +348,11 @@ function pg_store_tax_zone_delete($tax_zone_id, $name = '')
 
     if (!db_q("DELETE FROM tax_zones WHERE id = ?", array($tax_zone_id))) {
         return false;
+    }
+
+    // System Status names a shop whose own country has no tax zone.
+    if (function_exists('pg_system_status_forget')) {
+        pg_system_status_forget();
     }
 
     pg_announce('tax_zone.deleted', array('id' => $tax_zone_id, 'name' => (string) $name));
