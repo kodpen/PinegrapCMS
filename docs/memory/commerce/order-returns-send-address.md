@@ -1,11 +1,11 @@
 ---
 name: order-returns-send-address
-description: "Send it to": the address a buyer of an approved return without a carrier or code reads, the approval form's sentence, the note asked for when the site has no address
+description: Send it to: the address a buyer of an approved return without a carrier or code reads, the approval form sentence, the note asked for when the site has no address
 module: returns
 ---
 
 ## Where does a buyer read where to send the goods?
-- An approved return with neither a carrier nor a return code (a return label writes its code there too) says "Send it to:" and an address, in the decision mail (`pg_return_decision_mail_body()`) and on the order page (`pg_return_how()`: the list, the designed order view's `__return_how`, the classic order view). With a carrier or a code the sentence names those, as before.
+- An approved return with neither a carrier nor a return code (a return label writes its code there too) says "Send it to:" and an address, in the decision mail (`pg_return_decision_mail_body()`) and on the order page (`pg_return_how()`: the list, the designed order view's `__return_how`, the classic order view). With a carrier or a code the sentence names those, as before. The rule is `pg_return_needs_address()`; the form's script repeats it.
 - Symptom: the buyer read only "You can send the goods back now", with no place to send them to.
 
 ## Which address is told?

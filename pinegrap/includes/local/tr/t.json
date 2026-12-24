@@ -12525,6 +12525,7 @@
     "This site does not accept requests from your country or region. If you believe this is a mistake, please contact the site owner and quote the reference below.": "Bu site ülkenizden veya bölgenizden gelen istekleri kabul etmiyor. Bunun bir hata olduğunu düşünüyorsanız site sahibiyle iletişime geçin ve aşağıdaki referansı belirtin.",
     "This site draws the generated layout; a custom layout cannot be saved here.": "Bu site oluşturulan düzeni kullanır; özel düzen burada kaydedilemez.",
     "This site has no Recycle Bin, so the file was kept.": "Bu sitede Geri Dönüşüm Kutusu yok, bu yüzden dosya korundu.",
+    "This site has no address to give the customer. Write in the note where to send the goods, or name a carrier or a return code.": "Bu sitede müşteriye bildirilecek bir adres yok. Ürünlerin nereye gönderileceğini nota yazın ya da bir kargo firması veya iade kodu belirtin.",
     "This site has no catalogue Recycle Bin. Send permanent=true to delete the product group outright.": "Bu sitede katalog Geri Dönüşüm Kutusu yok. Ürün grubunu kalıcı olarak silmek için permanent=true gönderin.",
     "This site has no catalogue Recycle Bin. Send permanent=true to delete the product outright.": "Bu sitede katalog Geri Dönüşüm Kutusu yok. Ürünü kalıcı olarak silmek için permanent=true gönderin.",
     "This site has no encryption key, so a password cannot be kept.": "Bu sitenin şifreleme anahtarı yok, bu yüzden şifre saklanamaz.",
