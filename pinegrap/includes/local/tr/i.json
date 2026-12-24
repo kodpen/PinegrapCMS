@@ -1358,6 +1358,7 @@
     "Invoice check": "Fatura kontrolü",
     "Invoice create failed: {var:1}": "Fatura oluşturulamadı: {var:1}",
     "Invoice draft #{var:1} was created: {var:2} time entries.": "#{var:1} fatura taslağı oluşturuldu: {var:2} süre kaydı.",
+    "Invoice draft #{var:1} was made from {var:2} time entries, {var:3}": "#{var:1} numaralı fatura taslağı {var:2} süre kaydından oluşturuldu, {var:3}",
     "Invoice drafted": "Fatura taslağı var",
     "Invoice e-mail": "Fatura e-postası",
     "Invoice e-mail address": "Fatura e-posta adresi",

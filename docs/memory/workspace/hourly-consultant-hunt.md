@@ -18,7 +18,7 @@ description: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed f
 - The rate's box names the home currency, which the draft is always in, also for an account kept in another.
 
 ## Why do held hours not come free by themselves?
-- Freeing them is a person's press ("Undo the tie", staff) in all three cases: a line taken off a draft, a deleted draft, a cancelled invoice. On an issued invoice the press is refused for hours whose line is on it.
+- Freeing them is a person's press ("Undo the tie": staff, or the person who made the invoice, `hours-draft-customer-text-and-tie.md`) in all three cases: a line taken off a draft, a deleted draft, a cancelled invoice. On an issued invoice the press is refused for hours whose line is on it.
 - A purchase order's lines come free by themselves when the invoice is cancelled, as nobody types them again by hand. Hours are often typed again on another invoice by hand; freed by themselves they would be offered, and billed, a second time.
 - So they have to be seen: the invoice's row on the card says they are not billed, and the draft form names their count and time (`ws_task_time_held_note()`). The card lists the latest twenty invoices and every older one that holds such time.
 
