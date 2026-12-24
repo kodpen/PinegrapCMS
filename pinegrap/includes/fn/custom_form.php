@@ -6684,7 +6684,8 @@ function pg_cf_checkbox_format_text($data, $format)
  * list get_standard_fields_for_view() returns. Each entry carries the token
  * (^^name^^), a label, the field type and, for check box and date fields, an
  * example of the format that goes with them ($yes / $no fill the check box
- * one). Information fields and fields without a name print nothing and are
+ * one, a date takes the site's date order and clock of today; without a
+ * format the token follows the site's settings by itself). Information fields and fields without a name print nothing and are
  * left out. 'syntax' holds one sample line per format (conditional, date,
  * checkbox), taken from the first fitting form field. 'mail' lists the links
  * only the e-mail to the person who sent the form fills in
@@ -6695,8 +6696,8 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     $example = function ($name, $type) use ($yes, $no) {
         switch ($type) {
             case 'check box':     return '^^' . $name . '^^%%' . $yes . '|' . $no . '%%';
-            case 'date':          return '^^' . $name . '^^%%d.m.Y%%';
-            case 'date and time': return '^^' . $name . '^^%%d.m.Y H:i%%';
+            case 'date':          return '^^' . $name . '^^%%' . pg_short_time_pattern('date') . '%%';
+            case 'date and time': return '^^' . $name . '^^%%' . pg_short_time_pattern() . '%%';
         }
         return '';
     };
@@ -6732,7 +6733,7 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     // it has a fitting one: a conditional block, a date format, a check box.
     $help['syntax'] = array(
         'conditional' => '[[example: ^^example^^ || -]]',
-        'date'        => '^^submitted_date_and_time^^%%d.m.Y H:i%%',
+        'date'        => $example('submitted_date_and_time', 'date and time'),
         'checkbox'    => $example('example', 'check box'),
     );
     if (!empty($help['fields'])) {
