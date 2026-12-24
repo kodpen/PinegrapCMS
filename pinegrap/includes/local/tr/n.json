@@ -3258,6 +3258,7 @@
     "Nobody is at the desk. Call the next person when you are ready.": "Masada kimse yok. Hazır olduğunuzda sıradakini çağırın.",
     "Nobody is left in this channel, so it was archived.": "Bu kanalda kimse kalmadı, bu yüzden arşivlendi.",
     "Nobody is left in this discussion, so it was concluded. It is kept until {var:1}, then deleted; its decisions and tasks stay in the channel.": "Bu tartışmada kimse kalmadı, bu yüzden sonuçlandırıldı. {var:1} tarihine kadar saklanır, sonra silinir; kararları ve görevleri kanalda kalır.",
+    "Nobody is left to ask: who has not read it joined later, and is not asked about a request older than {var:1} days.": "Sorulacak kimse kalmadı: okumayanlar kanala sonradan katıldı, {var:1} günden eski bir istek onlara sorulmaz.",
     "Nobody is left to check in.": "Girişi yapılmamış kimse kalmadı.",
     "Nobody is on the site right now.": "Şu anda sitede kimse yok.",
     "Nobody is online right now.": "Şu anda çevrimiçi kimse yok.",
