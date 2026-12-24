@@ -27,6 +27,8 @@
  *   their order date: the lines the invoice would carry (erp_order_lines()),
  *   the goods costed at today's average. A store that invoices elsewhere, or
  *   later, otherwise sees almost no sales here.
+ * - A gift card's line is left out of all of it: the card's money counts when
+ *   the card is spent, in the order it pays.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -44,6 +46,60 @@ if (!defined('PG_ERP_ENTRY')) {
  */
 const ERP_PROFIT_FIRST_YEAR = 1970;
 const ERP_PROFIT_LAST_YEAR = 2100;
+
+/**
+ * Which of these products are gift cards, by the product as it is now. One
+ * deleted since is a gift card when a card was issued from an order line of it.
+ *
+ * @param int[] $product_ids
+ * @return array product id => true
+ */
+function erp_profit_gift_card_products($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $cards = array();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $left = array_flip($chunk);
+
+        foreach ((array) db_items("SELECT id, gift_card FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
+            unset($left[(int) $product['id']]);
+
+            if ((int) $product['gift_card'] === 1) {
+                $cards[(int) $product['id']] = true;
+            }
+        }
+
+        if (!empty($left)) {
+            foreach ((array) db_values("SELECT DISTINCT order_items.product_id FROM order_items
+                INNER JOIN gift_cards ON gift_cards.order_item_id = order_items.id
+                WHERE order_items.product_id IN (" . implode(',', array_keys($left)) . ")") as $id) {
+                $cards[(int) $id] = true;
+            }
+        }
+    }
+
+    return $cards;
+}
+
+/**
+ * Order lines with gift_card on each: whether its product is a gift card
+ * (erp_profit_gift_card_products()).
+ *
+ * @param array $items  order_items rows with product_id
+ * @return array
+ */
+function erp_profit_mark_gift_cards($items)
+{
+    $items = (array) $items;
+    $cards = erp_profit_gift_card_products(array_column($items, 'product_id'));
+
+    foreach ($items as $key => $item) {
+        $items[$key]['gift_card'] = isset($cards[(int) $item['product_id']]);
+    }
+
+    return $items;
+}
 
 /**
  * A period from what the screen sent: a month, a quarter, a year or two
@@ -674,6 +730,7 @@ function erp_profit_report($from, $to, $options = array())
     };
 
     $product_ids = array();
+    $cards = erp_profit_gift_card_products(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
 
     foreach ($lines as $line) {
         $document = $by_id[(int) $line['invoice_id']];
@@ -704,6 +761,12 @@ function erp_profit_report($from, $to, $options = array())
         if ($return && ((int) $line['parent_line_id'] > 0) && isset($parents[(int) $line['parent_line_id']])) {
             $parent = $parents[(int) $line['parent_line_id']];
             $product_id = ($product_id > 0) ? $product_id : (int) $parent['product_id'];
+        }
+
+        // A gift card is no sale: its money counts in the order it pays.
+        if (isset($cards[$product_id])) {
+            unset($parent);
+            continue;
         }
 
         if ($product_id > 0) {
@@ -784,6 +847,7 @@ function erp_profit_report($from, $to, $options = array())
     foreach (erp_profit_return_rests($documents) as $document_id => $rest) {
         $document = $by_id[$document_id];
         $month = substr((string) $document['issue_date'], 0, 7);
+        $cards = erp_profit_gift_card_products(array_keys($rest));
 
         foreach ($rest as $product_id => $amount) {
             if ((string) $document['direction'] !== 'sales') {
@@ -791,6 +855,10 @@ function erp_profit_report($from, $to, $options = array())
                     $totals['purchase_costs'] -= $amount;
                     $months[$month]['purchase_costs'] -= $amount;
                 }
+                continue;
+            }
+
+            if (isset($cards[$product_id])) {
                 continue;
             }
 
@@ -805,7 +873,15 @@ function erp_profit_report($from, $to, $options = array())
             $totals['returns'] += $amount;
             $months[$month]['returns'] += $amount;
             $products[$product_id]['revenue'] -= $amount;
-            $accounts[(int) $document['account_id']]['revenue'] -= $amount;
+
+            // The document's own lines open the row, unless all are gift cards.
+            $account_key = (int) $document['account_id'];
+
+            if (!isset($accounts[$account_key])) {
+                $accounts[$account_key] = array('account_id' => $account_key, 'title' => (string) $document['account_title'], 'documents' => array($document_id => true), 'revenue' => 0, 'cost' => 0, 'estimated' => 0);
+            }
+
+            $accounts[$account_key]['revenue'] -= $amount;
         }
     }
 
@@ -819,6 +895,10 @@ function erp_profit_report($from, $to, $options = array())
 
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
+            if ($line['gift_card']) {
+                continue;
+            }
+
             $month = $line['month'];
             $net = $line['net'];
             $product_id = $line['product_id'];
@@ -1052,7 +1132,31 @@ function erp_profit_uninvoiced_orders($from, $to)
     $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('orders.total + orders.gift_card_discount - COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS net
         FROM orders WHERE " . erp_profit_orders_where($from, $to));
 
-    return array('count' => is_array($row) ? (int) $row['count'] : 0, 'net' => is_array($row) ? (int) $row['net'] : 0);
+    $count = is_array($row) ? (int) $row['count'] : 0;
+    $net = is_array($row) ? (int) $row['net'] : 0;
+
+    if ($count === 0) {
+        return array('count' => $count, 'net' => $net);
+    }
+
+    // The gift card lines come off, and an order of nothing else is no sale.
+    $ids = (array) db_values("SELECT DISTINCT orders.id FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id AND order_items.saved_for_later = 0
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE " . erp_profit_orders_where($from, $to) . "
+            AND (products.gift_card = 1 OR (products.id IS NULL
+                AND EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id)))");
+    $only_cards = array();
+
+    foreach (erp_profit_order_lines($from, $to, $ids) as $line) {
+        $only_cards[$line['order_id']] = $line['gift_card'] && ($only_cards[$line['order_id']] ?? true);
+
+        if ($line['gift_card']) {
+            $net -= $line['net'];
+        }
+    }
+
+    return array('count' => $count - count(array_filter($only_cards)), 'net' => $net);
 }
 
 /**
@@ -1079,22 +1183,28 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
 
 /**
  * The lines the uninvoiced orders of a period would be invoiced with, one
- * entry per line: order, month, product, quantity and net (without tax, in
+ * entry per line: order, month, product, quantity, whether it is a gift card
+ * (which the report leaves out) and net (without tax, in
  * the base currency: an order kept in another one is converted at its rate,
- * pg_order_base_amount()). Only the lines the checkout
+ * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
  * later took no money, and a refund comes off the lines by their amounts,
- * so the sum meets erp_profit_uninvoiced_orders(). The lines are given one by
+ * so the sum without the gift cards meets erp_profit_uninvoiced_orders(). The lines are given one by
  * one, so a year of a busy shop is never held in memory.
  *
- * @param string $from
- * @param string $to
+ * @param string     $from
+ * @param string     $to
+ * @param int[]|null $ids   these orders instead of the period's
  * @return Generator
  */
-function erp_profit_order_lines($from, $to)
+function erp_profit_order_lines($from, $to, $ids = null)
 {
-    $ids = array_map('intval', (array) db_values("SELECT orders.id FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
-        ORDER BY orders.order_date ASC, orders.id ASC"));
+    if ($ids === null) {
+        $ids = (array) db_values("SELECT orders.id FROM orders WHERE " . erp_profit_orders_where($from, $to) . "
+            ORDER BY orders.order_date ASC, orders.id ASC");
+    }
+
+    $ids = array_map('intval', (array) $ids);
 
     $read = function (array $batch) {
         $in = implode(',', $batch);
@@ -1106,12 +1216,12 @@ function erp_profit_order_lines($from, $to)
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
 
-        foreach ((array) db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, products.short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . $in . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC") as $item) {
+            ORDER BY order_items.id ASC")) as $item) {
             if (isset($found[(int) $item['order_id']])) {
                 $found[(int) $item['order_id']]['items'][] = $item;
             }
@@ -1133,6 +1243,7 @@ function erp_profit_order_lines($from, $to)
         }
 
         $built = erp_order_lines($order, $order_items);
+        $cards = array_filter(array_column($order_items, 'gift_card', 'id'));
         $month = date('Y-m', (int) $order['order_date']);
         $customer = trim((string) $order['customer']);
 
@@ -1145,6 +1256,8 @@ function erp_profit_order_lines($from, $to)
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
 
         foreach ($built['lines'] as $index => $line) {
+            $net = $nets[$index] - (int) ($refunds[$index] ?? 0);
+
             yield array(
                 'order_id' => (int) $order['id'],
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
@@ -1153,7 +1266,9 @@ function erp_profit_order_lines($from, $to)
                 'month' => $month,
                 'product_id' => (int) ($line['product_id'] ?? 0),
                 'quantity' => (float) ($line['quantity'] ?? 0),
-                'net' => pg_order_base_amount($nets[$index] - (int) ($refunds[$index] ?? 0), $order),
+                'net' => pg_order_base_amount($net, $order),
+                'charged_net' => $net,
+                'gift_card' => isset($cards[(int) ($line['order_item_id'] ?? 0)]),
             );
         }
     }
