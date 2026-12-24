@@ -23,6 +23,7 @@ Its e-mails (sender, administrator, double opt-in) and WhatsApp message that
 still wait leave their queues: `pg_submitted_form_mails_drop()`
 (`includes/fn/form_mails.php`), found by `source` / `reference`
 `form:<id>`. One being sent, sent or given up stays (#19139).
+The erasure and the retention rule call it too.
 
 Its contact stays, unless Delete Selected was told otherwise
 (`ui/submitted-form-delete-contacts.md`).
@@ -39,8 +40,7 @@ also announces `form.submission.deleted`. The import undo
 
 The erasure of a person and the retention rule for form submissions delete
 the row through the privacy engine; `_pg_privacy_erase_apply_forms()`
-(`includes/fn/privacy.php`) takes the thread, bell and view rows and the
-waiting messages first.
+(`includes/fn/privacy.php`) takes the thread, bell and view rows first.
 
 ## Why?
 
