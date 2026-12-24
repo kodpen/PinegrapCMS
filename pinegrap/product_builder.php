@@ -8160,6 +8160,10 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     foreach ($email_fields as $field => $message) {
         $address = (isset($_POST[$field]) && is_scalar($_POST[$field])) ? trim((string) $_POST[$field]) : '';
 
+        if (pg_email_one_spelling($address) !== $address) {
+            $address = $_POST[$field] = pg_email_one_spelling($address);
+        }
+
         if (($address !== '') && (validate_email_address($address) == FALSE)) {
             output_error(lang($message) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
         }
@@ -9051,6 +9055,8 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
             break;
 
         case 'email':
+            $value = pg_email_one_spelling($value);
+
             if (($value !== '') && (validate_email_address($value) == false)) {
                 return $fail(lang($more['invalid']));
             }

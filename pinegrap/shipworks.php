@@ -60,8 +60,8 @@ $user = db_item(
     FROM user
     WHERE
         (
-            (user_username = '" . escape($shipworks_username) . "')
-            OR (user_email = '" . escape($shipworks_username) . "')
+            (" . pg_email_address_sql('user_username', $shipworks_username) . ")
+            OR (" . pg_email_address_sql('user_email', $shipworks_username) . ")
         )" . pg_user_enabled_sql() . "
     LIMIT 1");
 

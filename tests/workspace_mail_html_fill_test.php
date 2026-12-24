@@ -117,6 +117,7 @@ function db($sql)
 	throw new Exception('unexpected db: ' . $sql);
 }
 
+require $pg_dir . '/includes/authentication.php';
 require $pg_dir . '/includes/fn/mail_parse.php';
 require $pg_dir . '/includes/fn/mail_html.php';
 require $pg_dir . '/includes/workspace/mail.php';

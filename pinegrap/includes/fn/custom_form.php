@@ -460,7 +460,7 @@ function pg_cf_new_contact_keep_opt_out($contact_id, $opt_in_asked, $form_group_
         "SELECT COUNT(*)
         FROM contacts
         WHERE
-            (email_address = '" . e($email) . "')
+            (" . pg_email_address_sql('email_address', $email) . ")
             AND (id != '" . $contact_id . "')
             AND " . pg_contact_refused_sql()) > 0;
 
@@ -2419,7 +2419,7 @@ function pg_cf_choice_mail_merged($stored, $was, $mail)
     $list = function ($text) {
         $out = array();
         foreach (explode(',', (string)$text) as $address) {
-            $address = trim($address);
+            $address = pg_email_one_spelling(trim($address));
             if ($address !== '') $out += array(mb_strtolower($address, 'UTF-8') => $address);
         }
         return $out;
@@ -2595,7 +2595,7 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         // validated exactly as the legacy screen validates them.
         $emails = array();
         foreach (explode(',', (string)(isset($opt['email_address']) ? $opt['email_address'] : '')) as $address) {
-            $address = trim($address);
+            $address = pg_email_one_spelling(trim($address));
             if ($address === '') continue;
             if (function_exists('validate_email_address') && !validate_email_address($address)) continue;
             $emails[] = $address;
@@ -8302,7 +8302,7 @@ function pg_cf_quiz_only_failed($makers, $need)
  */
 function pg_cf_quiz_address_known($email_address, $page_id, $need)
 {
-    $contacts = (array) db_items("SELECT id FROM contacts WHERE email_address = '" . e($email_address) . "'");
+    $contacts = (array) db_items("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $email_address));
 
     if (((int) $need <= 0) || !pg_audit_ready()) {
         return (bool) $contacts;

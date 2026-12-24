@@ -142,7 +142,7 @@ if ($request === 'search_customers') {
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
-        . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q) . "
+        . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q) . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -162,7 +162,7 @@ if ($request === 'search_customers') {
             "SELECT id, title, email, phone, city, tax_number
              FROM erp_accounts
              WHERE contact_id = 0 AND status = 'active' AND kind IN ('customer', 'both')
-               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $q) . ")
+               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email'), $q) . pg_phone_search_or_sql(array('phone'), $q) . ")
              ORDER BY title
              LIMIT 10"
         );
