@@ -1,11 +1,11 @@
 ---
 name: list-search-phone-number
-description: A phone number typed with spaces in a list's search box is one word where the list searches a phone column (Contacts): which pieces are joined, and the one function that cuts the box
+description: A phone number typed with spaces in a list's search box is one word where the list searches a phone column (Contacts, ERP > Accounts): which pieces are joined, and the one function that cuts the box
 module: list_table, list_paging
 ---
 
 ## Which lists read a typed number as one word?
-- Those with a `pg_phone_search_column()` among their search columns (Contacts). In every other list the box is cut at its spaces as before.
+- Those with a `pg_phone_search_column()` among their search columns (Contacts, ERP > Accounts). In every other list the box is cut at its spaces as before.
 - `+90 532 000 00 01` finds the number stored as `0532 000 00 01`, `+90 (532) 000-00-01` or `00905320000001`; until #18597 only the one stored with the same groups (issue #18539).
 
 ## Which pieces are joined?
