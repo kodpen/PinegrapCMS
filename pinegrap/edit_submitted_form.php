@@ -172,8 +172,8 @@ if (!$_POST) {
     // Opening a submission reads its bell row for whoever manages it, so the
     // main menu's Forms count falls where the work is done.
     if ($submitted_forms_manager) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
-        pg_form_unread_mark_read($id, (int) $user['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_record_opened('form_id', $id, $user);
     }
 
     // get form information

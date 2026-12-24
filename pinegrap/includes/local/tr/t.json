@@ -8464,6 +8464,7 @@
     "The report lists a known limitation": "Rapor bilinen bir kısıtlama listeliyor",
     "The report lists no known limitation": "Rapor bilinen bir kısıtlama listelemiyor",
     "The report of the month is shared here once the invoices and the collections are checked.": "Faturalar ve tahsilatlar kontrol edilince ayın raporu burada paylaşılır.",
+    "The report on the Automatic sends tab says why.": "Nedenini Otomatik gönderimler sekmesindeki rapor yazar.",
     "The report was not saved: the database of this site cannot store the choice of level {var:1} under \"Summarize by\" yet. Its results are shown below; to save it, choose another one.": "Rapor kaydedilmedi: Bu sitenin veritabanı, özetlemede {var:1}. düzey için yapılan seçimi henüz saklayamıyor. Sonuçları aşağıda gösteriliyor; kaydetmek için başka bir seçenek seçin.",
     "The report was sent.": "Rapor gönderildi.",
     "The repository was linked. GitHub sends a test delivery now; the channel gets the events from here on.": "Depo bağlandı. GitHub şimdi bir deneme gönderimi yapıyor; kanal bundan sonra olayları alacak.",

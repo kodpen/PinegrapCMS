@@ -67,6 +67,10 @@ if (($user['role'] == 3) && ($user['publish_calendar_events'] == FALSE)) {
     }
 }
 
+// Opening the event reads its bell row for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('calendar_event', $id, $user);
+
 include_once('liveform.class.php');
 $liveform = new liveform('edit_calendar_event', $_REQUEST['id']);
 
