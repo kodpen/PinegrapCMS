@@ -1084,6 +1084,33 @@ function pg_geo_label_compare($x, $y, $numeric = false)
 }
 
 /**
+ * The collation that puts names in a language's alphabet when the database
+ * sorts them: utf8mb4_unicode_ci sorts č, ş and ñ among c, s and n and the
+ * Czech ch under c. '' for a language whose order is that one's, and
+ * without a charset. Each is in MySQL and in MariaDB. Pure.
+ *
+ * @param string $language 'cs', 'pt-BR'
+ * @param string $charset  'utf8mb4' or 'utf8'; '' without a connection
+ * @return string
+ */
+function pg_language_collation($language, $charset)
+{
+    $names = array(
+        'cs' => 'czech', 'da' => 'danish', 'es' => 'spanish', 'et' => 'estonian', 'fi' => 'swedish',
+        'hr' => 'croatian', 'bs' => 'croatian', 'hu' => 'hungarian', 'is' => 'icelandic', 'lt' => 'lithuanian', 'lv' => 'latvian',
+        'no' => 'danish', 'pl' => 'polish', 'ro' => 'romanian', 'sk' => 'slovak', 'sl' => 'slovenian',
+        'sv' => 'swedish', 'tr' => 'turkish',
+    );
+    $language = strtolower((string) preg_replace('/[-_].*$/', '', (string) $language));
+
+    if (!isset($names[$language]) || !in_array((string) $charset, array('utf8mb4', 'utf8'), true)) {
+        return '';
+    }
+
+    return $charset . '_' . $names[$language] . '_ci';
+}
+
+/**
  * The values a form list view offers to filter by, in order. A date, date
  * and time or time field goes by its stored value, whatever format the
  * visitor reads it in; elsewhere numbers come first, by their size, then
