@@ -1623,6 +1623,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
+// subject: A closure that is given a profile's subject and returns the one to fill in, for a
+// built-in subject that says more in this one mail (pg_booking_mail_subject()).
 // fields and data may each be a closure that returns the array: it runs in the language the
 // campaign is written in (pg_auto_campaign_lang()), so what it words speaks the reader's language.
 function create_auto_email_campaigns($properties)
@@ -1645,6 +1647,7 @@ function pg_auto_campaigns_write($properties)
     $properties = $properties + array(
         'action_item_id'                   => '',
         'campaign_item_id'                 => null,
+        'subject'                          => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
         'due_profile_id'                   => 0,
@@ -1763,7 +1766,7 @@ function pg_auto_campaigns_write($properties)
         if ($email_campaign_profile['purpose'] == 'commercial' and $group_opted_out) {
             continue;
         }
-        $subject = $email_campaign_profile['subject'];
+        $subject = $properties['subject'] ? $properties['subject']($email_campaign_profile['subject']) : $email_campaign_profile['subject'];
         // If there are mail-merge fields, then replace in subject.
         if ($fields) {
             $subject = replace_variables(array(

@@ -22,6 +22,10 @@
  * each reminder goes once without a column of its own; a run after a long
  * stop sends only the nearest reminder of a booking, never an old one.
  *
+ * Two people booked under one e-mail address or phone number (a parent, two
+ * children) get built-in texts that name whose booking it is
+ * (pg_booking_message_person()); every other text stays as it is.
+ *
  * An .ics file's UID ends in the Hostname its booking was made under, which
  * config_text booking_uid_hosts keeps (pg_booking_uid_host()).
  *
@@ -297,6 +301,171 @@ function pg_booking_message_values($row, $context)
 }
 
 /**
+ * Whether two bookings are under two people's names (pure). One person may
+ * be written in several ways: another case or order, without a middle name,
+ * with an initial, by the first or the last name alone. No name tells
+ * nothing.
+ *
+ * @param mixed $one   bookings.name
+ * @param mixed $other bookings.name
+ * @return bool
+ */
+function pg_booking_names_differ($one, $other)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    if (!pg_person_name_words($one) || !pg_person_name_words($other)) {
+        return false;
+    }
+
+    // An umlaut is one letter or two, on either side.
+    foreach (array(array(false, false), array(true, false), array(false, true)) as $two_letters) {
+        $few = pg_person_name_words($one, $two_letters[0]);
+        $many = pg_person_name_words($other, $two_letters[1]);
+
+        if (count($few) > count($many)) {
+            list($few, $many) = array($many, $few);
+        }
+
+        if (pg_person_words_turned($few, $many) || pg_person_words_within($few, $many, true)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * A booking's name as a built-in text carries it (pure): one line of at most
+ * 40 characters, cut at a word. The booking form is open to anybody and the
+ * text goes to the number typed there, so only what a name is made of stays:
+ * no address a phone would make a link of and no number to call.
+ *
+ * @param mixed $name bookings.name
+ * @return string
+ */
+function pg_booking_person_text($name)
+{
+    $name = is_scalar($name) ? (string) $name : '';
+    $name = preg_replace(array('/[^\p{L}\p{M}\p{N}\x{200C}\x{200D} .,&\'’-]+/u', '/\d[\d .-]{3,}/u', '/\.(?=[^\s.])/u', '/\s+/u'), array(' ', ' ', '. ', ' '), $name);
+    $name = trim((string) $name, ' .,&-');
+
+    if (mb_strlen($name, 'UTF-8') > 40) {
+        $cut = mb_substr($name, 0, 41, 'UTF-8');
+        $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+        $name = rtrim(mb_substr($cut, 0, ($space !== false) ? $space : 40, 'UTF-8'), ' .,&-');
+    }
+
+    return $name;
+}
+
+/**
+ * The name a booking's built-in texts give, '' for none (pure): only while
+ * another booking of the same e-mail address or phone number is under another
+ * person's name.
+ *
+ * @param array   $row    name, email, phone
+ * @param array[] $others other bookings ahead: name, email, phone
+ * @return string
+ */
+function pg_booking_message_person_among($row, $others)
+{
+    $email = mb_strtolower(trim((string) ($row['email'] ?? '')), 'UTF-8');
+    $phone = pg_phone_search_national($row['phone'] ?? '');
+
+    foreach ($others as $other) {
+        $shared = (($email !== '') && ($email === mb_strtolower(trim((string) $other['email']), 'UTF-8')))
+            || (($phone !== '') && ($phone === pg_phone_search_national($other['phone'])));
+
+        if ($shared && pg_booking_names_differ($row['name'] ?? '', $other['name'])) {
+            return pg_booking_person_text($row['name']);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The name a booking's built-in texts give now, '' for none. Asked when a
+ * message is written, and for an e-mail again when it is sent, so a second
+ * booking made or cancelled meanwhile counts. The bookings ahead are read by
+ * their start (idx_start), in one query.
+ *
+ * @param array $row pg_booking_message_row()
+ * @return string
+ */
+function pg_booking_message_person($row)
+{
+    if (((int) ($row['id'] ?? 0) <= 0) || (trim((string) ($row['name'] ?? '')) === '')) {
+        return '';
+    }
+
+    $email = trim((string) ($row['email'] ?? ''));
+    $digits = pg_phone_search_national($row['phone'] ?? '');
+    $shared = ($email !== '') ? array("email = '" . e($email) . "'") : array();
+
+    // The digits in their order, whatever stands between them; the whole
+    // number is compared by pg_booking_message_person_among().
+    if ($digits !== '') {
+        $shared[] = "phone LIKE '%" . implode('%', str_split($digits)) . "%'";
+    }
+
+    if (!$shared) {
+        return '';
+    }
+
+    $others = db_items(
+        "SELECT name, email, phone FROM bookings
+        WHERE
+            start_at > '" . time() . "'
+            AND status IN ('requested', 'confirmed')
+            AND id <> '" . (int) $row['id'] . "'
+            AND name <> '" . e($row['name']) . "'
+            AND (" . implode(' OR ', $shared) . ")
+        LIMIT 200");
+
+    return pg_booking_message_person_among($row, is_array($others) ? $others : array());
+}
+
+/**
+ * A service as a built-in text names it: with the person the booking is for
+ * after it, "Haircut (Ayşe Yılmaz)", when there is one to name (pure).
+ *
+ * @param string $service
+ * @param string $person  pg_booking_message_person()
+ * @return string
+ */
+function pg_booking_service_for($service, $person)
+{
+    return ((string) $person !== '') ? trim($service . ' (' . $person . ')') : (string) $service;
+}
+
+/**
+ * The subject of a booking's mail before its fields are filled: the built-in
+ * one (pg_design_template_booking_mail_profile()), in whatever language it
+ * was stored, names the person after the service. A subject the site wrote
+ * is given back as it is.
+ *
+ * @param string $subject the profile's
+ * @param string $person  pg_booking_message_person()
+ * @return string
+ */
+function pg_booking_mail_subject($subject, $person)
+{
+    if ((string) $person === '') {
+        return (string) $subject;
+    }
+
+    foreach (pg_lang_wordings('Your appointment is booked: {var:1}') as $wording) {
+        if (trim((string) $subject) === str_replace('{var:1}', '^^booking_service^^, ^^booking_date^^', $wording)) {
+            return str_replace('^^booking_service^^', pg_booking_service_for('^^booking_service^^', $person), (string) $subject);
+        }
+    }
+
+    return (string) $subject;
+}
+
+/**
  * The mail-merge fields of a booking (pure), every one of
  * pg_booking_mail_field_meanings() in the shape replace_variables() takes.
  *
@@ -510,7 +679,7 @@ function pg_booking_uid_host($id)
  * @param array $booking id, start_at, end_at, status, created_at, updated_at,
  *                       service_name, staff_name
  * @param array $context host (pg_booking_uid_host()), store, place, manage_url,
- *                       meeting_url
+ *                       meeting_url, person (pg_booking_message_person())
  * @param int   $now     DTSTAMP
  * @return string CRLF line endings
  */
@@ -522,7 +691,7 @@ function pg_booking_ics($booking, $context, $now)
 
     $status = (string) ($booking['status'] ?? '');
     $states = array('cancelled' => 'CANCELLED', 'requested' => 'TENTATIVE', 'held' => 'TENTATIVE');
-    $service = trim((string) ($booking['service_name'] ?? ''));
+    $service = pg_booking_service_for(trim((string) ($booking['service_name'] ?? '')), (string) ($context['person'] ?? ''));
     $store = trim((string) ($context['store'] ?? ''));
     $staff = trim((string) ($booking['staff_name'] ?? ''));
     $manage = (string) ($context['manage_url'] ?? '');
@@ -612,6 +781,7 @@ function pg_booking_ics_attachment($campaign)
     $context = pg_booking_message_context($row) + array(
         'host'  => pg_booking_uid_host($id),
         'store' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'person' => pg_booking_message_person($row),
     );
 
     return array(
@@ -701,6 +871,7 @@ function pg_booking_message_send($row, $event, $hours = 0)
     // In the language of the visitor's request, as the manage link is; the
     // mail's sentences carry the name in the middle of a text.
     $values['service'] = pg_tr_data_text($values['service']);
+    $person = pg_booking_message_person($row);
 
     if ((string) $row['email'] !== '') {
         // The name and the account tell apart people who share an address.
@@ -712,6 +883,9 @@ function pg_booking_message_send($row, $event, $hours = 0)
             'campaign_item_id' => (int) $row['id'],
             'contact_id'       => $contact_id,
             'email_address'    => (string) $row['email'],
+            'subject'          => function ($subject) use ($person) {
+                return pg_booking_mail_subject($subject, $person);
+            },
             'fields'           => pg_booking_mail_fields($values),
             'data'             => array('booking' => $row),
         ));
@@ -721,6 +895,7 @@ function pg_booking_message_send($row, $event, $hours = 0)
         pg_sms_message_queue($action, (string) $row['phone'], array(
             'name'       => $values['name'],
             'service'    => $values['service'],
+            'built_in'   => array('service' => pg_booking_service_for($values['service'], $person)),
             'date'       => $values['date'],
             'time'       => $values['time'],
             'manage_url' => $values['manage_url'],

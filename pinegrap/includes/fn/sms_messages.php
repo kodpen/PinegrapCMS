@@ -526,18 +526,26 @@ function pg_sms_marketing_settings_fields()
 
 /**
  * One event's message with its fields filled in: the site's template, or the
- * built-in one while the template is empty.
+ * built-in one while the template is empty. The built-in one is in the
+ * reader's page language or the site's, never in the panel language of the
+ * member of staff whose act sends it.
  *
  * @param string     $event    pg_sms_message_events()
- * @param array      $fields   name => value; store is added when missing
+ * @param array      $fields   name => value; store is added when missing;
+ *                             built_in: values the built-in text takes in
+ *                             place of these
  * @param array|null $settings pg_sms_message_settings(), read when null
  * @return string
  */
 function pg_sms_message_text($event, $fields, $settings = null)
 {
-    $definitions = pg_sms_message_events();
     $settings = is_array($settings) ? $settings : pg_sms_message_settings();
-    $template = (isset($settings[$event]) && ($settings[$event]['text'] !== '')) ? $settings[$event]['text'] : $definitions[$event]['text'];
+    $template = isset($settings[$event]) ? $settings[$event]['text'] : '';
+
+    if ($template === '') {
+        $template = pg_site_lang('pg_sms_message_events', true)[$event]['text'];
+        $fields = ($fields['built_in'] ?? array()) + $fields;
+    }
 
     $fields += array('store' => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '');
 
