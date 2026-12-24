@@ -4400,8 +4400,8 @@ function ws_ai_changes_guide($asker, $channel_id)
                 . ws_ai_variant_attributes_guide();
         }
 
-        // Which of its two names is which, its pictures, and what waits
-        // until it is made (product_reach.php).
+        // Which of its two names is which, its pictures, and what a new one
+        // needs in a variant set (product_reach.php).
         if (($key === 'product') || ($key === 'product_new')) {
             $line .= '. ' . ws_pr_guide($key, $type['fields']);
         }

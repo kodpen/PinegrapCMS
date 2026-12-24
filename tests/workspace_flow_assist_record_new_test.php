@@ -100,7 +100,10 @@ function test_workspace_flow_assist_record_new_tool_args()
 {
 	pg_assert_same(array('error' => 'form: give the collection\'s form page id.'), ws_assist_rn_tool_args(array('type' => 'record_new', 'answers' => array('Title' => 'x'))));
 	pg_assert_same(array('error' => 'type: record_new or product_new.'), ws_assist_rn_tool_args(array('type' => 'form')));
-	pg_assert_true(strpos(ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'enabled' => '1')))['error'], 'never put on sale') !== false);
+
+	// On sale only when asked, and then it waits for a person; off sale is how it starts.
+	pg_assert_same(array('name', 'enabled'), array_column(ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'enabled' => '1'))), 'field'));
+	pg_assert_same(array('name'), array_column(ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'enabled' => 'false'))), 'field'));
 
 	$calls = ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('title' => 'Tomato seeds', 'name' => 'TS-1'), 'reason' => 'Asked', 'rule' => 'Seeds'));
 
@@ -132,9 +135,12 @@ function test_workspace_flow_assist_record_new_kinds()
 {
 	$types = ws_change_types();
 
-	// A new product has no "On sale": a job never puts one on sale; its price is tier 3.
+	// A job never puts a new product on sale without a person's Apply; its price is tier 3.
 	pg_assert_true(isset($types['product_new']['fields']['price']));
-	pg_assert_true(!isset($types['product_new']['fields']['enabled']));
+	pg_assert_true(isset($types['product_new']['fields']['enabled']));
+	pg_assert_true(ws_assist_rn_on_sale('product_new', 'create', array('name', 'enabled')));
+	pg_assert_same(array('enabled', 'track_stock', 'backorder', 'notes'), array_values(array_intersect(array_keys($types['product_new']['fields']), array('enabled', 'track_stock', 'backorder', 'notes'))));
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('product_new', 'create', array('name', 'track_stock')), 'as on a product already made');
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('product_new', 'create', array('name', 'price')));
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('product_new', 'create', array('name', 'title')));
 	pg_assert_same(array('create', 'delete'), $types['record_new']['actions']);
@@ -213,37 +219,39 @@ function test_workspace_flow_assist_record_new_taken_back_without_files()
 	pg_assert_same(1, substr_count($writer, 'pg_submitted_form_delete('), 'and it is asked once');
 }
 
-// A new product of a job answers for its pictures, options and prices as the
-// product kind does, at the check and again at the write (which refuses
-// before it reads or writes anything).
+// A new product of a job answers for its pictures, options, prices and
+// address as the product kind does, and for the rest as the route does.
 function test_workspace_flow_assist_record_new_product_answers_as_the_product()
 {
-	$viewer = array('id' => 1, 'role' => 0);
-	$later = array(
-		'options'          => array(array('attribute_id' => 1, 'option_id' => 1)),
-		'compare_at_price' => 5000,
-		'market_prices'    => array(1 => 4000),
-		'address'          => 'red-mug',
-	);
-
-	foreach ($later as $name => $value) {
-		$values = array('name' => 'TS-1', $name => $value);
-		$said = ws_pr_check($viewer, 'create', null, $values);
-
-		pg_assert_true($said !== '', $name . ' waits until a product is made');
-		pg_assert_same($said, ws_change_check($viewer, 'product_new', 'create', null, $values), $name . ': the same words');
-		pg_assert_same(array('ok' => false, 'error' => $said, 'id' => 0), ws_change_write($viewer, 'product_new', 'create', null, $values), $name . ': not written');
-	}
-
-	// The pictures go through the same function, before the name is asked for.
 	$check = pg_test_function_source('ws_assist_rn_check');
-	pg_assert_true(strpos($check, 'ws_pr_check($viewer, $action, $record, $values)') < strpos($check, 'FROM products WHERE name'), 'one check for every one of them');
+	$own = strpos($check, 'ws_pr_check($viewer, $action, $record, $values)');
+	$rest = strpos($check, 'ws_pf_check($action, $record, $values, $fields)');
+
+	pg_assert_true(($own !== false) && ($rest !== false) && ($own < $rest), 'the product\'s own two checks');
+	pg_assert_true($rest < strpos($check, 'FROM products WHERE name'), 'before the name is asked for');
+}
+
+function test_workspace_flow_assist_record_new_on_sale_drawer()
+{
+	$data = array(
+		'hidden' => false, 'reason' => '', 'notes' => array(), 'looked' => array(), 'rule' => '', 'warning' => '', 'approvals' => '',
+		'may_apply' => true, 'may_dismiss' => true, 'may_correct' => false, 'title' => '', 'url' => '', 'open' => 'Open',
+	);
+	$drawer = function ($fields) use ($data) {
+		return ws_assist_rn_diff_html($data, array('record_type' => 'product_new', 'record_id' => 0, 'status' => 'pending', 'fields' => json_encode($fields)), array('name' => 'Name', 'enabled' => 'On sale'), '');
+	};
+	$name = array('name' => 'name', 'from' => null, 'to' => 'MUG-1');
+	$html = $drawer(array($name, array('name' => 'enabled', 'from' => null, 'to' => true)));
+
+	pg_assert_contains('goes on sale in the shop as soon as it is applied.', implode('', $html));
+	pg_assert_false(strpos(implode('', $html), 'not on sale') !== false);
+	pg_assert_contains('not on sale', implode('', $drawer(array($name))), 'and without it, as before');
 }
 
 // A field a job's new product does not have is said, not dropped or written.
 function test_workspace_flow_assist_record_new_unknown_field_is_said()
 {
-	foreach (array('enabled', 'track_stock', 'backorder', 'notes', 'quantity') as $name) {
+	foreach (array('quantity', 'group_ids', 'no_such_field') as $name) {
 		$values = array('name' => 'TS-1', $name => 1);
 
 		pg_assert_contains($name, ws_change_check(array('id' => 1, 'role' => 0), 'product_new', 'create', null, $values), $name);
@@ -258,8 +266,8 @@ function test_workspace_flow_assist_record_new_tool_says_what_it_cannot_keep()
 
 	pg_assert_contains('images', $tool);
 
-	foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
-		pg_assert_contains($name, $tool, 'the tool names ' . $name . ' as set later');
+	foreach (array('options', 'compare_at_price', 'market_prices', 'address', 'enabled') as $name) {
+		pg_assert_contains($name, $tool, 'the tool names ' . $name);
 	}
 
 	// Values beside the ones of the kind.
@@ -269,7 +277,7 @@ function test_workspace_flow_assist_record_new_tool_says_what_it_cannot_keep()
 	pg_assert_true(!isset(ws_assist_rn_tool_args(array('type' => 'product_new', 'form' => 0, 'answers' => array(), 'fields' => array('name' => 'TS-1')))['error']), 'an empty one is nothing');
 
 	// A field's name as propose_change reads it.
-	pg_assert_contains('never put on sale', ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'product.Enabled' => '1')))['error']);
+	pg_assert_same(array('name', 'enabled'), array_column(ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'product.Enabled' => '1'))), 'field'));
 
 	// An answer that is no text was blanked.
 	$fields = array('Title' => array('id' => 1, 'control' => 'text', 'start' => ''));

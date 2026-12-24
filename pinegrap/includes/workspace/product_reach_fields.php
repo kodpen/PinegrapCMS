@@ -487,6 +487,17 @@ function ws_pf_choices($name)
  */
 function ws_pf_show($type, $name, $value, $limit = 300)
 {
+    // The groups a new product is filed into, by their names.
+    if (($type === 'product') && ($name === 'group_ids')) {
+        $ids = array_map('intval', (array) $value);
+        $names = $ids ? array_column((array) db_items("SELECT id, name FROM product_groups WHERE id IN (" . implode(', ', $ids) . ")"), 'name', 'id') : array();
+        $text = implode(' · ', array_map(function ($id) use ($names) {
+            return (trim((string) ($names[$id] ?? '')) !== '') ? $names[$id] : '#' . $id;
+        }, $ids));
+
+        return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
+    }
+
     if (($type !== 'product') || !in_array($name, ws_pf_all_names(), true)) {
         return null;
     }

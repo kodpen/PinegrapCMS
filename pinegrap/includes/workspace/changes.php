@@ -199,7 +199,7 @@ function ws_change_types()
                 'custom_field_3'          => array('text', 255, lang('Custom field 3'), 'custom_field_3'),
                 'custom_field_4'          => array('text', 255, lang('Custom field 4'), 'custom_field_4'),
                 'notes'                   => array('long', 2000, lang('Notes'), 'notes'),
-                // Written by product_reach.php (pictures on a create too): the whole
+                // Written by product_reach.php, on a create too: the whole
                 // list of pictures (file names, the main one first), one
                 // option per attribute, prices by market laid over the
                 // stored ones, the catalog name as the screen cleans it.
@@ -4796,6 +4796,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
+        } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
+            $warning = lang('The product goes on sale in the shop as soon as this is applied.');
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -6064,10 +6066,14 @@ function ws_change_write_product($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
         }
 
-        // Its pictures, the one field written once the product is made.
-        if (!empty($values['images'])) {
-            ws_pr_write(array('id' => $id), array('images' => (array) $values['images']));
-        }
+        // Its options, pictures, prices and address, written once the product
+        // is made; its zones went with it. An empty value has nothing to take
+        // away.
+        ws_pr_write(array('id' => $id), array_filter(array_diff_key(array_intersect_key($values, array_flip(ws_pr_field_names())), array('zone_ids' => 0))));
+
+        // Filed into a variant set it gets the set's form, as POST /products
+        // gives it.
+        pg_variant_set_form_joined_groups($id, array());
 
         $refused = ws_pf_write(array('id' => $id), $values);
 

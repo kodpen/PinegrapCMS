@@ -206,6 +206,7 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
     $required = $definition['required'] ?? array();
     $out = array();
     $seen = array();
+    $addresses = array();
 
     foreach ($rows as $index => $row) {
         $where = 'rows[' . (int) $index . ']: ';
@@ -269,6 +270,15 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
         }
 
         $seen[$key] = (int) $index;
+
+        // Nor one address: the second would be written as "address[1]".
+        $key = mb_strtolower((string) ($values['address'] ?? ''));
+
+        if (($key !== '') && isset($addresses[$key])) {
+            return $fail($where . lang(array('string' => 'The address {var:1} is already on row {var:2}.', 'vars' => array($values['address'], $addresses[$key]))));
+        }
+
+        $addresses[$key] = (int) $index;
         $out[] = $values;
     }
 
@@ -660,6 +670,45 @@ function ws_bulk_reach_refusal($total)
 }
 
 /**
+ * Why the rows of one card do not fit a variant set together, '' when they
+ * do: each row alone was held against the products the shop has
+ * (ws_pr_check()); here against the rows before it.
+ *
+ * @param array[] $rows field => value each, checked
+ * @return string
+ */
+function ws_bulk_create_variants($rows)
+{
+    ws_pr_load();
+
+    $shapes = array();
+
+    foreach ($rows as $index => $row) {
+        $options = array_column((array) ($row['options'] ?? array()), 'option_id', 'attribute_id');
+
+        foreach (pg_variant_set_group_ids((array) ($row['group_ids'] ?? array())) as $group_id) {
+            // The products already in it were held against each row alone.
+            $shapes[$group_id] = $shapes[$group_id] ?? array('members' => array()) + pg_variant_set_shape($group_id);
+
+            // A row stands among the members under an id no product has.
+            $fit = pg_variant_set_member_check(-1 - (int) $index, $options, $shapes[$group_id]);
+
+            if (isset($fit['clash'])) {
+                return 'rows[' . (int) $index . ']: ' . lang(array('string' => 'Row {var:1} has the same options in the same variant set.', 'vars' => array(-1 - (int) $fit['clash'])));
+            }
+
+            if ($fit) {
+                return 'rows[' . (int) $index . ']: ' . ws_pr_fit_sentence($group_id, $fit, $options, $shapes[$group_id]);
+            }
+
+            $shapes[$group_id]['members'][-1 - (int) $index] = $options;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Can Pinegrap AI write a generate change's texts: ws_bulk_generate() calls
  * it when the change is applied, with no model assistant running. Inside a
  * model assistant's request ws_ai_config() gives the assistant's settings
@@ -724,6 +773,12 @@ function ws_bulk_create_input($asker, $type, $rows)
         if ($refusal !== '') {
             return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $refusal, 'spec' => null, 'matched' => 0, 'sample' => array());
         }
+    }
+
+    $clash = ws_bulk_create_variants($checked['rows']);
+
+    if ($clash !== '') {
+        return array('ok' => false, 'error' => $clash, 'spec' => null, 'matched' => 0, 'sample' => array());
     }
 
     $spec = array(
@@ -805,18 +860,45 @@ function ws_bulk_new_value($spec, $field, $record)
 }
 
 /**
+ * What a row of new products sets beside its names, price and pictures, each
+ * under its field's label: options, compare-at price, prices by market and
+ * address.
+ *
+ * @param string $type
+ * @param array  $values the row, field => value
+ * @return string[]
+ */
+function ws_bulk_create_more($type, $values)
+{
+    $kind = ws_change_types()[$type] ?? array('fields' => array());
+    $out = array();
+
+    foreach (array('options', 'compare_at_price', 'market_prices', 'address') as $name) {
+        $field = !empty($values[$name]) ? ws_change_field($kind, $name) : null;
+
+        if ($field) {
+            $out[] = $field[2] . ': ' . ws_change_show($type, $name, $values[$name], 160);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A row of the card's sample for a new product: the name customers see
  * over the merchant's code and the price, each under the panel's label, so
  * a row whose two names are the wrong way round is seen before it is
  * applied. A row with no Product Name is known by its code, as the shop
- * shows it. What pictures the row brings stands after the price; a row that
- * brings none says nothing of them. Pure but for lang().
+ * shows it. After the price stand its options, further prices and address,
+ * what pictures the row brings, and that it goes on sale; a row that brings
+ * none of them says nothing of them. Pure but for lang().
  *
- * @param array  $values the row, field => value
- * @param string $price  its price as shown, '' for none
+ * @param array    $values the row, field => value
+ * @param string   $price  its price as shown, '' for none
+ * @param string[] $more   its other fields as shown (ws_bulk_create_more())
  * @return array label, from, to
  */
-function ws_bulk_create_sample_row($values, $price)
+function ws_bulk_create_sample_row($values, $price, $more = array())
 {
     $title = trim((string) ($values['short_description'] ?? ''));
     $code = lang('Product ID / SKU') . ': ' . (string) ($values['name'] ?? '');
@@ -829,7 +911,8 @@ function ws_bulk_create_sample_row($values, $price)
         $pictures = ($count === 1) ? lang('1 picture') : lang(array('string' => '{var:1} pictures', 'vars' => $count));
     }
 
-    $after = implode(' · ', array_filter(array($price, $pictures), 'strlen'));
+    $sale = !empty($values['enabled']) ? lang('goes on sale') : '';
+    $after = implode(' · ', array_filter(array_merge(array($price), (array) $more, array($pictures, $sale)), 'strlen'));
 
     if ($title === '') {
         return array('label' => $code, 'from' => '', 'to' => $after);
@@ -860,7 +943,7 @@ function ws_bulk_sample($asker, $spec, $ids)
     // New products: the first rows, each of the two names under its label.
     if ($spec['action'] === 'create') {
         foreach (array_slice((array) ($spec['rows'] ?? array()), 0, WS_BULK_ROWS) as $values) {
-            $out[] = ws_bulk_create_sample_row($values, isset($values['price']) ? ws_change_show($spec['type'], 'price', $values['price'], 80) : '');
+            $out[] = ws_bulk_create_sample_row($values, isset($values['price']) ? ws_change_show($spec['type'], 'price', $values['price'], 80) : '', ws_bulk_create_more($spec['type'], $values));
         }
 
         return $out;
@@ -944,7 +1027,13 @@ function ws_bulk_summary($spec, $count, $values = false)
     }
 
     if ($spec['action'] === 'create') {
-        return lang(array('string' => 'Make {var:1} new records ({var:2}), off sale unless a row puts it on sale', 'vars' => array($count, $type['label'])));
+        $on_sale = count(array_filter((array) ($spec['rows'] ?? array()), function ($row) use ($spec) {
+            return ws_pr_goes_on_sale($spec['type'], 'create', (array) $row);
+        }));
+
+        return ($on_sale > 0)
+            ? lang(array('string' => 'Make {var:1} new records ({var:2}); {var:3} of them go on sale in the shop at once', 'vars' => array($count, $type['label'], $on_sale)))
+            : lang(array('string' => 'Make {var:1} new records ({var:2}), not on sale', 'vars' => array($count, $type['label'])));
     }
 
     if ($spec['action'] === 'delete') {
@@ -1633,7 +1722,7 @@ function ws_bulk_guide($asker)
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
+        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 
