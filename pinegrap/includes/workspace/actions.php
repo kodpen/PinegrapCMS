@@ -6942,7 +6942,10 @@ function ws_handle_action($action, $request)
             $event['end'] = date('Y-m-d', (int) $event['ends_at']);
             $event['start_time'] = date('H:i', (int) $event['starts_at']);
             $event['end_time'] = date('H:i', (int) $event['ends_at']);
-            $event['can_edit'] = ws_can_edit_event($viewer, $event);
+            $right = ws_event_edit_right_of($viewer, $event);
+            $event['can_edit'] = ($right !== '');
+            // Why the kind and the people are closed to them; '' where they are not.
+            $event['kept_reason'] = ($right === 'leave') ? ws_leave_kept_reason() : '';
             $event['contact'] = ws_event_contacts_ready() ? ws_event_contact_of($viewer, $event) : null;
             unset($event['contact_id']);
 

@@ -1250,7 +1250,7 @@ function ws_event_save_check($viewer, $data)
             $about = array_filter(ws_event_named_ids($event_id), 'ws_is_team_member');
 
             if (!ws_leave_kept($kind, $scope, $people, $about)) {
-                return $fail(lang('You can change the days, the title and the note of this leave, not its kind or who it is about.'), ($kind !== 'leave') ? 'kind' : 'people');
+                return $fail(ws_leave_kept_reason(), ($kind !== 'leave') ? 'kind' : 'people');
             }
         }
     }
@@ -1559,6 +1559,17 @@ function ws_leave_kept($kind, $scope, $people, $about)
     sort($about);
 
     return ($kind === 'leave') && ($scope === 'people') && !empty($about) && ($people === $about);
+}
+
+/**
+ * What somebody whose right is over the leave alone may change: the refusal of
+ * a save, and the reason beside the fields the form keeps closed.
+ *
+ * @return string
+ */
+function ws_leave_kept_reason()
+{
+    return lang('You can change the days, the title and the note of this leave, not its kind or who it is about.');
 }
 
 /**
