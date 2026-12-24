@@ -6,7 +6,8 @@
  * addresses or full names stand in another order than the software's own one
  * (person, company, street, postcode, town, state). No country is picked
  * here: every entry of the source is compared, and each one whose order of
- * fields differs is written. Read by pinegrap/includes/fn/address_order.php.
+ * fields differs is written, but for one that only sets the company above the
+ * person. Read by pinegrap/includes/fn/address_order.php.
  *
  * Usage:  php tools/build_address_order.php <folder>
  * Needs:  PHP only. The folder holds the three sources, each unpacked:
@@ -85,14 +86,18 @@ function pg_address_order_format($format)
 }
 
 /**
- * Whether a format's fields stand in the software's own order. Pure.
+ * Whether a format's fields stand in the software's own order. The company
+ * above the person is no difference of order: nobody misreads such an
+ * address, so a country that differs in that alone (France, the Netherlands,
+ * Sweden) keeps the software's writing. One that differs in more takes its
+ * whole format, the company's line too. Pure.
  *
  * @param string $format pg_address_order_format()
  * @return bool
  */
 function pg_address_order_is_own($format)
 {
-    preg_match_all('/%([NOADZCS])/', $format, $found);
+    preg_match_all('/%([NOADZCS])/', str_replace('%O%n%N', '%N%n%O', $format), $found);
     $sorted = $found[1];
     usort($sorted, function ($a, $b) {
         return strpos('NOAZDCS', $a) - strpos('NOAZDCS', $b);
@@ -282,7 +287,8 @@ function pg_address_order_file(array $countries, array $names)
  * The countries whose postal addresses or full names stand in another order
  * than the software\'s own one (person, company, street, postcode, town,
  * state). Read by includes/fn/address_order.php; a country that is not here
- * keeps the software\'s own writing. Written by tools/build_address_order.php:
+ * keeps the software\'s own writing, one that differs only in the company
+ * standing above the person among them. Written by tools/build_address_order.php:
  * never edited by hand.
  *
  * Sources, read on ' . PG_ADDRESS_ORDER_READ . ':

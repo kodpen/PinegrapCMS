@@ -60,7 +60,7 @@ function test_address_order_other_countries_keep_todays_text()
 		}
 	}
 
-	foreach (array('TR', 'DE', 'IT', 'ES', 'PL', 'PT', 'DK', 'NO', 'GR', 'CZ') as $code) {
+	foreach (array('TR', 'DE', 'IT', 'ES', 'PL', 'PT', 'DK', 'NO', 'GR', 'CZ', 'FR', 'NL', 'AT', 'BE', 'CH', 'SE', 'FI') as $code) {
 		pg_assert_true(in_array($code, $kept, true), $code);
 	}
 
@@ -74,7 +74,6 @@ function test_address_order_of_a_country()
 		'AU' => array('Acme', 'Ada Lee', '1 Mill Street', 'Floor 2', 'Town ST 12345', 'Country'),
 		'US' => array('Ada Lee', 'Acme', '1 Mill Street', 'Floor 2', 'Town, ST 12345', 'Country'),
 		'GB' => array('Ada Lee', 'Acme', '1 Mill Street', 'Floor 2', 'Town, ST', '12345', 'Country'),
-		'FR' => array('Acme', 'Ada Lee', '1 Mill Street', 'Floor 2', '12345 Town, ST', 'Country'),
 		'BR' => array('Acme', 'Ada Lee', '1 Mill Street', 'Floor 2', 'Town-ST', '12345', 'Country'),
 		'HU' => array('Lee Ada', 'Acme', 'Town, ST', '1 Mill Street', 'Floor 2', '12345', 'Country'),
 		'JP' => array('Ada Lee', 'Acme', '1 Mill Street', 'Floor 2, Town, ST', '12345', 'Country'),
@@ -199,7 +198,8 @@ function test_address_order_tool_formats()
 	pg_assert_same('%A%n%C %Z', pg_address_order_format('%A%n%C PR %Z'));
 	pg_assert_same('〒%Z%n%S', pg_address_order_format('〒%Z%n%S'), 'a sign stays');
 	pg_assert_true(pg_address_order_is_own('%N%n%O%n%A%n%Z %C %S'));
-	pg_assert_false(pg_address_order_is_own('%O%n%N%n%A%n%Z %C'), 'the company above the person');
+	pg_assert_true(pg_address_order_is_own('%O%n%N%n%A%n%Z %C'), 'the company above the person is no difference of order');
+	pg_assert_false(pg_address_order_is_own('%O%n%N%n%A%n%C %S %Z'), 'the postcode after the town is one');
 	pg_assert_same('%N%n%O%n%A, %D %C, %S%n%Z', pg_address_order_whole('%N%n%O%n%A, %S%n%Z'), 'the town between the street and the state');
 }
 
