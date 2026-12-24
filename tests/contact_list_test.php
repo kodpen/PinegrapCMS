@@ -201,7 +201,8 @@ function test_contact_list_duplicates_order()
 
 function test_contact_list_address_line()
 {
-	pg_assert_same('Home: 1 Main St Springfield, IL 62701 US', pg_contact_list_address_line('Home', array('address_1' => '1 Main St', 'city' => 'Springfield', 'state' => 'IL', 'zip_code' => '62701', 'country' => 'US')));
+	pg_assert_same('Home: 1 Main St, Springfield, IL 62701, US', pg_contact_list_address_line('Home', array('address_1' => '1 Main St', 'city' => 'Springfield', 'state' => 'IL', 'zip_code' => '62701', 'country' => 'US')));
+	pg_assert_same('Home: Moda Cd. 5 Kadıköy, İstanbul 34710 TR', pg_contact_list_address_line('Home', array('address_1' => 'Moda Cd. 5', 'city' => 'Kadıköy', 'state' => 'İstanbul', 'zip_code' => '34710', 'country' => 'TR')));
 	pg_assert_same('', pg_contact_list_address_line('Home', array()));
 	pg_assert_same('Business: Ankara', pg_contact_list_address_line('Business', array('city' => 'Ankara')));
 }

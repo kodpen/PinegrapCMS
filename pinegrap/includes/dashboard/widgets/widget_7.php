@@ -707,7 +707,7 @@ function pg_dashboard_activity_forms($where, $limit)
         ORDER BY forms.submitted_timestamp DESC
         LIMIT " . (int) $limit) as $row) {
 
-        $who = trim(((string) $row['first_name']) . ' ' . ((string) $row['last_name']));
+        $who = pg_person_name($row['first_name'], $row['last_name']);
 
         if ($who === '') {
             $who = ((string) $row['username'] !== '') ? (string) $row['username'] : '[' . lang('Unknown') . ']';
@@ -746,7 +746,7 @@ function pg_dashboard_activity_orders($limit)
         ORDER BY orders.order_date DESC
         LIMIT " . (int) $limit) as $row) {
 
-        $who = trim(((string) $row['billing_first_name']) . ' ' . ((string) $row['billing_last_name']));
+        $who = pg_person_name($row['billing_first_name'], $row['billing_last_name']);
         $cancelled = ($row['status'] === 'cancelled');
 
         $items[] = array(

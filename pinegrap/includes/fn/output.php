@@ -3747,7 +3747,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? trim($first_name . ' ' . $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
 
     $picture = '';
 
