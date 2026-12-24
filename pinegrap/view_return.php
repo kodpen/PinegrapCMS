@@ -229,7 +229,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------------------
 
 $order = db_item(
-    "SELECT id, order_number, status, payment_method, order_date, user_id,
+    "SELECT id, order_number, status, payment_method, order_date, user_id, contact_id,
         billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '') . "
     FROM orders
@@ -816,7 +816,7 @@ echo
                             <span class="col text-end">' . h(pg_payment_method_label($order['payment_method'])) . '</span>
                         </div>' : '') : '') . '
                         <hr>
-                        <div class="fw-semibold">' . h($customer) . '</div>
+                        <div class="fw-semibold">' . (($order && pg_can_open_contact($user, $order['contact_id'])) ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $order['contact_id'] . '">' . h($customer) . '</a>' : h($customer)) . '</div>
                         ' . ($order && ((string) $order['billing_email_address'] !== '') ? '<div><a href="mailto:' . h((string) $order['billing_email_address']) . '">' . h((string) $order['billing_email_address']) . '</a></div>' : '') . '
                         ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
                     </div>

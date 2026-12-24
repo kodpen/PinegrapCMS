@@ -426,3 +426,14 @@ function test_api_returns_refund_refused_on_a_cancelled_order()
 	pg_assert_contains('409 refund_order_cancelled', api_returns_test_route('returns.update')['details']);
 	pg_assert_contains('pg_return_refund_order_open(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'));
 }
+
+// The return's screen leads to the customer's contact, for a person who may
+// open it: the order alone left the way from a return to the customer out.
+function test_view_return_leads_to_the_contact()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
+
+	pg_assert_contains('user_id, contact_id,', $screen, 'read with the order');
+	pg_assert_contains("pg_can_open_contact(\$user, \$order['contact_id'])", $screen, 'the contact\'s own access');
+	pg_assert_contains('href="edit_contact.php?id=', $screen);
+}
