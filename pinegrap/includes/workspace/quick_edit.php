@@ -680,7 +680,13 @@ function ws_quick_create_short_list($type)
 function ws_quick_create_default($type, $name, $field)
 {
     if ((string) $field[0] === 'bool') {
-        return ($type === 'product') && in_array((string) $name, array('taxable', 'shippable'), true);
+        if ($type !== 'product') {
+            return false;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+
+        return !empty(pg_new_product_defaults()[(string) $name]);
     }
 
     return ((string) $field[0] === 'ids') ? array() : '';

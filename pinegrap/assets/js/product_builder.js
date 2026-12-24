@@ -3867,7 +3867,7 @@
        takes the tick away, and gives back the one it took when it is switched
        off again. A box the person set while the card was on is theirs and is
        left alone from then on; a saved product's box never changes by itself.
-       pg_new_product_taxable() is the same rule in PHP. */
+       pg_new_product_defaults() is the same rule in PHP. */
     function pgGiftCardTax(creating) {
 
         var took = false;

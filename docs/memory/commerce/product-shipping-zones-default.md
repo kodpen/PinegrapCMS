@@ -7,6 +7,7 @@ description: Shipping zones of a new product or variant whose maker names none (
 - Every shipping zone the store has, as Add Product ticks them all. The rule is `pg_pb_new_product_zone_ids()` (`product_builder.php`): null means every zone, a list means that list, an empty list means none.
 - `pg_pb_create_product()` asks it for `relations['zone_ids']`, so a caller that leaves the key out gets every zone: `POST /products`, a supplier feed's draft, the shop import, a Workspace change of kind `product` (its card, a bulk create's rows, a job's `product_new`). A caller that wants no zone passes an empty list.
 - A maker of a variant set passes `pg_pb_new_product_zone_ids()` in `zone_ids` itself: `pg_catalog_variant_set_product()` reads a missing key as an empty list. `POST /product-groups/variant-sets`, the Workspace kind `variant_set`, the shop import and a supplier feed's set do; none of them takes a list, so a variant's zones are changed afterwards.
+- Import Products does not ask it: its new products are in no zone (`new-product-defaults.md`).
 - A product marked not shippable gets them too, as the screen posts the ticked zones whatever its Shippable switch says; switched to shippable later, it can be shipped. So does one made while the store's Shipping switch is off, where the screen draws no zones and stores none.
 - The product screen always passes its Allowed Zones, so a person who unticks all of them still gets a product that ships nowhere.
 

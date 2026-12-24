@@ -10017,7 +10017,8 @@ function _pg_tpl_product_kind($p)
         return array('selection_type' => 'donation', 'taxable' => '0', 'shippable' => '0');
     }
     $ships = !(is_array($p) && array_key_exists('shippable', $p) && !$p['shippable']);
-    return array('selection_type' => '', 'taxable' => '1', 'shippable' => $ships ? '1' : '0');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    return array('selection_type' => '', 'taxable' => pg_new_product_defaults()['taxable'] ? '1' : '0', 'shippable' => $ships ? '1' : '0');
 }
 
 // A gift card product's columns: 'gift_card' => array('subject' => …,
@@ -10030,10 +10031,11 @@ function _pg_tpl_gift_card_columns($p)
 {
     if (!is_array($p) || !isset($p['gift_card']) || !is_array($p['gift_card'])) return array();
     $card = $p['gift_card'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
     return array(
         'gift_card'               => '1',
         'shippable'               => '0',
-        'taxable'                 => '0',
+        'taxable'                 => pg_new_product_defaults(true)['taxable'] ? '1' : '0',
         'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
         'gift_card_email_format'  => 'plain_text',
         'gift_card_email_body'    => isset($card['body']) ? (string)$card['body'] : '',

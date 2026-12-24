@@ -335,6 +335,9 @@ if (!$_POST) {
         return !pg_bins_ready() || !pg_bin_is_column_heading($heading) || in_array(trim((string) $heading), $bin_import['unknown'], true);
     }));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    $products_taxed_by_default = 0;
+
     // Assume that columns do not exist until we find out otherwise.
     $address_name_column_exists = false;
     $enabled_column_exists = false;
@@ -1292,6 +1295,17 @@ if (!$_POST) {
                     }
                 }
 
+                // What a new product starts with where the file has no column
+                // for it; the result says how many are taxed that way.
+                $new_columns = pg_new_product_import_columns($column_names, pg_products_import_row_value($row, isset($gift_card_key) ? $gift_card_key : null) === '1');
+
+                foreach ($new_columns as $new_column => $new_value) {
+                    $insert_columns .= ', ' . $new_column;
+                    $insert_values .= ", '" . escape($new_value) . "'";
+                }
+
+                $products_taxed_by_default += (int) ($new_columns['taxable'] ?? 0);
+
                 // If an enabled column was not included, or its cell is empty,
                 // then set product to be enabled by default.
                 if (($enabled_column_exists == false) || (pg_products_import_row_value($row, $enabled_key) === '')) {
@@ -1671,6 +1685,12 @@ if (!$_POST) {
                 ? lang('1 product was taken off sale.')
                 : lang(array('string' => '{var:1} products were taken off sale.', 'vars' => $off_sale_facts['products']))) . ' ' . $off_sale_warning);
         }
+    }
+
+    $taxed_by_default_text = pg_new_product_import_taxed_text($products_taxed_by_default);
+
+    if ($taxed_by_default_text !== '') {
+        $liveform_view_products->add_notice(h($taxed_by_default_text));
     }
 
     // Display notices to tell the user what has been done. Redirect them to proper page.
