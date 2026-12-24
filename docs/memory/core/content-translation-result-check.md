@@ -4,7 +4,7 @@ description: pg_tr_result_check(): when a translation of a site text is refused 
 ---
 
 ## When is an answer refused?
-`pg_tr_result_check($source, $translated, $format, $keep_terms)` (`includes/translate/engines.php`) refuses an empty answer (`empty`), one whose `^^field^^` / `{var:N}` tokens differ from the source (`placeholders`) and, for an inline text, one without the same tags the same number of times (`markup`).
+`pg_tr_result_check($source, $translated, $format, $keep_terms)` (`includes/translate/engines.php`) refuses an empty answer (`empty`), one whose `^^field^^` / `{var:N}` tokens or `[[ || ]]` marks around a field differ from the source (`placeholders`, `translation-plain-text-mails.md`) and, for an inline text, one without the same tags the same number of times (`markup`).
 It also refuses as `empty` an answer that shows nothing where its source shows words (`pg_tr_text_blank()`: no character but `\p{Z}`/`\p{C}` once tags are left out and entities read). U+3000, U+00A0, `&nbsp;`, U+200B, U+FEFF, U+2060, direction marks, the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0) and the braille blank U+2800 count as blank. A lone combining mark (U+0301 with no base) does not: it draws a mark.
 Every writer calls it after `pg_tr_sanitize_incoming()`: `pg_tr_accept_result()` (Google, Pinegrap AI, Claude, browser engines), the Translations screen's save (`translations_action.php`), the external API write (`translate_api_write_one()`), the CSV import (`pg_tr_csv_import()`) and the assistant's writer (`ws_assist_tr_text_error()`).
 
