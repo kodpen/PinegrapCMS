@@ -22077,7 +22077,7 @@ const StyleDesigner = (function () {
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
             __account_title: bill[2], __document_count: '2',
-            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know which invoice it is for.'),
+            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
             __invoice_status: _sdT('{var:1} days overdue', [String(m.overdue_days)]),
@@ -83097,7 +83097,7 @@ const StyleDesigner = (function () {
                         createNode('content', { contentType: 'link', text: _sdT('Download the statement'), href: '#', cssClass: 'btn btn-sm btn-outline-secondary ms-auto',
                             _bindings: { href: '__statement_url' } })
                     ]),
-                    createNode('semantic', { tag: 'div', cssClass: 'alert alert-info', text: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know which invoice it is for.'), customName: _sdT('Unallocated Money'),
+                    createNode('semantic', { tag: 'div', cssClass: 'alert alert-info', text: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'), customName: _sdT('Unallocated Money'),
                         _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),

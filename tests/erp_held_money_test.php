@@ -264,3 +264,14 @@ function test_erp_held_money_note_in_a_saved_widget()
 	$bare = _pg_acct_invoices_held_note(array('type' => 'root', 'children' => array($head)));
 	pg_assert_same('__held_money', $bare['children'][1]['props']['_bindings']['text'], 'without a list: at the end');
 }
+
+// The API gives the money and what it took off, in the answer, its schema and
+// the dry run of the fee's draft.
+function test_erp_held_money_in_the_api()
+{
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
+
+	foreach (array('unallocated', 'unallocated_off') as $field) {
+		pg_assert_same(3, substr_count($api, "'" . $field . "' =>"), $field);
+	}
+}

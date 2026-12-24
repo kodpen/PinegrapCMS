@@ -81,8 +81,8 @@ function erp_held_money($account_id, $as_of, $direction = 'sales', $open_rows = 
 
 /**
  * The money as the account reads it: one text per currency with the amount
- * held, what its open documents of that currency come to, what is left of
- * them after the money, and what the account can do.
+ * held, what its open documents of that currency come to and what is left of
+ * them after the money; then, once, what the account can do.
  *
  * @param array  $rows       erp_held_money()
  * @param string $direction  'sales' (a customer reads it) or 'purchase' (a supplier)
@@ -102,14 +102,18 @@ function erp_held_money_texts($rows, $direction = 'sales')
 
         if ((int) $row['open'] <= 0) {
             $texts[] = $supplier
-                ? lang(array('string' => 'We have paid you {var:1} that is not yet matched to an invoice; none of your open invoices is in that currency. Please let us know what it is for.', 'vars' => $amounts[0]))
-                : lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice; none of your open invoices is in that currency. Please let us know what it is for.', 'vars' => $amounts[0]));
+                ? lang(array('string' => 'We have paid you {var:1} that is not yet matched to an invoice; none of your open invoices is in that currency.', 'vars' => $amounts[0]))
+                : lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice; none of your open invoices is in that currency.', 'vars' => $amounts[0]));
             continue;
         }
 
         $texts[] = $supplier
-            ? lang(array('string' => 'We have paid you {var:1} that is not yet matched to an invoice. Your open invoices come to {var:2}; after this money {var:3} is left. Please let us know which invoice it is for.', 'vars' => $amounts))
-            : lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice. Your open invoices come to {var:2}; after this money {var:3} is left to pay. Please let us know which invoice it is for.', 'vars' => $amounts));
+            ? lang(array('string' => 'We have paid you {var:1} that is not yet matched to an invoice. Your open invoices come to {var:2}; after this money {var:3} is left.', 'vars' => $amounts))
+            : lang(array('string' => 'Your account holds {var:1} that is not yet matched to an invoice. Your open invoices come to {var:2}; after this money {var:3} is left to pay.', 'vars' => $amounts));
+    }
+
+    if ($texts) {
+        $texts[] = lang('Please let us know what this money is for.');
     }
 
     return $texts;
@@ -206,7 +210,11 @@ function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
  *
  * An invoice or a return cancelled later is left out until the day it was
  * cancelled, as erp_aging_unallocated_sql() does: its entry is counted from
- * the day of its reversal, where the two come to nothing.
+ * the day of its reversal, where the two come to nothing. A cancelled receipt
+ * and a cheque that bounced are left out the same way: that money never came,
+ * and matched to an invoice it would not have stopped the fee either. Only
+ * there does a past day differ from erp_aging_unallocated(), which gives the
+ * ledger as it stood.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d
@@ -217,8 +225,14 @@ function erp_held_money_history($account_id, $as_of)
     $account_id = (int) $account_id;
     $day = escape($as_of);
 
+    $bounced = erp_cheques_ready()
+        ? "COALESCE((SELECT MAX(b.doc_date) FROM erp_cheques q INNER JOIN erp_cash_transactions b ON b.id = q.close_cash_id
+                    WHERE t.doc_type IN ('collection', 'payment') AND q.account_id = t.account_id AND q.status = 'bounced' AND q.open_cash_id = t.doc_id), t.doc_date)"
+        : 't.doc_date';
+
     $moves = (array) db_items("SELECT m.day, m.currency, m.at_par, SUM(m.position) AS position FROM (
-            SELECT GREATEST(t.doc_date, COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
+            SELECT GREATEST(t.doc_date, " . $bounced . ", COALESCE((SELECT MAX(x.doc_date) FROM erp_cash_transactions x
+                    WHERE t.doc_type IN ('collection', 'payment') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
                     INNER JOIN erp_invoices v ON v.id = c.doc_id AND v.status = 'cancelled'
                     WHERE t.kind IN ('invoice', 'return') AND c.account_id = t.account_id AND c.doc_type = 'cancel' AND c.doc_id = t.doc_id
                       AND c.direction <> t.direction AND c.amount = t.amount), t.doc_date)) AS day,

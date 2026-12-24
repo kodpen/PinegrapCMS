@@ -584,7 +584,7 @@ function erp_late_fee_left_out_text($fee)
 
 /**
  * What the money the account holds unmatched does to the fee, as a line of
- * text for a screen: how much it took off, and what is held today. Money that
+ * text for a screen: how much it took off, and what is held on the last day. Money that
  * took nothing off because it is in another currency than what is overdue is
  * named with that reason.
  *
@@ -606,7 +606,7 @@ function erp_late_fee_held_text($fee)
         $texts[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out((int) $fee['held_off'])));
 
         if ($held !== '') {
-            $texts[] = lang(array('string' => 'Held now: {var:1}.', 'vars' => $held));
+            $texts[] = lang(array('string' => 'Held on {var:1}: {var:2}.', 'vars' => array(prepare_form_data_for_output($fee['to'], 'date', false), $held)));
         }
     } elseif ($held !== '') {
         $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.', 'vars' => $held));
