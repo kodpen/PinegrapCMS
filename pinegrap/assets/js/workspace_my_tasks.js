@@ -26,6 +26,8 @@
  *   PGWsMyTasks.parts.menuTask(item, blockers) -> what taskMenu() reads
  *   PGWsMyTasks.parts.mark(task, helpers, onChange) -> done, or the state of
  *     a task the reader may not change
+ *   PGWsMyTasks.parts.keepRow(container, draw) -> draw() run, the row that
+ *                              had the focus keeping it
  *   PGWsMyTasks.parts.refocus(container, kind) after rows were drawn again;
  *     kind 'today' for Today's card, else the rows of taskRows()
  *
@@ -307,6 +309,21 @@
 
             return !rows || !rows.hidden;
         });
+    }
+
+    // Rows drawn again by a reading nobody pressed for: the row that holds
+    // the focus holds it again, wherever its task now stands.
+    function keepRow(container, draw) {
+        var active = document.activeElement;
+        var held = (active && container.contains(active)) ? active.closest('[data-ws-task]') : null;
+
+        draw();
+
+        var again = held && container.querySelector('[data-ws-task="' + held.getAttribute('data-ws-task') + '"]');
+
+        if (again) {
+            again.focus({ preventScroll: true });
+        }
     }
 
     function rowPlace(node) {
@@ -828,6 +845,7 @@
             mark: doneMark,
             menu: rowMenu,
             menuTask: menuTask,
+            keepRow: keepRow,
             refocus: function (container, kind) { restoreFocus(container, kind || 'rows'); }
         }
     };

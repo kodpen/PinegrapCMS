@@ -21866,6 +21866,7 @@ const StyleDesigner = (function () {
             __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
             __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
             __item_contents: _sdT('Contents') + ': 1 × ' + _sdT('Ceramic Mug'),
+            __item_booking: '',
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
             __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
@@ -54298,6 +54299,7 @@ const StyleDesigner = (function () {
             ['__item_preorder_label',    _sdT('Pre-order note')],
             ['__item_member_line',       _sdT('Member number and where the membership is open (HTML)')],
             ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
+            ['__item_booking',           _sdT('The booking a deposit holds')],
             // The item form and gift card parts' boxes show by these; their
             // rows are the order.item_forms and order.item_gift_cards lists.
             ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
@@ -77179,6 +77181,7 @@ const StyleDesigner = (function () {
                 ['__item_url',               _sdT('Product detail page URL')],
                 ['__item_ship_to',           _sdT('This item\'s shipping address')],
                 ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
+                ['__item_booking',           _sdT('The booking a deposit holds')],
                 ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
                 ['__item_has_gift_card',     _sdT('Has gift cards (1 or empty)')]
             ].concat(SW_ORDER_LINE_ENTITY_TOKENS, SW_PRODUCT_ENTITY_TOKENS)

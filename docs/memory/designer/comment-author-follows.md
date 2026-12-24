@@ -24,7 +24,7 @@ module: comments, widgets_comments
 
 ## What follows from it?
 - The author's own topics are in "Topics you follow" (Forum) and "Saved Posts" (Social) as well, while they follow.
-- An author without a contact who writes over IPv6 has no stored address (`forms.ip_address` is IPv4 only) and keeps the submitter e-mail.
+- An author without a contact who writes over IPv6 has no stored address (`forms.ip_address` is IPv4 only) and keeps the submitter e-mail; why the account does not decide here as in the erasure: `core/submission-sent-over-ipv6.md`.
 
 Tests: `tests/comment_author_follow_test.php`.
 

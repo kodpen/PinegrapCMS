@@ -966,7 +966,7 @@ if ($ap_view === 'decisions') {
             ? lang('When an accepted applicant declines, the next on the waitlist of the category is accepted by itself.')
             : lang('When an accepted applicant declines, "Call the next" accepts the next on the waitlist of the category.')) . '</p>'
         . '</section>'
-        . '<span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Show')) . '">' . $ap_filter_link('shortlist', lang('Shortlist')) . $ap_filter_link('round', lang(array('string' => 'Round {var:1}', 'vars' => array($ap_round)))) . $ap_filter_link('all', lang('All rounds')) . '</span>'
+        . '<span class="pg-seg pg-seg-wrap mb-5" role="group" aria-label="' . h(lang('Show')) . '">' . $ap_filter_link('shortlist', lang('Shortlist')) . $ap_filter_link('round', lang(array('string' => 'Round {var:1}', 'vars' => array($ap_round)))) . $ap_filter_link('all', lang('All rounds')) . '</span>'
         . '<section class="pg-card p-0 mb-5 table-responsive" aria-label="' . h(lang('Decisions')) . '"><table class="table table-hover align-middle mt-0 mb-0">'
         . '<thead><tr><th scope="col"><input type="checkbox" class="pg-checkbox" aria-label="' . h(lang('Tick all')) . '" data-pg-ap-tick-all></th><th scope="col">' . h(lang('Entry')) . '</th><th scope="col">' . h(lang('Category')) . '</th><th scope="col" class="text-end">' . h(lang('Score')) . '</th><th scope="col">' . h(lang('Decision')) . '</th><th scope="col">' . h(lang('Status')) . '</th><th scope="col"><span class="visually-hidden">' . h(lang('Actions')) . '</span></th></tr></thead>'
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
@@ -1094,7 +1094,7 @@ if ($ap_view === 'report') {
     }
 
     if ($ap_program['round'] > 1) {
-        $ap_report_html = '<span class="pg-seg mb-5" role="group" aria-label="' . h(lang('Round')) . '">' . $ap_rounds_links . '</span>' . $ap_report_html;
+        $ap_report_html = '<span class="pg-seg pg-seg-wrap mb-5" role="group" aria-label="' . h(lang('Round')) . '">' . $ap_rounds_links . '</span>' . $ap_report_html;
     }
 
     $ap_toolbar['secondary'] = array(

@@ -297,20 +297,37 @@ function ws_task_check_set($viewer, $task, $item, $checked)
         return $check;
     }
 
-    db("INSERT INTO ws_task_checks (task_id, item, checked, user_id, updated_at)
-        VALUES ('" . (int) $task['id'] . "', '" . (int) $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
-        ON DUPLICATE KEY UPDATE checked = VALUES(checked), user_id = VALUES(user_id), updated_at = VALUES(updated_at)");
+    ws_task_checks_write($viewer, $task, array((int) $item => (bool) $checked));
 
-    // A tick that changed something (1 a new row, 2 a row changed).
-    $ticked = (mysqli_affected_rows(db::$con) > 0);
+    return array('ok' => true, 'error' => '', 'field' => '');
+}
+
+/**
+ * Writes ticks on a task's own checklist, once each was let through
+ * (ws_task_check_set_check()): counted and announced once for all of them.
+ *
+ * @param array  $viewer
+ * @param array  $task
+ * @param bool[] $ticks item => ticked
+ */
+function ws_task_checks_write($viewer, $task, $ticks)
+{
+    $ticked = false;
+
+    foreach ((array) $ticks as $item => $checked) {
+        db("INSERT INTO ws_task_checks (task_id, item, checked, user_id, updated_at)
+            VALUES ('" . (int) $task['id'] . "', '" . (int) $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
+            ON DUPLICATE KEY UPDATE checked = VALUES(checked), user_id = VALUES(user_id), updated_at = VALUES(updated_at)");
+
+        // A tick that changed something (1 a new row, 2 a row changed).
+        $ticked = (mysqli_affected_rows(db::$con) > 0) || $ticked;
+    }
 
     ws_task_progress_refresh($task['id']);
 
     if ($ticked) {
         ws_task_updated_announce($task['id'], array('ticks'));
     }
-
-    return array('ok' => true, 'error' => '', 'field' => '');
 }
 
 /**
@@ -981,6 +998,63 @@ function ws_task_item_add($viewer, $task, $text, $app_id = 0)
 }
 
 /**
+ * A task's description with items added to its checklist: "- [ ]" lines
+ * after its last item, or at its end when it has none yet. Pure.
+ *
+ * @param string   $description
+ * @param string[] $texts each one line, in their order
+ * @return string
+ */
+function ws_task_items_added($description, $texts)
+{
+    $items = array();
+
+    foreach ((array) $texts as $text) {
+        $items[] = '- [ ] ' . $text;
+    }
+
+    if (empty($items)) {
+        return (string) $description;
+    }
+
+    $lines = preg_split('/\r\n|\r|\n/', (string) $description);
+    $last = -1;
+    $code = false;
+
+    foreach ($lines as $index => $line) {
+        if ($code) {
+            $code = ws_code_fence_close($line, $code) ? false : $code;
+            continue;
+        }
+
+        if (ws_code_fence_open($line) !== null) {
+            $code = $line;
+            continue;
+        }
+
+        if (preg_match('/^\s*[-*]\s\[( |x|X)\]\s+(.+)$/u', $line)) {
+            $last = $index;
+        }
+    }
+
+    if ($last >= 0) {
+        array_splice($lines, $last + 1, 0, $items);
+
+        return implode("\n", $lines);
+    }
+
+    $body = rtrim(implode("\n", $lines));
+
+    // A block of code left open runs to the end of the text: it is closed
+    // first, or the items would be read as lines of code and never shown.
+    if ($code) {
+        $body .= "\n```";
+    }
+
+    return (($body === '') ? '' : $body . "\n\n") . implode("\n", $items);
+}
+
+/**
  * The checks ws_task_item_add() makes, without writing: the description the
  * item would give the task, so that the API's dry run meets the same
  * refusals.
@@ -1010,43 +1084,7 @@ function ws_task_item_add_check($viewer, $task, $text)
         return $fail(lang('Write the item first.'));
     }
 
-    $lines = preg_split('/\r\n|\r|\n/', (string) $task['description']);
-    $last = -1;
-    $code = false;
-
-    foreach ($lines as $index => $line) {
-        if ($code) {
-            $code = ws_code_fence_close($line, $code) ? false : $code;
-            continue;
-        }
-
-        if (ws_code_fence_open($line) !== null) {
-            $code = $line;
-            continue;
-        }
-
-        if (preg_match('/^\s*[-*]\s\[( |x|X)\]\s+(.+)$/u', $line)) {
-            $last = $index;
-        }
-    }
-
-    $item = '- [ ] ' . $text;
-
-    if ($last >= 0) {
-        array_splice($lines, $last + 1, 0, array($item));
-    } else {
-        $body = rtrim(implode("\n", $lines));
-
-        // A block of code left open runs to the end of the text: it is closed
-        // first, or the item would be read as a line of code and never shown.
-        if ($code) {
-            $body .= "\n```";
-        }
-
-        $lines = ($body === '') ? array($item) : array($body, '', $item);
-    }
-
-    $description = implode("\n", $lines);
+    $description = ws_task_items_added((string) $task['description'], array($text));
 
     if (mb_strlen($description) > 8000) {
         return $fail(lang('The description is full: the item does not fit.'));
