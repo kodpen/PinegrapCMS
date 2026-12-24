@@ -2312,7 +2312,7 @@
     "Send at": "Gönderim zamanı",
     "Send at a specific time": "Belirli bir saatte gönder",
     "Send at least one of name, color, parent_id or before_id.": "name, color, parent_id ya da before_id alanlarından en az birini gönderin.",
-    "Send at least one of name, description, email_subscription or subscription_type.": "name, description, email_subscription ya da subscription_type alanlarından en az birini gönderin.",
+    "Send at least one of name, description, email_subscription, subscription_type, by_rule or rules.": "name, description, email_subscription, subscription_type, by_rule veya rules alanlarından en az birini gönderin.",
     "Send at least one of question, options, multiple, anonymous or closes_at.": "question, options, multiple, anonymous ya da closes_at alanlarından en az birini gönderin.",
     "Send at least one of question, options, multiple, anonymous, closes_at, a picture or remove_picture.": "question, options, multiple, anonymous, closes_at, bir görsel ya da remove_picture alanlarından en az birini gönderin.",
     "Send at least one of user_id, review_on, interval_months or reviewed.": "user_id, review_on, interval_months veya reviewed alanlarından en az birini gönderin.",

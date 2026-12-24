@@ -205,7 +205,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units of its currency; null removes.',
+				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -272,7 +272,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -321,7 +321,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units; null removes.',
+				'market_prices' => 'store_markets id to minor units; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -391,7 +391,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -2081,6 +2081,18 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'store.markets',
+			'method'  => 'GET',
+			'path'    => '/store/markets',
+			'scope'   => 'orders:read',
+			'handler' => 'api_store_markets_list',
+			'returns' => array('list' => 'StoreMarket'),
+			'summary' => 'Markets with their currency and countries',
+			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
+			'params'  => array()
+		),
+
+		array(
 			'id'      => 'store.states.get',
 			'method'  => 'GET',
 			'path'    => '/store/states/{id}',
@@ -3004,7 +3016,7 @@ function api_schema() {
 			'handler' => 'api_contact_groups_list',
 			'returns' => array('list' => 'ContactGroup'),
 			'summary' => 'Contact groups',
-			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now). A user-role account sees only the groups given to it.',
+			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now); rules are its conditions, null for an account with the user role. A user-role account sees only the groups given to it.',
 			'details' => 'With email_subscription its members also choose whether they get campaigns. subscription_type open offers the group to every contact on the e-mail preferences page, closed only to its members. computed_at is when the rules last ran to the end. The user-role limit applies to an account with the contacts right, as on the contact screens.',
 			'params'  => array(
 				array('name' => 'email_subscription', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the groups that take e-mail subscriptions, or only the ones that do not.'),
@@ -3038,12 +3050,15 @@ function api_schema() {
 			'returns' => 'ContactGroup',
 			'status'  => 201,
 			'summary' => 'Create a contact group',
-			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise), as on the contact group screens. Put contacts in with POST /contact-groups/{id}/members.',
+			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise). Put contacts in with POST /contact-groups/{id}/members, or send by_rule true with rules: they fill it within about an hour, at once with POST /contact-groups/{id}/refresh. A dry run answers matching_contacts, how many contacts the rules select now.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out.',
 			'params'  => array(
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shown with the group on the e-mail preferences page when it takes subscriptions.'),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool', 'description' => 'Campaigns may be sent to it, and its members choose whether they get them. Off when left out.'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.')
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.'),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand. Off when left out, also with rules sent.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.')
 			)
 		),
 
@@ -3057,13 +3072,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'ContactGroup',
 			'summary' => 'Rename or change a contact group',
-			'description' => 'Only what is sent is changed. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail, so switching it back on finds them again; subscription_type is kept while it is off. An account with the user role may change the groups given to it, as on the group screen. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed; rules replace all the group\'s rules. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail; subscription_type is kept while it is off. A dry run with by_rule or rules answers matching_contacts, how many contacts the rules select now. An account with the user role may change the groups given to it, but not their rules (403). Use POST, not PATCH, on IIS.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
 			'params'  => array(
 				array('name' => 'id',                 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'))
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed')),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand; false keeps the rules for later.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.'),
+				array('name' => 'existing_members',   'in' => 'body', 'type' => 'enum', 'values' => array('keep', 'remove', 'to_rule'), 'description' => 'Only when by_rule turns on: the members put in before stay for good (keep, the default), leave now, or stay only while the rules select them (to_rule).')
 			)
 		),
 

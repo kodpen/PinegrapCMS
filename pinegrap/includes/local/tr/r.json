@@ -2942,6 +2942,7 @@
     "Rules and variables can be brought back from the snapshot “Before clean-up”; files and shared components leave as their own screens remove them.": "Kurallar ve değişkenler “Temizlikten önce” anlık görüntüsünden geri getirilebilir; dosyalar ve ortak bileşenler kendi ekranlarının kaldırdığı gibi gider.",
     "Rules are kept by a support e-mail box only.": "Kuralları yalnızca destek e-posta kutusu tutar.",
     "Rules by category or brand": "Kategoriye ya da markaya göre kurallar",
+    "Rules for contact groups wait for the database update.": "Kişi gruplarının kuralları veritabanı güncellemesini bekliyor.",
     "Rules heading": "Kurallar başlığı",
     "Rules name another folder, not {var:1}": "Kurallar başka bir klasörü gösteriyor, {var:1} değil",
     "Rules never remove these members. Remove them now, or let the rules decide them: those the rules do not select leave at the next refresh.": "Kurallar bu üyeleri hiçbir zaman çıkarmaz. Onları şimdi çıkarın ya da kuralların karar vermesine izin verin: kuralların seçmedikleri bir sonraki yenilemede gruptan çıkar.",

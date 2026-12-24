@@ -79,10 +79,10 @@ function test_audiences_shop_off_save_refuses_new_and_keeps_stored()
 function test_audiences_shop_off_screen_asks_before_it_saves()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contact_group.php');
-	$check = strpos($screen, "pg_audience_shop_refused(\$posted_rules['rules'], \$group_rules['rules'])");
+	$check = strpos($screen, "pg_audience_save_refusals(\$id, \$posted_rules, \$group_rules['rules'], ");
 
 	pg_assert_true($check !== false, 'asked with the stored row, not the request');
-	pg_assert_true($check < strpos($screen, 'UPDATE contact_groups SET kind = ?'), 'before the write');
+	pg_assert_true($check < strpos($screen, 'pg_audience_save($id'), 'before the write');
 }
 
 // Runs the editor in Node on a small document and returns what $steps log;
