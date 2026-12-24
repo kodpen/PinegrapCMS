@@ -14,14 +14,13 @@ description: TH4 and TH5 of plans/canvas-3d-drawings.md: words and pictures laid
 - Tests: the twins over a turned, mirrored, cropped and stretched drawing; a redraw that moves, turns and drops the thing; a text sized by hand is carried; a longer translation; a copy of both.
 - Screen check: a price typed on a tag, then made longer; the drawing moved, its recipe changed, the page in a second language; 1440 and 390 px.
 
-## What does TH5 build?
-- For the open canvas (`canvas_asked`): `includes/workspace/canvas_ai_drawing3d.php`, a group `drawing3d` in `ws_ai_tool_groups()` (words: 3d, boyut, render, kapak, cover, illüstr, illustr, ikon, icon, nesne, object, maket, mockup; also a canvas that holds a drawing).
-- `read_3d_guide`: the catalogue's `start` and `things`, then the recipes of the examples nearest the request (common words with `request` and `shows`), two at most and only what the 12,000 characters of an answer hold; `part` shapes or movement gives that part, `layer` the recipe of a drawing on this canvas.
-- `draw_3d`: `scene`, or `from` (d1, or a layer) with `change`; both a JSON text. Always a draft. The answer: the drawing's name (d1, d2 …), the things' places, the free side, where words fit, `notes`; or the refusal's reason. The look goes to the model by `ws_ai_images_messages()`, the last two alone; a model without sight is told so.
-- A scene without `size` gets the board's shape (long side 1600); one with a see-through ground 1200 x 1200.
-- `change_canvas` adds type `drawing3d` { `drawing`, `cover` true or x, y, w, h }: the draft laid at once, the full size after. A text or picture takes `on` { `drawing` or `layer`, `item` } in place of x and y. Checks in `ws_talk_canvas_ops_check()`, steps in `M.assistApply()`.
-- The words both assistants read (`ws_talk_canvas_ops_text()`): 3D for things, scenes, covers; the flat tools for charts, diagrams, layouts, icons of one colour. Look at the draft before placing it, at most three rounds. Words, prices and numbers are text layers, never asked of the drawing; the face they go on is `blank`; the title goes on the free side.
+## What does TH5 build? (read `-assistant.md` first: the budget, the guide's one answer, `as`, what is told)
+- For the open canvas (`canvas_asked`): `includes/workspace/canvas_ai_drawing3d.php`, a group `drawing3d` in `ws_ai_tool_groups()`: the words of the group `canvas` and 3d, boyut, render, kapak, cover, ikon, icon, nesne, object, maket, mockup, hikâye, hikaye, story; also a canvas that holds a drawing.
+- `read_3d_guide`: the guide with the two nearest examples in one answer; `part` movement gives that part, `layer` the recipe of a drawing on this canvas.
+- `draw_3d`: `as` ground or thing with a `scene`, or `from` (d1, or a layer) with `change`; both a JSON text. Always a draft. The answer: the drawing's name (d1, d2 …), the things' places, the free side, where words fit, `notes`; or the refusal's reason. The look goes to the model by `ws_ai_images_messages()`, the last two alone; a model without sight is told so.
+- `change_canvas` adds type `drawing3d` { `drawing`, `name`, `cover` true or x, y, w, h }: the draft laid at once, the full size after. A text or picture takes `on` { `drawing` or `layer`, `item` } in place of x and y. Checks in `ws_talk_canvas_ops_check()`, steps in `M.assistApply()`.
+- Tests: a request's words with and without the group; the nearest examples; the guide whole in one answer; a drawing within eight calls with two refusals; `as` over a tall and a wide board.
 - Claude: `GET …/requests/{id}/3d-guide`, `POST …/3d-drafts`, `GET …/3d-drafts/{n}/picture`, gated and told as its canvas-photos route.
-- The work list: "Drew a 3D draft", "Placed a 3D drawing". Counted per answer: 6 drafts, 3 placed. Each tool and route gets its row in the register (`workspace/pinegrap-ai-parity-register.md`).
+- The work list: "Drew a 3D draft", "Placed a 3D drawing". Per answer 6 drafts, 3 placed. Each tool and route gets its row in the register (`workspace/pinegrap-ai-parity-register.md`).
 
-Related: docs/memory/plans/canvas-3d-drawings-layer.md, docs/memory/ui/image-editor-attach.md, docs/memory/workspace/assistant-canvas-photos.md
+Related: docs/memory/plans/canvas-3d-drawings-assistant.md, docs/memory/plans/canvas-3d-drawings-layer.md, docs/memory/ui/image-editor-attach.md

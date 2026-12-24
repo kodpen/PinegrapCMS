@@ -4,7 +4,7 @@ description: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a chann
 ---
 
 ## What does TH6 build?
-- The same tools for `draw_canvas` and `edit_canvas`, in a talk and in a channel, a model assistant too. `draw_canvas` takes `drawing` as the ground under its SVG or layers.
+- The same tools for `draw_canvas` and `edit_canvas`, in a talk and in a channel, a model assistant too. `draw_canvas` takes `drawing` as the ground under its SVG or layers; since no board is there yet, the recipe's `size` stands and the canvas takes the drawing's shape.
 - `edit_canvas`: an add of type `drawing3d`, `on` for a text or picture, and the operation `redraw` { layer, drawing }: the new pixels and recipe in the same layer, words with `on` moved to their new places.
 - "Make the box green and turn it a little": `read_3d_guide` with `layer`, `draw_3d` with `from` that layer and a small `change`, `redraw`.
 - The outline and `ws_canvas_read()` tell a drawing's things with their boxes, its free side and word places, not the recipe.

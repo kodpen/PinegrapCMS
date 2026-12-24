@@ -26,6 +26,10 @@ description: Decisions made, product part 334 (2026-12-24): the owner on 3D draw
 - He wants the object inside the canvas too: "hatta artifact canvas içinde 3d objede üretip koyabilirsek güzel bir tasarım motoruna döner".
 - The plan's reading: the object turns by pictures drawn from all sides, not by a 3D engine on the page; the 3D file (GLB) is a download.
 
+## Is the model behind Pinegrap AI good enough for it? (owner, 2026-12-24)
+- He asked for a trial, "her birisi 1 görsel üretsin ki kapasitesini gerçek ölçelim", and saw every result as it came, the weak ones too (`plans/canvas-3d-drawings-assistant.md`). His answer: "gayet yeterli".
+- The plan's reading: 3D drawings need no stronger model, and the list of ready things stays as it is for now.
+
 ## Who may draw, and how much?
 - Which licence has 3D drawings and how many a day is set at Kodpen, never in the software; the software shows the numbers and what is left.
 - A site without it sees no trace of the feature but the row on Connections.

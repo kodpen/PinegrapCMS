@@ -15,7 +15,7 @@ description: Plan canvas-3d-drawings: what a drawing's answer holds: states, fil
 - `turn` {picture, frames, columns, rows, side}; `loop` {pictures, seconds, width, height, clear}.
 
 ## What does the catalogue hold?
-- `version`; `guide`, English text for an assistant in four parts: `start` (about 6,000 characters), `things` (the list, 4,500), `shapes` (4,300), `movement` (1,900).
+- `version`; `guide`, English text for an assistant in four parts: `start` (6,500 characters), `things` (the list, 4,300), `shapes` (4,400), `movement` (1,900).
 - `groups` {key: words}; `things` {name: {en, tr, group, size [w, d, h], places {place: {color, share}}, bars, floats, words, picture}}. `places` are the parts that take a colour, `bars` marks a face with bars that stand for words, `words` are further search words; a picture's address is made from the thing's name (contract), not read from `picture`.
 - `limits`, `kinds` (the fields each kind takes); `examples` {how, rules, list [{name, picture, request {en, tr}, shows, words, size, free, places, write, scene}]}: eight finished drawings, each with the request it answers.
 
