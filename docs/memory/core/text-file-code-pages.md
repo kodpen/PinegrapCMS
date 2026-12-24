@@ -5,8 +5,9 @@ module: unspaced_text
 ---
 
 ## Which encoding is a file that is not UTF-8 read in?
-- `pg_text_file_encoding($bytes, $language)` (`includes/fn/unspaced_text.php`) answers for the whole file, in this order: a two-byte or Thai page told by `pg_csv_country_encoding()`; the one-byte Windows page of the site's own language (`pg_text_code_page()`); Windows-1254; Windows-1252.
+- `pg_text_file_encoding($bytes, $language)` (`includes/fn/unspaced_text.php`) answers for the whole file, in this order: what the bytes say (below); a two-byte or Thai page told by `pg_csv_country_encoding()`; the one-byte Windows page of the site's own language (`pg_text_code_page()`); Windows-1254; Windows-1252.
 - The site's own language is `pg_tr_source_language()`, never the panel language of the person importing: a German accountant of a Polish shop still gets files from Polish computers.
+- On an English site, which is also one whose owner never set a language, the store's country (`countries.default_selected`) answers with its first language of `pg_lang_country_languages()` (`pg_text_files_language()`); Montenegro counts as `sr-Latn`. Any other site language wins over the country; a country not in that table changes nothing.
 - Pages: 1250 Polish, Czech, Slovak, Hungarian, Slovenian, Croatian, Bosnian, Albanian, Romanian; 1251 Russian, Ukrainian, Belarusian, Bulgarian, Macedonian, Serbian, Kazakh, Kyrgyz, Mongolian, Tajik; 1252 Icelandic, Faroese; 1253 Greek; 1255 Hebrew, Yiddish; 1256 Arabic, Persian, Urdu; 1257 Estonian, Latvian, Lithuanian; 1258 Vietnamese. Every other language stays at 1254, which holds the letters, curly quotes and euro sign of Western Europe too.
 - A language written in two alphabets follows its subtag: `sr-Latn` is 1250, `sr` 1251.
 

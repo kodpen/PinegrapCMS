@@ -79,6 +79,53 @@ function test_text_code_pages_by_the_language_of_the_site()
 	pg_assert_same('UTF-8', pg_text_file_encoding('', 'pl'));
 }
 
+function test_text_code_pages_the_country_of_an_english_site()
+{
+	$pages = array(
+		'Windows-1250' => array('PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'BA', 'AL', 'RO', 'ME'),
+		'Windows-1251' => array('RU', 'UA', 'BY', 'BG', 'MK', 'RS', 'KZ'),
+		'Windows-1252' => array('IS'),
+		'Windows-1253' => array('GR', 'CY'),
+		'Windows-1254' => array('US', 'GB', 'DE', 'TR', 'XX', ''),
+		'Windows-1255' => array('IL'),
+		'Windows-1256' => array('SA', 'EG', 'AE', 'MA', 'IR', 'PK'),
+		'Windows-1257' => array('EE', 'LV', 'LT'),
+		'Windows-1258' => array('VN'),
+	);
+
+	foreach ($pages as $page => $countries) {
+		foreach ($countries as $country) {
+			pg_assert_same($page, pg_text_code_page(pg_text_files_language('en', $country)), 'English site, ' . $country);
+		}
+	}
+
+	foreach (array('JP' => 'ja', 'CN' => 'zh-CN', 'TW' => 'zh-TW', 'HK' => 'zh-TW', 'KR' => 'ko', 'TH' => 'th', 'pl' => 'pl', 'US' => 'en') as $country => $language) {
+		pg_assert_same($language, pg_text_files_language('en', $country));
+	}
+
+	pg_assert_same('pl', pg_text_files_language('en-GB', 'PL'));
+	pg_assert_same('pl', pg_text_files_language('', 'PL'));
+	pg_assert_same('pl', pg_text_files_language('pl', 'US'), 'a language that was set wins');
+	pg_assert_same('de', pg_text_files_language('de', function () {
+		pg_assert_true(false, 'the country is not read for it');
+	}));
+
+	// What the shop sees.
+	foreach (array('PL' => array('Windows-1250', "Żółta łódź;1\n"), 'GR' => array('Windows-1253', "Καλημέρα Άννα;1\n")) as $country => list($page, $text)) {
+		$bytes = text_code_pages_test_bytes($text, $page);
+
+		if ($bytes !== '') {
+			$encoding = pg_text_file_encoding($bytes, pg_text_files_language('en', $country));
+			pg_assert_same($text, pg_text_file_utf8($bytes, $encoding), $country);
+		}
+	}
+
+	$korean = mb_convert_encoding("이름,주소\n홍길동,서울특별시\n", 'UHC', 'UTF-8');
+	pg_assert_same('UHC', pg_text_file_encoding($korean, pg_text_files_language('en', 'KR')));
+	$japanese = mb_convert_encoding("名前,住所\n山田花子,東京都\n", 'SJIS-win', 'UTF-8');
+	pg_assert_same('SJIS-win', pg_text_file_encoding($japanese, pg_text_files_language('en', 'JP')));
+}
+
 function test_text_code_pages_a_byte_the_page_has_no_letter_for()
 {
 	// 0x8E is Ž in Windows-1252 and nothing in Windows-1254.

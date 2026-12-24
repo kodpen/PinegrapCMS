@@ -567,14 +567,49 @@ function pg_text_encoding_label($encoding)
 }
 
 /**
- * The language the site itself is written in, which is the one of the
- * computers its files come from; not the panel language of the reader.
+ * The language of the computers the site's files come from: the one the site
+ * is written in, not the panel language of the reader; on an English site
+ * the one of the store's country.
  *
  * @return string
  */
 function pg_text_site_language()
 {
-    return function_exists('pg_tr_source_language') ? pg_tr_source_language() : '';
+    return pg_text_files_language(function_exists('pg_tr_source_language') ? pg_tr_source_language() : '', function () {
+        // db_value() ends the request without a connection.
+        return (class_exists('db', false) && !empty(db::$con)) ? pg_address_default_country() : '';
+    });
+}
+
+/**
+ * The language a site's files are read by. English is also the value of a
+ * site nobody set a language for, so there the store's country answers, with
+ * its first language of pg_lang_country_languages(); any other language wins
+ * over the country.
+ *
+ * @param string          $language the site's own
+ * @param string|callable $country  two letters, or a function that returns
+ *                                  them (asked only on an English site)
+ * @return string
+ */
+function pg_text_files_language($language, $country)
+{
+    $language = (string) $language;
+
+    if (!preg_match('/^(?:en(?:[-_].*)?)?$/i', $language)) {
+        return $language;
+    }
+
+    $country = strtoupper((string) (is_callable($country) ? call_user_func($country) : $country));
+
+    // Serbian is written in the Latin alphabet there.
+    if ($country === 'ME') {
+        return 'sr-Latn';
+    }
+
+    $languages = pg_lang_country_languages($country);
+
+    return $languages ? $languages[0] : $language;
 }
 
 /**
