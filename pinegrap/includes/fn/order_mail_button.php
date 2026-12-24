@@ -25,16 +25,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether an order's e-mail draws the button: the order names an account and
- * that account is still there. Pure.
+ * Whether an order's e-mail draws the button: the order names the buyer's
+ * account and that account is still there. A counter sale names the member of
+ * staff who sold it, so nobody who gets its e-mail could open it. Pure.
  *
- * @param array|false|null $order user_id (the order's) and account_id (that
- *                                account's own row, empty when it is gone)
+ * @param array|false|null $order user_id (the order's), account_id (that
+ *                                account's own row, empty when it is gone) and
+ *                                type ('local' for a counter sale)
  * @return bool
  */
 function pg_order_mail_button_has_account($order)
 {
     return is_array($order)
+        && ((string) ($order['type'] ?? '') !== 'local')
         && ((int) ($order['user_id'] ?? 0) > 0)
         && ((int) ($order['account_id'] ?? 0) === (int) $order['user_id']);
 }
@@ -49,7 +52,7 @@ function pg_order_mail_button_has_account($order)
 function pg_order_mail_button_drawn($order_id)
 {
     return pg_order_mail_button_has_account(db_item(
-        "SELECT orders.user_id, user.user_id AS account_id
+        "SELECT orders.user_id, user.user_id AS account_id" . (pg_schema_has('orders', 'type') ? ', orders.type' : '') . "
         FROM orders
         LEFT JOIN user ON user.user_id = orders.user_id
         WHERE orders.id = '" . (int) $order_id . "'"));
@@ -228,8 +231,8 @@ function pg_order_mail_button_cut($before, $after)
             continue;
         }
 
-        // The paragraph that ends in a colon led to the link, unless another
-        // link follows, which it leads to as well.
+        // The paragraph that ends in a colon led to the link, when nothing
+        // follows that it may lead to as well.
         if ($lead_in && (strcasecmp($tag, '</p>') === 0)) {
             $lead_in = false;
             $paragraph = strripos($open, '<p');
@@ -238,7 +241,7 @@ function pg_order_mail_button_cut($before, $after)
 
             if ((preg_match('~^<p[\s>]~i', $content) === 1) && (preg_match('~[:：]$~u', $text) === 1)
                 && (preg_match('~<(?:a|img)\b~i', $content) !== 1)
-                && (preg_match('~^\s*(?:<(?!a\b|/)[^>]*>\s*)*<a\b~i', $after) !== 1)) {
+                && (preg_match('~^\s*(?:</|$)~', $after) === 1)) {
                 $before = substr($open, 0, $paragraph);
                 continue;
             }

@@ -12,12 +12,13 @@ module: order_mail_button
 
 ## Which mail has no button?
 - The one of an order that belongs to no account (or to one deleted since): nobody could open it, and the order is written in the mail itself. An account opened at that order (`pg_order_auto_register()`) counts: the order names it before the receipt is sent.
+- The one of a counter sale (`orders.type` `local`): its account is the cashier's, not the buyer's.
 - `pg_order_mail_button_drawn($order_id)` is the rule. Any other mail of an order that links to it asks the same function, or sends its drawn HTML through `pg_order_mail_button_fitted($html, $order_id)`.
 
 ## How is the button taken out?
 - From the drawn mail, when it is sent (`pg_order_complete_receipt()`); no stored page or template changes, so shipped templates and mails a site designed itself behave alike.
 - It is known by its address, not its words: a page of this site with this order's number in `order_id` or `oid`, or in `id` on the order page. A script of the software directory (parcel tracking) and another site's address stay.
-- The elements left empty around it go too, and the paragraph before it that ends in a colon ("Your order and its receipt are also on the order page:"), unless another link follows. A table cell beside others stays without its colour.
+- The elements left empty around it go too, and the paragraph before it that ends in a colon ("Your order and its receipt are also on the order page:"), when nothing else follows the button. A table cell beside others stays without its colour.
 - A link inside a sentence, or on the order's number, leaves its words.
 
 ## Why does the sign-in page not lead to My Account?

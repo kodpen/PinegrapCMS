@@ -29,6 +29,8 @@ function test_order_mail_button_needs_an_account()
 	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '0', 'account_id' => null)), 'a guest');
 	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => null)), 'an account deleted since');
 	pg_assert_false(pg_order_mail_button_has_account(false), 'no order');
+	pg_assert_true(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => '')), 'a site order');
+	pg_assert_false(pg_order_mail_button_has_account(array('user_id' => '7', 'account_id' => '7', 'type' => 'local')), 'a counter sale: the account is the cashier\'s');
 }
 
 function test_order_mail_button_removed_once_and_twice()
@@ -81,6 +83,9 @@ function test_order_mail_button_takes_the_line_that_led_to_it()
 
 	$other = '<p><a href="/shop">Shop</a></p>';
 	pg_assert_same('<div>' . $lead . $other . '</div>', order_mail_button_test_cut('<div>' . $lead . $link . $other . '</div>'), 'it leads to another link too');
+
+	$text = '<p>Your invoice comes later.</p>';
+	pg_assert_same('<div>' . $lead . $text . '</div>', order_mail_button_test_cut('<div>' . $lead . $link . $text . '</div>'), 'something follows');
 }
 
 function test_order_mail_button_in_a_table()
