@@ -29,6 +29,19 @@ validate_contacts_access($user);
 $requested_contact_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
 $id = is_scalar($requested_contact_id) ? (int) $requested_contact_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $id . "'") < 1)) {
+    // A saved link to a contact merged into another opens the one that
+    // stayed, for whoever may open that one; for anybody else it is a link
+    // to a contact that is not there.
+    if (!$_POST && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+        $stayed_id = pg_contact_merged_into($id);
+
+        if (($stayed_id > 0) && validate_contact_access($user, $stayed_id)) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?' . http_build_query(array('id' => $stayed_id) + $_GET));
+            exit;
+        }
+    }
+
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
