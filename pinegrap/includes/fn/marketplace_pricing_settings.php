@@ -501,23 +501,33 @@ function mp_pricing_settings_save($account_id, $rules, $user_id)
 }
 
 /**
- * The categories a rule can name: id => name with its parents, in name
- * order.
+ * The categories a rule can name, from the product group rows: id => name
+ * with its parents. A group in the Recycle Bin is left out, unless a rule
+ * names it: that rule still prices the products listed in the group, so it
+ * is shown with the bin said beside its name. Pure but for lang().
  *
+ * @param array $rows       id, name, parent_id and, where the bin is there, recycled
+ * @param array $ruled_ids  the categories a rule names
  * @return array
  */
-function mp_pricing_settings_categories()
+function mp_pricing_settings_category_names($rows, $ruled_ids)
 {
-    $rows = (array) db_items("SELECT id, name, parent_id FROM product_groups ORDER BY name");
     $by_id = array();
+    $ruled = array_flip(array_map('intval', (array) $ruled_ids));
 
-    foreach ($rows as $row) {
+    foreach ((array) $rows as $row) {
         $by_id[(int) $row['id']] = $row;
     }
 
     $names = array();
 
     foreach ($by_id as $id => $row) {
+        $binned = !empty($row['recycled']);
+
+        if ($binned && !isset($ruled[$id])) {
+            continue;
+        }
+
         $path = array((string) $row['name']);
         $seen = array($id => true);
         $parent = (int) $row['parent_id'];
@@ -528,8 +538,23 @@ function mp_pricing_settings_categories()
             $parent = (int) $by_id[$parent]['parent_id'];
         }
 
-        $names[$id] = implode(' › ', $path);
+        $names[$id] = implode(' › ', $path) . ($binned ? ' (' . lang('In the Recycle Bin') . ')' : '');
     }
+
+    return $names;
+}
+
+/**
+ * The categories a rule can name (mp_pricing_settings_category_names()), in
+ * name order.
+ *
+ * @return array
+ */
+function mp_pricing_settings_categories()
+{
+    $names = mp_pricing_settings_category_names(
+        db_items("SELECT id, name, parent_id" . (pg_catalog_bin_ready() ? ", recycled" : "") . " FROM product_groups ORDER BY name"),
+        db_values("SELECT DISTINCT scope_id FROM marketplace_price_rules WHERE scope = '" . MP_PRICING_SCOPE_CATEGORY . "'"));
 
     uasort($names, function ($a, $b) {
         return pg_geo_label_compare($a, $b, true);
