@@ -13,7 +13,7 @@ module: collection_rows
 - `pg_coll_rows_delete_question($question, $count, $many)` (pure) adds "Its N rows of Record rows fields are deleted with it." (or "their … with them") to the question; with no rows the question stays.
 - Delete on Edit Submitted Form counts the record's rows when the screen is drawn.
 - Delete All Forms on View Submitted Forms counts the rows of every form the filters match, only when a rows field exists (`pg_coll_rows_in_use()`).
-- Delete Selected: the button carries `data-pg-rows-count` on a site with rows fields; the list's script posts the selection with `rows_count=1` to `delete_submitted_forms.php`, which answers `{question}` for the forms the user may delete and deletes nothing. Until the answer comes the plain question stands.
+- Delete Selected: the button carries `data-confirm-ask="rows_count"`; on the press the selection goes with `rows_count=1` to `delete_submitted_forms.php`, which answers `{message, check}` for the forms the user may delete and deletes nothing. Without an answer the plain question is asked.
 - A selected row whose parent is also selected is counted once (left out of the count).
 
 ## What does a loaded revision do with the rows?

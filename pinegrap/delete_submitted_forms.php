@@ -54,8 +54,8 @@ if ($form_ids === false) {
 
 // The question Delete Selected asks, with the rows of Record rows fields
 // that go with the selected forms the user may delete, and the contacts the
-// forms made (the list's script asks it as the selection changes). Nothing
-// is deleted.
+// forms made (asked as the button is pressed, data-confirm-ask). Nothing is
+// deleted.
 if (!empty($_POST['rows_count'])) {
     $rows_form_ids = array();
 
@@ -81,11 +81,20 @@ if (!empty($_POST['rows_count'])) {
         ($rows_contacts && $may_delete_contacts) ? pg_submitted_form_contacts_kept($rows_contacts, $rows_form_ids, $user) : array(),
         $may_delete_contacts);
 
+    // The number of rows, which the list adds to a button's own question.
+    $rows_selected = ' ' . lang(array('string' => 'Rows selected: {var:1}', 'vars' => array(pg_format_number(count((array) $form_ids), 0))));
+
+    // More forms than one action takes: the plain question, and the refusal
+    // after it says how many may be selected.
+    if ($form_ids === null) {
+        $rows_selected = '';
+    }
+
     header('Content-Type: application/json; charset=utf-8');
     print json_encode(array(
-        'question' => trim($question . ' ' . $contacts_part['stay']),
+        'message' => trim($question . ' ' . $contacts_part['stay']) . $rows_selected,
         'check' => ($contacts_part['check'] !== null)
-            ? array('label' => $contacts_part['check']['label'], 'content' => trim($question . ' ' . $contacts_part['check']['content']))
+            ? array('label' => $contacts_part['check']['label'], 'message' => trim($question . ' ' . $contacts_part['check']['content']) . $rows_selected)
             : null,
     ));
     exit;

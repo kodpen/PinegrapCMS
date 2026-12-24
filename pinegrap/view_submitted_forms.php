@@ -670,12 +670,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     // The question names the contacts the selected forms made and, on a site
     // with Record rows fields, the rows that go too: the selection is counted
-    // by delete_submitted_forms.php (rows_count) and the script below puts the
-    // answer on the button, with the switch "Delete them too".
+    // by delete_submitted_forms.php (rows_count) as the button is pressed, which
+    // answers with the switch "Delete them too".
     // "Form Editor" and "Status" ask for their value in a dialog first.
     $output_bulk_buttons = '<button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-bulk-open="form_editor"><i class="bi bi-person" aria-hidden="true"></i>' . h(lang('Form Editor')) . '</button>'
         . '<button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-bulk-open="status"><i class="bi bi-check2-circle" aria-hidden="true"></i>' . h(lang('Status')) . '</button>'
-        . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)'))))) . '" data-pg-rows-count="1"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+        . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)'))))) . '" data-confirm-ask="rows_count" data-confirm-check-name="delete_contacts"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 
     // if the advanced filters are off
     if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
@@ -1065,77 +1065,16 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 <script>
     // Delete Selected posts what the list has selected
     // (delete_submitted_forms.php resolves it with the list\'s own query and
-    // the user\'s rights). Its question is asked again of the server as the
-    // selection changes, so it names the contacts and rows of the selected
-    // forms; the button waits for the answer, so nobody confirms without it.
+    // the user\'s rights); as it is pressed, the same screen words its question
+    // (data-confirm-ask).
     (function () {
         var root = document.querySelector(\'.pg-list-table[data-pg-list-table="view_submitted_forms"]\');
-        var button = document.querySelector(\'button[value="Delete Selected"][data-pg-rows-count]\');
-        var question = button ? button.getAttribute(\'data-confirm-content\') : \'\';
-        var timer = null;
-        var asked = 0;
-
-        function countRows(count) {
-            if (!button || !window.fetch || !window.FormData) {
-                return;
-            }
-
-            [\'data-confirm-check-name\', \'data-confirm-check-label\', \'data-confirm-check-content\'].forEach(function (name) {
-                button.removeAttribute(name);
-            });
-            button.setAttribute(\'data-confirm-content\', question);
-            button.disabled = (count > 0);
-            clearTimeout(timer);
-            asked++;
-
-            if (!count) {
-                return;
-            }
-
-            var mine = asked;
-
-            timer = setTimeout(function () {
-                var body = new FormData();
-
-                body.append(\'token\', document.form.token.value);
-                body.append(\'selection\', document.form.selection.value);
-                body.append(\'list_params\', document.form.list_params.value);
-                body.append(\'rows_count\', \'1\');
-
-                fetch(\'delete_submitted_forms.php\', { method: \'POST\', body: body, credentials: \'same-origin\' })
-                    .then(function (response) { return response.ok ? response.json() : null; })
-                    .then(function (data) {
-                        if (mine === asked && data && typeof data.question === \'string\') {
-                            button.setAttribute(\'data-confirm-content\', data.question);
-
-                            if (data.check) {
-                                button.setAttribute(\'data-confirm-check-name\', \'delete_contacts\');
-                                button.setAttribute(\'data-confirm-check-label\', data.check.label);
-                                button.setAttribute(\'data-confirm-check-content\', data.check.content + \' \' + selectedText(count));
-                            }
-                        }
-                    })
-                    .catch(function () {})
-                    .then(function () {
-                        if (mine === asked) {
-                            button.disabled = false;
-                        }
-                    });
-            }, 300);
-        }
-
-        // The number the list\'s script adds to every question.
-        function selectedText(count) {
-            return ' . json_encode(lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '.replace(\'%n\', count.toLocaleString(document.documentElement.lang || undefined));
-        }
-
         var selected = 0;
 
         if (root) {
             root.addEventListener(\'pg-list-table:selection\', function (event) {
                 document.form.selection.value = JSON.stringify(event.detail.payload);
                 selected = event.detail.count;
-                countRows(event.detail.count);
             });
         }
 
@@ -1153,7 +1092,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             var input = document.getElementById(\'submitted_forms_bulk_\' + field);
 
             dialog.querySelector(\'input[name="selection"]\').value = document.form.selection.value;
-            dialog.querySelector(\'[data-pg-bulk-count]\').textContent = selectedText(selected);
+            dialog.querySelector(\'[data-pg-bulk-count]\').textContent = ' . json_encode(lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '.replace(\'%n\', selected.toLocaleString(document.documentElement.lang || undefined));
 
             if (input.hasAttribute(\'data-pg-combobox\') && window.pgCombobox) {
                 window.pgCombobox.set(input, \'\');

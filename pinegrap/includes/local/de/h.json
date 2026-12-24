@@ -1342,7 +1342,6 @@
     "How many are you?": "Wie viele sind Sie?",
     "How many arrived?": "Wie viele sind angekommen?",
     "How many changes can we ask for?": "Wie viele Änderungen können wir anfordern?",
-    "How many custom form submissions are accepted from one visitor address, and for one e-mail address or e-mail domain the form mails, subscribes or registers. A form refused by a limit is shown again with what was typed. Staff are not counted. 0 turns a limit off. The e-mail domain limit is off by default: every visitor with an address at that domain shares it, so a few submissions could refuse a whole provider such as gmail.com for an hour.": "Wie viele Übermittlungen eigener Formulare von einer Besucheradresse angenommen werden und für eine E-Mail-Adresse oder E-Mail-Domain, an die das Formular sendet, die es abonniert oder registriert. Ein durch ein Limit abgelehntes Formular wird mit den Eingaben erneut angezeigt. Mitarbeiter werden nicht gezählt. 0 schaltet ein Limit ab. Das Limit für E-Mail-Domains ist standardmäßig aus: Jeder Besucher mit einer Adresse dieser Domain teilt es, sodass wenige Übermittlungen einen ganzen Anbieter wie gmail.com für eine Stunde sperren könnten.",
     "How many days": "Wie viele Tage",
     "How many guests can a private room take?": "Wie viele Gäste passen in einen separaten Raum?",
     "How many guests can the estate hold?": "Wie viele Gäste fasst das Anwesen?",
