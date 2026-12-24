@@ -159,10 +159,10 @@ function test_design_frame_around_a_made_page()
 // The doors that write a page on the server with content of their own.
 function test_design_frame_server_doors()
 {
-	foreach (array('/includes/workspace/assist_form_new.php' => 'the Workspace assistant\'s new form', '/includes/import/write_page.php' => 'a page an import writes') as $file => $what) {
-		$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
-		pg_assert_true(preg_match('/pg_design_frame_around\(.*pg_designer_save_page\(/s', $src) === 1, $what . ' is framed before it is saved');
-	}
+	// The Workspace assistant's new form and the collection's pages:
+	// tests/collection_pages_frame_test.php.
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/import/write_page.php');
+	pg_assert_true(preg_match('/pg_design_frame_around\(.*pg_designer_save_page\(/s', $src) === 1, 'a page an import writes is framed before it is saved');
 }
 
 // The designer's own rules, cut out of its source and run in Node.
@@ -171,7 +171,7 @@ function design_frame_test_node($code)
 	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$cut = '';
 
-	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf', '_sdDesignFrame', '_sdFramePut', '_sdAiSiteAll') as $name) {
+	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf', '_sdFrameBare', '_sdDesignFrame', '_sdFramePut', '_sdAiSiteAll') as $name) {
 		$found = preg_match('/^    function ' . $name . '\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?^    \}\n)/ms', $js, $m);
 		pg_assert_same(1, $found, $name . '() is in the designer');
 		$cut .= $found ? $m[0] : '';
@@ -203,6 +203,35 @@ function design_frame_test_node($code)
 	pg_assert_same(0, $status, 'Node ran: ' . implode("\n", $out));
 
 	return json_decode(implode('', $out), true);
+}
+
+// A collection's own page, closed to visitors with its form alone, is no
+// page that lacks the header; one that carries it counts as any other.
+function test_design_frame_leaves_a_collections_bare_page_out()
+{
+	$names = array(1 => 'Header');
+	$bare = design_frame_test_page(array(design_frame_test_ref(9)));
+	pg_assert_true(_pg_design_frame_bare($bare, $names), 'its widget alone');
+	pg_assert_true(_pg_design_frame_bare(null, $names), 'a page that cannot be read');
+	pg_assert_same(false, _pg_design_frame_bare(design_frame_test_page(array(design_frame_test_ref(1), design_frame_test_ref(9))), $names), 'one that carries the header');
+
+	$out = design_frame_test_node(
+		"var _sharedCache = { 1: { name: 'Header' }, 9: { name: 'w', system_region_config: '{}' } }, _pages;\n"
+		. "function _pgTreeOf(p) { return p.tree; }\n"
+		. "function coll(kids, on) { return { page_id: 5, tree: page(kids), formSettings: { collection: on } }; }\n"
+		. "function ask(key, pages) { _pages = pages; _sdDesignFrame(function (f) { out[key] = f ? ids(f.children)[0] : null; }); }\n"
+		. "var home = { page_id: 4, tree: page([ref(1), main()]) };\n"
+		. "ask('bare', [home, coll([ref(9)], '1')]);\n"
+		. "ask('form', [home, coll([ref(9)], 0)]);\n"
+		. "ask('carries', [coll([ref(1), ref(9)], 1)]);\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(1, $out['bare'], 'the first collection of a design with one page leaves the frame');
+	pg_assert_same(null, $out['form'], 'a form that is no collection counts');
+	pg_assert_same(1, $out['carries'], 'so does a collection\'s page with the header');
 }
 
 // A page with nothing but the design's parts round an empty main is empty.

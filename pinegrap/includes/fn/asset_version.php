@@ -257,10 +257,95 @@ function pg_version_address($address, $version_of, $ampersand = '&amp;')
 }
 
 /**
+ * The address of a picture kept on another site (a CDN), for a name that is
+ * one: "https://…", "http://…" or "//…", which goes out as https because a
+ * feed or an e-mail has no page to take the scheme from. A space, a letter
+ * outside ASCII, a quote and a lone "%" are encoded; what is encoded already
+ * stays as it is. Nothing is fetched. Pure.
+ *
+ * @param mixed $name products.image_name, a gallery's file_name …
+ * @return string '' for a file of this site
+ */
+function pg_product_picture_outside($name)
+{
+    if (!preg_match('~^(https?:)?//([^/?#\s\\\\]+)(.*)$~Dis', trim((string) $name), $match)) {
+        return '';
+    }
+
+    $host = $match[2];
+
+    if (preg_match('/[^\x00-\x7F]/', $host) && function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46')
+        && preg_match('/^([^:@]+)(:\d+)?$/D', $host, $parts)) {
+        $ascii = @idn_to_ascii(mb_strtolower($parts[1], 'UTF-8'), defined('IDNA_NONTRANSITIONAL_TO_ASCII') ? IDNA_NONTRANSITIONAL_TO_ASCII : 0, INTL_IDNA_VARIANT_UTS46);
+
+        if (is_string($ascii) && ($ascii !== '')) {
+            $host = $ascii . (isset($parts[2]) ? $parts[2] : '');
+        }
+    }
+
+    return (($match[1] === '') ? 'https:' : $match[1]) . '//' . preg_replace_callback(
+        '/%(?![0-9A-Fa-f]{2})|[^\x21-\x7E]|["\'<>\\\\^`{|}]/',
+        function ($found) {
+            return rawurlencode($found[0]);
+        },
+        $host . $match[3]
+    );
+}
+
+/**
+ * The public address of a product's or a product group's picture: a file of
+ * this site with the site's address in front, a picture on another site by
+ * its own address (pg_product_picture_outside()).
+ *
+ * @param mixed       $name products.image_name, a gallery's file_name …
+ * @param string|null $base what stands before a file of this site: PATH on a
+ *                          page, the site's full address when not given
+ * @return string '' for no name, and for a text no browser or service opens a
+ *                picture by (data:, javascript:, an address with no host)
+ */
+function pg_product_picture_url($name, $base = null)
+{
+    $name = trim((string) $name);
+
+    if ($name === '') {
+        return '';
+    }
+
+    $outside = pg_product_picture_outside($name);
+
+    if ($outside !== '') {
+        return $outside;
+    }
+
+    if (preg_match('~^(?:(?:https?:)?//|(?:data|javascript|vbscript|blob):)~i', $name)) {
+        return '';
+    }
+
+    return (($base === null) ? URL_SCHEME . HOSTNAME_SETTING . PATH : (string) $base) . encode_url_path($name);
+}
+
+/**
+ * Is an address on another site, where no small copy of a picture can be
+ * asked for? The site's own full address is not.
+ *
+ * @param mixed $url
+ * @return bool
+ */
+function pg_address_is_outside($url)
+{
+    if (!preg_match('~^(?:https?:)?//([^/?#]+)~i', (string) $url, $match)) {
+        return false;
+    }
+
+    return !defined('HOSTNAME_SETTING') || (strcasecmp($match[1], (string) HOSTNAME_SETTING) !== 0);
+}
+
+/**
  * The address a picture or another file of Files is drawn by where the
  * page's output cannot stamp it (a JSON answer, a script's data, a panel
  * list): its encoded name with the file's change time, so a file replaced
- * under its name shows at once. A name with no file here stays bare.
+ * under its name shows at once. A name with no file here stays bare, and a
+ * product's picture on another site keeps its own address.
  *
  * @param string|null $name files.name
  * @param string|null $base PATH when not given
@@ -272,7 +357,9 @@ function pg_file_page_address($name, $base = null)
         return '';
     }
 
-    return pg_version_address((($base === null) ? PATH : (string) $base) . encode_url_path($name), 'pg_asset_version', '&');
+    $address = pg_product_picture_url($name, ($base === null) ? PATH : $base);
+
+    return (pg_product_picture_outside($name) !== '') ? $address : pg_version_address($address, 'pg_asset_version', '&');
 }
 
 /**

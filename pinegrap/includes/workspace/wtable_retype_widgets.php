@@ -39,11 +39,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int    $table_id
  * @param string $json     system_region_config
  * @param bool   $counts
- * @return array json (null when it stays as it is), faults (value, error)
+ * @return array json (null when it stays as it is), faults (value, error), left (value: it names a status choice that goes and nothing takes its place)
  */
 function ws_wtable_retype_widget($from, $to, $table_id, $json, $counts)
 {
-    $out = array('json' => null, 'faults' => array());
+    $out = array('json' => null, 'faults' => array(), 'left' => array());
     // As objects: an empty object of the settings stays one.
     $config = json_decode((string) $json);
 
@@ -60,6 +60,12 @@ function ws_wtable_retype_widget($from, $to, $table_id, $json, $counts)
 
         $converted = ws_wtable_retype_condition($from, $to, $condition);
         $error = $converted['error'];
+        $said = ws_wtable_retype_shown(trim((ws_wtable_where_operators()[$condition['op']] ?? '') . ' ' . ws_wtable_choice_said($from, $condition['value'])));
+
+        if ($converted['left']) {
+            $out['left'][] = array('value' => $said, 'error' => '');
+            continue;
+        }
 
         if (($error === '') && $converted['run']) {
             // No run fills a widget's Filter: the text stands for itself.
@@ -72,8 +78,7 @@ function ws_wtable_retype_widget($from, $to, $table_id, $json, $counts)
             $converted = array('op' => $condition['op'], 'value' => '');
         } elseif ($error !== '') {
             if ($counts) {
-                $said = trim((ws_wtable_where_operators()[$condition['op']] ?? '') . ' ' . $condition['value']);
-                $out['faults'][] = array('value' => ws_wtable_retype_shown($said), 'error' => $error);
+                $out['faults'][] = array('value' => $said, 'error' => $error);
             }
 
             continue;
@@ -195,7 +200,7 @@ function ws_wtable_retype_page_lines($entries, $refused = false, $most = 100)
  * where the caller asks first (ask_flows, the panel) so does a page whose
  * Filter it would carry. Pure.
  *
- * @param array  $plan       faults, pages
+ * @param array  $plan       faults, pages, left
  * @param mixed  $input      ask_flows
  * @param string $flows_stop ws_wtable_retype_flows_stop()
  * @return string $flows_stop | filters_not_converted | filters_carried
@@ -206,7 +211,7 @@ function ws_wtable_retype_widgets_stop($plan, $input, $flows_stop)
         return 'filters_not_converted';
     }
 
-    return (($flows_stop === '') && !empty($plan['pages']) && is_array($input) && !empty($input['ask_flows'])) ? 'filters_carried' : $flows_stop;
+    return (($flows_stop === '') && (!empty($plan['pages']) || !empty($plan['left'])) && is_array($input) && !empty($input['ask_flows'])) ? 'filters_carried' : $flows_stop;
 }
 
 /* ---------------------------------------------------------------------------
@@ -252,11 +257,11 @@ function ws_wtable_retype_page_may($viewer, $page_id, $folder_id)
  * @param array $from the column as it is
  * @param array $to   type, options
  * @param bool  $lock
- * @return array pages, faults (each as the person may read it), writes (id, name, json)
+ * @return array pages, faults, left (each as the person may read it), writes (id, name, json)
  */
 function ws_wtable_retype_widgets_plan($viewer, $table_id, $from, $to, $lock = false)
 {
-    $plan = array('pages' => array(), 'faults' => array(), 'writes' => array());
+    $plan = array('pages' => array(), 'faults' => array(), 'left' => array(), 'writes' => array());
 
     if (!pg_schema_has('shared_components', 'system_region_config')) {
         return $plan;
@@ -269,7 +274,7 @@ function ws_wtable_retype_widgets_plan($viewer, $table_id, $from, $to, $lock = f
         // The first look finds the widgets concerned; only those are held.
         $strict = ws_wtable_retype_widget($from, $to, $table_id, (string) ($row['system_region_config'] ?? ''), true);
 
-        if (($strict['json'] === null) && empty($strict['faults'])) {
+        if (($strict['json'] === null) && empty($strict['faults']) && empty($strict['left'])) {
             continue;
         }
 
@@ -315,8 +320,10 @@ function ws_wtable_retype_widgets_plan($viewer, $table_id, $from, $to, $lock = f
             $may = ws_wtable_retype_page_may($viewer, (int) $place['page_id'], $folders[(int) $place['page_id']] ?? 0);
 
             // A page the person may not open is one entry, whatever it holds.
-            foreach (empty($place['binned']) ? ($may ? $carried['faults'] : array_slice($carried['faults'], 0, 1)) : array() as $fault) {
-                $plan['faults'][] = ws_wtable_retype_page_shown($place, $may, $fault);
+            foreach (empty($place['binned']) ? array('faults', 'left') : array() as $list) {
+                foreach ($may ? $carried[$list] : array_slice($carried[$list], 0, 1) as $entry) {
+                    $plan[$list][] = ws_wtable_retype_page_shown($place, $may, $entry);
+                }
             }
 
             // Two widgets of one page are one page, counted once too.
@@ -376,8 +383,11 @@ function ws_wtable_retype_widgets_written($writes, $before, $table, $column)
 {
     foreach ((array) $writes as $write) {
         pg_audit_record('update', 'shared_components', (int) $write['id'], (array) ($before[(int) $write['id']] ?? array()));
-        log_activity(lang(array('string' => 'Data widget ({var:1}): its Filter on the column {var:2} of the table {var:3} was converted to the column\'s new type',
-            'vars' => array($write['name'], (string) $column['name'], (string) $table['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
+        $vars = array($write['name'], (string) $column['name'], (string) $table['name']);
+
+        log_activity(((string) $column['type'] === 'status')
+            ? lang(array('string' => 'Data widget ({var:1}): its Filter on the column {var:2} of the table {var:3} follows the rows of a choice taken away', 'vars' => $vars))
+            : lang(array('string' => 'Data widget ({var:1}): its Filter on the column {var:2} of the table {var:3} was converted to the column\'s new type', 'vars' => $vars)), (string) ($_SESSION['sessionusername'] ?? ''));
     }
 
     // The workspace's own requests leave the stored pages alone.

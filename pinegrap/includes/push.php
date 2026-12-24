@@ -232,12 +232,7 @@ function pg_push_subscription_save($user_id, $endpoint, $p256dh, $auth, $user_ag
 	// Which browser this is, in the software's own terms: the selector half of
 	// the remember-me cookie. Stored so that signing out here - or an operator
 	// ending this session from the list - can take the subscription with it.
-	$selector = '';
-
-	if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-		$parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-		$selector = (string) $parts[0];
-	}
+	$selector = pg_sign_in_cookie_selector();
 
 	$selector_column = (pg_push_has_selector()) ? ', auth_selector' : '';
 	$selector_value = (pg_push_has_selector()) ? ", '" . escape($selector) . "'" : '';
@@ -924,7 +919,10 @@ function pg_push_enqueue($user_id, $source, $reference_id, $delay = 0)
 // The visibility test is the one the bell uses, asked once per account against
 // that account's own row - so a device is only ever woken about something its
 // owner could have opened the panel and read.
-function pg_push_enqueue_notification($notification)
+//
+// $wakes, when given, is asked with the user id of each person who may see the
+// row and answers whether their devices are woken for it (a burst of messages).
+function pg_push_enqueue_notification($notification, $wakes = null)
 {
 	if ((!pg_push_queue_available()) || (!pg_push_schema_available())) {
 		return;
@@ -946,10 +944,51 @@ function pg_push_enqueue_notification($notification)
 			continue;
 		}
 
-		if (pg_notification_visible_to_user($notification, $user_row)) {
+		if (pg_notification_visible_to_user($notification, $user_row) && (($wakes === null) || $wakes((int) $user_id))) {
 			pg_push_enqueue($user_id, 'notification', $notification['id']);
 		}
 	}
+}
+
+// Seconds after which somebody outside the team who writes again, while what
+// they wrote before is still unread, wakes the devices once more: a guest of a
+// Workspace room (ws_notify()), a customer on WhatsApp.
+if (!defined('PG_NOTICE_AGAIN_AFTER')) {
+	define('PG_NOTICE_AGAIN_AFTER', 3600);
+}
+
+// What notifications.send_to holds on a row that wakes no device and is not
+// drawn by the wake-up of another one: the bell alone shows it.
+if (!defined('PG_NOTICE_BELL_ONLY')) {
+	define('PG_NOTICE_BELL_ONLY', 'bell-only');
+}
+
+// The latest moment a notice may be from for its line to be sent again now.
+// The clock is the notice's, not the message's. Pure.
+function pg_notice_again_before($now)
+{
+	return (int) $now - PG_NOTICE_AGAIN_AFTER;
+}
+
+// Does a notice of a sender whose every message has a bell row of its own wake
+// a person now? $unread holds the times of that sender's earlier rows the
+// person has not read. The first of them woke the devices, and so did each one
+// that came an hour or more after the last that did; the rest were a burst.
+// With nothing unread the notice always wakes. Pure.
+function pg_notice_wakes($unread, $now)
+{
+	$unread = array_map('intval', array_values((array) $unread));
+	sort($unread);
+
+	$woke = null;
+
+	foreach ($unread as $at) {
+		if (($woke === null) || ($woke <= pg_notice_again_before($at))) {
+			$woke = $at;
+		}
+	}
+
+	return ($woke === null) || ($woke <= pg_notice_again_before($now));
 }
 
 // Whether the thing a row was queued for still deserves a banner.

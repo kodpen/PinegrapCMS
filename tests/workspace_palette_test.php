@@ -40,10 +40,10 @@ function test_workspace_palette_task_search_folds_the_turkish_i()
 {
 	$source = pg_test_function_source('ws_tasks_filters_sql');
 
-	pg_assert_contains("ws_text_like_sql('t.title', ", $source, 'the title is searched through the folding condition');
+	pg_assert_contains("array('sql' => 't.title')", $source, 'the title is searched by the shared rule');
 	pg_assert_true(strpos($source, "t.title LIKE '%") === false, 'no plain LIKE of its own');
 	pg_assert_contains('ws_tasks_filters_sql($filters)', pg_test_function_source('ws_tasks_list'), 'the list takes the shared conditions');
-	pg_assert_contains("REPLACE(REPLACE(CONVERT(t.title USING utf8mb4)", ws_text_like_sql('t.title', 'YANIT', 'utf8mb4'), 'a word with an i letter adds the folded column');
+	pg_assert_contains("REPLACE(REPLACE(CONVERT(t.title USING utf8mb4)", ws_search_words_sql('YANIT', array(array('sql' => 't.title')), 'utf8mb4'), 'a word with an i letter adds the folded column');
 }
 
 // An @ search: the people of the open channel first, then by name in the

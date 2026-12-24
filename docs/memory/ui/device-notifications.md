@@ -8,7 +8,7 @@ description: How a wake-up becomes a banner on a person's device: the push queue
 
 ## What does push_pending name?
 - Up to 20 unread bell rows (`PG_PUSH_PENDING_MAX`) and up to three unread chats, the newest first (`pg_panel_push_newest_first()`), so what woke the device is among the first three.
-- Left out: Workspace rows inside quiet hours (`workspace/quiet-hours-push-pending.md`), and a kind whose device notice is off in Site Settings (`pg_panel_push_switched_off()`: operations alerts, overdue receivables). The bell keeps both.
+- Left out: Workspace rows inside quiet hours (`workspace/quiet-hours-push-pending.md`), and a kind whose device notice is off in Site Settings (`pg_panel_push_switched_off()`: operations alerts, overdue receivables), and a WhatsApp message marked for the bell alone (`workspace/customer-message-wakes-device.md`). The bell keeps them.
 
 ## Which of them are drawn?
 - Only the ones this device has not been named before. The worker keeps their tag and time in the cache `pg-banners` (200 at most); everything named counts as seen, so the rest of a burst stays in the bell. A line sent again has a later time and is drawn again.

@@ -304,7 +304,7 @@ $fm_request_list = function ($r, $staff) use ($widget_root, $el, $loop, $fm_requ
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $r['search'],
+            'search_fields'  => array_merge($r['search'], array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $r['search_label'],
         );

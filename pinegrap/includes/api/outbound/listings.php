@@ -408,6 +408,15 @@ function mp_listing_items($account, $group_id) {
 
 		$images = mp_listing_images((int)$product['id'], $product['image_name']);
 
+		if (!$images && (stripos(trim((string)$product['image_name']), 'http://') === 0)) {
+
+			return array('ok' => false, 'items' => array(), 'error' => lang(array(
+				'string' => 'The picture of {var:1} is on another site at an http address, and marketplaces fetch pictures over https alone. Add the picture to Files and choose it for the product.',
+				'vars'   => array((string)$product['name'])
+			)));
+
+		}
+
 		if (!$images) {
 
 			return array('ok' => false, 'items' => array(), 'error' => lang(array(
@@ -593,16 +602,9 @@ function mp_product_first_barcode($product_id) {
 // A product's pictures as addresses the marketplace can fetch.
 //
 // They download the file themselves, so a path is no use - it has to be a URL
-// this site serves, and it has to be https because they refuse anything else.
-//
-// The same base the API's product reads build (includes/api/resources/products.php),
-// and encode_url_path() for the same reason: a file called "kirmizi gomlek.jpg"
-// is a valid file name here and an invalid URL out there.
+// this site serves, or one on another site as it is (pg_product_picture_url()),
+// and it has to be https because they refuse anything else.
 function mp_listing_images($product_id, $image_name) {
-
-	$base = (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
-		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
-		. (defined('PATH') ? PATH : '/');
 
 	$names = array();
 
@@ -639,11 +641,32 @@ function mp_listing_images($product_id, $image_name) {
 
 	$names = pg_product_pictures_keep_open($names, pg_product_pictures_open($names));
 
+	return mp_listing_image_urls($names, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
+		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
+		. (defined('PATH') ? PATH : '/'));
+
+}
+
+// The addresses of picture names. A picture on another site at an http
+// address is left out: a marketplace refuses the whole product for it. Pure.
+function mp_listing_image_urls($names, $base) {
+
+	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+
 	$urls = array();
 
-	foreach ($names as $name) {
+	foreach ((array) $names as $name) {
 
-		$urls[] = $base . (function_exists('encode_url_path') ? encode_url_path($name) : rawurlencode($name));
+		$url = pg_product_picture_url($name, $base);
+
+		if (($url === '') || in_array($url, $urls, true)
+			|| ((stripos($url, 'http://') === 0) && (pg_product_picture_outside($name) !== ''))) {
+
+			continue;
+
+		}
+
+		$urls[] = $url;
 
 	}
 

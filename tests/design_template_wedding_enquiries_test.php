@@ -182,7 +182,7 @@ function test_wedding_enquiries_record_and_mail()
 		}
 	}
 	foreach ($d['widgets']['staff_enquiries_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	$json = json_encode($d['widgets']['enquiry_detail']['tree']);
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');

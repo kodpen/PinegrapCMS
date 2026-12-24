@@ -13,7 +13,7 @@
  * (customer_rhythm_report.php) and counts it in the summary.
  *
  * Which orders count and who the customer is come from the Customers
- * Report (pg_customer_value_order_counts(), pg_customer_value_key(),
+ * Report (pg_customer_value_order_counts(), pg_customer_value_place(),
  * pg_customer_value_page_query()); the rules are those of
  * includes/fn/customer_rhythm.php. Between runs the place and the
  * per-customer orders sit in data/temp/customer_rhythm.state.
@@ -39,7 +39,7 @@ define('PG_CUSTOMER_RHYTHM_PAGE', 2000);
 define('PG_CUSTOMER_RHYTHM_WRITE_BATCH', 500);
 
 // The state file's format; a file of another one is dropped.
-define('PG_CUSTOMER_RHYTHM_STATE_VERSION', 1);
+define('PG_CUSTOMER_RHYTHM_STATE_VERSION', 2);
 
 // Bytes the product summary may take of its settings text.
 define('PG_CUSTOMER_RHYTHM_SUMMARY_BYTES', 60000);
@@ -136,6 +136,8 @@ function pg_customer_rhythm_pass_state_new($started)
         'c' => array(),
         // key => one packed record per line of those orders (pg_customer_rhythm_pass_lines())
         'l' => array(),
+        // contact id => the key of the address the contact gave last
+        'links' => array(),
     );
 }
 
@@ -143,15 +145,21 @@ function pg_customer_rhythm_pass_state_new($started)
  * Adds a page of orders and their lines to the walk: only orders that count
  * (pg_customer_value_order_counts()) of a placed customer. Marketplace
  * orders are kept with their mark, as they count for a product's rhythm
- * only. Pure.
+ * only. An order without an address goes where pg_customer_value_place()
+ * puts it, and keeps a mark too: it alone does not show that its customer's
+ * address still stands (pg_customer_rhythm_pass_gone()). A customer's
+ * records are not in date order once a contact's orders joined them. Pure.
  *
  * @param array $state
  * @param array $orders  rows of pg_customer_value_page_query()
  * @param array $items   order id => list of array(product_id, quantity)
+ * @param string|null $base  BASE_CURRENCY_CODE when omitted
  * @return void
  */
-function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items)
+function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items, $base = null)
 {
+    $base = ($base === null) ? (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '') : (string) $base;
+
     foreach ($orders as $order) {
         $state['date'] = (int) $order['order_date'];
         $state['id'] = (int) $order['id'];
@@ -161,7 +169,7 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items)
             continue;
         }
 
-        $key = pg_customer_value_key($order);
+        list($key, $waiting) = pg_customer_value_place($state['links'], $order, $base);
 
         if ($key === '') {
             continue;
@@ -169,13 +177,20 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items)
 
         $time = (int) $order['order_date'];
         $market = (isset($order['type']) && ((string) $order['type'] === 'marketplace')) ? 1 : 0;
+        $nameless = (trim((string) $order['billing_email_address']) === '') ? 2 : 0;
 
         if (!isset($state['c'][$key])) {
             $state['c'][$key] = '';
             $state['l'][$key] = '';
         }
 
-        $state['c'][$key] .= pack('VVVVC', $time, min(4294967295, pg_customer_value_order_base($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market);
+        if (($waiting !== '') && isset($state['c'][$waiting])) {
+            $state['c'][$key] .= $state['c'][$waiting];
+            $state['l'][$key] .= $state['l'][$waiting];
+            unset($state['c'][$waiting], $state['l'][$waiting]);
+        }
+
+        $state['c'][$key] .= pack('VVVVC', $time, min(4294967295, pg_customer_value_order_base($order)), (int) $order['id'], max(0, (int) $order['contact_id']), $market | $nameless);
 
         if (isset($items[(int) $order['id']])) {
             foreach ($items[(int) $order['id']] as $item) {
@@ -189,8 +204,9 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items)
 
 /**
  * One customer's orders from the walk, in the shape
- * pg_customer_rhythm_customer() reads; each keeps its id and contact. Only
- * counting orders were kept, so each is complete. Pure.
+ * pg_customer_rhythm_customer() reads; each keeps its id, its contact and
+ * whether it had no address. Only counting orders were kept, so each is
+ * complete. Pure.
  *
  * @param string $text
  * @return array
@@ -200,22 +216,156 @@ function pg_customer_rhythm_pass_orders($text)
     $orders = array();
     $text = (string) $text;
 
-    // Each record: time, amount, order id, contact (32-bit), marketplace (8-bit).
+    // Each record: time, amount, order id, contact (32-bit), marks (8-bit:
+    // 1 marketplace, 2 no address).
     for ($at = 0, $length = strlen($text); ($at + 17) <= $length; $at += 17) {
-        $field = unpack('Vtime/Vamount/Vid/Vcontact/Cmarket', substr($text, $at, 17));
+        $field = unpack('Vtime/Vamount/Vid/Vcontact/Cmarks', substr($text, $at, 17));
         $orders[] = array(
             'order_date' => (int) $field['time'],
             'total' => (int) $field['amount'],
             'refunded_amount' => 0,
             'status' => 'complete',
             'cancelled_at' => 0,
-            'type' => $field['market'] ? 'marketplace' : 'online',
+            'type' => ($field['marks'] & 1) ? 'marketplace' : 'online',
             'id' => (int) $field['id'],
             'contact_id' => (int) $field['contact'],
+            'nameless' => (bool) ($field['marks'] & 2),
         );
     }
 
     return $orders;
+}
+
+/**
+ * The contacts whose orders without an address are among a customer's, read
+ * without unpacking the rest: each may have a row of their own from before
+ * they gave the address. Pure.
+ *
+ * @param string $text  a customer's packed orders
+ * @return array  contact ids
+ */
+function pg_customer_rhythm_pass_joined_contacts($text)
+{
+    $contacts = array();
+    $text = (string) $text;
+
+    for ($at = 0, $length = strlen($text); ($at + 17) <= $length; $at += 17) {
+        if (ord($text[$at + 16]) & 2) {
+            $field = unpack('Vcontact', substr($text, $at + 12, 4));
+            $contacts[(int) $field['contact']] = true;
+        }
+    }
+
+    unset($contacts[0]);
+
+    return array_keys($contacts);
+}
+
+/**
+ * The stored row a joined customer is compared with: of their own and those
+ * their contacts had, the one with the latest order, carrying the latest
+ * reminder of them all, so the brake and the count of who came back go on.
+ * A contact's row goes on here only when its last order is this customer's;
+ * one that does not still says the customer's own row was worked out before
+ * the contact's orders joined it. Pure.
+ *
+ * @param array|null $own     the row under the customer's key
+ * @param array      $others  rows under the contacts' keys
+ * @param array      $orders  pg_customer_rhythm_pass_orders()
+ * @return array|null  the row; 'joined' when it was worked out from a part
+ *                     of the orders, 'carry' when the reminder is from a
+ *                     contact's row
+ */
+function pg_customer_rhythm_pass_fold($own, $others, $orders)
+{
+    if (!$others) {
+        return $own;
+    }
+
+    $ids = array();
+
+    foreach ($orders as $order) {
+        $ids[(int) $order['id']] = true;
+    }
+
+    $rows = $own ? array($own) : array();
+
+    foreach ($others as $other) {
+        if (isset($ids[(int) $other['last_order_id']])) {
+            $rows[] = $other;
+        }
+    }
+
+    if (!$rows) {
+        return null;
+    }
+
+    $row = $rows[0];
+    $reminder = 0;
+
+    foreach ($rows as $index => $one) {
+        if ((int) $one['last_order_at'] > (int) $row['last_order_at']) {
+            $row = $one;
+        }
+
+        if ((int) $one['reminded_at'] > (int) $rows[$reminder]['reminded_at']) {
+            $reminder = $index;
+        }
+    }
+
+    foreach (array('reminded_at', 'held_back', 'came_back_order_id') as $column) {
+        $row[$column] = $rows[$reminder][$column];
+    }
+
+    $row['joined'] = ($own !== null) || (count($rows) > 1);
+    $row['carry'] = (!$own || ($reminder > 0)) && ((int) $row['reminded_at'] > 0);
+
+    return $row;
+}
+
+/**
+ * What a pass at the stored row's time would have stored with every order
+ * now known up to then, in the shape pg_customer_rhythm_step() reads: two
+ * rows that came together were each worked out from a part of the orders,
+ * so neither one's interval nor stage is the customer's. Pure.
+ *
+ * @param array $stored  the row of pg_customer_rhythm_pass_fold()
+ * @param array $orders  pg_customer_rhythm_pass_orders()
+ * @param array $store   pg_customer_rhythm_pass_store()
+ * @return array  stage, interval, last
+ */
+function pg_customer_rhythm_pass_whole($stored, $orders, $store)
+{
+    $at = (int) $stored['updated_at'];
+    $known = array();
+
+    foreach ($orders as $order) {
+        if ((int) $order['order_date'] <= $at) {
+            $known[] = $order;
+        }
+    }
+
+    $customer = pg_customer_rhythm_customer($known, $store['median'], $at);
+
+    if ($customer['orders'] < 1) {
+        return pg_customer_rhythm_pass_stored($stored);
+    }
+
+    $customer['interval'] = pg_customer_rhythm_pass_interval($customer['interval']);
+    $step = pg_customer_rhythm_step(null, $customer, $store['curve']);
+
+    return array('stage' => $step['stage'], 'interval' => $step['interval'], 'last' => $step['last']);
+}
+
+/**
+ * An interval in the whole days a row stores. Pure.
+ *
+ * @param float|null $interval
+ * @return float|null
+ */
+function pg_customer_rhythm_pass_interval($interval)
+{
+    return ($interval === null) ? null : (float) max(1, min(65535, (int) round($interval)));
 }
 
 /**
@@ -318,13 +468,16 @@ function pg_customer_rhythm_pass_stored($row)
  * when the stage of the last pass's day, worked out under today's curve,
  * is already today's stage, the curve alone changed it: the new stage is
  * written without a move (H7). A move keeps the stage before and its time; a new row is not
- * a move. Null for a customer with no order of their own (a marketplace
- * buyer). Pure.
+ * a move. When rows of a contact and an address came together, what is
+ * compared is the stage all their orders give (pg_customer_rhythm_pass_whole()),
+ * so the joining itself is no move. Null for a customer with no order of
+ * their own (a marketplace buyer). Pure.
  *
  * @param string     $key
  * @param array      $orders   pg_customer_rhythm_pass_orders()
  * @param array      $lines    pg_customer_rhythm_pass_lines()
  * @param array|null $stored   the customer_rhythm row, or null
+ *                             (pg_customer_rhythm_pass_fold())
  * @param array      $store    pg_customer_rhythm_pass_store(), with lead (the
  *                             window's days before a due day)
  * @param array      $available  product_id => bool
@@ -342,11 +495,8 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
         return null;
     }
 
-    if ($customer['interval'] !== null) {
-        $customer['interval'] = (float) max(1, min(65535, (int) round($customer['interval'])));
-    }
-
-    $before = pg_customer_rhythm_pass_stored($stored);
+    $customer['interval'] = pg_customer_rhythm_pass_interval($customer['interval']);
+    $before = !empty($stored['joined']) ? pg_customer_rhythm_pass_whole($stored, $orders, $store) : pg_customer_rhythm_pass_stored($stored);
     $step = pg_customer_rhythm_step($before, $customer, $store['curve']);
     $stage = $step['stage'];
     // From no stage (no interval yet) to one is the store's figures, not a move.
@@ -757,7 +907,9 @@ function pg_customer_rhythm_keys_gone($ids, $current)
  * The customers of a write batch whose orders no longer carry their key
  * (pg_customer_rhythm_keys_gone()), so an erasure made while the pass runs
  * is not undone by writing the row back. The latest order of each is read
- * first; only a customer whose latest order changed has the rest read.
+ * first; only a customer whose latest order changed has the rest read. An
+ * order without an address that joined an address does not carry its key
+ * and is not asked: the address's own orders say whether it stands.
  *
  * @param array $keys
  * @param array $state  the walk (c: key => packed orders)
@@ -790,13 +942,22 @@ function pg_customer_rhythm_pass_gone($keys, $state)
 
     foreach ($keys as $key) {
         $all[$key] = array();
+        $latest[$key] = array();
+        $latest_at = -1;
+        $by_contact = (substr((string) $key, 0, 1) === 'c');
 
         foreach (pg_customer_rhythm_pass_orders(isset($state['c'][$key]) ? $state['c'][$key] : '') as $order) {
-            $all[$key][] = (int) $order['id'];
-        }
+            if ($order['nameless'] && !$by_contact) {
+                continue;
+            }
 
-        // The walk reads by date, so the last record is the latest order.
-        $latest[$key] = $all[$key] ? array($all[$key][count($all[$key]) - 1]) : array();
+            $all[$key][] = (int) $order['id'];
+
+            if ((int) $order['order_date'] >= $latest_at) {
+                $latest_at = (int) $order['order_date'];
+                $latest[$key] = array((int) $order['id']);
+            }
+        }
     }
 
     $ids = array();
@@ -967,19 +1128,44 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
         while ($state['cursor'] < $total) {
             $keys = array_slice($state['keys'], $state['cursor'], PG_CUSTOMER_RHYTHM_WRITE_BATCH);
             $stored = array();
-            $result = db_q("SELECT customer_key, contact_id, stage, stage_before, stage_at, interval_days, last_order_at, reminded_at, held_back, came_back_order_id, updated_at FROM customer_rhythm WHERE customer_key IN (" . implode(', ', array_fill(0, count($keys), '?')) . ")", $keys);
+            $joined = array();
+            $asked = $keys;
 
-            if ($result === false) {
+            // A contact whose orders joined an address may still have the
+            // row they had before it.
+            foreach ($keys as $key) {
+                if (substr((string) $key, 0, 1) === 'e') {
+                    foreach (pg_customer_rhythm_pass_joined_contacts($state['c'][$key]) as $contact) {
+                        $joined[$key][] = 'c' . $contact;
+                        $asked[] = 'c' . $contact;
+                    }
+                }
+            }
+
+            $read = true;
+
+            foreach (array_chunk(array_values(array_unique($asked)), 1000) as $chunk) {
+                $result = db_q("SELECT customer_key, contact_id, stage, stage_before, stage_at, interval_days, last_order_at, last_order_id, reminded_at, held_back, came_back_order_id, updated_at FROM customer_rhythm WHERE customer_key IN (" . implode(', ', array_fill(0, count($chunk), '?')) . ")", $chunk);
+
+                if ($result === false) {
+                    $read = false;
+                    break;
+                }
+
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $stored[(string) $row['customer_key']] = $row;
+                }
+
+                mysqli_free_result($result);
+            }
+
+            if (!$read) {
                 break;
             }
 
-            while ($row = mysqli_fetch_assoc($result)) {
-                $stored[(string) $row['customer_key']] = $row;
-            }
-
-            mysqli_free_result($result);
             $rows = array();
             $batch = array();
+            $carry = array();
             $gone = array_flip(pg_customer_rhythm_pass_gone($keys, $state));
 
             foreach ($keys as $key) {
@@ -987,7 +1173,17 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
                     continue;
                 }
 
-                $made =pg_customer_rhythm_pass_row($key, pg_customer_rhythm_pass_orders($state['c'][$key]), pg_customer_rhythm_pass_lines($key, $state['l'][$key]), isset($stored[$key]) ? $stored[$key] : null, $state['store'], $state['available'], $state['started']);
+                $orders = pg_customer_rhythm_pass_orders($state['c'][$key]);
+
+                if (isset($joined[$key])) {
+                    $folded = pg_customer_rhythm_pass_fold(isset($stored[$key]) ? $stored[$key] : null, array_values(array_intersect_key($stored, array_flip($joined[$key]))), $orders);
+
+                    if ($folded !== null) {
+                        $stored[$key] = $folded;
+                    }
+                }
+
+                $made = pg_customer_rhythm_pass_row($key, $orders, pg_customer_rhythm_pass_lines($key, $state['l'][$key]), isset($stored[$key]) ? $stored[$key] : null, $state['store'], $state['available'], $state['started']);
 
                 if ($made === null) {
                     continue;
@@ -995,6 +1191,11 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
                 $rows[] = $made['row'];
                 $batch[$key] = $made;
+
+                if (!empty($stored[$key]['carry'])) {
+                    $carry[] = array((int) $stored[$key]['reminded_at'], (int) $stored[$key]['held_back'], (int) $stored[$key]['came_back_order_id'], (string) $key);
+                }
+
                 $state['counts']['customers']++;
                 $state['counts']['moved'] += $made['moved'] ? 1 : 0;
                 $code = (int) $made['row']['stage'];
@@ -1006,6 +1207,14 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
             if (($sql !== '') && (db_q($sql, $params) === false)) {
                 break;
+            }
+
+            // The contact's own row goes with the rows this pass did not
+            // write; its last reminder goes on under the address.
+            foreach ($carry as $reminder) {
+                if (db_q("UPDATE customer_rhythm SET reminded_at = ?, held_back = ?, came_back_order_id = ? WHERE customer_key = ?", $reminder) === false) {
+                    break 2;
+                }
             }
 
             $out['written'] += count($rows);
@@ -1048,7 +1257,8 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
 
         if ($state['cursor'] >= $total) {
             // A customer whose orders no longer count (erased, cancelled,
-            // refunded) was not written this pass.
+            // refunded), or a contact whose orders joined an address, was
+            // not written this pass.
             db_q("DELETE FROM customer_rhythm WHERE updated_at < ?", array((int) $state['started']));
             $state['counts']['returns'] = pg_customer_rhythm_returns_merge(($summary !== null) && isset($summary['returns']) ? $summary['returns'] : array(), isset($state['counts']['back']) ? $state['counts']['back'] : array());
             $state['counts']['reminders'] = pg_customer_rhythm_reminders_merge(($summary !== null) && isset($summary['reminders']) ? $summary['reminders'] : array(), isset($state['counts']['months']) ? $state['counts']['months'] : array());

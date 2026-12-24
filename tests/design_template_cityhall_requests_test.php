@@ -206,7 +206,7 @@ function test_cityhall_requests_record_and_mail()
 			}
 		}
 		foreach ($d['widgets'][$staff]['config']['search_fields'] as $name) {
-			pg_assert_true(in_array($name, $fields, true), "$staff searches $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "$staff searches $name");
 		}
 		$json = json_encode($d['widgets'][$widgets[0]]['tree']);
 		pg_assert_contains('"eo_visible_if":"record_found"', $json, "$view: the record");

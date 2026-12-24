@@ -58,6 +58,7 @@ function test_returns_gift_card_line_reader()
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	pg_assert_contains('products.gift_card', $body, 'reads the flag');
+	pg_assert_contains('gift_cards.order_item_id = order_items.id', $body, 'a card the line issued counts once the product is gone');
 	pg_assert_contains("'gift_card'", $body, 'keeps it on the line');
 	pg_assert_contains("pg_return_returnable(\$row['quantity'], \$line_held, \$gift_card)", $body, 'returnable follows it');
 }

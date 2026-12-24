@@ -6012,6 +6012,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $submitter_counted = false;
     $watcher_count = 0;
 
+    // The record's submitter gets an e-mail of their own about each comment,
+    // unless they are the author of a public thread, who follows it like
+    // anybody else and can stop (pg_comment_author_follows()).
+    $submitter_mailed = $watching_on && !$search && ($record !== null) && ($settings['submitter_email_page_id'] > 0)
+        && !pg_comment_author_follows($page_id, $post_id, $signed_in && $audience['session'] && !$as['sample']);
+
     if ($watching_on && !$search) {
         $submitter_email = ($record !== null) ? (string) get_submitter_email_address($post_id) : '';
         $same_as_submitter = ($email !== '') && ($submitter_email !== '') && (mb_strtolower($email) === mb_strtolower($submitter_email));
@@ -6024,9 +6030,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             $who = "(user_id = '" . $user_id . "')" . (($proven_email !== '') ? " || (email_address = '" . e($proven_email) . "')" : '');
             $is_watcher = ((int) db_value("SELECT COUNT(*) FROM watchers WHERE (" . $who . ") AND (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread)) > 0);
 
-            // The record's submitter is told of new comments anyway and is
-            // not asked to watch, as on the classic block.
-            $submitter_notified = ($record !== null) && ($settings['submitter_email_page_id'] > 0) && $same_as_submitter;
+            // A submitter who is mailed anyway is not asked to watch, as on
+            // the classic block.
+            $submitter_notified = $submitter_mailed && $same_as_submitter;
 
             // Who may manage the watchers: add_or_remove_watcher.php's rule.
             $manage_watchers = $staff || (($record !== null) && ($record_editor
@@ -6038,7 +6044,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // submitter (when the page mails them) are counted as the classic
         // block counts them.
         $editor_counted = ($record !== null) && ((string) $record['form']['form_editor_username'] !== '') && ($staff || $record_editor);
-        $submitter_counted = ($record !== null) && ($settings['submitter_email_page_id'] > 0) && ($submitter_email !== '');
+        $submitter_counted = $submitter_mailed && ($submitter_email !== '');
         $watcher_count = (int) db_value("SELECT COUNT(*) FROM watchers WHERE (page_id = '" . $page_id . "')" . pg_comments_thread_sql($post_thread))
             + ($editor_counted ? 1 : 0) + ($submitter_counted ? 1 : 0);
     }
@@ -6301,7 +6307,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                         AND (form_data.data = form_field_options.value)") > 0);
             }
 
-            if (!$notified && ($settings['submitter_email_page_id'] > 0)) {
+            if (!$notified && $submitter_mailed) {
                 $notified = (mb_strtolower($email) === mb_strtolower($submitter_email));
             }
         }

@@ -10,7 +10,7 @@ description: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page an
 
 ## When is a page not cacheable (reason)?
 - In this order (`pg_page_cache_decide()`): `off`, `method` (not GET/HEAD), `status` (not 200), `query` (any `?` in `REQUEST_URI`, or a `$_GET` key but the router's own `page`, so `/about?page=x` is no new CDN entry),
-- then `not_html` (PDF/RSS/iCal), `toolbar` (staff), `access` (not public), `mobile` (`MOBILE` on: no Vary on User-Agent, Cloudflare ignores Vary), `maintenance`, `marker` (`pg_nc`), `consent` (`pg_consent`), `signed_in` (`software[auth]`), `session`, `set_cookie` (any cookie but the session's), `token` (the CSRF token still in the HTML: forms, CAPTCHA, cart/account widgets), `personal_<why>`.
+- then `not_html` (PDF/RSS/iCal), `toolbar` (staff), `access` (not public), `mobile` (`MOBILE` on: no Vary on User-Agent, Cloudflare ignores Vary), `maintenance`, `marker` (`pg_nc`), `consent` (`pg_consent`), `signed_in` (a sign-in cookie), `session`, `set_cookie` (any cookie but the session's), `token` (the CSRF token still in the HTML: forms, CAPTCHA, cart/account widgets), `personal_<why>`.
 - `session`: `pg_page_cache_session_anonymous()` allows only `software.{token, device_type, audience_visit, visitor_id, http_referer, tracking_code, affiliate_code, utm_*, cookie_id, wishlist_cookie, visit_start_timestamp}` (old, #9805). Sign-in, order, currency, offer code, notices, guest, `software.urls` all bypass; a key added later bypasses too (fails closed, never leaks).
 - `personal_*` comes from `pg_page_cache_personal($why)`: `php_region` (PHP regions, `custom_php` designer block), `dynamic_region`, `language_redirect` (`pg_lang_redirect_page()` on a page the first-visit redirect may answer for, set before the browser/staff/referer returns), `crawler` (`pg_consent_inject()` drops the notice for `IS_BOT`), `wishlist` (Favourites widget); a new visitor-dependent renderer calls it.
 
@@ -25,7 +25,7 @@ description: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page an
 
 ## What is lost on a CDN hit?
 - `init_tracking()`, record views, the perf log, the WAF (bans, country rule). Stale content up to the TTL; a purge reaches no CDN.
-- Setting on, CDN or not: a new visitor's session is dropped on each cacheable page, so visitor rows use the 30-minute IP match; `INET_ATON()` is NULL (0) for IPv6, so cookieless IPv6 visitors in 30 minutes share one row. The help text does not say this yet.
+- Setting on, CDN or not: a new visitor's session is dropped on each cacheable page, so visitor rows use the 30-minute IP match, an IPv6 visitor's by its digest (`visitors/visitor-counter-dedup-key.md`).
 - Sessions personal before the switch-on lack `pg_nc` until their next origin answer: a CDN may show them the anonymous copy once; nothing leaks.
 - Fail-closed cost: `software.urls` or an empty `software.liveforms` keep the session personal for the visit; an auto dialog no longer (#9805); `/` with the language redirect never caches. Unchecked on a real session.
 

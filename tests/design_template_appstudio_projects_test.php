@@ -195,7 +195,7 @@ function test_appstudio_project_pages_and_widgets()
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:project_view}}', $w['config']['detail_page_id'], "$key: opens the request");
-			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true(isset($controls[$field]), "$key: searches a field: $field");
+			foreach ($w['config']['search_fields'] ?? array() as $field) pg_assert_true($field === 'reference_code' || isset($controls[$field]), "$key: searches a field: $field");
 		}
 	}
 	pg_assert_true(!empty($p['widgets']['my_projects_list']['config']['viewer_filter_submitter']), 'My Projects shows the client\'s own');
