@@ -336,3 +336,19 @@ function test_own_currency_notice_detail()
 	pg_assert_same('2027-02-01 vat_ended JPY 200000', pg_subscription_notice_detail('2027-02-01', 'vat_ended', array('price' => '199950', 'currency' => 'JPY', 'step' => 100)));
 	pg_assert_same('1.2.2027', pg_subscription_operator_event_detail('price_notice', '2027-02-01 JPY 200000', function ($time) { return date('j.n.Y', $time); }), 'the history shows the date alone');
 }
+
+// Told at 8%, 12% on the day of the charge: no line holds the amount, so it
+// is split at the day's rate, net and tax in whole yen.
+function test_own_currency_split_of_a_told_amount_in_whole_yen()
+{
+	foreach (array(1, 3) as $quantity) {
+		$over = array('currency' => 'JPY', 'price' => '199900', 'quantity' => (string) $quantity, 'tax_total' => (string) (20000 * $quantity), 'tax_rate' => '10.000', 'amount' => (string) (219900 * $quantity));
+		$run = subscriptions_own_currency_days($over, array('2027-01-05' => array('rate' => 8), '2027-01-25' => array('rate' => 12), '2027-02-01' => array()));
+		pg_assert_same(array(($quantity === 1) ? '02-01 192800x1+23100=215900 at 12' : '02-01 192800x3+69300=647700 at 12'), $run['charged']);
+	}
+
+	$figures = array('price' => 1928, 'quantity' => 1, 'subtotal' => 1928, 'tax' => 231, 'total' => 2159, 'rate' => 12.0);
+	pg_assert_same($figures, pg_subscription_whole_unit_figures($figures, 1), 'a currency with decimals');
+	pg_assert_same(array(100, 0), array_values(array_intersect_key(pg_subscription_whole_unit_figures(array('price' => 60, 'quantity' => 1, 'subtotal' => 60, 'tax' => 40, 'total' => 100), 100), array('price' => 1, 'tax' => 1))));
+	pg_assert_same(219945, pg_subscription_whole_unit_figures(array('price' => 199950, 'quantity' => 1, 'subtotal' => 199950, 'tax' => 19995, 'total' => 219945), 100)['total']);
+}

@@ -375,7 +375,7 @@ function pg_subscription_renewal_figures($subscription, $item)
         $known = pg_subscription_renewal_known_figures($amount, $item);
 
         if ($known !== null) {
-            return $known;
+            return pg_subscription_whole_unit_figures($known, (int) ($item['today']['step'] ?? 1));
         }
     }
 

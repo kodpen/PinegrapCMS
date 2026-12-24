@@ -116,3 +116,31 @@ function pg_subscription_notice_detail($date, $reason, $today)
 
     return implode(' ', array_filter(array((string) $date, (string) $reason, $own), 'strlen'));
 }
+
+/**
+ * A renewal's figures with the unit price, and so the net and the tax, in
+ * whole units of its money: half a yen cannot be written. The total stays,
+ * and the price never takes more than it holds. An amount that is itself in
+ * fractions, charged before amounts were whole, keeps its own figures. Pure.
+ *
+ * @param array $figures pg_subscription_renewal_known_figures()
+ * @param int   $step    the smallest unit of the money, in hundredths
+ * @return array the figures
+ */
+function pg_subscription_whole_unit_figures(array $figures, $step)
+{
+    $step = max(1, (int) $step);
+
+    if (($step === 1) || ($figures['total'] % $step !== 0) || ($figures['price'] % $step === 0)) {
+        return $figures;
+    }
+
+    $most = intdiv($figures['total'], $figures['quantity']);
+    $price = min((int) pg_round_to_step($figures['price'], $step), $most - $most % $step);
+
+    return array_merge($figures, array(
+        'price'    => $price,
+        'subtotal' => $price * $figures['quantity'],
+        'tax'      => $figures['total'] - $price * $figures['quantity'],
+    ));
+}
