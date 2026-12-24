@@ -304,6 +304,23 @@ function test_order_access_receipt_texts_ended()
 	pg_assert_same('<p>This order was cancelled.</p>', pg_order_access_receipt_texts($lines, $nothing, true, array(7 => '2026-12-20'))[3], 'cancelled comes first');
 }
 
+// Two editions with the same message print it once; one kept off the page
+// does not take it from the others.
+function test_order_access_receipt_texts_same_message()
+{
+	$line = function ($product_id, $message, $folder = '0') {
+		return array('product_id' => $product_id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => '0', 'order_receipt_message' => $message);
+	};
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+
+	pg_assert_same(
+		array(4 => ''),
+		pg_order_access_receipt_texts(array($line('3', '<p>Download</p>'), $line('3', '<p>Download</p>'), $line('4', "<p>Download</p>\n"), $line('5', '<p>Other</p>'), $line('6', ''), $line('7', '')), $nothing, false));
+
+	$texts = pg_order_access_receipt_texts(array($line('3', '<p>Download</p>', '7'), $line('4', '<p>Download</p>')), array('folders' => array(7 => 'eBook')) + $nothing, false);
+	pg_assert_same(array(3), array_keys($texts), 'the open one keeps its message');
+}
+
 // The receipt e-mail is made before the order gives its access: a row that
 // ended before the order's own day is an earlier purchase's.
 function test_order_access_receipt_ended_day()

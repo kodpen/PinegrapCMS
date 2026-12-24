@@ -469,7 +469,8 @@ function pg_order_access_receipt_messages($order_id)
             order_items.product_id,
             products.grant_private_access,
             products.private_folder,
-            products.membership_renewal
+            products.membership_renewal,
+            IF((order_items.id > 0)" . pg_order_item_active_sql() . ", products.order_receipt_message, '') AS order_receipt_message
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '$order_id'
@@ -549,7 +550,9 @@ function pg_order_access_ended_since($until, $order_date)
  * for each. Pure.
  *
  * @param array $lines     rows with product_id, grant_private_access,
- *                         private_folder and membership_renewal
+ *                         private_folder and membership_renewal; with
+ *                         order_receipt_message, a message an earlier product
+ *                         already prints is left out too
  * @param array $waiting   pg_order_access_waiting()
  * @param bool  $cancelled the order is cancelled
  * @param array $ended     pg_order_access_ended_folders()
@@ -562,6 +565,9 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
         : lang('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.');
 
     $texts = array();
+
+    // The products' own messages the page prints, by the first that has it.
+    $printed = array();
 
     foreach ($lines as $line) {
         $product_id = (int) ($line['product_id'] ?? 0);
@@ -580,6 +586,14 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
         } elseif (isset($ended[$folder_id])) {
             $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
         } else {
+            $message = trim((string) ($line['order_receipt_message'] ?? ''));
+
+            if (($message !== '') && (($printed[$message] ?? $product_id) !== $product_id)) {
+                $texts[$product_id] = '';
+            } else {
+                $printed[$message] = $product_id;
+            }
+
             continue;
         }
 
