@@ -83,8 +83,8 @@ function pg_record_old_address_overflow(array $ids, $max)
 /**
  * After update_submitted_form_address_name() wrote a record's name: keeps
  * the earlier one when pg_record_old_address_kept() says so, and gives the
- * new name to this record alone by removing the old rows that held it on
- * the form page.
+ * new name of a complete record to it alone by removing the old rows that
+ * held it on the form page.
  *
  * @param int    $form_id  forms.id
  * @param int    $page_id  forms.page_id, the custom form's page
@@ -105,8 +105,10 @@ function pg_record_old_address_saved($form_id, $page_id, $old, $new, $complete)
         pg_record_old_address_keep($form_id, $page_id, $old);
     }
 
-    // A live name is nobody's old name on the form page.
-    if ($new !== '') {
+    // A live name is nobody's old name on the form page. A draft's name is
+    // not live: the old address goes on to its record until the draft is
+    // on the site, where the lookups ask the live names first.
+    if ($complete && $new !== '') {
         db("DELETE FROM form_old_address WHERE page_id = '" . $page_id . "' AND address_name = '" . e($new) . "'");
     }
 

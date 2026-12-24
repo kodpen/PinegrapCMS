@@ -30,6 +30,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 ## Clusters
 
+- `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
 - `cookie-consent-*`: 6 files.
 - `get-file-*`: 6 files.

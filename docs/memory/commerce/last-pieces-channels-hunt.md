@@ -27,7 +27,7 @@ All in the stock and price queue (`includes/api/outbound/sync.php`), PR #19099.
 - Every writer of stock calls `pg_marketplace_product_changed()`; stock stops at 0; a disabled, sold-out or binned product is sent as 0; a cancel gives back what its line took, once; bundles follow their components. A held cart is on purpose not taken off the marketplaces' figure. There is no safety stock setting.
 
 ## What is left?
-- A refused price or stock line of an approved listing sets the match to `error`, and later stock, also 0, is not sent until someone acts on it.
+- A refused price or stock line of an approved listing sets the match to `error`: later stock is not sent until someone acts on it, except 0, which still goes out (`marketplace-falling-stock-in-error.md`).
 - "Send now" while a batch is going out counts the row in flight as waiting and queues nothing.
 
 Tests: `tests/marketplace_last_pieces_test.php` (queue run in SQLite by `tests/helpers/marketplace_queue_run.php`).

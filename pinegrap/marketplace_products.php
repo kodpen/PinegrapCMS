@@ -793,6 +793,24 @@ function mp_products_state_pill($state, $provider_name) {
 
 }
 
+// What a match in error still sends, under its reason: the stock of a product
+// that sells out (mp_falling_stock_sql()). Empty for every other match.
+// $reads_approvals: whether the marketplace says when a listing is approved.
+function mp_products_falling_stock_html($account, $row, $reads_approvals) {
+
+	if (($row['map_status'] !== 'error') || ($account['status'] !== 'active') || empty($account['push_stock']) || empty($row['inventory'])
+		|| (((string) $row['remote_id'] === '') && ($reads_approvals || !(int) $row['last_pushed']))) {
+
+		return '';
+
+	}
+
+	return '<div class="mpp-meta"><span>'
+		. h(lang('Until this is put right, only one thing is sent: stock 0, without a price, when the product sells out.'))
+		. '</span></div>';
+
+}
+
 // A matched product's pricing on the account: the channel price it goes
 // out at (grey unless typed, with what set it: the robot, the rules or the
 // site price), the floor, and its own price and
@@ -964,6 +982,7 @@ function mp_products_shop_row_html($account, $row) {
 			. '<div class="mpp-code"><code>' . h($row['remote_code']) . '</code></div>'
 			. '<div class="mpp-meta">' . implode('', $details) . '</div>'
 			. (((string) $row['map_error'] !== '') ? '<div class="mpp-err">' . h(mb_substr((string) $row['map_error'], 0, 200)) . '</div>' : '')
+			. mp_products_falling_stock_html($account, $row, $flags['status'])
 			. mp_products_pricing_html($account, $row)
 			. '</div></div>';
 
@@ -982,7 +1001,8 @@ function mp_products_shop_row_html($account, $row) {
 
 		$buttons[] = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mp-act="code"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change code')) . '</button>';
 
-		// Only an active match is sent; a refused one shows its reason above.
+		// Only an active match is sent on request; a refused one shows its reason
+		// above, and goes out by itself when its product sells out.
 		if ($row['map_status'] === 'active') {
 
 			$buttons[] = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mp-act="shop_send"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Send now')) . '</button>';

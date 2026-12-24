@@ -87,6 +87,11 @@ foreach (array('n11', 'trendyol', 'etsy') as $provider) {
 		. "'push_stock_price' => 'double_push', 'read_task' => 'double_read', 'pull_orders' => 'double_orders'); }\n");
 }
 
+// A marketplace whose listings wait for an approval: the listing's id is
+// written once it is approved.
+file_put_contents($dir . '/connectors/amazon.php', "<?php\nfunction mp_amazon_connector() { return array("
+	. "'push_stock_price' => 'double_push', 'read_task' => 'double_read', 'pull_orders' => 'double_orders', 'listing_status' => 'double_listings'); }\n");
+
 function mp_log() { }
 function mp_sync_send_listing_updates($account, &$summary) { }
 function mp_sync_approve_pending($account) { }
@@ -95,7 +100,8 @@ function mp_sync_ship_pending($account) { }
 function mp_product_row($account, $map)
 {
 	return array('product_id' => (int) $map['product_id'],
-		'quantity' => (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $map['product_id'] . "'"));
+		'quantity' => (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $map['product_id'] . "'"),
+		'tracked' => true);
 }
 
 require $dir . '/sync.php';
@@ -130,7 +136,8 @@ function double_push($account, $rows)
 	}
 
 	foreach ($rows as $row) {
-		$told[] = $account['provider'] . ' ' . $row['product_id'] . '=' . $row['quantity'];
+		$told[] = $account['provider'] . ' ' . $row['product_id'] . '=' . $row['quantity']
+			. (empty($account['push_price']) ? '' : ' and price');
 	}
 
 	return mp_ok(array('task_id' => 't' . (++$tasks), 'sent' => count($rows)));
@@ -156,6 +163,11 @@ function double_orders($account, $since)
 	$asked[] = $account['provider'];
 
 	return double_silent($account) ? mp_error('no answer', true) : mp_ok(array('packages' => array(), 'complete' => true));
+}
+
+function double_listings($account, $codes)
+{
+	return mp_ok(array('listings' => array()));
 }
 
 function shop($providers, $stock)

@@ -2964,7 +2964,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
         $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . " ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
-        foreach ($tasks as $task) {
+        foreach (ws_tasks_with_field_lines($tasks) as $task) {
             $task_id = (int) $task['id'];
 
             if (!ws_can_see_task($viewer, $task, $assignees[$task_id] ?? array())) {

@@ -131,6 +131,7 @@ if (!$_POST) {
         // The arrival date goes with its shipping cut-offs.
         pg_store_arrival_date_delete($id) or output_error('Query failed.');
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('arrival date'), $_POST['name']) )), $_SESSION['sessionusername']);
+        (new liveform('view_arrival_dates'))->add_notice(lang('The arrival date has been deleted.'));
     // else arrival date was not selected for delete
     } else {
         // One saved as the default takes the switch off every other one.
@@ -140,6 +141,9 @@ if (!$_POST) {
         // out.
         $shipping_cutoff_error = pg_arrival_date_form_save_cutoffs($id, $_POST);
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('arrival date'), $_POST['name']) )), $_SESSION['sessionusername']);
+        if (!$shipping_cutoff_error) {
+            (new liveform('view_arrival_dates'))->add_notice(lang('The arrival date has been saved.'));
+        }
     }
     // if there was a shipping cut-off error, then add notice and forward user to edit arrival date screen
     if ($shipping_cutoff_error == TRUE) {

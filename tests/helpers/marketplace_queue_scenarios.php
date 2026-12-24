@@ -196,3 +196,190 @@ function scenario_account_switched_on_again(&$out)
 	);
 	pass();
 }
+
+// One product on one marketplace that was told $stock once, sends prices,
+// and refused a line since: its match is in error.
+function match_in_error($stock, $provider = 'n11')
+{
+	shop(array($provider), $stock);
+	db("UPDATE marketplace_accounts SET push_price = 1");
+	db("UPDATE marketplace_product_map SET remote_id = 'L1', status = 'error', last_pushed = 5, last_error = 'price limit'");
+}
+
+function match_row()
+{
+	return db_item("SELECT remote_id, status, last_pushed, last_error FROM marketplace_product_map WHERE account_id = 1 AND product_id = 1");
+}
+
+function scenario_error_sold_out(&$out)
+{
+	match_in_error(5);
+	stock(0);
+	pass();
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+function scenario_error_stock_rises(&$out)
+{
+	match_in_error(0);
+	stock(5);
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+// The price changed, the stock did not.
+function scenario_error_price_change(&$out)
+{
+	match_in_error(5);
+	mp_enqueue(1);
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+// Sold out, and a piece came back before the row was sent.
+function scenario_error_sold_out_then_back(&$out)
+{
+	match_in_error(5);
+	stock(0);
+	db("UPDATE products SET inventory_quantity = 4 WHERE id = 1");
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+// The matches falling stock leaves alone, each sold out.
+function scenario_error_left_alone(&$out)
+{
+	global $told;
+
+	$cases = array(
+		'not approved'      => array('amazon', "remote_id = '', last_pushed = 5"),
+		'never sent'        => array('n11', "remote_id = '', last_pushed = 0"),
+		'switched off'      => array('n11', "status = 'paused'"),
+		'sends no stock'    => array('n11', ''),
+		'account is paused' => array('n11', ''),
+	);
+
+	foreach ($cases as $name => $case) {
+		foreach (array('products', 'marketplace_accounts', 'marketplace_product_map', 'marketplace_sync_queue') as $table) {
+			db("DELETE FROM " . $table);
+		}
+		match_in_error(5, $case[0]);
+		if ($case[1] !== '') {
+			db("UPDATE marketplace_product_map SET " . $case[1]);
+		}
+		if ($name === 'sends no stock') {
+			db("UPDATE marketplace_accounts SET push_stock = 0");
+		}
+		if ($name === 'account is paused') {
+			db("UPDATE marketplace_accounts SET status = 'paused'");
+		}
+		$before = match_row();
+		$told = array();
+		stock(0);
+		pass();
+		// A row left from before the match stopped is closed.
+		db("INSERT INTO marketplace_sync_queue (account_id, product_id) VALUES (1, 1)");
+		pass();
+		$out['cases'][$name] = array($told, match_row() === $before,
+			(int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue WHERE status = 'waiting'"));
+	}
+
+	$told = array();
+}
+
+// Approved listings: one known by its id, one by a line once accepted.
+function scenario_error_sold_out_where_ids_are_not_read(&$out)
+{
+	match_in_error(5);
+	db("UPDATE marketplace_product_map SET remote_id = ''");
+	stock(0);
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+// The stock is refused as well.
+function scenario_error_refused_again(&$out)
+{
+	global $answers;
+
+	match_in_error(5);
+	$answers['t1'] = array('C1' => array('ok' => false, 'error' => 'closed listing'));
+	stock(0);
+
+	for ($hour = 0; $hour < 30; $hour++) {
+		pass(60);
+	}
+
+	$out['match'] = match_row();
+}
+
+// The marketplace does not answer for hours, then again.
+function scenario_error_silent(&$out)
+{
+	global $silent;
+
+	match_in_error(5);
+	$silent = array('n11');
+	stock(0);
+
+	for ($minute = 0; $minute < 180; $minute += 5) {
+		pass(5, 0);
+	}
+
+	$silent = array();
+
+	for ($minute = 0; $minute < 70; $minute += 5) {
+		pass();
+	}
+
+	$out['match'] = match_row();
+}
+
+// The line that carried the last sale is the one refused, for its price.
+function scenario_refused_line_was_the_sold_out_one(&$out)
+{
+	global $answers;
+
+	shop(array('n11', 'trendyol'), 5);
+	db("UPDATE marketplace_accounts SET push_price = 1");
+	db("UPDATE marketplace_product_map SET remote_id = 'L1', last_pushed = 5");
+	$answers['t1'] = array('C1' => array('ok' => false, 'error' => 'price limit'));
+	stock(0);
+
+	for ($pass = 0; $pass < 6; $pass++) {
+		pass();
+	}
+
+	$out['match'] = match_row();
+}
+
+// Another product of the account is sent as always.
+function scenario_error_beside_an_active_match(&$out)
+{
+	match_in_error(5);
+	db("INSERT INTO marketplace_product_map (account_id, product_id, remote_code) VALUES (1, 2, 'C2')");
+	stock(8, 2);
+	stock(0);
+	pass();
+	pass();
+	$out['match'] = match_row();
+}
+
+// Sold out while the account was paused.
+function scenario_error_account_switched_on_again(&$out)
+{
+	match_in_error(5);
+	db("INSERT INTO marketplace_product_map (account_id, product_id, remote_code, status, remote_id) VALUES (1, 2, 'C2', 'error', 'L2')");
+	db("UPDATE products SET inventory_quantity = 0 WHERE id = 1");
+	$on = mp_account(1);
+	$out['queued'] = mp_matches_send_again(array('status' => 'paused') + $on, $on);
+	pass();
+	pass();
+	$out['match'] = match_row();
+}

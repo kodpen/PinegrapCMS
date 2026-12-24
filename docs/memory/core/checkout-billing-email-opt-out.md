@@ -10,14 +10,14 @@ module: email_address_moved
 - Before, the buyer's contact took the address and kept its own yes, so a campaign was sent to a person who had unsubscribed.
 
 ## When is the opt-out not looked at?
-- The box was drawn: its answer is written and stands (`pg_consent_contact_opt_in()` is not null).
+- The box was drawn: its answer is written and stands (`pg_consent_contact_opt_in()` is not null). A yes stays with the buyer's own contact; a no goes to every contact of the address (#19035): before, another opted-in contact kept the address on the campaigns.
 - The contact was made by this order: it starts at 0 and the other contacts of the address are not written ([[opt-in-not-asked]]).
 - The same address in another letter case, or "update my contact" left off: the contact has no new address.
 
 ## Whose own 0 counts?
 - A signed-in buyer's: a person who unsubscribed under the old address stays unsubscribed under the new one, as on E-mail Preferences.
 - Not a guest's, nor that of an order staff place while ghosting (`$own_counts` false): the contact found through the order began at 0 because nobody was asked, and a second post with a corrected address would otherwise unsubscribe a subscriber who has it.
-- A member's contact that stands at 0 only because nobody asked cannot be told from a refusal; it counts as one.
+- A contact marked as never asked does not count, a member's neither ([[new-contact-keeps-opt-out]]).
 
 ## Which address do waiting campaign e-mails go to?
 - The new one: `pg_email_move_waiting_mail()` runs after the UPDATE, whether or not the box was drawn. Before, they were dropped or went to the earlier address.

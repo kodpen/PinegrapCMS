@@ -206,15 +206,17 @@ function get_catalog_detail($properties) {
         
         // if the inventory is enabled for the product,
         // and the product is out of stock,
-        // and there is an out of stock message
-        // then append out of stock message to full description
+        // then append its out of stock message to the full description,
+        // or, without a message, say so when the product cannot be bought
         if (
             ($item['inventory'] == 1)
             && ($item['inventory_quantity'] == 0)
-            && ($item['out_of_stock_message'] != '')
-            && ($item['out_of_stock_message'] != '<p></p>')
         ) {
-            $item['full_description'] .= ' ' . $item['out_of_stock_message'];
+            if (($item['out_of_stock_message'] != '') && ($item['out_of_stock_message'] != '<p></p>')) {
+                $item['full_description'] .= ' ' . $item['out_of_stock_message'];
+            } elseif ($item['backorder'] != 1) {
+                $item['full_description'] .= ' <p>' . h(lang('Out of stock')) . '</p>';
+            }
         }
     }
 
@@ -347,6 +349,11 @@ function get_catalog_detail($properties) {
             if ($product['shippable'] == 1) {
                 $shippable_products = true;
             }
+
+        // Otherwise it cannot be bought: without a message of its own, its line
+        // in the list of products says that it is out of stock.
+        } elseif (($product['out_of_stock_message'] == '') || ($product['out_of_stock_message'] == '<p></p>')) {
+            $product['out_of_stock_message'] = h(lang('Out of stock'));
         }
 
         $products[$key] = $product;
