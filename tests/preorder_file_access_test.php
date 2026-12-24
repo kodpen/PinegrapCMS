@@ -138,6 +138,19 @@ function test_preorder_file_access_open_orders_query()
 	pg_assert_contains("(products.id = '37')", pg_preorder_open_orders_sql('2027-01-14', 37, 0, ''));
 }
 
+// The course gate and the learners list show one enrolment day.
+function test_preorder_course_readers_count_from_the_opening()
+{
+	foreach (array('courses.php' => 'pg_course_member_orders', 'courses_admin.php' => 'pg_course_first_orders') as $file => $name) {
+		$source = _preorder_file_access_source('includes/fn/' . $file);
+		$start = strpos($source, "\nfunction " . $name . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		pg_assert_contains('pg_preorder_access_at_sql()', $body, $name);
+		pg_assert_contains('pg_preorder_access_open_sql()', $body, $name);
+	}
+}
+
 function test_preorder_access_from_is_null_until_it_opens()
 {
 	$order = array('status' => 'complete', 'order_date' => strtotime('2026-03-05 10:00:00'));
