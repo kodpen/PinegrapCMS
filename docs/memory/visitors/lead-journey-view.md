@@ -9,6 +9,7 @@ module: lead_journey_view
 - Rows, newest first (`pg_lead_journey_merge()`; same second by the order of `pg_lead_journey_kinds()`): visits (pages and minutes from `pages` JSON) and `contact_journey` rows that stand for an act (`pg_lead_journey_row_kind()`: kind 1 tie with detail `newsletter` or `campaign_click`, kind 2 download; a form, order or sign-in tie is no row, its record is).
 - Then complete forms by `contact_id`, orders `complete`/`exported` by `contact_id`, bookings (not held) and course steps (lesson done, course complete) of the contact's users.
 - At most 200 rows a source. Orders only with the store right, forms with the forms right and in a folder the reader may open (`check_edit_access()`; Workspace: `ws_viewer_folder_open()`).
+- The journey lists the bookings its reader may see.
 - "First came from": the earliest visit's channel (as the visitor reports name it), campaign, landing page; of two at the same second the lower id, as `pg_lead_touch_pick()`. When the 200 visits are full it is read with its own query: taken from the newest 200 it named the 200th newest visit and moved with each new one, unlike the Lead sources report (#17696).
 - A course row's `id` is the lesson's, 0 on a completed course; `course_id` is the course's, given by the API entry too: a client keyed by kind and id lost all but one completed course (#17697).
 - A contact whose user has panel work (`waf_user_id_is_staff()`) shows no journey (J14).
