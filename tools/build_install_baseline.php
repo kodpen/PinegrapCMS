@@ -159,12 +159,14 @@ function baseline_clean()
     baseline_blank('config', array('ecommerce_recipient_mode'));
 
     // What the installation wrote of its own run: the address, the
-    // administrator's e-mail, the clocks and cursors.
+    // administrator's e-mail, the clocks and cursors, the robots rule that
+    // keeps a new site closed to search engines.
     $run = array(
         'url_scheme', 'hostname', 'path', 'software_language', 'email_address', 'ecommerce_email_address',
         'affiliate_email_address', 'unpublish_event_timestamp', 'last_modified_user_id', 'last_modified_timestamp',
         'last_sitemap_check_hash', 'visitor_rollup_max_id', 'visitor_rollup_cursor', 'sfv_rollup_cutover',
         'sfv_rollup_cursor', 'license_check_timestamp', 'last_software_auto_backup',
+        'additional_robots_content',
     );
     foreach ((array) db_values("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'config' AND COLUMN_NAME LIKE '%\\_timestamp'") as $column) {
         $run[] = (string) $column;
