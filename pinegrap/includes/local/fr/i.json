@@ -2189,6 +2189,7 @@
     "information": "informations",
     "inherit": "hériter",
     "inherited from {var}": "hérité de {var}",
+    "ini_set() is disabled on this server. Pinegrap works without it; ask your host to allow it, so that long tasks get the time and memory they need.": "ini_set() est désactivée sur ce serveur. Pinegrap fonctionne sans elle ; demandez à votre hébergeur de l’autoriser, afin que les longues tâches disposent du temps et de la mémoire nécessaires.",
     "inner": "intérieur",
     "innodb_file_per_table is off: OPTIMIZE TABLE rewrites an InnoDB table but the shared tablespace does not shrink": "innodb_file_per_table est désactivé : OPTIMIZE TABLE réécrit une table InnoDB, mais l’espace de tables partagé ne diminue pas",
     "innodb_strict_mode is off: a table whose row is too wide is created with a warning and fails later, on write": "innodb_strict_mode est désactivé : une table dont la ligne est trop large est créée avec un avertissement et échoue plus tard, à l’écriture",
