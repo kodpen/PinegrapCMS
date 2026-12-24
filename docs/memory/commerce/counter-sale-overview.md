@@ -8,6 +8,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 
 ## Which note holds what?
 - The cart and what completion writes, quantities 0 to 9999, the stock limit: `counter-sale-cart-session.md`.
+- Cash rounded to the smallest coin: `counter-sale-cash-rounding.md`.
 - Cash received short of the total, the next product's quantity: `counter-sale-cash-and-add-quantity.md`.
 - Currency (the store's base, never the operator's market): `counter-sale-base-currency.md`.
 - A currency without decimals (whole yen): `counter-sale-whole-units.md`.

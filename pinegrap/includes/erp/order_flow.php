@@ -741,7 +741,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $money = erp_order_flow_money($order, $invoice);
 
     foreach ($money['refunds'] as $refund) {
-        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) $refund['amount'], (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
+        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) ($refund['cash'] ?? $refund['amount']), (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
     if ($steps['reverse']['state'] !== 'done') {
@@ -1230,7 +1230,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             }
             $settlements = (array) db_items("SELECT s.id, s.amount_base, t.doc_type AS source_type, t.doc_id AS cash_id FROM erp_settlements s
                 LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                WHERE s.invoice_id = '" . $cancel_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
+                WHERE s.invoice_id = '" . $cancel_id . "' AND (t.id IS NULL OR t.doc_type NOT IN ('gift_card', 'cash_rounding'))");
             if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
                 foreach ($settlements as $settlement) {
                     if ((string) $settlement['source_type'] !== 'collection') {
@@ -1241,9 +1241,11 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                                 INNER JOIN erp_account_transactions t2 ON s2.account_txn_id = t2.id
                                 WHERE t2.doc_type = 'collection' AND t2.doc_id = c.id) AS allocated
                         FROM erp_cash_transactions c WHERE c.id = '" . (int) $settlement['cash_id'] . "' LIMIT 1");
+                    // Cash rounded up pays the invoice with all but the rounding.
+                    $rounded_up = min(0, pg_cash_rounding_of(array((int) $settlement['cash_id']))[(int) $settlement['cash_id']]['amount_base'] ?? 0);
                     if (is_array($cash) && ((int) $cash['order_id'] === 0)
                         && ((int) $cash['allocated'] === (int) $settlement['amount_base'])
-                        && ((int) $cash['amount_base'] === (int) $settlement['amount_base'])) {
+                        && ((int) $cash['amount_base'] + $rounded_up === (int) $settlement['amount_base'])) {
                         erp_query("UPDATE erp_cash_transactions SET order_id = '" . (int) $state['order']['id'] . "' WHERE id = '" . (int) $cash['id'] . "'");
                     }
                 }

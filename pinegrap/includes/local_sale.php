@@ -1261,6 +1261,17 @@ function local_sale_split_parts($raw, $total)
         return array('parts' => array(), 'error' => lang('Enter the amount of at least one part.'));
     }
 
+    // A cash part typed as the coins that are handed over stands for what the
+    // other part leaves of the total.
+    foreach ($parts as $index => $part) {
+        $exact = (int) $total - ($sum - $part['amount']);
+
+        if (($part['method'] === 'cash') && ($exact > 0) && ($exact !== $part['amount']) && (pg_cash_rounding($exact) === $part['amount'])) {
+            $parts[$index]['amount'] = $exact;
+            $sum = (int) $total;
+        }
+    }
+
     if ($sum > (int) $total) {
         return array('parts' => array(), 'error' => lang('The parts add up to more than the total.'));
     }
@@ -1828,6 +1839,9 @@ function local_sale_render_pay($user)
         $output .= '<div class="pg-sale-note"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('The invoice is issued with the sale; the ERP manager records the payment.') . '</span></div>';
     }
 
+    // What cash is asked for when no coin pays the amount; the script fills it.
+    $output .= '<div data-sale-when="cash split"><div class="pg-sale-note fw-semibold" id="pg_sale_cash" aria-live="polite" hidden><i class="bi bi-coin" aria-hidden="true"></i><span></span></div></div>';
+
     // The amount handed over and the change, for the till view. Nothing of
     // it is stored.
     $output .= '<div class="pg-kasa pg-sale-recv" data-sale-when="cash"><label class="form-label" for="pg_sale_received">' . lang('Received') . '</label>'
@@ -1871,8 +1885,16 @@ function local_sale_render_done($r, $user)
         . h(lang(array('string' => 'Order #{var:1} · {var:2}', 'vars' => array($r['order_number'], ($r['who'] !== '') ? $r['who'] : lang('Walk-in sale'))))) . '</small></div></div>'
         . '<div class="pg-sale-total pb-3"><div class="pg-sale-total-label">' . lang('Total') . '</div><div class="pg-sale-total-amount pg-sale-total-sm">' . local_sale_money($r['total']) . '</div><div class="pg-sale-total-sub">' . h($how) . '</div></div>';
 
-    if (($r['method'] === 'cash') && ($r['received'] > $r['total'])) {
-        $output .= '<div class="px-5 pb-5"><div class="pg-sale-change"><span>' . lang('Change due') . '</span><b>' . local_sale_money($r['received'] - $r['total']) . '</b></div></div>';
+    // Without the ERP nothing keeps the way of paying: the print is told here.
+    $cash = isset($r['cash']) ? (int) $r['cash'] : (int) $r['total'];
+    $rounded = ($cash !== (int) $r['total']);
+
+    if ($rounded) {
+        $output .= '<div class="px-5 pb-5 text-center">' . h(lang(array('string' => 'Paid in cash: {var:1} (rounded)', 'vars' => local_sale_money_text($cash)))) . '</div>';
+    }
+
+    if (($r['method'] === 'cash') && ($r['received'] > $cash)) {
+        $output .= '<div class="px-5 pb-5"><div class="pg-sale-change"><span>' . lang('Change due') . '</span><b>' . local_sale_money($r['received'] - $cash) . '</b></div></div>';
     }
 
     if (!empty($r['invoice']) || !empty($r['receipt']) || !empty($r['receipts'])) {
@@ -1904,7 +1926,7 @@ function local_sale_render_done($r, $user)
     }
 
     $output .= '<div class="pg-sale-done-actions">'
-        . '<a class="btn btn-sm btn-outline theme-secondary" href="print_order.php?id=' . (int) $r['order_id'] . '" target="_blank" rel="noopener" data-sale-print><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</a>'
+        . '<a class="btn btn-sm btn-outline theme-secondary" href="print_order.php?id=' . (int) $r['order_id'] . ($rounded ? '&amp;cash=1' : '') . '" target="_blank" rel="noopener" data-sale-print><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print') . '</a>'
         . '<a class="btn btn-sm btn-outline theme-secondary" href="view_order.php?id=' . (int) $r['order_id'] . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . lang('Open the order') . '</a>'
         . ($r['retry_invoice'] ? '<button type="button" class="btn btn-sm btn-outline theme-success no-submit" data-sale-invoice="' . (int) $r['order_id'] . '"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . lang('Try the invoice again') . '</button>' : '')
         . '</div>'

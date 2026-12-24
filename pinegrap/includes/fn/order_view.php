@@ -1803,6 +1803,7 @@ function pg_order_view_stock_put_back_text($units)
  *   'erp'       the ERP was on for the sale: its payment is the receipts
  *   'receipts'  list of ['id' => cash id, 'method' => code, 'till' => name,
  *               'amount' => minor units]
+ *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
  *   'cancelled' the order is cancelled
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
@@ -1825,7 +1826,7 @@ function pg_order_view_counter_payment(array $sale)
         );
     }
 
-    $paid = 0;
+    $paid = (int) ($sale['rounding'] ?? 0);
     $numbers = array();
     foreach ($receipts as $receipt) {
         $paid += (int) ($receipt['amount'] ?? 0);

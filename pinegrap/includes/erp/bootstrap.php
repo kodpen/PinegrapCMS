@@ -84,6 +84,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/remainder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_rounding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_forecast.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/efatura_threshold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');

@@ -1292,7 +1292,9 @@ function erp_api_receipt_select()
 {
     return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, a.title AS account_title,
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
-            (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id
+            (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
+            (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
+                FROM erp_account_transactions l WHERE l.doc_type = 'cash_rounding' AND l.doc_id = c.id) AS cash_rounding
         FROM erp_cash_transactions c
         LEFT JOIN erp_cash_accounts t ON t.id = c.cash_account_id
         LEFT JOIN erp_accounts a ON a.id = c.account_id";
@@ -1345,7 +1347,8 @@ function erp_api_receipt_settlements($ledger_ids)
  */
 function erp_api_receipt_unallocated($row, $settlements)
 {
-    $open = (int) $row['amount'] - array_sum(array_column($settlements, 'amount'));
+    // What cash was rounded up by is in the till and on no account.
+    $open = (int) $row['amount'] + min(0, (int) ($row['cash_rounding'] ?? 0)) - array_sum(array_column($settlements, 'amount'));
 
     if (((int) ($row['reversal_id'] ?? 0) > 0) || ((int) ($row['ledger_id'] ?? 0) <= 0) || ($open <= 0)) {
         return 0;
@@ -1378,6 +1381,8 @@ function erp_api_receipt_present($row, $settlements)
         'cancelled' => ((int) ($row['reversal_id'] ?? 0) > 0),
         'settlements' => $settlements,
         'unallocated' => api_money(erp_api_receipt_unallocated($row, $settlements)),
+        // What the money stands for less the cash that moved.
+        'cash_rounding' => api_money($row['cash_rounding'] ?? 0),
         'created_at' => api_time($row['created_at']),
     );
 }
@@ -1407,6 +1412,7 @@ function erp_api_receipt_schema()
             'over_allocated' => 'integer',
         )),
         'unallocated' => 'integer',
+        'cash_rounding' => 'integer',
         'created_at' => 'datetime?',
     );
 }
