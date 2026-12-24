@@ -3118,7 +3118,6 @@ $catalog = array(
     'details' => array(
         lang('Sent within one working day; delivered in 1–3 working days.'),
         lang('Returns within 14 days of delivery.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'store' => array(
