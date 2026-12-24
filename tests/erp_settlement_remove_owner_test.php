@@ -22,7 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // with $owner and returns its answer and whether a transaction was begun.
 // The fake transaction refuses to start, so a call that gets that far writes
 // nothing either. Null when PHP cannot be started again.
-function erp_settlement_remove_owner_test_run($owner)
+function erp_settlement_remove_owner_test_run($owner, $lock = '')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -45,12 +45,13 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function db_item($sql)
 {
 	if (strpos($sql, 'FROM erp_settlements s') !== false) {
-		return array('id' => 9, 'invoice_id' => 5, 'account_txn_id' => 70, 'amount' => 1000,
+		return array('id' => 9, 'invoice_id' => 5, 'account_txn_id' => 70, 'amount' => 1000, 'doc_date' => '2026-10-02',
 			'source_type' => 'collection', 'currency' => 'TRY', 'status' => 'issued');
 	}
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
+function erp_lock_refusal($date) { return ($date <= $GLOBALS['lock']) ? 'locked ' . $date : ''; }
 function erp_tx_begin() { $GLOBALS['began'] = true; return false; }
 function erp_tx_error() { return 'not begun'; }
 
@@ -64,6 +65,7 @@ PHP;
 	file_put_contents($file, '<?php' . "\n"
 		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
 		. '$GLOBALS[\'owner\'] = ' . var_export($owner, true) . ";\n"
+		. '$GLOBALS[\'lock\'] = ' . var_export($lock, true) . ";\n"
 		. $script . "\n");
 
 	$lines = array();
@@ -114,6 +116,42 @@ function test_erp_settlement_remove_goes_on_for_its_owner()
 		pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
 		pg_assert_true($run['began'], 'reaches the transaction: ' . json_encode($owner));
 	}
+}
+
+// An allocation dated inside the locked books stays, whoever asks; the day
+// after the lock it goes.
+function test_erp_settlement_remove_keeps_to_the_period_lock()
+{
+	foreach (array('2026-10-31' => false, '2026-10-02' => false, '2026-10-01' => true) as $lock => $goes) {
+		$run = erp_settlement_remove_owner_test_run(array(), $lock);
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again here');
+			return;
+		}
+
+		pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+		pg_assert_same($goes, $run['began'], 'locked up to ' . $lock);
+		pg_assert_same($goes ? 'not begun' : 'locked 2026-10-02', $run['result']['error']);
+	}
+}
+
+// The order card asks the lock before the provider lets the document go.
+function test_erp_order_cancel_asks_the_lock_before_the_provider()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+	$step = substr($source, strpos($source, "case 'invoice_cancel':"));
+	$asked = strpos($step, 'erp_invoice_settlements_lock_refusal($cancel_id)');
+
+	pg_assert_true($asked !== false, 'the lock is asked');
+	pg_assert_true($asked < strpos($step, 'erp_edoc_invoice_provider_cancel('), 'before the provider');
+}
+
+// Both screens draw the button disabled with the reason under the table.
+function test_erp_settlement_remove_button_is_disabled_when_locked()
+{
+	pg_assert_contains('disabled aria-describedby="erp_unsettle_locked"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_receipt.php'));
+	pg_assert_contains("aria-describedby=\"' . h(\$locked_id)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php'));
 }
 
 // Both screens name their record.

@@ -460,17 +460,30 @@ function ws_digest_sheet_forms_unread($asker, $now)
  * @param int  $now
  * @param bool $bin_known       products.recycled is there
  * @param bool $cancelled_known orders.cancelled_at is there
+ * @param bool $bundles_known   order_item_components is there
  * @return array rows, count (ws_digest_sheet_read())
  */
-function ws_digest_sheet_stock_sql($now, $bin_known, $cancelled_known)
+function ws_digest_sheet_stock_sql($now, $bin_known, $cancelled_known, $bundles_known = false)
 {
     // cancelled_at is NULL on an order never cancelled.
-    $grouped = "FROM order_items oi
-            INNER JOIN orders o ON o.id = oi.order_id
+    $orders = "o.status IN ('complete', 'exported')" . ($cancelled_known ? ' AND COALESCE(o.cancelled_at, 0) = 0' : '') . "
+                AND o.order_date >= '" . ((int) $now - (WS_DIGEST_SHEET_PACE_DAYS * 86400)) . "'";
+
+    // What was sold: the lines, and the products inside each bundle line,
+    // whose stock the sale took too. Each half reads the window's orders
+    // alone, not the history.
+    $sold = "SELECT line.product_id, line.quantity
+                FROM orders o INNER JOIN order_items line ON line.order_id = o.id
+                WHERE " . $orders . ($bundles_known ? "
+                UNION ALL
+                SELECT part.product_id, part.quantity * line.quantity AS quantity
+                FROM orders o INNER JOIN order_items line ON line.order_id = o.id
+                INNER JOIN order_item_components part ON part.order_item_id = line.id
+                WHERE " . $orders : '');
+
+    $grouped = "FROM (" . $sold . ") oi
             INNER JOIN products p ON p.id = oi.product_id
-            WHERE o.status IN ('complete', 'exported')" . ($cancelled_known ? ' AND COALESCE(o.cancelled_at, 0) = 0' : '') . "
-                AND o.order_date >= '" . ((int) $now - (WS_DIGEST_SHEET_PACE_DAYS * 86400)) . "'
-                AND p.enabled = 1 AND p.inventory = 1 AND p.inventory_quantity > 0" . ($bin_known ? ' AND p.recycled = 0' : '') . "
+            WHERE p.enabled = 1 AND p.inventory = 1 AND p.inventory_quantity > 0" . ($bin_known ? ' AND p.recycled = 0' : '') . "
             GROUP BY p.id, p.name, p.inventory_quantity
             HAVING p.inventory_quantity * " . WS_DIGEST_SHEET_PACE_DAYS . " <= SUM(oi.quantity) * " . WS_DIGEST_SHEET_STOCK_DAYS;
 
@@ -519,7 +532,7 @@ function ws_digest_sheet_stock($asker, $now, $agent = 'ai')
     $rows = array();
 
     if (isset($readable['product'])) {
-        $products = ws_digest_sheet_read(ws_digest_sheet_stock_sql($now, pg_schema_has('products', 'recycled'), pg_schema_has('orders', 'cancelled_at')));
+        $products = ws_digest_sheet_read(ws_digest_sheet_stock_sql($now, pg_schema_has('products', 'recycled'), pg_schema_has('orders', 'cancelled_at'), pg_schema_has('order_item_components')));
         $rows = ws_digest_sheet_stock_rows($products['rows'], $products['total']);
     }
 

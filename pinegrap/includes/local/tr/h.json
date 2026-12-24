@@ -499,6 +499,7 @@
     "Held by the bundle {var:1}": "{var:1} paketinde bekliyor",
     "Held in checkouts: {var:1}": "Ödeme adımında ayrılmış: {var:1}",
     "Held on your card at pick-up and released when the car is back.": "Teslim alırken kartınızda bloke edilir, araç dönünce serbest bırakılır.",
+    "Held on {var:1}: {var:2}.": "{var:1} tarihinde hesapta duran: {var:2}.",
     "Held prices": "Bekletilen fiyatlar",
     "Held time": "Ayrılan saat",
     "Held: the price stays": "Bekletildi: fiyat aynı kalır",

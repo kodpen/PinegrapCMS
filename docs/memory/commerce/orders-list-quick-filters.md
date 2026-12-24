@@ -12,7 +12,7 @@ module: order_list
 
 ## How is the SQL written?
 - `pg_order_list_quick_sql($code, $today, $paid_known, $status_ready)` (`includes/fn/order_list.php`): correlated `EXISTS` over `order_items` (the addresses the lines point to) and `shipping_tracking_numbers`, written for MySQL and SQLite both.
-- A parcel without a number is not one; an unknown parcel status reads as created; before the parcel `status` column no parcel is delivered, as `pg_order_list_addresses()`.
+- A parcel without a number is not one, nor is a bought label that has not moved (`units-to-send.md`); an unknown parcel status reads as created; before the parcel `status` column no parcel is delivered, as `pg_order_list_addresses()`.
 - `tests/order_list_quick_test.php` runs each filter and the counts query on SQLite over sample orders and compares them with `pg_order_view_states()`; a change to the pill rule must change the SQL with it.
 
 ## How does it work with the other filters?

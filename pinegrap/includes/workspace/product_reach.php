@@ -528,7 +528,9 @@ function ws_pr_show($field, $value, $limit = 300)
 
             foreach ((array) $value as $market_id => $price) {
                 $market = $markets[(int) $market_id] ?? array('name' => '#' . (int) $market_id, 'currency_code' => '');
-                $parts[] = $market['name'] . ': ' . trim(sprintf('%01.2f', (int) $price / 100) . ' ' . $market['currency_code']);
+                // A yen price has no decimals to show.
+                $decimals = ((pg_currency_minor_step($market['currency_code']) === 100) && (((int) $price % 100) === 0)) ? 0 : 2;
+                $parts[] = $market['name'] . ': ' . trim(sprintf('%.' . $decimals . 'F', (int) $price / 100) . ' ' . $market['currency_code']);
             }
             break;
 

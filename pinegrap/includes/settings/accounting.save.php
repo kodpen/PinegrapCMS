@@ -30,6 +30,10 @@ if (erp_settings_rules_editable() && isset($_POST['vat_exemption_code'])) {
     $erp_settings_cards[] = 'rules';
 }
 
+if (erp_fiscal_year_ready() && isset($_POST['erp_fiscal_year_day'], $_POST['erp_fiscal_year_month'])) {
+    $erp_settings_cards[] = 'fiscal_year';
+}
+
 if (erp_late_fee_ready() && isset($_POST['late_fee_rate'], $_POST['late_fee_tax_rate'])) {
     $erp_settings_cards[] = 'late_fee';
 }
@@ -53,6 +57,14 @@ if (isset($_POST['stock_plan_safety_days'], $_POST['stock_plan_cover_days'], $_P
 // A refused value stops the whole save before anything is written.
 foreach (erp_settings_cards_refusals($_POST, $erp_settings_cards) as $erp_settings_field => $erp_settings_error) {
     $liveform->mark_error($erp_settings_field, h($erp_settings_error));
+}
+
+$erp_auto_receipts_posted = isset($_POST['auto_receipts']) && erp_auto_receipts_ready();
+
+if ($erp_auto_receipts_posted) {
+    foreach (erp_auto_receipts_refusals($_POST) as $erp_settings_field => $erp_settings_error) {
+        $liveform->mark_error($erp_settings_field, h($erp_settings_error));
+    }
 }
 
 // The invoice series starts every document number: Latin capitals and
@@ -370,6 +382,14 @@ if ($liveform->check_form_errors()) {
 
     if (!$erp_settings_saved['success']) {
         $liveform->mark_error($erp_settings_saved['field'], h($erp_settings_saved['error']));
+    }
+
+    if ($erp_auto_receipts_posted) {
+        $erp_settings_saved = erp_auto_receipts_save($_POST);
+
+        if (!$erp_settings_saved['success']) {
+            $liveform->mark_error($erp_settings_saved['field'], h($erp_settings_saved['error']));
+        }
     }
 
     // The daily stock record starts the night the module is on: its job joins

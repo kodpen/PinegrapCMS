@@ -603,6 +603,7 @@ if (!empty($_POST['orders'])) {
         case 'mark_shipped':
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
@@ -635,12 +636,14 @@ if (!empty($_POST['orders'])) {
                     WHERE order_id = '" . $order_id . "' ORDER BY id");
 
                 $items = array();
+                $boxes = array();
                 $left = false;
 
                 foreach ($recipients as $recipient) {
-                    $items[$recipient['id']] = db_items(
+                    $items[$recipient['id']] = pg_pack_items_refunded((array) db_items(
                         "SELECT id, quantity, shipped_quantity FROM order_items
-                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'");
+                        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "'"), $recipient['id']);
+                    $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
                     $left = $left || pg_shipping_bulk_mark_left($items[$recipient['id']]);
                 }
@@ -648,6 +651,7 @@ if (!empty($_POST['orders'])) {
                 // A parcel only a carrier label put there told nobody, so it
                 // does not keep the order from being marked.
                 $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
+                $skip = pg_order_bulk_ship_refunded($skip, $items, $boxes);
 
                 if ($skip !== '') {
                     pg_order_ship_mark_unlock($order_id);

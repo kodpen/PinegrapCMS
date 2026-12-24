@@ -106,6 +106,15 @@ function get_order_preview_content($properties) {
     
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
+        // A VAT id confirmed on an earlier day is asked about again first.
+        $vat_notice = pg_vat_order_recheck($order_id);
+
+        if ($vat_notice !== '') {
+            $vat_form = new liveform('order_preview');
+            pg_vat_checkout_notices_take($vat_form);
+            $vat_form->add_notice(h($vat_notice));
+        }
+
         update_order_item_taxes();
     }
 

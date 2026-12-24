@@ -2101,7 +2101,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
  * another field (pg_cf_address_sources() changes), renames every record, as
  * the classic page and field screens do (edit_page.php, edit_field.php).
  * While the setting stays on, a record that still has no name (written while
- * it was off, or through the API) gets one. Returns how many records were
+ * it was off, or through the API) gets one; not one whose title is in another
+ * alphabet, which is named at its own next save. Returns how many records were
  * given a name.
  */
 function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
@@ -2117,7 +2118,8 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
     // Every record when the names may all be stale; otherwise only the
     // unnamed ones that have a slug or a title to be named after, so a save
     // does not walk the records that never will.
-    if (!$was_pretty || (string)$sources_before !== $sources_now) {
+    $every = !$was_pretty || (string)$sources_before !== $sources_now;
+    if ($every) {
         $records = db_items(
             "SELECT id FROM forms
              WHERE page_id = '$page_id'
@@ -2134,7 +2136,7 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
     }
     $named = 0;
     foreach ((array)$records as $record) {
-        if (update_submitted_form_address_name($record['id']) !== '') $named++;
+        if (update_submitted_form_address_name($record['id'], $every) !== '') $named++;
     }
     return $named;
 }

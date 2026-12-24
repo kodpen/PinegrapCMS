@@ -233,6 +233,11 @@ function ws_bulk_table_rows($table)
                     $cell = $read['cents'];
                 }
 
+                // A weight written without a unit is in the site's Units.
+                if ($field === 'weight') {
+                    $cell = ws_change_measure_typed(ws_change_field(ws_change_types()['product'] ?? array(), $field), $cell);
+                }
+
                 $row[$field] = $cell;
             }
         } else {

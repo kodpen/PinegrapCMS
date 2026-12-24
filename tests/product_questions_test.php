@@ -235,7 +235,7 @@ function test_product_question_mail_wiring()
 	pg_assert_true(strpos($edit, "if ((\$answer_saved === 'added') && ((string) \$row['published'] === '1')) {\n                pg_product_question_answer_mail(\$comment_id);") !== false, 'the Answer box mails once');
 
 	$add = product_questions_test_source('add_comment.php');
-	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$published == '1') && (\$comment_id > 0)) {\n    pg_product_question_answer_mail(\$parent_id);") !== false, 'a published answer from the page mails');
+	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$published == '1') && (\$comment_id > 0)) {\n    pg_product_question_answer_mail(\$parent_id, \$administrator_email_addresses);") !== false, 'a published answer from the page mails');
 }
 
 // A reviews widget and a questions widget on one product page each keep
@@ -432,7 +432,7 @@ function test_product_question_published_mail()
 	// comment it claimed from held to published gets there, so a comment the
 	// screen published first is not mailed again.
 	$job = product_questions_test_source('job.php');
-	$watchers = strpos($job, 'pg_comment_announce($comment[\'id\']);');
+	$watchers = strpos($job, 'pg_comment_announce($comment[\'id\'], array(\'told\' => $told));');
 	$asker = strpos($job, 'pg_product_question_published($comment[\'id\']);');
 	pg_assert_true(($watchers !== false) && ($asker !== false) && ($asker > $watchers), 'the scheduled publish');
 	pg_assert_true(strpos($job, 'if (mysqli_affected_rows(db::$con) !== 1) {') < $asker, 'only a comment the job claimed');

@@ -6,7 +6,8 @@
  * same are told apart in a drop-down, and a variant set with every variant
  * off sale is treated as a product off sale. Also the product the options of
  * a posted add to cart form stand for, of a classic and of a designed page.
- * Loaded by the pages that use it.
+ * And how many matches of a search those pages print. Loaded by the pages
+ * that use it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,6 +17,43 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// How many matches of a search a classic shop page prints.
+if (!defined('PG_CATALOG_SEARCH_BEST')) {
+    define('PG_CATALOG_SEARCH_BEST', 100);
+}
+
+/**
+ * The part of a catalog search a classic page prints: the first matches, as
+ * the search lists the best ones first, with the number found before the
+ * cut. Called before an item's address, price range or picture is read. Pure.
+ *
+ * @param array $items get_catalog_search_results(), in the order shown
+ * @return array items, total (all that were found) and limited (whether some
+ *               were left out)
+ */
+function pg_catalog_search_best(array $items)
+{
+    $total = count($items);
+
+    return array(
+        'items' => array_slice($items, 0, PG_CATALOG_SEARCH_BEST),
+        'total' => $total,
+        'limited' => $total > PG_CATALOG_SEARCH_BEST,
+    );
+}
+
+/**
+ * The sentence of a search page that prints only the best matches.
+ *
+ * @param int    $shown how many results the page prints
+ * @param string $query the typed text
+ * @return string HTML
+ */
+function pg_catalog_search_best_text($shown, $query)
+{
+    return lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($shown, 0), h($query))));
 }
 
 /**

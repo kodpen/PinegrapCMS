@@ -21,7 +21,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 
 ## When is it refused?
 - Without `erp_can_record_receipt()`, the right to allocate. The note stays, without the button.
-- For a receipt dated in the closed period: the button is disabled with the lock's sentence. Other receipts of the invoice are still freed. "Remove allocation" asks no lock.
+- For a receipt dated in the closed period: the button is disabled with the lock's sentence. Other receipts of the invoice are still freed. "Remove allocation" follows the same rule (`erp-period-lock.md`).
 - A second press, or another amount than the question named: read again under the locks of an allocation (`erp-lock-order.md`).
 
 ## Where else is the money named?

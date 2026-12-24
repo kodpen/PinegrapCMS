@@ -866,6 +866,10 @@ if (!$_POST) {
     // The booking a deposit's line pays for, under that line.
     $booking_lines = pg_booking_deposit_order_lines($id, $user);
 
+    // What a product inside a bundle line gives when it is sold alone: staff
+    // hand it over. Nothing to hand over for a cancelled order.
+    $bundle_gift_lines = pg_bundle_order_gift_lines($id);
+
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
     // here and drawn once the head's pills are known, each card with its
@@ -1095,7 +1099,8 @@ if (!$_POST) {
                             continue;
                         }
 
-                        $head_addresses[$ship_to_id]['parcels'][] = (string) $shipment['status'];
+                        require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+                        $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
 
                         $shipment_automatic = pg_shipment_view(array('number' => $shipment['number']), $shipment_method, $shipment_default);
 
@@ -1284,7 +1289,7 @@ if (!$_POST) {
                     $ship_mark_shown = true;
                     $output_ship_mark =
                         '<div class="pg-shipment-mark pg-print-none mt-5">
-                            <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
+                            <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
@@ -1547,6 +1552,7 @@ if (!$_POST) {
                 }
 
                 $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+                $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
                 
                 $output_shipped_quantity_field = '';
                 
@@ -1730,6 +1736,7 @@ if (!$_POST) {
                     'name_html' => $output_product_name,
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
+                        pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
                         $output_recurring_payment_period,
@@ -1875,6 +1882,7 @@ if (!$_POST) {
             }
 
             $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+            $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
             
             $output_recurring_payment_period = '';
             $output_recurring_number_of_payments = '';
@@ -2023,6 +2031,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
+                    pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
                     $output_recurring_payment_period,

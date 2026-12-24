@@ -54,6 +54,8 @@ function pg_list_table_definitions()
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
+        'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
         'view_log' => array('file' => 'includes/fn/site_log_list.php', 'source' => 'pg_site_log_list_source'),
         'view_audit_log' => array('file' => 'includes/fn/audit_list.php', 'source' => 'pg_audit_list_source'),
         'view_waf_log' => array('file' => 'includes/fn/waf_log_list.php', 'source' => 'pg_waf_log_list_source'),
@@ -145,7 +147,10 @@ function pg_list_table_edit_kinds()
  *                     (hidden until the user shows it, default false),
  *                     'lazy' (true for a column whose cells are read only
  *                     while it is shown, by the source's 'lazy' callable:
- *                     hidden at first, never sorted, never a field)
+ *                     hidden at first, never sorted, never a field), 'card'
+ *                     (true for a column the list names for its phone card,
+ *                     at most four; a list that names none shows its first
+ *                     four: cardColumns() in assets/js/pg_list_table.js)
  * @return array|null the column, or null when the key is not valid
  */
 function pg_list_table_column($key, array $spec)
@@ -185,13 +190,14 @@ function pg_list_table_column($key, array $spec)
         'editable' => $editable,
         'hideable' => $lazy || !array_key_exists('hideable', $spec) || !empty($spec['hideable']),
         'hidden' => $lazy || !empty($spec['hidden']),
-    ) + ($lazy ? array('lazy' => true) : array());
+    ) + ($lazy ? array('lazy' => true) : array())
+        + ((!empty($spec['card']) && ($kind !== 'actions')) ? array('card' => true) : array());
 }
 
 /**
  * A list's columns, in order. A column with a key that is not valid or
  * already taken is left out. The first column is the record's name: it can
- * never be hidden.
+ * never be hidden and is on every phone card without a mark.
  *
  * @param array $specs key => spec, as pg_list_table_column() takes them
  * @return array key => column
@@ -210,6 +216,7 @@ function pg_list_table_columns(array $specs)
         if (!$columns) {
             $column['hideable'] = false;
             $column['hidden'] = false;
+            unset($column['card']);
         }
 
         $columns[$column['key']] = $column;
@@ -1613,7 +1620,7 @@ function pg_list_table_printed_lists()
 {
     return array(
         'view_menus', 'view_short_links',
-        'view_gift_cards', 'view_key_codes', 'view_shipping_methods',
+        'view_shipping_methods',
         'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',
@@ -1639,6 +1646,23 @@ function pg_list_table_printed_lists()
         'delivery_problems',
         'view_pick_waves',
     );
+}
+
+/**
+ * A second line of a cell that only the phone card shows (below 768 px): a
+ * word that stands in another column of the wide table, which the card has
+ * no room for. The file (pg_list_view_export_text()) leaves it out. The
+ * browser's sort reads a cell's text, so a cell of a printed list with such
+ * a line names its data-pg-sort-value.
+ *
+ * @param string $html The line, already escaped, with no <div> in it (the
+ *                     file cuts at the first closing one); '' prints nothing.
+ *
+ * @return string
+ */
+function pg_list_cell_phone_line($html)
+{
+    return ((string) $html === '') ? '' : '<div class="md:d-none">' . $html . '</div>';
 }
 
 /**

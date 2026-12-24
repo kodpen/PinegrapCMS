@@ -368,6 +368,23 @@ function pg_stock_put_back_here($held, $each, $sent)
 }
 
 /**
+ * The FROM and WHERE of the order lines a put-back reads. A line whose
+ * product was deleted is read too, with no product columns: a bundle deleted
+ * after the sale still gives back the components it took, and a plain line
+ * has no stock to go to and gives nothing. Pure.
+ *
+ * @param array  $order_ids
+ * @param string $active    pg_order_item_active_sql()
+ * @return string
+ */
+function pg_stock_put_back_lines_sql(array $order_ids, $active)
+{
+    return "FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id IN (" . implode(',', array_map('intval', $order_ids)) . "))" . $active;
+}
+
+/**
  * Put back what a cancelled order took from the stock. Only the lines in
  * the order (pg_order_item_active_sql(): a line saved for later took
  * nothing); a product that does not track stock is skipped. Each line and
@@ -395,9 +412,7 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
 
     $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, " . $taken_column . ", products.inventory
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
+        " . pg_stock_put_back_lines_sql(array($order_id), pg_order_item_active_sql()) . "
         ORDER BY order_items.id");
 
     if (!$items) {
@@ -531,9 +546,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
     $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
     $items = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id IN (" . $ids . "))" . pg_order_item_active_sql());
+        " . pg_stock_put_back_lines_sql($order_ids, pg_order_item_active_sql()));
 
     if (!$items) {
         return array();

@@ -3,7 +3,8 @@
 # holder (window.pgAssistantTalk), what stands under an answer and the
 # assistant picker (window.pgAssistantCards), the switch "Read my
 # plans" (window.pgAssistantPlans), a drafted message to Kodpen
-# (window.pgAssistantFeedback), the pieces an open tab draws
+# (window.pgAssistantFeedback), the card that asks for a missing permission
+# (window.pgAssistantPermission), the pieces an open tab draws
 # in the background (window.pgAssistantPieces), the screen's text for "Watch my
 # screen" (window.pgAssistantWatch), the values an answer writes into the open
 # form (window.pgAssistantFill), then the column that holds it, its
@@ -13,6 +14,7 @@
 assets/js/pg_assistant_context.js
 assets/js/pg_assistant_plans.js
 assets/js/pg_assistant_feedback.js
+assets/js/pg_assistant_permission.js
 assets/js/pg_assistant_pieces.js
 assets/js/pg_assistant_talk.js
 assets/js/pg_assistant_cards.js

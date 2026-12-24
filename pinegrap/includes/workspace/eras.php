@@ -456,20 +456,224 @@ function ws_channel_clear_nothing()
 }
 
 /**
+ * What is still open in a channel and closes when its conversation is
+ * cleared: approval requests, polls and questions of agents, those an
+ * earlier clear had left open among them, and the read receipts of the
+ * conversation of now somebody has not given yet. Counted by query, never
+ * message by message.
+ *
+ * @param int $channel_id
+ * @return array approvals, polls, questions, receipts: how many of each
+ */
+function ws_channel_clear_open($channel_id)
+{
+    $channel_id = (int) $channel_id;
+    $open = array('approvals' => 0, 'polls' => 0, 'questions' => 0, 'receipts' => 0);
+
+    if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
+        $open['approvals'] = (int) db_value("SELECT COUNT(*) FROM ws_approvals WHERE channel_id = '" . $channel_id . "' AND closed_at = 0");
+    }
+
+    if (function_exists('ws_interact_ready') && ws_interact_ready()) {
+        $polls = "SELECT COUNT(*) FROM ws_polls WHERE channel_id = '" . $channel_id . "' AND closed_at = 0" . (ws_poll_again_ready() ? ' AND withdrawn_at = 0' : '');
+        $asked = ws_agent_question_ready();
+        $open['polls'] = (int) db_value($polls . ($asked ? ' AND agent_question = 0' : ''));
+        $open['questions'] = $asked ? (int) db_value($polls . ' AND agent_question = 1') : 0;
+    }
+
+    $team = (function_exists('ws_acks_ready') && ws_acks_ready()) ? array_map('intval', ws_team_ids()) : array();
+
+    if (!empty($team)) {
+        $open['receipts'] = (int) db_value("SELECT COUNT(*) FROM ws_ack_requests r
+            INNER JOIN ws_messages m ON m.id = r.message_id AND m.channel_id = '" . $channel_id . "' AND m.deleted_at = 0
+            WHERE r.message_id > '" . (int) ws_channel_floor($channel_id) . "'
+                AND EXISTS (SELECT 1 FROM ws_channel_members cm
+                    LEFT JOIN ws_acks a ON a.message_id = r.message_id AND a.user_id = cm.user_id
+                    WHERE cm.channel_id = m.channel_id AND cm.user_id IN (" . implode(',', $team) . ") AND a.user_id IS NULL
+                        AND NOT (m.sender_kind = 'user' AND m.sender_id = cm.user_id))");
+    }
+
+    return $open;
+}
+
+/**
+ * What the question before a clear says about them, in the reader's
+ * language. Pure.
+ *
+ * @param array $open ws_channel_clear_open()
+ * @return string '' when nothing is open
+ */
+function ws_channel_clear_closes_text($open)
+{
+    $parts = array();
+    $suffix = function ($count) {
+        return ((int) $count === 1) ? '' : 's';
+    };
+
+    if ($open['approvals'] > 0) {
+        $parts[] = lang(array('string' => '{var:1} approval request{suffix:1}', 'vars' => $open['approvals'], 'suffix' => $suffix($open['approvals'])));
+    }
+
+    if ($open['polls'] > 0) {
+        $parts[] = lang(array('string' => '{var:1} poll{suffix:1}', 'vars' => $open['polls'], 'suffix' => $suffix($open['polls'])));
+    }
+
+    if ($open['questions'] > 0) {
+        $parts[] = lang(array('string' => '{var:1} question{suffix:1} from an agent', 'vars' => $open['questions'], 'suffix' => $suffix($open['questions'])));
+    }
+
+    if ($open['receipts'] > 0) {
+        $parts[] = lang(array('string' => '{var:1} read receipt{suffix:1}', 'vars' => $open['receipts'], 'suffix' => $suffix($open['receipts'])));
+    }
+
+    if (empty($parts)) {
+        return '';
+    }
+
+    $total = array_sum($open);
+
+    return lang(array(
+        'string' => 'This also closes {var:1} open request{suffix:1}: {var:2}.',
+        'vars'   => array($total, implode(', ', $parts)),
+        'suffix' => $suffix($total),
+    ));
+}
+
+/**
+ * The most approval requests one clear closes itself: each tells its people
+ * and wakes the flow waiting for it. The rest are closed by the channel's
+ * next readings and the scheduled run (ws_cleared_approvals_close()).
+ */
+if (!defined('WS_CLEAR_APPROVALS')) {
+    define('WS_CLEAR_APPROVALS', 50);
+}
+
+/**
+ * Withdraws the open approval requests of earlier versions, as deleting the
+ * message of each would (ws_approval_message_deleted()): nobody can answer
+ * them there. Closed in the name of whoever cleared the conversation they
+ * were in; one already closed meanwhile is told once
+ * (ws_approval_settle()).
+ *
+ * @param int $channel_id 0 for every channel
+ * @param int $limit
+ * @return int how many were read as open
+ */
+function ws_cleared_approvals_close($channel_id = 0, $limit = 20)
+{
+    if (!ws_eras_ready() || !function_exists('ws_approvals_ready') || !ws_approvals_ready()) {
+        return 0;
+    }
+
+    $rows = (array) db_items("SELECT a.*, (SELECT v.cleared_by FROM ws_channel_eras v
+                WHERE v.channel_id = a.channel_id AND v.last_message_id >= a.message_id ORDER BY v.last_message_id LIMIT 1) AS cleared_by
+        FROM ws_approvals a
+        INNER JOIN ws_channels c ON c.id = a.channel_id AND c.era_floor >= a.message_id
+        WHERE a.closed_at = 0" . (((int) $channel_id > 0) ? " AND a.channel_id = '" . (int) $channel_id . "'" : '') . "
+        ORDER BY a.id LIMIT " . max(1, (int) $limit));
+
+    foreach ($rows as $approval) {
+        ws_approval_settle($approval, 'withdrawn', ((int) $approval['cleared_by'] > 0) ? (int) $approval['cleared_by'] : (int) $approval['created_by']);
+    }
+
+    return count($rows);
+}
+
+/**
+ * Is an approval request of an earlier version still open? For
+ * ws_approvals_due(): one read over the open requests.
+ *
+ * @return bool
+ */
+function ws_cleared_approvals_due()
+{
+    return ws_eras_ready() && (bool) db_value("SELECT a.id FROM ws_approvals a
+        INNER JOIN ws_channels c ON c.id = a.channel_id AND c.era_floor >= a.message_id
+        WHERE a.closed_at = 0 LIMIT 1");
+}
+
+/**
+ * Closes the open polls a clear has put into an earlier version, where
+ * nobody can vote. No result line is written, as for a poll whose question
+ * was deleted: it would open the conversation of now with the old one's
+ * poll. The votes given stay on its card. An agent's question is taken back
+ * instead, since a closed one reads as answered, and the people it rang are
+ * asked no more.
+ *
+ * @param int $channel_id
+ * @param int $last_id the new floor
+ * @param int $by      whoever cleared the conversation
+ */
+function ws_polls_freeze($channel_id, $last_id, $by)
+{
+    if (!function_exists('ws_interact_ready') || !ws_interact_ready()) {
+        return;
+    }
+
+    $now = time();
+    $questions = ws_agent_question_ready() && ws_poll_again_ready();
+
+    $rows = (array) db_items("SELECT id, message_id, " . ($questions ? 'agent_question' : '0 AS agent_question') . " FROM ws_polls
+        WHERE channel_id = '" . (int) $channel_id . "' AND closed_at = 0 AND message_id <= '" . (int) $last_id . "'"
+        . (ws_poll_again_ready() ? ' AND withdrawn_at = 0' : ''));
+
+    // A long list goes in parts, so no query grows past what the server takes.
+    foreach (array_chunk($rows, 500) as $part) {
+        $ids = array('close' => array(), 'withdraw' => array());
+
+        foreach ($part as $row) {
+            $ids[((int) $row['agent_question'] === 1) ? 'withdraw' : 'close'][] = (int) $row['id'];
+        }
+
+        if (!empty($ids['close'])) {
+            db("UPDATE ws_polls SET closed_at = '" . $now . "', closed_by = '" . (int) $by . "' WHERE id IN (" . implode(',', $ids['close']) . ") AND closed_at = 0");
+        }
+
+        if (!empty($ids['withdraw'])) {
+            db("UPDATE ws_polls SET withdrawn_at = '" . $now . "', withdrawn_by = '" . (int) $by . "' WHERE id IN (" . implode(',', $ids['withdraw']) . ") AND withdrawn_at = 0 AND closed_at = 0");
+        }
+
+        db("UPDATE ws_messages SET touched_at = '" . $now . "' WHERE id IN (" . implode(',', array_map('intval', array_column($part, 'message_id'))) . ")");
+    }
+
+    // Only the team is rung by a question; its ids keep the read on idx_user.
+    $team = array_map('intval', ws_team_ids());
+
+    if (empty($team)) {
+        return;
+    }
+
+    $asked = " AND read_at = 0 AND kind = 'question_asked' AND channel_id = '" . (int) $channel_id . "' AND message_id <= '" . (int) $last_id . "'";
+    $rung = array_map('intval', (array) db_values("SELECT DISTINCT user_id FROM ws_inbox WHERE user_id IN (" . implode(',', $team) . ")" . $asked));
+
+    if (empty($rung)) {
+        return;
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . $now . "' WHERE user_id IN (" . implode(',', $rung) . ")" . $asked);
+
+    foreach ($rung as $user_id) {
+        ws_bell_sync_read($user_id);
+    }
+}
+
+/**
  * Clears the channel's conversation: what was written so far becomes an
  * earlier version, and the conversation starts again with a line saying so.
  * Nothing is deleted; nobody's unread count keeps what they can no longer
- * see in front of them.
+ * see in front of them. What its messages had started and is still open is
+ * closed, as deleting each message would close it.
  *
  * @param array  $viewer
  * @param array  $channel
  * @param string $title a name for the version kept, optional
- * @return array ok, error, era (ws_era_present())
+ * @return array ok, error, era (ws_era_present()), closes (how many open
+ *               requests it closed, ws_channel_clear_open())
  */
 function ws_channel_clear($viewer, $channel, $title = '')
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'era' => null);
+        return array('ok' => false, 'error' => $error, 'era' => null, 'closes' => 0);
     };
 
     if (!ws_eras_ready()) {
@@ -490,6 +694,7 @@ function ws_channel_clear($viewer, $channel, $title = '')
     $number = (int) db_value("SELECT COALESCE(MAX(number), 0) FROM ws_channel_eras WHERE channel_id = '" . $channel_id . "'") + 1;
     $last_id = (int) $span['last_id'];
     $now = time();
+    $closes = array_sum(ws_channel_clear_open($channel_id));
 
     db("INSERT INTO ws_channel_eras (channel_id, number, title, first_message_id, last_message_id, message_count, started_at, ended_at, cleared_by)
         VALUES ('" . $channel_id . "', '" . $number . "', '" . e(mb_substr(trim((string) $title), 0, 160)) . "',
@@ -508,6 +713,9 @@ function ws_channel_clear($viewer, $channel, $title = '')
     if (function_exists('ws_acks_freeze')) {
         ws_acks_freeze($channel_id, $last_id);
     }
+
+    // Nor can its polls and the questions of agents be answered.
+    ws_polls_freeze($channel_id, $last_id, (int) $viewer['id']);
 
     // What stayed unread is in the version before now: nobody is counted
     // unread for lines they can no longer see in front of them.
@@ -532,7 +740,12 @@ function ws_channel_clear($viewer, $channel, $title = '')
         log_activity(lang(array('string' => 'the conversation of workspace channel ({var:1}) was cleared (version {var:2} kept)', 'vars' => array($channel['name'], $number))), (string) ($_SESSION['sessionusername'] ?? ''));
     }
 
-    return array('ok' => true, 'error' => '', 'era' => ws_era_present(ws_channel_era($channel_id, $era_id)));
+    // The approval requests last: each writes its line under the clear's own
+    // and wakes the flow waiting for it, which goes on in the conversation of
+    // now.
+    ws_cleared_approvals_close($channel_id, WS_CLEAR_APPROVALS);
+
+    return array('ok' => true, 'error' => '', 'era' => ws_era_present(ws_channel_era($channel_id, $era_id)), 'closes' => $closes);
 }
 
 /**

@@ -228,7 +228,8 @@ function test_workspace_mail_status_wiring()
 
 	// Given to somebody, and the customer writing again: the holder hears.
 	pg_assert_contains("ws_notify(\$holder, 'mail_assigned',", $status);
-	pg_assert_contains("ws_notify((int) \$conversation['assignee_id'], 'mail_customer',", $ingest);
+	pg_assert_contains("ws_notify(\$holder, 'mail_customer',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_notice.php'));
+	pg_assert_contains("ws_mail_notice_tell(\$conversation_id, \$channel, \$message_id, \$opened, array('ruled' => \$ruled, 'automatic' => !\$answer_ok));", $ingest);
 	pg_assert_contains("ws_event('workspace.mail.received', array(", $ingest);
 	pg_assert_true(strpos(substr($ingest, strpos($ingest, "ws_event('workspace.mail.received'"), 700), 'body') === false, 'no mail text in the event');
 	pg_assert_contains("change({ assign: hold.value === '' ? 'none' : hold.value }, hold, held);", $script);

@@ -6159,7 +6159,7 @@ function ws_api_tasks_list($params)
 }
 
 /**
- * The filters of GET /workspace/tasks the Board has too: label, column,
+ * The filters of GET /workspace/tasks the Board has too: label, field, column,
  * search, priority, parent and the due date range, as ws_tasks_list() reads
  * them. A column the owner may not read answers as one that is not there.
  *
@@ -6194,6 +6194,8 @@ function ws_api_tasks_list_narrow($viewer, $params)
     if ((int) ($params['label'] ?? 0) !== 0) {
         $filters['label'] = (int) $params['label'];
     }
+
+    $filters['field'] = ws_api_task_field_filter(ws_api_task_fields_of($viewer, (int) ($params['field'] ?? 0), (int) ($params['channel_id'] ?? 0)), $params);
 
     if ((int) ($params['parent'] ?? 0) > 0) {
         $filters['parent'] = (int) $params['parent'];
