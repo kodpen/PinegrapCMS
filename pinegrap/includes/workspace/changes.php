@@ -2028,15 +2028,16 @@ function ws_change_current_value($field, $row)
 
             return (strpos($raw, '0000-00-00') === 0) ? '' : $raw;
 
-        // A new form's fields, as read back from the form.
+        // A new form's fields, as read back from the form, and a product's
+        // shipping zones.
         case 'form_fields':
+        case 'zones':
             return is_array($raw) ? $raw : array();
 
         // A product's pictures, options and prices by market (ws_pr_record()).
         case 'images':
         case 'options':
         case 'market_prices':
-        case 'zones':
             return is_array($raw) ? $raw : array();
 
         default:
