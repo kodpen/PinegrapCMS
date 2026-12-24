@@ -659,8 +659,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $answered_on = (pg_submitted_form_list_value($list_state, 'answered') === 'no');
     $output_answered_filter = $none_waits ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . h($summary_query) . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
 
-    if (!$none_waits && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
-        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
+    // 'older' is the other side of it, from the dashboard's line for older
+    // submissions.
+    $recent_labels = array('1' => lang('Last 24 hours'), 'older' => lang('Older than 24 hours'));
+    $recent = pg_submitted_form_list_value($list_state, 'recent');
+
+    if (!$none_waits && isset($recent_labels[$recent])) {
+        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
     // On a site with Record rows fields the question names the rows that go
