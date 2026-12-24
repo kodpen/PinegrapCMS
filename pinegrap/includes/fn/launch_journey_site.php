@@ -272,6 +272,17 @@ function pg_launch_journey_facts($user, $purpose)
         $facts['gateway_mode'] = defined('ECOMMERCE_PAYMENT_GATEWAY_MODE') ? (string) ECOMMERCE_PAYMENT_GATEWAY_MODE : '';
     }
 
+    // The design template's sample products: one on sale is a sample while its
+    // picture is a file of the folder the template keeps its catalog's
+    // pictures in ('folder' of the template's catalog, _pg_tpl_catalog()).
+    if ($shop) {
+        $facts['sample_products'] = $facts['shop_sells'] && (bool) db_value("SELECT 1 FROM products
+            WHERE enabled = 1 AND image_name <> ''" . pg_catalog_bin_live_sql('products') . "
+                AND image_name IN (SELECT files.name FROM files
+                    INNER JOIN folder ON folder.folder_id = files.folder
+                    WHERE folder.folder_name LIKE 'pinegrap\\_%\\_catalog') LIMIT 1");
+    }
+
     // Bookings: a bookable service, and someone bookable with weekly hours,
     // asked of a clinic and of a site whose template places the booking
     // widget. Before the booking tables exist nothing can be read.

@@ -63,7 +63,8 @@ function test_design_template_sample_product_owner_words_are_known()
 
 function test_design_template_sample_products_speak_to_the_visitor()
 {
-	// The Store and the Boutique still end their Details with the line.
+	// The Store and the Boutique still end their Details with the line: their
+	// files wait for another change to them (issue #19456).
 	$left = array('pinegrap-store', 'pinegrap-boutique');
 	$catalogs = 0;
 	$found = array();
@@ -80,6 +81,8 @@ function test_design_template_sample_products_speak_to_the_visitor()
 			}
 		}
 		if (!empty($tpl['catalog']['groups'])) {
+			// The go-live check knows a sample by its picture's folder.
+			pg_assert_same(1, preg_match('/^pinegrap_[a-z0-9]+_catalog$/', isset($tpl['catalog']['folder']) ? $tpl['catalog']['folder'] : ''), $id . ': the folder of its pictures');
 			pg_assert_true(!empty($tpl['catalog']['details']), $id . ': the Details tab still says something to the visitor');
 		}
 	}
