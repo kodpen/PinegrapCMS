@@ -712,6 +712,7 @@
     "Match what you sell on the marketplace to the products in this shop. Matched products get their stock and price from here.": "Pazaryerinde sattıklarınızı bu mağazadaki ürünlerle eşleştirin. Eşleşen ürünlerin stoku ve fiyatı buradan gider.",
     "Match with its own code": "Kendi koduyla eşleştir",
     "Match with own codes": "Kendi kodlarıyla eşleştir",
+    "Match {var:1} line(s) to the books": "{var:1} satırı defterle eşleştir",
     "Match-Day Partner": "Maç Günü Sponsoru",
     "Matched": "Eşleşti",
     "Matched by tax number": "Vergi numarasıyla eşleşti",

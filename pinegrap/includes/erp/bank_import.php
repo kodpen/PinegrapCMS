@@ -1249,19 +1249,60 @@ function erp_bank_statement_pairs($lines)
  * (erp_bank_statement_pairs()).
  *
  * @param int $statement_id
+ * @param int $line_id  This line alone, 0 for all of them
  * @return int  Lines matched
  */
-function erp_bank_statement_match($statement_id)
+function erp_bank_statement_match($statement_id, $line_id = 0)
 {
     $matched = 0;
+    $only = (int) $line_id;
 
     foreach (erp_bank_statement_pairs(db_items("SELECT id, cash_account_id, doc_date, amount, status FROM erp_bank_statement_lines
         WHERE statement_id = '" . (int) $statement_id . "' AND status = 'new'")) as $line_id => $cash_id) {
+        if (($only > 0) && ((int) $line_id !== $only)) {
+            continue;
+        }
+
         db("UPDATE erp_bank_statement_lines SET status = 'matched', cash_id = '" . (int) $cash_id . "' WHERE id = '" . (int) $line_id . "' AND status = 'new'");
         $matched++;
     }
 
     return $matched;
+}
+
+/**
+ * Match lines whose movement was recorded after the statement was taken in:
+ * a payout's transfer, say, is written with the statement in hand. Before,
+ * only taking the lines in matched them, and such a line could be recorded a
+ * second time or set aside, nothing else.
+ *
+ * @param array $statement  erp_bank_statement() row
+ * @param int   $line_id    This line alone, 0 for all of them
+ * @return array ['success' => bool, 'matched' => int, 'error' => string]
+ */
+function erp_bank_statement_match_again($statement, $line_id = 0)
+{
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'matched' => 0, 'error' => erp_tx_error());
+    }
+
+    // The till is held as the build holds it, so no two lines take one
+    // movement.
+    if (!erp_lock_rows('erp_cash_accounts', array((int) $statement['cash_account_id']))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'matched' => 0, 'error' => $error);
+    }
+
+    $matched = erp_bank_statement_match((int) $statement['id'], (int) $line_id);
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'matched' => 0, 'error' => $error);
+    }
+
+    return array('success' => true, 'matched' => $matched, 'error' => '');
 }
 
 /**
@@ -1490,18 +1531,23 @@ function erp_bank_line_suggestion($line)
  * the later ones are left without a suggestion, since recording the first
  * closes it. A suggestion of an account alone can go to several lines.
  *
+ * A line whose money the books already have (erp_bank_statement_pairs()) gets
+ * none: recording it would count the money twice.
+ *
  * @param array    $lines   erp_bank_statement_lines() rows, in screen order
  * @param callable $suggest line => erp_bank_line_suggestion() shape
  * @param callable $locked  date => lock refusal text ('' when open)
+ * @param callable $pairs   lines => line id => movement id
  * @return array line id => account_id, invoice_id, why
  */
-function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal')
+function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs')
 {
     $suggestions = array();
     $taken = array();
+    $in_books = call_user_func($pairs, $lines);
 
     foreach ($lines as $line) {
-        if (((string) $line['status'] !== 'new') || (call_user_func($locked, (string) $line['doc_date']) !== '')) {
+        if (((string) $line['status'] !== 'new') || isset($in_books[(int) $line['id']]) || (call_user_func($locked, (string) $line['doc_date']) !== '')) {
             continue;
         }
 
