@@ -3359,6 +3359,14 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // address parameter), their own contact record, the folder name,
             // the field default - in that order.
             $stored = pg_cf_field_initial_value($row, $lf, $cf_folder_id, $url_value);
+            // A duration box shows a length as the page does, and never starts
+            // with a text the save would refuse (a default or an address
+            // value); what the visitor typed so comes back as typed.
+            $cf_unit = pg_duration_unit($cf_kind);
+            if ($cf_unit !== '') {
+                if (pg_duration_read($stored, $cf_unit) !== null) $stored = pg_duration_shown($stored, $cf_unit);
+                elseif (!$lf || (string)$lf->get_field_value($field_id) === '') $stored = '';
+            }
             if ($tag_lc === 'textarea') {
                 // The editor parses a rich text area's text as HTML, and the
                 // text can come from the address (?value_<id> or the named
@@ -3463,6 +3471,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         pg_cf_ranking_mark($tree, $map);
         pg_cf_other_draw($tree, $map, $lf);
         pg_cf_picture_draw($tree, $map);
+        pg_duration_draw_hints($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
@@ -7221,23 +7230,65 @@ function pg_cf_new_account_for_submitter()
  */
 function pg_cf_new_account_email($form_id)
 {
-    $entry = $_SESSION['software']['custom_form_auto_registration'][(int) $form_id] ?? null;
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
     return (is_array($entry) && isset($entry['email_address'])) ? (string) $entry['email_address'] : '';
 }
 
 /**
+ * Whether the form's e-mails are being drawn (pg_cf_form_mails_send()), not
+ * a page. Pass a bool to set it, nothing to ask.
+ *
+ * @param bool|null $mailing
+ * @return bool
+ */
+function pg_cf_new_account_mailing($mailing = null)
+{
+    static $is_mailing = false;
+
+    if ($mailing !== null) {
+        $is_mailing = (bool) $mailing;
+    }
+
+    return $is_mailing;
+}
+
+/**
+ * Whether the page drawn now says that the account's set password link went
+ * by e-mail (kiosk mode, where the page never draws the link). The page tells
+ * it once: this takes the note out of the session.
+ *
+ * @param int $form_id the submitted form (forms.id)
+ * @return bool
+ */
+function pg_cf_new_account_link_mailed($form_id)
+{
+    if (pg_cf_new_account_mailing()) {
+        return false;
+    }
+
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id, true);
+
+    return is_array($entry) && !empty($entry['link_mailed']);
+}
+
+/**
  * The set password link of that account for the person who sent the form,
- * or '' (someone else's copy, no account, or the link was used or expired).
+ * or '' (someone else's copy, no account, a page in kiosk mode, or the link
+ * was used or expired).
  *
  * @param int $form_id the submitted form (forms.id)
  * @return string
  */
 function pg_cf_new_account_link($form_id)
 {
-    $entry = $_SESSION['software']['custom_form_auto_registration'][(int) $form_id] ?? null;
+    $entry = pg_form_account_note('custom_form_auto_registration', (int) $form_id);
 
     if (!is_array($entry) || empty($entry['user_id']) || !pg_cf_new_account_for_submitter()) {
+        return '';
+    }
+
+    if (!pg_cf_new_account_mailing() && (!empty($entry['kiosk']) || pg_form_account_in_kiosk($_SESSION))) {
         return '';
     }
 
@@ -7289,9 +7340,10 @@ function pg_cf_new_account_plain_text($email_address, $set_password_url, $for_su
  * @param string $email_address
  * @param string $set_password_url
  * @param bool   $for_submitter
+ * @param bool   $link_mailed pg_cf_new_account_link_mailed()
  * @return string HTML, '' without an account
  */
-function pg_cf_new_account_html($email_address, $set_password_url, $for_submitter)
+function pg_cf_new_account_html($email_address, $set_password_url, $for_submitter, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7313,7 +7365,7 @@ function pg_cf_new_account_html($email_address, $set_password_url, $for_submitte
     if ($set_password_url !== '') {
         $html .= '<p><a href="' . h($set_password_url) . '">' . lang('Set your password') . '</a></p>' . "\n";
     } else {
-        $html .= '<p>' . h(lang('You can set a password with "Forgot password" on the sign-in page.')) . '</p>' . "\n";
+        $html .= '<p>' . h(pg_form_account_no_link_text($link_mailed)) . '</p>' . "\n";
     }
 
     return $html . '</div>';
@@ -7376,9 +7428,10 @@ function pg_cf_confirmation_continue_html($next_page_name, $label, $output_path)
  *
  * @param string $set_password_url
  * @param bool   $for_submitter
+ * @param bool   $link_mailed pg_cf_new_account_link_mailed()
  * @return string plain text ('' for anyone but the person who sent the form)
  */
-function pg_cf_new_account_password_note($set_password_url, $for_submitter)
+function pg_cf_new_account_password_note($set_password_url, $for_submitter, $link_mailed = false)
 {
     if (!$for_submitter) {
         return '';
@@ -7388,7 +7441,7 @@ function pg_cf_new_account_password_note($set_password_url, $for_submitter)
         return lang(array('string' => 'Set it with this link: {var:1}', 'vars' => array((string) $set_password_url)));
     }
 
-    return lang('You can set a password with "Forgot password" on the sign-in page.');
+    return pg_form_account_no_link_text($link_mailed);
 }
 
 /* Form submission protections: a signed fill time and per address, per

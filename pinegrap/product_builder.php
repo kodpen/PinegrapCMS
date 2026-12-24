@@ -4025,8 +4025,8 @@ function pg_pb_bin_location_ids()
 
 /**
  * The pre-order switch beside the back order one, with the date the stock
- * is expected (includes/fn/preorder.php); '' before the upgrade adds the
- * columns. An ended pre-order is drawn off: saving it again would be
+ * is expected and how many may be pre-ordered (includes/fn/preorder.php),
+ * with how many already are; '' before the upgrade adds the columns. An ended pre-order is drawn off: saving it again would be
  * refused for its past date.
  *
  * @param  callable $v The screen's value reader.
@@ -4041,6 +4041,17 @@ function pg_pb_render_preorder_row($v)
     $today = pg_preorder_today();
     $date = pg_preorder_date_parse((string) $v('preorder_date', ''));
     $running = !empty($v('preorder', 0)) && is_string($date) && ($date > $today);
+    $limit = '';
+
+    if (pg_preorder_limit_ready()) {
+        $sold = $running ? pg_preorder_sold((int) $v('id', 0)) : 0;
+        $limit = '
+                <div class="col-12 pg-field-span-3 mt-3">
+                    <label for="preorder_limit" class="form-label">' . lang('How many may be pre-ordered') . '</label>
+                    <input type="number" min="1" max="999999999" step="1" inputmode="numeric" name="preorder_limit" id="preorder_limit" class="form-control" value="' . h($running ? (string) $v('preorder_limit', '') : '') . '" aria-describedby="preorder_limit_help" />
+                    <div class="form-text" id="preorder_limit_help">' . lang('Empty: no limit.') . ($running ? ' ' . lang(array('string' => 'Pre-ordered so far: {var:1}.', 'vars' => array(number_format($sold, 0, '', pg_pb_thousands_separator())))) : '') . '</div>
+                </div>';
+    }
 
     return pg_pb_render_switch_row(
         pg_pb_render_switch(array(
@@ -4053,7 +4064,7 @@ function pg_pb_render_preorder_row($v)
                 '<div class="col-12 pg-field-span-3">
                     <label for="preorder_date" class="form-label">' . lang('Ships From') . '</label>
                     <input type="date" data-pg-date name="preorder_date" id="preorder_date" class="form-control" min="' . h(date('Y-m-d', strtotime($today . ' +1 day'))) . '" value="' . h($running ? $date : '') . '" />' . get_date_picker_format() . pg_fields_script() . '
-                </div>',
+                </div>' . $limit,
         )));
 }
 
@@ -8297,7 +8308,8 @@ function pg_pb_validate_product_post($user, $product_id = 0)
         $preorder_problem = pg_preorder_problem(
             !empty($_POST['preorder']),
             isset($_POST['preorder_date']) ? $_POST['preorder_date'] : '',
-            pg_preorder_today());
+            pg_preorder_today(),
+            isset($_POST['preorder_limit']) ? $_POST['preorder_limit'] : '');
 
         if ($preorder_problem !== '') {
             output_error(lang($preorder_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');

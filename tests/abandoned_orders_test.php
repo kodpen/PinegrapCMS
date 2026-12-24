@@ -98,7 +98,7 @@ function test_order_list_customer_falls_back_to_the_contact()
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 	pg_assert_contains("contacts.first_name AS contact_first_name", $list, 'the list reads the contact\'s name');
-	pg_assert_contains("pg_order_list_customer_text(\$row['billing_first_name'], \$row['billing_last_name'], \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'])", $list, 'the Customer cell falls back to it');
+	pg_assert_contains("pg_order_list_customer_text(\$row['billing_first_name'], \$row['billing_last_name'], \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'], \$row['billing_country'] ?? '')", $list, 'the Customer cell falls back to it');
 }
 
 // The order screen of a cart lists and counts only the lines in the cart: a

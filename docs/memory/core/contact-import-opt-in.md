@@ -13,8 +13,8 @@ module: contact_import
 - Decision on the switch: `workflow/decisions-made-product-281.md`; the rule behind it: `opt-in-not-asked.md`.
 
 ## Which words are a yes, and which a no?
-- `pg_opt_in_words()` (`includes/fn/software_languages.php`): one list for all shipped languages, whatever language the panel speaks, over `pg_yes_no_words()`. `pg_opt_in_answer()` reads a cell with it: true, false or null.
-- A word joins it only when it means the same in every shipped language and is an answer: "Never subscribed", "pending", "bounced", "cleaned" and "active" are none.
+- `pg_opt_in_words()` (`includes/fn/software_languages.php`): one list for all languages, whatever the panel speaks, over `pg_yes_no_words()`. `pg_opt_in_answer()` reads a cell with it: true, false or null.
+- A word joins it only when it means the same in all of them and is an answer: "Never subscribed", "pending", "bounced", "cleaned" and "active" are none.
 - Left out on purpose: a lone `o` (French oui, but also a typed zero) and a dash (an empty cell in many files).
 
 ## Were people opted out by an empty cell before given back?
@@ -36,4 +36,4 @@ module: contact_import
 ## What does the result say?
 - How many of the added contacts are opted in and how many not; how many contacts already on file were opted out; how many rows had an Opt In cell that said nothing.
 
-Related: docs/memory/core/import-contacts-hunt.md, docs/memory/core/consent-log-writers.md, docs/memory/platform/iys-client.md
+Related: docs/memory/core/contact-import-consent-headings.md, docs/memory/core/import-contacts-hunt.md, docs/memory/core/consent-log-writers.md, docs/memory/platform/iys-client.md
