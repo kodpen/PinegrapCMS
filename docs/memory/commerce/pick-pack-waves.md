@@ -21,14 +21,14 @@ module: pick_waves
 - Head: name ("Wave 12" while `name` is '') and pill: Open (blue), All picked (teal), Closed (grey). "Print the pick list" fill, "Close the wave" quiet. Segments "Picking list", "Addresses".
 - Picking list (`pg_pick_wave_lines()`): a row per product and location: shelf, picture, name, code, options ("Size: M", `pg_product_attribute_choice_text()`), units, "for N addresses". Shelf at the order's location; the location-0 address only at the default one (#11341). A wave of two locations names each line's location. The row is the tick's label; a tick posts `ajax=1`, greys the row (`.is-read`) and moves it last; bar "3 of 8 picked".
 - Ticks: `pick_waves.picked` (line keys), per-wave lock; all ticked is All picked, an untick Open.
-- Addresses: order with the recipient's name under it (an order to thirty addresses is thirty rows; #19388), ship-by day (amber pill today, rose when late), units, pack pill (Waiting, Packed, Short); an order cancelled since reads "Cancelled, taken out" in a grey row.
+- Addresses: order with the recipient's name under it (#19388), ship-by day (amber pill today, rose when late), units, pack pill (Waiting, Packed, Short); an order cancelled since reads "Cancelled, taken out" in a grey row.
 
 ## When does an address leave a wave?
 - `pg_pick_waves_sync_leavers()` on reading the list or a wave's addresses: a cancelled order gets `removed_at`, leaves the pick list and counts; `pg_pick_wave_status_sync()` redoes the status (rest all ticked: All picked; none left: Open; #11341).
 - Close the wave: status Closed, `closed_at`; its addresses not packed wait again. Delete (row menu, with a confirm): only while no address has a packed or short pack; its `pick_wave_orders` rows go, an open pack's `wave_id` becomes 0.
 
 ## What is printed?
-- `print_pick_list.php`: light paper, the rows with a box to tick, then one order code for each order with its recipients' names under it (`pg_pick_wave_order_codes()`). The packing slip (`print_packing_slip.php`) prints the order code under the order date.
+- `print_pick_list.php`: light paper, the rows with a box to tick, then a code per order with its recipients (`pg_pick_wave_order_codes()`). The packing slip (`print_packing_slip.php`) prints the order code under the order date.
 - Order code: Code 128 of `orders.order_number`, drawn by `assets/lib/JsBarcode` before the print dialog; the Pack screen (PP4) scans it.
 
 Related: docs/memory/commerce/pick-pack-rules.md, docs/memory/commerce/pick-pack-tables.md, docs/memory/commerce/pick-pack.md

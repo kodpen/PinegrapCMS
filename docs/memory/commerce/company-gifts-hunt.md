@@ -10,4 +10,19 @@ description: Bug hunt of a company's New Year gifts (2026-12-24): thirty recipie
 - The buyer's PO Number is a field of the billing step and stays on the order.
 - There is no file upload for a list of recipients: each is added in the cart.
 
+## What was fixed? (#19388)
+- Orders › Delivery problems: five parcels of one order read alike. The recipient stands under the order number and in the drawer (`delivery-problems-desk.md`).
+- Pick waves: a wave's Addresses view was thirty rows of one order number, and the printed pick list thirty equal codes. The view names the recipient, the paper prints one code per order with its recipients (`pick-pack-waves.md`). The site API still gives no name.
+
+## What read clean?
+- Totals on the cart, the receipt, its e-mail and the order screen; the PO number on all of them.
+- The packing slip of one address: no price, the right name and card text.
+- Reorder a year later: Express Order fills every address from the address book.
+- A cart finished by a colleague through its link: billing details start empty, recipients stay (`cart-link-order-owner.md`).
+
+## What was left?
+- Orders › Pack: addresses of one order cannot be told apart in "or pick an address" and after a scan.
+- The classic order page's tracking link ignores the parcel's own carrier (#19431); shipping e-mails do not name the recipient (#19432).
+- A gift given back before it was sent is still picked: `pg_pick_waiting_addresses()` does not read returns.
+
 Related: docs/memory/commerce/order-several-addresses-hunt.md, docs/memory/commerce/company-buys-hunt.md
