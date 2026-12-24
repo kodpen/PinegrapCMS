@@ -4,7 +4,8 @@ description: The parts of a Workspace task's row are built once (PGWsMyTasks.par
 ---
 
 ## Where are the parts of a task's row built?
-- `window.PGWsMyTasks.parts` in `assets/js/workspace_my_tasks.js`: `stage`, `priority`, `progress`, `madeBy`, `agentChannel` (task, helpers); `files`, `notes` (task, helpers, className); `done` (task, helpers, onChange, tick); `mark` (task, helpers, onChange: My Tasks' circle, or the state of a task the reader may not change); `menu` (node, task, helpers, onChange). Each part gives a node, or null for a task that has none. A new part of a row, or a change of one, goes there.
+- `window.PGWsMyTasks.parts` in `assets/js/workspace_my_tasks.js`: `stage`, `priority`, `progress`, `madeBy`, `agentChannel` (task, helpers); `files`, `notes` (task, helpers, className); `fields` (task, helpers, letters: the badges of `workspace-task-fields-badges.md`); `done` (task, helpers, onChange, tick); `mark` (task, helpers, onChange: My Tasks' circle, or the state of a task the reader may not change); `menu` (node, task, helpers, onChange).
+- Each part gives a node, or null for a task that has none. A new part of a row, or a change of one, goes there.
 - The helpers are `rowHelpers()` in `workspace.js` (`partHelpers()` plus `progressBar`, `refMark`, `onContext`, `taskMenu`, `directMessage`); a Board card hands its kit.
 
 ## Who places them?
