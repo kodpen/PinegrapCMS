@@ -782,10 +782,17 @@ function ws_flow_row_check($viewer, $config)
     $table_id = (int) ($config['table_id'] ?? 0);
 
     if ($table_id <= 0) {
-        return $fail(lang('Choose a table you may read.'));
+        return $fail(ws_flow_list_refusal($viewer, 'tables', 0) ?: lang('Choose a table you may read.'));
     }
 
-    $error = ws_flow_row_refusal(ws_wtable_flow_check($viewer, $table_id, 'view'), (int) ($config['column_id'] ?? 0), array_keys(ws_wtable_columns($table_id)));
+    $gate = ws_wtable_flow_check($viewer, $table_id, 'view');
+    $error = ($gate === 'refused') ? ws_flow_list_refusal($viewer, 'tables', $table_id) : '';
+
+    if ($error !== '') {
+        return $fail($error);
+    }
+
+    $error = ws_flow_row_refusal($gate, (int) ($config['column_id'] ?? 0), array_keys(ws_wtable_columns($table_id)));
 
     if ($error !== '') {
         return $fail($error);
