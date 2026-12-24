@@ -453,12 +453,18 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
     $query = "SELECT
             id,
             name,
+            short_description,
             price,
             shippable,
             selection_type,
             submit_form,
             form,
-            gift_card
+            form_quantity_type,
+            gift_card,
+            maximum_quantity,
+            inventory,
+            inventory_quantity,
+            backorder
         FROM products
         WHERE
             (id = ?)
@@ -499,12 +505,13 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $product_id, (string) $ship_to_id, (string) $calendar_event_id, (string) $recurrence_number)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
     }
-    // A gift card line issues one card per unit up to a limit; a line over it
-    // would be charged for cards it never issues, so the add is refused and
-    // the caller shows pg_gift_card_line_quantity_error().
-    if (($product['gift_card'] == 1) && ($product['selection_type'] != 'donation')
-        && !pg_gift_card_line_quantity_allowed((int) ($row['quantity'] ?? 0) + (int) $quantity)) {
-        pg_gift_card_quantity_refusal(true);
+    // A gift card line issues one card per unit and a product form asked per
+    // piece is asked up to a limit; a line over it would be charged for cards
+    // it never issues or pieces nobody was asked about, so the add is refused
+    // and the caller shows pg_line_quantity_refusal_take().
+    $refusal = pg_line_quantity_refusal_text($product, (int) ($row['quantity'] ?? 0) + (int) $quantity, 'cart');
+    if ($refusal !== '') {
+        pg_line_quantity_refusal($refusal);
         return false;
     }
     // The add is accepted: create the recipient (or get it again) and put

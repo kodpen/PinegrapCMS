@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
 // The payment period, number of payments and start date columns only when
@@ -875,6 +876,7 @@ if ($ship_to_exists == true) {
                     products.id as product_id,
                     products.image_name as image_name,
                     products.short_description,
+                    products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
                     products.custom_field_3,
@@ -1142,6 +1144,8 @@ if ($ship_to_exists == true) {
                             </div>
                         </fieldset>';
                 }
+
+                $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
             }
             
             $output_form_row = '';
@@ -1264,6 +1268,7 @@ if ($ship_to_exists == true) {
                 products.id as product_id,
                 products.image_name as image_name,
                 products.short_description,
+                products.form_quantity_type,
                 products.custom_field_1,
                 products.custom_field_2,
                 products.custom_field_3,
@@ -1514,6 +1519,8 @@ if ($ship_to_exists == true) {
                                 </div>
                             </fieldset>';
             }
+
+            $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
         }
         
         $output_form_row = '';

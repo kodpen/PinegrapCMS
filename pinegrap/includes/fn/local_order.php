@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
@@ -334,7 +335,8 @@ function pg_local_order_discard($order_id)
 /**
  * Why a line cannot be sold as it stands, by line id: a product switched off,
  * a product the counter cannot sell (local_sale_product_refusal(): a gift
- * card), or more units of a stock-tracked product than its stock holds. The
+ * card), more pieces than a line has product forms for
+ * (pg_product_form_quantity_refusals()), or more units of a stock-tracked product than its stock holds. The
  * units of a product on several lines are counted together, and every one of
  * those lines is named.
  *
@@ -360,9 +362,15 @@ function pg_local_order_line_errors($lines, $contents = null)
     $line_errors = array();
     $wanted = array();
     $stock_rows = array();
+    $form_refusals = pg_product_form_quantity_refusals($lines, 'staff');
 
-    foreach ($lines as $line) {
+    foreach ($lines as $key => $line) {
         $refusal = local_sale_product_refusal($line);
+
+        if ($refusal === '') {
+            $refusal = $form_refusals[$key] ?? '';
+        }
+
         $product_id = (int) $line['product_id'];
 
         if ((int) $line['enabled'] !== 1) {

@@ -230,6 +230,16 @@ if ($selection_type == 'donation') {
     $donation_amount = 0;
 }
 
+// More pieces than the product has forms for, before the stock is looked at.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+$form_refusal = ($donation_amount == 0) ? pg_product_form_add_refusal($liveform->get_field_value('product_id'), $quantity) : '';
+
+if ($form_refusal !== '') {
+    $liveform->mark_error('quantity', h($form_refusal));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
+}
+
 // Stock cap — when the product tracks inventory and backorder is off,
 // reject any quantity that exceeds the available stock. Without this
 // check the visitor could request 100 of a product with 2 in stock and
@@ -252,9 +262,11 @@ if (
 // add order item to order
 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));
 
-// A gift card line over its unit limit was refused by add_order_item().
-if (pg_gift_card_quantity_refusal_take()) {
-    $liveform->mark_error('quantity', pg_gift_card_line_quantity_error());
+// A line over its quantity limit was refused by add_order_item().
+$quantity_refusal = pg_line_quantity_refusal_take();
+
+if ($quantity_refusal !== '') {
+    $liveform->mark_error('quantity', h($quantity_refusal));
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }

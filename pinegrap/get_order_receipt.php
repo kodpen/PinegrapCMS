@@ -578,6 +578,8 @@ function get_order_receipt_content($properties) {
                                         </table>
                                 </fieldset>';
                         }
+
+                        $output_forms .= pg_product_form_pieces_without_html($form_quantity_type, $quantity, $number_of_forms);
                     }
                     
                     // if product is not a recurring product or if start date is less than or equal to the order date and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -2058,6 +2060,8 @@ function get_order_receipt_content($properties) {
                         }
 
                     }
+
+                    $item['forms'] = pg_product_form_reviews_with_pieces_without($item['forms'], $item['form_quantity_type'], $item['quantity'], $item['number_of_forms']);
 
                 }
 

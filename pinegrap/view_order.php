@@ -48,6 +48,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
 // Whether the event date of a line still takes place.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
+// The pieces of a line nobody was asked about.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -1484,6 +1487,7 @@ if (!$_POST) {
                         products.id as product_id,
                         products.image_name as image_name,
                         products.short_description,
+                        products.form_quantity_type,
                         products.custom_field_1,
                         products.custom_field_2,
                         products.custom_field_3,
@@ -1725,6 +1729,8 @@ if (!$_POST) {
                         $output_forms .=
                             pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
                     }
+
+                    $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
                 }
                 
                 // The line's row: quantity × price, the shipped quantity over
@@ -1818,6 +1824,7 @@ if (!$_POST) {
                     products.id as product_id,
                     products.image_name as image_name,
                     products.short_description,
+                    products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
                     products.custom_field_3,
@@ -2023,6 +2030,8 @@ if (!$_POST) {
                     $output_forms .=
                         pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
                 }
+
+                $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
             }
             
             // A line of an order with no address (a download, a
