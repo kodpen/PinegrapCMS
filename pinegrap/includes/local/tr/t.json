@@ -11561,6 +11561,7 @@
     "This date could not be found. It may have passed; see the event calendar for the coming ones.": "Bu tarih bulunamadı. Geçmiş olabilir; yaklaşanlar için etkinlik takvimine bakın.",
     "This date could not be found. It may have passed; see the museum calendar for the coming ones.": "Bu tarih bulunamadı. Geçmiş olabilir; yaklaşanlar için müze takvimine bakın.",
     "This date could not be found. It may have passed; see the school calendar for the coming ones.": "Bu tarih bulunamadı. Geçmiş olabilir; yaklaşan tarihler için okul takvimine bakın.",
+    "This date has ended: choose the one that runs now.": "Bu tarih sona erdi: şu an sürenini seçin.",
     "This date of {var:1}, which you reserved, will not take place:": "Yer ayırttığınız {var:1} etkinliğinin şu tarihi gerçekleşmeyecek:",
     "This decision records a change to a record and cannot be edited.": "Bu karar bir kayıt değişikliğinin izidir, düzenlenemez.",
     "This decision records a change to a record. People with the User role cannot delete it.": "Bu karar bir kayıt değişikliğinin izidir. Kullanıcı rolündekiler silemez.",
