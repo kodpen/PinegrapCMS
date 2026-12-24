@@ -54,8 +54,8 @@
  *                    still waits for its first design (pg_design_later_settle())
  * - broken_links     int, the seo_issue rows of code link_broken_internal,
  *                    or 'never' when the SEO structure check has never run
- * - sample_products  bool, a product on sale still has the picture its design
- *                    template came with (read while the shop is on)
+ * - sample_products  bool, a sample product of an opened design template is on
+ *                    sale unchanged (read while the shop is on)
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

@@ -21,3 +21,6 @@ module: launch_journey_site
 ## How are broken internal links checked? (#11379)
 - Go-live check key `broken_links` (catalogue `card` false: never a card step, never hidden). Fact from `pg_launch_journey_facts()`: the `seo_issue` rows of code `link_broken_internal` (every entity type), or `never` when no page has `seo_struct_checked_at` (the SEO structure check never ran); no crawl of its own.
 - Always a warning, last under "Worth a look" (after the Search Console and backup ones); never a blocker, so "Go live" stays possible. Some rows: "Internal links point nowhere on N pages", "Fix" to `view_pages.php?filter=seo_broken_links`. Never run: "The SEO check has never run on this site" with "Run the SEO check" (row `action`) to `audit_run.php?pass=structure` (Analyze HTML Structure, back to that filter), never "0". None: no row. Fact not read: unknown, no row.
+
+## How does it say that a template's sample products are on sale? (#19457)
+- Key `sample_products` (never a card step, never hidden): a warning before the broken links, "Sample products of the design template are still on sale: change them or remove them", "Fix" to `view_products.php`. What makes a product a sample: `designer/design-template-sample-product-note.md`. Shop off: fact not read, no row.

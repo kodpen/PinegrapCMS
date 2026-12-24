@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_site.php');
 
 // Words only the owner is told: that the product is a sample, and where it
 // is changed or removed.
@@ -81,8 +82,8 @@ function test_design_template_sample_products_speak_to_the_visitor()
 			}
 		}
 		if (!empty($tpl['catalog']['groups'])) {
-			// The go-live check knows a sample by its picture's folder.
-			pg_assert_same(1, preg_match('/^pinegrap_[a-z0-9]+_catalog$/', isset($tpl['catalog']['folder']) ? $tpl['catalog']['folder'] : ''), $id . ': the folder of its pictures');
+			// The go-live check finds the opened template by this folder.
+			pg_assert_same($id, pg_launch_journey_sample_template(isset($tpl['catalog']['folder']) ? $tpl['catalog']['folder'] : ''), $id . ': the folder of its pictures');
 			pg_assert_true(!empty($tpl['catalog']['details']), $id . ': the Details tab still says something to the visitor');
 		}
 	}
