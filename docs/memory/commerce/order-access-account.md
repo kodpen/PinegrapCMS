@@ -14,7 +14,7 @@ module: order_access_account
 - The link travels in the receipt: a checkout page whose Order Receipt E-mail is off mails none, as with the switch on.
 
 ## What does the visitor read before paying?
-- `pg_order_access_checkout_line($order_id, $signed_in)`: one `alert-info` line, for a visitor not signed in whose cart sells a folder or membership days: an account will be opened (folder), and whoever has one signs in first, with a Login link that comes back to the checkout with the cart (#18612).
+- `pg_order_access_checkout_line($order_id, $signed_in)`: (what a quantity gives: `order-access-sale.md`) one `alert-info` line, for a visitor not signed in whose cart sells a folder or membership days: an account will be opened (folder), and whoever has one signs in first, with a Login link that comes back to the checkout with the cart (#18612).
 - Signed in as a site user (role 3), the line names instead what the account already holds without an end (`pg_order_access_held_lines()`), on the folder or on any folder above it (#19396): buying it again adds nothing. Staff ordering for a customer read neither.
 - Drawn by the express order page (system layout, and `$messages` of a custom layout), the Express Order widget (above the form, designed or plain), and Order Preview (page and widget).
 - It is printed directly, never added to the form's messages: those stay in the session and a Messages element prints them once, so a line removed from the cart would still be told.
@@ -28,7 +28,7 @@ module: order_access_account
 - Once an order: action `access_waits`, type warning, `title` = order number, `order_id`. `pg_order_complete()` writes it (`pg_order_access_notify()`) behind its lock, so both completions do and a repeated payment message does not.
 - Only when `pg_order_access_waits()` holds and the order screen shows its notice: an account not verified that already holds the folder gets no row. A subscription's renewal writes none.
 - "Access waits #<number>", text "Give the access by hand; the order says why."; opens View Order. Seen by whoever sees `oversold` (commerce on, `manage_ecommerce`, an API caller `orders:read`); module `shop`, no device push.
-- The row stays after staff gave the access, until deleted in the bell; deleting the order deletes it.
+- The row stays until deleted in the bell; deleting the order deletes it.
 
 ## What else is lost without an account?
 - Membership days go to the order's contact, reward points to the account. Neither opens an account: owner decided folder access only.

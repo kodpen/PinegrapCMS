@@ -1712,7 +1712,7 @@ function pg_proto_shell_html($view)
     $title = lang('Prototype') . (($design !== '') ? ' · ' . $design : '');
 
     return '<!DOCTYPE html>
-<html lang="' . h(isset($view['lang']) ? (string) $view['lang'] : 'en') . '">
+<html' . pg_guest_page_html_attrs(isset($view['lang']) ? $view['lang'] : 'en') . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1750,6 +1750,10 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
   .pg-proto-nav-wide { max-width: 100%; }
   .pg-proto-nav-wide select.form-control { max-width: none; }
 }
+/* Right to left, previous and next point the other way, and the chooser\'s
+   arrow leaves the side its text starts on. */
+[dir="rtl"] .pg-proto-nav .bi-chevron-left, [dir="rtl"] .pg-proto-nav .bi-chevron-right { transform: scaleX(-1); }
+[dir="rtl"] .pg-proto-nav select.form-control { padding-inline: .5rem 2rem; background-position: left .5rem center; }
 .pg-proto-count { white-space: nowrap; }
 /* A flow played: the count says "Page 2 of 5", or "Off the path" with the
    way back; "Leave the flow" closes the row. The row wraps before it cuts. */
@@ -1760,7 +1764,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 .pg-proto-note { display: flex; align-items: baseline; gap: .75rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--pg-accent) 9%, var(--pg-bg-body)); border-bottom: 1px solid var(--pg-border-color); color: var(--pg-fg-body); }
 .pg-proto-note-head { flex: none; font-weight: 600; color: var(--pg-accent-fg); }
 .pg-proto-note-text { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.pg-proto-tools { display: flex; align-items: center; gap: .375rem; margin-left: auto; }
+.pg-proto-tools { display: flex; align-items: center; gap: .375rem; margin-inline-start: auto; }
 .pg-proto-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }
 /* The look\'s outlined button, drawn from the tokens above. The review
    box\'s choices copy the class and toggle Bootstrap\'s btn-solid and
@@ -1774,9 +1778,9 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 .pg-proto-icon { width: 30px; padding: 0; }
 .pg-proto-sizes { display: inline-flex; }
 .pg-proto-sizes > .pg-proto-btn { border-radius: 0; }
-.pg-proto-sizes > .pg-proto-btn + .pg-proto-btn { margin-left: -1px; }
-.pg-proto-sizes > .pg-proto-btn:first-child { border-radius: 8px 0 0 8px; }
-.pg-proto-sizes > .pg-proto-btn:last-child { border-radius: 0 8px 8px 0; }
+.pg-proto-sizes > .pg-proto-btn + .pg-proto-btn { margin-inline-start: -1px; }
+.pg-proto-sizes > .pg-proto-btn:first-child { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.pg-proto-sizes > .pg-proto-btn:last-child { border-start-end-radius: 8px; border-end-end-radius: 8px; }
 /* Under 1,100 px the switch is its icons, named by their tips. */
 @media (max-width: 1099.98px) {
   .pg-proto-sizes > .pg-proto-btn { width: 32px; padding: 0; }
@@ -1944,7 +1948,7 @@ function pg_proto_shell_comment_css()
 .pg-proto-item-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pg-proto-review-state { min-width: 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pg-fg-2); }
 .pg-proto-review-state:empty { display: none; }
-.pg-proto-cbar-changes::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .375rem; vertical-align: -.1em; border: 2px solid #fd7e14; border-radius: 2px; }
+.pg-proto-cbar-changes::before { content: ""; display: inline-block; width: .75rem; height: .75rem; margin-inline-end: .375rem; vertical-align: -.1em; border: 2px solid #fd7e14; border-radius: 2px; }
 .pg-proto-choices { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: .5rem; }
 @media (max-width: 575.98px) {
   .pg-proto-cbar { padding: .375rem .75rem; }
@@ -2160,9 +2164,7 @@ function pg_proto_frame_offence()
  */
 function pg_proto_note_html($message, $lang)
 {
-    $lang = ((string) $lang !== '') ? (string) $lang : 'en';
-
-    return '<!DOCTYPE html><html lang="' . h($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>' . h(lang('Prototype')) . '</title></head>'
+    return '<!DOCTYPE html><html' . pg_guest_page_html_attrs((string) $lang) . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>' . h(lang('Prototype')) . '</title></head>'
         . '<body style="margin:0;box-sizing:border-box;display:flex;min-height:100vh;align-items:center;justify-content:center;font:15px/1.5 system-ui,-apple-system,\'Segoe UI\',sans-serif;color:#495057;background:#f8f9fa;text-align:center;padding:1rem">'
         . '<p>' . h($message) . '</p></body></html>';
 }

@@ -433,7 +433,7 @@ $ticket_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $tick
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'app', 'kind', 'subject', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'app', 'kind', 'subject', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by user, app, kind, subject or status...'),
             'empty_message'  => lang('No support requests yet.'),

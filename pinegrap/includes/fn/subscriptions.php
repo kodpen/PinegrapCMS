@@ -588,6 +588,63 @@ function pg_subscription_driver_running($driver)
 }
 
 /**
+ * The name staff read for the payment service a subscription is charged
+ * through. An add-on's service that is not installed any more has no name
+ * here but its key.
+ *
+ * @param string $driver driver key
+ * @return string '' for no driver
+ */
+function pg_subscription_driver_name($driver)
+{
+    $label = pg_payment_driver_label((string) $driver);
+
+    if (($label !== '') || ((string) $driver === '')) {
+        return $label;
+    }
+
+    return lang(array('string' => '{var:1} (not installed)', 'vars' => array((string) $driver)));
+}
+
+/**
+ * The lines under the Payment Gateway select about the running subscriptions
+ * other services still charge, one a service. The line of the chosen
+ * gateway's own service is drawn hidden: show_or_hide_ecommerce_payment_gateway()
+ * (backend.src.js) shows it as soon as another gateway is chosen.
+ *
+ * @param string        $gateway the stored gateway
+ * @param callable|null $running stand-in for pg_subscription_driver_running()
+ * @return string HTML
+ */
+function pg_subscription_left_drivers_html($gateway, $running = null)
+{
+    $running = ($running === null) ? 'pg_subscription_driver_running' : $running;
+    $html = '';
+
+    foreach (pg_payment_drivers() as $key => $definition) {
+        $count = (int) call_user_func($running, $key);
+
+        if ($count <= 0) {
+            continue;
+        }
+
+        $line = ($count === 1)
+            ? lang(array('string' => '1 running subscription is still charged through {var:1}. Keep its keys until it has ended or moved.', 'vars' => array($definition['label'])))
+            : lang(array('string' => '{var:1} running subscriptions are still charged through {var:2}. Keep its keys until they have ended or moved.', 'vars' => array(pg_format_number($count, 0), $definition['label'])));
+
+        // A payment method of its own is never the chosen card gateway.
+        $attributes = ($definition['kind'] === 'card')
+            ? ' data-pg-gateway-left="' . h($definition['gateway']) . '"' . (($definition['gateway'] === (string) $gateway) ? ' style="display: none"' : '')
+            : '';
+
+        $html .= '
+                        <div class="form-text"' . $attributes . '>' . h($line) . '</div>';
+    }
+
+    return $html;
+}
+
+/**
  * The row a driver's store-mode operation takes: card_ref opened. Kept in
  * memory for the one call, never written back.
  *

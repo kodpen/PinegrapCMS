@@ -138,8 +138,9 @@ function test_search_index_items_render_isolated()
 	// The three renders, and the three parts a run ended inside (the page,
 	// an event, a classic record).
 	pg_assert_same(6, substr_count($before, 'pg_search_index_keep_item('));
-	// The same six, and the page item a run ended inside outside any part.
-	pg_assert_same(7, substr_count($before, 'pg_search_index_failed('));
+	// The same six, the page item a run ended inside outside any part, and
+	// the read of the records only tree lists lead to.
+	pg_assert_same(8, substr_count($before, 'pg_search_index_failed('));
 }
 
 // Files: shell_exec only when it exists, each file in its own try, a

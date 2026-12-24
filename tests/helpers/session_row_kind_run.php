@@ -69,6 +69,9 @@ function pg_passkeys_table_exists() { return true; }
 function pg_auth_push_bound() { return false; }
 function pg_auth_request_address() { return '192.0.2.9'; }
 function pg_login_as_broken() { return false; }
+function pg_sign_in_cookie() { return $_COOKIE['software']['auth'] ?? ''; }
+function pg_sign_in_cookie_selector() { return explode(':', pg_sign_in_cookie(), 2)[0]; }
+function pg_sign_in_cookie_former_here() { return false; }
 function api_devices_revoke_user($user_id) { state::$devices[] = (int) $user_id; }
 function waf_is_ip($ip) { return true; }
 function waf_ip_subject($ip) { return $ip; }

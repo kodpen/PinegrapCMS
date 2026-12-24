@@ -118,6 +118,24 @@ function ws_my_tasks_where($viewer, $filters)
 }
 
 /**
+ * How many finished and cancelled tasks a search of the open ones would have
+ * found, of those the reader may see: the screen names them and shows them on
+ * a press, by the status filter "Finished tasks".
+ *
+ * @param array $viewer
+ * @param array $filters
+ * @return int 0 without a search, or when the view holds them already
+ */
+function ws_my_tasks_finished_found($viewer, $filters)
+{
+    if ((trim((string) ($filters['search'] ?? '')) === '') || !in_array((string) ($filters['status'] ?? 'open'), array('open', 'todo', 'doing', 'waiting'), true)) {
+        return 0;
+    }
+
+    return (int) db_value('SELECT COUNT(*) FROM ws_tasks t WHERE ' . ws_my_tasks_where($viewer, array('status' => 'closed') + $filters) . ' AND ' . ws_task_live_sql('t'));
+}
+
+/**
  * The first tasks of a status in the order "Mine" draws its column
  * (ws_channel_board_compare(), the ones the reader put at a place after the
  * others): ws_channel_board_column_ids() by the reader's own places.

@@ -23,7 +23,7 @@ module: panel_screens
 
 ## How are the found words marked?
 - `fold()` folds letter by letter through `pgFoldTR()` and keeps, for each folded character, where its letter starts and ends in the text. A fold that keeps the length would not do: `pgFoldTR()` drops U+0307, and "i" + U+0307 or "s" + U+0327 is one letter written as two.
-- So "istanbul" marks "İstanbul", composed or not, and "cagla" marks "Çağla". Before, a browser not in Turkish marked nothing in a text holding "İ".
+- So "istanbul" marks "İstanbul", composed or not, "cagla" "Çağla", "cafe" "Café". An answer's `marks` (words) replaces `query`.
 
 ## Which states does it have?
 - Waiting: an answer slower than 200 ms turns the magnifier into a spinner and sets `aria-busy`; the lines of the words before stay, and an empty list says "Searching…". Enter opens nothing until the answer is drawn.

@@ -195,8 +195,11 @@ if (isset($_GET['page']) && $_GET['page'])
 					// the page that shows it: never drawn at the old name.
 					if (((string) $_GET['r'] === '') && function_exists('pg_record_old_address_record')) {
 						$pg_old_record = pg_record_old_address_record($form_list_view['custom_form_page_id'], $address_name);
-						if ($pg_old_record && ((string) $pg_old_record['address_name'] !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
-							pg_record_address_redirect(pg_sw_record_url($page_name_before_slash, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
+						if ($pg_old_record && ((string) $page_name !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
+							// A record without a name today is opened by its
+							// code, on the page that shows it.
+							$pg_old_record_page = ((string) $pg_old_record['address_name'] !== '') ? $page_name_before_slash : $page_name;
+							pg_record_address_redirect(pg_sw_record_url($pg_old_record_page, $pg_old_record['reference_code'], $pg_old_record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null));
 						}
 					}
 				}
@@ -356,6 +359,9 @@ if (function_exists('pg_lang_redirect_page'))
 {
 	pg_lang_redirect_page($page_id, !(isset($_GET['page']) && $_GET['page']));
 }
+// A page that sends its visitor to sign in notes its address, so that the
+// sign-in or sign-up comes back to it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
 // do different things depending on page type
 switch ($page_type)
 {
@@ -399,6 +405,7 @@ case 'my account':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
@@ -407,6 +414,7 @@ case 'my account profile':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
@@ -415,6 +423,7 @@ case 'view order':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
@@ -423,6 +432,7 @@ case 'affiliate sign up form':
 	// if user is not logged in, send user to registration entrance screen to login or register
 	if (pg_session_signed_in() == false)
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
@@ -436,6 +446,7 @@ case 'custom form':
 	// then send user to registration entrance screen.
 	if ((!USER_LOGGED_IN) && ($properties['auto_registration'] == 0) && ((($properties['membership'] == 1) && ($properties['membership_days'] > 0)) || ($properties['private'] && $properties['private_folder_id'])))
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 		exit();
 	}
@@ -450,6 +461,7 @@ case 'form item view':
 		// if submitted form can be edited by a registered user, then send user to registration entrance screen
 		if ($properties['submitted_form_editable_by_registered_user'] == 1)
 		{
+			pg_sign_in_refused_page($folder_id);
 			header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())));
 			exit();
 		}
@@ -467,8 +479,12 @@ switch ($access_control_type)
 case 'private':
 	// if user is not logged in then send user to login screen (the site's
 	// designed sign-in page when it has one, see pg_sw_sign_in_url())
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
 	if (USER_LOGGED_IN == false)
 	{
+		pg_sign_in_refused_page($folder_id);
+		// The sign-in page says why, and names the products on sale that open the page.
+		pg_order_access_sign_in_notice($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/index.php', pg_visitor_return_url())), 'login', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 		// else user is logged in
@@ -480,15 +496,16 @@ case 'private':
 		if ($access_check['expired'] == true)
 		{
 			log_activity(lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
-			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-			output_error(pg_order_access_ended_message($folder_id, USER_ID), 403);
+			pg_sign_in_refused_page($folder_id);
+			output_error(pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id), 403);
 			// Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
 			
 		}
 		else if ($access_check['access'] == false)
 		{
 			log_activity(lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
-			output_error(lang('You do not have access to view this page.'), 403);
+			pg_sign_in_refused_page($folder_id);
+			output_error(pg_order_access_refused_html(pg_order_access_sales($folder_id)), 403);
 		}
 	}
 	break;
@@ -497,6 +514,7 @@ case 'guest':
 	// and, if the user is not browsing the site as a Guest
 	if ((pg_session_signed_in() == false) && (empty($_SESSION['software']['guest']) || ($_SESSION['software']['guest'] !== true)))
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true', pg_visitor_return_url())));
 		exit();
 	}
@@ -507,6 +525,7 @@ case 'registration':
 	// a form's confirmation page opens for the visitor who just submitted it
 	if ((pg_session_signed_in() == false) && !pg_cf_registration_gate_lets_submitter($page_id))
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php', pg_visitor_return_url())), 'registration entrance', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 	}
@@ -516,6 +535,7 @@ case 'membership':
 	// (the site's designed sign-in page when it has one, see pg_sw_sign_in_url())
 	if (pg_session_signed_in() == false)
 	{
+		pg_sign_in_refused_page($folder_id);
 		header('Location: ' . URL_SCHEME . HOSTNAME . pg_sw_sign_in_url(pg_visitor_return_url(), pg_tr_script_url(pg_url_with_send_to(PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php', pg_visitor_return_url())), 'membership entrance', pg_sw_page_is_visual($page_id), $page_id));
 		exit();
 	}

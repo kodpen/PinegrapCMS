@@ -3661,8 +3661,9 @@ function ws_message_readable_rows($viewer, $where, $limit)
 }
 
 /**
- * Searches the messages of the channels this person can read, over line
- * ends and bold marks as the search box does (ws_palette_text_sql()).
+ * Searches the messages of the channels this person can read, by the rule
+ * of the search box (search_words.php): the ones that hold the whole phrase,
+ * then the ones that hold its words, the newest first.
  *
  * @param array  $viewer
  * @param string $query
@@ -3678,10 +3679,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    // A voice message is found by its transcript too.
-    $like = e(escape_like($query));
-    $visible = ws_message_readable_rows($viewer, "(" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    });
     $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);

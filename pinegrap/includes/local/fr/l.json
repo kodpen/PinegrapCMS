@@ -1393,7 +1393,6 @@
     "List all users or get a specific user (Manager+ only)": "Lister tous les utilisateurs ou en obtenir un précis (Gestionnaire et plus uniquement)",
     "List at most a year at a time.": "Listez un an au plus à la fois.",
     "List bound to “{var:1}”": "Liste liée à « {var:1} »",
-    "List description": "Description de la liste",
     "List fields": "Champs de la liste",
     "List form submissions (loop_area)": "Liste des envois de formulaire (loop_area)",
     "List item": "Élément de liste",

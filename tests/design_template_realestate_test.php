@@ -518,7 +518,7 @@ function test_realestate_request_pages_and_widgets()
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");
 			pg_assert_same('{{tab:' . $form . '_view}}', $w['config']['detail_page_id'], "$key: opens its page");
 			$controls = _test_re_control_props($r['widgets'][$form . '_form']['tree']);
-			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true(isset($controls[$f]), "$key: searches a field: $f");
+			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true($f === 'reference_code' || isset($controls[$f]), "$key: searches a field: $f");
 		}
 	}
 	pg_assert_true(!empty($r['widgets']['my_viewings_list']['config']['viewer_filter_submitter']), 'My Viewings shows the client\'s own');

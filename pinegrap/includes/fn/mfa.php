@@ -1010,13 +1010,11 @@ function pg_mfa_revoke_other_sessions($user_id)
 {
     $keep = '';
 
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
+    $selector = pg_sign_in_cookie_selector();
 
-        if (preg_match('/^[a-f0-9]{24}$/', (string) $parts[0])
-            && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($parts[0]) . "'" . pg_auth_token_web_sql()) === (int) $user_id)) {
-            $keep = (string) $parts[0];
-        }
+    if (preg_match('/^[a-f0-9]{24}$/', $selector)
+        && ((int) db_value("SELECT user_id FROM auth_tokens WHERE selector = '" . e($selector) . "'" . pg_auth_token_web_sql()) === (int) $user_id)) {
+        $keep = $selector;
     }
 
     if ($keep === '') {

@@ -7,7 +7,7 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 - Owner (2026-12-21, `workflow/decisions-made-product-272.md`): asked to publish the article it had just written, Pinegrap AI said the text was not in the talk. A document lives only in the request's work file (`assistant-result-cards.md`); the told block gave only a card's title and first rows.
 
 ## What is a card's handle?
-- `ws_ai_card_handle()` in `includes/workspace/ai_cards.php`: `c<id>` a proposal (`ws_ai_changes` row, a draft flow too); `d<request>.<n>`, `p…`, `v…`, `g…` the n-th (from 1) document, picture, video or design in the request's work file.
+- `ws_ai_card_handle()` in `includes/workspace/ai_cards.php`: `c<id>` a proposal (`ws_ai_changes` row, a draft flow too); `t<id>` a proposed task (`ws_ai_drafts`); `d<request>.<n>`, `p…`, `v…`, `g…` the n-th (from 1) document, picture, video or design in the request's work file.
 - The told block (`assistant-talk-told.md`) writes it after each card's state: `Card "…" (pending) [card c12]`, and in a one-line turn. Work-file cards are told too now (`ws_ai_card_work_told()`): a document's first lines and length, a file's id, name and size.
 
 ## What does a read give?

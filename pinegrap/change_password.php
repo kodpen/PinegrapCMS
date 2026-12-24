@@ -184,11 +184,8 @@ $pg_keep_session = (isset($_SESSION['sessionuserid']) && ((int) $_SESSION['sessi
 // routine password change is not the member's way to overturn it. Only this
 // account's own session can carry its pin over.
 $pinned_before = false;
-if ($pg_keep_session && isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-    $pinned_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-    if ($pinned_parts[0] !== '') {
-        $pinned_before = pg_auth_token_pinned($pinned_parts[0]);
-    }
+if ($pg_keep_session && (pg_sign_in_cookie_selector() !== '')) {
+    $pinned_before = pg_auth_token_pinned(pg_sign_in_cookie_selector());
 }
 
 pg_auth_token_revoke_user($change_user_id);
@@ -246,7 +243,7 @@ if ($pg_logged_in_as_other) {
 // A "log in as" session carries the operator's own cookie and no binding:
 // a member token minted here would replace that cookie.
 if (!$pg_logged_in_as_other) {
-    $keep_remembered = ((REMEMBER_ME == true) && (isset($_COOKIE['software']['auth']) == true));
+    $keep_remembered = ((REMEMBER_ME == true) && (pg_sign_in_cookie() !== ''));
     $new_selector = pg_login_set_device_cookie($change_user_id, $keep_remembered);
 
     if ($pinned_before && $new_selector && pg_auth_tokens_have_pin()) {

@@ -52,6 +52,9 @@ function pg_comment_quick_edit_columns()
  * over several lines). The store's reply and a question's answer are not
  * list columns; they stay on the comment screen.
  *
+ * A phone's card shows the first four after the name: the words and when
+ * they were sent stand before the switches, which are empty on most rows.
+ *
  * @param bool $edit whether the list has quick edit
  * @return array key => spec, as pg_list_table_printed() takes them
  */
@@ -59,13 +62,13 @@ function pg_comment_list_columns($edit)
 {
     $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
+        'message' => array('heading' => lang('Message'), 'sortable' => false, 'editable' => 'textarea'),
+        'submitted' => array('heading' => lang('Submitted'), 'kind' => 'date'),
         'published' => array('heading' => lang('Published'), 'kind' => 'check', 'editable' => 'select'),
+        'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
         'featured' => array('heading' => lang('Featured'), 'kind' => 'check', 'editable' => 'select'),
         'scheduled' => array('heading' => lang('At a Scheduled Time'), 'kind' => 'date', 'editable' => 'text'),
         'publish_cancel' => array('heading' => lang('Cancel if Added First'), 'kind' => 'check', 'editable' => 'select'),
-        'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
-        'message' => array('heading' => lang('Message'), 'sortable' => false, 'editable' => 'textarea'),
-        'submitted' => array('heading' => lang('Submitted'), 'kind' => 'date'),
         'go' => array('heading' => lang('Go To Comment'), 'kind' => 'actions'),
     );
 
@@ -366,7 +369,7 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         'scheduled' => pg_list_cell_export(pg_list_cell(($scheduled === '') ? '' : '<span class="badge theme-primary fw-light">' . h($scheduled) . '</span>', 'align-middle', $attributes('scheduled', array('data-pg-sort-value' => ($scheduled === '') ? '' : (string) $comment['publish_date_and_time']))), 'datetime', ($scheduled === '') ? null : (string) $comment['publish_date_and_time']),
         'publish_cancel' => $check('publish_cancel'),
         'rating' => pg_list_cell($output_rating, 'align-middle text-nowrap', $attributes('rating', array('data-pg-sort-value' => $rating))),
-        'message' => pg_list_cell($photo . '<p class="mb-0">' . h(truncate($comment['message'], 84, '...')) . '</p>', 'align-middle', $attributes('message')),
+        'message' => pg_list_cell($photo . '<p class="mb-0" dir="auto">' . h(truncate($comment['message'], 84, '...')) . '</p>', 'align-middle', $attributes('message')),
         'submitted' => pg_list_table_when_cell($comment['created_timestamp'], $comment['created_username'] ?? ''),
         'go' => pg_list_cell($go),
     );
