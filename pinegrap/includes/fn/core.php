@@ -5602,6 +5602,14 @@ function get_mime_type($file_extention)
     // files.type keeps the extension as it was uploaded ("JPG"), and a
     // caller may pass it with its dot.
     $file_extention = strtolower(ltrim(trim((string) $file_extention), '.'));
+
+    require_once(__DIR__ . '/media_types.php');
+    $media_types = pg_media_types();
+
+    if (isset($media_types[$file_extention])) {
+        return $media_types[$file_extention];
+    }
+
     switch ($file_extention) {
         case 'jpeg':
         case 'jpg':
@@ -5636,28 +5644,6 @@ function get_mime_type($file_extention)
             break;
         case 'pdf':
             $output = 'application/pdf';
-            break;
-        case 'mpeg':
-        case 'mp2':
-        case 'mp2a':
-        case 'mp3':
-        case 'mpga':
-            $output = 'audio/mpeg';
-            break;
-        case 'midi':
-        case 'mid':
-            $output = 'audio/midi';
-            break;
-        case 'avi':
-            $output = 'video/x-msvideo';
-            break;
-        case 'mov':
-            $output = 'video/quicktime';
-            break;
-        case 'mp4':
-        case 'mp4v':
-        case 'mpg4':
-            $output = 'video/mp4';
             break;
     }
     return $output;

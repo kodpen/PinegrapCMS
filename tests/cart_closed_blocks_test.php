@@ -52,8 +52,9 @@ function cart_blocks_test_run($expr)
 	$source = cart_blocks_test_source();
 	$script = "function esc(s) { if (!s && s !== 0) return ''; return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
 		. "function _sdT(s) { return s; }\n"
-		. "function _sdMoney(n) { return '$' + Number(n).toFixed(2); }\n";
-	foreach (array('_sdCartAppliedOffersHtml', '_sdCartPendingRecipientHtml', '_sdCartPendingRowHtml', '_sdCartPendingOffersHtml',
+		. "function _sdMoney(n) { return '$' + Number(n).toFixed(2); }\n"
+		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n";
+	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartSentence', '_sdCartPart', '_sdCartOpens', '_sdCartAppliedOffersHtml', '_sdCartPendingRecipientHtml', '_sdCartPendingRowHtml', '_sdCartPendingOffersHtml',
 		'_sdCartQuickAddOptionHtml', '_sdCartQuickAddHtml', '_sdCartSectionHtml') as $fn) {
 		$script .= cart_blocks_test_function($source, $fn) . "\n";
 	}
@@ -202,4 +203,101 @@ function test_cart_blocks_markup_as_development_printed()
 		. '<div><button type="submit" class="btn btn-primary btn-sm" name="add_pending_offer_12_15" value="1">' . h(lang('Add')) . '</button></div></div>',
 		pg_cart_pending_offer_row_html(12, 15, 'Her siparişe hediye kupa', pg_cart_pending_offer_recipient_html('pending_offer_12_15', 'Mia', array(), false)),
 		'a gift whose recipient the cart decided: named, not asked');
+}
+
+// The opened part of $section as the cart widget draws it: its lists
+// filled from the offers and the recurring totals, its conditions from the
+// count of offers and the cart's flags. The totals come formatted, as the
+// widget's own money helper writes them (the sign may be an entity).
+function cart_blocks_test_draw($section, $offers, $amounts)
+{
+	static $sid = 70;
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_cart_part($section));
+	_pg_sw_mark_visibility($tree);
+	$scope = pg_sw_finish_open(array('sid' => ++$sid, 'kind' => 'shopping_cart', 'email' => false));
+	try {
+		$html = trim(_render_tree_node($tree, 0, 0));
+		pg_assert_same(array($section === 'applied_offers' ? 'cart.offers' : 'cart.periods'), array_keys((array)pg_sw_list_wanted('cart')), $section . ': the list it asks for');
+		pg_sw_list_publish('cart', pg_sw_list_cart_rows(array(), $offers, $amounts));
+		$html = _pg_member_apply_tokens($html, array('__ship_to_key' => '0', '__applied_offers_count' => (string)count($offers)));
+		$html = _pg_sw_resolve_visibility($html, array('has_recurring_products' => (bool)$amounts));
+	} finally {
+		pg_sw_finish_close();
+	}
+	return pg_sw_finish_widget_html($html, $scope);
+}
+
+// The quick add picker names a product as the other pickers do: one with a
+// single name box filled shows no "SKU - " without the other half.
+function test_cart_blocks_quick_add_names_a_product_by_what_it_has()
+{
+	$php  = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$from = strpos($php, 'function _pg_render_quick_add(');
+	$body = substr($php, $from, strpos($php, "\nfunction ", $from + 10) - $from);
+	pg_assert_contains("\$text = pg_product_pair_name(\$r['name'], \$r['short_description']);", $body, 'both boxes joined by the shared namer');
+	pg_assert_false(strpos($body, "' - ' : ''") !== false, 'no dash after a name standing alone');
+	pg_assert_same('SKU-1', pg_product_pair_name('SKU-1', ' '), 'a product without a short description');
+}
+
+// The opened offers and recurring totals print the box and the table the
+// cart printed: the same elements, classes and words, for no offer, one,
+// several, no recurring product, one period and several. An offer without a
+// message shows its code, as it did.
+function test_cart_blocks_opened_parts_print_the_same()
+{
+	$offers = array(
+		array('id' => 3, 'code' => 'SHIRTS', 'description' => '10% off <all> shirts'),
+		array('id' => 4, 'code' => 'SHIP500', 'description' => ''),
+		array('id' => 5, 'code' => 'TEA', 'description' => 'Tea & cup'),
+	);
+	foreach (array(0, 1, 2, 3) as $n) {
+		$some = array_slice($offers, 0, $n);
+		$old = pg_cart_applied_offers_html(array_map('pg_offer_public_label', $some));
+		$new = cart_blocks_test_draw('applied_offers', $some, array());
+		pg_assert_same(cart_blocks_test_words($old), cart_blocks_test_words($new), $n . ' offers: the same elements and words');
+	}
+	foreach (array(array(), array('Monthly' => '&#8378;49,90'), array('Monthly' => '&#8378;49,90', 'Yearly' => '$1,200.00 USD')) as $amounts) {
+		$old = pg_cart_payment_periods_html($amounts);
+		$new = cart_blocks_test_draw('payment_periods', array(), $amounts);
+		pg_assert_same(cart_blocks_test_words($old), cart_blocks_test_words($new), count($amounts) . ' periods: the same elements and words');
+	}
+	pg_assert_same(array(), pg_cart_part('pending_offers'), 'the campaign gifts stay the cart\'s own form');
+	pg_assert_same(array(), pg_cart_part('quick_add'), 'the quick add box too');
+}
+
+// $html as its tags with their class and scope, and its words, entities
+// read as text. The hook of a bound element, the span the editor puts around a word on its own and the white space beside a tag are left
+// out.
+function cart_blocks_test_words($html)
+{
+	$html = preg_replace('/ class=""| data-pg-bind="[^"]*"/', '', $html);
+	do {
+		$html = preg_replace('#<span>\s*([^<]*?)\s*</span>#', '$1', $html, -1, $found);
+	} while ($found);
+	$html = str_replace('<th class="text-end w-100" scope="row">', '<th scope="row" class="text-end w-100">', $html);
+	return trim(html_entity_decode(preg_replace(array('/\s+/u', '/\s*(<[^>]*>)\s*/'), array(' ', '$1'), $html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+}
+
+// The editor builds the parts the server does, and opens them in the
+// shopping cart alone.
+function test_cart_blocks_part_twin()
+{
+	$drawn = cart_blocks_test_run('[["applied_offers", "payment_periods", "pending_offers", "quick_add"].map(_sdCartPart),'
+		. ' _sdCartOpens("shopping_cart", "applied_offers"), _sdCartOpens("shopping_cart", "payment_periods"),'
+		. ' _sdCartOpens("shopping_cart", "quick_add"), _sdCartOpens("shopping_cart", ""), _sdCartOpens("order_preview", "applied_offers")]');
+	if ($drawn === null) {
+		return;
+	}
+	$php = array_map('pg_cart_part', array('applied_offers', 'payment_periods', 'pending_offers', 'quick_add'));
+	pg_assert_same(json_decode(json_encode($php), true), $drawn[0], 'the parts are the server\'s');
+	pg_assert_same(array(true, true, false, false, false), array_slice($drawn, 1), 'what opens, and where');
+}
+
+// The offers have one place: the cart puts its box in by itself only when
+// the tree draws neither the box nor the list.
+function test_cart_blocks_offers_are_not_added_beside_the_list()
+{
+	$php = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	pg_assert_contains('if (!$applied_placeholder_used && !$_offers_listed && $applied_offers_html !== \'\') {', $php, 'a tree with the list gets no second box');
+	pg_assert_contains("\$_offers_listed = isset(\$_cart_lists['cart.offers']);", $php);
 }

@@ -192,3 +192,39 @@ function test_seo_link_router_parity_off_sale_item_is_broken()
 	pg_assert_contains("\$maps['gone_products'][", $body, 'the SEO pass reads the products off sale');
 	pg_assert_contains("\$maps['gone_product_groups'][", $body, 'and the groups off sale');
 }
+
+// An article taken off the site answers 404 at its address on the page that
+// shows it, though the page itself is there.
+function test_seo_link_router_parity_record_off_the_site_is_broken()
+{
+	pg_assert_same(
+		array('refund-times' => true),
+		pg_link_gone_record_names(array('Refund-Times', 'track-a-parcel', ''), array('Track-a-Parcel')),
+		'a name a record on the site answers is not gone');
+
+	$maps = pg_link_maps_fold(array(
+		'pages' => array(
+			'help-article' => array('id' => 1, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+			'blog' => array('id' => 2, 'type' => 'form list view', 'layout_type' => 'system', 'folder' => 1),
+			'help-article/refund-times/print' => array('id' => 3, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+		),
+		'files' => array(),
+		'short_links' => array(),
+		'products' => array('gift' => 5),
+		'product_groups' => array(),
+		'home_page_id' => 0,
+		'gone_records' => array(1 => array('refund-times' => true, 'refund-times/print' => true, 'gift' => true)),
+	));
+	$verdict = function ($item) use ($maps) {
+		return pg_link_seo_verdict(pg_link_resolve_item($item, $maps, array('refund-times' => true)), $item, $maps)['class'];
+	};
+
+	pg_assert_same('gone', $verdict('help-article/refund-times'), 'withdrawn article');
+	pg_assert_same('gone', $verdict('help-article/Refund-Times/'), 'another letter case, a slash at the end');
+	pg_assert_same('gone', $verdict('pages/help-article/refund-times'), 'the old address format');
+	pg_assert_same('page', $verdict('help-article/track-a-parcel'), 'article on the site');
+	pg_assert_same('page', $verdict('help-article'), 'the page itself');
+	pg_assert_same('page', $verdict('help-article/refund-times/print'), 'a page named with slashes');
+	pg_assert_same('product', $verdict('help-article/gift'), 'a product of the same name');
+	pg_assert_same('page', $verdict('blog/refund-times'), 'a page that does not show the record');
+}

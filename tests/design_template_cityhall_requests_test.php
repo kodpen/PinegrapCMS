@@ -266,3 +266,14 @@ function test_cityhall_requests_turkish_words()
 		}
 	}
 }
+
+// The resident's e-mail carries the number they are asked for on the phone, as the staff's does.
+function test_cityhall_request_mails_name_the_reference_code()
+{
+	$tpl = pg_design_template('pinegrap-cityhall');
+
+	foreach (array('email_request_admin', 'email_request_resident', 'email_meeting_admin', 'email_meeting_resident') as $key) {
+		$shown = preg_match_all('/"text":"reference_code"/', (string) json_encode($tpl['widgets'][$key]['tree']));
+		pg_assert_same(1, $shown, $key . ' shows the reference code');
+	}
+}

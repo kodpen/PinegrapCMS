@@ -116,10 +116,12 @@ function pg_sw_kind_lists($kind)
                       'menu_region' => 'menu', 'folder_view' => 'folder_view', 'account_security' => 'security', 'search_results' => 'paging',
                       'comments' => 'paging', 'data_view' => 'data');
     $except   = array('catalog_listing' => array('product.related' => true, 'product.quantity_prices' => true), 'cart_link' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
-                          'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true),
+                          'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
+                          'cart.offers' => true, 'cart.periods' => true),
+                      // The express order lists its own offers (checkout.offers).
                       'express_order' => array('cart.item_gift_cards' => true, 'cart.item_schedule' => true,
                           'cart.item_forms' => true, 'cart.item_form_fields' => true, 'cart.item_form_field_options' => true,
-                          'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true),
+                          'cart.offers' => true, 'cart.periods' => true, 'checkout.periods' => true, 'checkout.ship_tos' => true, 'checkout.lines' => true, 'checkout.line_gift_cards' => true),
                       // The order preview lists its recipients with its own
                       // lists (checkout.ship_tos); it suggests no offer.
                       'order_preview' => array('checkout.suggestions' => true, 'checkout.recipients' => true));

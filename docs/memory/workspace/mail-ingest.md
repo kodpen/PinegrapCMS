@@ -15,12 +15,15 @@ description: ws_mail_ingest() (includes/workspace/mail.php): de-duplication, loo
 - A delivery failure of a box answer is read first (`mail-sent-and-bounces.md`).
 - `ws_mail_loop_reason()`: this site's mark in `X-Pinegrap-Mail` (`mail-reply.md`), From = the box address, `Auto-Submitted` other than `no`, `Precedence: bulk | junk | list`. Then more than `WS_MAIL_SENDER_HOURLY` (20) items from one sender in one box in an hour is `held` (`idx_sender`).
 
+## Who is the sender?
+- From; for an address this box had before, the Reply-To: `mail-box-moved-hunt.md`.
+
 ## When is a sender verified?
-- `ws_mail_auth()` reads `dmarc=pass | fail` only from an `Authentication-Results` header whose authserv-id equals the box's `settings.auth_server` (RFC 8601: a server strips forged headers with its own id). A box naming no server stays `none`. G2 should fill `auth_server` per provider (e.g. `mx.google.com`).
+- `ws_mail_auth()` reads `dmarc=pass | fail` only from an `Authentication-Results` header whose authserv-id equals the box's `settings.auth_server` (RFC 8601: a server strips forged headers with its own id). A box naming no server stays `none`.
 - Only `pass` ties a new conversation to `contacts.email_address` (`contact_id`) or `user.user_email` (`user_id`).
 
 ## How is the conversation found?
-- `ws_mail_find_conversation()`, by the threading headers and who took part: `mail-threading.md`.
+- `ws_mail_find_conversation()`: `mail-threading.md`.
 
 ## What is written in the channel?
 - Channel: the conversation's while not archived, else routed (`mail-routing.md`); none: `refused` / `no_channel`.
@@ -37,4 +40,4 @@ description: ws_mail_ingest() (includes/workspace/mail.php): de-duplication, loo
 - `ws_mail_eml_sweep()` from `workspace_recurring_job.php` deletes files older than `WS_MAIL_EML_DAYS` (30), 500 a run, and empties `raw_path`; the item and messages stay.
 
 ## Tests?
-- `tests/workspace_mail_ingest_test.php`: pure parts.
+- `tests/workspace_mail_ingest_test.php`.

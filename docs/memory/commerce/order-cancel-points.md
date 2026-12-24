@@ -1,8 +1,20 @@
 ---
 name: order-cancel-points
-description: Restore Order gives back the reward points the cancellation took, from the record it left on the order; a second cancellation takes them once (#18435)
+description: A cancellation takes the reward points of the units no refund or return counted yet, each unit once; Restore Order gives back what it took, from the record left on the order (#18435)
 module: store_credit_points
 ---
+
+## Which units' points does a cancellation take?
+- Per line, the units still with the customer: the line's quantity less `pg_credit_points_units_taken()`, the count a refund by lines and a return use too (`store-credit-points-take-back.md`), whichever way and in whichever order the others left (`pg_credit_points_of_cancel()`, #19468).
+- At the products' points now. A product whose points changed after its own refund does not move the other lines' figure.
+- An older refund note that names no lines tells only its points; they are taken off the sum.
+- Symptom fixed: a line refunded by lines on the order screen, then its return recorded with 0, then a cancel: the line was subtracted twice and the customer kept its points. With changed points a cancel could take more or less than the rest gave.
+
+## Can a line give a fraction of a point?
+- No: `products.reward_points` and the balance are whole numbers, and a line gives its product's points times the quantity.
+
+## Where is the balance shown?
+- My Account and Edit User, both read from `user.user_reward_points`. The order screen shows no points and there is no points history; the activity log and the notes on `order_refunds` name what was taken.
 
 ## What does a restore do with reward points?
 - `process_order_cancellation()` takes the order's points (`store-credit-points-take-back.md`) and records what it took; `pg_order_restore_cancelled()` calls `pg_credit_points_order_restored()`, which gives the recorded figure (not today's) to the recorded account and closes the record.

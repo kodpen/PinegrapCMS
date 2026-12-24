@@ -1095,6 +1095,10 @@ if (!$_POST) {
                                 // (the same replacement the API's update uses).
                                 $removed_file = pg_submitted_form_set_upload($id, $field, $file_id);
 
+                                // A corrected document sent under the same name keeps
+                                // the address the first one was shared by.
+                                pg_submitted_form_upload_take_name($file_id, (string) $_FILES[$field['id']]['name'], $removed_file);
+
                                 if ($removed_file !== '') {
                                     log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
                                 }

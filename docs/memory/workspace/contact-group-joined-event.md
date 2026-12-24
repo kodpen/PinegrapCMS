@@ -5,7 +5,7 @@ description: Flow event contact_group.joined: one ws_events_in row per contact a
 
 ## What starts it, and how often?
 - `pg_announce_contact_group_members()` (includes/fn/events.php), the seam every door and the recompute pass through: after the `contact_group.members_changed` announce it calls `pg_event_record('contact_group.joined', …)` once per added contact (`pg_contact_group_joined_events()`, pure). A hand edit, a form, a product sale, the API and a rule pass behave alike; the first pass after a switch to dynamic fires for every matching contact.
-- A pass of thousands keeps thousands of rows; the existing event run (`ws_events_process()`) drains them in its batches. Nothing new is scheduled.
+- A pass of thousands keeps thousands of rows; the existing event run (`ws_events_process()`) drains them in its batches. Nothing new is scheduled. Over 60 starts an hour the rest wait their turn (`workspace-flows-starts-wait.md`).
 - Owner decision #6599/#6625 (`workflow/decisions-made-product-27.md`): once per contact, never one run per change.
 - Added in #6651.
 - A confirmed double opt-in (`pg_fs_confirm()`) announces the contact when its membership insert wrote a row (`pg_fs_confirm_joined()`, pure); a second press and a dynamic group announce nothing. Before, a confirmed sign-up never started a "joined a group" profile or flow.
