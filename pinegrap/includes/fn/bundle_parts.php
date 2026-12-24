@@ -1,0 +1,303 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What a bundle does with what its products carry of their own:
+ *
+ * - a product that gives its buyer something when it is sold (membership
+ *   days, a ticket, a page by e-mail ...): the completion of an order reads
+ *   the sold line's own product, a bundle, so the gift of a product in it is
+ *   never given. Such a product is refused as a part, and a bundle that
+ *   already holds one says so where staff see it (pg_product_gift_kinds());
+ * - a price of its own in a market or for an account, which the sum of the
+ *   products does not read (pg_bundle_price_gaps());
+ * - the contents an order's line was sold with, for the buyer
+ *   (pg_bundle_order_contents()).
+ *
+ * The pre-order date a bundle takes from its products is in preorder.php.
+ *
+ * Loaded by bundles.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The most names a notice lists; the others are counted.
+define('PG_BUNDLE_NAMES_MAX', 5);
+
+/**
+ * Everything a product can give its buyer when it is sold, as
+ * pg_order_complete_lines() gives it: the one list the Bundle card, the API,
+ * the copies and the notices ask. A kind added to the completion is added
+ * here and is refused as a part at once.
+ *
+ * columns: what the rule reads of the products row. gives: whether a row
+ * gives it. label: what it is called in a notice; refusal: why such a product
+ * cannot be a part, both English for lang(). Pure.
+ *
+ * @return array kind => array(columns, gives, label, refusal)
+ */
+function pg_product_gift_kinds()
+{
+    $on = function ($column) {
+        return function ($product) use ($column) {
+            return (int) ($product[$column] ?? 0) > 0;
+        };
+    };
+
+    return array(
+        'access' => array(
+            'columns' => array('grant_private_access'),
+            'gives'   => $on('grant_private_access'),
+            'label'   => 'private access',
+            'refusal' => 'A product that grants private access cannot be part of a bundle.'),
+        'membership' => array(
+            'columns' => array('membership_renewal'),
+            'gives'   => $on('membership_renewal'),
+            'label'   => 'membership days',
+            'refusal' => 'A product that adds days to a membership cannot be part of a bundle.'),
+        'tickets' => array(
+            'columns' => array('gives_tickets'),
+            'gives'   => $on('gives_tickets'),
+            'label'   => 'event tickets',
+            'refusal' => 'A product that gives tickets cannot be part of a bundle.'),
+        'email_page' => array(
+            'columns' => array('email_page'),
+            'gives'   => $on('email_page'),
+            'label'   => 'the page sent by e-mail',
+            'refusal' => 'A product that sends its buyer a page by e-mail cannot be part of a bundle.'),
+        'form' => array(
+            'columns' => array('submit_form', 'submit_form_custom_form_page_id', 'submit_form_create', 'submit_form_update'),
+            'gives'   => function ($product) {
+                return !empty($product['submit_form']) && !empty($product['submit_form_custom_form_page_id'])
+                    && (!empty($product['submit_form_create']) || !empty($product['submit_form_update']));
+            },
+            'label'   => 'the submitted form',
+            'refusal' => 'A product that creates or updates a submitted form cannot be part of a bundle.'),
+        'comment' => array(
+            'columns' => array('add_comment', 'add_comment_page_id'),
+            'gives'   => function ($product) {
+                return !empty($product['add_comment']) && !empty($product['add_comment_page_id']);
+            },
+            'label'   => 'the comment on a page',
+            'refusal' => 'A product that adds a comment to a page cannot be part of a bundle.'),
+    );
+}
+
+/**
+ * What a product gives its buyer when it is sold. Pure.
+ *
+ * @param array $product products row with the columns of
+ *                       pg_product_gift_select_sql(); a missing one is off
+ * @return string[] kinds, keys of pg_product_gift_kinds()
+ */
+function pg_product_gifts($product)
+{
+    $gifts = array();
+
+    foreach (pg_product_gift_kinds() as $kind => $rule) {
+        if (call_user_func($rule['gives'], (array) $product)) {
+            $gifts[] = $kind;
+        }
+    }
+
+    return $gifts;
+}
+
+/**
+ * The columns pg_product_gifts() reads, for a SELECT on the products table
+ * (or its alias), with a comma in front; one the upgrade has not added yet is
+ * left out.
+ *
+ * @param string $table
+ * @return string
+ */
+function pg_product_gift_select_sql($table)
+{
+    $sql = '';
+
+    foreach (pg_product_gift_kinds() as $rule) {
+        foreach ($rule['columns'] as $column) {
+            // The only one that is not in every installation's table.
+            if (($column !== 'gives_tickets') || pg_schema_has('products', $column)) {
+                $sql .= ', ' . $table . '.' . $column;
+            }
+        }
+    }
+
+    return $sql;
+}
+
+/**
+ * The names of what a product gives, in the reader's language, joined by
+ * commas. Plain text.
+ *
+ * @param string[] $gifts pg_product_gifts()
+ * @return string
+ */
+function pg_product_gift_names($gifts)
+{
+    $kinds = pg_product_gift_kinds();
+    $names = array();
+
+    foreach ((array) $gifts as $kind) {
+        $names[] = lang($kinds[$kind]['label']);
+    }
+
+    return implode(', ', $names);
+}
+
+/**
+ * Names joined by commas, cut after PG_BUNDLE_NAMES_MAX with the count of the
+ * others. Pure but for the language.
+ *
+ * @param string[] $names ready to print
+ * @param int|null $total how many there are, when $names is already cut
+ * @return string
+ */
+function pg_bundle_names_cut($names, $total = null)
+{
+    $names = array_values((array) $names);
+    $total = max(count($names), (int) $total);
+    $shown = array_slice($names, 0, PG_BUNDLE_NAMES_MAX);
+    $more = $total - count($shown);
+
+    return implode(', ', $shown) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+}
+
+/**
+ * What a bundle that already holds such a product says of it: the bundle goes
+ * on selling, and staff hand the gift over. HTML, '' for a product that gives
+ * nothing.
+ *
+ * @param array $product products row with name, short_description and the
+ *                       gift columns
+ * @return string
+ */
+function pg_bundle_part_gift_note($product)
+{
+    $gifts = pg_product_gifts($product);
+
+    if (!$gifts) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1}: a buyer of this bundle does not get what the product gives when it is sold alone ({var:2}). Give it to them yourself.',
+        'vars'   => array(h(pg_bundle_item_label($product)), h(pg_product_gift_names($gifts)))));
+}
+
+/**
+ * What a product's own screen says while bundles hold it and it gives
+ * something: the bundles by name with a link to each, and what their buyers
+ * do not get. HTML, '' when there is nothing to say.
+ *
+ * @param string[] $gifts   pg_product_gifts()
+ * @param array    $bundles rows with id, name and short_description
+ * @param string   $url     the address of a product's screen, up to its id
+ * @return string
+ */
+function pg_bundle_gift_holders_note($gifts, $bundles, $url)
+{
+    if (!$gifts || !$bundles) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach (array_slice(array_values($bundles), 0, PG_BUNDLE_NAMES_MAX) as $bundle) {
+        $names[] = '<a href="' . h($url . (int) $bundle['id']) . '">' . h(pg_bundle_item_label($bundle)) . '</a>';
+    }
+
+    return lang(array(
+        'string' => 'This product is part of a bundle: {var:1}. Whoever buys the bundle does not get what the product gives when it is sold alone ({var:2}). Give it to them yourself.',
+        'vars'   => array(pg_bundle_names_cut($names, count($bundles)), h(pg_product_gift_names($gifts)))));
+}
+
+/**
+ * The gifts of a stored product.
+ *
+ * @param int $product_id
+ * @return string[] pg_product_gifts()
+ */
+function pg_product_gifts_of($product_id)
+{
+    $row = db_item("SELECT id" . pg_product_gift_select_sql('products') . " FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+
+    return is_array($row) ? pg_product_gifts($row) : array();
+}
+
+/**
+ * pg_bundle_gift_holders_note() of a stored product.
+ *
+ * @param int           $product_id
+ * @param string[]|null $gifts_before the gifts it had before a save: the note
+ *                                    is made only when the save added one
+ * @return string
+ */
+function pg_bundle_part_note($product_id, $gifts_before = null)
+{
+    $bundle_ids = pg_bundle_ids_containing($product_id);
+
+    if (!$bundle_ids) {
+        return '';
+    }
+
+    $gifts = pg_product_gifts_of($product_id);
+
+    if (($gifts_before !== null) && !array_diff($gifts, $gifts_before)) {
+        return '';
+    }
+
+    $bundles = $gifts ? db_items(
+        "SELECT products.id, products.name, products.short_description
+        FROM products
+        WHERE (products.id IN (" . implode(',', $bundle_ids) . "))" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY products.short_description, products.name, products.id") : array();
+
+    return pg_bundle_gift_holders_note($gifts, (array) $bundles, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_product.php?id=');
+}
+
+/**
+ * What the lines of an order do not give by themselves, for the order's
+ * screen: the products a bundle line was sold with that give something when
+ * they are sold alone.
+ *
+ * @param int $order_id
+ * @return array order item id => HTML, only lines with something to say
+ */
+function pg_bundle_order_gift_lines($order_id)
+{
+    if (!pg_schema_has('order_item_components')) {
+        return array();
+    }
+
+    $parts = array();
+
+    foreach ((array) db_items(
+        "SELECT order_item_components.order_item_id, products.name, products.short_description" . pg_product_gift_select_sql('products') . "
+        FROM order_item_components
+        INNER JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_id = '" . (int) $order_id . "'
+        ORDER BY order_item_components.id") as $row) {
+        $gifts = pg_product_gifts($row);
+
+        if ($gifts) {
+            $parts[(int) $row['order_item_id']][] = h(pg_bundle_item_label($row)) . ' (' . h(pg_product_gift_names($gifts)) . ')';
+        }
+    }
+
+    $lines = array();
+
+    foreach ($parts as $order_item_id => $names) {
+        $lines[$order_item_id] = lang(array('string' => 'Not given by itself, give it to the buyer: {var:1}', 'vars' => array(implode(', ', $names))));
+    }
+
+    return $lines;
+}

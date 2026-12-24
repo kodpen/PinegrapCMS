@@ -3535,6 +3535,7 @@
     "Not found:": "Bulunamayanlar:",
     "Not found?": "Bulamadınız mı?",
     "Not given": "Belirtilmemiş",
+    "Not given by itself, give it to the buyer: {var:1}": "Kendiliğinden verilmedi, müşteriye siz verin: {var:1}",
     "Not given yet": "Henüz verilmedi",
     "Not given: only people answer an agent question; Pinegrap AI answers or proposes within its turn.": "Verilmez: bir ajan sorusunu yalnızca insanlar yanıtlar; Pinegrap AI kendi sırasında yanıtlar ya da önerir.",
     "Not given: staff and security settings. An application key's permissions decide them, never an assistant.": "Verilmez: personel ve güvenlik ayarları. Onları bir uygulama anahtarının izinleri belirler, asla bir asistan değil.",

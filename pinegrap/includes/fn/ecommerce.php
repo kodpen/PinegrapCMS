@@ -13453,7 +13453,7 @@ function duplicate_product($id)
     // A bundle copy takes the same contents, then its stock and price are
     // derived from them like any bundle's instead of kept from the copied row.
     if ($is_bundle && pg_bundles_ready()) {
-        pg_bundle_items_save($new_product_id, pg_bundle_items($id));
+        pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);
         pg_bundle_refresh($new_product_id);
     }
 

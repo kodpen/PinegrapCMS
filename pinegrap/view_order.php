@@ -862,6 +862,10 @@ if (!$_POST) {
     // The booking a deposit's line pays for, under that line.
     $booking_lines = pg_booking_deposit_order_lines($id, $user);
 
+    // What a product inside a bundle line gives when it is sold alone: staff
+    // hand it over. Nothing to hand over for a cancelled order.
+    $bundle_gift_lines = pg_bundle_order_gift_lines($id);
+
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
     // here and drawn once the head's pills are known, each card with its
@@ -1548,6 +1552,7 @@ if (!$_POST) {
                 }
 
                 $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+                $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
                 
                 $output_shipped_quantity_field = '';
                 
@@ -1876,6 +1881,7 @@ if (!$_POST) {
             }
 
             $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+            $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
             
             $output_recurring_payment_period = '';
             $output_recurring_number_of_payments = '';

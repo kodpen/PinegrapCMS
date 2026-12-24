@@ -85,7 +85,8 @@ if ($request === 'search_products') {
     // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
         "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
-            selection_type, recurring, grant_private_access"
+            selection_type, recurring"
+            . pg_product_gift_select_sql('products')
             . (pg_bundles_ready() ? ', bundle' : '')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products

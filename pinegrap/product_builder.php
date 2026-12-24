@@ -5020,12 +5020,18 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
         // A component the rules refuse now (a product that grants private
         // access, accepted before) still sells until the next save, which is
         // refused until it is taken out: the card says which one.
-        $problem = pg_bundle_component_problem($item);
+        $problem = pg_bundle_component_problem($item, true);
 
         if ($problem !== '') {
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . lang($problem) . ' ' . lang('Take it out of the bundle before saving.') . '</div>';
+        } elseif (($gift_note = pg_bundle_part_gift_note($item)) !== '') {
+            $refused .= '<div class="alert theme-warning" role="alert">' . $gift_note . '</div>';
         }
     }
+
+    // This product as a part of other bundles.
+    $part_note = pg_bundle_part_note($product_id);
+    $part_note = ($part_note !== '') ? '<div class="alert theme-warning" role="alert">' . $part_note . '</div>' : '';
 
     $pricing     = (isset($values['bundle_pricing']) && ($values['bundle_pricing'] === 'sum')) ? 'sum' : 'fixed';
     $discount_bp = isset($values['bundle_discount_bp']) ? (int) $values['bundle_discount_bp'] : 0;
@@ -5043,6 +5049,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                             </div>
                             <div class="card-body">
                                 <input type="hidden" name="bundle_card" value="1" />
+                                ' . $part_note . '
                                 <div class="row">
                                     ' . pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(

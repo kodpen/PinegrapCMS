@@ -6,7 +6,8 @@
  * products in fixed whole quantities, kept in product_bundle_items
  * (2026.11.0, 11.0.54). A bundle is sold, priced, taxed and shipped as one
  * product; a component is a plain product (no bundle inside a bundle, no
- * donation, gift card or recurring product).
+ * donation, gift card or recurring product, and none that gives its buyer
+ * something when it is sold: bundle_parts.php).
  *
  * The bundle's inventory, inventory_quantity, out_of_stock and backorder are
  * a cache of what its components allow (pg_bundle_stock()); the merchant's
@@ -29,6 +30,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
 
 // The most components one bundle holds, and the most of one component.
 define('PG_BUNDLE_MAX_ITEMS', 50);
@@ -120,10 +123,15 @@ function pg_bundle_items_normalize($items, $bundle_id = 0)
  * Why a product cannot go into a bundle, '' when it can.
  *
  * @param array $product products row: bundle, selection_type, gift_card, recurring,
- *                       grant_private_access, recycled when the column exists
+ *                       the columns of pg_product_gift_select_sql(), recycled
+ *                       when the column exists
+ * @param bool  $held    the bundle holds it already: a product that began to
+ *                       give something afterwards stays in it, and the screens
+ *                       say so (pg_bundle_part_gift_note()); one that grants
+ *                       private access is refused at the next save
  * @return string the reason, in English for lang()
  */
-function pg_bundle_component_problem($product)
+function pg_bundle_component_problem($product, $held = false)
 {
     if (!empty($product['bundle'])) {
         return 'A bundle cannot hold another bundle.';
@@ -147,10 +155,14 @@ function pg_bundle_component_problem($product)
         return 'A recurring product cannot be part of a bundle.';
     }
 
-    // Completion reads only the bundle's own flags, so a component's folder
-    // access would be paid for and never granted.
-    if (!empty($product['grant_private_access'])) {
-        return 'A product that grants private access cannot be part of a bundle.';
+    // Completion reads only the bundle's own row, so what a component gives
+    // would be paid for and never given.
+    $kinds = pg_product_gift_kinds();
+
+    foreach (pg_product_gifts($product) as $kind) {
+        if (!$held || ($kind === 'access')) {
+            return $kinds[$kind]['refusal'];
+        }
     }
 
     return '';
@@ -282,8 +294,7 @@ function pg_bundle_items($bundle_id)
             products.bundle,
             products.selection_type,
             products.gift_card,
-            products.recurring,
-            products.grant_private_access" . (pg_schema_has('products', 'recycled') ? ',
+            products.recurring" . pg_product_gift_select_sql('products') . (pg_schema_has('products', 'recycled') ? ',
             products.recycled' : '') . "
         FROM product_bundle_items
         INNER JOIN products ON products.id = product_bundle_items.product_id
@@ -326,12 +337,14 @@ function pg_bundle_item_label($product)
  *
  * @param int   $bundle_id
  * @param array $items cleaned contents (pg_bundle_items_normalize())
+ * @param int   $copied_from the bundle these contents are copied from: what
+ *                           it holds may go into its copy
  * @return array problem ('' when the contents can be held, otherwise the
  *               reason in English for lang()) and product (the refused
  *               component's row with name and short_description, or an
  *               empty array when the reason names no one component)
  */
-function pg_bundle_items_refusal($bundle_id, $items)
+function pg_bundle_items_refusal($bundle_id, $items, $copied_from = 0)
 {
     if ($items && pg_bundle_is_component($bundle_id)) {
         return array('problem' => 'A product that is part of a bundle cannot be a bundle itself.', 'product' => array());
@@ -348,7 +361,7 @@ function pg_bundle_items_refusal($bundle_id, $items)
     }
 
     $found = db_items(
-        "SELECT id, name, short_description, bundle, selection_type, gift_card, recurring, grant_private_access"
+        "SELECT id, name, short_description, bundle, selection_type, gift_card, recurring" . pg_product_gift_select_sql('products')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
         FROM products
         WHERE id IN (" . implode(',', $ids) . ")");
@@ -357,8 +370,10 @@ function pg_bundle_items_refusal($bundle_id, $items)
         return array('problem' => 'A product in the bundle could not be found.', 'product' => array());
     }
 
+    $held = array_map('intval', array_column(pg_bundle_items(((int) $copied_from > 0) ? $copied_from : $bundle_id), 'product_id'));
+
     foreach ($found as $product) {
-        $problem = pg_bundle_component_problem($product);
+        $problem = pg_bundle_component_problem($product, in_array((int) $product['id'], $held, true));
 
         if ($problem !== '') {
             return array('problem' => $problem, 'product' => $product);
@@ -374,11 +389,12 @@ function pg_bundle_items_refusal($bundle_id, $items)
  *
  * @param int   $bundle_id
  * @param array $items cleaned contents (pg_bundle_items_normalize())
+ * @param int   $copied_from as pg_bundle_items_refusal()
  * @return string the reason, in English for lang()
  */
-function pg_bundle_items_problem($bundle_id, $items)
+function pg_bundle_items_problem($bundle_id, $items, $copied_from = 0)
 {
-    $refusal = pg_bundle_items_refusal($bundle_id, $items);
+    $refusal = pg_bundle_items_refusal($bundle_id, $items, $copied_from);
 
     return $refusal['problem'];
 }
@@ -405,9 +421,10 @@ function pg_bundle_switch_on_problem($was_bundle, $is_component)
  *
  * @param int   $bundle_id
  * @param array $items rows with product_id and quantity
+ * @param int   $copied_from as pg_bundle_items_refusal()
  * @return string '' when saved, otherwise the reason in English for lang()
  */
-function pg_bundle_items_save($bundle_id, $items)
+function pg_bundle_items_save($bundle_id, $items, $copied_from = 0)
 {
     $bundle_id = (int) $bundle_id;
 
@@ -416,7 +433,7 @@ function pg_bundle_items_save($bundle_id, $items)
     }
 
     $items = pg_bundle_items_normalize($items, $bundle_id);
-    $problem = pg_bundle_items_problem($bundle_id, $items);
+    $problem = pg_bundle_items_problem($bundle_id, $items, $copied_from);
 
     if ($problem !== '') {
         return $problem;

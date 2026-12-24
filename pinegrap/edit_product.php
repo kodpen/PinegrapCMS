@@ -185,6 +185,7 @@ if ($_POST) {
     $groups_before = pg_pb_product_group_ids($product_id);
 
     $on_sale_before = pg_products_on_sale_among(array($product_id));
+    $gifts_before = pg_product_gifts_of($product_id);
 
     $result = pg_pb_update_product($product_id);
 
@@ -212,6 +213,10 @@ if ($_POST) {
 
     // Switched off with this save: where the product goes on being sold.
     $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
+
+    // Gives its buyer something since this save: the bundles that hold it
+    // sell on without it.
+    $off_sale_warning = trim($off_sale_warning . ' ' . pg_bundle_part_note($product_id, $gifts_before));
 
     // Back to the list, the same place the create screen ends, unless the
     // operator asked to stay — editing a photo and a price in one sitting is
