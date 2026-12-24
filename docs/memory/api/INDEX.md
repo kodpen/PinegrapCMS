@@ -156,7 +156,7 @@
 - api-openapi-time-formats.md: How a time field is declared in the API document: datetime (date-time) for a moment, date for a day, read from the presenter; the word map and its check
 - api-order-marketplace-notes.md: marketplace_notes on GET /orders/{id} (#15486): the marketplace package notes View Order shows (map note, warned and dropped lines) for a team device client
 - api-order-money-fields.md: The external API's order totals, the gift card and instalment amounts, and payment_installment (PR #3842)
-- api-order-payment-state.md: payment.paid_at and payment.awaiting_payment on the API's Order (GET /orders, GET /orders/{id}, every Order answer): what each says, how a client finds the paid orders, the site without the column
+- api-order-payment-state.md: payment.paid_at, awaiting_payment and provider on the API's Order (every Order answer): what each says, how a client finds the paid orders, the site without the column
 - api-order-shipment-answers.md: answers on each shipment of the API's Order (GET /orders/{id}, MCP orders_get, #18732): what the buyer wrote on the shipping form, a gift note among them, in the shape of a line's answers [decision: here]
 - api-order-shipment-notice.md: POST /orders/{id}/shipment's refusals (cancelled, basket) and customer_notice, what the customer hears of the call (email, flow, none, marketplace, nothing_new, not_requested); a repeat mails nobody
 - api-orders-create.md: POST /orders records a counter (local) sale through the counter screen's completion: lines, customer, payment, the checks before the write, dry run, Idempotency-Key, what it answers
@@ -175,7 +175,7 @@
 - api-refusals-report.md: Refused calls report: the Refused calls card of Application Access and GET /reports/api-refusals, read from api_request_log by route, error code and application with each code's guide section
 - api-response-json-encoding.md: API and MCP answers as JSON (pg_json_encode_answer()): broken UTF-8 bytes, keys too, become U+FFFD on every PHP version; INF or NAN becomes a 500 or -32603, never an empty body
 - api-returns-carrier-refusals.md: POST /returns/{id}: a carrier sent by its name is kept as the site's key and finds its return code; a driver refund above the payment money names the most the service can give back
-- api-returns.md: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, refund) through the return screen's write functions, the action check, codes, events [decision: decisions-made-schema-9.md]
+- api-returns.md: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, give_back, refund) through the return screen's write functions, the action check, codes, events [decision: decisions-made-schema-9.md]
 - api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created [decision: here]
 - api-sale-credit-hunt.md: Bug hunt of POST /orders (counter sale) and the customer store credit routes: a completion refusal named an order_items row id as the product, an order number not taken answered 422; what read clean
 - api-sales-report-periods.md: GET /reports/sales: periods are site days and months by site.timezone's rules across clock changes; only periods with orders come back, at most 400; more is refused with 422 instead of being cut
