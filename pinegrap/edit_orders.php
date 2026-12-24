@@ -469,6 +469,8 @@ if (!empty($_POST['orders'])) {
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
+            // The cancelled orders whose stock went back.
+            $bulk_put_back = array();
 
             foreach ($_POST['orders'] as $order_id) {
                 $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -487,6 +489,9 @@ if (!empty($_POST['orders'])) {
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
+                    if ((int) ($res['stock_put_back'] ?? 0) > 0) {
+                        $bulk_put_back[] = (int) $order_id;
+                    }
                     $bulk_cancelled_refunds[] = array(
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
@@ -548,6 +553,12 @@ if (!empty($_POST['orders'])) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.',
                     'vars'   => array(pg_format_money($bulk_refunds['gift_card_amount'] / 100, BASE_CURRENCY_SYMBOL), $bulk_numbers($bulk_refunds['gift_card'])))));
+            }
+            // Units back at a location that is turned off: one sentence for
+            // all the orders.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+            foreach (pg_stock_put_back_notices($bulk_put_back) as $bulk_put_back_notice) {
+                $liveform_view_orders->add_warning($bulk_put_back_notice);
             }
             foreach (pg_order_bulk_left_texts('cancel', $bulk_left) as $bulk_text) {
                 $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));

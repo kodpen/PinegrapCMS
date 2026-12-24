@@ -36754,6 +36754,10 @@
             section.appendChild(pictureLine(data.picture));
         }
 
+        (data.notices || []).forEach(function (line) {
+            section.appendChild(pictureLine(line));
+        });
+
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');
             form.classList.toggle('d-none', !opening);

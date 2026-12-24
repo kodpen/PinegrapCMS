@@ -9309,6 +9309,7 @@
     "The stock could not be changed. Try again.": "Stok değiştirilemedi. Yeniden deneyin.",
     "The stock could not be written.": "Stok yazılamadı.",
     "The stock is not put back: correct it by hand.": "Stok geri eklenmez: elle düzeltin.",
+    "The stock location the goods were taken from no longer exists, so {var:1} unit(s) went back to {var:2}: {var:3}.": "Ürünlerin alındığı stok konumu artık yok; bu yüzden {var:1} adet {var:2} konumuna geri kondu: {var:3}.",
     "The stock locations could not all be saved.": "Stok konumlarının tümü kaydedilemedi.",
     "The stock of orders with no tracking number is put back.": "Takip numarası olmayan siparişlerin stoğu geri konur.",
     "The stock of these products stayed above the count (counted / stock now), because other stock locations still hold pieces of them: {var:1}. Correct the stock at those locations.": "Bu ürünlerin stoğu sayımın üstünde kaldı (sayılan / şimdiki stok), çünkü başka stok konumlarında hâlâ adetleri var: {var:1}. Stoğu o konumlarda düzeltin.",

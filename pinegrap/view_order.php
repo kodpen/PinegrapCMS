@@ -277,6 +277,21 @@ if (!$_POST) {
         }
     }
 
+    // Units of the order that went back to a stock location where they are
+    // not for sale: after a cancel here, and after one nobody sat in front
+    // of (a marketplace's, the API's, the job's). Printed with the
+    // marketplace's notes; gone once the units are moved or the location is on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+    foreach (pg_stock_put_back_notes($id) as $stock_put_back_note) {
+        $output_marketplace_banner .= '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert">
+            <i class="bi bi-box-seam" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>' . h(lang('Stock put back')) . '</strong>
+                <div class="small">' . pg_stock_put_back_note_html($stock_put_back_note) . '</div>
+            </div>
+        </div>';
+    }
+
     // A counter sale (add_order.php): its user is the operator who rang it
     // up, it has no opt-in and no web visit, and its payment is what the
     // till recorded.
@@ -3310,6 +3325,16 @@ if (!$_POST) {
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
                 false                                           // no void: the money is back already
             );
+
+            // The return invoice opens next instead of this order, whose
+            // screen says where units went back to a closed location.
+            if (((int) ($response['stock_put_back'] ?? 0) > 0) && is_array($refund_by_lines) && ($refund_source['source'] === 'invoice')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+                $liveform_put_back = new liveform('add_erp_return');
+                foreach (pg_stock_put_back_notices(array($order_id)) as $put_back_notice) {
+                    $liveform_put_back->add_warning($put_back_notice);
+                }
+            }
 
             // Another cancellation or a restore did not end in time.
             if ($response['status'] == 'busy') {

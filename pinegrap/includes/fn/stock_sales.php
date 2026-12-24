@@ -387,6 +387,8 @@ function pg_order_stock_put_back($order_id, $source)
     $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
     $location_id = pg_stock_order_item_location($items[0]['id']);
     $put_back = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+    $mark = pg_stock_put_back_mark();
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -413,6 +415,12 @@ function pg_order_stock_put_back($order_id, $source)
         }
 
         $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref);
+    }
+
+    // Units at a location that is turned off are for sale nowhere: the log
+    // says so for every cancel, also one nobody sits in front of.
+    if ($put_back > 0) {
+        pg_stock_put_back_log($order_id, $ref, $mark);
     }
 
     return $put_back;
