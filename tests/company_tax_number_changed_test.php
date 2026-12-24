@@ -78,3 +78,20 @@ function test_company_tax_number_text_a_json_wrote_with_codes()
 	pg_assert_same(substr_count($where, '?'), count($values), 'a value for each mark');
 	pg_assert_true(in_array('%G\\\\u00fcne\\\\u015f Ltd%', $values, true), 'the letters of a JSON text that keeps them as codes');
 }
+
+function test_company_tax_number_december_invoice_arrives_in_january()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+
+	$history = pg_company_history_add('', company_tax_number_test_identity(array('erp_seller_vkn' => '123 456 7890')), strtotime('2027-01-01 10:00:00'));
+
+	pg_assert_same('1234567890', erp_edoc_inbox_number_then($history, '2026-12-30'), 'written while the old number was in force');
+	pg_assert_same('1234567890', erp_edoc_inbox_number_then($history, '2027-01-01'), 'the day of the change began with it');
+	pg_assert_same('', erp_edoc_inbox_number_then($history, '2027-01-02'), 'a later one to the old number is still warned of');
+	pg_assert_same('', erp_edoc_inbox_number_then('', '2026-12-30'), 'nothing changed');
+	pg_assert_same('', erp_edoc_inbox_number_then($history, ''), 'a document without a date');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+	pg_assert_contains("\$customer_vkn !== erp_edoc_inbox_number_then(", $source, 'the warning asks for the number of that day');
+}
