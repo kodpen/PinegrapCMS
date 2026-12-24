@@ -1792,24 +1792,13 @@ function get_summarize_by_column($summarize_by, $from = null, $to = null)
         case 'year': return pg_site_time_sql('orders.order_date', '%Y', $from, $to);
         case 'month': return pg_site_time_sql('orders.order_date', '%m', $from, $to);
         case 'day': return pg_site_time_sql('orders.order_date', '%d', $from, $to);
-        case 'order_status': return 'orders.status';
         // An order can have several offers: they are read apart and each row
         // is filed under its own (pg_order_report_offer_paths()).
         case 'offer': return "''";
-        case 'special_offer_code': return 'orders.special_offer_code';
-        case 'referral_source_code': return 'orders.referral_source_code';
         case 'reference_code': return 'orders.reference_code';
         case 'tracking_code': return 'orders.tracking_code';
         case 'http_referer': return 'orders.http_referer';
         case 'ip_address': return 'CASE WHEN (INET_NTOA(orders.ip_address) = "0.0.0.0") THEN "" ELSE INET_NTOA(orders.ip_address) END';
-
-        case 'utm_source': return 'orders.utm_source';
-        case 'utm_medium': return 'orders.utm_medium';
-        case 'utm_campaign': return 'orders.utm_campaign';
-        case 'utm_term': return 'orders.utm_term';
-        case 'utm_content': return 'orders.utm_content';
-
-        case 'payment_method': return 'orders.payment_method';
         case 'payment_driver':
             return pg_payment_provider_listed('order_reports', array('summarize_by_1', 'summarize_by_2', 'summarize_by_3')) ? pg_payment_provider_sql() : '';
         case 'card_type': return 'orders.card_type';
@@ -1824,16 +1813,14 @@ function get_summarize_by_column($summarize_by, $from = null, $to = null)
         case 'billing_address_1': return 'orders.billing_address_1';
         case 'billing_address_2': return 'orders.billing_address_2';
         case 'billing_city': return 'orders.billing_city';
-        case 'billing_state': return 'orders.billing_state';
         case 'billing_zip_code': return 'orders.billing_zip_code';
-        case 'billing_country': return 'orders.billing_country';
         case 'billing_phone_number': return 'orders.billing_phone_number';
         case 'billing_fax_number': return 'orders.billing_fax_number';
         case 'billing_email_address': return 'orders.billing_email_address';
         case 'opt_in_status': return 'orders.opt_in';
         case 'po_number': return 'orders.po_number';
         case 'tax_status': return 'orders.tax_exempt';
-        case 'currency_code': return 'orders.currency_code';
+        default: return pg_order_report_level_column($summarize_by);
     }
 }
 
@@ -1845,10 +1832,12 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
             $summarize_by_name = get_month_name_from_number($summarize_by_name);
             break;
             
+        // Named with the API's sales groups.
         case 'order_status':
-            $summarize_by_name = pg_order_log_status($summarize_by_name);
-            break;
-            
+        case 'currency_code':
+        case 'payment_method':
+            return pg_order_report_level_name($summarize_by_name, $summarize_by);
+
         case 'ip_address':
             // if the IP address is 0.0.0.0, then we don't know the IP address, so set it to [Not Specified]
             if ($summarize_by_name == '0.0.0.0') {
@@ -1872,27 +1861,6 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
             }
             break;
             
-        case 'currency_code':
-            // if the currency is known then output currency
-            if ($summarize_by_name != '') {
-                $summarize_by_name = pg_currency_name_and_code(get_currency_name_from_code($summarize_by_name), $summarize_by_name);
-                
-            // else the currency is not known so output placeholder
-            } else {
-                $summarize_by_name = '[' . lang('Not Specified') . ']';
-            }
-            break;
-            
-        case 'payment_method':
-            // if there is no payment method, then set to None
-            if ($summarize_by_name == '') {
-                $summarize_by_name = lang('None');
-            } else {
-                $summarize_by_name = pg_payment_method_label($summarize_by_name);
-            }
-            
-            break;
-
         // The provider that took the payment; a bank transfer and an order
         // that does not say have none.
         case 'payment_driver':
