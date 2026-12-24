@@ -243,6 +243,7 @@ function ws_agent_question_lines_map($viewer, $rows)
     foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($parts ? ', other_text' : ", '' AS other_text") . ", created_at
         FROM ws_poll_votes WHERE poll_id IN (" . $poll_ids . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
+        $tokens = array_merge($tokens, ws_tokens((string) $row['other_text']));
     }
 
     foreach ($polls as $poll) {
@@ -257,6 +258,13 @@ function ws_agent_question_lines_map($viewer, $rows)
         $poll_votes = $votes[(int) $poll['id']] ?? array();
         $answer = ws_agent_question_answer($poll_options, $poll_votes);
         $by = $answer['by'] ?: (int) $poll['closed_by'];
+        $chosen = ws_agent_question_line_answer($poll_options, $poll_votes);
+
+        // The words on "Other" are a person's own: a tag in them reads as
+        // the reader may see it.
+        foreach ($chosen as $index => $row) {
+            $chosen[$index]['text'] = ($row['text'] !== '') ? ws_plain_line($viewer, $row['text'], $refs) : '';
+        }
 
         $out[(int) $poll['result_message_id']] = array(
             'body' => ws_agent_question_line_text($by, ws_agent_question_line_question($viewer, (string) $poll['body']), ws_message_refs_as_numbers(ws_agent_question_answer_text($answer))),
@@ -266,7 +274,7 @@ function ws_agent_question_lines_map($viewer, $rows)
                 'by'          => array('id' => $by, 'name' => ws_person_name($by)),
                 'asker'       => ((string) $poll['sender_kind'] === 'app') ? ws_app_sender((int) $poll['sender_id']) : null,
                 'question'    => ws_plain_text($viewer, (string) $poll['body'], $refs),
-                'answer'      => ws_agent_question_line_answer($poll_options, $poll_votes),
+                'answer'      => $chosen,
                 'answered_at' => (int) $poll['closed_at'],
             ),
         );
