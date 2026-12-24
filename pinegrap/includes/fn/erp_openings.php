@@ -551,7 +551,8 @@ function erp_openings_screen($user)
 /**
  * The FROM and WHERE of the products whose stock has no purchase behind it:
  * they track stock, wait in no Recycle Bin and no purchase invoice has set
- * their last cost.
+ * their last cost. A bundle's cost is its parts', so it is not asked for one:
+ * its row stays only while a cost typed before can be taken away.
  *
  * @param string $search  Part of the name or of a code (pg_product_search_sql())
  * @return string
@@ -561,6 +562,7 @@ function erp_openings_costs_sql($search = '')
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
         WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(c.avg_cost, 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
 
