@@ -200,3 +200,17 @@ function ws_off_sale_proposed_text($rows, $viewer = null)
 
     return $ids ? pg_product_off_sale_sentence(pg_product_off_sale_facts(pg_products_on_sale_among($ids)), false) : '';
 }
+
+/**
+ * The same for the answer of an assistant's own tool: still_sold, or no key.
+ *
+ * @param array[]    $rows   ws_changes_input() rows
+ * @param array|null $viewer the person who will apply them
+ * @return array
+ */
+function ws_off_sale_told($rows, $viewer = null)
+{
+    $goes_on = ws_off_sale_proposed_text($rows, $viewer);
+
+    return ($goes_on !== '') ? array('still_sold' => $goes_on . ' Say so in your answer.') : array();
+}

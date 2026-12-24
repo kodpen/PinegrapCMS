@@ -204,6 +204,7 @@ function test_workspace_says_it_in_words_and_tags_never_in_markup()
 	pg_assert_same('Still sold in the bundle <#product:9>. 3 subscriptions go on renewing it.', ws_off_sale_said($facts), 'the tag shows the name to who may see it');
 	pg_assert_same('', ws_off_sale_said(array()));
 	pg_assert_same(null, ws_off_sale_line(product_off_sale_test_facts(array())));
+	pg_assert_same(array(), ws_off_sale_told(array(array('type' => 'product', 'action' => 'update', 'record_id' => 4, 'fields' => array(array('name' => 'price', 'to' => 1))))), 'an assistant is told of a switch off alone');
 
 	$card = ws_talk_change_card(array('id' => 1, 'type' => 'product', 'action' => 'update', 'status' => 'pending', 'off_sale' => ws_off_sale_line($facts)), '');
 	pg_assert_same('<b>Tea</b>', $card['off_sale']['pieces'][1]['text'], 'a piece is text, which the screen writes as text');
@@ -225,5 +226,5 @@ function test_workspace_doors_say_where_a_product_goes_on()
 
 	$bulk = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 	pg_assert_true(strpos($bulk, "\$state['on_sale'] = ws_off_sale_bulk_before(") < strpos($bulk, "ws_bulk_step((int) \$change['id']);\n\n    return"), 'read before the first write');
-	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), "'still_sold' => \$goes_on"), 'both tools of Pinegrap AI');
+	pg_assert_same(2, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'), ") + ws_off_sale_told("), 'both tools of Pinegrap AI');
 }

@@ -3720,9 +3720,7 @@ function ws_ai_propose_change($row, &$state, $args)
         $state['new_last'][$type] = $new;
     }
 
-    $goes_on = $checked['ok'] ? ws_off_sale_proposed_text($checked['rows'], ws_ai_viewer((int) $row['requested_by'])) : '';
-
-    return (($goes_on !== '') ? array('still_sold' => $goes_on . ' Say so in your answer.') : array()) + array(
+    return array(
         'ok'   => true,
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
@@ -3730,7 +3728,7 @@ function ws_ai_propose_change($row, &$state, $args)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
-    );
+    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**
@@ -3795,15 +3793,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'reason' => trim(mb_substr((string) ($args['reason'] ?? ''), 0, 400)),
     );
 
-    $goes_on = ws_off_sale_proposed_text(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
-
-    return (($goes_on !== '') ? array('still_sold' => $goes_on . ' Say so in your answer.') : array()) + array(
+    return array(
         'ok'      => true,
         'matched' => $checked['matched'],
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new products, off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.'),
-    );
+    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
 }
 
 /**
