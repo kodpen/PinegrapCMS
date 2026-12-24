@@ -15,8 +15,17 @@ module: unspaced_text
 - No language is guessed from how often a letter comes: a Russian file on a Turkish site is read as 1254. The way out is to save it as "CSV UTF-8" or UTF-8, which is always read right.
 
 ## What is believed before it?
-- A byte order mark, valid UTF-8, and an encoding the file names itself (an XML declaration, a meta tag).
+- A byte order mark, valid UTF-8, and the encoding a file starting with a tag names itself in its XML declaration or meta tag (`pg_text_declared_encoding()`), when all its bytes are letters there.
 - A line that is valid UTF-8 inside a file that is not keeps its letters: the page is asked of the other lines alone.
 
 ## What does PHP need for it?
 - mbstring knows 1251, 1252 and 1254; the others are read by `iconv`. Without `iconv` such a file is read as before, in 1254.
+
+## Who asks it?
+- `pg_csv_open()` (every CSV import, the supplier feed's too), the ERP and bank statement imports, short links, notes, the workflow table import, the conversation's text window, Designer documents, the CSV preview, and mail or an HTML-called-.xls with no charset.
+- A text window writes back with `pg_text_file_bytes()`: null when a letter has no byte there, never "?" (`workspace/workspace-file-text-encoding.md`).
+
+## Who does not?
+- Addresses (`router.php`, `pg_request_uri_utf8()`): the server's own code page, not a file's.
+- Web pages read from outside (design import, assistant sources): they follow the browsers' rules.
+- The File Manager's Edit File window: shows a note instead (`ui/explorer-file-window-encoding.md`).

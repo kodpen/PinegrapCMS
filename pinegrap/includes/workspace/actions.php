@@ -2513,11 +2513,14 @@ function ws_handle_action($action, $request)
 
             // Written back in the encoding it was read in, byte order mark
             // and all, so the program it came from opens it as before.
-            $bytes = ws_file_text_encode($text, ws_file_text_source_encoding((int) $message['file_id']));
+            $made = ws_file_text_save_bytes($text, (string) $message['file_name'], ws_file_text_source_encoding((int) $message['file_id']), ($request['encoding'] ?? '') === 'utf-8',
+                (($request['as'] ?? '') === 'replace') ? ws_file_can_replace($viewer, $message, $channel) : ws_can_post_channel($viewer, $channel));
 
-            if ($bytes === null) {
-                return ws_action_error(lang('Some of the characters you wrote cannot be saved in this file\'s encoding. Remove them and save again.'));
+            if (!$made['ok']) {
+                return ws_action_error($made['error']) + array('code' => $made['code']);
             }
+
+            $bytes = $made['bytes'];
 
             // UTF-16 takes two bytes a letter: the file must still open.
             if (strlen($bytes) > WS_FILE_TEXT_MAX) {

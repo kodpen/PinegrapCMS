@@ -12174,6 +12174,7 @@
     "This file is too large to show here. Download it to open it.": "Bu dosya burada gösterilemeyecek kadar büyük. Açmak için indirin.",
     "This file is too large, or is not text, to be opened here.": "Bu dosya çok büyük ya da metin değil; burada açılamaz.",
     "This file name is not accepted.": "Bu dosya adı kabul edilmiyor.",
+    "This file names its own encoding in a way that cannot be changed here. Remove the characters it cannot hold and save again.": "Bu dosya kendi kodlamasını burada değiştirilemeyecek bir biçimde belirtiyor. Kodlamaya sığmayan karakterleri çıkarıp yeniden kaydedin.",
     "This file or folder cannot be attached. Choose another one.": "Bu dosya ya da klasör eklenemez. Başka birini seçin.",
     "This file type is not allowed.": "Bu dosya türüne izin verilmiyor.",
     "This file was already removed.": "Bu dosya zaten kaldırılmış.",

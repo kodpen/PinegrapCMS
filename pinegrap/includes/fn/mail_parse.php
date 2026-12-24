@@ -926,9 +926,9 @@ function pg_mail_header_param_tokens($value)
 /**
  * Converts text in the named charset to valid UTF-8. An empty, unknown or
  * wrong charset falls back on the bytes themselves: valid UTF-8 is kept,
- * anything else is read as windows-1254 (Turkish, a superset of ISO-8859-9
- * and close to windows-1252), the likeliest source of unlabelled 8-bit mail
- * on these sites. Text labelled UTF-8 keeps its valid characters; only its
+ * anything else is read in the code page of the site's own language
+ * (pg_text_file_encoding()), the likeliest source of unlabelled 8-bit mail.
+ * Text labelled UTF-8 keeps its valid characters; only its
  * broken bytes become U+FFFD.
  *
  * @param string $text
@@ -1013,7 +1013,7 @@ function pg_mail_charset_to_utf8($text, $charset)
     }
 
     if ($charset === '') {
-        return pg_mail_single_byte_to_utf8($text, 'windows-1254');
+        return pg_text_file_utf8($text, pg_text_file_encoding($text));
     }
 
     if (in_array($charset, array('iso-8859-1', 'iso-8859-9', 'windows-1252', 'windows-1254'), true)) {

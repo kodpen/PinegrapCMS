@@ -11106,7 +11106,7 @@
             ]));
             bar.appendChild(group(strings.csv_encoding || '', 'encoding', [
                 ['utf-8', strings.csv_utf8 || ''],
-                ['windows-1254', strings.csv_1254 || '']
+                [(office.csv_other || {}).encoding || '', (office.csv_other || {}).label || '']
             ]));
             problem.setAttribute('role', 'status');
             bar.appendChild(problem);

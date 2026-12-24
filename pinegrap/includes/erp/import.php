@@ -259,11 +259,9 @@ function erp_import_guess_field($header)
 /**
  * The bytes of a file as UTF-8 with Unix line endings.
  *
- * A byte order mark is dropped. Bytes that are not valid UTF-8 are taken to be
- * the Windows Turkish code page, which is what a Turkish Excel writes and a
- * superset of ISO-8859-9; a file in the code page of Japan, China, Korea or
- * Thailand is read as that (pg_csv_country_encoding()). CR-only and CR-LF endings both become LF so
- * fgetcsv() sees one convention.
+ * A byte order mark is dropped. Bytes that are not valid UTF-8 are read in the
+ * code page of the site's own language (pg_text_file_encoding()). CR-only and
+ * CR-LF endings both become LF so fgetcsv() sees one convention.
  *
  * @param string $bytes
  * @param string $encoding  Filled with the encoding the bytes were read as
@@ -284,32 +282,11 @@ function erp_import_to_utf8($bytes, &$encoding = '')
     }
 
     if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = pg_csv_country_encoding($bytes, function_exists('pg_tr_source_language') ? pg_tr_source_language() : '');
-
-        if ($encoding !== '') {
-            $bytes = pg_csv_country_utf8($bytes, $encoding);
-        } else {
-            $encoding = erp_import_fallback_encoding();
-            $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
-        }
+        $encoding = pg_text_file_encoding($bytes);
+        $bytes = pg_text_file_utf8($bytes, $encoding);
     }
 
     return str_replace(array("\r\n", "\r"), "\n", $bytes);
-}
-
-/**
- * The single-byte encoding a file that is not UTF-8 is read as.
- *
- * Windows-1254 where mbstring knows it, ISO-8859-9 otherwise; the two differ
- * only in the 0x80-0x9F range.
- *
- * @return string
- */
-function erp_import_fallback_encoding()
-{
-    $known = array_map('strtolower', mb_list_encodings());
-
-    return in_array('windows-1254', $known, true) ? 'Windows-1254' : 'ISO-8859-9';
 }
 
 /**

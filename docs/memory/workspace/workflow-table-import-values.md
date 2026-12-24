@@ -1,10 +1,10 @@
 ---
 name: workflow-table-import-values
-description: What a file's values become in a workflow table import: Windows-1254 and UTF-16 CSVs, codes and long figures as text, Turkish ticks, money range, a written no, the CSV formula guard
+description: What a file's values become in a workflow table import: CSVs in another encoding, codes and long figures as text, Turkish ticks, money range, a written no, the CSV formula guard
 ---
 
 ## Which encoding is a CSV read in?
-- UTF-8; a value that is not is read as Windows-1254 (ISO-8859-9 where mbstring lacks it), what Turkish Excel writes for "CSV (comma delimited)" (`ws_wtable_import_utf8()`, per cell in `ws_wtable_import_file_table()`). The panel, the API import and the bulk product drafts share the reader.
+- UTF-8; a file that is not is read whole in the code page of the site's own language (`pg_csv_utf8_handle()`, `core/text-file-code-pages.md`). The panel, the API import and the bulk product drafts share the reader.
 - A table that cannot be kept between upload and confirmation is refused with "The file could not be read." (`ws_wtable_import_keep_json()`).
 - Symptom before PR #10370: `json_encode()` failed on the bytes, an empty temp file was kept, and the upload landed on the import window with no confirmation and no error.
 - A CSV starting with a UTF-16 byte order mark (Excel's "Unicode Text", PowerShell, many exporters) is converted whole to a UTF-8 temp copy first (`ws_wtable_import_utf16()`, NULs dropped), then read as any CSV; the copy is deleted. Before the table import hunt its bytes went through the Windows-1254 path: every value held NULs and started with "ÿþ".

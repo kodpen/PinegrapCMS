@@ -291,32 +291,6 @@ function pg_csv_country_encoding($bytes, $language)
 }
 
 /**
- * pg_csv_country_encoding() of an open file, read from its first lines in
- * the site's own language; the file is left at its start.
- *
- * @param resource $handle
- * @return string
- */
-function pg_csv_handle_country_encoding($handle)
-{
-    rewind($handle);
-    $sample = (string) fread($handle, 131072);
-
-    // Never a part of a line: its last letter may be cut in two.
-    if (!feof($handle) && (($end = strrpos($sample, "\n")) !== false)) {
-        $sample = substr($sample, 0, $end + 1);
-    }
-
-    rewind($handle);
-
-    if (mb_check_encoding($sample, 'UTF-8')) {
-        return '';
-    }
-
-    return pg_csv_country_encoding($sample, function_exists('pg_tr_source_language') ? pg_tr_source_language() : '');
-}
-
-/**
  * Bytes in an encoding of pg_csv_country_encoding() as UTF-8.
  *
  * @param string $bytes
@@ -325,13 +299,385 @@ function pg_csv_handle_country_encoding($handle)
  */
 function pg_csv_country_utf8($bytes, $encoding)
 {
-    if ($encoding === 'CP874') {
-        $text = @iconv($encoding, 'UTF-8//IGNORE', (string) $bytes);
-
-        return is_string($text) ? $text : '';
+    if (strcasecmp($encoding, 'CP874') === 0) {
+        return pg_text_page_utf8($bytes, 'CP874');
     }
 
     return (string) mb_convert_encoding((string) $bytes, 'UTF-8', $encoding);
+}
+
+/**
+ * The one-byte Windows code page a program writes "ANSI" text and "CSV" in
+ * on a computer set to a language. Windows-1254 for Turkish and for every
+ * language not named: it holds the letters, curly quotes and euro sign of
+ * Western Europe as Windows-1252 does. Pure.
+ *
+ * @param string $language 'pl', 'sr-Latn', 'pt-BR'
+ * @return string
+ */
+function pg_text_code_page($language)
+{
+    $language = strtolower(str_replace('_', '-', (string) $language));
+
+    // Written in two alphabets: the subtag names the one that is not usual.
+    if (preg_match('/^(?:sr|bs|az|uz)-(?:.*-)?(latn|cyrl)\b/', $language, $script)) {
+        if ($script[1] === 'cyrl') {
+            return 'Windows-1251';
+        }
+
+        return in_array(substr($language, 0, 2), array('sr', 'bs'), true) ? 'Windows-1250' : 'Windows-1254';
+    }
+
+    $pages = array(
+        'Windows-1250' => array('pl', 'cs', 'sk', 'hu', 'sl', 'hr', 'bs', 'sq', 'ro'),
+        'Windows-1251' => array('ru', 'uk', 'be', 'bg', 'mk', 'sr', 'kk', 'ky', 'mn', 'tg', 'tt'),
+        'Windows-1252' => array('is', 'fo'),
+        'Windows-1253' => array('el'),
+        'Windows-1255' => array('he', 'iw', 'yi'),
+        'Windows-1256' => array('ar', 'fa', 'ur', 'ps', 'ckb', 'ug', 'sd'),
+        'Windows-1257' => array('et', 'lv', 'lt'),
+        'Windows-1258' => array('vi'),
+    );
+    $base = explode('-', $language)[0];
+
+    foreach ($pages as $page => $languages) {
+        if (in_array($base, $languages, true)) {
+            return $page;
+        }
+    }
+
+    return 'Windows-1254';
+}
+
+/**
+ * The letters of a one-byte code page above ASCII, byte => UTF-8, a byte
+ * with no letter in it left out. mbstring knows only some of the pages and
+ * iconv may be missing: empty when neither reads the page, except
+ * Windows-1254, read as its older twin ISO-8859-9 then.
+ *
+ * @param string $page 'Windows-1250' to 'Windows-1258', 'CP874'
+ * @return string[]
+ */
+function pg_text_page_letters($page)
+{
+    static $pages = array();
+
+    $page = strtolower((string) $page);
+
+    if (isset($pages[$page])) {
+        return $pages[$page];
+    }
+
+    $pages[$page] = array();
+    $known = array_map('strtolower', mb_list_encodings());
+    $from = in_array($page, $known, true) ? $page : '';
+
+    if (($from === '') && !function_exists('iconv')) {
+        if ($page !== 'windows-1254') {
+            return array();
+        }
+
+        $from = 'iso-8859-9';
+    }
+
+    for ($byte = 0x80; $byte <= 0xFF; $byte++) {
+        $letter = ($from !== '')
+            ? mb_convert_encoding(chr($byte), 'UTF-8', $from)
+            : @iconv(str_replace('windows-', 'CP', $page), 'UTF-8', chr($byte));
+
+        // A byte with no letter comes out as nothing, as "?" or as the
+        // control character of its number.
+        if (is_string($letter) && ($letter !== '') && ($letter !== '?') && !preg_match('/^[\x{80}-\x{9F}\x{FFFD}]/u', $letter)) {
+            $pages[$page][chr($byte)] = $letter;
+        }
+    }
+
+    return $pages[$page];
+}
+
+/**
+ * The one-byte code page of text in a site's language, by the bytes above
+ * ASCII it holds: the language's own page, or, when one of the bytes has no
+ * letter there and the text so cannot be in it, Windows-1254 and then
+ * Windows-1252. The language's own again when none of them fits.
+ *
+ * @param string $bytes
+ * @param string $language
+ * @return string
+ */
+function pg_text_code_page_fitting($bytes, $language)
+{
+    $high = (string) preg_replace('/[\x00-\x7F]+/', '', count_chars((string) $bytes, 3));
+    $own = 'Windows-1254';
+
+    foreach (array(pg_text_code_page($language), 'Windows-1254', 'Windows-1252') as $index => $page) {
+        $letters = pg_text_page_letters($page);
+
+        if ($letters === array()) {
+            continue;
+        }
+
+        if (strtr($high, array_fill_keys(array_keys($letters), '')) === '') {
+            return $page;
+        }
+
+        $own = ($index === 0) ? $page : $own;
+    }
+
+    return $own;
+}
+
+/**
+ * The encoding an XML or HTML file that is not UTF-8 says it is in, by its
+ * XML declaration or meta tag, when its bytes agree. Pure.
+ *
+ * @param string $bytes
+ * @return string as pg_text_file_encoding(), '' when it says none that is read here
+ */
+function pg_text_declared_encoding($bytes)
+{
+    $start = ltrim(substr((string) $bytes, 0, 2048));
+
+    if ((strncmp($start, '<', 1) !== 0)
+        || (!preg_match('/^<\?xml\s[^>]*\bencoding\s*=\s*["\']\s*([\w.:-]+)/i', $start, $said)
+            && !preg_match('/<meta\s[^>]*\bcharset\s*=\s*["\']?\s*([\w.:-]+)/i', $start, $said))) {
+        return '';
+    }
+
+    $said = strtolower($said[1]);
+    $names = array(
+        'iso-8859-1' => 'Windows-1252', 'iso-8859-9' => 'Windows-1254',
+        'shift_jis' => 'SJIS-win', 'shift-jis' => 'SJIS-win', 'x-sjis' => 'SJIS-win', 'windows-31j' => 'SJIS-win',
+        'euc-kr' => 'UHC', 'ks_c_5601-1987' => 'UHC',
+        'gb2312' => 'GB18030', 'gbk' => 'GB18030', 'gb18030' => 'GB18030',
+        'big5' => 'CP950', 'windows-874' => 'CP874', 'tis-620' => 'CP874',
+    );
+    $encoding = preg_match('/^(?:windows-|cp)(125[0-8])$/', $said, $page) ? 'Windows-' . $page[1] : (isset($names[$said]) ? $names[$said] : '');
+
+    if ($encoding === '') {
+        return '';
+    }
+
+    if (($encoding === 'CP874') || (strpos($encoding, 'Windows-') === 0)) {
+        $letters = pg_text_page_letters($encoding);
+        $high = (string) preg_replace('/[\x00-\x7F]+/', '', count_chars((string) $bytes, 3));
+
+        return (strtr($high, array_fill_keys(array_keys($letters), '')) === '') ? $encoding : '';
+    }
+
+    return mb_check_encoding((string) $bytes, $encoding) ? $encoding : '';
+}
+
+/**
+ * The encoding a text or CSV file with no byte order mark is read in: UTF-8
+ * when all of it is, the one an XML or HTML file says
+ * (pg_text_declared_encoding()), else the code page of its country
+ * (pg_csv_country_encoding(), pg_text_code_page_fitting()). A line that is
+ * UTF-8 by itself has no say in the one-byte page: it was added by another
+ * program. No language is guessed from how often a letter comes.
+ *
+ * @param string      $bytes
+ * @param string|null $language the site's own when null
+ * @return string 'UTF-8', 'Windows-125x', or one of pg_csv_country_encoding()
+ */
+function pg_text_file_encoding($bytes, $language = null)
+{
+    $bytes = (string) $bytes;
+
+    if (mb_check_encoding($bytes, 'UTF-8')) {
+        return 'UTF-8';
+    }
+
+    $declared = pg_text_declared_encoding($bytes);
+
+    if ($declared !== '') {
+        return $declared;
+    }
+
+    $language = ($language === null) ? pg_text_site_language() : (string) $language;
+    $country = pg_csv_country_encoding($bytes, $language);
+
+    if ($country !== '') {
+        return $country;
+    }
+
+    $seen = '';
+
+    foreach (explode("\n", $bytes) as $line) {
+        if (!mb_check_encoding($line, 'UTF-8')) {
+            $seen = count_chars($seen . $line, 3);
+        }
+    }
+
+    return pg_text_code_page_fitting($seen, $language);
+}
+
+/**
+ * pg_text_file_encoding() of an open file, read a line at a time; the file
+ * is left at its start. A country's two-byte letters are told from its first
+ * lines.
+ *
+ * @param resource $handle
+ * @return string
+ */
+function pg_text_handle_encoding($handle)
+{
+    rewind($handle);
+    $seen = '';
+
+    while (($line = fgets($handle)) !== false) {
+        if (!mb_check_encoding($line, 'UTF-8')) {
+            $seen = count_chars($seen . $line, 3);
+        }
+    }
+
+    rewind($handle);
+
+    if ($seen === '') {
+        return 'UTF-8';
+    }
+
+    $sample = (string) fread($handle, 131072);
+
+    // Never a part of a line: its last letter may be cut in two.
+    if (!feof($handle) && (($end = strrpos($sample, "\n")) !== false)) {
+        $sample = substr($sample, 0, $end + 1);
+    }
+
+    rewind($handle);
+    $language = pg_text_site_language();
+    $country = mb_check_encoding($sample, 'UTF-8') ? '' : pg_csv_country_encoding($sample, $language);
+
+    return ($country !== '') ? $country : pg_text_code_page_fitting($seen, $language);
+}
+
+/**
+ * An encoding of pg_text_file_encoding() by the name people know it by, not
+ * mbstring's. Pure.
+ *
+ * @param string $encoding in either case
+ * @return string
+ */
+function pg_text_encoding_label($encoding)
+{
+    $names = array('utf-8' => 'UTF-8', 'sjis-win' => 'Shift_JIS', 'uhc' => 'EUC-KR', 'gb18030' => 'GB18030', 'cp950' => 'Big5', 'cp874' => 'Windows-874');
+    $encoding = strtolower((string) $encoding);
+
+    return isset($names[$encoding]) ? $names[$encoding] : ucfirst($encoding);
+}
+
+/**
+ * The language the site itself is written in, which is the one of the
+ * computers its files come from; not the panel language of the reader.
+ *
+ * @return string
+ */
+function pg_text_site_language()
+{
+    return function_exists('pg_tr_source_language') ? pg_tr_source_language() : '';
+}
+
+/**
+ * Bytes in a one-byte code page as UTF-8, a byte with no letter there as the
+ * replacement mark.
+ *
+ * @param string $bytes
+ * @param string $page
+ * @return string
+ */
+function pg_text_page_utf8($bytes, $page)
+{
+    static $tables = array();
+
+    $page = strtolower((string) $page);
+
+    // Vietnamese writes a tone as a byte of its own after the letter; iconv
+    // joins the two.
+    if (($page === 'windows-1258') && function_exists('iconv')) {
+        $text = @iconv('CP1258', 'UTF-8', (string) $bytes);
+
+        if (is_string($text)) {
+            return $text;
+        }
+    }
+
+    if (!isset($tables[$page])) {
+        $tables[$page] = pg_text_page_letters($page);
+
+        for ($byte = 0x80; $byte <= 0xFF; $byte++) {
+            $tables[$page] += array(chr($byte) => "\xEF\xBF\xBD");
+        }
+    }
+
+    return strtr((string) $bytes, $tables[$page]);
+}
+
+/**
+ * A file's bytes, or whole lines of them, as UTF-8 from an encoding of
+ * pg_text_file_encoding(). In a one-byte page a line that is UTF-8 by itself
+ * keeps its letters.
+ *
+ * @param string $bytes
+ * @param string $encoding
+ * @return string
+ */
+function pg_text_file_utf8($bytes, $encoding)
+{
+    $bytes = (string) $bytes;
+
+    if (strcasecmp($encoding, 'UTF-8') === 0) {
+        return $bytes;
+    }
+
+    if (stripos($encoding, 'windows-') !== 0) {
+        return pg_csv_country_utf8($bytes, $encoding);
+    }
+
+    $lines = explode("\n", $bytes);
+
+    foreach ($lines as $index => $line) {
+        if (!mb_check_encoding($line, 'UTF-8')) {
+            $lines[$index] = pg_text_page_utf8($line, $encoding);
+        }
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * UTF-8 text as the bytes of an encoding of pg_text_file_encoding().
+ *
+ * @param string $text
+ * @param string $encoding
+ * @return string|null null when one of its characters cannot be written there
+ */
+function pg_text_file_bytes($text, $encoding)
+{
+    $text = (string) $text;
+
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        return null;
+    }
+
+    if (strcasecmp($encoding, 'UTF-8') === 0) {
+        return $text;
+    }
+
+    $page = strtolower($encoding);
+
+    if (($page === 'windows-1258') && function_exists('iconv')) {
+        $bytes = @iconv('UTF-8', 'CP1258', $text);
+        $back = is_string($bytes) ? pg_text_page_utf8($bytes, $page) : '';
+    } elseif ((strpos($page, 'windows-') === 0) || ($page === 'cp874')) {
+        $bytes = strtr($text, array_flip(pg_text_page_letters($page)));
+        // What has no byte is left as it was, and so are its bytes.
+        $back = pg_text_page_utf8($bytes, $page);
+    } else {
+        $bytes = mb_convert_encoding($text, $encoding, 'UTF-8');
+        $back = is_string($bytes) ? pg_csv_country_utf8($bytes, $encoding) : '';
+    }
+
+    return (is_string($bytes) && ($back === $text)) ? $bytes : null;
 }
 
 /**

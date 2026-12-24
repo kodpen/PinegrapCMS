@@ -20,8 +20,8 @@
  *   without expanding on the next tick. Never resolves entities or the
  *   network (LIBXML_NONET, no LIBXML_NOENT).
  * - CSV: pg_csv_open() and pg_csv_read_separator(); the cursor keeps the
- *   byte offset, the separator and the headings. A value that is not UTF-8
- *   is read as Windows-1254.
+ *   byte offset, the separator and the headings. A file that is not UTF-8
+ *   comes from pg_csv_open() as UTF-8, read in the code page of its country.
  * - JSON: decoded whole on each call (PG_SUPPLIER_FEED_JSON_MAX_BYTES at
  *   most); record path of keys joined with "/", '' for a top-level list; the
  *   cursor is the index of the next record.
@@ -484,32 +484,6 @@ function pg_supplier_feed_flat_put(&$out, $key, $value)
 }
 
 /**
- * A CSV value as UTF-8: one that is not valid UTF-8 is read as Windows-1254,
- * the Turkish Excel default.
- *
- * @param string $value
- * @return string
- */
-function pg_supplier_feed_utf8($value)
-{
-    $value = (string) $value;
-
-    if (($value === '') || preg_match('//u', $value)) {
-        return $value;
-    }
-
-    if (function_exists('mb_convert_encoding')) {
-        $converted = @mb_convert_encoding($value, 'UTF-8', 'Windows-1254');
-
-        if (is_string($converted)) {
-            return $converted;
-        }
-    }
-
-    return (string) preg_replace('/[\x80-\xFF]/', '?', $value);
-}
-
-/**
  * The CSV reader of pg_supplier_feed_read().
  *
  * @param string $file
@@ -535,7 +509,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $headings = array();
 
         foreach ((is_array($row) ? $row : array()) as $i => $heading) {
-            $heading = trim(pg_supplier_feed_utf8((string) $heading));
+            $heading = trim((string) $heading);
             $heading = ($heading === '') ? 'Column ' . ($i + 1) : $heading;
             $base = $heading;
             $n = 2;
@@ -584,7 +558,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $record = array();
 
         foreach ($headings as $i => $heading) {
-            $record[$heading] = isset($row[$i]) ? trim(pg_supplier_feed_utf8((string) $row[$i])) : '';
+            $record[$heading] = isset($row[$i]) ? trim((string) $row[$i]) : '';
         }
 
         $records[] = $record;

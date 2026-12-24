@@ -1505,8 +1505,8 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // is stepped over, so the first heading reads without it.
 // A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
 // to UTF-8 first (pg_csv_utf16_handle()).
-// A line that is not UTF-8 is read as Windows-1254, a file in the code page
-// of Japan, China, Korea or Thailand as that (pg_csv_utf8_handle()).
+// A file that is not UTF-8 is read in the code page of the site's own
+// language, or of Japan, China, Korea or Thailand (pg_csv_utf8_handle()).
 // Returns the handle, or false with $error 'open' when the file cannot be
 // opened and 'write' when its copy does not fit the temporary folder
 // (pg_csv_open_message() has the sentence for each).
@@ -1676,59 +1676,28 @@ function pg_csv_utf16_handle($handle)
     return pg_csv_copy_finish($handle, $copy, $written);
 }
 
-// The single-byte encoding a CSV line that is not UTF-8 is read as:
-// Windows-1254 where mbstring knows it, ISO-8859-9 otherwise (the two differ
-// only in the 0x80-0x9F range).
-function pg_csv_fallback_encoding()
-{
-    static $encoding = null;
-
-    if ($encoding === null) {
-        $known = array_map('strtolower', mb_list_encodings());
-        $encoding = in_array('windows-1254', $known, true) ? 'Windows-1254' : 'ISO-8859-9';
-    }
-
-    return $encoding;
-}
-
-// A handle whose lines are all UTF-8. Excel in Turkish saves "CSV (Comma
-// delimited)" in Windows-1254, whose letters are not UTF-8: a utf8mb4 column
-// cut 'Güral' to 'G' and the headings did not match. The handle is returned
-// as it is, at its start, when every line is UTF-8; otherwise the file is
-// copied into a temporary stream with each line that is not UTF-8 converted,
-// so a UTF-8 line beside a damaged one keeps its letters. A file in the code
-// page Excel uses in Japan, China, Korea or Thailand is converted from that
-// one, whole (pg_csv_country_encoding()). Returns false, the
-// handle closed, when the copy does not fit the temporary folder.
+// A handle whose lines are all UTF-8. A spreadsheet program saves "CSV (Comma
+// delimited)" in the code page of its computer's country, whose letters are
+// not UTF-8: a utf8mb4 column cut 'Güral' to 'G' and the headings did not
+// match. The handle is returned as it is, at its start, when every line is
+// UTF-8; otherwise the file is copied into a temporary stream, read in the
+// code page its bytes and the site's own language say
+// (pg_text_handle_encoding()); a UTF-8 line beside one in a one-byte page
+// keeps its letters. Returns false, the handle closed, when the copy does
+// not fit the temporary folder.
 function pg_csv_utf8_handle($handle)
 {
-    $valid = true;
+    $encoding = pg_text_handle_encoding($handle);
 
-    while (($line = fgets($handle)) !== false) {
-        if (!mb_check_encoding($line, 'UTF-8')) {
-            $valid = false;
-            break;
-        }
-    }
-
-    rewind($handle);
-
-    if ($valid) {
+    if ($encoding === 'UTF-8') {
         return $handle;
     }
 
-    $country = pg_csv_handle_country_encoding($handle);
     $copy = fopen('php://temp', 'w+');
     $written = true;
 
     while ($written && (($line = fgets($handle)) !== false)) {
-        if ($country !== '') {
-            $line = pg_csv_country_utf8($line, $country);
-        } elseif (!mb_check_encoding($line, 'UTF-8')) {
-            $line = mb_convert_encoding($line, 'UTF-8', pg_csv_fallback_encoding());
-        }
-
-        $written = pg_stream_write_all($copy, $line);
+        $written = pg_stream_write_all($copy, pg_text_file_utf8($line, $encoding));
     }
 
     return pg_csv_copy_finish($handle, $copy, $written);

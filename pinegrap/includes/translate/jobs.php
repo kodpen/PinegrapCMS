@@ -1231,7 +1231,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * "Unicode Text") is converted to UTF-8 first. The byte order mark is
  * stepped over, a file whose first line break is a lone CR has its CRs read
  * as line breaks, and
- * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * a file that is not UTF-8 in its country's code page (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.
