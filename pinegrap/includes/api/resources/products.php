@@ -224,7 +224,9 @@ function api_product_extras($ids) {
 
 	foreach ($main as $row) {
 
-		$extras['images'][(int)$row['id']] = array($base . encode_url_path($row['image_name']));
+		$url = pg_product_picture_url($row['image_name'], $base);
+
+		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
 
 	}
 
@@ -237,9 +239,9 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = $base . encode_url_path($row['file_name']);
+		$url = pg_product_picture_url($row['file_name'], $base);
 
-		if (!in_array($url, $extras['images'][$key], true)) {
+		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 
 			$extras['images'][$key][] = $url;
 
@@ -1256,9 +1258,11 @@ function api_products_create_attributes($params) {
 // files are served from the site root by name. An address is accepted as well,
 // as long as it is one of this site's own: the API hands images out as
 // addresses, and a client that reads a product and writes it back should not
-// have to know the difference. Answers null when the request did not mention
-// images, so an update leaves them alone.
-function api_products_images($params) {
+// have to know the difference. An address on another site is refused, except
+// one the product ($product_id) already has: it is kept as it is stored.
+// Answers null when the request did not mention images, so an update leaves
+// them alone.
+function api_products_images($params, $product_id = 0) {
 
 	if (!array_key_exists('images', $params)) {
 
@@ -1270,9 +1274,27 @@ function api_products_images($params) {
 
 	$names = array();
 
+	$held = null;
+
 	foreach ($params['images'] as $raw) {
 
 		$name = trim((string)$raw);
+
+		if (pg_product_picture_outside($name) !== '') {
+
+			if ($held === null) { $held = api_products_picture_names($product_id); }
+
+			$stored = api_products_held_picture($name, $held);
+
+			if ($stored !== '') {
+
+				if (!in_array($stored, $names, true)) { $names[] = $stored; }
+
+				continue;
+
+			}
+
+		}
 
 		if (strpos($name, $base) === 0) {
 
@@ -1311,6 +1333,43 @@ function api_products_images($params) {
 	}
 
 	return $names;
+
+}
+
+// The picture names a product is stored with: the main one, then the gallery.
+function api_products_picture_names($product_id) {
+
+	if ((int)$product_id <= 0) {
+
+		return array();
+
+	}
+
+	return array_merge(
+		array_column(api_rows("SELECT image_name FROM products WHERE id = '" . (int)$product_id . "'"), 'image_name'),
+		array_column(api_rows("SELECT file_name FROM products_images_xref WHERE product = '" . (int)$product_id . "'"), 'file_name'));
+
+}
+
+// The name among $held whose picture on another site has the address $address,
+// or '' when the product has no such picture. A product is stored with the
+// address as it was typed ("//cdn.example.com/red bag.jpg") and read with the
+// one a browser opens, so the two are compared in that form. Pure.
+function api_products_held_picture($address, $held) {
+
+	$address = pg_product_picture_outside($address);
+
+	foreach ($held as $name) {
+
+		if (($address !== '') && (pg_product_picture_outside($name) === $address)) {
+
+			return (string)$name;
+
+		}
+
+	}
+
+	return '';
 
 }
 
@@ -1556,7 +1615,7 @@ function api_products_update($params) {
 
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
-	$images = api_products_images($params);
+	$images = api_products_images($params, $id);
 
 	$barcode = api_products_barcode($params, $id);
 

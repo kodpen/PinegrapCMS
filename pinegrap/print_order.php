@@ -918,7 +918,7 @@ if ($ship_to_exists == true) {
                 $output_product_name = h($product_name);
                 // if a product image_name found, output
                 if ($image_name) {
-                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
                 } 
             }
             
@@ -1295,7 +1295,7 @@ if ($ship_to_exists == true) {
             $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  PATH . h($image_name) . '" alt=""/></a>';
+                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_product_picture_url($image_name, PATH)) . '" alt=""/></a>';
             } 
         
         // else a product was not found, so do not include a link to product   
@@ -1303,7 +1303,7 @@ if ($ship_to_exists == true) {
             $output_product_name = h($product_name);
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
             } 
         }
         

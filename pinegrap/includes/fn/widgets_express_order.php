@@ -607,10 +607,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
     $price   = (int)$item['price'];      // cents
     $line    = $price * $qty;
     $title   = (string)(!empty($item['short_description']) ? $item['short_description'] : $item['product_name']);
-    $img_url = '';
-    if (!empty($item['image_name'])) {
-        $img_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$item['image_name']);
-    }
+    $img_url = pg_product_picture_url($item['image_name'] ?? '', defined('OUTPUT_PATH') ? OUTPUT_PATH : '/');
     $remove_url = $base . $sw_dir . '/remove_item_from_cart.php'
                 . '?order_item_id=' . $iid
                 . '&screen=express_order'

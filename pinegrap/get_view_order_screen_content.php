@@ -2105,7 +2105,7 @@ function get_view_order_screen_body($properties)
                 $item['image_url'] = '';
 
                 if ($item['image_name'] != '') {
-                    $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                    $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                 }
 
                 // If calendars is enabled and this order item is for a calendar event,

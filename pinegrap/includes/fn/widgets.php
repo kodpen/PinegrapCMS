@@ -8255,7 +8255,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 'full_url' => $host . strtok($url, '?'),
                 'excerpt'  => '',
                 'type'     => ($item['type'] === 'product group') ? 'product group' : 'product',
-                'image'    => ((string)$item['image_name'] !== '') ? $path . encode_url_path($item['image_name']) : '',
+                'image'    => pg_product_picture_url($item['image_name'], $path),
                 'price'    => $price,
             );
         }
@@ -9852,9 +9852,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             $unit_cents = (int)$r['price'];
             $line_cents = $unit_cents * $qty;
 
-            $image_url = !empty($r['image_name'])
-                ? $output_base . encode_url_path((string)$r['image_name'])
-                : '';
+            $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
 
             // The product's detail page link (pg_sw_order_item_url()).
             $item_url = pg_sw_order_item_url($r['address_name'] ?? '', !empty($r['product_enabled']), $_ov_detail_page, $output_base);

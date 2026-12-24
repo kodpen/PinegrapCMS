@@ -2299,7 +2299,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						// if the image name is not blank, then output image link
 						if ($image_name != '')
 						{
-							$output_image_link = '<g:image_link>' . URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($image_name)) . '</g:image_link>';
+							$output_image_link = '<g:image_link>' . h(pg_product_picture_url($image_name, URL_SCHEME . HOSTNAME_SETTING . PATH)) . '</g:image_link>';
 						}
 						// The gallery after the picture, ten at most.
 						$output_image_link .= _pg_product_rss_additional_images_xml($image_name, $rss_product_gallery, URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH);

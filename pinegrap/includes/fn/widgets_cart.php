@@ -1623,9 +1623,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $has_d      = ($unit_cents < $orig_cents) ? 1 : 0;
                 if (!empty($r['shippable'])) $has_shippable_item = true;
 
-                $image_url = !empty($r['image_name'])
-                    ? $output_base . encode_url_path((string)$r['image_name'])
-                    : '';
+                $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
                 // The product under the detail page; '#' for a switched-off
                 // product or a site without a detail page, where a bare
                 // /<address_name> answers 404.

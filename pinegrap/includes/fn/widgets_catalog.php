@@ -2569,9 +2569,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $oos_label = $out_of_stock ? (string)lang('Out of stock') : '';
 
         // Image URL (primary). Empty image_name → empty token (designer can hide via CSS).
-        $image_url = !empty($p['image_name'])
-            ? $base_path . encode_url_path((string)$p['image_name'])
-            : '';
+        $image_url = pg_product_picture_url($p['image_name'] ?? '', $base_path);
 
         // Detail URL — catalog uses path-style: /<detail_page_name>/<product.address_name>.
         // Fallback '#' when either is missing (matches form_list_view convention).
@@ -3224,9 +3222,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 } elseif ($cg['display_type'] === 'select' && $detail_url_prefix !== '' && !empty($cg['address_name'])) {
                     $cg_url = $detail_url_prefix . encode_url_path((string)$cg['address_name']);
                 }
-                $cg_image_url = !empty($cg['image_name'])
-                    ? $base_path . encode_url_path((string)$cg['image_name'])
-                    : '';
+                $cg_image_url = pg_product_picture_url($cg['image_name'] ?? '', $base_path);
                 // Price range for this group — single price when min == max
                 // (all products same effective price), otherwise "min - max".
                 // Empty when the group has no priceable products.
@@ -6242,20 +6238,17 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_pid       = (int)$_civ_pre_p['id'];
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
-            if ($_civ_main_img) {
-                $_civ_gallery[] = $_civ_path . encode_url_path($_civ_main_img);
-            }
+            $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
             $_civ_extra_imgs = db_items(
                 "SELECT file_name FROM products_images_xref
                  WHERE product = '$_civ_pid' AND file_name != ''"
             );
             if (is_array($_civ_extra_imgs)) {
                 foreach ($_civ_extra_imgs as $_civ_row) {
-                    if (!empty($_civ_row['file_name'])) {
-                        $_civ_gallery[] = $_civ_path . encode_url_path($_civ_row['file_name']);
-                    }
+                    $_civ_gallery[] = pg_product_picture_url($_civ_row['file_name'], $_civ_path);
                 }
             }
+            $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
         }
         // Per-widget messages — inject/scope BEFORE binding pass so any
         // existing messages node gets formName='catalog_detail' and legacy
@@ -7130,9 +7123,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $gallery_urls = array();
         if (is_array($gallery_rows)) {
             foreach ($gallery_rows as $gr) {
-                if (!empty($gr['file_name'])) {
-                    $gallery_urls[] = $base_path . encode_url_path((string)$gr['file_name']);
-                }
+                $_civ_gallery_url = pg_product_picture_url($gr['file_name'], $base_path);
+                if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
             }
         }
         $gallery_count = count($gallery_urls);
@@ -7209,9 +7201,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $oos_label    = $out_of_stock ? (string)lang('Out of stock') : '';
 
         // Image URL (primary product image).
-        $image_url = !empty($p['image_name'])
-            ? $base_path . encode_url_path((string)$p['image_name'])
-            : '';
+        $image_url = pg_product_picture_url($p['image_name'] ?? '', $base_path);
 
         // Self URL (canonical page URL — same page the user is already on).
         // Reconstruct from $_GET['page'] so ^^__detail_url^^ can serve as
@@ -8324,8 +8314,8 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 
     $image_link = '';
     if (!empty($product['image_name'])) {
-        $image_url = URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . h(encode_url_path($product['image_name']));
-        $image_link = '<g:image_link>' . $image_url . '</g:image_link>';
+        $image_url = pg_product_picture_url($product['image_name'], URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'));
+        $image_link = ($image_url !== '') ? '<g:image_link>' . h($image_url) . '</g:image_link>' : '';
     }
     if (!empty($extra['gallery'])) {
         $image_link .= _pg_product_rss_additional_images_xml(
@@ -8372,13 +8362,11 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 {
     $main = trim((string)$image_name);
-    $seen = ($main !== '') ? array((string)$base_url . encode_url_path($main) => true) : array();
+    $seen = array('' => true, pg_product_picture_url($main, $base_url) => true);
     $xml  = '';
     $count = 0;
     foreach ((array)$gallery as $file_name) {
-        $file_name = trim((string)$file_name);
-        if ($file_name === '') continue;
-        $url = (string)$base_url . encode_url_path($file_name);
+        $url = pg_product_picture_url($file_name, $base_url);
         if (isset($seen[$url])) continue;
         $seen[$url] = true;
         $xml .= '<g:additional_image_link>' . h($url) . '</g:additional_image_link>';
@@ -8390,8 +8378,8 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 // The gallery of products $product_ids for their feed items: file names
 // from products_images_xref in file name order, as the product page, its
 // JSON-LD and the product feeds read it, only files every visitor opens
-// (pg_files_public_sql()). Product id => list of names; none under the
-// Structured data switch turned off.
+// (pg_files_public_sql()) and pictures on another site. Product id => list
+// of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
     $ids = array();
@@ -8401,14 +8389,15 @@ function _pg_product_rss_galleries($product_ids)
     if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
         return array();
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
     $out = array();
     foreach ((array)db_items(
         "SELECT products_images_xref.product, products_images_xref.file_name
          FROM products_images_xref
-         JOIN files ON files.name = products_images_xref.file_name
+         LEFT JOIN files ON files.name = products_images_xref.file_name
          WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
              AND (products_images_xref.file_name != '')
-             AND " . pg_files_public_sql() . "
+             AND (" . pg_product_picture_address_sql('products_images_xref.file_name') . " OR (" . pg_files_public_sql() . "))
          ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
     ) as $row) {
         $out[(int)$row['product']][] = (string)$row['file_name'];
