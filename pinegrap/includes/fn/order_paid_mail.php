@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /**
  * The amount the mail names, in minor units of the order's currency, or 0
  * when the order gets no mail: it is not placed or is cancelled, a
