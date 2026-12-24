@@ -4,7 +4,9 @@ description: ERP > Invoices read for a date range: Start and End by the issue da
 ---
 
 ## How is the invoice list read for a month or a past year?
-- ERP > Invoices: Start and End in the toolbar, by the issue date, then Show. The list, "how many match", the e-Document counts and "Export this view to Excel" follow the range.
+- ERP > Invoices: Start and End in a row under the toolbar, by the issue date, then Show; "All dates" drops the days and keeps the rest of the view. The list, "how many match", the e-Document counts (`erp_edoc_filter_counts($conditions)`) and "Export this view to Excel" follow the range.
+- The row is not in the toolbar: on a phone the toolbar's tools scroll sideways, and both fields have to be in sight at 390 px.
+- Tools > Export (`erp_export.php`) opens its own screen with its own days; it does not take the range.
 - Before, the list held the latest 500 documents only: an invoice of an earlier year could be reached by the search alone (issue #19478).
 
 ## How are the two days read?
