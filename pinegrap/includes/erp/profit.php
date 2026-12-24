@@ -1412,7 +1412,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
         $cards = array_filter(array_column($order_items, 'gift_card', 'id'));
         $month = date('Y-m', (int) $order['order_date']);
         $customer = trim((string) $order['billing_company']);
-        $customer = ($customer !== '') ? $customer : pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']);
+        $customer = ($customer !== '') ? $customer : pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
 
         $nets = array();
 

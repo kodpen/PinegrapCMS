@@ -21,6 +21,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 
 /**
