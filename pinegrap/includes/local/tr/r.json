@@ -1647,6 +1647,7 @@
     "Repeats its row for each image of the product, such as the thumbnails under the large picture.": "Ürünün her görseli için satırını yineler; örneğin büyük resmin altındaki küçük resimler.",
     "Repeats its row for each item of the order, with its quantity and price.": "Siparişin her kalemi için satırını, miktarı ve fiyatıyla yineler.",
     "Repeats its row for each item of the recipient, with its quantity, price and amount.": "Alıcının her ürünü için satırını miktarı, fiyatı ve tutarıyla birlikte yineler.",
+    "Repeats its row for each item sent to the recipient, with its quantity and amount.": "Satırını, alıcıya gönderilen her ürün için miktarı ve tutarıyla tekrarlar.",
     "Repeats its row for each offer applied to the cart, in the words the offer shows.": "Sepete uygulanan her teklif için satırını, teklifin gösterdiği sözlerle yineler.",
     "Repeats its row for each offer applied to the order, with the amount it takes off.": "Siparişe uygulanan her teklif için satırını, düştüğü tutarla yineler.",
     "Repeats its row for each offer the visitor could still get, such as spending a little more for free shipping.": "Ziyaretçinin hâlâ alabileceği her teklif için satırını yineler; örneğin biraz daha harcayıp ücretsiz kargo kazanmak.",

@@ -9381,6 +9381,7 @@
     "The site lists the cart's recurring amount for each payment period; nothing without a recurring product.": "Site, sepetin yinelenen tutarını her ödeme dönemi için listeler; yinelenen ürün yoksa hiçbir şey göstermez.",
     "The site lists the gift cards applied to the visitor's order, each with its Remove link.": "Site, ziyaretçinin siparişine uygulanan hediye kartlarını her birinin Kaldır bağlantısıyla listeler.",
     "The site lists the gifts the visitor's cart has earned, each with its Add button; nothing when none.": "Site, ziyaretçinin sepetinin kazandığı hediyeleri Ekle düğmeleriyle listeler; yoksa hiçbir şey göstermez.",
+    "The site lists the items sent to the recipient; one that cannot go to the address says so, with a link that removes it.": "Site, alıcıya gönderilen ürünleri listeler; adrese gönderilemeyen ürün bunu, onu kaldıran bir bağlantıyla birlikte söyler.",
     "The site lists the offers applied to the visitor's cart; nothing when none applies.": "Site, ziyaretçinin sepetine uygulanan kampanyaları listeler; uygulanan yoksa hiçbir şey göstermez.",
     "The site lists the offers applied to the visitor's order; nothing when none applies.": "Site, ziyaretçinin siparişine uygulanan kampanyaları listeler; uygulanan yoksa hiçbir şey yazdırmaz.",
     "The site lists the plans of each card family for the order's total, as the payment provider gives them.": "Site, siparişin toplamı için her kart ailesinin taksit seçeneklerini ödeme sağlayıcısının verdiği gibi listeler.",
