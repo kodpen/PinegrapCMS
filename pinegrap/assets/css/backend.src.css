@@ -5326,6 +5326,7 @@ textarea.pg-fit-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #notifications .pg-bell-run .pg-gather-line-end {
   display: flex;
@@ -18372,7 +18373,8 @@ html[data-bs-theme="dark"] .ws-group-icon {
   align-items: center;
   gap: 6px;
   width: fit-content;
-  max-width: 44rem;
+  /* Never past the conversation: fit-content alone keeps the longest words. */
+  max-width: min(44rem, calc(100% - 24px));
   margin-inline: auto;
   padding: 5px;
   border-radius: var(--pg-radius-round);
@@ -18385,6 +18387,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
 /* Clear of the rail at the conversation's edge. */
 .ws-has-rail > .ws-news > .ws-news-pill {
   right: calc(12px + 34px);
+  max-width: min(44rem, calc(100% - 58px));
 }
 [dir="rtl"] .ws-has-rail > .ws-news > .ws-news-pill {
   right: 12px;
@@ -18439,10 +18442,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-news-pill > .pg-icon-button {
   flex: none;
 }
+/* The name gives way first; on a narrow conversation, where it is not
+   drawn, the button's word does. */
+.ws-news-pill > .pg-button > .ws-news-narrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ws-news-pill .ws-news-narrow {
   display: none;
 }
 @container (max-width: 575.98px) {
+  .ws-news-pill > .ws-news-go {
+    flex: none;
+  }
+  .ws-news-pill > .pg-button {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .ws-news-pill .ws-news-wide {
     display: none;
   }
@@ -18478,6 +18494,13 @@ html[data-bs-theme="dark"] .ws-group-icon {
   grid-column: 1 / -1;
   justify-self: end;
   width: min(380px, 100%);
+}
+/* fitBar() in workspace.js takes the chips' words away where the bar is
+   narrow; the still example has no script. */
+@media (max-width: 575.98px) {
+  .pg-look-example .ws-chbar-word {
+    display: none;
+  }
 }
 /* Under 576 px the tabs track takes what the chips leave and its tabs share
    the width (.pg-round). */
@@ -26805,6 +26828,7 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-pp {
   display: block;
   flex: none;
+  max-width: 100%;
   max-height: none;
   overflow: hidden;
   padding: 0;
@@ -42781,6 +42805,12 @@ body.pg-measure-edit .row > .order-2 > .position-sticky > .card,
   gap: 13px;
   padding: 13px 16px;
 }
+/* A row's name is read whole: a long one breaks under itself. The title's own
+   ellipsis needs a box, and an inline title ran past the card instead. */
+.pg-card-inner-row > * > .pg-list-row-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-card-inner-row + .pg-card-inner-row {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
@@ -43652,10 +43682,23 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
-/* A long word breaks inside the line rather than running past its card. */
+/* What does not fit breaks inside the line rather than running past its
+   card: the text between first; the start only past 60% of the line. */
+.pg-gather-line > b,
+.pg-gather-line > strong {
+  flex: none;
+  max-width: 60%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-gather-line > .text-break {
   min-width: 0;
   white-space: normal;
+}
+.pg-gather-line > span:not(.pg-gather-line-end) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pg-gather-line-end {
   margin-left: auto;
@@ -46605,10 +46648,12 @@ textarea.pg-campaign-text {
   gap: 6px;
   margin-top: 6px;
 }
+/* The field gives way before the button beside it leaves the card. */
 .pg-wa-own {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 .pg-wa-own > .pg-input {
   width: 12rem;
