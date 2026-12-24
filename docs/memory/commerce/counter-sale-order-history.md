@@ -21,4 +21,9 @@ module: widgets_account, widgets, product_form_uploads
 - `get_file.php` has no `pg_schema_has()`, so `pg_pfu_file_lines()` looks for `orders.type` itself and gives the function whole rows.
 - The page needs nothing of its own for a counter sale: without a recipient no shipping card is drawn.
 
+## What else does a buyer find of a counter sale?
+- My Account's "Purchased Access" lists what the sale opened, "Buy it again" names it as the newest order that sold the access, and the receipt says the last day once it has ended (`order_access_account.php`, #19744).
+- The order's e-mails carry "View your order" when the contact has an account (`order-mail-button-account.md`). A walk-in sale and a contact without an account have no button.
+- Before, these four asked `orders.user_id`: a buyer who bought only at the counter had an empty list and no link.
+
 Related: docs/memory/commerce/order-access-contact.md, docs/memory/core/staff-who-is-customer-hunt.md, docs/memory/commerce/counter-sale-overview.md
