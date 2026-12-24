@@ -17,9 +17,10 @@ module: list_table
 - A list may name them: `'card' => true` on the column's spec (`pg_list_table_column()`). While the person keeps the list's own order the card shows the marked columns alone, in the list's order: at most four, never a hidden one, and fewer marks are not filled up.
 - Who has moved a column or hidden one in the Columns menu gets the first four shown columns in that menu's order; so does a list that marks none. Showing a further column, or putting everything back, keeps the marks. The pure `ownOrder(columns, model)` decides.
 - Why (architect, 2026-12-24, inside poll 26): Orders' card had no total, Products' no price, and an open invoice looked like a paid one.
-- Marked: Orders date, customer, status, total; ERP Invoices account, direction, status, total; Products picture, name, price, enabled. Another list marks only with a reason seen on a phone. The desktop table, a stored view and an export do not read the mark.
+- Marked: Orders date, customer, status, total; ERP Invoices account, direction, status, total; Products picture, name, price, enabled. Another list marks only with a reason seen on a phone, and is one line in `pg_test_list_card_named()` (`tests/list_card_columns_test.php`).
+- A word of a column the card leaves out: `pg_list_cell_phone_line($html)` adds a second line to a cell, shown below 768 px only (`list-table-phone-card-values.md`).
 
 ## In what order does a new list put its columns?
-- The first four after the name are what a person reads to act: who or what, when, how much, which state. Ticks (`kind => 'check'`, empty when off) and columns only some rows fill come after them; at most two of the four are ticks. `tests/list_card_columns_test.php` holds this for every printed list and names the cards of Comments (Message, Submitted, Published, Rating), Users, Shipping Methods and Cash and Bank. A person who moved a column keeps their own order.
+- The first four after the name are what a person reads to act: who or what, when, how much, which state. Ticks (`kind => 'check'`, empty when off) and columns only some rows fill come after them; at most two of the four are ticks. The same test file holds this for every printed list.
 
 Related: docs/memory/ui/list-table-phone-scroll.md, docs/memory/ui/list-table-phone-card-values.md, docs/memory/ui/list-table-phone-block-value.md, docs/memory/ui/list-table-layout.md, docs/memory/ui/list-table-driver-browser.md, docs/memory/ui/details-panel-rule.md

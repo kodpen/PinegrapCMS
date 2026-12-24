@@ -16,4 +16,9 @@ module: list_table
 ## How is an empty cell found and left out?
 - The pure `cellEmpty()` and `cellShows()` (the details panel's test too) in `assets/js/pg_list_table.js`; `markEmpty()` runs on printed and loaded rows, `Driver.markCell()` after quick edit opens, closes or saves a cell (`pg_list_table_edit.js`). CSS hides `td[data-pg-empty]` in the phone block only. Node test `test_list_table_js_cell_empty_mark`.
 
+## How does a card say what stands in a column it leaves out?
+- `pg_list_cell_phone_line($html)` (`includes/fn/list_table.php`) wraps the words in `md:d-none` for a second line in another cell. ERP Invoices prints the Due Date's term ("3 days overdue", "Due today", "due in 5 days") under the status, from the same variable, only while money is owed (architect, 2026-12-24).
+- The wide table, the search and the file do not move: the row already holds the words, and `pg_list_view_export_text()` drops a `d-none` element. The browser's sort reads a cell's text, so that cell names its `data-pg-sort-value`. A phone's details sheet shows the words under both headings.
+- The Customer and Products cells of Orders carry `pg-orders-clip pg-cell-truncate`: 180 px on one line in the table, whole on the card.
+
 Related: docs/memory/ui/list-table-phone.md, docs/memory/ui/list-table-details-narrow.md
