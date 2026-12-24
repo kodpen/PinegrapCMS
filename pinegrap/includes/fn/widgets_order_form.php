@@ -152,6 +152,9 @@ function pg_of_row_flags($product)
         'order_form_has_image'   => trim((string)($p['image_name'] ?? '')) !== '',
         'has_recurring_schedule' => $on && !empty($p['recurring']) && !empty($p['recurring_schedule_editable_by_customer']),
     );
+    $rules = _pg_of_schedule_rules();
+    $rf['schedule_payments_required'] = $rf['has_recurring_schedule'] && $rules['payments_required'];
+    $rf['schedule_start_shown'] = $rf['has_recurring_schedule'] && $rules['start_shown'];
     return $rf;
 }
 
@@ -276,14 +279,24 @@ function pg_of_page_group($page_id)
     return (int)db_value("SELECT product_group_id FROM order_form_pages WHERE page_id = '" . $page_id . "'");
 }
 
-// A recurring product's payment schedule, with the classic field names:
-// frequency, number of payments and, unless the gateway sets it, the start
-// date on the date-and-time control. The values come from the liveform; on a
-// first visit the product's own schedule.
-function _pg_of_schedule_html($product, $lf, $prefill)
+// What the payment gateway asks of a schedule, as order_form.php checks it:
+// whether the number of payments is required, and whether the start date is
+// asked (ClearCommerce starts the schedule itself).
+function _pg_of_schedule_rules()
+{
+    $card = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD;
+    $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
+    return array(
+        'payments_required' => $card && in_array($gateway, array('ClearCommerce', 'First Data Global Gateway'), true),
+        'start_shown'       => !$card || $gateway !== 'ClearCommerce',
+    );
+}
+
+// The values a product's schedule opens with: the liveform's, on a first
+// visit the product's own schedule. The date is written in the site's order.
+function _pg_of_schedule_values($product, $lf, $prefill)
 {
     $id = (int)$product['id'];
-    $with_start = !ECOMMERCE_CREDIT_DEBIT_CARD || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce');
     $period = (string)$lf->get_field_value('recurring_payment_period_' . $id);
     $count = (string)$lf->get_field_value('recurring_number_of_payments_' . $id);
     $start = (string)$lf->get_field_value('recurring_start_date_' . $id);
@@ -292,28 +305,274 @@ function _pg_of_schedule_html($product, $lf, $prefill)
         $count = (string)$product['number_of_payments'];
         $start = date((DATE_FORMAT == 'month_day' ? 'n/j' : 'j/n') . '/Y', time() + (86400 * (int)$product['start']));
     }
-    if ($count === '0') $count = '';
-    $required = ECOMMERCE_CREDIT_DEBIT_CARD
-        && in_array(ECOMMERCE_PAYMENT_GATEWAY, array('ClearCommerce', 'First Data Global Gateway'), true);
+    return array('period' => $period, 'count' => $count === '0' ? '' : $count, 'start' => $start);
+}
+
+// A recurring product's payment schedule as the section recurring_schedule
+// prints it, with the classic field names: frequency, number of payments
+// and, unless the gateway sets it, the start date on the date-and-time
+// control. $values from _pg_of_schedule_values().
+function _pg_of_schedule_html($id, $values)
+{
+    $id = (int)$id;
+    $rules = _pg_of_schedule_rules();
     $options = '';
     foreach (get_payment_period_options() as $label => $value) {
-        $options .= '<option value="' . h($value) . '"' . ((string)$value === $period ? ' selected' : '') . '>' . h($label) . '</option>';
+        $options .= '<option value="' . h($value) . '"' . ((string)$value === $values['period'] ? ' selected' : '') . '>' . h($label) . '</option>';
     }
     $f = 'of_' . $id . '_';
     $html = '<fieldset class="border rounded p-3 mt-2"><legend class="fs-6 fw-semibold w-auto px-1">' . h(lang('Payment Schedule')) . '</legend>'
         . '<div class="row g-2">'
         . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'period">' . h(lang('Frequency')) . '*</label>'
         . '<select class="form-select form-select-sm" id="' . $f . 'period" name="recurring_payment_period_' . $id . '">' . $options . '</select></div>'
-        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($required ? '*' : '') . '</label>'
-        . '<input type="text" class="form-control form-control-sm" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($count) . '">'
+        . '<div class="col-sm-4"><label class="form-label small" for="' . $f . 'count">' . h(lang('Number of Payments')) . ($rules['payments_required'] ? '*' : '') . '</label>'
+        . '<input type="text" class="form-control form-control-sm" id="' . $f . 'count" name="recurring_number_of_payments_' . $id . '" maxlength="9" value="' . h($values['count']) . '">'
         . '<div class="form-text">' . h(trim(get_number_of_payments_message())) . '</div></div>';
-    if ($with_start) {
+    if ($rules['start_shown']) {
         // data-pg-date brings the date-and-time control
         // (pg_site_datetime_inject()); the box posts the site's date text.
         $html .= '<div class="col-sm-4"><label class="form-label small" for="recurring_start_date_' . $id . '">' . h(lang('Start Date')) . '*</label>'
-            . '<input type="text" class="form-control form-control-sm" id="recurring_start_date_' . $id . '" name="recurring_start_date_' . $id . '" maxlength="10" value="' . h($start) . '" data-pg-date></div>';
+            . '<input type="text" class="form-control form-control-sm" id="recurring_start_date_' . $id . '" name="recurring_start_date_' . $id . '" maxlength="10" value="' . h($values['start']) . '" data-pg-date></div>';
     }
     return $html . '</div></fieldset>';
+}
+
+// The controls of the opened schedule: the name the tree gives each, the key
+// of its value, its tag and the id the section gives it before the product.
+function _pg_of_schedule_controls()
+{
+    return array(
+        'recurring_payment_period'     => array('period', 'select', 'of_%d_period'),
+        'recurring_number_of_payments' => array('count', 'input', 'of_%d_count'),
+        'recurring_start_date'         => array('start', 'input', 'recurring_start_date_%d'),
+    );
+}
+
+// One field of the opened schedule: its label with a star when it is
+// required, the control the server names for the product, and the accepted
+// number of payments under its box. The number's star, an element of its own
+// in the label's sentence, and the start date show by the gateway's rules.
+function _pg_of_part_schedule_field($name)
+{
+    $labels = array('recurring_payment_period' => lang('Frequency'), 'recurring_number_of_payments' => lang('Number of Payments'),
+        'recurring_start_date' => lang('Start Date'));
+    $label = $labels[$name];
+    $caption = ($name === 'recurring_number_of_payments')
+        ? pg_sw_part_el('label', 'form-label small', lang('Label'), array('text' => $label . '{var:1}', '_sentence' => true), array(
+            pg_sw_part_el('span', '', lang('Required mark'), array('text' => '*', '_bindings' => array('eo_visible_if' => 'schedule_payments_required')))))
+        : pg_sw_part_el('label', 'form-label small', lang('Label'), array('text' => $label . '*'));
+    if ($name === 'recurring_payment_period') {
+        $control = pg_sw_part_el('select', 'form-select form-select-sm', $label, array('_attrs' => array(array('name' => 'name', 'value' => $name))), array(
+            pg_sw_part_el('option', '', lang('Option'), array('text' => lang('Filled by the server'),
+                '_attrs' => array(array('name' => 'value', 'value' => '')))),
+        ));
+    } else {
+        $control = pg_sw_part_el('input', 'form-control form-control-sm', $label, array('_attrs' => array(
+            array('name' => 'type', 'value' => 'text'), array('name' => 'name', 'value' => $name))));
+    }
+    $children = array($caption, $control);
+    if ($name === 'recurring_number_of_payments') {
+        $children[] = pg_sw_part_el('div', 'form-text', lang('Help'), array('text' => '(' . lang('leave blank for no limit') . ')',
+            '_bindings' => array('text' => '__schedule_payments_help')));
+    }
+    return pg_sw_part_el('div', 'col-sm-4', $label,
+        $name === 'recurring_start_date' ? array('_bindings' => array('eo_visible_if' => 'schedule_start_shown')) : array(), $children);
+}
+
+/**
+ * The elements that take the row section recurring_schedule's place when it
+ * is opened (the designer's twin: _sdOrderFormPart()): the box of the
+ * payment schedule with its heading and a field for each control.
+ *
+ * @param string $section
+ * @return array nodes, none for a section that does not open
+ */
+function pg_of_part($section)
+{
+    if ($section !== 'recurring_schedule') return array();
+    return array(pg_sw_part_el('fieldset', 'border rounded p-3 mt-2', lang('Payment Schedule'),
+        array('_bindings' => array('eo_visible_if' => 'has_recurring_schedule')), array(
+            pg_sw_part_el('legend', 'fs-6 fw-semibold w-auto px-1', lang('Heading'), array('text' => lang('Payment Schedule'))),
+            pg_sw_part_el('div', 'row g-2', lang('Fields'), array(),
+                array_map('_pg_of_part_schedule_field', array_keys(_pg_of_schedule_controls()))),
+        )));
+}
+
+/**
+ * Prepare the opened schedule (pg_of_part()) in a row for its product: each
+ * control is named and filled as the section's. A product without a schedule
+ * keeps none of them, wherever they stand, and a second copy is dropped, for
+ * the form posts one value a name. A required control the designer took away
+ * comes back beside the ones left, because order_form.php refuses the
+ * product without it.
+ *
+ * @param array      $tree   the row's tree, its row flags applied
+ * @param int        $pid
+ * @param array|null $values _pg_of_schedule_values(), null for no schedule
+ * @return bool whether the row carries the opened schedule
+ */
+function pg_of_schedule_open(&$tree, $pid, $values)
+{
+    $controls = _pg_of_schedule_controls();
+    $rules = _pg_of_schedule_rules();
+    $name_of = function ($node) use ($controls) {
+        $name = _pg_member_control_name($node);
+        return isset($controls[$name]) && strtolower((string)$node['props']['tag']) === $controls[$name][1] ? $name : '';
+    };
+
+    // The controls standing in the row, each with an id for its label; the
+    // copies past the first go under a name of their own.
+    $found = array();
+    $copies = 0;
+    $look = function (&$node) use (&$look, &$found, &$copies, $controls, $name_of, $pid) {
+        if (!is_array($node)) return;
+        $name = $name_of($node);
+        if ($name !== '') {
+            $attrs = _pg_cf_node_attrs($node);
+            $id = sprintf($controls[$name][2], $pid);
+            if (isset($found[$name])) {
+                _pg_member_set_attr($node, 'name', 'recurring_schedule_copy');
+                $node['props']['id'] = $id . '_copy' . (++$copies);
+            } elseif (empty($attrs['id'])) {
+                $node['props']['id'] = $id;
+            }
+            $found[$name] = true;
+        }
+        if (empty($node['children']) || !is_array($node['children'])) return;
+        foreach ($node['children'] as &$child) $look($child);
+        unset($child);
+    };
+    $look($tree);
+    if (!$found) return false;
+    pg_cf_link_labels($tree);
+
+    $drop = array('recurring_schedule_copy');
+    if (!is_array($values)) {
+        $drop = array_merge($drop, array_keys($controls));
+    } elseif (!$rules['start_shown']) {
+        $drop[] = 'recurring_start_date';
+    }
+    _pg_of_schedule_drop($tree, $drop);
+    if (!is_array($values)) return false;
+
+    $missing = array();
+    $flags = array('schedule_payments_required' => $rules['payments_required'], 'schedule_start_shown' => $rules['start_shown']);
+    foreach ($controls as $name => $c) {
+        $required = $name === 'recurring_payment_period'
+            || ($name === 'recurring_number_of_payments' ? $rules['payments_required'] : $rules['start_shown']);
+        if (!$required || isset($found[$name])) continue;
+        $field = array('children' => array(_pg_of_part_schedule_field($name)));
+        _eo_apply_visibility_bindings($field, $flags);
+        $field['children'][0]['children'][1]['props']['id'] = sprintf($c[2], $pid);
+        $missing[] = $field['children'][0];
+    }
+    if ($missing && _pg_of_schedule_holds($tree, $name_of) > 0) {
+        _pg_of_schedule_restore($tree, $missing, $name_of);
+        pg_cf_link_labels($tree);
+    }
+
+    foreach ($controls as $name => $c) {
+        _pg_member_edit_control($tree, $name, function (&$node) use ($name, $c, $pid, $values) {
+            _pg_member_set_attr($node, 'name', $name . '_' . $pid);
+            if ($c[1] === 'select') {
+                $node['props']['text'] = '';
+                $node['children'] = array();
+                foreach (get_payment_period_options() as $label => $value) {
+                    $option = array(array('name' => 'value', 'value' => (string)$value));
+                    if ((string)$value === $values[$c[0]]) $option[] = array('name' => 'selected', 'value' => '');
+                    $node['children'][] = pg_sw_part_el('option', '', '', array('text' => (string)$label, '_attrs' => $option));
+                }
+                return;
+            }
+            // The date is typed in the site's own order, so its box stays text.
+            _pg_member_set_attr($node, 'type', 'text');
+            _pg_member_set_attr($node, 'maxlength', $c[0] === 'start' ? '10' : '9');
+            _pg_member_set_attr($node, 'value', $values[$c[0]]);
+            if ($c[0] === 'start') _pg_member_set_attr($node, 'data-pg-date', '');
+        });
+    }
+    return true;
+}
+
+// Takes the controls named in $names out of $tree, each with its field's box
+// (label, hint), and with its whole fieldset when that holds nothing else:
+// a heading or a hint alone would speak of a box that is not there. A box
+// with another control or another bound value in it stays.
+function _pg_of_schedule_drop(&$tree, $names)
+{
+    // Whether everything that works in $node goes: [controls to drop, others].
+    $count = function ($node) use (&$count, $names) {
+        if (!is_array($node)) return array(0, 0);
+        $out = array(0, 0);
+        $name = _pg_member_control_name($node);
+        $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+        if ($name !== '' && in_array($name, $names, true)) {
+            $out[0]++;
+        } elseif (in_array($tag, array('input', 'select', 'textarea', 'button'), true)) {
+            $out[1]++;
+        }
+        foreach ((isset($node['props']['_bindings']) ? (array)$node['props']['_bindings'] : array()) as $kind => $bound) {
+            if ($kind !== 'eo_visible_if' && $bound !== '__schedule_payments_help') $out[1]++;
+        }
+        foreach ((isset($node['children']) ? (array)$node['children'] : array()) as $child) {
+            $in = $count($child);
+            $out = array($out[0] + $in[0], $out[1] + $in[1]);
+        }
+        return $out;
+    };
+    $walk = function (&$node) use (&$walk, $count, $names) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $tag = isset($child['props']['tag']) ? strtolower((string)$child['props']['tag']) : '';
+            $own = array_filter(isset($child['children']) ? (array)$child['children'] : array(), function ($c) use ($names) {
+                $name = _pg_member_control_name($c);
+                return $name !== '' && in_array($name, $names, true);
+            });
+            if ($own || $tag === 'fieldset') {
+                $n = $count($child);
+                if ($n[0] > 0 && $n[1] === 0) continue;
+            }
+            $walk($child);
+            $kept[] = $child;
+        }
+        $node['children'] = $kept;
+    };
+    $walk($tree);
+    foreach ($names as $name) _pg_member_drop_control($tree, $name);
+}
+
+// How many of the schedule's controls stand in $node.
+function _pg_of_schedule_holds($node, $name_of)
+{
+    if (!is_array($node)) return 0;
+    $n = $name_of($node) !== '' ? 1 : 0;
+    foreach (isset($node['children']) ? (array)$node['children'] : array() as $child) $n += _pg_of_schedule_holds($child, $name_of);
+    return $n;
+}
+
+// Puts the $fields after the last field of the schedule: beside the box that
+// holds a control, or beside the control itself where it has no box.
+function _pg_of_schedule_restore(&$tree, $fields, $name_of)
+{
+    $holds = function ($node) use ($name_of) {
+        return _pg_of_schedule_holds($node, $name_of);
+    };
+    // Down to the element with every control left: its last child holding one
+    // is a field, and a lone control's box is the field itself.
+    $at = &$tree;
+    $all = $holds($tree);
+    while (true) {
+        $last = -1;
+        foreach ($at['children'] as $i => $child) if ($holds($child)) $last = $i;
+        $child = $at['children'][$last];
+        if ($holds($child) < $all || $name_of($child) !== '') break;
+        // A field's own box holds the control beside its label.
+        $direct = array_filter((array)$child['children'], function ($c) use ($name_of) { return is_array($c) && $name_of($c) !== ''; });
+        if ($all === 1 && $direct) break;
+        $at = &$at['children'][$last];
+    }
+    array_splice($at['children'], $last + 1, 0, $fields);
 }
 
 /**
@@ -329,9 +588,13 @@ function _pg_of_schedule_html($product, $lf, $prefill)
  *                          product's default quantity
  * @param string $schedule  the payment schedule's HTML ('' for none)
  * @param int    $widget_id
+ * @param array|null $schedule_values the opened schedule's values
+ *                          (_pg_of_schedule_values()), null for no schedule
+ * @param array  $form_tokens the form's own values (pg_of_tokens()), filled in
+ *                          a row too: the currency symbol beside a donation
  * @return string
  */
-function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widget_id)
+function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widget_id, $schedule_values = null, $form_tokens = array())
 {
     $p = $product;
     $pid = (int)$p['id'];
@@ -356,6 +619,8 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         _pg_member_set_attr($node, 'name', 'donation_' . $pid);
         _pg_member_set_attr($node, 'value', $donation === '' ? null : $donation);
     });
+    // A row that carries the schedule's elements prints no second one.
+    if (pg_of_schedule_open($t, $pid, $rf['has_recurring_schedule'] ? $schedule_values : null)) $schedule = '';
     pg_cf_apply_section_bindings($t, array('recurring_schedule' => (string)$schedule));
     $html = '';
     foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
@@ -374,7 +639,8 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         '__image_alt'            => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__out_of_stock_message' => $out_of_stock,
         '__preorder_label'       => h((string)($p['preorder_label'] ?? '')),
-    ));
+        '__schedule_payments_help' => $rf['has_recurring_schedule'] ? h(trim(get_number_of_payments_message())) : '',
+    ) + $form_tokens);
     $html = pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(pg_sw_sweep_tokens($html), '/^product_\d+$/'), '/^product_(\d+)$/', function () use ($pid, $p) {
         return array($pid => pg_product_store_name($p['short_description'], $p['name']));
     });
@@ -393,10 +659,12 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // ^^__price_formatted^^ (HTML: struck through when an offer lowers it,
 // the price before the discount under it),
 // ^^__image_url^^, ^^__image_alt^^, ^^__out_of_stock_message^^ (rich text),
-// ^^__preorder_label^^ ("Pre-order, ships from <date>" or empty).
+// ^^__preorder_label^^ ("Pre-order, ships from <date>" or empty),
+// ^^__schedule_payments_help^^ (the accepted number of payments).
 // Row controls by name, renamed per row: `product` (check box or quantity
 // box, named product_<id>) and `donation` (donation_<id>). Row flags:
-// pg_of_row_flags(). Row section: recurring_schedule.
+// pg_of_row_flags(). Row section: recurring_schedule, or the elements that
+// take its place (pg_of_part()), whose controls are named per row too.
 // Controls by name: product_id and quantity (drop-down layout), ship_to and
 // add_name (the recipient), the submit_add and submit_skip buttons.
 // Tokens: ^^__add_button_label^^, ^^__skip_button_label^^,
@@ -458,7 +726,8 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
 
     // A row's own flags are decided per row, below.
     $row_flags = array('order_form_checkbox' => true, 'order_form_quantity' => true, 'order_form_donation' => true,
-        'order_form_unavailable' => true, 'order_form_has_image' => true, 'has_recurring_schedule' => true);
+        'order_form_unavailable' => true, 'order_form_has_image' => true, 'has_recurring_schedule' => true,
+        'schedule_payments_required' => true, 'schedule_start_shown' => true);
     _eo_apply_visibility_bindings($tree, $of_flags + $row_flags);
     if (!$of_flags['has_products']) {
         foreach (array('product_id', 'quantity', 'ship_to', 'add_name', 'submit_add') as $name) _pg_member_drop_control($tree, $name);
@@ -510,6 +779,8 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_form');
 
+    $tokens = pg_of_tokens($add_label, $skip_label, defined('VISITOR_CURRENCY_SYMBOL') ? (string)VISITOR_CURRENCY_SYMBOL : '', $cart_url, $currency_code);
+
     // The rows are filled before the Messages node prints the liveform and
     // uses it up.
     $split = _split_widget_tree($tree);
@@ -519,21 +790,22 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
         foreach ($products as $p) {
             $pid = (int)$p['id'];
             $schedule = '';
+            $schedule_values = null;
             if (pg_of_row_flags($p)['has_recurring_schedule']) {
-                $schedule = _pg_of_schedule_html($p, $lf, $prefill);
+                $schedule_values = _pg_of_schedule_values($p, $lf, $prefill);
+                $schedule = _pg_of_schedule_html($pid, $schedule_values);
             }
             $p['price_html'] = $price_html($p);
             $rows .= pg_of_row_html($row_tree, $p, array(
                 'product'  => (string)$lf->get_field_value('product_' . $pid),
                 'donation' => (string)$lf->get_field_value('donation_' . $pid),
-            ), $prefill, $schedule, $widget_id);
+            ), $prefill, $schedule, $widget_id, $schedule_values, $tokens);
         }
     }
     $static = pg_sw_quantity_boxes_as_text(trim(_render_tree_node($split['static_tree'], 0, 0)), '/^quantity$/');
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, $static) . _pg_qty_stepper_inline_js();
     $lf->remove();
 
-    $tokens = pg_of_tokens($add_label, $skip_label, defined('VISITOR_CURRENCY_SYMBOL') ? (string)VISITOR_CURRENCY_SYMBOL : '', $cart_url, $currency_code);
     $rendered = _pg_member_apply_tokens($rendered, $tokens);
     // The picker's own form follows the widget's: forms cannot nest.
     $currency_form = pg_sw_currency_form_html($widget_id, $currencies, get_request_uri());
