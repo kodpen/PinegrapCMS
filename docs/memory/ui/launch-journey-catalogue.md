@@ -12,7 +12,7 @@ module: launch_journey
 - taxes_shipping, while one is missing: [[launch-journey-taxes-shipping]].
 
 ## What are the facts?
-- One array the caller fills from the deciding functions; the file header lists every key and its source. A missing key: unknown, never blocks.
+- One array the caller fills from the deciding functions; the file header lists every key and its source. A missing key: unknown.
 
 ## When does a step block, warn or neither?
 - `pg_launch_journey_rule($key, $facts, $purpose)` answers state (done, todo, unknown), level (blocker, warning, none) and a reason code.
