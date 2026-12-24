@@ -21983,7 +21983,7 @@ const StyleDesigner = (function () {
             __id: '1001', __name: 'PRD-1001', __sku: 'PRD-1001', __short_description: name, __image_alt: name,
             __description: _sdT('Washed linen with a relaxed fit and mother-of-pearl buttons, sewn in small batches.'),
             __details: _sdT('Care: wash at 30 °C and hang to dry.'),
-            __address_name: 'linen-shirt', __sort_order: '10', __created_at: day, __row_type: 'product',
+            __address_name: 'linen-shirt', __sort_order: '10', __created_at: day, __updated_at: day, __row_type: 'product',
             __not_found_message: _sdT('This product could not be found.'),
             __price: _sdMoney(450), __price_formatted: _sdMoney(450), __price_min: _sdMoney(450), __price_max: _sdMoney(520),
             __price_range: _sdMoney(450) + ' – ' + _sdMoney(520), __reference_price: _sdMoney(480),
@@ -52841,6 +52841,7 @@ const StyleDesigner = (function () {
             ['__link_label',        _sdT('View / Expand (whichever applies)')],
             ['__sort_order',        _sdT('Sort order (within the group)')],
             ['__created_at',        _sdT('Date added')],
+            ['__updated_at',        _sdT('Last changed')],
             // Group rows — a catalog listing runs products AND product groups
             // through one template, and these say which kind a row is so
             // visibility can be bound per kind.
@@ -53044,6 +53045,7 @@ const StyleDesigner = (function () {
             ['__detail_url',        _sdT('Page URL (canonical)')],
             ['__sort_order',        _sdT('Sort order (within the group)')],
             ['__created_at',        _sdT('Date added')],
+            ['__updated_at',        _sdT('Last changed')],
             ['__not_found_message',         _sdT('Not-found message')]
         ]},
         { label: _sdT('Price'), tokens: [

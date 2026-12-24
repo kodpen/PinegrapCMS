@@ -13,7 +13,6 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 | `erp_accounts.language` | 456 | the language an account's documents are written in |
 | `erp_cash_transactions` and `erp_cheques`: `account_title`, `account_tax_number` | 434 | the account's name and tax number as they were when the row was written |
 | `erp_waybills`: nine `account_*` columns | 395 | a delivery note drawn again keeps its customer (`decisions-made-schema-89.md`) |
-| `products.created_timestamp` | 385 | the designed widgets' "Date added" (`decisions-made-schema-84.md`) |
 | `products.access_when_paid` | 466 | the access a product sells opens when the order is paid; after PR #19589 |
 
 ## What happens when such a job is dropped?

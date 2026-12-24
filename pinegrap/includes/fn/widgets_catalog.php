@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //
 //   Basic:       ^^__id^^, ^^__name^^, ^^__short_description^^, ^^__description^^,
 //                ^^__address_name^^, ^^__detail_url^^, ^^__sort_order^^,
-//                ^^__created_at^^
+//                ^^__created_at^^, ^^__updated_at^^
 //   Price:       ^^__price^^, ^^__price_formatted^^
 //   Image:       ^^__image_url^^, ^^__image_alt^^, ^^__thumbnail_url^^,
 //                ^^__gallery_count^^
@@ -2420,7 +2420,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $rating_cols$preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
                  $xref_select
              FROM products
@@ -2642,7 +2643,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__details'             => isset($p['details']) ? (string)$p['details'] : '',
             '__detail_url'          => $detail_url,
             '__sort_order'          => (string)$sort_order_val,
-            '__created_at'          => !empty($p['timestamp']) ? date('Y-m-d', (int)$p['timestamp']) : '',
+            '__created_at'          => pg_product_day_text($p['created_timestamp']),
+            '__updated_at'          => pg_product_day_text($p['timestamp']),
 
             // Price — effective (post-discount when one applies).
             //   • __price (numeric, no symbol) — use for math / data attrs
@@ -6446,7 +6448,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
              FROM products
              WHERE products.enabled = 1
@@ -6515,7 +6518,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.shippable, products.taxable, products.reward_points,
                          products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                          products.custom_field_1, products.custom_field_2,
-                         products.custom_field_3, products.custom_field_4
+                         products.custom_field_3, products.custom_field_4,
+                         " . pg_product_day_added_select_sql() . "
                          " . pg_sw_entity_select('product', 'products') . "
                      FROM products
                      INNER JOIN products_groups_xref pgx ON pgx.product = products.id
@@ -6539,7 +6543,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.shippable, products.taxable, products.reward_points,
                  products.seo_score, $_civ_rating_cols$_civ_ai_col$_civ_preorder_cols,
                  products.custom_field_1, products.custom_field_2,
-                 products.custom_field_3, products.custom_field_4
+                 products.custom_field_3, products.custom_field_4,
+                 " . pg_product_day_added_select_sql() . "
                  " . pg_sw_entity_select('product', 'products') . "
              FROM products
              WHERE products.enabled = 1
@@ -7036,6 +7041,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__detail_url'           => '#',
             '__sort_order'           => '',
             '__created_at'           => '',
+            '__updated_at'           => '',
             '__price'                => '',
             '__price_formatted'      => '',
             '__price_min'            => '',
@@ -7313,7 +7319,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__ai_generated'         => pg_ai_fields_note('product', $p),
             '__detail_url'           => $self_url,
             '__sort_order'           => (string)$sort_order_val,
-            '__created_at'           => !empty($p['timestamp']) ? date('Y-m-d', (int)$p['timestamp']) : '',
+            '__created_at'           => pg_product_day_text($p['created_timestamp']),
+            '__updated_at'           => pg_product_day_text($p['timestamp']),
 
             // Price — effective (post-discount when one applies).
             //   • __price (numeric, no symbol) — for math / data attrs
