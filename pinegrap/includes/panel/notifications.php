@@ -501,8 +501,8 @@ if (!defined('PG_PUSH_PENDING_MAX')) {
 // Settings: an operations alert, the overdue receivables digest. Its own push
 // is not sent (pg_ops_alert(), erp_overdue_send()), so the wake-up of an order
 // must not draw it either; the bell shows it as before. So does a row marked
-// for the bell alone (PG_NOTICE_BELL_ONLY): a customer's message the holder of
-// its conversation is told of by a line of their own. Pure.
+// for the bell alone (PG_NOTICE_BELL_ONLY): a WhatsApp reaction or a correction
+// of a message sent before. Pure.
 //
 // @param array $notification
 // @param bool  $ops_push     OPS_ALERT_PUSH

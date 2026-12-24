@@ -217,6 +217,9 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         ws_notify($holder, 'mail_assigned', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $conversation['message_id'], 'actor_id' => (int) $viewer['id']));
     }
 
+    // Taken, given or closed: the people of the box need not look any more.
+    ws_mail_notice_settle($conversation, $checked['fields']);
+
     // It went to a stand-in: its channel says for whom.
     if (function_exists('ws_mail_away_given_line')) {
         ws_mail_away_given_line($conversation, $channel, (int) ($checked['meant_for'] ?? 0), $holder);
@@ -508,8 +511,10 @@ function ws_mail_status_js_strings()
 
 /**
  * An inbox line about a conversation: given to the person (mail_assigned),
- * or its customer wrote again on one they hold (mail_customer). The line's
- * message is the card or the new mail; its subject is the body. It opens
+ * its customer wrote again on one they hold (mail_customer), or wrote in one
+ * nobody holds (mail_unheld). The line's message is the card or the new mail;
+ * the body is its subject, or what a customer wrote last by WhatsApp or SMS,
+ * for the person the line is shown to alone (ws_inbox_row_visible()). It opens
  * the card in its channel, or the conversation on the E-mails screen when
  * its mailbox is kept in no channel (ws_mail_notice_url()).
  *
@@ -518,25 +523,44 @@ function ws_mail_status_js_strings()
  * @param string     $channel_name ws_inbox_place()'s: '#name', or a mailbox's name
  * @param string     $base    the panel's address
  * @param array|null $channel the row's channel
- * @return array title, body, url, icon
+ * @return array title, body, url, icon, who, place
  */
 function ws_mail_inbox_describe($row, $actor, $channel_name, $base, $channel = null)
 {
-    $conversation = ((int) $row['message_id'] > 0) ? db_item("SELECT c.subject, c.customer_name, c.customer_email
+    $conversation = ((int) $row['message_id'] > 0) ? db_item("SELECT c.id, c.subject, c.customer_name, c.customer_email" . (ws_mail_phone_ready() ? ', c.customer_phone' : '') . "
         FROM ws_mail_items i
         INNER JOIN ws_mail_conversations c ON c.id = i.conversation_id
         WHERE i.message_id = '" . (int) $row['message_id'] . "'
         LIMIT 1") : null;
     $customer = is_array($conversation) ? ((trim((string) $conversation['customer_name']) !== '') ? (string) $conversation['customer_name'] : (string) $conversation['customer_email']) : '';
-    $title = ((string) $row['kind'] === 'mail_assigned')
-        ? lang(array('string' => '{var:1} gave you an e-mail conversation in {var:2}', 'vars' => array($actor, $channel_name)))
-        : lang(array('string' => '{var:1} wrote again in {var:2}', 'vars' => array(($customer !== '') ? $customer : lang('The customer'), $channel_name)));
+    $phone = is_array($conversation) ? (string) ($conversation['customer_phone'] ?? '') : '';
+    $customer = ($customer !== '') ? $customer : (($phone !== '') ? '+' . $phone : lang('The customer'));
+
+    if ((string) $row['kind'] === 'mail_assigned') {
+        $title = lang(array('string' => '{var:1} gave you an e-mail conversation in {var:2}', 'vars' => array($actor, $channel_name)));
+    } elseif ((string) $row['kind'] === 'mail_unheld') {
+        // A mailbox kept in no channel is named as a mailbox.
+        $title = ws_channel_is_mailbox($channel)
+            ? lang(array('string' => '{var:1} wrote to the mailbox {var:2}', 'vars' => array($customer, $channel_name)))
+            : lang(array('string' => '{var:1} wrote in {var:2}', 'vars' => array($customer, $channel_name)));
+    } else {
+        $title = lang(array('string' => '{var:1} wrote again in {var:2}', 'vars' => array($customer, $channel_name)));
+    }
+
+    $body = is_array($conversation) ? (string) $conversation['subject'] : '';
+
+    if (($body === '') && ($phone !== '')) {
+        $body = ws_mail_notice_phone_body((int) $conversation['id']);
+    }
 
     return array(
         'title' => $title,
-        'body'  => is_array($conversation) ? (string) $conversation['subject'] : '',
+        'body'  => $body,
         'url'   => ws_mail_notice_url($base, (int) $row['channel_id'], (int) $row['message_id'], $channel, ws_enabled()),
         'icon'  => 'bi-envelope',
+        // The bell's short form (ws_bell_title()): who wrote, and the box.
+        'who'   => ((string) $row['kind'] === 'mail_unheld') ? $customer : '',
+        'place' => ws_inbox_place($channel, null),
     );
 }
 

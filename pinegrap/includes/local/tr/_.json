@@ -3174,6 +3174,7 @@
     "{var:1} wrote again after you opened this conversation ({var:2}): {var:3}": "{var:1}, siz bu konuşmayı açtıktan sonra yeniden yazdı ({var:2}): {var:3}",
     "{var:1} wrote again in {var:2}": "{var:1}, {var:2} kanalında yeniden yazdı",
     "{var:1} wrote in {var:2}": "{var:1}, {var:2} kanalına yazdı",
+    "{var:1} wrote to the mailbox {var:2}": "{var:1}, {var:2} posta kutusuna yazdı",
     "{var:1} wrote {var:2} messages": "{var:1} {var:2} mesaj yazdı",
     "{var:1} you cannot open": "açamadığınız {var:1} tane",
     "{var:1} {suffix:1} waiting for you in the channels.": "Kanallarda sizi bekleyen {var:1} var.",

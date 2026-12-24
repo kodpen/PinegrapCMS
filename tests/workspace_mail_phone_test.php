@@ -266,7 +266,7 @@ function test_workspace_mail_phone_wiring()
 	};
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');", $read('includes/workspace/bootstrap.php'), 'loaded with the Workspace');
-	pg_assert_contains('pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);', $read('includes/fn/whatsapp_webhook.php'), 'a kept message goes to the channel');
+	pg_assert_contains('pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now)', $read('includes/fn/whatsapp_webhook.php'), 'a kept message goes to the channel');
 	pg_assert_contains('$whatsapp_channel_post = pg_whatsapp_channel_check($_POST, USER_ID, $liveform);', $read('includes/settings/contact.save.php'), 'the card checks the channel');
 	pg_assert_contains('pg_whatsapp_channel_save($whatsapp_channel_post, USER_ID);', $read('includes/settings/contact.save.php'), 'and saves it after the account');
 	pg_assert_contains("pg_whatsapp_settings_card_html(pg_whatsapp_app(), pg_whatsapp_channel_field(", $read('includes/fn/whatsapp.php'), 'the card draws the field');
