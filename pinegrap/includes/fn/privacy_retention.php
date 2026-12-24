@@ -1500,8 +1500,10 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
 
         if ((int) ($row['contact_id'] ?? 0) > 0) {
             $input = array('contact_id' => (int) $row['contact_id']);
-        } elseif (((int) ($row['user_id'] ?? 0) > 0) && ((int) ($row['ip_address'] ?? 0) !== 0)) {
-            $input = array('user_id' => (int) $row['user_id']);
+        } elseif ($row) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+            $user_id = pg_privacy_own_form_user_id($row, pg_privacy_member_accounts(pg_privacy_own_forms_asked(array($row)), false));
+            $input = ($user_id > 0) ? array('user_id' => $user_id) : $input;
         }
 
         // The sender's own answers under it are not other people's.
