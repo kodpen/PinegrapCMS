@@ -1,6 +1,7 @@
 ---
 name: reference-label-by-id
 description: How the name of a stored product or page answer is read (Submitted Forms, a form's Summary, feed categories, articleSection): by its id, so also beyond the newest 500; what stays an id
+module: reference_labels
 ---
 
 ## Where does the name of a stored product or page come from?
@@ -12,4 +13,8 @@ description: How the name of a stored product or page answer is read (Submitted 
 - A name two offered products share has the id after it, "Shirt (12)", as in the pick list.
 
 ## What does it cost?
-- The ids of one list are read together and kept for the request; a page's access is asked once.
+- `pg_reference_labels($kind, $ids)` (`includes/fn/reference_labels.php`): one query for the ids, one for others of the same names, kept for the request, a refused id too.
+- A caller with a list hands it over first with `pg_reference_labels_prepare()`: the Submitted Forms answer columns, each batch, and a form's Summary.
+- A feed names one record at a time: two queries for each different product or page, at most 50 records.
+
+Tests: `tests/reference_labels_test.php`.
