@@ -7486,6 +7486,80 @@ function change_email_campaign_profile_action() {
     }
 }
 
+/* What Create Campaign Profile starts with follows the action: a notice goes
+   at once and to every customer, a follow-up a day later and to opted-in
+   contacts (pg_campaign_profile_starts(), in the form's data attribute; Edit
+   Campaign Profile carries none, so nothing moves there). The delay and the
+   purpose each follow until a person sets them. A form that comes back from
+   a refused save, or from the browser's Back, holds what was sent: a value
+   that is not its action's start was set by a person. */
+var pg_campaign_profile_starts = {
+
+    // The start of an action, with a reservation counted from its event or not.
+    of: function (starts, action, from_event) {
+        var start = starts[action] || starts[''];
+
+        return { length: from_event ? start.event_length : start.length, unit: start.unit, purpose: start.purpose };
+    },
+
+    // The boxes to fill for the start now asked for: those nobody has set.
+    moves: function (start, touched) {
+        var moves = {};
+
+        if (!touched.delay) {
+            moves.schedule_length = start.length;
+            moves.schedule_unit = start.unit;
+        }
+
+        if (!touched.purpose) {
+            moves.purpose = start.purpose;
+        }
+
+        return moves;
+    },
+
+    bind: function (form) {
+        var self = this;
+        var starts = JSON.parse(form.getAttribute('data-pg-profile-starts'));
+        var fields = form.elements;
+
+        var asked = function () {
+            var from_event = (fields.action.value === 'calendar_event_reserved')
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+
+            return self.of(starts, fields.action.value, from_event);
+        };
+
+        var start = asked();
+        var touched = {
+            delay: (fields.schedule_length.value !== start.length) || (fields.schedule_unit.value !== start.unit),
+            purpose: fields.purpose.value !== start.purpose
+        };
+
+        $(form).on('input change', '[name="schedule_length"], [name="schedule_unit"]', function () {
+            touched.delay = true;
+        });
+
+        $(form).on('change', '[name="purpose"]', function () {
+            touched.purpose = true;
+        });
+
+        $(form).on('change', '[name="action"], [name="schedule_period"], [name="schedule_base"]', function () {
+            $.each(self.moves(asked(), touched), function (name, value) {
+                if (fields[name].value !== value) {
+                    fields[name].value = value;
+                }
+            });
+        });
+    }
+};
+
+$(function () {
+    $('form[data-pg-profile-starts]').each(function () {
+        pg_campaign_profile_starts.bind(this);
+    });
+});
+
 /* The expiration date that hangs off a private-folder grant. Shown when the
    folder is ticked, hidden when it is not - derived from the checkbox rather
    than driven by a click handler, because "select all" ticks boxes
