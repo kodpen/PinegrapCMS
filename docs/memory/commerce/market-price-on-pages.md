@@ -15,11 +15,11 @@ module: markets_site, market_prices, market_cart
 - `pg_product_price_shown($id, $base, $offer)` (`includes/fn/market_prices.php`): `list`, `price`, `market`. With `market` true the figures are in the market's currency: print them with `pg_shown_money()`, `pg_shown_money_text()` or `pg_shown_price_block()`, never with `pg_visitor_money()`, which converts a second time.
 - `pg_product_price_output($id, …)` is `prepare_price_for_output()` for a product. `pg_price_range_shown(get_price_range(…))` gives a group's range, whose base keys stay in base.
 - A list calls `pg_market_prices_read($ids)` first: one query for its fixed prices (a list of 100 products: 236 queries before, 237 after). A page of group cards reads them once per group.
-- `get_discounted_product_prices()` keeps the offers it read in `pg_market_visitor_offers()`; the array it returns stays in base.
+- `get_discounted_product_prices()` keeps the offers it read in `pg_market_visitor_offers()`, on every site, whoever asks (a feed job is a visitor in no market); the array it returns stays in base.
 - `pg_product_jsonld_price()` (`includes/fn/seo.php`) gives the structured data the market's price, its currency and the offer's end date.
 
 ## Which pages do not yet?
-- The designed Catalog List (its price sort and filter too), Catalog Item View and Product carousel (`includes/fn/widgets_catalog.php`), and the catalog RSS and the product feed's sale prices. They still print the base price converted.
+- The designed Catalog List (its price sort and filter too), Catalog Item View and Product carousel (`includes/fn/widgets_catalog.php`): they still print the base price converted. The catalog RSS names the base price in the base currency. A product feed gives the cart's price (`market-product-feed.md`).
 
 ## What does the reference price line show there?
 - A product with a fixed price reads its own history in that market (`market-price-history.md`): the lowest price there once the window is covered, else the current one; a compare-at price is a base figure and is left out beside a fixed price. A converted product keeps its lowest price, converted.
