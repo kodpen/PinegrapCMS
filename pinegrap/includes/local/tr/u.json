@@ -184,6 +184,7 @@
     "Units sold by day": "Günlere göre satılan adet",
     "Units sold by month": "Aylara göre satılan adet",
     "Units sold by year": "Yıllara göre satılan adet",
+    "Units under “No date” have no ship date because their shipping method has no Handling Time and Base Transit Time, or because nobody entered a date; the ship date is entered on the order.": "“Tarihsiz” altındaki adetlerin nakliye tarihi, nakliye yönteminde Hazırlama Süresi ve Teslimat Süresi olmadığı ya da kimse tarih girmediği için boştur; nakliye tarihi siparişin üzerinden girilir.",
     "Unknown": "Bilinmeyen",
     "Unknown Bot Filtering": "Bilinmeyen Bot Filtreleme",
     "Unknown action.": "Bilinmeyen işlem.",
