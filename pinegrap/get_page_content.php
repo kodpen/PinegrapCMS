@@ -380,14 +380,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 foreach ($_css_arr as $_cf) {
                     if (!is_array($_cf) || (isset($_cf['enabled']) && $_cf['enabled'] === false)) continue;
                     if (!empty($_cf['meta']) || !isset($_cf['type']) || $_cf['type'] !== 'external-css') continue;
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     if (pg_design_is_icons_url(isset($_cf['content']) ? $_cf['content'] : '')) $pg_design_own_icons = true;
                 }
                 foreach ($_css_arr as $_cf) {
                     if (isset($_cf['enabled']) && $_cf['enabled'] === false) continue;
                     // A row limited to some pages of the design (a page's own
                     // stylesheet) is left out everywhere else.
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     $_ctype = isset($_cf['type']) ? $_cf['type'] : 'css';
                     $_meta  = isset($_cf['meta']) ? $_cf['meta'] : '';
 
@@ -480,7 +480,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if (isset($_jf['enabled']) && $_jf['enabled'] === false) continue;
                     // A page's own script (an import keeps each page's) runs
                     // on that page only.
-                    if (!pg_design_asset_on_page($_jf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_jf, $page_body_id)) continue;
                     $_jtype = isset($_jf['type']) ? $_jf['type'] : 'js';
                     // A sentinel row (pg_design_asset_is_sentinel()) prints
                     // the software's own script; any other meta value is
@@ -6529,7 +6529,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // stylesheet rows links that file already.
             if ($style_layout == 'visual_designer') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
-                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_id);
+                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_body_id);
                 if ($pg_classic_theme) {
                     $theme_id = $pg_classic_theme['id'];
                     $theme_name = $pg_classic_theme['name'];
