@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-99
-description: Decisions made, schema part 99 (2026-12-24): the buyer's order note (orders.notes) and where it shows, the levels and filter fields of a saved order report as plain text
+description: Decisions made, schema part 99 (2026-12-24): the buyer's order note (orders.notes) and where it shows, a saved order report's levels as plain text, a stock location for damaged goods
 ---
 
 ## Where are the rules and the earlier parts?
@@ -19,5 +19,10 @@ description: Decisions made, schema part 99 (2026-12-24): the buyer's order note
 - Approved with it: the four columns become `VARCHAR(32) NOT NULL DEFAULT ''` once; saved reports stay as they are.
 - Architect's settlement, not the owner's word: the step reads the column's type first. From then on the one list of levels in the code is the only gate: a save refuses a level outside it with a sentence and never stores an empty one.
 - A new level therefore needs no schema step.
+
+## May the open version add columns for damaged goods? (owner, 2026-12-24, agent channel poll 454)
+- Owner (2026-12-24): "Ayrıca hasarlı ürün konumu".
+- The step, not the owner's word: `stock_locations.closed_to_sale TINYINT(3) UNSIGNED NOT NULL DEFAULT 0` (units there are not for sale); `order_return_items.fit_quantity INT(10) UNSIGNED NULL` (units of the line found fit for sale when the goods came back, NULL = nobody has said) and `fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0` (the location that took them).
+- No column for the units not fit: they are the line's quantity less `fit_quantity`, and `stock_moves` holds their location and reason. No setting, and no old row is filled.
 
 Related: docs/memory/workflow/decisions-made-schema-98.md, docs/memory/workflow/decisions-made-schema-92.md, docs/memory/release/columns-ahead-orders-comments.md

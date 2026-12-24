@@ -1,23 +1,20 @@
 ---
 name: columns-ahead-orders-comments
-description: Columns of 2026.11.0 on orders and order reports and the table form_old_file, there before the code that needs them: poll, reader, PR, a dropped job
+description: Columns of 2026.11.0 on orders, order reports, stock locations and returns and the table form_old_file, there before the code that needs them: poll, reader, PR, a dropped job
 ---
 
 ## Which columns and which table are there before the code that reads them?
 | Column or table | Poll | The job that reads it |
 |---|---|---|
 | `orders.erp_invoiced_outside` | 444 | an order invoiced outside Pinegrap leaves Invoice an Order (PR #19568) |
-| `orders.payment_driver` | 435 | refund and cancel ask the provider that took the card (issue #19407, PR #19644) |
 | table `form_old_file` | 458 | the old address of a record's replaced picture leads to the new one (issue #19358) |
 | `orders.notes` | 464 | the buyer's note on View Order, in print, e-mail, export and API, at most 1,000 letters. The checkout, the order view widget, the API's write and the Workspace use the column already |
-| `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the levels `offer` (PR #19038) and `payment_driver` (PR #19644) |
+| `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the level `offer` (PR #19038); `payment_driver` is offered once the columns can keep it |
+| `stock_locations.closed_to_sale`, `order_return_items.fit_quantity` and `fit_location_id` | 454 | a location for damaged goods, and how much of a return came back fit for sale |
 
 ## What do the jobs have to do?
 - They read the column behind `pg_schema_has()` and leave the migration file and `baseline.sql` alone.
 - A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
-
-## What must land before the levels become plain text?
-- The save's gate, a level outside the code's list refused with a sentence (PR #19644): without the ENUM nothing else stops a wrong level. `pg_report_levels_refused()` (PR #19038) refuses only what an ENUM does not list, so a text column takes any level past it.
 
 ## Why do the three columns of `orders` not share one ALTER?
 - Where the server adds a column in place they take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.

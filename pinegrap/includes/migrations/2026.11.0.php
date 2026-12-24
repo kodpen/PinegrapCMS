@@ -349,6 +349,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_notes();            // 11.0.370
 	upgrade_2026_11_0_form_old_file();          // 11.0.371
 	upgrade_2026_11_0_order_report_levels();    // 11.0.372
+	upgrade_2026_11_0_damaged_stock();          // 11.0.373
 
 }
 
@@ -12433,5 +12434,22 @@ function upgrade_2026_11_0_order_report_levels() {
 	}
 
 	install_note(lang('Order Reports: a saved report can hold a new kind of grouping or filter without another database step. The saved reports are not changed.'));
+
+}
+
+// 11.0.373 - Damaged goods in stock. stock_locations.closed_to_sale: 1 for a
+// location whose units are not for sale, 0 for every location that is there.
+// order_return_items.fit_quantity: the units of a returned line found fit for
+// sale when the goods came back, NULL while nobody has said, as for every
+// return from before this step; fit_location_id: the location that took them,
+// 0 for none. The units not fit are the line's quantity less fit_quantity;
+// their location and reason stand in stock_moves. No row is changed.
+function upgrade_2026_11_0_damaged_stock() {
+
+	install_add_column('stock_locations', 'closed_to_sale', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+	install_add_column('order_return_items', 'fit_quantity', "INT(10) UNSIGNED NULL DEFAULT NULL");
+	install_add_column('order_return_items', 'fit_location_id', "INT(10) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A stock location can be marked as not for sale, and a return can record how many units came back fit for sale. The locations and returns already there are not changed.'));
 
 }

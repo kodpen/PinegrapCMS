@@ -4493,6 +4493,8 @@ CREATE TABLE `order_return_items` (
   `return_id` int(10) unsigned NOT NULL DEFAULT 0,
   `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
   `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `fit_quantity` int(10) unsigned DEFAULT NULL,
+  `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -6009,6 +6011,7 @@ CREATE TABLE `stock_locations` (
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `closed_to_sale` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `stock_moves` (
