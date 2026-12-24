@@ -58,6 +58,8 @@
  *                    still waits for its first design (pg_design_later_settle())
  * - broken_links     int, the seo_issue rows of code link_broken_internal,
  *                    or 'never' when the SEO structure check has never run
+ * - sample_products  bool, a sample product of an opened design template is on
+ *                    sale unchanged (read while the shop is on)
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -103,7 +105,8 @@ function pg_launch_journey_purpose($purpose)
  *
  * - card  shown on the set-up card; false for a check only the go-live
  *         screen asks (maintenance mode, which "Go live" turns off itself;
- *         broken internal links, found by the SEO check)
+ *         broken internal links, found by the SEO check; the design
+ *         template's sample products still on sale)
  *
  * @return array<string,array>
  */
@@ -123,6 +126,7 @@ function pg_launch_journey_catalogue()
         'team'          => array('card' => true),
         'maintenance'   => array('card' => false),
         'broken_links'  => array('card' => false),
+        'sample_products' => array('card' => false),
     );
 }
 
@@ -591,6 +595,13 @@ function pg_launch_journey_rule($key, $facts, $purpose)
             }
 
             return ((int) $facts['broken_links'] > 0) ? pg_launch_journey_answer('todo', 'warning', 'broken') : pg_launch_journey_answer('done');
+
+        case 'sample_products':
+            if (!$has('sample_products')) {
+                return $unknown;
+            }
+
+            return $facts['sample_products'] ? pg_launch_journey_answer('todo', 'warning', 'on_sale') : pg_launch_journey_answer('done');
     }
 
     return $unknown;
@@ -680,7 +691,7 @@ function pg_launch_journey_golive_check($purpose, $facts, $hidden)
     $hidden = pg_launch_journey_hidden_clean($hidden);
     $check = array('blockers' => array(), 'warnings' => array());
 
-    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose, $facts), array('broken_links')) as $key) {
+    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose, $facts), array('sample_products', 'broken_links')) as $key) {
         $row = array('key' => $key) + pg_launch_journey_rule($key, $facts, $purpose);
 
         if ($row['level'] === 'blocker') {
@@ -888,6 +899,8 @@ function pg_launch_journey_step_face($key)
             return $face(lang('Team'), 'bi-people', 'team', 'add_user.php');
         case 'broken_links':
             return $face(lang('Broken internal links'), 'bi-link-45deg', 'warning', 'view_pages.php?filter=seo_broken_links');
+        case 'sample_products':
+            return $face(lang('Sample products'), 'bi-box-seam', 'shop', 'view_products.php');
         default:
             return $face(lang('Maintenance mode'), 'bi-cone-striped', 'warning', '#settings/maintenance/pgset-maintenance');
     }
@@ -1050,6 +1063,8 @@ function pg_launch_journey_step_line($row, $facts)
         'maintenance:on'                   => lang('Maintenance mode is on'),
         'broken_links:'                    => lang('No internal link points nowhere'),
         'broken_links:never_checked'       => lang('The SEO check has never run on this site'),
+        'sample_products:'                 => lang('No sample product of the design template is on sale'),
+        'sample_products:on_sale'          => lang('Sample products of the design template are still on sale: change them or remove them'),
     );
 
     $code = $row['key'] . ':' . (($row['state'] === 'done') ? '' : $row['reason']);

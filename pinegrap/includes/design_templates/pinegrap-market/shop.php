@@ -146,7 +146,6 @@ $catalog = array(
     'details' => array(
         lang('Made by hand in small numbers, so each piece is a little different.'),
         lang('Packed and sent by us with tracked delivery; 30 days to return.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );
