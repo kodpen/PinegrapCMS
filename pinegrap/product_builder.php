@@ -2048,6 +2048,14 @@ function pg_pb_save_new_product()
         ? $_POST['allowed_zones']
         : array();
 
+    // The shipping panel is not drawn while Shipping is off, so nobody was
+    // asked: the product takes what a new one starts with, and every zone.
+    if (!defined('ECOMMERCE_SHIPPING') || !ECOMMERCE_SHIPPING) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+        $common['shippable'] = pg_new_product_unasked_shippable($common) ? '1' : '';
+        $zone_ids = pg_pb_new_product_zone_ids();
+    }
+
     $product_name       = isset($_POST['name']) ? trim($_POST['name']) : '';
     $short_description  = isset($_POST['short_description']) ? trim($_POST['short_description']) : '';
     $full_description   = isset($_POST['full_description']) ? $_POST['full_description'] : '';
