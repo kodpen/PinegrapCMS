@@ -296,6 +296,22 @@ function erp_quantity_text($quantity)
 }
 
 /**
+ * A line's quantity with its unit's name beside it ("1.62 kilogram"), escaped
+ * for a panel screen; the quantity alone for a line without a unit.
+ *
+ * @param float|string $quantity
+ * @param string       $unit_code  UN/ECE Recommendation 20 code
+ * @return string  HTML
+ */
+function erp_quantity_unit_html($quantity, $unit_code)
+{
+    $unit_code = trim((string) $unit_code);
+
+    return h(erp_quantity_text($quantity))
+        . (($unit_code !== '') ? ' <span class="fg-secondary">' . h(erp_waybill_unit_label($unit_code)) . '</span>' : '');
+}
+
+/**
  * A decimal written as a document wrote it (a UBL unit price such as
  * "1250.50" or "0.123456") for the screen, in the panel's number format,
  * with as many decimals as the value carries and trailing zeros dropped:
