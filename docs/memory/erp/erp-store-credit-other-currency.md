@@ -14,6 +14,11 @@ description: An order paid in another currency than its invoice's and given back
 - With the automatic exchange difference setting off there is no such row; the gap stays on the account and the statement shows it.
 - `erp_store_credit_money_count()` and `erp_store_credit_entry()` (`includes/erp/settlement.php`), both pure.
 
+## Which day does the difference carry, and what takes it back?
+- The last movement that settled the order's money: invoice, receipt, payment back or store credit entry; the first open day when that one is locked (`erp_store_credit_settled_day()`).
+- A cancelled receipt or payment back of the order, or a bounced cheque, takes it back on the day it is turned round itself (`erp_store_credit_withdraw_difference()`). The receipt recorded in its place brings a new one.
+- It never stands beside the invoice's own difference for the same money: an invoice closed with money of another currency gets none (`erp_fx_post_difference()`).
+
 ## And a return in pieces?
 - Each piece takes its share at the invoice's rate, the last one the rest of the home value, so the pieces add up to the cent. While money of the order is left, nothing has closed and no difference is written.
 

@@ -68,6 +68,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
 	// The writers around the UPDATE need a MySQL connection

@@ -1512,6 +1512,10 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
     $reopened = erp_txn_reopened_ids($settlements);
     $GLOBALS['_erp_tx_withdrawn'][] = (int) $ledger_id;
 
+    if (!erp_store_credit_withdraw_difference((int) $ledger_id, (int) $created_by, $left)) {
+        return false;
+    }
+
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 

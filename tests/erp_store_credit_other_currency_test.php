@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
@@ -114,6 +115,78 @@ function test_erp_store_credit_other_currency_beside_the_invoices_own()
 	// 3,333 yen paid with 22.33 dollars: the cent's rounding hides a yen.
 	pg_assert_same(array('entries' => array(erp_store_credit_other_entry(333300, 2233, 0)), 'left' => 0),
 		erp_store_credit_other_run(array(erp_store_credit_other_row('USD', 2233, 2233)), array(333300), array(), 333300, 'JPY', 0.0067));
+}
+
+// The receipt was cancelled, which took the difference back; the one recorded
+// in its place on another day brings its own, and only then.
+function test_erp_store_credit_other_currency_written_again_after_a_cancel()
+{
+	$money = erp_store_credit_money_count(array(erp_store_credit_other_row('USD', 11600, 11600, '2026-12-11')), array(), 'EUR', 1.14, 10000, 'erp_store_credit_other_rate');
+	$posted = array('amount' => 10000, 'base' => 11400, 'difference' => 0);
+
+	pg_assert_same(erp_store_credit_other_entry(0, 0, 200), erp_store_credit_entry(10000, $posted + array('withdrawn' => true), $money, 1.14));
+	pg_assert_same(erp_store_credit_other_entry(0, 0), erp_store_credit_entry(10000, $posted + array('withdrawn' => false), $money, 1.14), 'an old record is not repaired');
+
+	$none = erp_store_credit_money_count(array(), array(), 'EUR', 1.14, 10000, 'erp_store_credit_other_rate');
+	pg_assert_same(erp_store_credit_other_entry(0, 0), erp_store_credit_entry(10000, $posted + array('withdrawn' => true), $none, 1.14), 'no receipt yet');
+}
+
+// A cancelled receipt, a cancelled payment back and a bounced cheque all take
+// their allocations off here, and the order's difference goes on their day.
+function test_erp_store_credit_other_currency_difference_goes_with_the_receipt()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+define('BASE_CURRENCY_CODE', 'USD');
+define('ERP_FX_ENABLED', 1);
+function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+function escape($value) { return (string) $value; }
+function erp_lock_date() { return ''; }
+function erp_lock_rows($table, array $ids) { return true; }
+function erp_overdue_column_exists($table, $column) { return true; }
+function db_value($sql) { return (strpos($sql, 'SELECT c.order_id') === 0) ? 9 : 0; }
+function db_item($sql) { return array(); }
+function db_items($sql)
+{
+	return ((strpos($sql, "d.doc_type = 'store_credit_order'") !== false) && (strpos($sql, "d.doc_id = '9'") !== false))
+		? array(array('id' => 7, 'account_id' => 2, 'doc_date' => '2026-12-12', 'direction' => 'credit', 'amount' => 200, 'amount_base' => 200, 'currency' => 'USD', 'description' => '')) : array();
+}
+$GLOBALS['posted'] = array();
+function erp_account_post($m) { $GLOBALS['posted'][] = $m['kind'] . ' ' . $m['doc_type'] . ' ' . $m['doc_id'] . ' ' . $m['direction'] . ' ' . $m['amount'] . ' ' . $m['doc_date']; return 8; }
+function erp_account_refresh_balance($id) { return true; }
+foreach (array('money', 'fx', 'settlement', 'cash') as $file) { require $pg_dir . '/includes/erp/' . $file . '.php'; }
+echo json_encode(array('ok' => erp_txn_unsettle_all(71, 1, '2026-12-20'), 'posted' => $GLOBALS['posted']));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('ok' => array(), 'posted' => array('fx_diff cancel 7 debit 200 2026-12-20')), $run);
+	}
+}
+
+// Money allocated in another currency leaves the invoice without a difference
+// of its own (erp_fx_post_difference()), so the same money is never in two.
+function test_erp_store_credit_other_currency_is_not_beside_the_invoices_difference()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+define('BASE_CURRENCY_CODE', 'USD');
+define('ERP_FX_ENABLED', 1);
+function escape($value) { return (string) $value; }
+function db_value($sql) { return (strpos($sql, 'SELECT exchange_rate') === 0) ? '1.14' : ((strpos($sql, "t.currency <> 'EUR'") !== false) ? 1 : 0); }
+$GLOBALS['posted'] = 0;
+function erp_account_post($m) { $GLOBALS['posted']++; return 8; }
+require $pg_dir . '/includes/erp/money.php';
+require $pg_dir . '/includes/erp/fx.php';
+echo json_encode(array('ok' => erp_fx_post_difference(array('id' => 4, 'account_id' => 2, 'direction' => 'sales', 'currency' => 'EUR')), 'posted' => $GLOBALS['posted']));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('ok' => true, 'posted' => 0), $run);
+	}
 }
 
 // The Refund step of the order card and the store credit read the order's
