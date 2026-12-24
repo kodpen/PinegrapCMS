@@ -146,19 +146,20 @@ function test_form_photo_every_delete_door_takes_the_copies()
 	}
 }
 
-/** A file that is deleted at the moment its copy is encoded. */
+/** A file that is deleted while its copy is made: gone once the encode is over. */
 class Form_Photo_Going_Stream
 {
 	public static $file = '';
 	public static $cache = '';
+	public static $encoding = false;
 	public static $gone = false;
 	public $context;
 	private $handle;
 
 	public function stream_open($path, $mode, $options, &$opened)
 	{
-		// The .try mark stands while the copy is being made.
-		self::$gone = self::$gone || (bool) glob(self::$cache . '/*/*.try');
+		// The .try mark stands while the copy is encoded.
+		self::$encoding = self::$encoding || (bool) glob(self::$cache . '/*/*.try');
 		$this->handle = fopen(self::$file, 'rb');
 
 		return true;
@@ -171,7 +172,13 @@ class Form_Photo_Going_Stream
 	public function stream_stat() { return fstat($this->handle); }
 	public function stream_set_option($option, $arg1, $arg2) { return false; }
 	public function stream_close() { fclose($this->handle); }
-	public function url_stat($path, $flags) { return self::$gone ? false : stat(self::$file); }
+
+	public function url_stat($path, $flags)
+	{
+		self::$gone = self::$gone || (self::$encoding && !glob(self::$cache . '/*/*.try'));
+
+		return self::$gone ? false : stat(self::$file);
+	}
 }
 
 function test_form_photo_deleted_while_its_copy_is_made_leaves_none()
@@ -180,6 +187,7 @@ function test_form_photo_deleted_while_its_copy_is_made_leaves_none()
 	form_photo_jpeg($folder . '/p.jpg');
 	Form_Photo_Going_Stream::$file = $folder . '/p.jpg';
 	Form_Photo_Going_Stream::$cache = $folder . '/img';
+	Form_Photo_Going_Stream::$encoding = false;
 	Form_Photo_Going_Stream::$gone = false;
 	stream_wrapper_register('pgformphoto', 'Form_Photo_Going_Stream');
 
