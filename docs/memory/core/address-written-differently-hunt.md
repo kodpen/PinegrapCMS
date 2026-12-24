@@ -25,6 +25,6 @@ module: pasted_address
 
 ## What is left?
 - An address with a dotless ı is refused without naming the letter (#18519).
-- A number typed with spaces in the Contacts search box is one word since #18597 (`ui/list-search-phone-number.md`). Ctrl+K does not search phones.
+- A number typed with spaces in the Contacts search box is one word since #18597 (`ui/list-search-phone-number.md`). Ctrl+K finds an order by its phone (`workspace/order-search-own-address.md`), a contact not.
 
 Related: docs/memory/platform/sms-provider-layer.md

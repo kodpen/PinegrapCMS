@@ -27,7 +27,6 @@ module: cash_on_delivery
 ## What was left?
 - Decisions: #19401 the invoice's payment method, #19402 many payments at once, #19404 the due date, #19405 orders with nothing to deliver.
 - Held files: #19403 the Order View widget's timeline, #19406 the Geliver amount after a return invoice.
-- The search box (Ctrl+K) does not find a tracking number.
 - Not tried: a real carrier label, a texted code, a designed site's order page, a market's currency.
 
 Tests: `tests/shop_paid_at_the_door_test.php`, `tests/order_list_quick_test.php`.
