@@ -7617,6 +7617,7 @@
     "slope": "pist",
     "slopes": "pistler",
     "slowness, editor's letter": "yavaşlık, editörün mektubu",
+    "slug may hold only the letters A to Z, digits, hyphens and single underscores, up to 245 characters. {var:1} would do.": "slug yalnızca A'dan Z'ye harfler, rakamlar, kısa çizgi ve tek alt çizgi içerebilir, en çok 245 karakter. {var:1} uygun olur.",
     "small classes, safe, teachers, long day, reports": "küçük sınıflar, güvenli, öğretmenler, uzun gün, karneler",
     "small gifts, cheap, stocking fillers, under budget": "küçük hediyeler, uygun fiyatlı, ufak sürprizler, bütçe dostu",
     "small group, local guide, family hotel, licensed, protected": "küçük grup, yerel rehber, aile oteli, lisanslı, güvenceli",
