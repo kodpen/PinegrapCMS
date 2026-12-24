@@ -8,9 +8,10 @@ module: page_copy_parts, experiments_sheet, page_versions, page_bundles_screen
 - A busy site's home page is redesigned over two weeks: a copy or a new version as a draft, a colleague correcting the live page meanwhile, an experiment on part of the visitors, a release at night by the general job, the way back in the morning. Sandbox, real browser, as designer, colleague and visitor (2026-12-23).
 
 ## What does a live page get from a draft beside its layout?
-- `pg_page_copy_onto_live($draft, $live, $user_id)` (`includes/fn/page_copy_parts.php`), called after a new version is published from the editor and after "Publish the winner":
+- `pg_page_copy_onto_live($draft, $live, $user_id)` (`includes/fn/page_copy_parts.php`), called for each replacement a release bundle or a new version writes, and after "Publish the winner":
 - The form. Fields and settings belong to a page, not to the form widget, so a form first added in the draft had none on the live page and a visitor's message was stored nowhere. A page without a form takes the draft's settings and form name; one with a form keeps its settings and gets the missing fields. No field is deleted; one the new design draws no more is kept, not required.
 - The files. A stylesheet or script limited to some pages (`pages` in `style_custom_css` / `_js`) that names the draft names the live page too.
+- Take it back: the page's own form asks for its fields again; what was sent in the new form stays.
 - An experiment's start gives the live page the variant's form as well (`$beside`): both designs post to the live page. The page's own fields stay as they are, a field only the variant draws is not required.
 
 ## What else was fixed?
@@ -25,7 +26,7 @@ module: page_copy_parts, experiments_sheet, page_versions, page_bundles_screen
 - Experiment: the variant's body with the live page's title and address; its form's message is stored.
 
 ## Which issues were opened?
-- #19195 the same form and files for a release bundle (`page_bundles.php` was held); #19196 a new version's style changes are live at Save; #19197 files of a served variant; #19198 a design taken back cannot replace the page again; #19199 a planned release after a correction. #19196, #19198 and #19199 need a decision.
+- #19196 a new version's style changes are live at Save; #19197 files of a served variant; #19198 a design taken back cannot replace the page again; #19199 a planned release after a correction. #19196, #19198 and #19199 need a decision.
 
 ## What was not tried?
 - The page cache's stored copies of the home page: its form keeps the page out of the cache on the sandbox. The customer's comments on a preview link after the release; a link from another site to a section (`/#prices`) the new design no longer has: no screen promises to report it.

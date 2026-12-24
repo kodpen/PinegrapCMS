@@ -202,6 +202,12 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
         }
 
         if (isset($own[$name])) {
+            // A field that comes back into the design is asked for again.
+            if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
+                || (!empty($field['rules']) && empty($own[$name]['rules'])))) {
+                $dropped++;
+            }
+
             $field = $beside ? $own[$name] : array_merge($field, array('id' => (int) $own[$name]['id']));
         } else {
             $field['id'] = 0;
@@ -237,7 +243,8 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
  * added in the draft has none on the live page, and what a visitor sent
  * there was stored nowhere. A page with no form takes the draft's settings
  * under the draft's form name (the draft's own form gets the next free one);
- * a page that has one keeps its settings.
+ * a page that has one keeps its settings. Named twice, a page's own layout
+ * says which of its fields are asked for: a page taken back.
  *
  * @param int  $draft_page_id
  * @param int  $live_page_id
@@ -250,7 +257,7 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
     $draft = (int) $draft_page_id;
     $live = (int) $live_page_id;
 
-    if (($draft <= 0) || ($live <= 0) || ($draft === $live) || !pg_cf_page_form_ready()) {
+    if (($draft <= 0) || ($live <= 0) || !pg_cf_page_form_ready()) {
         return false;
     }
 
@@ -294,6 +301,17 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
 
     foreach (pg_cf_load_page_fields($live) as $field) {
         $ids[mb_strtolower((string) $field['name'], 'UTF-8')] = (int) $field['id'];
+    }
+
+    // The writer drops an upload folder the signed-in person may not edit;
+    // in the general job nobody is signed in. The draft's own field has the
+    // folder its designer was allowed to choose.
+    if (pg_cf_form_fields_has_column('upload_folder_id')) {
+        db("UPDATE form_fields own_field, form_fields draft_field
+            SET own_field.upload_folder_id = draft_field.upload_folder_id
+            WHERE own_field.page_id = '$live' AND draft_field.page_id = '$draft'
+                AND own_field.form_type = 'custom' AND draft_field.form_type = 'custom'
+                AND own_field.name = draft_field.name AND own_field.upload_folder_id = 0");
     }
 
     foreach ($widgets as $widget) {

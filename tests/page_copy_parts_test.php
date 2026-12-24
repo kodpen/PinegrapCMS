@@ -93,6 +93,10 @@ function test_page_copy_form_fields_of_a_replaced_form()
 	pg_assert_same(array(), $out[2]['rules'], 'nor by a rule');
 
 	pg_assert_same(array(), pg_page_copy_form_fields(array(_test_page_copy_field('e-mail')), array($own[0]), false), 'the same form is not written again');
+
+	// Taken back: the own form draws its field again, and asks for it again.
+	$out = pg_page_copy_form_fields(array(_test_page_copy_field('company')), array(_test_page_copy_field('company', array('id' => 6, 'required' => 0))), false);
+	pg_assert_same(array(1), array_column($out, 'required'), 'required again');
 }
 
 // While an experiment shows both designs the page's own form stays as it is.
@@ -110,7 +114,8 @@ function test_page_copy_form_fields_beside_the_page_own_form()
 function test_page_copy_onto_live_is_called_where_a_draft_goes_live()
 {
 	foreach (array(
-		array('/includes/fn/page_versions.php', 'pg_page_copy_onto_live((int) $version[\'draft_page_id\'], (int) $version[\'live_page_id\']'),
+		array('/includes/fn/page_bundles.php', 'pg_page_copy_onto_live($draft_id, $live_id, (int) $user[\'id\'])'),
+		array('/includes/fn/page_bundles.php', 'pg_page_copy_form_onto($live_id, $live_id, (int) $user[\'id\'])'),
 		array('/includes/fn/experiments_sheet.php', 'pg_page_copy_onto_live((int) $variant[\'draft_page_id\'], (int) $live[\'page_id\']'),
 		array('/includes/fn/experiments_sheet.php', 'pg_page_copy_form_onto((int) $draft, (int) $experiment[\'page_id\'], (int) $experiment[\'created_user_id\'], true)'),
 		array('/duplicate_page_f.php', 'pg_page_copy_design_files($page_id, $new_page[\'id\'])'),
