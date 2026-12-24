@@ -184,13 +184,14 @@ foreach ($items as $item) {
 
     if ($applied && ($skip === '')) {
         list($diff, $note) = erp_stock_count_line_made($moved, (int) $item['product_id'], $system, $diff);
+        $note = (($note === '') && ($scan_stock !== null)) ? erp_stock_count_applied_note((int) $item['counted'], $system + $diff) : $note;
     }
 
     $total_diff += abs($diff);
 
     if ($open && ($skip === '')) {
         $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';
-        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system);
+        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system, (($scan_stock === null) || ($scan_stock === $system)) ? 0 : pg_pack_held_total((int) $item['product_id']));
         $unkept += ($scan_stock === null) ? 1 : 0;
     }
 
@@ -296,6 +297,7 @@ pg_page_shell([
                         <button type="submit" class="btn btn-solid theme-primary w-100">' . lang('Add to the count') . '</button>
                     </div>
                     </div>
+                    <p class="form-text mt-3 mb-0">' . lang('Count the pieces of paid orders waiting to be sent too: they stay reserved for those orders.') . '</p>
                 </div>
             </form>' : '') . '
 

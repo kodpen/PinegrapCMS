@@ -785,6 +785,18 @@ function pg_pack_held_rows($product_id)
 }
 
 /**
+ * The units of a product that orders waiting to be sent hold, over every
+ * stock location: what stands on the shelf beyond the product's stock.
+ *
+ * @param int $product_id
+ * @return int
+ */
+function pg_pack_held_total($product_id)
+{
+    return (int) array_sum(array_column(pg_pack_held_rows($product_id), 'units'));
+}
+
+/**
  * What follows a pack closed short: the counts the packer set, one audit
  * line, staff told (pack_short, once a day) and order.pack_short. A count
  * is the units found on the shelf less those that orders waiting to

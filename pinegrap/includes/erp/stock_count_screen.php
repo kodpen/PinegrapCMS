@@ -15,6 +15,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
 /**
  * Whether the stock history knows what a count changed: every total written
  * on a site with stock locations leaves a move, so it does from the day the
@@ -212,4 +214,22 @@ function erp_stock_count_code_refusal($code)
     $found = pg_barcode_scan_product($code);
 
     return (string) $found['refusal'];
+}
+
+/**
+ * Why an applied line's stock is not its counted figure, or '': the pieces
+ * sold or received while the count was open and those orders waiting to be
+ * sent hold were taken into account (erp_stock_count_target()). Pure.
+ *
+ * @param int $counted
+ * @param int $became  the stock the apply left
+ * @return string
+ */
+function erp_stock_count_applied_note($counted, $became)
+{
+    if ((int) $became === (int) $counted) {
+        return '';
+    }
+
+    return lang(array('string' => 'The stock became {var:1}: pieces for orders waiting to be sent, and sales and purchases after the scan, were taken into account.', 'vars' => array(erp_quantity_text((int) $became))));
 }
