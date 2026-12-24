@@ -128,6 +128,28 @@ function test_api_orders_ship_counts_the_lines_the_parcel_sent()
 	pg_assert_contains('pg_shipping_sent_items_read(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php'));
 }
 
+// A call that records nothing new holds the shipping messages back, but the
+// arrival it reports is still told: a delivery date goes in a save of its own,
+// without the switch that would hold that e-mail back too.
+function test_api_orders_ship_writes_of_a_call_with_nothing_new()
+{
+	$request = array('id' => 371, 'shipped' => true, 'ship_date' => '2026-10-20', 'delivery_date' => '2026-10-22',
+		'items' => array(array('id' => 41, 'shipped_quantity' => 2)), 'tracking_numbers' => array('A1'));
+
+	pg_assert_same(array($request), api_orders_ship_writes($request, true, true));
+
+	$quiet = $request;
+	$quiet['shipped'] = false;
+	pg_assert_same(array($quiet), api_orders_ship_writes($request, false, false));
+
+	pg_assert_same(array(
+		array('id' => 371, 'shipped' => false, 'items' => $request['items'], 'tracking_numbers' => array('A1')),
+		array('id' => 371, 'ship_date' => '2026-10-20', 'delivery_date' => '2026-10-22', 'items' => array()),
+	), api_orders_ship_writes($request, false, true));
+
+	pg_assert_same(array($quiet), api_orders_ship_writes($quiet, false, true), 'notify was not asked for');
+}
+
 // An order that was never placed (a basket) takes no shipment, as on View
 // Order, the bulk "Mark Shipped Selected" and orders.update: recording one
 // would mail its owner that an order they never placed has shipped.
@@ -161,13 +183,18 @@ function test_api_orders_ship_customer_notice()
 	pg_assert_same('none', api_orders_ship_notice(true, true, 'ready', ''));
 	pg_assert_same('flow', api_orders_ship_notice(true, true, 'flow', ''), 'a flow may send a text message');
 
+	// The call records nothing the store did not have.
+	pg_assert_same('nothing_new', api_orders_ship_notice(true, true, 'ready', 'a@example.test', false));
+	pg_assert_same('nothing_new', api_orders_ship_notice(true, true, 'flow', '', false));
+	pg_assert_same('marketplace', api_orders_ship_notice(true, false, 'ready', 'a@example.test', false));
+	pg_assert_same('not_requested', api_orders_ship_notice(false, true, 'ready', 'a@example.test', false));
+
 	pg_assert_same('string', api_order_shipment_schema()['customer_notice']);
 }
 
-// notify true sends the mail on every call that carries it, a repeat too: the
-// tool says so, so an assistant that repeats the call to add a carrier or a
-// number does not mail the customer twice.
-function test_api_orders_ship_notify_says_a_repeat_mails_again()
+// The tool says when a repeat mails, so an assistant can send the call again
+// after a lost answer without mailing the customer twice.
+function test_api_orders_ship_notify_says_a_repeat_mails_nobody()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 
@@ -185,6 +212,8 @@ function test_api_orders_ship_notify_says_a_repeat_mails_again()
 		}
 	}
 
-	pg_assert_contains('every call', (string) $notify);
+	pg_assert_contains('nothing new', (string) $notify);
+	pg_assert_contains('nothing_new', (string) $notify);
+	pg_assert_same(false, strpos((string) $notify, 'every call'));
 	pg_assert_contains('customer_notice', (string) $notify);
 }

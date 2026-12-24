@@ -552,10 +552,22 @@ function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
         }
     }
 
-    $columns = pg_shipment_rows_ready() ? 'source, created_at' : "'' AS source, 0 AS created_at";
-    $stored = (array) db_items("SELECT number, " . $columns . " FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
+    return pg_shipping_sent_items($items, $numbers, pg_shipping_sent_parcels($ship_to_id), pg_shipping_sent_pack($ship_to_id));
+}
 
-    return pg_shipping_sent_items($items, $numbers, $stored, pg_shipping_sent_pack($ship_to_id));
+/**
+ * The parcels an address has, as pg_shipping_sent_items() and
+ * pg_order_ship_report_new() read them.
+ *
+ * @param  int $ship_to_id
+ * @return array list of number, source, created_at, carrier (null before the
+ *               parcel columns)
+ */
+function pg_shipping_sent_parcels($ship_to_id)
+{
+    $columns = pg_shipment_rows_ready() ? 'source, created_at, carrier' : "'' AS source, 0 AS created_at, NULL AS carrier";
+
+    return (array) db_items("SELECT number, " . $columns . " FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
 }
 
 /**
