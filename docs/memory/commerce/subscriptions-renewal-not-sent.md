@@ -1,19 +1,34 @@
 ---
 name: subscriptions-renewal-not-sent
-description: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what each driver answers
-module: subscription_renewal, payments
+description: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer
+module: subscription_renewal_ask, subscription_renewal, payments
 ---
 
 ## Which three answers does a driver give for a renewal that was not paid?
-- Sent and refused, sent and unclear, not sent. A driver that does not say which counts as unclear, never as not sent and never as the customer's failure.
+- `charge` in the answer of `charge_renewal()`: `refused` (the service refused the card), `unsent` (no card was asked), `unclear` (sent, nobody knows). None of them, or a driver that threw: `unclear`, never the customer's failure (`pg_payment_answer_charge()`). Architect (2026-12-24).
+
+| | refused | unsent | unclear |
+|---|---|---|---|
+| Stripe | 402, card errors, Customer or payment method missing, no card left | nothing left the server, keys (401, 403), 429, a request it does not take | lost answer (asked once more under the same key), 5xx, the key used before |
+| iyzico | codes 10000 to 10999, 12 to 15, 3005, 3006, 6001, card no longer in the wallet, fraud -1 | the wallet not read, cURL before sending, keys (1000 to 1009), request check (5xxx and the like) | lost answer, a page that is not JSON, 1, 2, 100001, an unknown code |
+
+- Only these two drivers charge renewals.
 
 ## What happens to a renewal that was never sent?
-- It waits as one whose keys are missing (`subscriptions-provider-keys.md`): no try counted, no customer mail, no end, the due dates unchanged. The staff alert names the service, from the second failed day on.
+- It waits as one whose keys are missing (`subscriptions-provider-keys.md`): tries, status and `next_charge_at` stay, no customer mail, no end. One `renewal_unsent` event a date.
+- The alert `renewals_waiting` names the service from the second failed day on. Three rows in a row not reached: that service is left alone for the run.
+- A first order that is gone waits too; the alert says to cancel what should not go on. Before: the retry ladder and "payment failed" to the customer.
 
-## What happens to one that was sent and got no answer?
-- It is held (`subscriptions-held-renewal.md`), and the service is asked about that very charge before anything else; no second charge while it is unclear.
+## What happens to one that was sent?
+- Before it goes out a `renewal_sent` event keeps its reference (`pg_subscription_renewal_reference()`: subscription, date, try, first order) and amount; it is deleted once the outcome is known. It cannot be written: not sent.
+- The reference is Stripe's idempotency key (alone, without card or amount) and `metadata.renewal`, and iyzico's conversation id. A repeat of one attempt carries the same one.
+- The daily run first asks about every row held as pending or unclear (driver operation `renewal_result`), then charges. Paid: the order. Refused: the 1/3/7 days. No such charge, 35 minutes after it was sent: back to its date and charged again. Refunded or another amount: unclear.
+- A due row that still has the event (a run cut short) is asked about, not charged.
+- Not answered on a later day: the alert names the subscriptions, so staff can look before the 7 days end them (`subscriptions-held-renewal.md`). The panel has no button to settle one.
+- A charge sent before the update: Stripe is asked by number and time, iyzico cannot be.
 
 ## Whose renewal message is taken?
-- A renewal message is taken only for the subscription it belongs to.
+- A renewal message is taken only for the subscription it belongs to (`pg_subscription_renewal_message_about()`).
 
+Tests: `tests/subscription_renewal_ask_test.php`. No run against the real services.
 Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/subscriptions-held-renewal.md, docs/memory/commerce/subscriptions-provider-keys.md
