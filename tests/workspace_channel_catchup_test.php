@@ -236,7 +236,7 @@ function test_workspace_channel_news_pill_steps_aside_for_what_it_would_cover()
 		array('place' => array(0, 600, 900, false, null)),
 		array('place' => array(0, 600, 240, false, null)),
 		array('place' => array(0, 600, 493, false, null)),
-		array('place' => array(400, 90, 90, false, null)),
+		array('place' => array(400, 190, 190, false, null)),
 		array('place' => array(400, 600, 600, true, null)),
 		array('place' => array(400, 600, 600, false, array('top' => -80, 'bottom' => 40))),
 		array('place' => array(400, 600, 600, false, array('top' => 300, 'bottom' => 500))),
