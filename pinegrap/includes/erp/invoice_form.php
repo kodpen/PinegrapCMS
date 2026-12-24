@@ -842,6 +842,45 @@ function erp_invoice_form_prefill($liveform, $invoice = null, $direction = 'sale
 }
 
 /**
+ * Where a stored document's rate came from and the day it is of.
+ *
+ * A document that names its source is read by it. erp_purchase_orders has no
+ * such column: there the rate is a recorded one when it equals one of the two
+ * newest rates recorded up to the document's date. Two, because an order
+ * written before its day's rate came in took the one before it. Any other
+ * rate was entered by hand: its source is '' and its day the document's.
+ *
+ * @param array $stored  currency, exchange_rate, issue_date; exchange_rate_source and exchange_rate_date where kept
+ * @return array  'source' and 'rate_date'
+ */
+function erp_invoice_form_rate_origin($stored)
+{
+    $issue_date = (string) ($stored['issue_date'] ?? '');
+
+    if (array_key_exists('exchange_rate_source', $stored)) {
+        return array('source' => (string) $stored['exchange_rate_source'], 'rate_date' => (string) ($stored['exchange_rate_date'] ?? $issue_date));
+    }
+
+    $day = $issue_date;
+
+    for ($step = 0; $step < 2; $step++) {
+        $recorded = erp_fx_rate_for($stored['currency'] ?? '', $day);
+
+        if (!is_array($recorded)) {
+            break;
+        }
+
+        if (erp_rate_same($recorded['rate'], $stored['exchange_rate'] ?? 0)) {
+            return array('source' => (string) $recorded['source'], 'rate_date' => (string) $recorded['rate_date']);
+        }
+
+        $day = date('Y-m-d', strtotime($recorded['rate_date'] . ' -1 day'));
+    }
+
+    return array('source' => '', 'rate_date' => $issue_date);
+}
+
+/**
  * The stored rate an edited document keeps for erp_fx_rate_pick(): its rate
  * and source while the form still names its currency, nothing otherwise.
  *
@@ -855,7 +894,7 @@ function erp_invoice_form_rate_kept($stored, $currency)
         return array();
     }
 
-    return array('rate' => (float) ($stored['exchange_rate'] ?? 0), 'source' => (string) ($stored['exchange_rate_source'] ?? ''));
+    return array('rate' => (float) ($stored['exchange_rate'] ?? 0), 'source' => erp_invoice_form_rate_origin($stored)['source']);
 }
 
 /**
