@@ -2287,6 +2287,13 @@ function pg_submitted_form_answer_cells($fields, $ids)
     $cells = array();
     $kinds = pg_submitted_form_reference_kinds($field_ids);
 
+    // The names of the batch are read together, not one query an answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+
+    foreach ($kinds as $field_id => $kind) {
+        pg_reference_labels_prepare($kind, array_column(array_merge(array(), ...array_column($stored, $field_id)), 'data'));
+    }
+
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {
             if (isset($kinds[(int) $field['id']])) {

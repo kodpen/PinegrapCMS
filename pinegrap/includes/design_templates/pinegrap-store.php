@@ -2902,6 +2902,7 @@ $widgets = array(
         'config' => array(
             'regionType'             => 'search_results',
             'search_scope'           => 'all',
+            'result_order'           => 'pages',
             'results_per_page'       => 10,
             'empty_message'          => lang('Nothing matched your search. Try fewer or different words.'),
             'product_group_id'       => '{{product_group:store}}',

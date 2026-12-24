@@ -425,6 +425,8 @@ function ws_js_strings()
         'person'                 => lang('Team member'),
         'pick_channel'           => lang('Choose a channel from the channel list, or create one.'),
         'plan_saved'             => lang('The plan was saved.'),
+        // Under the hours of a plan that passes midnight (formParts.night()).
+        'plan_next_day'          => ws_js_template('Ends the next day, {var:1}.', 1),
         'planning_board'         => lang('Planning Board'),
         'poll_add_option'        => lang('Add an option'),
         'poll_anonymous'         => lang('Anonymous'),

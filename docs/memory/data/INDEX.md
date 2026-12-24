@@ -5,6 +5,7 @@
 - backup-rowless-tables.md: Tables every backup dumps without rows, the SEO, search and log tables that keep theirs and why, and how Search Console refills after a restore.
 - begins-and-ends-on-a-day-hunt.md: Bug hunt of content that begins and ends on a day (2026-12-23, #18511): page cache over midnight, a shipping method's period, the text of a quote e-mail; what was read clean
 - capital-i-search-term.md: Why older panel searches lowercase the typed term with pg_search_lower() (capital İ and U+0307), and why Find & Replace counts, highlights and replaces with one Unicode matcher.
+- catalog-search-large-shop.md: Site search and catalog search in a shop with tens of thousands of products: how get_catalog_search_results() asks by id, and what the rest of the time is (#19672)
 - catalog-search-turkish-i.md: Product and product group search (site search, catalog search) folds I, İ, ı and i as one letter through pg_catalog_search_condition(); why, what it reuses, the issue it fixed. [decision: decisions-made-product-170.md]
 - closed-for-a-holiday-hunt.md: Bug hunt of a shop closed for a holiday (30 December to 3 January and one day in the middle of a week): where a closed day is kept, who reads it, what was fixed, what read clean
 - code-lookup-ignorable-characters.md: utf8mb4_unicode_ci weighs NUL, U+0001 and a zero-width space as nothing, so a lookup by a code column that can be empty matched them; the campaign web version checks the code's shape

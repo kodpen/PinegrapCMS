@@ -11,6 +11,9 @@
  *   actor         /@<handle>; a browser is sent to the home page
  *   followers     /@<handle>/followers
  *   outbox        /@<handle>/outbox
+ *   object        /@<handle>/p/<id>, /@<handle>/r/<id>, with "/2" and on for
+ *                 one put back; the path is in PG_AP_OBJECT. A browser is
+ *                 sent to the page it shows
  *
  * Asked for at its own address, or while the feature is off, it answers 404.
  * Called by other servers, it runs with no session.
@@ -33,7 +36,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
 
 $ap_route = defined('PG_AP_ROUTE') ? PG_AP_ROUTE : '';
 
-if (!pg_ap_enabled() || !in_array($ap_route, array('webfinger', 'nodeinfo', 'nodeinfo-2.1', 'actor', 'followers', 'outbox'), true)) {
+if (!pg_ap_enabled() || !in_array($ap_route, array('webfinger', 'nodeinfo', 'nodeinfo-2.1', 'actor', 'followers', 'outbox', 'object'), true)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     exit();
@@ -74,6 +77,19 @@ switch ($ap_route) {
     case 'outbox':
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
         pg_ap_json(pg_ap_outbox_collection($ap_site, pg_ap_outbox_items(20)));
+        break;
+
+    case 'object':
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+        $ap_answer = pg_ap_object_answer($ap_site, defined('PG_AP_OBJECT') ? PG_AP_OBJECT : '');
+
+        if (($ap_answer['status'] === 200) && !pg_ap_accepts_activity(isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '')) {
+            header('Vary: Accept');
+            header('Location: ' . $ap_answer['body']['url'], true, 302);
+            exit();
+        }
+
+        pg_ap_json($ap_answer['body'], 'application/activity+json', $ap_answer['status']);
         break;
 
     default:
