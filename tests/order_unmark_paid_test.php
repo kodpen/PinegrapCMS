@@ -60,6 +60,7 @@ function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_A
 function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql) { return $GLOBALS['pdo']->exec($sql); }
 function erp_db_error() { return ''; }
+function erp_lock_refusal($date) { return ''; }
 function erp_lock_rows($table, array $ids) { return true; }
 function erp_tx_begin() { return true; }
 function erp_tx_commit() { return true; }
