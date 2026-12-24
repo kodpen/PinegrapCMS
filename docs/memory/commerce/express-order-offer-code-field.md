@@ -1,6 +1,6 @@
 ---
 name: express-order-offer-code-field
-description: Express Order widget: the default layout's Special Offer Code field had no field style and made a phone page scroll sideways (#18348); the box shows the order's code and an untouched one takes none off (#19629); which boxes of the page start filled
+description: Express Order widget: the Special Offer Code box: its lost field style (#18348), it shows the code of the order and an untouched one takes none off (#19629); which boxes start filled
 module: widgets_express_order
 ---
 
