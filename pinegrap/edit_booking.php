@@ -37,7 +37,7 @@ if (!pg_booking_ready()) {
 $booking_scope = pg_booking_agenda_user_scope($user);
 
 if ($booking_scope === false) {
-    log_activity('access denied to bookings', 'ACCESS DENIED');
+    log_activity('access denied to bookings');
     output_error(lang('Access denied'), 403);
 }
 
@@ -140,7 +140,7 @@ if ($_POST) {
         }
 
         pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
-        log_activity('booking #' . (int) $written['id'] . ' was created', 'ACTIVITY');
+        log_activity('booking #' . (int) $written['id'] . ' was created');
 
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
@@ -234,7 +234,7 @@ if ($_POST) {
 
         $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
         pg_booking_agenda_audit('update', $booking_id, $booking, $after);
-        log_activity('booking #' . $booking_id . ' was modified', 'ACTIVITY');
+        log_activity('booking #' . $booking_id . ' was modified');
 
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
@@ -254,7 +254,7 @@ if ($_POST) {
 
     $after = (array) db_item("SELECT * FROM bookings WHERE id = '" . $booking_id . "'");
     pg_booking_agenda_audit($cancel ? 'cancel' : 'update', $booking_id, $booking, $after);
-    log_activity('booking #' . $booking_id . ' was ' . ($cancel ? 'cancelled' : 'modified'), 'ACTIVITY');
+    log_activity('booking #' . $booking_id . ' was ' . ($cancel ? 'cancelled' : 'modified'));
 
     // A request confirmed or a booking cancelled here tells the customer and
     // announces booking.confirmed / booking.cancelled; one marked done

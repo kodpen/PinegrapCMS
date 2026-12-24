@@ -659,3 +659,15 @@ function test_booking_agenda_screens_write_the_range()
 		pg_assert_same(0, preg_match('/ – \' \. (h\()?pg_booking_agenda_time\(/', $source), $file . ' puts no range together itself');
 	}
 }
+
+// The second argument of log_activity() is a user name: the Site Log named a
+// user "ACTIVITY" or "ACCESS DENIED" in place of who did it.
+function test_booking_agenda_screens_log_who_did_it()
+{
+	foreach (array('edit_booking.php', 'view_bookings.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains('log_activity(', $source, $file);
+		pg_assert_same(0, preg_match("/log_activity\\(.*, 'A[A-Z ]+'\\);/", $source), $file . ' passes no word as the user name');
+	}
+}

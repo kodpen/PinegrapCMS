@@ -33,7 +33,7 @@ if (!pg_booking_ready()) {
 $bookings_scope = pg_booking_agenda_user_scope($user);
 
 if ($bookings_scope === false) {
-    log_activity('access denied to bookings', 'ACCESS DENIED');
+    log_activity('access denied to bookings');
     output_error(lang('Access denied'), 403);
 }
 

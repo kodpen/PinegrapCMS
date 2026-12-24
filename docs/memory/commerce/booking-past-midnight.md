@@ -18,6 +18,7 @@ module: bookings, booking_agenda
 - With the end's date: `3/13/2027 12:00 AM – 3/14/2027 12:00 AM`, `22:00 – 9/1/2027 02:00`. `pg_booking_agenda_range($start, $end, $with_date)` writes every range of the staff screens: Edit Booking's Time row, the times of New booking and of "Move or hand over", the cards of Bookings by day and week.
 - The end names its day from 82,800 seconds on (a whole day of 23 hours) or when it falls on another date. An evening until exactly midnight stays `18:00 – 00:00`.
 - Before (#19333), a whole day read "12:00 AM – 12:00 AM" to staff.
+- The bookings screens call `log_activity()` without a second argument: it is the user name, and a word there ("ACTIVITY") stood in the Site Log as the user.
 - What the customer reads (`pg_booking_message_times()`) dates the end of a whole day only; a night booking stays `22:00 – 02:00` there.
 - An end that is offered comes from `pg_booking_end_at()`, never from start plus minutes: a whole day is 23 or 25 hours when the clocks change.
 - In the hour the clocks repeat, New booking and "Move or hand over" name the zone of two times that read the same (`1:00 AM – 1:30 AM CDT`, `… CST`: `pg_booking_agenda_slot_labels()`), and a range that would read backwards names it on both ends. Before, New booking kept its times by their text and offered only the second of the two.
