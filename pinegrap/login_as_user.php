@@ -83,7 +83,7 @@ setcookie('software[tracking_code]', '', time() - 1000, '/');
 setcookie('software[affiliate_code]', '', time() - 1000, '/');
 
 // Start a new session for the different user.
-session_start();
+pg_session_install_open();
 
 // Update session so that editor will be logged in as different user.
 pg_session_sign_in($login_as_user_id, $user['username']);
