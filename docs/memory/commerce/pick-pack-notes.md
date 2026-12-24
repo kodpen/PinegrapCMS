@@ -24,6 +24,7 @@ module: pack
 
 ## Does the pick list show them?
 - The form answers: no. A pick list row is a product and a shelf summed over a wave's addresses; an answer belongs to one address and is read at the packing table. A card or a ribbon the shop sells is a product line and is picked as one.
-- The order's note: a mark at the order and the text once, after the orders, on paper and under the wave's Addresses. The shelf rows stay free of it: they are summed over orders, and one long note among 40 orders must not push the codes apart.
+- The order's note: a mark at the order and the text once, after the orders, on paper and under the wave's Addresses. The shelf rows stay free of it: they are summed over orders, and one long note among 40 orders must not push the codes apart. The mark stands under the bars, never beside them: a scanner needs the blank margin.
+- `pg_pack_wave_notes()` picks them, `pg_pack_order_note()` holds the rule above for the packing right alone.
 
 Tests: `tests/pack_notes_test.php`. Related: docs/memory/commerce/pick-pack-pack.md, docs/memory/commerce/gift-for-another-hunt.md

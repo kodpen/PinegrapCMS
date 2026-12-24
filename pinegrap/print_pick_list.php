@@ -98,7 +98,9 @@ echo
         .options { color: #333333; font-size: .9em; }
         .orders { display: flex; flex-wrap: wrap; gap: 1em 2em; }
         .order-code { height: 60px; }
-        .note-mark { display: inline-block; border: black 2px solid; padding: 0 .4em; font-weight: bold; }
+        /* On a line of its own: a mark beside the bars takes the blank margin a
+           scanner needs. */
+        .note-mark { display: table; border: black 2px solid; padding: 0 .4em; font-weight: bold; }
         .order-note { border: #aaaaaa 1px solid; margin-bottom: .5em; padding: .4em; overflow-wrap: anywhere; }
         tr { page-break-inside: avoid; }
     }</style>

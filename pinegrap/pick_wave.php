@@ -145,10 +145,10 @@ foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
     $order = ($pw_sees_orders && !$gone) ? '<a href="view_order.php?id=' . (int) $row['order_id'] . '" data-pg-open>' . $number . '</a>' : $number;
+    $order .= (!$gone && isset($pw_notes[(int) $row['order_id']])) ? ' <a class="pg-pill pg-tone-amber" href="#wave_note_' . (int) $row['order_id'] . '">' . h(lang('Buyer\'s note')) . '</a>' : '';
     // An order sent to several addresses has a row for each: the name tells
     // them apart.
     $order .= ((string) $row['recipient'] !== '') ? '<div class="small fg-secondary text-wrap">' . h((string) $row['recipient']) . '</div>' : '';
-    $order .= (!$gone && isset($pw_notes[(int) $row['order_id']])) ? '<div><a class="pg-pill pg-tone-amber" href="#wave_note_' . (int) $row['order_id'] . '">' . h(lang('Buyer\'s note')) . '</a></div>' : '';
     $tone = pg_pick_ship_by_tone($row['ship_by'], $pw_today);
     $day = ((int) $row['ship_by'] > 0)
         ? h(get_absolute_time(array('timestamp' => (int) $row['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')))
@@ -193,7 +193,7 @@ $pw_addresses_list = pg_list_table_printed(array(
 $pw_notes_html = '';
 
 foreach ($pw_notes as $pw_order_id => $pw_note) {
-    $pw_notes_html .= '<div class="mt-2" id="wave_note_' . (int) $pw_order_id . '"><strong class="d-block">' . h(lang(array('string' => 'Order {var:1}', 'vars' => array($pw_note['order_number'])))) . '</strong><div dir="auto">' . pg_order_note_html($pw_note['note']) . '</div></div>';
+    $pw_notes_html .= '<div class="mt-2" style="scroll-margin-top: 5rem" id="wave_note_' . (int) $pw_order_id . '"><strong class="d-block">' . h(lang(array('string' => 'Order {var:1}', 'vars' => array($pw_note['order_number'])))) . '</strong><div dir="auto">' . pg_order_note_html($pw_note['note']) . '</div></div>';
 }
 
 if ($pw_notes_html !== '') {

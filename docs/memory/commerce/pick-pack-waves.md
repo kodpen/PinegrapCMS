@@ -29,7 +29,7 @@ module: pick_waves
 - Close the wave: status Closed, `closed_at`; its addresses not packed wait again. Delete (row menu, with a confirm): only while no address has a packed or short pack; its `pick_wave_orders` rows go, an open pack's `wave_id` becomes 0.
 
 ## What is printed?
-- `print_pick_list.php`: the rows with a box to tick, then a code per order with its recipients (`pg_pick_wave_order_codes()`). `print_packing_slip.php` prints the order code too.
-- Order code: Code 128 of `orders.order_number`, drawn by `assets/lib/JsBarcode` before the print dialog; the Pack screen (PP4) scans it.
+- `print_pick_list.php`: the rows with a box to tick, then a code per order with its recipients (`pg_pick_wave_order_codes()`), a buyer's note marked and printed last (`pick-pack-notes.md`). `print_packing_slip.php` prints the order code too.
+- Order code: Code 128 of `orders.order_number`, drawn by `assets/lib/JsBarcode`; the Pack screen scans it.
 
 Related: docs/memory/commerce/pick-pack-rules.md, docs/memory/commerce/pick-pack-tables.md, docs/memory/commerce/pick-pack.md
