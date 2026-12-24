@@ -1174,6 +1174,12 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
     }
 }
 
+// The visitor may open the file: a short link that led here counts the visit,
+// and one that sends visitors on does so now (router.php).
+if (function_exists('pg_short_link_answer_open')) {
+    pg_short_link_answer_open();
+}
+
 // If this is a private file, then log access so admins can keep track of users accessing private
 // content.  We purposely log down below the file attachment access check above, in case the user
 // did not have access to the attachment and so did not actually view the file.

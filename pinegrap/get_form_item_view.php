@@ -782,7 +782,9 @@ function get_form_item_view($properties) {
             // A view is counted only for a GET from a person: crawlers, scripts,
             // uptime monitors and other Pinegrap installations are left out, the
             // rule designed record pages follow (pg_sw_should_count_record_view()).
-            if (pg_sw_should_count_record_view(
+            // Drawn for a short link that sends the visitor on, it is seen at
+            // its own address.
+            if (!pg_short_link_answer_waits() && pg_sw_should_count_record_view(
                 array('form_id' => $submitted_form['id'], 'page_id' => $page_id),
                 isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
                 pg_request_is_automated())
