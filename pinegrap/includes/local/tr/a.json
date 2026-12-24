@@ -7697,6 +7697,7 @@
     "An invoice becomes overdue": "Bir faturanın vadesi geçer",
     "An invoice can carry at most {var:1} lines.": "Bir faturada en fazla {var:1} satır olabilir.",
     "An invoice draft needs the ERP, a current account as the channel's customer and the right to write invoices.": "Fatura taslağı için ERP açık olmalı, kanalın müşterisi bir cari hesap olmalı ve fatura yazma hakkınız bulunmalı.",
+    "An invoice e-mail could not be sent": "Bir fatura e-postası gönderilemedi",
     "An invoice is issued": "Bir fatura kesilir",
     "An invoice is issued for this order from the ERP, with a number from the sales series. Continue?": "Bu sipariş için ERP'den, satış serisinden numara alan bir fatura kesilecek. Devam edilsin mi?",
     "An invoice is paid in full": "Bir fatura tamamen ödenir",

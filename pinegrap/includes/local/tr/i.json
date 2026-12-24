@@ -1368,6 +1368,7 @@
     "Invoice e-mail": "Fatura e-postası",
     "Invoice e-mail address": "Fatura e-posta adresi",
     "Invoice e-mail message": "Fatura e-postası metni",
+    "Invoice e-mails could not be sent": "Fatura e-postaları gönderilemedi",
     "Invoice issued": "Fatura kesildi",
     "Invoice lines": "Fatura kalemleri",
     "Invoice link": "Fatura bağlantısı",
