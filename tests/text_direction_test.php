@@ -12,6 +12,12 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// What a page read from right to left links first in its <head>.
+function _test_text_direction_sheet()
+{
+	return '<link rel="stylesheet" href="' . h(pg_rtl_sheet_url()) . '">';
+}
+
 const PG_TD_BOOTSTRAP = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">';
 
 function test_text_direction_languages()
@@ -38,7 +44,7 @@ function test_text_direction_bootstrap_file()
 {
 	$rtl = str_replace('bootstrap.min.css', 'bootstrap.rtl.min.css', PG_TD_BOOTSTRAP);
 
-	pg_assert_same('<html lang="ar" dir="rtl"><head>' . $rtl . '</head>', pg_tr_rtl_page('<html lang="ar" dir="rtl"><head>' . PG_TD_BOOTSTRAP . '</head>'));
+	pg_assert_same('<html lang="ar" dir="rtl"><head>' . _test_text_direction_sheet() . $rtl . '</head>', pg_tr_rtl_page('<html lang="ar" dir="rtl"><head>' . PG_TD_BOOTSTRAP . '</head>'));
 
 	$hashed = str_replace('>', ' integrity="sha384-abc" crossorigin="anonymous">', PG_TD_BOOTSTRAP);
 	pg_assert_same('<html dir="rtl">' . str_replace('>', ' crossorigin="anonymous">', $rtl), pg_tr_rtl_page('<html dir="rtl">' . $hashed), 'the usual file\'s hash goes');
@@ -124,4 +130,44 @@ function test_text_direction_arabic_digits_posted()
 
 	$kept = array('message' => 'الطلب ١٠٠١', 'password' => '١٢٣٤٥٦', 'name' => 'محمد', 'plain' => '12', 'broken' => "\xD9", 'id' => 5, 'file' => null);
 	pg_assert_same($kept, pg_posted_digits($kept), 'a text with words, a password and everything else stay');
+}
+
+// The page's own stylesheet comes first, so whatever the design says about an
+// element comes after it.
+function test_text_direction_sheet_is_linked()
+{
+	$page = pg_tr_rtl_page('<html dir="rtl"><head class="x"><title>a</title></head><body></body></html>');
+
+	pg_assert_contains('<head class="x">' . _test_text_direction_sheet() . '<title>', $page, 'first in the head');
+	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css'), 'the file is there');
+	pg_assert_contains('/assets/css/pg_rtl.css?v=', pg_rtl_sheet_url());
+
+	$page = '<html lang="en"><head></head><body><label>Name *</label><i class="bi bi-arrow-right"></i></body></html>';
+	pg_assert_same($page, pg_tr_rtl_page($page), 'left to right: nothing');
+	pg_assert_same($page, pg_tr_rtl_mail($page), 'left to right, an e-mail: nothing');
+}
+
+// An e-mail can load no file of the site: the rule is in its own <style>,
+// with the selectors a mail program reads.
+function test_text_direction_mail_carries_the_text_rule()
+{
+	$mail = pg_tr_mail_html_lang('<html lang="en"><head></head><body></body></html>', 'ar');
+
+	pg_assert_contains('<head><style>label,', $mail);
+	pg_assert_contains('.alert,', $mail);
+	pg_assert_contains('{unicode-bidi:plaintext}html,body{text-align:right}</style>', $mail);
+	pg_assert_false(strpos($mail, 'pg_rtl.css'), 'no file of the site');
+	pg_assert_same(0, preg_match('~[:#\[>*]~', strstr(pg_rtl_mail_css(), '{', true)), 'plain selectors alone');
+}
+
+// The software's texts keep plain words and no direction character: the page
+// decides, not the text.
+function test_text_direction_texts_stay_plain()
+{
+	pg_assert_same(0, preg_match('~[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]~u', lang('Fields marked with * are required.')));
+
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+	foreach (array('label', 'legend', 'th', 'button', '.btn', '.alert', '.form-text', '.invalid-feedback', '.pg-sw-empty', '.software_captcha_label', '.pg-cc p', '#pg-chat-site div') as $selector) {
+		pg_assert_true((bool) preg_match('~^' . preg_quote($selector, '~') . ',$~m', strstr($css, 'unicode-bidi: plaintext', true)), 'a text container: ' . $selector);
+	}
 }

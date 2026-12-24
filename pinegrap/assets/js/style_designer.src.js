@@ -10642,6 +10642,11 @@ const StyleDesigner = (function () {
             ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
             : href;
     }
+    // What such a page loads besides: the software's texts in the direction
+    // of their first letter (pg_rtl.css).
+    function _sdRtlSheet() {
+        return _sdDocRtl() && sdDesign.rtlSheet ? '<link rel="stylesheet" href="' + esc(sdDesign.rtlSheet) + '">' : '';
+    }
 
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
@@ -10692,7 +10697,7 @@ const StyleDesigner = (function () {
         doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
-            _sdConsoleHookScript() +
+            _sdConsoleHookScript() + _sdRtlSheet() +
             (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
@@ -87701,7 +87706,7 @@ const StyleDesigner = (function () {
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
         if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
-        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
+        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag + _sdRtlSheet());
 
         // Replace the <meta_tags> placeholder with the design's and the page's
         // own meta tags (the front end adds its generated ones as well).

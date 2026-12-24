@@ -553,6 +553,8 @@ function pg_designer_screen_render($ctx)
         // The site's languages, source first: what the language switcher
         // component lists on the canvas (pg_language_switcher_editor_languages()).
         'siteLanguages' => $sd_site_languages,
+        // The stylesheet of a page read from right to left (_sdRtlSheet()).
+        'rtlSheet'      => pg_rtl_sheet_url(),
         'autoImport'    => !empty($ctx['auto_import']),
         // The Canva start: the Prototype view opens with the Sketch switch on.
         'autoSketch'    => !empty($ctx['auto_sketch']),

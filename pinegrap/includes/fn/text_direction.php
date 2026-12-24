@@ -7,6 +7,8 @@
  * last pass (pg_tr_finalize()) adds for them:
  *
  *   - Bootstrap's own right-to-left file in place of the usual one,
+ *   - assets/css/pg_rtl.css: the software's own texts take the direction of
+ *     their first letter,
  *   - a left-to-right mark before a telephone number and a signed amount,
  *     which the browser would otherwise show turned round ("4567 123 50 971+",
  *     "$36.50-"),
@@ -170,19 +172,80 @@ function pg_html_says_rtl($html)
 }
 
 /**
+ * The address of the stylesheet of a page read from right to left. The page
+ * links it, and so do the designer's canvas and preview.
+ *
+ * @return string
+ */
+function pg_rtl_sheet_url()
+{
+    return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '')
+        . '/assets/css/pg_rtl.css?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+}
+
+/**
+ * The text containers of pg_rtl.css for the <style> of an e-mail, which can
+ * load no file of the site. Only the selectors every mail program that reads
+ * a <style> knows: a tag, a class, one inside the other. A mail program that
+ * reads none, or not unicode-bidi, shows the text as it did.
+ *
+ * @return string
+ */
+function pg_rtl_mail_css()
+{
+    static $css = null;
+
+    if ($css === null) {
+        $sheet = (string) preg_replace('~/\*.*?\*/~s', '', (string) @file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css'));
+        $list = array();
+
+        foreach (explode(',', (string) strstr($sheet, '{', true)) as $selector) {
+            $selector = trim($selector);
+
+            if (preg_match('~^[a-z0-9._ -]+$~i', $selector) && !preg_match('~pg-cc|^button$~', $selector)) {
+                $list[] = $selector;
+            }
+        }
+
+        $css = $list ? implode(',', $list) . '{unicode-bidi:plaintext}html,body{text-align:right}' : '';
+    }
+
+    return $css;
+}
+
+/**
+ * Markup put at the start of a document's <head>, so that whatever the design
+ * says about the same element comes after it.
+ *
+ * @param string $html
+ * @param string $markup
+ * @return string the document as it came when it has no <head>
+ */
+function pg_rtl_head_start($html, $markup)
+{
+    return (string) preg_replace_callback('~<head\b[^>]*>~i', function ($match) use ($markup) {
+        return $match[0] . $markup;
+    }, $html, 1);
+}
+
+/**
  * The last pass of a page whose <html> says dir="rtl"; any other page comes
  * back as it was.
  *
  * @param string $content the assembled page
+ * @param bool   $mail    an e-mail, which carries the rules for texts itself
  * @return string
  */
-function pg_tr_rtl_page($content)
+function pg_tr_rtl_page($content, $mail = false)
 {
     if (!pg_html_says_rtl($content)) {
         return $content;
     }
 
     $content = pg_rtl_html_marks(pg_tr_bootstrap_rtl($content));
+    $content = pg_rtl_head_start($content, $mail
+        ? '<style>' . pg_rtl_mail_css() . '</style>'
+        : '<link rel="stylesheet" href="' . h(pg_rtl_sheet_url()) . '">');
 
     // Groups of digits typed with spaces between them ("4242 4242", "12 / 28")
     // would stand in the opposite order. A browser does this for a telephone
@@ -218,7 +281,7 @@ function pg_tr_rtl_mail($html)
         return $html;
     }
 
-    $marked = pg_tr_rtl_page($html);
+    $marked = pg_tr_rtl_page($html, true);
 
     return (string) preg_replace('~<body\b(?![^>]*\sdir\s*=)~i', '<body dir="rtl"', $marked, 1);
 }
