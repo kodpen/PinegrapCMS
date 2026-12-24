@@ -125,3 +125,45 @@ function test_off_sale_group_doors_read_before_and_tell_after()
 	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/workspace/changes.php', 'ws_change_write_product_group'),
 		array('pg_product_groups_going_off(array($id))', 'update_product_group_status(array(', "'going_off' => \$going_off"), 'the Workspace');
 }
+
+/* ------------------------------------------------------- the price shield */
+
+function off_sale_doors_test_alert($ids, $goes_on)
+{
+	$flagged = array();
+
+	foreach ($ids as $id) {
+		$flagged[$id] = array('name' => 'Hand painted porcelain cup ' . $id, 'price' => 1000, 'usual' => 9000, 'units' => 40, 'reason' => 'half');
+	}
+
+	return pg_sales_watch_price_detail($flagged, array('told' => $ids, 'close' => $ids, 'campaign' => false), $goes_on);
+}
+
+function test_off_sale_price_shield_alert_keeps_the_sentence_whole()
+{
+	$goes_on = 'Still sold in the bundle Tea set. 3 subscriptions go on renewing them.';
+	$text = off_sale_doors_test_alert(array(1, 2, 3), array($goes_on));
+
+	pg_assert_true(mb_strlen($text, 'UTF-8') <= PG_OPS_ALERT_DETAIL_MAX, 'the alert is not cut');
+	pg_assert_same($goes_on, mb_substr($text, -mb_strlen($goes_on, 'UTF-8'), null, 'UTF-8'));
+	pg_assert_contains('cup 1', $text, 'a product is named');
+	pg_assert_contains('Taken off sale: 3.', $text);
+
+	$plain = off_sale_doors_test_alert(array(1, 2, 3), array());
+	pg_assert_contains('cup 3', $plain, 'nothing to add: told as before');
+	pg_assert_contains('Enabling a product again puts it back.', $plain);
+	pg_assert_same($plain, off_sale_doors_test_alert(array(1, 2, 3), array('', '')));
+
+	// Bundles with long names are counted before the product's name goes.
+	$text = off_sale_doors_test_alert(array(1), array('Still sold in the bundle ' . str_repeat('x', 150) . '.', 'Still sold in 1 bundle.'));
+	pg_assert_contains('cup 1', $text);
+	pg_assert_contains('Still sold in 1 bundle.', $text);
+
+	pg_assert_contains('6 hours. Taken off sale: 1. xxx', off_sale_doors_test_alert(array(1), array(str_repeat('x', 150) . '.')), 'no product named, no empty list');
+}
+
+function test_off_sale_price_shield_asks_of_what_it_closed()
+{
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/fn/sales_watch.php', 'pg_sales_watch_price_check'),
+		array('api_products_set_enabled($id, false', "\$plan['close'] = array_keys(\$closed)", "pg_product_off_sale_facts(\$plan['close'])", 'pg_ops_alert('), 'the shield');
+}

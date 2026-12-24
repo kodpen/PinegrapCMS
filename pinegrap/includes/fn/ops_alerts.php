@@ -32,6 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most characters of an alert's detail (pg_ops_alert_clean_detail()).
+define('PG_OPS_ALERT_DETAIL_MAX', 250);
+
 /**
  * Every alert this software raises, keyed by the code stored with it.
  *
@@ -702,8 +705,8 @@ function pg_ops_alert_clean_detail($detail)
     $detail = pg_ops_alert_scrub($detail, pg_ops_alert_detail_roots());
     $detail = trim((string) preg_replace('/\s+/u', ' ', $detail));
 
-    if (mb_strlen($detail, 'UTF-8') > 250) {
-        $detail = rtrim(mb_substr($detail, 0, 249, 'UTF-8')) . '…';
+    if (mb_strlen($detail, 'UTF-8') > PG_OPS_ALERT_DETAIL_MAX) {
+        $detail = rtrim(mb_substr($detail, 0, PG_OPS_ALERT_DETAIL_MAX - 1, 'UTF-8')) . '…';
     }
 
     return $detail;
