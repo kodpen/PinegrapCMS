@@ -270,6 +270,12 @@ function pg_waiting_join_refusal($taken_today, $cap, $estimate_seconds, $now, $c
 const PG_WAITING_DAY_BACK = 400;
 
 /**
+ * Days a place open around the clock looks past midnight: back for the people
+ * still in its queue, on for the moment it closes. Nobody waits a week.
+ */
+const PG_WAITING_AROUND_DAYS = 7;
+
+/**
  * The open ranges of a calendar day: its dated exception when there is one
  * (an empty one is a day off), else its weekday's hours. Both are cleaned
  * already (pg_booking_hours_clean(), pg_booking_exceptions_clean()).
@@ -296,7 +302,8 @@ function pg_waiting_day_ranges($hours, $exceptions, $date)
  * and one from 00:00 on the day after. A day open from 00:00 to 24:00 is an
  * opening of its own: were it joined to the evening before, a place that
  * never closes would stay on one day for ever, and its count and its daily
- * cap would never start again.
+ * cap would never start again. The people of the evening stay in the queue
+ * all the same (pg_waiting_queue_days()).
  *
  * @param array        $hours      cleaned
  * @param array        $exceptions cleaned
@@ -379,9 +386,85 @@ function pg_waiting_day($hours, $exceptions, $now, $zone)
 }
 
 /**
+ * The days whose people are in a place's queue at a moment: the day the place
+ * is on (pg_waiting_day()) and, when that day is open from 00:00 to 24:00, the
+ * days before it back to where the place last opened. Whoever waits or is
+ * called at 00:00 in a place that does not close stays in the queue, while the
+ * new day counts its own numbers. Any other place has the one day.
+ *
+ * @param mixed        $hours      JSON text or array, in the bookings' shape
+ * @param mixed        $exceptions JSON text or array, in the bookings' shape
+ * @param int          $now
+ * @param DateTimeZone $zone       the site's zone
+ * @return int[] YYYYMMDD, the place's day first, then backwards
+ */
+function pg_waiting_queue_days($hours, $exceptions, $now, $zone)
+{
+    $hours = pg_booking_hours_clean($hours);
+    $exceptions = pg_booking_exceptions_clean($exceptions);
+    $days = array(pg_waiting_day($hours, $exceptions, $now, $zone));
+    $date = (string) preg_replace('/^(\d{4})(\d{2})(\d{2})$/', '$1-$2-$3', (string) $days[0]);
+
+    while (count($days) <= PG_WAITING_AROUND_DAYS) {
+
+        $ranges = pg_waiting_day_ranges($hours, $exceptions, $date);
+        $date = pg_waiting_date_shift($date, -1);
+        $evening = pg_waiting_day_ranges($hours, $exceptions, $date);
+
+        if (!$ranges || ($ranges[0] !== array('00:00', '24:00')) || !$evening || ($evening[count($evening) - 1][1] !== '24:00')) {
+            break;
+        }
+
+        $days[] = (int) str_replace('-', '', $date);
+
+    }
+
+    return $days;
+}
+
+/**
+ * The SQL condition on waiting_tickets that keeps a place's queue: every
+ * number of its day, and of the days before (pg_waiting_queue_days()) those
+ * still waiting or called. Pure.
+ *
+ * @param int[] $days pg_waiting_queue_days()
+ * @return string
+ */
+function pg_waiting_queue_days_sql($days)
+{
+    $days = array_map('intval', array_values((array) $days));
+    $today = "day = '" . (int) array_shift($days) . "'";
+
+    return $days ? '(' . $today . ' OR (day IN (' . implode(', ', $days) . ") AND state IN ('waiting', 'called')))" : $today;
+}
+
+/**
+ * The SQL condition on waiting_tickets for the numbers a new one is counted
+ * after: those of the place's day, and of whoever is still in the queue from
+ * the days before, so no two people in the place hold the same number. A
+ * number sent to another service keeps the day it was taken on and is unique
+ * there too. Pure.
+ *
+ * @param int[] $days    pg_waiting_queue_days()
+ * @param int   $own_day the day the number is written with, 0 for the place's
+ * @return string
+ */
+function pg_waiting_counted_days_sql($days, $own_day = 0)
+{
+    $where = pg_waiting_queue_days_sql($days);
+
+    if (((int) $own_day > 0) && ((int) $own_day !== (int) reset($days))) {
+        $where = '(' . $where . " OR day = '" . (int) $own_day . "')";
+    }
+
+    return $where;
+}
+
+/**
  * The moment the place closes, 0 when it is closed now: the end of the open
  * range a moment falls in, and for one until midnight that runs on, the end
- * of the hours after it.
+ * of the hours after it, over as many midnights as the place stays open. One
+ * that never closes gives a moment a week on.
  *
  * @param mixed        $hours      JSON text or array
  * @param mixed        $exceptions JSON text or array
@@ -401,7 +484,22 @@ function pg_waiting_closes_at($hours, $exceptions, $now, $zone)
         $end = pg_booking_wall_time($day, $range[1], $zone);
 
         if (((int) $now >= $start) && ((int) $now < $end)) {
-            return ($range[1] === '24:00') ? max($end, pg_waiting_night_ends_at($hours, $exceptions, $day, $zone)) : $end;
+
+            for ($on = 0, $until = $range[1]; ($until === '24:00') && ($on < PG_WAITING_AROUND_DAYS); $on++) {
+
+                $day = pg_waiting_date_shift($day, 1);
+                $morning = pg_waiting_day_ranges($hours, $exceptions, $day);
+
+                if (!$morning || ($morning[0][0] !== '00:00')) {
+                    break;
+                }
+
+                $until = $morning[0][1];
+                $end = pg_booking_wall_time($day, $until, $zone);
+
+            }
+
+            return $end;
         }
 
     }

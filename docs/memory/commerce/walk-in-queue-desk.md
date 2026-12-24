@@ -15,7 +15,7 @@ module: walk_in_queue_desk
 ## What does the screen show?
 - No desk of the viewer's open here: "Open this desk", a row per desk (services, Closed / "Open · person" / "Paused · person"), the button on closed rows. One desk open per user and place; a desk opens only while closed (one conditional UPDATE).
 - A desk open: the now-serving card (number, service and desk, name, pills, "Called N min ago"). Buttons in one row: "Call next" (the fill), "Call again", "Not here", "Send to another service", "Finish" (quiet); Pause / Resume and "Close desk" in the card's menu.
-- Under it "Waiting": today's waiting numbers of the desk's services (all with no desk open) in calling order: number, service, pills Priority, Booked, On the way, minutes waited, a priority menu.
+- Under it "Waiting": the waiting numbers of the desk's services (all with no desk open) in calling order: number, service, pills Priority, Booked, On the way, minutes waited, a priority menu.
 - The live part (`?part=live`) is read every 15 s by `assets/js/queue_desk.js` while the tab is shown and no drawer, menu or button has focus; a sign-in page stops it.
 
 ## What does each button do?
@@ -24,7 +24,7 @@ module: walk_in_queue_desk
 - Inside the lock the desk is read again: still open and the caller's (`pg_waiting_desk_may_call()`). Pause, Resume and Close desk take the lock too: a close in another tab once left a number called at a closed desk.
 - Call again: `called_at` moves to now (Not here counts from it; the lobby sees a new call). No message.
 - Not here: `no_show` with `done_at`; with the place's "Move a person who is not here back once" on, the first time it waits again with `moved_back = 1`, behind those waiting (`walk-in-queue-arrivals.md`); its called bit is cleared (`walk-in-queue-notices.md`).
-- Send to another service: waits again there, keeps `joined_at`, takes that service's letter and the day's next count (the unique key forbids the old one), the called bit cleared; the person's page shows the new number at its next read.
+- Send to another service: waits again there, keeps `joined_at`, takes that service's letter and next count, keeps its day, the called bit cleared; the person's page shows the new number at its next read.
 - Finish: `served` with `done_at`; the estimate reads `done_at - called_at`. Each move is written only while the number is still `called` to that desk (`pg_waiting_ticket_move()`).
 - Pause: `paused`, called to by nobody, not in the estimate; Close desk frees it (`user_id`, `opened_at` 0).
 

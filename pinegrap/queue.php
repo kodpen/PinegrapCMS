@@ -188,7 +188,7 @@ $qu_kept = $_SESSION['software']['queue_numbers'][$qu_place['id']] ?? null;
 $qu_kept = (is_array($qu_kept) && (count($qu_kept) === 2)) ? array_values($qu_kept) : array(0, '');
 $qu_mine = pg_waiting_ticket_find($qu_kept[0], $qu_kept[1]);
 
-if ($qu_mine && in_array($qu_mine['state'], array('waiting', 'called'), true) && ((int) $qu_mine['day'] === pg_waiting_place_day($qu_place))) {
+if ($qu_mine && in_array($qu_mine['state'], array('waiting', 'called'), true) && in_array((int) $qu_mine['day'], pg_waiting_place_queue_days($qu_place), true)) {
     $qu_content .= '<div class="alert theme-info d-flex flex-wrap align-items-center gap-3"><span class="flex-grow-1">'
         . h(lang(array('string' => 'You have number {var:1}.', 'vars' => array(pg_waiting_number($qu_mine['letter'], $qu_mine['number']))))) . '</span>'
         . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_waiting_ticket_link($qu_page, $qu_mine['id'], $qu_kept[1])) . '">' . h(lang('See your turn')) . '</a></div>';
