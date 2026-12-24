@@ -244,6 +244,13 @@ function test_order_cancel_subscriptions_callers()
 	pg_assert_contains("pg_order_cancel_stock_asked(\$liveform->get_field_value('cancel_subscriptions_shown'), \$liveform->get_field_value('cancel_subscriptions'))", $view, 'and reads it');
 	pg_assert_same(2, substr_count($view, "pg_order_subscriptions_cancel_notices(\$response['subscriptions'] ?? array())"), 'the cancel and the full refund tell it');
 
+	// A partial refund cancels nothing, so nothing before the notices loaded
+	// the module: the refund branch loads it itself.
+	$refund = substr($view, (int) strpos($view, "\$new_refunded_total >= (int)\$order_row['total']"));
+	$notices = strpos($refund, 'pg_order_subscriptions_cancel_notices(');
+	$module = strpos($refund, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');");
+	pg_assert_true(($module !== false) && ($notices !== false) && ($module < $notices), 'loaded before the refund branch reads it');
+
 	pg_assert_contains("pg_order_subscriptions_cancel_notices(\$result['subscriptions'] ?? array())", pg_test_read_source($root . 'cancel_order.php'));
 	pg_assert_contains("pg_order_subscriptions_cancel_notices(\$res['subscriptions'] ?? array())", pg_test_read_source($root . 'edit_orders.php'));
 

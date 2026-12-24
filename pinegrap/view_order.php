@@ -3353,13 +3353,15 @@ if (!$_POST) {
             }
         }
 
-        // One line for the refund, the cancellation it caused included.
-        pg_audit_record('refund', 'orders', $order_id, $audit_before);
-
-        // The subscriptions the order started went with that cancellation.
+        // The subscriptions the order started went with that cancellation. A
+        // partial refund cancels nothing, so the module may not be loaded yet.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
         foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
             $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
         }
+
+        // One line for the refund, the cancellation it caused included.
+        pg_audit_record('refund', 'orders', $order_id, $audit_before);
 
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
