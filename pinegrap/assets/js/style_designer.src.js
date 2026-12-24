@@ -55244,7 +55244,7 @@ const StyleDesigner = (function () {
             var group = ' role="radiogroup" aria-labelledby="' + name + '_label" data-pg-civ-attr-control="' + aid + '">';
             var options = a.options || [];
             var mirror = function (cls, id) {
-                var s = '<select class="' + cls + '"' + (id ? ' id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
+                var s = '<select class="' + cls + '"' + (id ? ' name="attribute_' + aid + '" id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
                     + '<option value="">' + esc(_sdT('Select...')) + '</option>';
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0;
@@ -55259,7 +55259,7 @@ const StyleDesigner = (function () {
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<div class="form-check ' + esc(itmCls) + '">'
-                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="form-check-label" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label></div>';
                 });
@@ -55269,7 +55269,7 @@ const StyleDesigner = (function () {
                     + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
-                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
