@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
 
 /** Seconds a saved profile spends on its waiting campaigns; the send takes the rest. */
 define('PG_CAMPAIGN_PRESENT_SECONDS', 10);
@@ -65,7 +66,7 @@ function pg_campaign_present_fields_lost($action)
  */
 function pg_campaign_present_page_from_record($action)
 {
-    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring'), true)
+    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring', 'access_ending'), true)
         || (strncmp((string) $action, 'booking_', 8) === 0);
 }
 
@@ -165,6 +166,11 @@ function pg_campaign_present_language(array $row)
 
     $code = pg_tr_request_language(pg_campaign_present_body_language($row['format'], $row['body']));
 
+    // The order that sold the access names the language, whatever the body shows.
+    if ($row['action'] === 'access_ending') {
+        return pg_access_ending_language(db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $row['order_id'] . "'"));
+    }
+
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
     }
@@ -261,6 +267,12 @@ function pg_campaign_present_action_data(array $row)
         $content = pg_credit_mail_content((int) $row['action_item_id']);
 
         return $content ? array('fields' => $content['fields'], 'data' => array('store_credit' => $content['card'])) : null;
+    }
+
+    if ($action === 'access_ending') {
+        $fields = pg_access_ending_present_fields((int) $row['order_id'], (int) $row['action_item_id']);
+
+        return $fields ? array('fields' => $fields, 'data' => array()) : null;
     }
 
     if (strncmp($action, 'booking_', 8) === 0) {

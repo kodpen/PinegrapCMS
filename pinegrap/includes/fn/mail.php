@@ -1173,10 +1173,11 @@ function pg_mail_phpmailer_language($code, $dir)
  *                       default those of the auto campaigns: review_url
  *                       (review request), tracking_url (order shipped and
  *                       order delivered), subscription_card_url and
- *                       subscription_confirm_url (subscription payment failed)
+ *                       subscription_confirm_url (subscription payment failed),
+ *                       access_buy_url (access ends soon)
  * @return string
  */
-function pg_mail_merge_address_hrefs($body, $fields = array('review_url', 'tracking_url', 'subscription_card_url', 'subscription_confirm_url', 'booking_manage_url', 'booking_meeting_url', 'credit_account_url'))
+function pg_mail_merge_address_hrefs($body, $fields = array('review_url', 'tracking_url', 'subscription_card_url', 'subscription_confirm_url', 'booking_manage_url', 'booking_meeting_url', 'credit_account_url', 'access_buy_url'))
 {
     $body = (string) $body;
     $names = array();
@@ -1534,13 +1535,15 @@ function pg_mail_merge_contact_fields($contact)
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
-// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring"
+// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
 // action_item_id: The id of item that is related to the action (e.g. the calendar event id)
 // campaign_item_id: The id stored on the campaign when it differs from the profiles'
 // action_item_id: a booking's mail is made from the profiles of item 0 and keeps the
 // booking's id, so the send attaches its .ics.
 // calendar_event_recurrence_number
-// order_id: Used by the order_abandoned and order_review_request actions.
+// order_id: Used by the order_abandoned, order_review_request and access_ending actions.
+// due_profile_id: The one profile the campaign is made of, now: the caller has
+// already counted its schedule (pg_access_ending_mails_run()).
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
@@ -1571,6 +1574,7 @@ function pg_auto_campaigns_write($properties)
         'campaign_item_id'                 => null,
         'calendar_event_recurrence_number' => '',
         'order_id'                         => '',
+        'due_profile_id'                   => 0,
         'contact_id'                       => '',
         'email_address'                    => '',
         'fields'                           => array(),
@@ -1581,6 +1585,7 @@ function pg_auto_campaigns_write($properties)
     $campaign_item_id = ($properties['campaign_item_id'] !== null) ? (int) $properties['campaign_item_id'] : $action_item_id;
     $calendar_event_recurrence_number = $properties['calendar_event_recurrence_number'];
     $order_id = $properties['order_id'];
+    $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
     $email_address = $properties['email_address'];
     $fields = $properties['fields'];
@@ -1670,6 +1675,8 @@ function pg_auto_campaigns_write($properties)
             AND (email_campaign_profiles.action = '$action')
 
             AND (email_campaign_profiles.action_item_id = '" . e($action_item_id) . "')
+
+            " . (($due_profile_id > 0) ? "AND (email_campaign_profiles.id = '" . $due_profile_id . "')" : '') . "
 
         ORDER BY email_campaign_profiles.name ASC");
     // Loop through the profiles in order to create auto email campaigns.
@@ -1807,6 +1814,10 @@ function pg_auto_campaigns_write($properties)
                     }
                 }
                 break;
+        }
+        // The caller has counted the schedule: the campaign is due now.
+        if ($due_profile_id > 0) {
+            $start_timestamp = $current_timestamp;
         }
         // If the campaign is set to be scheduled for the present or future, then create campaign.
         // We don't create campaigns if the scheduled date and time is in the past.
@@ -1984,6 +1995,9 @@ function pg_auto_campaigns_write($properties)
                     break;
                 case 'credit_expiring':
                     $log_action = lang('store credit expiring');
+                    break;
+                case 'access_ending':
+                    $log_action = lang('access ends soon');
                     break;
                 default:
                     $log_action = $action;

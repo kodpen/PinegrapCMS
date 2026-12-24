@@ -7402,6 +7402,8 @@ function change_email_campaign_profile_action() {
     $('#subscription_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
     $('#credit_fields_row').removeClass('show');
+    $('#access_fields_row').removeClass('show');
+    $('#access_schedule_period_and_base').removeClass('show');
 
     var action = document.getElementById('action').options[document.getElementById('action').selectedIndex].value;
 
@@ -7471,6 +7473,11 @@ function change_email_campaign_profile_action() {
         case 'credit_expiring':
             $('#credit_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
+            break;
+
+        case 'access_ending':
+            $('#access_fields_row').addClass('show');
+            $('#access_schedule_period_and_base').addClass('show');
             break;
 
         default:
