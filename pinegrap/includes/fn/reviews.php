@@ -183,7 +183,8 @@ function pg_review_refusal($signed_in, $bought, $free_order_id)
  * pg_review_bought_sql()) and that no review of the item names yet. An order
  * whose lines of the item were all returned and refunded is no purchase
  * (pg_review_order_item_stands_sql()): a review written from it would hide at
- * once, so it opens none.
+ * once, so it opens none. A counter sale is its buyer's purchase, never the
+ * cashier's who rang it up (pg_order_rights_orders_sql()).
  *
  * @param int        $user_id   the signed-in person, 0 for a visitor
  * @param string     $item_type comments.item_type
@@ -208,7 +209,7 @@ function pg_review_eligibility($user_id, $item_type, $item_id)
                     AND (comments.item_id = '" . (int) $item_id . "')) AS reviews
         FROM orders
         WHERE
-            (orders.user_id = '" . $user_id . "')
+            " . pg_order_rights_orders_sql($user_id) . "
             AND " . pg_review_bought_sql() . "
             AND " . pg_review_order_item_stands_sql($item_type, $item_id, pg_review_returns_ready()) . "
         ORDER BY orders.order_date DESC, orders.id DESC");

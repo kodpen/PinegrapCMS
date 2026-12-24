@@ -528,3 +528,15 @@ function test_reviews_request_lock_name()
 	pg_assert_same('pg_review_request_' . md5('shop@db') . '_7', reviews_test_lock_name('shop', 'db', "7' OR '1'='1"), 'the order id as a number');
 	pg_assert_true(strlen((string) reviews_test_lock_name('shop', 'db', 4294967295)) <= 64, 'within the 64 characters GET_LOCK takes');
 }
+
+// A cashier could review as a verified buyer what they rang up at the
+// counter, and the buyer of a counter sale could not.
+function test_reviews_eligibility_counter_sale_is_the_buyers()
+{
+	$function = new ReflectionFunction('pg_review_eligibility');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('pg_order_rights_orders_sql($user_id)', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_false(strpos($source, 'orders.user_id =') !== false, 'never by user_id alone');
+}
