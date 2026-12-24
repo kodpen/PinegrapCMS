@@ -3578,6 +3578,16 @@ CREATE TABLE `form_old_address` (
   KEY `idx_lookup` (`page_id`,`address_name`(191)),
   KEY `idx_form` (`form_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `form_old_file` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `form_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `file_name` varchar(100) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_name` (`file_name`),
+  KEY `idx_form` (`form_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `form_signatures` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `form_id` int(10) unsigned NOT NULL DEFAULT 0,

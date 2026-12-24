@@ -2399,6 +2399,7 @@
     "The address must be an https address, without a user name, a password or a # part.": "Adres, kullanıcı adı, parola ya da # kısmı içermeyen bir https adresi olmalıdır.",
     "The address must start with https://.": "Adres https:// ile başlamalıdır.",
     "The address of a one-time link is shown only when it is made.": "Tek seferlik bağlantının adresi yalnızca oluşturulurken gösterilir.",
+    "The address of a replaced picture of a post or a submitted form leads to the new one.": "Bir yazının ya da gönderilen formun değiştirilen görselinin eski adresi yeni görsele götürür.",
     "The address of the MCP server does not resolve.": "MCP sunucusunun adresi çözümlenemiyor.",
     "The address of the MCP server is inside this network and is not called.": "MCP sunucusunun adresi bu ağın içinde olduğu için çağrılmaz.",
     "The address of the club's video of the match. Leave empty to hide the button.": "Kulübün maç videosunun adresi. Düğmeyi gizlemek için boş bırakın.",

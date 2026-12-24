@@ -344,6 +344,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_comment_announced();      // 11.0.357
 	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.358
 	upgrade_2026_11_0_order_payment_driver();   // 11.0.359
+	upgrade_2026_11_0_form_old_file();          // 11.0.360
 
 }
 
@@ -12281,5 +12282,27 @@ function upgrade_2026_11_0_order_payment_driver() {
 	}
 
 	install_note(lang('An order can record which payment provider took its card. The orders already there are not changed.'));
+
+}
+
+// 11.0.360 - The earlier file names of a record's upload fields
+// (includes/fn/record_old_file.php): one row a name, the record (forms.id) and
+// the field (form_fields.id) that had it, so the old address leads to the file
+// the field has now. file_name as files.name; created_at in Unix seconds.
+// Names are kept from the upgrade on.
+function upgrade_2026_11_0_form_old_file() {
+
+	install_create_table('form_old_file', "CREATE TABLE form_old_file (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		form_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		form_field_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		file_name      VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_name (file_name),
+		KEY idx_form (form_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The address of a replaced picture of a post or a submitted form leads to the new one.'));
 
 }

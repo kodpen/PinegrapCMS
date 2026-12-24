@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the steps of 2026.11.0 that add comments.announced_timestamp,
- * orders.erp_invoiced_outside and orders.payment_driver: each is called once
- * under a label of its own, goes through the guarded helpers, pauses before a
- * copy, and the installation baseline carries the same columns.
+ * orders.erp_invoiced_outside, orders.payment_driver and the table
+ * form_old_file: each is called once under a label of its own and goes
+ * through the guarded helpers, a column's step pauses before a copy, and the
+ * installation baseline carries the same columns and table.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,7 +37,7 @@ function test_columns_ahead_oc_each_step_is_called_once_under_a_label_of_its_own
 {
 	$source = columns_ahead_oc_test_source('includes/migrations/2026.11.0.php');
 
-	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver') as $name) {
+	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver', 'form_old_file') as $name) {
 		pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_' . $name . '\(\); +\/\/ (11\.0\.\d+)$/m', $source, $call), $name . ' is called once under a label');
 
 		$label = isset($call[1][0]) ? $call[1][0] : 'none';
@@ -96,4 +97,18 @@ function test_columns_ahead_oc_the_baseline_has_the_columns()
 			pg_assert_contains('  ' . $column . "\n", isset($create[1]) ? $create[1] : '', $table . ': a new site starts with it');
 		}
 	}
+}
+
+function test_columns_ahead_oc_the_table_of_earlier_file_names()
+{
+	$step = preg_replace('/ +/', ' ', columns_ahead_oc_test_step('form_old_file'));
+
+	pg_assert_contains("install_create_table('form_old_file', \"CREATE TABLE form_old_file (", $step, 'the table, guarded');
+	pg_assert_contains('KEY idx_name (file_name),', $step, 'found by its old name');
+	pg_assert_contains('KEY idx_form (form_id)', $step, "a record's names");
+	pg_assert_contains(') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci', $step, 'InnoDB, the site character set');
+	pg_assert_true(preg_match("/install_note\(lang\('[^']+'\)\);\s*\$/", $step) === 1, 'ends with a note for the operator');
+
+	pg_assert_contains("\t\t'form_old_file',", columns_ahead_oc_test_source('install/index.php'), 'get_tables() names the table');
+	pg_assert_contains("CREATE TABLE `form_old_file` (\n", columns_ahead_oc_test_source('includes/install/baseline.sql'), 'a new site starts with it');
 }

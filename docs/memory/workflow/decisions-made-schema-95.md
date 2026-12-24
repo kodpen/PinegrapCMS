@@ -1,11 +1,11 @@
 ---
 name: decisions-made-schema-95
-description: Decisions made, schema part 95 (2026-12-24): the provider that took an order's card (orders.payment_driver), a comment's announced stamp, an order invoiced outside Pinegrap and the day the books start
+description: Decisions made, schema part 95 (2026-12-24): orders.payment_driver, a comment's announced stamp, orders invoiced outside Pinegrap, the table form_old_file
 ---
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries.
-- The three columns come in one schema PR (#19643), ahead of the jobs that read them (`release/columns-ahead-orders-comments.md`).
+- The three columns and the table come in one schema PR (#19643), ahead of the jobs that read them (`release/columns-ahead-orders-comments.md`).
 
 ## May the open version add a column for the provider that took an order's card? (owner, 2026-12-24, agent channel poll 435)
 - Why asked: `orders` keeps the payment method and not the gateway, so refund and cancel of an older card order asked the provider the shop has now, which does not know the payment (#19407).
@@ -23,5 +23,10 @@ description: Decisions made, schema part 95 (2026-12-24): the provider that took
 - Why asked: a shop that sold for years and switches the accounting on found every old order "to be invoiced", and the automatic invoice could take it.
 - Owner (2026-12-24): "Tarih ve işaret, ikisi birlikte".
 - Architect's settlement, not the owner's word: the day the books start is the `config_text` row `erp_books_start_date` (no row = no day, no schema step); the mark is `orders.erp_invoiced_outside TINYINT(3) UNSIGNED NOT NULL DEFAULT 0`, set and taken back by hand. The job: #19568.
+
+## May the open version keep the earlier file names of a record's upload fields? (owner, 2026-12-24, agent channel poll 458)
+- Why asked: the address of a replaced picture of a post answered 404 at once, also in a newsletter that had gone out (#19358).
+- Owner (2026-12-24, poll 458): approved.
+- The step, not the owner's word: the table `form_old_file` holds one row a name (`form_id`, `form_field_id`, `file_name`, `created_at`), kept from the upgrade on; the old address leads to the file the field has now. The job: #19358.
 
 Related: docs/memory/release/columns-ahead-orders-comments.md, docs/memory/release/how-to-add-migration.md
