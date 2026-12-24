@@ -19,5 +19,6 @@ description: An account an order's auto-registration opens has no password and g
 - Helpers live in `includes/fn/auth.php`. Tests: `tests/auto_registration_order_test.php`.
 
 ## Does a page built with the Order View widget show the account?
-- Yes, and so does the e-mail drawn from it: tokens `__new_account_email` / `__new_account_set_password_url`, flags `has_new_account` / `has_set_password_link` (the form item view's names, `designer/token-dictionary.md`), and one block above the order for a layout without them.
-- `pg_order_new_account_drawn_for_customer()` decides who gets the link, as on the classic page: nobody else who opens the order's address does.
+- Yes, and so does the e-mail drawn from it (#19419): tokens `__new_account_email` / `__new_account_set_password_url`, flags `has_new_account` / `has_set_password_link` (the form item view's names), and one block above the order (`pg-order-told`) for a layout that places neither.
+- `includes/fn/widgets_order_told.php` gathers it with the access that waits (`__access_waiting_text`), the membership's line, the subscription that will not renew and the way back to the refused page (`__access_return_url`). Each piece leaves the block when the layout places its own token or flag.
+- Only on the receipt of the order that opened the account; `pg_order_new_account_drawn_for_customer()` decides who gets the link. The store's copy names the account without it.
