@@ -12,6 +12,7 @@ description: What the open version adds is written in its last shape in the step
 - It adds, or keeps, a catch-up step for the databases that ran the earlier shape (development, beta and demo sites): `install_add_column()`, `install_modify_column()`, `install_add_index()`, `install_drop_column()`. The helpers do nothing where the shape is already there, so a site coming from the released version runs them empty.
 - Both in the same PR, with `baseline.sql`. A catch-up step is never the only place a shape is written.
 - A step that fills a column stays where it is: it runs after the creating step on every database.
+- A step that fills a column never ties the write to its own `install_add_column()` having added it: where the `CREATE TABLE` holds the column the helper answers "already there" and the write would be skipped. It asks the rows (`WHERE … IS NULL`, `= 0`).
 - What the version gave up leaves the creating step too (`released-vs-open-version.md`, "added and then gave up").
 
 ## How is it proved?
