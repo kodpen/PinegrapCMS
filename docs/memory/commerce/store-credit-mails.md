@@ -6,7 +6,7 @@ module: store_credit_mails
 
 ## Which mails are there?
 - Campaign profile actions `credit_issued` and `credit_expiring` (#5039 question 2; step `upgrade_2026_11_0_credit_campaigns()`, 11.0.171, widens `email_campaign_profiles.action` and `email_campaigns.action`, appending only). No profile, no mail.
-- They need commerce access like the order actions (form and API, `pg_email_campaign_profile_credit_actions()`) and are offered once `pg_credit_mail_ready()` (both ENUMs list them); the API answers 503 before that. Tied to no record (`action_item_id` 0), sent after the action; the campaign row keeps the card id (`campaign_item_id`).
+- They need commerce access like the order actions (form and API, `pg_email_campaign_profile_credit_actions()`) and are offered once `pg_credit_mail_ready()` (both columns take them: plain text since 11.0.366, before it an ENUM that lists them); the API answers 503 before that. Tied to no record (`action_item_id` 0), sent after the action; the campaign row keeps the card id (`campaign_item_id`).
 - To the card's user (`user.user_email`, contact `user.user_contact`, so a commercial profile respects opt-out).
 
 ## When do they go?

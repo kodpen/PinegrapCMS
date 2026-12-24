@@ -595,7 +595,7 @@ if (!$_POST) {
                                 . pg_submitted_form_status_row(lang('IP Address'), h($output_ip_address)) . '
                                         </dl>'),
                             pg_save_bar_return_button() . '
-                                        <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count((array) pg_coll_rows_held_ids(array($id))), false)) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
+                                        <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count($rows_held = (array) pg_coll_rows_held_ids(array($id))), false, pg_coll_reference_named_count(array_merge(array($id), $rows_held)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
                         ) . '
                     </form>' . $output_payment_form . $output_reply['form'] . $output_application['form'] . '
                     ' . ($history_enabled ? pg_record_revision_history_markup($id, $page_id, (is_scalar($_GET['compare'] ?? null) ? (int) $_GET['compare'] : 0), $send_to) : '') . '
@@ -1019,11 +1019,12 @@ if (!$_POST) {
             $untouched_answers = pg_submitted_form_untouched_by_hook($liveform, $untouched_answers, $values_before_hook);
         }
         
-        // A draft of an application programme is finished until the
-        // programme closes (includes/fn/application_programs.php); the forms'
-        // managers may still complete it.
+        // Completing a draft of an application programme's form is refused
+        // outside the programme's period, as a new entry is
+        // (includes/fn/application_programs.php); the forms' managers may
+        // always complete it.
         if (!$submitted_forms_manager && !$complete && $liveform->field_in_session('complete_button')) {
-            $application_refusal = pg_application_submit_refusal($custom_form_page_id, true);
+            $application_refusal = pg_application_submit_refusal($custom_form_page_id);
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));

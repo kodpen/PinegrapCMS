@@ -9,7 +9,7 @@ description: Goods bought from a supplier that arrive in parts, from the order t
 - Money paid too much stays on the account; the payment's own screen puts the rest on the next invoice.
 
 ## What did the hunt fix?
-- An order sold before its goods were ever bought stayed Incomplete for ever, its profit the whole price: nothing on the order changes when a purchase gives the goods a cost. Issuing a purchase invoice now marks such orders (`erp_stock_incomplete_orders_mark()`, `includes/erp/stock.php`) and the hourly pass works them out. A profit already complete is left alone; other code that gives a product its first cost calls the same function.
+- An order sold before its goods were ever bought stayed Incomplete for ever, its profit the whole price: nothing on the order changes when a purchase gives the goods a cost. Issuing a purchase invoice now marks such orders (`erp_stock_incomplete_orders_mark()`, `includes/erp/stock.php`) and the hourly pass works them out. A profit already complete is left alone. Costs given any other way are found by the pass itself (`erp-order-profit-cost-came-later.md`).
 - New purchase order from Minimum stock asked again for goods still to come on another order. `erp_stock_minimum_on_order()` (`includes/erp/stock_levels.php`) takes them off, at least 1 stays on the line, and a notice counts these products. Stock Planning did so already.
 - The statement and the reconciliation letter named a purchase invoice by the store's number alone, which the supplier has never seen: now "PGFA2026000000004 (ABC-118)" (`erp_statement_supplier_numbers()`, `includes/erp/ledger.php`).
 - A payment recorded without a description was an amount with nothing beside it on the letter: "Payment #12" (`erp_statement_money_words()`).

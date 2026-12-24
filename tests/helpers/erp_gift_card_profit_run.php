@@ -54,7 +54,7 @@ $tables = array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'erp_cost_rates' => 'kind, rate_key, percent REAL, fixed INTEGER',
     'erp_order_costs' => 'id INTEGER PRIMARY KEY, order_id INTEGER, kind, source, source_ref, amount INTEGER, created_at, updated_at, UNIQUE (order_id, kind, source_ref)',
     'erp_order_profit' => 'order_id INTEGER PRIMARY KEY, order_date INTEGER, channel, revenue INTEGER, cost_product INTEGER, cost_payment INTEGER, cost_marketplace INTEGER,'

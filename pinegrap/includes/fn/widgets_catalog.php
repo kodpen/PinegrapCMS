@@ -2174,13 +2174,11 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
         ), pg_product_search_columns('site'), pg_product_search_columns('options'));
         $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
-
-        // The products holding the whole text stand above those holding only
-        // its words, unless the visitor chose a sort.
-        if (($sort_url_key === '') && pg_product_search_words($search_query)) {
-            $order_by_sql = '(CASE WHEN ' . pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset) . ' THEN 0 ELSE 1 END), ' . $order_by_sql;
-        }
     }
+    // While a text is typed the products that carry it in their name stand
+    // first (pg_shop_search_ids()), unless the visitor chose a sort;
+    // going back to "Default order" in the sort box is choosing none.
+    $_pg_best_first = $search_active && in_array($sort_url_key, array('', 'sort_order'), true);
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
         // in; the stored prices are in the base currency.
@@ -2325,14 +2323,36 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
     // ── Count total matching rows ─────────────────────────────────────────
     $total_records = 0;
+    $_pg_best_ids = array();
     if (!$no_products) {
-        $total_records = (int)db_value(
-            "SELECT COUNT(DISTINCT products.id)
-             FROM products
-             $group_join
-             WHERE products.enabled = 1
-               $search_where"
-        );
+        if ($_pg_best_first) {
+            // Every product found, by id and name alone; the page's own are
+            // read whole below. The ids are the count too.
+            $_pg_whole_sql = pg_product_search_words($search_query)
+                ? pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset)
+                : '1';
+            $_pg_found = pg_db_run(
+                "SELECT products.id, products.name, products.short_description,
+                        " . pg_product_search_whole_sql($search_query, 'products', $_pg_search_charset, false) . " AS is_code,
+                        $_pg_whole_sql AS is_whole
+                 FROM products
+                 $group_join
+                 WHERE products.enabled = 1
+                   $search_where
+                 GROUP BY products.id
+                 ORDER BY $order_by_sql"
+            );
+            if ($_pg_found) $_pg_best_ids = pg_shop_search_ids($_pg_found, $search_query);
+            $total_records = count($_pg_best_ids);
+        } else {
+            $total_records = (int)db_value(
+                "SELECT COUNT(DISTINCT products.id)
+                 FROM products
+                 $group_join
+                 WHERE products.enabled = 1
+                   $search_where"
+            );
+        }
         // The pages run through the products after the offset.
         $total_records = max(0, $total_records - $offset_records);
         if ($total_records === 0) {
@@ -2379,6 +2399,14 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $rating_cols = _pg_catalog_rating_columns(pg_reviews_ready());
         $preorder_cols = pg_preorder_select_sql('products', pg_product_preorder_ready());
         $preorder_today = pg_preorder_today();
+        $_pg_page_where = $search_where;
+        $_pg_page_order = "$order_by_sql
+             LIMIT $page_limit OFFSET " . ($offset_records + $offset);
+        if ($_pg_best_first) {
+            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $offset_records + $offset, $page_limit));
+            $_pg_page_where = " AND products.id IN ($_pg_page_ids) ";
+            $_pg_page_order = "FIELD(products.id, $_pg_page_ids)";
+        }
         $products = db_items(
             "SELECT
                  products.id, products.name, products.address_name,
@@ -2398,10 +2426,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
              FROM products
              $group_join
              WHERE products.enabled = 1
-               $search_where
+               $_pg_page_where
              GROUP BY products.id
-             ORDER BY $order_by_sql
-             LIMIT $page_limit OFFSET " . ($offset_records + $offset)
+             ORDER BY $_pg_page_order"
         );
         if (!$products) {
             $no_products = true;
@@ -3145,6 +3172,12 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         if ($search_active) {
             $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql));
+            // The groups too: the name that carries the text first.
+            if ($children && $_pg_best_first) {
+                $_pg_groups_by_id = array_column($children, null, 'id');
+                $children = array();
+                foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
+            }
         } else {
             $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns));
         }
