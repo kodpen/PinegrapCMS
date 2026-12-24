@@ -880,13 +880,19 @@ function pg_product_insights_read($product_id, $period, $margin, $now)
 
 /**
  * The stock pill of Edit Product's head, or null when the product does not
- * track its inventory. Pure.
+ * track its inventory. A running pre-order comes first, tracked or not: it is
+ * sold on the back order path, but ships from its day.
  *
- * @param array $product products row: inventory, inventory_quantity, backorder
+ * @param array $product products row: inventory, inventory_quantity,
+ *                       backorder and the columns of pg_preorder_select_sql()
  * @return array|null array(text, tone)
  */
 function pg_product_insights_stock_pill($product)
 {
+    if (pg_preorder_active_date($product, pg_preorder_today()) !== '') {
+        return array(lang('Pre-order'), 'blue');
+    }
+
     if (empty($product['inventory'])) {
         return null;
     }
