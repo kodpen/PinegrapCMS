@@ -6559,8 +6559,9 @@ function waf_handle_bot($ip, $blocking, $legacy_only = false)
 {
     $agent = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
     $bot = waf_classify_bot($agent);
+    $signed = isset($_SERVER['HTTP_SIGNATURE_AGENT']);
 
-    if ($bot['class'] === 'human') {
+    if ($bot['class'] === 'human' && !$signed) {
         return;
     }
 
@@ -6606,6 +6607,16 @@ function waf_handle_bot($ip, $blocking, $legacy_only = false)
     // api.php is not among them: it answers the site's own pages without a
     // credential, and the bot policy below still guards it.
     if (waf_is_api_request() && !waf_is_site_api_request()) {
+        return;
+    }
+
+    // An AI agent that signs its requests is known by the signature, whatever
+    // address and user agent it comes with (ChatGPT's browser sends Chrome's).
+    if ($signed && !$legacy_only && waf_handle_bot_signature($ip, $blocking, $bot, $agent)) {
+        return;
+    }
+
+    if ($bot['class'] === 'human') {
         return;
     }
 
@@ -6768,8 +6779,9 @@ function waf_bot_claim_unverifiable($token, $agent)
 
 /**
  * Whether the bot classification proved this request's crawler to be the one
- * its name claims (waf_verify_bot() answered 'verified'). Set once by
- * waf_handle_bot(), read by the country restriction and the rate limits.
+ * its name claims (waf_verify_bot() answered 'verified'), or its signature a
+ * listed AI agent (waf_handle_bot_signature()). Set once by waf_handle_bot(),
+ * read by the country restriction and the rate limits.
  *
  * @param bool|null $set true to record the proof
  * @return bool
@@ -6801,6 +6813,606 @@ function waf_bot_verified($set = null)
 function waf_bot_rate_exempt($verified)
 {
     return $verified === true;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   WEB BOT AUTH (signed AI agents)
+   ───────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The AI agents whose request signatures are read (Web Bot Auth: RFC 9421
+ * with draft-ietf-webbotauth-httpsig-protocol-01), id => url (what the agent
+ * sends in Signature-Agent), name, token (the waf_ai_bots() name it may also
+ * go by, '' for none) and setting (the switch that lets it in).
+ *
+ * Both act for a person who asked, so both stand under the fetchers' switch:
+ * - OpenAI, the cloud browser of ChatGPT, which sends a plain Chrome user
+ *   agent: https://developers.openai.com/commerce/agent-access
+ * - Google-Agent, which signs a part of its requests and calls it
+ *   experimental: https://developers.google.com/crawling/docs/crawlers-fetchers/web-bot-auth
+ *
+ * A platform that signs whatever its customers' programs ask for does not
+ * belong here: its signature names the platform, not a known agent.
+ *
+ * @return array
+ */
+function waf_signature_agents()
+{
+    return array(
+        'chatgpt'      => array('url' => 'https://chatgpt.com',    'name' => 'ChatGPT',      'token' => 'chatgpt-user', 'setting' => 'waf_allow_ai_fetchers'),
+        'google-agent' => array('url' => 'https://agent.bot.goog', 'name' => 'Google-Agent', 'token' => '',             'setting' => 'waf_allow_ai_fetchers'),
+    );
+}
+
+/**
+ * The waf_bot_ranges row an agent's keys are kept in. The prefix keeps it
+ * apart from the address lists, whose readers all ask for a row by its name.
+ *
+ * @param string $id waf_signature_agents() key
+ * @return string
+ */
+function waf_signature_provider($id)
+{
+    return 'signature-' . $id;
+}
+
+/**
+ * Whether this server can check an Ed25519 signature: the sodium extension,
+ * part of PHP since 7.2 and often missing on 7.1.
+ *
+ * @return bool
+ */
+function waf_signature_supported()
+{
+    return function_exists('sodium_crypto_sign_verify_detached');
+}
+
+/**
+ * The stored keys of one agent, written by pg_waf_refresh_ai_ranges().
+ *
+ * @param string $id waf_signature_agents() key
+ * @return array|bool fetched_at and keys (pg_waf_signature_keys()), false when none
+ */
+function waf_signature_directory($id)
+{
+    if (!isset(db::$con) || !db::$con) {
+        return false;
+    }
+
+    $result = @mysqli_query(
+        db::$con,
+        "SELECT fetched_at, prefixes FROM waf_bot_ranges
+         WHERE provider = '" . waf_escape(waf_signature_provider($id)) . "'
+         LIMIT 1"
+    );
+
+    $row = $result ? @mysqli_fetch_assoc($result) : null;
+
+    if (!$row) {
+        return false;
+    }
+
+    $keys = json_decode((string) $row['prefixes'], true);
+
+    return is_array($keys) ? array('fetched_at' => (int) $row['fetched_at'], 'keys' => $keys) : false;
+}
+
+/**
+ * One bare item of a structured field (RFC 9651) at $at, which moves past it.
+ *
+ * @param string $text
+ * @param int    $at
+ * @return array|bool type ('text', a String of the RFC, 'bytes', 'integer', 'boolean', 'token'), value and raw; false when malformed
+ */
+function waf_sf_bare_item($text, &$at)
+{
+    $forms = array(
+        'text'    => '/\G"((?:[\x20\x21\x23-\x5b\x5d-\x7e]|\\\\["\\\\])*+)"/',
+        'bytes'   => '/\G:([A-Za-z0-9+\/=]*+):/',
+        'integer' => '/\G(-?[0-9]{1,15})(?![0-9.])/',
+        'boolean' => '/\G\?([01])/',
+        'token'   => '/\G([A-Za-z*][A-Za-z0-9:\/!#$%&\'*+.^_`|~-]*+)/',
+    );
+
+    foreach ($forms as $type => $pattern) {
+        if (!preg_match($pattern, $text, $match, 0, $at)) {
+            continue;
+        }
+
+        $at += strlen($match[0]);
+        $value = $match[1];
+
+        if ($type === 'text') {
+            $value = stripslashes($value);
+        } elseif ($type === 'integer') {
+            $value = (int) $value;
+        } elseif ($type === 'boolean') {
+            $value = ($value === '1');
+        } elseif ($type === 'bytes') {
+            $value = base64_decode($value, true);
+
+            if ($value === false) {
+                return false;
+            }
+        }
+
+        return array('type' => $type, 'value' => $value, 'raw' => $match[0]);
+    }
+
+    return false;
+}
+
+/**
+ * The parameters after an item at $at, which moves past them.
+ *
+ * @param string $text
+ * @param int    $at
+ * @return array|bool params (name => bare item) and raw (serialized without optional spaces); false when malformed
+ */
+function waf_sf_params($text, &$at)
+{
+    $params = array();
+    $raw = '';
+
+    while (preg_match('/\G; *([a-z*][a-z0-9_.*-]*+)(=?)/', $text, $match, 0, $at)) {
+        $at += strlen($match[0]);
+        $item = array('type' => 'boolean', 'value' => true, 'raw' => '?1');
+
+        if ($match[2] === '=') {
+            $item = waf_sf_bare_item($text, $at);
+        }
+
+        if (!$item || isset($params[$match[1]])) {
+            return false;
+        }
+
+        $params[$match[1]] = $item;
+        $raw .= ';' . $match[1] . (($item['raw'] === '?1') ? '' : '=' . $item['raw']);
+    }
+
+    return array('params' => $params, 'raw' => $raw);
+}
+
+/**
+ * A structured field dictionary, as Signature, Signature-Input and
+ * Signature-Agent are written. Stricter than RFC 9651 in one place: a name
+ * given twice is malformed, so nobody can hide one signature behind another.
+ *
+ * @param string $text
+ * @return array|bool name => type ('list' or a bare item's), value (a list's: its items), params and raw
+ *                    (the member as RFC 9421 serializes it into the signature base); false when malformed
+ */
+function waf_sf_dictionary($text)
+{
+    $text = trim((string) $text, " \t");
+    $length = strlen($text);
+    $members = array();
+    $at = 0;
+
+    while (preg_match('/\G([a-z*][a-z0-9_.*-]*+)=/', $text, $match, 0, $at)) {
+        $at += strlen($match[0]);
+
+        if (isset($members[$match[1]])) {
+            return false;
+        }
+
+        if (substr($text, $at, 1) === '(') {
+            $at++;
+            $items = array();
+            $raws = array();
+
+            while (true) {
+                $at += strspn($text, ' ', $at);
+
+                if (substr($text, $at, 1) === ')') {
+                    $at++;
+                    break;
+                }
+
+                $item = waf_sf_bare_item($text, $at);
+                $params = $item ? waf_sf_params($text, $at) : false;
+
+                // Items stand apart by at least one space.
+                if (!$params || !in_array(substr($text, $at, 1), array(' ', ')'), true)) {
+                    return false;
+                }
+
+                $raws[] = $item['raw'] . $params['raw'];
+                $items[] = array('raw' => $item['raw'] . $params['raw'], 'params' => $params['params']) + $item;
+            }
+
+            $member = array('type' => 'list', 'value' => $items, 'raw' => '(' . implode(' ', $raws) . ')');
+        } else {
+            $member = waf_sf_bare_item($text, $at);
+        }
+
+        $params = $member ? waf_sf_params($text, $at) : false;
+
+        if (!$params) {
+            return false;
+        }
+
+        $member['params'] = $params['params'];
+        $member['raw'] .= $params['raw'];
+        $members[$match[1]] = $member;
+
+        if ($at === $length) {
+            return $members;
+        }
+
+        if (!preg_match('/\G[ \t]*,[ \t]*/', $text, $match, 0, $at)) {
+            return false;
+        }
+
+        $at += strlen($match[0]);
+    }
+
+    return false;
+}
+
+/**
+ * The signature base of RFC 9421, section 2.5.
+ *
+ * @param array $input  the Signature-Input member (waf_sf_dictionary())
+ * @param array $values component as serialized ('"@authority"') => its value
+ * @return string|bool false when a covered component has no value here or is covered twice
+ */
+function waf_signature_base($input, $values)
+{
+    $lines = array();
+
+    foreach ($input['value'] as $component) {
+        $name = $component['raw'];
+
+        if (!isset($values[$name]) || isset($lines[$name])) {
+            return false;
+        }
+
+        $lines[$name] = $name . ': ' . $values[$name];
+    }
+
+    $lines[] = '"@signature-params": ' . $input['raw'];
+
+    return implode("\n", $lines);
+}
+
+/**
+ * Whether an Ed25519 signature fits.
+ *
+ * @param string $signature 64 bytes
+ * @param string $base      waf_signature_base()
+ * @param string $public    32 bytes
+ * @return bool
+ */
+function waf_signature_fits($signature, $base, $public)
+{
+    if (strlen($signature) !== 64 || strlen($public) !== 32 || !function_exists('sodium_crypto_sign_verify_detached')) {
+        return false;
+    }
+
+    // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.sodium_crypto_sign_verify_detachedFound -- function_exists() above
+    return sodium_crypto_sign_verify_detached($signature, $base, $public);
+}
+
+/**
+ * The agent a Signature-Agent value names, compared with the list and never
+ * fetched. The operators send the bare origin; the draft asks for the address
+ * of the directory itself, so both are read.
+ *
+ * @param string $url
+ * @param array  $agents waf_signature_agents()
+ * @return string the agent's id, '' when it is not in the list
+ */
+function waf_signature_agent_id($url, $agents)
+{
+    foreach ($agents as $id => $agent) {
+        if (in_array($url, array($agent['url'], $agent['url'] . '/', $agent['url'] . '/.well-known/http-message-signatures-directory'), true)) {
+            return (string) $id;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A host as @authority writes it: lower case, without the default port.
+ *
+ * @param string $host
+ * @return string
+ */
+function waf_signature_authority($host)
+{
+    return preg_replace('/:(?:80|443)$/', '', strtolower(trim((string) $host)));
+}
+
+/**
+ * What a request's signature proves. Pure but for the check itself; $directory
+ * is asked for the keys only when everything else about the signature holds.
+ *
+ * 'none'     - no Signature-Agent header, the request is as any other
+ * 'verified' - a listed agent's key, valid now, fits a signature made for this
+ *              site and still in time
+ * 'spoofed'  - the listed agent's key named by the signature does not fit it
+ * 'unknown'  - anything else: neither trust nor an offence
+ *
+ * A signature that was already used inside its time window is not noticed:
+ * that takes a record of every nonce, written on every signed request.
+ *
+ * @param array     $request   signature_agent, signature_input, signature (the headers), method, authority, path,
+ *                             own_host (the site's own name)
+ * @param array     $agents    the waf_signature_agents() that may speak for this request
+ * @param callable  $directory id => waf_signature_directory() answer
+ * @param int       $now       current Unix time
+ * @param bool|null $supported waf_signature_supported(), asked when null
+ * @return array verdict and agent (an id of $agents, '' unless verified or spoofed)
+ */
+function waf_signature_verdict($request, $agents, $directory, $now, $supported = null)
+{
+    $unknown = array('verdict' => 'unknown', 'agent' => '');
+    $agent_header = trim((string) $request['signature_agent'], " \t");
+
+    if ($agent_header === '') {
+        return array('verdict' => 'none', 'agent' => '');
+    }
+
+    if (!(($supported === null) ? waf_signature_supported() : $supported)) {
+        return $unknown;
+    }
+
+    foreach (array('signature_agent', 'signature_input', 'signature') as $header) {
+        if (strlen($request[$header]) > 4096) {
+            return $unknown;
+        }
+    }
+
+    // The signature must be made for this site: a host the site does not go
+    // by says nothing about who sent the request.
+    $authority = waf_signature_authority($request['authority']);
+    $own = waf_signature_authority($request['own_host']);
+
+    if ($own === '' || preg_replace('/^www\./', '', $authority) !== preg_replace('/^www\./', '', $own)) {
+        return $unknown;
+    }
+
+    // Earlier drafts wrote Signature-Agent as one bare string, and OpenAI
+    // still does; it belongs to the signature that covers it.
+    $bare = ($agent_header[0] === '"');
+    $named = waf_sf_dictionary($bare ? 'agent=' . $agent_header : $agent_header);
+    $inputs = waf_sf_dictionary($request['signature_input']);
+    $signatures = waf_sf_dictionary($request['signature']);
+
+    if (!$named || !$inputs || !$signatures) {
+        return $unknown;
+    }
+
+    $values = array(
+        '"@authority"' => $authority,
+        '"@method"'    => (string) $request['method'],
+        '"@path"'      => (string) $request['path'],
+    );
+
+    // IIS decodes the path before PHP sees it, and what was signed cannot be
+    // told from that: such a path has no value rather than a wrong one.
+    if (preg_match('/[^\x21-\x7e]/', $values['"@path"'])) {
+        unset($values['"@path"']);
+    }
+
+    foreach ($named as $label => $member) {
+        // The draft has a member with parameters ignored.
+        if ($member['type'] === 'text' && !$member['params']) {
+            $values[$bare ? '"signature-agent"' : '"signature-agent";key="' . $label . '"'] = $member['raw'];
+        }
+    }
+
+    foreach ($inputs as $label => $input) {
+        if ($input['type'] !== 'list' || !isset($signatures[$label])) {
+            continue;
+        }
+
+        $covered = array();
+
+        foreach ($input['value'] as $component) {
+            $covered[] = $component['raw'];
+        }
+
+        $agent_component = $bare ? '"signature-agent"' : '"signature-agent";key="' . $label . '"';
+
+        if (!in_array('"@authority"', $covered, true) || !in_array($agent_component, $covered, true) || !isset($values[$agent_component])) {
+            continue;
+        }
+
+        $id = waf_signature_agent_id($named[$bare ? 'agent' : $label]['value'], $agents);
+
+        if ($id === '') {
+            continue;
+        }
+
+        // The first signature of a listed agent decides.
+        $params = array();
+
+        foreach (array('created' => 'integer', 'expires' => 'integer', 'keyid' => 'text', 'tag' => 'text', 'alg' => 'text') as $name => $type) {
+            $params[$name] = (isset($input['params'][$name]) && $input['params'][$name]['type'] === $type) ? $input['params'][$name]['value'] : null;
+        }
+
+        if ($params['tag'] !== 'web-bot-auth' || (string) $params['keyid'] === '' || (isset($input['params']['alg']) && $params['alg'] !== 'ed25519')) {
+            return $unknown;
+        }
+
+        // The draft's longest window is 24 hours; a minute for two clocks.
+        if ($params['created'] === null || $params['expires'] === null
+            || $params['expires'] <= $params['created'] || $params['expires'] - $params['created'] > 86400
+            || $params['created'] > $now + 60 || $params['expires'] < $now - 60
+        ) {
+            return $unknown;
+        }
+
+        $signature = $signatures[$label];
+        $base = waf_signature_base($input, $values);
+
+        if ($base === false || $signature['type'] !== 'bytes' || strlen($signature['value']) !== 64) {
+            return $unknown;
+        }
+
+        // Keys change every few days, so an old copy proves nothing.
+        $stored = $directory($id);
+
+        if (!is_array($stored) || $stored['fetched_at'] < $now - 2592000) {
+            return $unknown;
+        }
+
+        $verdict = 'unknown';
+
+        foreach ($stored['keys'] as $key) {
+            // The draft wants the thumbprint; Google names its keys freely.
+            if (($params['keyid'] !== $key['thumb'] && $params['keyid'] !== $key['kid'])
+                || $key['nbf'] > $now || ($key['exp'] > 0 && $key['exp'] < $now)
+            ) {
+                continue;
+            }
+
+            $verdict = 'spoofed';
+
+            if (waf_signature_fits($signature['value'], $base, (string) base64_decode(strtr($key['x'], '-_', '+/')))) {
+                return array('verdict' => 'verified', 'agent' => $id);
+            }
+        }
+
+        return ($verdict === 'spoofed') ? array('verdict' => 'spoofed', 'agent' => $id) : $unknown;
+    }
+
+    return $unknown;
+}
+
+/**
+ * Whether an agent's signature may speak for a request of this class.
+ *
+ * It stands where the agent's address would: under the same switch, or under
+ * the agent's own name typed into Allowed Bots. It never speaks for an attack
+ * tool, a bad bot, a training crawler, another bot's name or a name the
+ * operator blocked.
+ *
+ * @param array  $bot    waf_classify_bot() answer
+ * @param string $ua     the request's user agent
+ * @param array  $agent  one of waf_signature_agents()
+ * @param array  $config the config row
+ * @return bool
+ */
+function waf_signature_applies($bot, $ua, $agent, $config)
+{
+    if (isset($config['waf_verify_bots']) && !$config['waf_verify_bots']) {
+        return false;
+    }
+
+    if ($bot['class'] === 'good') {
+        return $agent['token'] !== '' && $bot['token'] === $agent['token'];
+    }
+
+    if (!in_array($bot['class'], array('human', 'generic', 'empty'), true) || empty($config[$agent['setting']])) {
+        return false;
+    }
+
+    // Blocked Bots is matched after the generic clients, so a generic
+    // client's class does not tell whether the operator blocked its name.
+    foreach (waf_parse_list(isset($config['waf_blocked_agents']) ? $config['waf_blocked_agents'] : '') as $token) {
+        if ($token !== '' && stripos($ua, $token) !== false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The bot policy for a request with a Signature-Agent header.
+ *
+ * A verified agent is treated as an AI fetcher whose address is in its
+ * operator's list, a forged one as a forged crawler. The verdict is the
+ * request's: it is not kept for the address, which others may share.
+ *
+ * @param string $ip
+ * @param bool   $blocking
+ * @param array  $bot   waf_classify_bot() answer
+ * @param string $agent the request's user agent
+ * @return bool false when the signature proves nothing and the request is judged as without it
+ */
+function waf_handle_bot_signature($ip, $blocking, $bot, $agent)
+{
+    $config = waf_config();
+    $agents = array();
+
+    foreach (waf_signature_agents() as $id => $meta) {
+        if (is_array($config) && waf_signature_applies($bot, $agent, $meta, $config)) {
+            $agents[$id] = $meta;
+        }
+    }
+
+    if (!$agents) {
+        return false;
+    }
+
+    $path = explode('?', isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '', 2);
+
+    $answer = waf_signature_verdict(array(
+        'signature_agent' => (string) $_SERVER['HTTP_SIGNATURE_AGENT'],
+        'signature_input' => isset($_SERVER['HTTP_SIGNATURE_INPUT']) ? (string) $_SERVER['HTTP_SIGNATURE_INPUT'] : '',
+        'signature'       => isset($_SERVER['HTTP_SIGNATURE']) ? (string) $_SERVER['HTTP_SIGNATURE'] : '',
+        'method'          => isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
+        'authority'       => isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '',
+        'path'            => ($path[0] === '') ? '/' : $path[0],
+        'own_host'        => (string) waf_setting('hostname', ''),
+    ), $agents, 'waf_signature_directory', time());
+
+    if ($answer['agent'] === '') {
+        return false;
+    }
+
+    $signer = $agents[$answer['agent']];
+
+    if (!defined('IS_BOT')) {
+        define('IS_BOT', true);
+    }
+
+    // Counted under the name the AI visibility figures know; an agent
+    // without one is not counted.
+    waf_ai_fetch_state('bot', waf_ai_fetch_bot('good', $signer['token'], $answer['verdict']));
+
+    if ($answer['verdict'] === 'verified') {
+        waf_bot_verified(true);
+        waf_signed_agent($signer['name']);
+
+        return true;
+    }
+
+    if (waf_request_skips_bot_policy()) {
+        return true;
+    }
+
+    waf_log_event($blocking ? 'block' : 'would-block', 'bot-spoof', 'bot', 10, 'SIGNATURE', $signer['name'] . ' (forged signature)');
+    waf_register_offence($ip, 10, $blocking);
+
+    if ($blocking) {
+        waf_deny(403, waf_reference());
+    }
+
+    return true;
+}
+
+/**
+ * The AI agent this request's signature proved, '' for none. Set once by
+ * waf_handle_bot_signature(); waf_bot_verified() answers true beside it.
+ *
+ * @param string|null $set
+ * @return string
+ */
+function waf_signed_agent($set = null)
+{
+    static $name = '';
+
+    if ($set !== null) {
+        $name = (string) $set;
+    }
+
+    return $name;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -7146,7 +7758,8 @@ function waf_country_request_exempt()
         return true;
     }
 
-    if ((int) waf_setting('waf_country_exempt_bots', 1) && waf_bot_verified()) {
+    // Crawlers proven by their address; a signature lifts no country rule.
+    if ((int) waf_setting('waf_country_exempt_bots', 1) && waf_bot_verified() && (waf_signed_agent() === '')) {
         return true;
     }
 

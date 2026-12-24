@@ -6827,6 +6827,7 @@
     "Allocations": "Asignaciones",
     "Allow": "Permitir",
     "Allow AI Assistant Fetchers (IP Verified)": "Permitir recolectores de asistentes de IA (IP verificada)",
+    "Allow AI Assistant Fetchers (Verified by IP or Signature)": "Permitir recolectores de asistentes de IA (verificados por IP o firma)",
     "Allow AI Search Indexers (IP Verified)": "Permitir indexadores de búsqueda de IA (IP verificada)",
     "Allow AI training": "Permitir el entrenamiento de IA",
     "Allow Campaigns to send to this Contact Group": "Permitir que las campañas envíen a este grupo de contactos",

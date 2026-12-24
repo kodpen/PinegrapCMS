@@ -6754,6 +6754,7 @@
     "Allocations": "Zuordnungen",
     "Allow": "Erlauben",
     "Allow AI Assistant Fetchers (IP Verified)": "KI-Assistenten-Abrufe erlauben (IP-verifiziert)",
+    "Allow AI Assistant Fetchers (Verified by IP or Signature)": "KI-Assistenten-Abrufe erlauben (per IP oder Signatur verifiziert)",
     "Allow AI Search Indexers (IP Verified)": "KI-Suchindexer erlauben (IP-verifiziert)",
     "Allow AI training": "KI-Training erlauben",
     "Allow Campaigns to send to this Contact Group": "Kampagnen den Versand an diese Kontaktgruppe erlauben",
