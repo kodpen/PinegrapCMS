@@ -91,8 +91,14 @@ define('WS_FLOW_BUDGET_JOB', 25);
 /** The most boxes of one run a single call carries out. */
 define('WS_FLOW_BOXES_PER_RUN', 3);
 
-/** The most boxes a single call carries out, all runs together. */
+/** The most boxes a screen's call carries out, all runs together. A job goes on while it has time. */
 define('WS_FLOW_ADVANCE_MAX', 30);
+
+/** The most hourly looks at an open task or approval a screen's call makes. A job goes on while it has time. */
+define('WS_FLOW_LOOKS_TICK', 20);
+
+/** The most due boxes one call reads to put them in order, oldest first. */
+define('WS_FLOW_DUE_READ', 20000);
 
 /** The longest token a client sends to start a run once. */
 define('WS_FLOW_TOKEN_MAX', 56);
@@ -2763,13 +2769,160 @@ function ws_flow_runs_heal($run_id = 0)
 }
 
 /**
+ * Rows of several flows in turns: the first of each flow, then the second of
+ * each, every flow's own in the order given and the flows in the order they
+ * first come in it, so that one flow's thousands leave another flow's one
+ * its place near the front. Pure.
+ *
+ * @param array[] $rows rows with flow_id
+ * @return array[]
+ */
+function ws_flow_rows_in_turns($rows)
+{
+    $by_flow = array();
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $by_flow[(int) ($row['flow_id'] ?? 0)][] = $row;
+    }
+
+    for ($turn = 0; !empty($by_flow); $turn++) {
+        foreach ($by_flow as $flow_id => $list) {
+            if (!isset($list[$turn])) {
+                unset($by_flow[$flow_id]);
+                continue;
+            }
+
+            $out[] = $list[$turn];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Is a waiting box's look only the hourly one, at a task or an approval
+ * whose end an event tells (ws_flow_wake()) and which this look only makes
+ * up for? Any other box looks because its own moment has come: a Wait, a
+ * next try, its sending hours, an answer's time, or a task box past its
+ * timeout. Pure.
+ *
+ * @param string $wait_key   the box's key
+ * @param int    $timeout_at ws_flow_timeout_at(), 0 for none
+ * @param int    $now
+ * @return bool
+ */
+function ws_flow_look_hourly($wait_key, $timeout_at, $now)
+{
+    return ((ws_flow_effect_task_id($wait_key) > 0) || (ws_flow_effect_approval_id($wait_key) > 0))
+        && !ws_flow_timed_out($timeout_at, $now);
+}
+
+/**
+ * The looks that are due, in the order they are made: own, the boxes whose
+ * own moment has come, and hourly, the looks at open tasks and approvals
+ * (ws_flow_look_hourly()), each with the flows in turns
+ * (ws_flow_rows_in_turns()). Pure but for its callable.
+ *
+ * @param array[]  $rows       due boxes, oldest look first: id, wait_key, flow_id, …
+ * @param callable $timeout_at function (array $row): int, when the box runs out, 0 for never
+ * @param int      $now
+ * @return array own, hourly
+ */
+function ws_flow_looks_sorted($rows, $timeout_at, $now)
+{
+    $own = array();
+    $hourly = array();
+
+    foreach ((array) $rows as $row) {
+        if (ws_flow_look_hourly($row['wait_key'], $timeout_at($row), $now)) {
+            $hourly[] = $row;
+        } else {
+            $own[] = $row;
+        }
+    }
+
+    return array('own' => ws_flow_rows_in_turns($own), 'hourly' => ws_flow_rows_in_turns($hourly));
+}
+
+/**
+ * The waiting boxes whose next look has come (wake_at), without their
+ * results, sorted for the call (ws_flow_looks_sorted()).
+ *
+ * @param string $only " AND run_id = ..." or ''
+ * @return array own, hourly
+ */
+function ws_flow_looks_due($only = '')
+{
+    $now = time();
+    $rows = (array) db_items("SELECT due.id, due.node_id, due.claimed_at, due.wait_key, due.wake_at, runs.flow_id, runs.version_id
+        FROM (SELECT id, run_id, node_id, claimed_at, wait_key, wake_at FROM ws_flow_run_steps
+            WHERE status = 'waiting' AND wake_at > 0 AND wake_at <= '" . $now . "'" . $only . "
+            ORDER BY wake_at LIMIT " . WS_FLOW_DUE_READ . ") AS due
+        LEFT JOIN ws_flow_runs AS runs ON runs.id = due.run_id
+        ORDER BY due.wake_at, due.id");
+    $configs = array();
+
+    return ws_flow_looks_sorted($rows, function ($row) use (&$configs) {
+        if (ws_flow_effect_task_id($row['wait_key']) <= 0) {
+            return 0;
+        }
+
+        $box = (int) $row['version_id'] . ':' . $row['node_id'];
+
+        if (!isset($configs[$box])) {
+            $node = ws_flow_graph_node(ws_flow_run_graph($row), $row['node_id']);
+            $configs[$box] = $node ? (array) ($node['config'] ?? array()) : array();
+        }
+
+        return ws_flow_timeout_at($configs[$box], (int) $row['claimed_at']);
+    }, $now);
+}
+
+/**
+ * The next ready boxes, oldest first and the flows in turns
+ * (ws_flow_rows_in_turns()): a flow with thousands of ready boxes leaves
+ * another flow's its place in the batch.
+ *
+ * @param string $only " AND run_id = ..." or ''
+ * @param int[]  $full runs that had their share of this round, left out
+ * @return array[] ws_flow_run_steps rows, 20 at most
+ */
+function ws_flow_steps_ready($only, $full)
+{
+    $rows = (array) db_items("SELECT due.id, runs.flow_id
+        FROM (SELECT id, run_id, ready_at FROM ws_flow_run_steps
+            WHERE status = 'ready' AND ready_at <= '" . time() . "'" . $only
+            . (!empty($full) ? " AND run_id NOT IN (" . implode(',', array_map('intval', $full)) . ")" : '') . "
+            ORDER BY ready_at, id LIMIT " . WS_FLOW_DUE_READ . ") AS due
+        LEFT JOIN ws_flow_runs AS runs ON runs.id = due.run_id
+        ORDER BY due.ready_at, due.id");
+    $ids = array_map('intval', array_column(array_slice(ws_flow_rows_in_turns($rows), 0, 20), 'id'));
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    return (array) db_items("SELECT * FROM ws_flow_run_steps WHERE id IN (" . implode(',', $ids) . ") AND status = 'ready'
+        ORDER BY FIELD(id, " . implode(',', $ids) . ")");
+}
+
+/**
  * Carries the runs on: boxes that stopped half way are taken care of, runs
- * a request left half walked are walked again, waiting boxes whose next look
- * has come look at their task, then the ready boxes are claimed and carried
- * out, oldest first, at most WS_FLOW_BOXES_PER_RUN of one run a round and
- * WS_FLOW_ADVANCE_MAX in all, and none started once the time budget is
- * spent (ws_flow_advance_boxes()). A box that ends makes the next ones
- * ready, which a later batch or round of the same call takes.
+ * a request left half walked are walked again, then, until the time budget
+ * is spent:
+ * - waiting boxes whose own moment has come go on (a Wait, a next try, the
+ *   sending hours, a deadline), for half of the time at most;
+ * - the ready boxes are claimed and carried out (ws_flow_advance_boxes());
+ *   while hourly looks are due, a fifth of the time is left for those;
+ * - the hourly looks at open tasks and approvals (ws_flow_look_hourly()),
+ *   and the boxes that one of them made ready.
+ * In each of the three the flows take turns. A job goes on while it has
+ * time; a screen's call, which somebody waits for, also stops at
+ * WS_FLOW_ADVANCE_MAX boxes and WS_FLOW_LOOKS_TICK hourly looks. A box that
+ * ends makes the next ones ready, which a later batch or round of the same
+ * call takes. Every box and look is claimed by a conditional write, so two
+ * calls that meet never carry one out twice.
  *
  * @param int $budget seconds: WS_FLOW_BUDGET_TICK on a screen, WS_FLOW_BUDGET_JOB in a job
  * @param int $run_id only this run (the one just started), 0 for all
@@ -2783,28 +2936,44 @@ function ws_flow_advance($budget = WS_FLOW_BUDGET_TICK, $run_id = 0)
         return $result;
     }
 
-    $deadline = microtime(true) + max(1, (int) $budget);
+    $budget = max(1, (int) $budget);
+    $start = microtime(true);
+    $deadline = $start + $budget;
+    $job = ($budget >= WS_FLOW_BUDGET_JOB);
     $only = ((int) $run_id > 0) ? " AND run_id = '" . (int) $run_id . "'" : '';
 
     ws_flow_steps_stale($only);
     ws_flow_runs_heal((int) $run_id);
-    $result['woke'] = ws_flow_steps_recheck($only, $deadline);
 
-    $result['ran'] = ws_flow_advance_boxes(
-        function ($full) use ($only) {
-            return (array) db_items("SELECT * FROM ws_flow_run_steps
-                WHERE status = 'ready' AND ready_at <= '" . time() . "'" . $only
-                . (!empty($full) ? " AND run_id NOT IN (" . implode(',', array_map('intval', $full)) . ")" : '') . "
-                ORDER BY ready_at, id LIMIT 20");
-        },
-        function ($row) {
-            return ws_flow_step_claim($row);
-        },
-        function ($row) {
-            ws_flow_step_run(ws_flow_step_claimed($row, time()));
-        },
-        $deadline
-    );
+    $looks = ws_flow_looks_due($only);
+    $hourly = $job ? $looks['hourly'] : array_slice($looks['hourly'], 0, WS_FLOW_LOOKS_TICK);
+    $result['woke'] = ws_flow_steps_recheck($looks['own'], $start + $budget / 2);
+
+    $boxes = function ($most, $until) use ($only) {
+        return ws_flow_advance_boxes(
+            function ($full) use ($only) {
+                return ws_flow_steps_ready($only, $full);
+            },
+            function ($row) {
+                return ws_flow_step_claim($row);
+            },
+            function ($row) {
+                ws_flow_step_run(ws_flow_step_claimed($row, time()));
+            },
+            $until,
+            $most
+        );
+    };
+    $most = $job ? PHP_INT_MAX : WS_FLOW_ADVANCE_MAX;
+
+    $result['ran'] = $boxes($most, empty($hourly) ? $deadline : $deadline - $budget / 5);
+
+    $woke = ws_flow_steps_recheck($hourly, $deadline);
+
+    if ($woke > 0) {
+        $result['woke'] += $woke;
+        $result['ran'] += $boxes($most - $result['ran'], $deadline);
+    }
 
     return $result;
 }
@@ -2816,7 +2985,7 @@ function ws_flow_advance($budget = WS_FLOW_BUDGET_TICK, $run_id = 0)
  * turn. A round gives each run at most WS_FLOW_BOXES_PER_RUN boxes, also
  * when one batch holds more of it; once no run without its share has a box
  * to start, the next round gives every run a new share, so a lone run walks
- * on. WS_FLOW_ADVANCE_MAX in all; none started once the deadline has
+ * on. $most in all; none started once the deadline has
  * passed. A box another request took counts for nothing; a batch that
  * starts no box ends the call when no run had its share this round. A box
  * that ends makes the next ones ready, which a later batch takes. Pure but
@@ -2826,19 +2995,20 @@ function ws_flow_advance($budget = WS_FLOW_BUDGET_TICK, $run_id = 0)
  * @param callable $claim    function (array $row): bool, whether this request took the box
  * @param callable $carry    function (array $row), carries out a box taken
  * @param float    $deadline microtime(true) after which no box is started
+ * @param int      $most     the most boxes the call carries out
  * @return int how many boxes were carried out
  */
-function ws_flow_advance_boxes($select, $claim, $carry, $deadline)
+function ws_flow_advance_boxes($select, $claim, $carry, $deadline, $most = WS_FLOW_ADVANCE_MAX)
 {
     $ran = 0;
     $per_run = array();
     $full = array();
 
-    while (($ran < WS_FLOW_ADVANCE_MAX) && (microtime(true) < $deadline)) {
+    while (($ran < $most) && (microtime(true) < $deadline)) {
         $started = 0;
 
         foreach ((array) $select($full) as $row) {
-            if (($ran >= WS_FLOW_ADVANCE_MAX) || (microtime(true) >= $deadline)) {
+            if (($ran >= $most) || (microtime(true) >= $deadline)) {
                 return $ran;
             }
 
@@ -2866,7 +3036,7 @@ function ws_flow_advance_boxes($select, $claim, $carry, $deadline)
         if ($started === 0) {
             // Nothing left for the runs still under their share: a new round
             // when some run had its share, else the call ends. Every batch
-            // that starts a box counts towards WS_FLOW_ADVANCE_MAX, and a
+            // that starts a box counts towards $most and takes time, and a
             // round that starts none ends the call, so the loop ends.
             if (empty($full)) {
                 break;
@@ -2925,32 +3095,36 @@ function ws_flow_steps_stale($only = '')
 }
 
 /**
- * Waiting boxes whose next look has come (wake_at): the event that should
- * have woken them may have been lost, so each looks at its task itself. Each
- * is taken first by moving its next look an hour on, so two requests do not
- * both look.
+ * Makes the looks given, in their order: the event that should have woken a
+ * box may have been lost, or its own moment has come, so each looks at what
+ * it waits for itself. Each is taken first by moving its next look an hour
+ * on, from the moment it was read with, so two requests do not both look;
+ * its row is read again then, as the call may have come a long way since it
+ * read which are due.
  *
- * @param string $only     " AND run_id = ..." or ''
- * @param float  $deadline no look after it, 0 for none
+ * @param array[] $looks    ws_flow_looks_due(): id, wake_at
+ * @param float   $deadline microtime(true) after which no look is made
  * @return int how many boxes settled
  */
-function ws_flow_steps_recheck($only = '', $deadline = 0.0)
+function ws_flow_steps_recheck($looks, $deadline)
 {
-    $now = time();
     $woke = 0;
 
-    foreach ((array) db_items("SELECT * FROM ws_flow_run_steps
-        WHERE status = 'waiting' AND wake_at > 0 AND wake_at <= '" . $now . "'" . $only . "
-        ORDER BY wake_at LIMIT 20") as $step) {
-
-        if (($deadline > 0) && (microtime(true) >= $deadline)) {
+    foreach ((array) $looks as $look) {
+        if (microtime(true) >= $deadline) {
             break;
         }
 
-        db("UPDATE ws_flow_run_steps SET wake_at = '" . ($now + WS_FLOW_RECHECK) . "'
-            WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wake_at = '" . (int) $step['wake_at'] . "'");
+        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "'
+            WHERE id = '" . (int) $look['id'] . "' AND status = 'waiting' AND wake_at = '" . (int) $look['wake_at'] . "'");
 
-        if (((int) mysqli_affected_rows(db::$con) === 1) && ws_flow_step_recheck($step)) {
+        if ((int) mysqli_affected_rows(db::$con) !== 1) {
+            continue;
+        }
+
+        $step = db_item("SELECT * FROM ws_flow_run_steps WHERE id = '" . (int) $look['id'] . "'");
+
+        if (is_array($step) && ((string) $step['status'] === 'waiting') && ws_flow_step_recheck($step)) {
             $woke++;
         }
     }

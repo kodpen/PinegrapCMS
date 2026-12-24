@@ -1,20 +1,23 @@
 ---
 name: workspace-flows-runner-rounds
-description: What drives a flow run and how late it can be; runner rounds (#3473): 3 boxes a run a round, up to 30 a call or the budget; publish warning for loop items x body boxes (#3515)
+description: What drives a flow run and how late it can be; the order of one call (#19185: own moments, ready boxes, hourly looks); rounds of 3 boxes a run (#3473); publish warning for loop size (#3515)
 ---
 
 ## What drives a run, and how late can it be?
 - `ws_scheduled_run()` calls `ws_flow_advance()` from `ws_tick`, `job.php` and `workspace_recurring_job.php` (`automation-flows-gate.md`); a start by hand or by the API advances at once.
 - A due Wait waits at most for the next job tick or open screen; a task box is looked at hourly too (`WS_FLOW_RECHECK`); events wake waiting boxes and end leaving runs (`ws_events_process()`).
 
-## In what order are the waiting boxes looked at? (#19185)
-- A box whose own moment has come (a Wait, the next try, sending hours, a deadline) goes before the hourly looks at open tasks and approvals; the hourly looks go on in batches while the call has time left, and one flow's many open tasks do not hold another flow's back.
-- Before, one call looked at 20 boxes, oldest first: with 600 open tasks a Wait that had ended was carried on half an hour late, though the call had used 14 ms of its 25 seconds.
+## In what order does one call work? (#19185, `ws_flow_advance()`)
+- First the waiting boxes whose own moment has come (a Wait, the next try, sending hours, an answer's time, a task past its timeout), for half of the time at most; then the ready boxes; then the hourly looks at open tasks and approvals (`ws_flow_look_hourly()`), which keep a fifth of the time.
+- In each the flows take turns (`ws_flow_rows_in_turns()`): one flow's thousands of open tasks or ready boxes do not hold another flow back. The due boxes are read once, without results (`ws_flow_looks_due()`, `WS_FLOW_DUE_READ`).
+- A job (budget of `WS_FLOW_BUDGET_JOB`) goes on while it has time; a screen's call also stops at 30 boxes and 20 hourly looks (`WS_FLOW_LOOKS_TICK`), as somebody waits for it.
+- Two jobs that meet: every look and box is claimed by a conditional write.
+- Before, a call looked at 20 boxes, oldest first: with 600 open tasks a Wait that had ended went on in the 31st job. Now the first; 5,000 looks take one job (4 seconds on a sandbox).
 
 ## How does one call share its boxes? (`ws_flow_advance_boxes()`)
-- Batches of ready boxes, oldest first; a round gives each run at most `WS_FLOW_BOXES_PER_RUN` (3), then the run goes in `$full` and later batches leave it out.
+- Batches of ready boxes, oldest first and the flows in turns; a round gives each run at most `WS_FLOW_BOXES_PER_RUN` (3), then the run goes in `$full` and later batches leave it out.
 - When no run under its share has a box to start and some run had its share, a new round clears `$full` and the counts; a batch starting nothing with `$full` empty ends the call.
-- The call stops at `WS_FLOW_ADVANCE_MAX` (30) boxes or the deadline (`WS_FLOW_BUDGET_TICK` 10 s, `WS_FLOW_BUDGET_JOB` 25 s).
+- A screen's call stops at `WS_FLOW_ADVANCE_MAX` (30) boxes, any call at the deadline (`WS_FLOW_BUDGET_TICK` 10 s, `WS_FLOW_BUDGET_JOB` 25 s).
 
 ## Why rounds?
 - Before #3473 a run that had its share was never picked again in that call: a lone run advanced 3 boxes per tick or job (a 200-box run took over an hour on the minute job) while the budget went unused. Rounds keep the fairness (each run's share per round is unchanged, two runs alternate) and let a lone run walk on.
