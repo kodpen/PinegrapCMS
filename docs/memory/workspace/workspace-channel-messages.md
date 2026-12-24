@@ -9,7 +9,14 @@ description: The channel's messages as drawn (C4 of workspace-channel-screen.md)
 
 ## What is on the hover bar?
 - `messageTools()`: the reaction picker, the `messageActions()` items whose `tool` is a number, in that order (1 Reply, 2 the discussion: start, open or join, 3 Make a task of it), then More with every action. Copy, notes, decision and note marks, image and text edits, Edit and Delete wait in More and the context menu; the three quick emojis left the bar (the menu's emoji row keeps them). `tests/workspace_message_bar_test.php`.
-- A phone (under 768 px) shows the same bar in a row under the message: the tapped one (`.ws-msg-active`) and the one that holds the focus (`:focus-within`), which a tap on a button in it gives.
+- A phone (under 768 px) shows the same bar in a row under the message, in the conversation's flow.
+
+## When does the row open and fold on a phone, and why not with the focus?
+- With the click (`.ws-msg-active`, toggled by a tap on the message, a card's plain area too, never on a button, link or field in it) or with the keys (`.ws-msg-keyed`, `messageKeys()`: a focus no press moved). `:focus-within` opens it only from 768 px on, where it lies over the message.
+- A touch moves the focus before its click is made. While the row followed the focus, the message touched before folded 47 px away in between and the click landed beside the button (#19632, #19803). Nothing in a pane may change its height between touch and click.
+- `keepPlace()` keeps the clicked message where it was on the screen; at the end of the conversation following the newest line wins.
+- While a finger is on the pane, and until its click (400 ms at most), a new line does not scroll it: `followEvent()` keeps it in `grewUnderFinger`, `watchEnd()` goes down afterwards.
+- `tests/workspace_message_tools_tap_test.php`. Not tried on a device.
 
 ## How is a decision marked?
 - By its tag alone (`.ws-msg-flag`, no icon; the lock stays on a record change's trace), in the conversation and on the Decisions tab: the tab's cards lost their coloured edge (owner 2026-11-11, #8759).
