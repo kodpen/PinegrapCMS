@@ -1559,6 +1559,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Every word has to be found in the name, the email address or the member number, as the contact list searches; "quoted words" are one word.'),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
+				array('name' => 'affiliate',     'in' => 'query', 'type' => 'enum', 'values' => array('approved', 'not_approved'), 'description' => 'Only the affiliates (approved), or only the contacts with an affiliate record that is not approved: those who applied and wait, and those a person switched off, which the record does not tell apart. 409 affiliate_program_off while the affiliate program is off.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists by id, oldest first; newest lists the newest customer first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
@@ -3430,7 +3431,7 @@ function api_schema() {
 			'returns' => 'Affiliate',
 			'summary' => 'Approve a contact as an affiliate',
 			'description' => 'Does what the approval link in the affiliate sign-up e-mail does: the contact (id as under GET /customers/{id}) is marked approved, its affiliate code kept or made, a key code for the affiliate group offer given when the site has one, and the welcome e-mail sent. A user-role owner reaches only its contact groups\' customers (404 for the rest). 409 affiliate_already_approved, 409 affiliate_program_off, 422 for a contact without an e-mail address.',
-			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. The commission rate, the name and the code stay the contact screen\'s to write.',
+			'details' => 'affiliate.approved is announced. The customers row rule applies: an application whose owner has the user role reaches only the customers of the contact groups given to that account. An approved affiliate answers 409 where the link would approve it again and send the welcome once more. affiliate_program_off is answered while the affiliate program is switched off. commission_rate is the per cent the affiliate\'s orders earn: its own, or the program\'s default while it has none. GET /customers?affiliate=not_approved lists the contacts to approve from. The commission rate, the name and the code stay the contact screen\'s to write.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
