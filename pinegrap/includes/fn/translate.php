@@ -1567,7 +1567,9 @@ function pg_tr_finalize($content)
  */
 function pg_tr_page_body($page_id, $page_tree_code, $style_name, $additional_body_classes)
 {
-    if (!pg_tr_active() || ($page_tree_code === '')) {
+    // The site's own language held for a mail (pg_site_lang()): the page's own
+    // body is that language's, and no translated copy of it is kept.
+    if (!pg_tr_active() || ($page_tree_code === '') || (pg_tr_language() === pg_tr_source_language())) {
         return $page_tree_code;
     }
 
