@@ -2120,6 +2120,18 @@ function pg_error_throws($set = null)
 }
 
 
+/**
+ * The line an error page shows beside its "Go back" link to a browser that
+ * runs no scripts. Pure.
+ *
+ * @param string $text plain text
+ * @return string a <noscript> element
+ */
+function pg_error_no_script_back_html($text)
+{
+    return ' <noscript>' . htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8') . '</noscript>';
+}
+
 function output_error($error_message, $response_code = 0)
 {
     // Not an error screen when the SEO pass is rendering: that pass runs
@@ -2144,6 +2156,12 @@ function output_error($error_message, $response_code = 0)
     if (((int) $response_code === 404) && function_exists('pg_short_link_not_found')) {
         pg_short_link_not_found();
         pg_not_found_log_mark();
+    }
+
+    // The way back is a script: without one the link does nothing, and what was
+    // typed is lost only when the visitor opens the form again instead.
+    if (stripos((string) $error_message, 'javascript:history') !== false) {
+        $error_message .= pg_error_no_script_back_html(lang('JavaScript is switched off in your browser. Go back with the browser\'s own Back button: what you typed is still there.'));
     }
 
     set_response_code($response_code);
