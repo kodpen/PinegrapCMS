@@ -2770,6 +2770,8 @@
     "{var:1} submitted form(s) were exported": "{var:1} form dışa aktarıldı",
     "{var:1} submitted form(s) were imported": "{var:1} gönderilen form içe aktarıldı",
     "{var:1} subscriber(s)": "{var:1} abone",
+    "{var:1} subscriptions go on renewing it.": "{var:1} abonelik bu ürünü yenilemeye devam ediyor.",
+    "{var:1} subscriptions go on renewing them.": "{var:1} abonelik bu ürünleri yenilemeye devam ediyor.",
     "{var:1} subtotal": "{var:1} ara toplamı",
     "{var:1} suppressed": "{var:1} bastırıldı",
     "{var:1} sure · {var:2} to ask · {var:3} without a suggestion": "{var:1} kesin · {var:2} sorulacak · {var:3} önerisiz",

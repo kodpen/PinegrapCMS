@@ -2007,6 +2007,8 @@
     "Bundle: {var:1}": "Paket: {var:1}",
     "Bundled file": "Paket dosyası",
     "Bundles": "Paketler",
+    "Bundles With a Product Off Sale": "Satışta Olmayan Ürün İçeren Paketler",
+    "Bundles on sale that hold a product switched off. They go on selling it.": "Satıştaki paketlerden, satışa kapatılmış bir ürün içerenler. O ürünü satmaya devam ederler.",
     "Burak Demir": "Burak Demir",
     "Burak Tan": "Burak Tan",
     "Burak Çelik": "Burak Çelik",
