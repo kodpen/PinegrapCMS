@@ -1325,11 +1325,17 @@ function ws_approvals_autoclose($channel_id)
         LIMIT 10") as $approval) {
         ws_approval_evaluate($approval);
     }
+
+    // Those left open under an earlier clear are withdrawn (eras.php).
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close($channel_id, 10);
+    }
 }
 
 /**
- * Is a deadline due - passed, or a day away with the reminder not yet sent?
- * One indexed read (idx_due), for ws_scheduled_due().
+ * Is a deadline due - passed, or a day away with the reminder not yet sent -
+ * or a request of a cleared conversation still open? Indexed reads
+ * (idx_due), for ws_scheduled_due().
  *
  * @return bool
  */
@@ -1344,13 +1350,13 @@ function ws_approvals_due()
     return (bool) db_value("SELECT id FROM ws_approvals
         WHERE closed_at = 0 AND closes_at > 0 AND closes_at <= '" . ($now + WS_APPROVAL_REMIND_BEFORE) . "'
         AND (reminded_at = 0 OR closes_at <= '" . $now . "')
-        LIMIT 1");
+        LIMIT 1") || (function_exists('ws_cleared_approvals_due') && ws_cleared_approvals_due());
 }
 
 /**
- * Lets the overdue requests expire and reminds, once, the people still to
- * answer a request whose deadline is a day away. Run with the scheduled
- * actions; a few at a time.
+ * Lets the overdue requests expire, withdraws those a clear left open, and
+ * reminds, once, the people still to answer a request whose deadline is a day
+ * away. Run with the scheduled actions; a few at a time.
  *
  * @param int $limit
  * @return array expired, reminded
@@ -1371,6 +1377,10 @@ function ws_approvals_run($limit = 20)
         if (ws_approval_evaluate($approval) !== 'open') {
             $result['expired']++;
         }
+    }
+
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close(0, $limit);
     }
 
     foreach ((array) db_items("SELECT * FROM ws_approvals

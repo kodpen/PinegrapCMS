@@ -11571,6 +11571,7 @@
     "This affiliate code has commissions, so it stays as it is: they are found by the code. To stop new commissions, switch Approved off.": "Bu ortaklık kodunun komisyonları var, bu yüzden değişmez: komisyonlar bu kodla bulunur. Yeni komisyonları durdurmak için Onaylı ayarını kapatın.",
     "This afternoon and evening": "Bugün öğleden sonra ve akşam",
     "This agent is knocked on a routine and also reads its requests itself, so every request starts a second session. Choose the poll door or stop the session that polls.": "Bu ajan için site bir rutinin kapısını çalıyor, ama ajan isteklerini kendisi de okuyor; bu yüzden her istek ikinci bir oturum başlatıyor. Yoklama kapısını seçin ya da istekleri okuyan oturumu durdurun.",
+    "This also closes {var:1} open request{suffix:1}: {var:2}.": "Bununla {var:1} açık istek de kapanır: {var:2}.",
     "This amount is not stored; it only works out the change.": "Bu tutar kaydedilmez; yalnız para üstünü hesaplar.",
     "This and the following": "Bu ve sonrakiler",
     "This and the following copies": "Bu ve sonraki kopyalar",

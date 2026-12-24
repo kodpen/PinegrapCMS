@@ -16071,7 +16071,15 @@
             title.maxLength = 160;
             details.appendChild(formRow(t('era_title'), title, t('era_title_help')));
 
-            ask(t('era_clear_confirm'), t('era_clear'), true, details).then(function (yes) {
+            // Read now, not when the channel was opened: how many open requests
+            // the clear closes.
+            api('ws_channel_get', { channel_id: channel.id }).then(function (data) {
+                if (data.channel.clear_closes) {
+                    details.insertBefore(el('p', 'mb-3', data.channel.clear_closes), details.firstChild);
+                }
+
+                return ask(t('era_clear_confirm'), t('era_clear'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }
@@ -16090,7 +16098,7 @@
 
                     self.open(channel.id, 0);
                 }).catch(fail);
-            });
+            }).catch(fail);
         },
 
         showEras: function (channel) {
