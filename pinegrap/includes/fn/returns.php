@@ -5300,6 +5300,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     pg_audit('update', 'order_return', (int) $return['id'], $old, $after,
         lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $return['id'], $plan['order']['order_number']))));
 
+    // The till an automatic receipt came into gives the money back.
+    pg_order_auto_receipt_back((int) $return['order_id']);
+
     // Announced once the outcome stands and the lock is let go: a refund the
     // service made or that was recorded, and one the service gave no clear
     // answer about (the return stays refunded and the amount is booked). A

@@ -3467,6 +3467,8 @@ if (!$_POST) {
 
         db_value("SELECT RELEASE_LOCK('" . e($refund_lock) . "')");
 
+        pg_order_auto_receipt_back($order_id);
+
         log_activity(lang(array('string' => 'Refunded {var:1} {var:2} for order #{var:3}.', 'vars' => array(pg_format_number($refund_cents / 100, 2), pg_order_amount_currency($order_row, BASE_CURRENCY_CODE), pg_order_log_number($order_row)))));
         pg_refund_elsewhere_log(pg_order_log_number($order_row), $refund_elsewhere);
 

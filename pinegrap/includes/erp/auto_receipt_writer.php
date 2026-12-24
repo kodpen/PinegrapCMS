@@ -9,8 +9,9 @@
  * the order's payment has one, whoever wrote it, and it is asked under the
  * order's invoicing lock. The receipt names its order
  * (erp_cash_transactions.order_id) and nobody as its writer (created_by 0);
- * by the two it is found again, by the invoice issued later and by whatever
- * takes the money back. It is never edited.
+ * by the two it is found again, by the invoice issued later and by the refund
+ * that takes the money back (includes/erp/auto_receipt_back.php). It is never
+ * edited.
  *
  * It is for what the provider or the shop took, never for the part a gift
  * card paid (erp_settle_gift_card()), on the account the order's invoice is
@@ -73,8 +74,10 @@ function erp_order_payment_has_receipt($order_id)
  * The receipts an order wrote by itself that stand, oldest first.
  *
  * @param int $order_id
- * @return array id, cash_account_id, account_id, amount, currency, txn_id
- *               (its row on the account)
+ * @return array id, cash_account_id, account_id, amount, amount_base,
+ *               currency, exchange_rate, exchange_rate_date,
+ *               exchange_rate_source, payment_method, txn_id (its row on the
+ *               account)
  */
 function erp_auto_receipts_of_order($order_id)
 {
@@ -82,7 +85,8 @@ function erp_auto_receipts_of_order($order_id)
         return array();
     }
 
-    return (array) db_items("SELECT c.id, c.cash_account_id, c.account_id, c.amount, c.currency, t.id AS txn_id
+    return (array) db_items("SELECT c.id, c.cash_account_id, c.account_id, c.amount, c.amount_base, c.currency,
+            c.exchange_rate, c.exchange_rate_date, c.exchange_rate_source, c.payment_method, t.id AS txn_id
         FROM erp_cash_transactions c
         INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = c.id
         WHERE c.order_id = '" . (int) $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND c.created_by = 0
@@ -308,6 +312,11 @@ function erp_auto_receipt_for_order_locked($order_id)
         return array('skipped' => 'receipted');
     }
 
+    // Its payment had its receipt, and the money went back since.
+    if (!empty(erp_auto_receipts_of_order($order_id))) {
+        return array('skipped' => 'given_back');
+    }
+
     // The order's ERP card says which (erp_auto_receipt_card_note()).
     if ($ask['till'] <= 0) {
         return array('skipped' => 'till_' . $ask['reason']);
@@ -449,8 +458,8 @@ function erp_auto_receipt_tie($order_id, $invoice_id, $created_by = 0)
 /**
  * What the order's ERP card says about its payment's receipt: that none was
  * written for want of a till, with the way to the setting and to recording it
- * by hand, or that one still stands while the order waits for its payment
- * again. '' when there is nothing to say.
+ * by hand, that one still stands while the order waits for its payment again,
+ * or that a refund did not leave the till. '' when there is nothing to say.
  *
  * @param int $order_id
  * @return string HTML
@@ -476,8 +485,11 @@ function erp_auto_receipt_card_note($order_id)
         );
     }
 
-    if (!erp_auto_receipts_settings()['on']) {
-        return '';
+    // Said with the switch off too: the receipt it is about was written.
+    $back = erp_auto_receipt_back_note($order);
+
+    if (($back !== '') || !erp_auto_receipts_settings()['on']) {
+        return $back;
     }
 
     $ask = erp_auto_receipt_ask($order);
@@ -494,7 +506,7 @@ function erp_auto_receipt_card_note($order_id)
         $reason = 'foreign';
     }
 
-    if (($reason === '') || erp_order_payment_has_receipt($order_id)) {
+    if (($reason === '') || erp_order_payment_has_receipt($order_id) || !empty(erp_auto_receipts_of_order($order_id))) {
         return '';
     }
 
