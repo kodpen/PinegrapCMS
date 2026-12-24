@@ -4010,13 +4010,15 @@ function pg_return_staff_deliveries($lines, $states, $today)
  * line has its own box, qty_<order item id>: liveform refills a flat name
  * after a refusal, never qty[<id>]. Only the delivery's own lines are read; a
  * box that is missing or not one value counts as empty, which
- * pg_return_check_lines() takes as 0.
+ * pg_return_check_lines() takes as 0. A figure grouped the site's way is one
+ * number (pg_cart_posted_quantity()); "1,5" stays as typed and is refused.
  *
- * @param array $lines  pg_return_order_lines() of the delivery
- * @param array $posted the posted fields
- * @return array order item id => quantity as posted (text)
+ * @param array      $lines      pg_return_order_lines() of the delivery
+ * @param array      $posted     the posted fields
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return array order item id => quantity (text)
  */
-function pg_return_staff_quantities($lines, $posted)
+function pg_return_staff_quantities($lines, $posted, $separators = null)
 {
     $quantities = array();
     $posted = is_array($posted) ? $posted : array();
@@ -4024,10 +4026,35 @@ function pg_return_staff_quantities($lines, $posted)
     foreach ((array) $lines as $line) {
         $id = (int) $line['id'];
         $value = isset($posted['qty_' . $id]) ? $posted['qty_' . $id] : null;
-        $quantities[$id] = is_scalar($value) ? (string) $value : '';
+        $value = is_scalar($value) ? trim((string) $value) : '';
+        $count = pg_cart_posted_quantity($value, $separators);
+        $quantities[$id] = ($count !== null) ? (string) $count : $value;
     }
 
     return $quantities;
+}
+
+/**
+ * The boxes of the staff form that hold no whole number, each with the
+ * sentence that names its product. Pure.
+ *
+ * @param array $lines      pg_return_order_lines() of the delivery
+ * @param array $quantities pg_return_staff_quantities()
+ * @return array field (qty_<order item id>) => text, not yet escaped
+ */
+function pg_return_staff_quantity_errors($lines, $quantities)
+{
+    $errors = array();
+
+    foreach ((array) $lines as $line) {
+        $typed = (string) ($quantities[(int) $line['id']] ?? '');
+
+        if (($typed !== '') && !ctype_digit($typed)) {
+            $errors['qty_' . (int) $line['id']] = lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $line['name'])));
+        }
+    }
+
+    return $errors;
 }
 
 /**
