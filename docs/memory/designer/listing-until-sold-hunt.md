@@ -19,7 +19,7 @@ module: submitted_form_list, form_summary
 
 ## What became an issue?
 - #19111: a price typed as "400.000" in an address filter is read as 400.
-- #19112: a form's e-mail and a flow name the referenced record by its code.
+- #19112: a form's e-mail and a flow named the referenced record by its code; fixed (`ui/form-mail-reference-titles.md`).
 - #19113: a design save drops the e-mail address of a form's choices.
 - A price typed as "250.000" on a site with a decimal comma is stored as 250 (`collection-number-as-typed.md`): put to the architect.
 
