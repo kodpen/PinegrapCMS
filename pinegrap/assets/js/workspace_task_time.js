@@ -179,7 +179,9 @@
 
             var foot = h.el('div', 'col-12 d-flex flex-wrap align-items-center gap-3');
             var away = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('tt_throw_away'), 'bi-trash');
-            var cancel = h.button('pg-button pg-button-ghost pg-button-sm ms-auto', h.t('cancel'));
+            // Cancel and Save stay side by side where the line is too short.
+            var pair = h.el('div', 'd-flex gap-3 ms-auto');
+            var cancel = h.button('pg-button pg-button-ghost pg-button-sm', h.t('cancel'));
             var save = lookButton(h, 'pg-button pg-button-fill pg-button-sm', h.t('save'), 'bi-check-lg');
 
             function send(action, data, said) {
@@ -239,8 +241,9 @@
             });
 
             foot.appendChild(away);
-            foot.appendChild(cancel);
-            foot.appendChild(save);
+            pair.appendChild(cancel);
+            pair.appendChild(save);
+            foot.appendChild(pair);
             form.appendChild(foot);
 
             return { node: form, input: amount };
