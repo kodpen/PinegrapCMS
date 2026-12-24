@@ -173,6 +173,7 @@ $user_id = '';
 $contact_id = '';
 $member_id = '';
 $contact_mobile_phone = '';
+$contact_countries = array();
 
 // If the user is logged in, then get info for user.
 if (USER_LOGGED_IN == true) {
@@ -180,7 +181,9 @@ if (USER_LOGGED_IN == true) {
                 user.user_id,
                 contacts.id as contact_id,
                 contacts.member_id,
-                contacts.mobile_phone
+                contacts.mobile_phone,
+                contacts.home_country,
+                contacts.business_country
              FROM user
              LEFT JOIN contacts ON user.user_contact = contacts.id
              WHERE user.user_username = ?";
@@ -190,6 +193,7 @@ if (USER_LOGGED_IN == true) {
     $contact_id = $row['contact_id'];
     $member_id = $row['member_id'];
     $contact_mobile_phone = $row['mobile_phone'];
+    $contact_countries = array('home_country' => $row['home_country'], 'business_country' => $row['business_country']);
 }
 
 // if custom form grants membership access and the user is a member or has been a member, then output error
@@ -359,7 +363,7 @@ parse_str((string) parse_url((string) $liveform->get_field_value('send_to'), PHP
 // asked it (pg_cf_drop_sms_question()): it is neither required nor an answer.
 $sms_question_dropped = array_diff_key($fields, pg_cf_drop_sms_question(
     $fields,
-    (($connect_to_contact != 'false') && !empty($contact_mobile_phone)) ? array('mobile_phone' => $contact_mobile_phone) : array(),
+    (($connect_to_contact != 'false') && !empty($contact_mobile_phone)) ? array('mobile_phone' => $contact_mobile_phone) + $contact_countries : array(),
     $send_to_query));
 
 // The fields "Shown when" hid from the visitor, because the field the rule
@@ -1494,10 +1498,10 @@ if ($liveform->check_form_errors() == false) {
         // somebody else holds that person's values, not the visitor's answer.
         // A repeated answer writes nothing (pg_consent_log_answers()).
         if (($contact_opt_in_asked || $contact_sms_opt_in_asked) && !$contact_for_someone_else) {
-            $consent_contact = db_item("SELECT email_address, opt_in, mobile_phone FROM contacts WHERE id = '" . (int) $contact_id . "'");
+            $consent_contact = db_item("SELECT email_address, opt_in, mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
             if ($consent_contact) {
-                $consent_answers = pg_cf_sms_answers($contact_sms_opt_in_asked, $consent_contact['mobile_phone'], $contact_sms_opt_in);
+                $consent_answers = pg_cf_sms_answers($contact_sms_opt_in_asked, $consent_contact['mobile_phone'], $contact_sms_opt_in, pg_sms_contact_countries($consent_contact));
 
                 if ($contact_opt_in_asked) {
                     $consent_answers['email:marketing'] = ((int) $consent_contact['opt_in'] === 1);

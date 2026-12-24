@@ -926,7 +926,8 @@ function pg_whatsapp_message_settings_script()
  * cannot take sends nothing and stops nothing.
  *
  * @param string $event  pg_whatsapp_message_events()
- * @param string $to     the phone number as the customer typed it
+ * @param string $to     the phone number, with its country code where the
+ *                       caller knows the customer's country
  * @param array  $values field => value; store is added when missing
  * @param string $reference
  * @return bool whether a message is queued (or already was)

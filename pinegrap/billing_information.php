@@ -368,7 +368,7 @@ if ($liveform->check_form_errors() == false) {
         // it, here where the contact takes it: the order may still be
         // refused or left unpaid, and the contact keeps the answer then too.
         pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-            pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
+            pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
     } else {
         if ($liveform->field_in_session('tax_number')) {
             // The card is not updated from the billing block, but a card with no

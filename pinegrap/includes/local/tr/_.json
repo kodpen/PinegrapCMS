@@ -1256,6 +1256,7 @@
     "{var:1} contacts": "{var:1} kişi",
     "{var:1} contacts were exported": "{var:1} kişi dışa aktarıldı",
     "{var:1} contacts were imported": "{var:1} kişi içe aktarıldı",
+    "{var:1} contacts with a mobile number that cannot be read": "cep telefonu numarası okunamayan {var:1} kişi",
     "{var:1} content changes wait for approval.": "{var:1} içerik değişikliği onay bekliyor.",
     "{var:1} conversations changed after this was proposed and were left as they are.": "{var:1} yazışma bu önerildikten sonra değişti ve olduğu gibi bırakıldı.",
     "{var:1} conversations have their status and holder back.": "{var:1} yazışma eski durumuna ve üstlenenine döndü.",

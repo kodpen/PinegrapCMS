@@ -805,7 +805,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
     }, $states));
     $people = array();
 
-    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone FROM volunteers
+    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . $programme['id'] . "' AND volunteers.state IN (" . $in . ")" . (($volunteer_id > 0) ? " AND volunteers.id = '" . (int) $volunteer_id . "'" : '') . "
         ORDER BY volunteers.applied_at DESC, volunteers.id DESC") as $row) {

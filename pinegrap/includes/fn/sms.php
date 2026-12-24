@@ -280,21 +280,50 @@ function pg_sms_kinds()
 
 /**
  * A mobile number as the drivers take it: the international form in digits,
- * without the plus (E.164). Spaces, dashes, dots, slashes, brackets and the
- * invisible marks of a pasted number are dropped (pg_sms_number_separators()).
- * A number without a country code is read as a Turkish mobile number (05xx…,
- * 5xx…, 90 5xx…, 90 05xx…); any other one needs its "+" or "00".
+ * without the plus (E.164). A number without a country code is read by the
+ * person's own country, else by the site's (pg_sms_site_country());
+ * pg_sms_number_read() has the rules.
  *
- * @param mixed $input
+ * Digits kept in this form are read again only with their plus
+ * (pg_sms_dial()): bare, they are a number typed the local way.
+ *
+ * @param mixed        $input
+ * @param string|array $country the person's country as stored (a code or a
+ *                              name), or several in the order they count
+ *                              (pg_sms_contact_countries()); '' for unknown
  * @return string '' when it is not such a number
  */
-function pg_sms_number($input)
+function pg_sms_number($input, $country = '')
+{
+    if (!is_scalar($input) || (trim((string) $input) === '')) {
+        return '';
+    }
+
+    return pg_sms_number_read($input, pg_sms_country($country), pg_sms_site_country());
+}
+
+/**
+ * pg_sms_number() with both countries known. Spaces, dashes, dots, slashes,
+ * brackets and the invisible marks of a pasted number are dropped
+ * (pg_sms_number_separators()). A number with its "+" or "00" keeps its own
+ * code. Turkey's own forms (05xx…, 5xx…, 90 5xx…, 90 05xx…) are a Turkish
+ * mobile for a Turkish contact, and for every contact of a site in Turkey or
+ * of a site whose country is not known; any other number without a code is
+ * read by pg_sms_number_local(). Pure.
+ *
+ * @param mixed  $input
+ * @param string $country the person's country, an ISO code or ''
+ * @param string $site    the site's country, an ISO code or ''
+ * @return string E.164 digits, '' when it is not a number a text can go to
+ */
+function pg_sms_number_read($input, $country, $site)
 {
     if (!is_scalar($input)) {
         return '';
     }
 
     $plain = str_replace(pg_sms_number_separators(), '', trim((string) $input));
+    $country = ((string) $country !== '') ? (string) $country : (string) $site;
 
     if (!preg_match('/^\+?\d+$/D', $plain)) {
         return '';
@@ -304,10 +333,12 @@ function pg_sms_number($input)
         $digits = substr($plain, 1);
     } elseif (strpos($plain, '00') === 0) {
         $digits = substr($plain, 2);
-    } elseif (preg_match('/^(?:900?|0)?(5\d{9})$/', $plain, $match)) {
+    } elseif ((($country === 'TR') || in_array((string) $site, array('', 'TR'), true)) && preg_match('/^(?:900?|0)?(5\d{9})$/', $plain, $match)) {
         $digits = '90' . $match[1];
-    } else {
+    } elseif (in_array($country, array('', 'TR'), true)) {
         return '';
+    } else {
+        $digits = pg_sms_number_local($plain, $country);
     }
 
     // Turkey: the trunk zero people keep after the country code is dropped,
@@ -323,10 +354,207 @@ function pg_sms_number($input)
 }
 
 /**
+ * The digits of a number typed the way its country writes it, with the
+ * country's calling code: the prefix dialled inside the country (a 0 in most,
+ * none in Italy, whose numbers keep theirs) is dropped, and a number that
+ * already starts with the code keeps it. The codes are those of
+ * pg_ad_conversion_calling_codes(). Pure.
+ *
+ * @param string $digits  without separators, plus or 00
+ * @param string $country an ISO code
+ * @return string '' when no such number exists
+ */
+function pg_sms_number_local($digits, $country)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+    $digits = (string) $digits;
+    $codes = pg_ad_conversion_calling_codes();
+
+    if (!isset($codes[$country])) {
+        return '';
+    }
+
+    list($code, $trunks) = pg_sms_calling_entry($codes[$country]);
+
+    // North America: always ten digits, none of them starting with 0 or 1.
+    if ($code === '1') {
+        return preg_match('/^1?([2-9]\d{9})$/D', $digits, $match) ? '1' . $match[1] : '';
+    }
+
+    // The fewest digits after the code: six in the smallest countries, whose
+    // codes have three digits, eight elsewhere.
+    $shortest = (strlen($code) === 3) ? 6 : 8;
+
+    // The longest number written without the code, where such a number can
+    // itself begin with the same digits (an Italian 393…, an Indian 91…).
+    $longest = array('BR' => 11, 'IN' => 10, 'IR' => 10, 'IT' => 10, 'KZ' => 10, 'MX' => 10, 'RU' => 10, 'VA' => 10);
+    $national = $digits;
+
+    if ((strpos($digits, $code) === 0) && (strlen($digits) - strlen($code) >= $shortest) && (strlen($digits) > ($longest[$country] ?? 0))) {
+        $national = substr($digits, strlen($code));
+        $trunks = in_array('0', $trunks, true) ? array('0') : array();
+    }
+
+    foreach ($trunks as $trunk) {
+        if (strpos($national, $trunk) === 0) {
+            $national = substr($national, strlen($trunk));
+            break;
+        }
+    }
+
+    return (strlen($national) >= $shortest) ? $code . $national : '';
+}
+
+/**
+ * One entry of pg_ad_conversion_calling_codes() taken apart. Pure.
+ *
+ * @param string $entry "code[/trunk|trunk]"
+ * @return array the code, the trunk prefixes (longest first; none for "code/")
+ */
+function pg_sms_calling_entry($entry)
+{
+    $parts = explode('/', (string) $entry, 2);
+
+    if (!isset($parts[1])) {
+        return array($parts[0], array('0'));
+    }
+
+    return array($parts[0], ($parts[1] === '') ? array() : explode('|', $parts[1]));
+}
+
+/**
+ * The ISO code of a country as stored with a contact, an order or an account
+ * (a code, or a name on an imported row); of several, the first one known.
+ *
+ * @param string|array $country
+ * @return string '' when none is known
+ */
+function pg_sms_country($country)
+{
+    static $known = array();
+
+    foreach ((array) $country as $stored) {
+        $stored = is_scalar($stored) ? trim((string) $stored) : '';
+
+        if ($stored === '') {
+            continue;
+        }
+
+        if (!isset($known[$stored])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+            $code = strtoupper($stored);
+
+            // A name: the shop's own countries, which need the database, know
+            // more spellings than the shipped list.
+            if (!isset(pg_ad_conversion_calling_codes()[$code])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+                $code = (isset(db::$con) && db::$con) ? pg_ad_conversion_country_code($stored) : pg_sales_map_iso_code($stored);
+            }
+
+            $known[$stored] = isset(pg_ad_conversion_calling_codes()[$code]) ? $code : '';
+        }
+
+        if ($known[$stored] !== '') {
+            return $known[$stored];
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The countries a contact's number is read by, in the order they count: the
+ * home address's, then the business address's. Pure.
+ *
+ * @param mixed $contact a row with home_country and business_country
+ * @return string[] for pg_sms_number()
+ */
+function pg_sms_contact_countries($contact)
+{
+    return is_array($contact) ? array((string) ($contact['home_country'] ?? ''), (string) ($contact['business_country'] ?? '')) : array();
+}
+
+/**
+ * The mobile number a contact holds, read by the contact's own country.
+ *
+ * @param int $contact_id
+ * @return string E.164 digits, '' for none
+ */
+function pg_sms_contact_number($contact_id)
+{
+    $contact = ((int) $contact_id > 0) ? db_item("SELECT mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $contact_id . "'") : null;
+
+    return is_array($contact) ? pg_sms_number((string) $contact['mobile_phone'], pg_sms_contact_countries($contact)) : '';
+}
+
+/**
+ * The site's country, by which a number of a person without one is read
+ * (pg_sms_site_country_pick()).
+ *
+ * @param string|null $hold a country to answer with from now on, '' to read
+ *                          the site's again
+ * @return string an ISO code, '' when it cannot be told
+ */
+function pg_sms_site_country($hold = null)
+{
+    static $held = '';
+    static $site = null;
+
+    if ($hold !== null) {
+        $held = (string) $hold;
+    }
+
+    if ($held !== '') {
+        return $held;
+    }
+
+    if (!defined('ORGANIZATION_COUNTRY') || !isset(db::$con) || !db::$con) {
+        return '';
+    }
+
+    if ($site === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+        $site = pg_sms_site_country_pick(
+            pg_sms_country(ORGANIZATION_COUNTRY),
+            pg_organization_address_state(pg_organization_address()) === 'sample',
+            defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '',
+            pg_sms_country(pg_address_default_country()));
+    }
+
+    return $site;
+}
+
+/**
+ * Which country the site is in: the organization's, unless its address is
+ * still the sample a site once started with (whose country nobody chose);
+ * then the one its currency belongs to, else the one its address forms start
+ * with. Pure.
+ *
+ * @param string $organization ISO code of the organization's country, or ''
+ * @param bool   $sample       the organization's address is a sample
+ * @param string $currency     the base currency's code
+ * @param string $default      ISO code of the default country of the forms
+ * @return string an ISO code or ''
+ */
+function pg_sms_site_country_pick($organization, $sample, $currency, $default)
+{
+    if (((string) $organization !== '') && !$sample) {
+        return (string) $organization;
+    }
+
+    $by_currency = pg_merchant_default_country('', $currency);
+
+    return ($by_currency !== '') ? $by_currency : (string) $default;
+}
+
+/**
  * A number kept in the form pg_sms_number() gives (E.164 digits without the
  * plus), written so that pg_sms_number() reads it back unchanged. Without the
- * plus a foreign number of ten digits that starts with 5 (Cuba +53 5…,
- * Belize +501…, Panama +507…) would be read as a Turkish mobile, 90 5….
+ * plus the digits would be read as a number typed the local way, and get the
+ * calling code of the site's country in front of their own.
  *
  * @param string $number E.164 digits
  * @return string
@@ -654,10 +882,12 @@ function pg_sms_marketing_refusal($answers, $iys)
 }
 
 /**
- * The forms a stored phone number can take once pg_sms_number_separators()
- * are dropped, all read back by pg_sms_number() as the same number: the
- * national forms of a Turkish mobile (with the trunk zero kept after 90, +90
- * or 0090 too), the plus and 00 forms of any number.
+ * Every form a stored phone number that reads as this number can take, once
+ * pg_sms_number_separators() are dropped: the plus and 00 forms, the bare
+ * digits, and the national ones, with and without the prefix dialled inside
+ * the country (after the country code too). The national forms of one number
+ * are those of others elsewhere, so a row found by them is read with its own
+ * country before it counts as this number (pg_sms_number()).
  *
  * @param string $digits pg_sms_number()
  * @return string[]
@@ -672,7 +902,51 @@ function pg_sms_number_variants($digits)
         return array($national, '0' . $national, $digits, '+' . $digits, '00' . $digits, '900' . $national, '+900' . $national, '00900' . $national);
     }
 
-    return preg_match('/^[1-9]\d{7,14}$/', $digits) ? array('+' . $digits, '00' . $digits) : array();
+    if (!preg_match('/^[1-9]\d{7,14}$/', $digits)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+    $variants = array('+' . $digits, '00' . $digits, $digits);
+
+    foreach (array_unique(pg_ad_conversion_calling_codes()) as $entry) {
+        list($code, $trunks) = pg_sms_calling_entry($entry);
+
+        if (strpos($digits, $code) !== 0) {
+            continue;
+        }
+
+        $national = substr($digits, strlen($code));
+        $variants[] = $national;
+
+        foreach ($trunks as $trunk) {
+            $variants[] = $trunk . $national;
+
+            if ($trunk === '0') {
+                $variants[] = $code . '0' . $national;
+            }
+        }
+    }
+
+    return array_values(array_unique($variants));
+}
+
+/**
+ * Whether a stored phone number is this number under any country's rule,
+ * whichever country the person has: the wide reading a refusal is found by,
+ * so that a no given while the number was read another way still counts. A
+ * yes never does. Pure.
+ *
+ * @param mixed  $phone  as stored
+ * @param string $number E.164 digits
+ * @return bool
+ */
+function pg_sms_number_near($phone, $number)
+{
+    $plain = is_scalar($phone) ? str_replace(pg_sms_number_separators(), '', trim((string) $phone)) : '';
+
+    return ($plain !== '') && in_array($plain, pg_sms_number_variants($number), true);
 }
 
 /**
@@ -944,39 +1218,52 @@ function pg_sms_opt_in_label()
 
 /**
  * The contacts a marketing message to a number is about, from the rows the
- * lookup found: each contact whose phone pg_sms_number() reads as the number,
- * once, with its İYS status. Pure.
+ * lookup found: each contact whose phone pg_sms_number() reads as the number
+ * by the row's country, once, with its İYS status. Pure but for the site's
+ * country.
  *
- * @param array[] $rows   id, phone, iys
+ * @param array[] $rows   id, phone, iys, country (as pg_sms_number() takes it)
  * @param string  $number E.164 digits
+ * @param bool    $near   the other contacts in place of these: those whose
+ *                        phone is the number only by another country's rule
+ *                        (pg_sms_number_near())
  * @return array contact_id => contacts.iys_sms_status, by contact id
  */
-function pg_sms_marketing_contacts_pick($rows, $number)
+function pg_sms_marketing_contacts_pick($rows, $number, $near = false)
 {
-    $contacts = array();
+    $exact = array();
+    $others = array();
 
     foreach ((array) $rows as $row) {
-        if (is_array($row) && isset($row['id'], $row['phone']) && (pg_sms_number((string) $row['phone']) === (string) $number)) {
-            $contacts[(int) $row['id']] = isset($row['iys']) ? (string) $row['iys'] : '';
+        if (!is_array($row) || !isset($row['id'], $row['phone'])) {
+            continue;
+        }
+
+        $iys = isset($row['iys']) ? (string) $row['iys'] : '';
+
+        if (pg_sms_number((string) $row['phone'], $row['country'] ?? '') === (string) $number) {
+            $exact[(int) $row['id']] = $iys;
+        } elseif (pg_sms_number_near($row['phone'], $number)) {
+            $others[(int) $row['id']] = $iys;
         }
     }
 
+    $contacts = $near ? array_diff_key($others, $exact) : $exact;
     ksort($contacts);
 
     return $contacts;
 }
 
 /**
- * The contacts a marketing message to a number is about: those whose mobile
- * number it is, and those whose answer at a checkout was about it (the
- * billing phone of their latest order, as pg_iys_push_number() pushes it).
- * A stop word received from the number is written for the same contacts, so
- * a refusal sent from a checkout phone stops what this lookup would send.
+ * The rows pg_sms_marketing_contacts_pick() chooses from: the contacts whose
+ * mobile number can be the number, and those whose answer at a checkout was
+ * about it (the billing phone of their latest order, as pg_iys_push_number()
+ * pushes it).
  *
  * @param string $number E.164 digits (pg_sms_check())
- * @return array contact_id => contacts.iys_sms_status
+ * @return array[] id, phone, iys, country
  */
-function pg_sms_marketing_contacts($number)
+function pg_sms_marketing_contacts_found($number)
 {
     $variants = pg_sms_number_variants($number);
 
@@ -986,16 +1273,19 @@ function pg_sms_marketing_contacts($number)
 
     $in = "('" . implode("', '", array_map('e', $variants)) . "')";
     $iys_column = pg_schema_has('contacts', 'iys_sms_status') ? 'contacts.iys_sms_status' : "''";
+    $found = array();
 
-    $found = (array) db_items(
-        "SELECT contacts.id, contacts.mobile_phone AS phone, " . $iys_column . " AS iys
+    foreach ((array) db_items(
+        "SELECT contacts.id, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, " . $iys_column . " AS iys
         FROM contacts
         WHERE
             (contacts.mobile_phone <> '')
-            AND (" . pg_sms_number_sql('contacts.mobile_phone') . " IN " . $in . ")");
+            AND (" . pg_sms_number_sql('contacts.mobile_phone') . " IN " . $in . ")") as $row) {
+        $found[] = array('country' => pg_sms_contact_countries($row)) + $row;
+    }
 
-    $found = array_merge($found, (array) db_items(
-        "SELECT contacts.id, orders.billing_phone_number AS phone, " . $iys_column . " AS iys
+    return array_merge($found, (array) db_items(
+        "SELECT contacts.id, orders.billing_phone_number AS phone, orders.billing_country AS country, " . $iys_column . " AS iys
         FROM orders
         JOIN contacts ON contacts.id = orders.contact_id
         WHERE
@@ -1008,14 +1298,51 @@ function pg_sms_marketing_contacts($number)
                     (consent_log.contact_id = orders.contact_id)
                     AND (consent_log.channel = 'sms')
                     AND (consent_log.source = 'checkout'))"));
+}
 
-    return pg_sms_marketing_contacts_pick($found, $number);
+/**
+ * The contacts a refusal that came from a number is written for: those a
+ * marketing message to the number is about, the checkout ones included. When
+ * no contact's number reads as it, those whose stored number can be it by
+ * another country's rule: the message they answer may have been sent while
+ * their number was read that way.
+ *
+ * @param string $number E.164 digits
+ * @return array contact_id => contacts.iys_sms_status
+ */
+function pg_sms_marketing_contacts($number)
+{
+    $found = pg_sms_marketing_contacts_found($number);
+    $contacts = pg_sms_marketing_contacts_pick($found, $number);
+
+    return $contacts ? $contacts : pg_sms_marketing_contacts_pick($found, $number, true);
+}
+
+/**
+ * Why a marketing message may not go to a number, from the contacts the
+ * lookup found and their answers: a yes counts from a contact whose number it
+ * is, a no from any contact whose stored number can be it. Pure but for the
+ * site's country.
+ *
+ * @param array[] $found pg_sms_marketing_contacts_found()
+ * @param array[] $rows  the consent_log rows of those contacts
+ * @param string  $number E.164 digits
+ * @return string '' when it may go
+ */
+function pg_sms_marketing_permission_of($found, $rows, $number)
+{
+    $contacts = pg_sms_marketing_contacts_pick($found, $number);
+    $near = pg_sms_marketing_contacts_pick($found, $number, true);
+    $answers = pg_sms_marketing_answers($rows);
+    $refused = array_keys(array_intersect_key($answers, $near), 'refused', true);
+
+    return pg_sms_marketing_refusal(array_intersect_key($answers, $contacts + array_flip($refused)), $contacts + $near);
 }
 
 /**
  * Why a marketing message may not go to a number, read from the database:
- * the contacts pg_sms_marketing_contacts() finds for it, with their consent
- * rows and İYS status.
+ * the contacts pg_sms_marketing_contacts_found() finds for it, with their
+ * consent rows and İYS status.
  *
  * @param string $number E.164 digits (pg_sms_check())
  * @return string '' when it may go
@@ -1026,9 +1353,9 @@ function pg_sms_marketing_permission($number)
         return pg_sms_marketing_refusal(array(), array());
     }
 
-    $iys = pg_sms_marketing_contacts($number);
+    $found = pg_sms_marketing_contacts_found($number);
 
-    if (!$iys) {
+    if (!$found) {
         return pg_sms_marketing_refusal(array(), array());
     }
 
@@ -1038,9 +1365,9 @@ function pg_sms_marketing_permission($number)
         WHERE
             (channel = 'sms')
             AND (purpose = 'marketing')
-            AND (contact_id IN ('" . implode("', '", array_keys($iys)) . "'))");
+            AND (contact_id IN ('" . implode("', '", array_unique(array_map('intval', array_column($found, 'id')))) . "'))");
 
-    return pg_sms_marketing_refusal(pg_sms_marketing_answers(is_array($rows) ? $rows : array()), $iys);
+    return pg_sms_marketing_permission_of($found, is_array($rows) ? $rows : array(), $number);
 }
 
 /**

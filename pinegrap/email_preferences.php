@@ -560,7 +560,7 @@ if (!$_POST) {
     $sms_drawn = ($pg_controls === null)
         ? ($liveform->get_field_value('opt_in_sms_shown') === '1')
         : pg_sw_posted_control($pg_controls, 'opt_in_sms');
-    $sms_number_known = pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id));
+    $sms_number_known = pg_consent_sms_contact_known($contact_id);
     $consent_answers += pg_consent_sms_answers(
         $sms_drawn && pg_consent_sms_offered($sms_number_known),
         $sms_number_known,

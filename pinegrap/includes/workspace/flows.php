@@ -4363,7 +4363,7 @@ function ws_flow_js_strings()
         'fl_email_bcc_help'   => lang('One address that gets a hidden copy of every e-mail the box sends.'),
         'fl_sms_typed'        => lang('The number typed here'),
         'fl_sms_to'           => lang('Mobile number'),
-        'fl_sms_to_help'      => lang('One mobile number, with its country code when it is not a Turkish one.'),
+        'fl_sms_to_help'      => lang('One mobile number, with its country code when it is not a number of your own country.'),
         'fl_sms_no_to'        => lang('No number yet'),
         'fl_sms_purpose_help' => lang('Marketing goes only to a number whose person agreed to marketing SMS, with the sender identity added; otherwise the box sends nothing and the run says why.'),
         'fl_sms_text'         => lang('Text of the message'),

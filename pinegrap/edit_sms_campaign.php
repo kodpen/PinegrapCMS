@@ -304,6 +304,12 @@ if ($readonly) {
                 pg_format_number($counts['failed'], 0)))) : '')
             . '</p></div>';
     }
+
+    // The numbers as they are kept now, whichever they were when it was queued.
+    if ($campaign['status'] !== 'cancelled') {
+        $contacts = pg_sms_campaign_group_contacts(pg_sms_campaign_saved_groups($id));
+        $output_delivery .= pg_sms_campaign_unreadable_html(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']), $user);
+    }
 } else {
     $output_send_options = '';
 
@@ -327,7 +333,8 @@ if ($readonly) {
     }
 
     if (in_array('included', array_column($chosen, 'type'), true)) {
-        $audience_size = count(pg_sms_campaign_audience_of_groups($chosen));
+        $contacts = pg_sms_campaign_group_contacts($chosen);
+        $audience_size = count(pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']));
         $reach = pg_sms_campaign_reach($audience_size);
 
         if ($reach < $audience_size) {
@@ -337,6 +344,8 @@ if ($readonly) {
                     'vars'   => array(pg_format_number($audience_size, 0), pg_format_number($reach, 0), (int) (pg_sms_campaign_expiry() / 3600)),
                 ))) . '</p></div></div>';
         }
+
+        $output_reach .= pg_sms_campaign_unreadable_html(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']), $user);
     }
 
     $output_delivery =

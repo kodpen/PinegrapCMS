@@ -460,7 +460,11 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $record = db_item("SELECT contact_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
+    $record = db_item(
+        "SELECT forms.contact_id, forms.reference_code, contacts.home_country, contacts.business_country
+        FROM forms
+        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)
+        WHERE forms.id = '" . $form_id . "'");
     $values += array(
         'store'          => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
         'reference_code' => is_array($record) ? (string) $record['reference_code'] : '',
@@ -481,7 +485,7 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $queued = pg_whatsapp_enqueue($phone, array(
+    $queued = pg_whatsapp_enqueue(pg_sms_dial(pg_sms_number($phone, pg_sms_contact_countries($record))), array(
         'id'         => (int) $template['id'],
         'name'       => $template['name'],
         'language'   => $template['language'],
