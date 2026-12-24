@@ -235,6 +235,13 @@ if (empty($proposal['success'])) {
     $account = $proposal['account'];
     $address = trim(implode(' ', array_filter(array($supplier['address'], $supplier['postcode'], $supplier['district']), 'strlen')));
     $place = trim(implode(' / ', array_filter(array($supplier['city'], $supplier['country']), 'strlen')));
+    $supplier_lines = pg_address_order_differs(array('address_1' => $supplier['address'], 'country' => $supplier['country_code']) + $supplier)
+        ? erp_address_lines($supplier, $supplier['country_code'], $supplier['country']) : array_filter(array($address, $place), 'strlen');
+    $output_supplier_address = '';
+
+    foreach ($supplier_lines as $line) {
+        $output_supplier_address .= '<div>' . h($line) . '</div>';
+    }
 
     if ($account !== null) {
         $output_account = '<div class="form-label fg-secondary">' . lang('Account') . '</div>
@@ -254,8 +261,7 @@ if (empty($proposal['success'])) {
                         <div class="col-12 md:col-7 my-3">
                             <div class="fw-bold">' . h($supplier['title']) . '</div>
                             <div>' . h($supplier['tax_scheme'] !== '' ? $supplier['tax_scheme'] : lang('VKN / TCKN')) . ' ' . h($supplier['tax_number']) . ' <span class="fg-secondary">' . h($supplier['tax_office']) . '</span></div>
-                            ' . (($address !== '') ? '<div>' . h($address) . '</div>' : '') . '
-                            ' . (($place !== '') ? '<div>' . h($place) . '</div>' : '') . '
+                            ' . $output_supplier_address . '
                             ' . ((trim($supplier['phone'] . $supplier['email']) !== '') ? '<div class="pg-text-2">' . h(trim(implode(' · ', array_filter(array($supplier['phone'], $supplier['email']), 'strlen')))) . '</div>' : '') . '
                         </div>
                         <div class="col-12 md:col-5 my-3">' . $output_account . '</div>

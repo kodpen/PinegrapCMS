@@ -277,7 +277,7 @@ function pg_volunteer_link_find($id, $token)
  */
 function pg_volunteer_self_load($volunteer_id)
 {
-    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
+    $row = db_item("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address FROM volunteers LEFT JOIN contacts ON contacts.id = volunteers.contact_id WHERE volunteers.id = '" . (int) $volunteer_id . "' AND volunteers.state <> 'left'");
     $programme = $row ? pg_volunteer_programme_get((int) $row['programme_id']) : null;
 
     if ($programme === null) {
@@ -756,7 +756,7 @@ function _pg_volunteer_self_move($volunteer_id, $action)
 
     $programme = $volunteer['programme'];
     $to = pg_volunteer_self_move_check($volunteer['state'], $action);
-    $volunteer['name'] = trim($volunteer['first_name'] . ' ' . $volunteer['last_name']);
+    $volunteer['name'] = pg_person_name($volunteer['first_name'], $volunteer['last_name'], $volunteer['business_country']);
 
     // The move is written against the state read, so a second press finds
     // it moved and is refused.

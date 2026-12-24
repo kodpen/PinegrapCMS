@@ -78,7 +78,9 @@ function erp_connected_records($account_id, $contact_id, $user = null)
         $place = erp_address_from_checkout((string) $contact['business_city'], (string) $contact['business_state'], (string) $contact['business_country']);
 
         $lines[] = ($phone !== '') ? $phone : trim((string) $contact['mobile_phone']);
-        $lines[] = trim(implode(' ', array_filter(array($place['district'], $place['city'], $place['state']), 'strlen')));
+        $lines[] = pg_address_order_differs(array('country' => erp_account_country((string) $contact['business_country'])) + $place)
+            ? erp_address_locality($place, (string) $contact['business_country'], false)
+            : trim(implode(' ', array_filter(array($place['district'], $place['city'], $place['state']), 'strlen')));
 
         if (defined('ECOMMERCE') && ECOMMERCE) {
             $orders = (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'");

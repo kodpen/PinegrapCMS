@@ -9,7 +9,12 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 - Before (#17826) it ended with the stored English name: "Berlin, Germany" on every panel language.
 
 ## In which order does an ERP paper write an address?
-- In the order of the address's own country: the seller's by the seller's country, the buyer's by the buyer's, through `pg_address_rows()`. A country whose order is the software's own prints as before. An e-document's payload keeps its own fields.
+- In the order of the address's own country: the seller's by the country typed in Site Settings (the store's when that text names none), the buyer's by the buyer's. `erp_address_lines()` and `erp_seller_lines()` (`includes/erp/accounts.php`) give the whole address line by line, the country last; the title stays above it. A country whose order is the papers' own, the United States among them, prints the same bytes as before (`commerce/address-in-country-order.md`).
+- The built-in templates (invoice, purchase order, reconciliation letter, delivery note) repeat `seller.address_lines`, `account.address_lines` and `ship_to.address_lines` (`text`; `next` on every line but the first).
+- A template a shop saved itself prints the street and `locality` under it: that place line follows the country's order, but a town written above the street (Hungary, Japan) needs `address_lines`. ERP Settings lists the placeholder.
+- A delivery note has no field for the postcode, it stands behind the street; `erp_waybill_ship_to_lines()` sets it apart in a country with an order of its own.
+- An e-document is sent the address by its fields: no file of `includes/erp/edoc/` asks these functions.
+- The PDF font has no Chinese, Japanese or Korean letters: such an address prints empty boxes, in the right order.
 
 ## Which language is an ERP document written in?
 - The account's Document language, else the site's; an invoice made from an order speaks the order's (`erp-document-language.md`). The language is held around the whole drawing (`pg_tr_hold_language()`), so the labels and the country follow it alike: a line of text on a document never picks a language of its own.
@@ -21,6 +26,6 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 ## Who still reads the stored name?
 - `erp_country_name()`: only `erp_edoc_parasut_country_name()`, for what Paraşüt is sent. A screen or a document never prints it.
 
-Test: `tests/erp_address_country_test.php`.
+Tests: `tests/erp_address_country_test.php`, `tests/erp_address_order_test.php`.
 
 Related: docs/memory/commerce/country-names-display.md, docs/memory/erp/erp-account-country-rules.md

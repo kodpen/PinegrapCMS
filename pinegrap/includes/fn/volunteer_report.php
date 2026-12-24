@@ -273,16 +273,15 @@ function pg_volunteer_report_load(array $programme, array $period)
     $signups = array();
 
     foreach ((array) db_items("SELECT volunteer_signups.shift_id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.outcome, volunteer_signups.cancelled_at, volunteer_signups.offered_at, volunteer_signups.swap_from,
-            volunteer_signups.worked_on, volunteer_signups.minutes, volunteer_signups.approved_at, contacts.first_name, contacts.last_name, contacts.email_address
+            volunteer_signups.worked_on, volunteer_signups.minutes, volunteer_signups.approved_at, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
         FROM volunteer_signups INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         WHERE volunteer_signups.programme_id = '" . $id . "' AND ((volunteer_signups.shift_id IS NULL AND volunteer_signups.worked_on >= '" . escape($period['from']) . "' AND volunteer_signups.worked_on <= '" . escape($period['to']) . "')
             OR (volunteer_shifts.start_time >= '" . escape($period['from']) . "' AND volunteer_shifts.start_time < '" . escape($end) . "'))") as $row) {
-        $name = trim((string) $row['first_name'] . ' ' . (string) $row['last_name']);
         $signups[] = array(
             'shift_id'     => ($row['shift_id'] !== null) ? (int) $row['shift_id'] : null,
             'volunteer_id' => (int) $row['volunteer_id'],
-            'name'         => ($name !== '') ? $name : (string) $row['email_address'],
+            'name'         => _pg_volunteer_row_name($row),
             'role'         => (string) $row['role'],
             'state'        => (string) $row['state'],
             'outcome'      => (string) $row['outcome'],

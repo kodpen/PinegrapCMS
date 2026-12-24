@@ -170,10 +170,7 @@ function erp_drawer_account($account_id)
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $balance, $account_currency)) . '</span>';
     }
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $account['address']),
-        erp_address_locality($account, (string) $account['country_code']),
-    ))));
+    $address = implode(', ', array_filter(erp_address_lines($account, (string) $account['country_code'])));
 
     $output_connected = erp_connected_records_html(erp_connected_records($account_id, (int) $account['contact_id']));
 
@@ -406,15 +403,17 @@ function erp_drawer_waybill($waybill_id)
     $invoice_state = erp_waybill_invoice_state($waybill);
     $invoice_url = erp_waybill_invoice_url($waybill);
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $waybill['ship_to_address']),
-        trim((string) $waybill['ship_to_district']),
-        trim((string) $waybill['ship_to_city']),
-        trim((string) ($waybill['ship_to_state'] ?? '')),
+    $address = array(
+        'address_1' => trim((string) $waybill['ship_to_address']),
+        'district' => trim((string) $waybill['ship_to_district']),
+        'city' => trim((string) $waybill['ship_to_city']),
+        'state' => trim((string) ($waybill['ship_to_state'] ?? '')),
         // A recipient abroad is named with its country, as the note's PDF
         // and full page print it; the store's own country is left out.
-        erp_waybill_country_label((string) $waybill['ship_to_country']),
-    ))));
+        'country_label' => erp_waybill_country_label((string) $waybill['ship_to_country']),
+    );
+    $address = implode(', ', array_filter(pg_address_order_differs(array('country' => erp_account_country((string) $waybill['ship_to_country'])) + $address)
+        ? erp_waybill_ship_to_lines($waybill) : $address));
 
     $output_summary = ($is_cancelled ? '<div class="mb-3">' . pg_pill(lang('Cancelled'), 'danger') . '</div>' : '') . erp_drawer_facts(array(
         lang('Recipient') => h((string) $waybill['ship_to_title']),

@@ -429,12 +429,12 @@ function pg_volunteer_no_show_pass($programme_id, $now)
 /**
  * The volunteer's name on a list row.
  *
- * @param array $row first_name, last_name, email_address
+ * @param array $row first_name, last_name, business_country, email_address
  * @return string
  */
 function _pg_volunteer_row_name(array $row)
 {
-    $name = trim((string) $row['first_name'] . ' ' . (string) $row['last_name']);
+    $name = pg_person_name($row['first_name'], $row['last_name'], $row['business_country']);
 
     return ($name !== '') ? $name : (string) $row['email_address'];
 }
@@ -452,7 +452,7 @@ function pg_volunteer_day_rows($programme_id, $day)
     $rows = array();
 
     foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.outcome, volunteer_signups.check_in, volunteer_signups.check_out, volunteer_signups.approved_at,
-            volunteer_shifts.id AS shift_id, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.email_address
+            volunteer_shifts.id AS shift_id, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
         FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteer_shifts.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.state = 'signed'
@@ -478,7 +478,7 @@ function pg_volunteer_hours_queue($programme_id, $now)
 {
     $rows = array();
 
-    foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.email_address
+    foreach ((array) db_items("SELECT volunteer_signups.*, volunteer_shifts.place, volunteer_shifts.start_time, volunteer_shifts.end_time, contacts.first_name, contacts.last_name, contacts.business_country, contacts.email_address
         FROM volunteer_signups LEFT JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteer_signups.programme_id = '" . (int) $programme_id . "' AND volunteer_signups.approved_at = 0 AND volunteer_signups.state = 'signed'

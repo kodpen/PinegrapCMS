@@ -14,7 +14,7 @@ module: organization_address
 
 ## How does a reader draw an empty address?
 - It draws nothing: no comma, no empty line, and not the country alone as a sender (`pg_organization_address_given()`).
-- The print views (packing slip, printed order) draw it with `pg_organization_address_html()`, the ERP papers with `erp_seller_locality()`, e-mails with `pg_mail_organization()` and `pg_mail_footer_address()`.
+- The print views (packing slip, printed order) draw it with `pg_organization_address_html()`, the ERP papers with `erp_seller_lines()`, e-mails with `pg_mail_organization()` and `pg_mail_footer_address()`.
 - `pg_legal_document_seller()` gives '' for it, and the built-in contract and pre-information templates leave out the whole "Address:" line (`[[…]]`). A template a shop saved itself keeps its label unless it puts the line in `[[…]]`.
 - Open: `shipping.php` still asks USPS, FedEx and UPS for a rate with an empty origin postal code (#19466).
 

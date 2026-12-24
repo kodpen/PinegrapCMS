@@ -143,6 +143,23 @@ function pg_organization_address_html($address, $country)
 }
 
 /**
+ * The organization's address as a mail's footer writes it in a country with
+ * an order of its own; null where the footer keeps its own text.
+ *
+ * @param array $organization address_1, address_2, city, state, zip_code,
+ *                            country as they were typed
+ * @return string[]|null plain text
+ */
+function pg_organization_address_footer_lines($organization)
+{
+    if (!pg_organization_address_given($organization) || !pg_address_order_differs($organization)) {
+        return null;
+    }
+
+    return pg_address_lines(array('name' => '', 'company' => '') + $organization);
+}
+
+/**
  * What the owner reads about an address nobody typed, '' for a typed one.
  *
  * @param string|null $state pg_organization_address_state()

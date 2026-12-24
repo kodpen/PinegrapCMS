@@ -17,7 +17,7 @@ description: How the ERP applies a country's rules only to that country's accoun
 ## How does an address land on the card? (4.71)
 - Card fields `city`, `district`, `state`. Read a checkout or contact address (`business_city` / `business_state`) with `erp_address_from_checkout($city, $state, $country)`: in Turkey the state field is the province (card `city`) and the city field the district; elsewhere city is city and state is state. Never copy `business_state` straight into `city`.
 - A Turkish account keeps `state` empty: every door (form, CSV import, API `erp_api_account_state_rule()`) moves a state into an empty city and drops it.
-- The printed place line: `erp_address_locality()` in the country's own order ("34710 Kadıköy İstanbul", "Austin, TX 78701", "Auckland 1010", "10115 Berlin"; a foreign country is named) and `erp_seller_locality()`; templates print `{{seller.locality}}` / `{{account.locality}}`.
+- The printed place line: `erp_address_locality()` in the country's own order ("34710 Kadıköy İstanbul", "Austin, TX 78701", "Auckland 1010", "10115 Berlin"; a foreign country is named) and `erp_seller_locality()`; a paper prints the whole address with `address_lines` (`erp-address-country-language.md`).
 
 ## How are Turkish-only features gated?
 - Withholding, the internet-sale box, GİB fields, the Paraşüt export profiles, e-document columns and steps ask `erp_turkish_features()` (store in Turkey, or e-documents in use) or `erp_edoc_in_use()` (a provider is selected, or documents went through one before). A document that already carries such a field shows it regardless.

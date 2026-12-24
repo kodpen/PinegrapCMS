@@ -1485,16 +1485,47 @@ function pg_mail_organization()
 
 /**
  * The organization's name and address on one line, the parts that are not
- * empty joined by a space, as a plain text commercial mail ends. Pure.
+ * empty joined by a space, as a plain text commercial mail ends; in the order
+ * of a country that has its own. Pure.
  *
  * @param array $organization pg_mail_organization()
  * @return string
  */
 function pg_mail_organization_line($organization)
 {
-    return implode(' ', array_filter(array_map('strval', array_values((array) $organization)), function ($part) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $lines = pg_organization_address_footer_lines((array) $organization);
+    $parts = ($lines === null) ? array_values((array) $organization) : array_merge(array($organization['name'] ?? ''), $lines);
+
+    return implode(' ', array_filter(array_map('strval', $parts), function ($part) {
         return $part !== '';
     }));
+}
+
+/**
+ * The organization's name and address inside the fixed footer of an HTML
+ * mail, one part on a line of the source; in the order of a country that has
+ * its own. pg_company_renamed_body() finds it again in a stored campaign.
+ * Pure.
+ *
+ * @param array  $organization pg_mail_organization()
+ * @param string $between      the white space between two parts
+ * @return string HTML
+ */
+function pg_mail_organization_html($organization, $between = "\n")
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
+    $lines = pg_organization_address_footer_lines($organization);
+
+    if ($lines !== null) {
+        return implode($between, array_map('h', array_merge(array($organization['name']), $lines)));
+    }
+
+    return h($organization['name']) . $between . h($organization['address_1']) . $between . h($organization['address_2']) . $between
+        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']);
 }
 
 /**
@@ -1510,9 +1541,7 @@ function pg_mail_organization_line($organization)
  */
 function pg_mail_commercial_content_html($organization, $preferences_url)
 {
-    $organization = (array) $organization + array_fill_keys(array('name', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country'), '');
-    $html = h($organization['name']) . "\n" . h($organization['address_1']) . "\n" . h($organization['address_2']) . "\n"
-        . h($organization['city']) . ' ' . h($organization['state']) . ' ' . h($organization['zip_code']) . ' ' . h($organization['country']) . '<br>';
+    $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
         $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';

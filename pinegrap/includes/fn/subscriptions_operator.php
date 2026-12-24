@@ -321,7 +321,7 @@ function pg_subscription_operator_select_sql()
             COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
-            TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
+            o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.billing_email_address, '') AS customer_email,
             COALESCE(u.user_username, '') AS customer_username,
             (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted

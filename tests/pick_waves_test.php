@@ -231,7 +231,11 @@ function test_pick_waves_units_count_a_bundle_as_its_products()
 // recipient's name tells their boxes apart.
 function test_pick_waves_addresses_name_their_recipient()
 {
-	pg_assert_contains(' AS recipient', pg_test_function_source('pg_pick_wave_addresses'), 'read with the address');
+	pg_assert_contains("\$rows[\$i]['recipient'] = pg_pick_recipient_name(\$row);", pg_test_function_source('pg_pick_wave_addresses'), 'read with the address');
+	$row = array('first_name' => 'János', 'last_name' => 'Nagy', 'country' => 'HU', 'ship_to_name' => 'myself');
+	pg_assert_same('Nagy János', pg_pick_recipient_name($row), 'the family name first in Hungary');
+	pg_assert_same('János Nagy', pg_pick_recipient_name(array('country' => 'DE') + $row));
+	pg_assert_same('myself', pg_pick_recipient_name(array('first_name' => ' ', 'last_name' => null) + $row), 'else the name given in the cart');
 	pg_assert_contains("\$row['recipient']", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pick_wave.php'), 'shown under the order number');
 	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/pick_waves.php'), "address['recipient']"), 'the site API answers without a name');
 }

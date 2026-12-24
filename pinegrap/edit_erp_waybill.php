@@ -142,11 +142,12 @@ foreach ($lines as $line) {
                             </tr>';
 }
 
-$ship_to_line = erp_waybill_place_line(array(
-    'district' => (string) $waybill['ship_to_district'],
-    'city' => (string) $waybill['ship_to_city'],
-    'state' => (string) ($waybill['ship_to_state'] ?? ''),
-), (string) $waybill['ship_to_country']);
+$output_ship_to = '';
+
+foreach (erp_waybill_ship_to_lines($waybill) as $line) {
+    $output_ship_to .= '
+                    <div>' . h($line) . '</div>';
+}
 
 // Nothing left to do once the note is cancelled or its invoice stands. A
 // note whose invoice is only drafted can still be cancelled together with
@@ -204,9 +205,7 @@ pg_page_shell([
                     ' . lang('Delivered to') . '
                 </div>
                 <div class="card-body">
-                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>
-                    <div>' . h($waybill['ship_to_address']) . '</div>
-                    <div>' . h($ship_to_line) . '</div>
+                    <div class="fw-bold">' . h($waybill['ship_to_title']) . '</div>' . $output_ship_to . '
                 </div>
             </div>
 

@@ -1558,6 +1558,56 @@ function erp_waybill_country_label($country_code)
 }
 
 /**
+ * A street kept with its postcode behind it, in two: a note has no field for
+ * the postcode. One that is not the end of the street splits nothing. Pure.
+ *
+ * @param string   $street
+ * @param string[] $postcodes the postcodes it may end with
+ * @return array street, postcode ('' for none)
+ */
+function erp_waybill_street_postcode($street, array $postcodes)
+{
+    $street = trim((string) $street);
+
+    foreach ($postcodes as $postcode) {
+        $postcode = trim((string) $postcode);
+
+        if (($postcode !== '') && (substr($street, -strlen($postcode) - 1) === ' ' . $postcode)) {
+            return array(rtrim(substr($street, 0, -strlen($postcode)), " ,\t"), $postcode);
+        }
+    }
+
+    return array($street, '');
+}
+
+/**
+ * The lines of the address a note's goods go to (erp_address_lines()). In a
+ * country with an order of its own the postcode kept behind the street is
+ * set where that country writes it.
+ *
+ * @param array $waybill erp_waybills row
+ * @return string[] plain text
+ */
+function erp_waybill_ship_to_lines($waybill)
+{
+    $country = (string) $waybill['ship_to_country'];
+    $parts = array('address' => (string) $waybill['ship_to_address']);
+
+    foreach (array('district', 'city', 'state') as $name) {
+        $parts[$name] = (string) ($waybill['ship_to_' . $name] ?? '');
+    }
+
+    if (pg_address_order_differs(array('address_1' => $parts['address'], 'country' => erp_account_country($country)) + $parts)) {
+        $postcodes = ((int) ($waybill['order_id'] ?? 0) > 0)
+            ? (array) db_values("SELECT zip_code FROM ship_tos WHERE order_id = '" . (int) $waybill['order_id'] . "'") : array();
+        $postcodes[] = erp_waybill_account($waybill)['postcode'];
+        list($parts['address'], $parts['postcode']) = erp_waybill_street_postcode($parts['address'], $postcodes);
+    }
+
+    return erp_address_lines($parts, $country, erp_waybill_country_label($country));
+}
+
+/**
  * The place line of a note's address: erp_address_locality() followed by
  * erp_waybill_country_label().
  *
@@ -1846,9 +1896,11 @@ function erp_waybill_document_data($waybill_id)
     // the company it was issued by.
     $seller = (array) erp_document_seller_kept((int) $waybill['created_at']) + $seller;
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     $account = erp_waybill_account($waybill);
     $account['locality'] = erp_waybill_place_line($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country'], erp_waybill_country_label($account['country'])));
 
     $order_number = '';
     if ((int) $waybill['order_id'] > 0) {
@@ -1888,6 +1940,7 @@ function erp_waybill_document_data($waybill_id)
         'country' => (string) $waybill['ship_to_country'],
     );
     $ship_to['locality'] = erp_waybill_place_line($ship_to, $ship_to['country']);
+    $ship_to['address_lines'] = erp_template_text_rows(erp_waybill_ship_to_lines($waybill));
 
     $lines = array();
 
