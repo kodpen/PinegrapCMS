@@ -1179,6 +1179,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * reads them; a parcel without a number is not one, and a parcel status
  * that is not known reads as created.
  *
+ * An address whose every parcel came back is not delivered, whatever its
+ * dates say: its order stays under Shipped, and the code 'returned', which no
+ * quick filter offers, keeps the orders whose pill reads Returned to sender.
+ *
  * An unpaid cash-on-delivery order is both awaiting payment, as its badge
  * says, and to ship (pg_order_payment_waits_sql()).
  *
@@ -1214,7 +1218,10 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     $date_due = function ($column) use ($today) {
         return "EXISTS (SELECT 1 FROM ship_tos AS s WHERE s.id = a.ship_to_id AND s." . $column . " > '0000-00-00' AND s." . $column . " <= '" . $today . "')";
     };
-    $delivered = "(" . $date_due('delivery_date')
+    $returned = $status_ready
+        ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> 'returned'))"
+        : '(1 = 0)';
+    $delivered = "((" . $date_due('delivery_date') . " AND NOT " . $returned . ")"
         . ($status_ready ? " OR (EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> 'delivered'))" : '')
         . ")";
     $counted = "FROM order_items AS l WHERE l.order_id = orders.id AND l.ship_to_id = a.ship_to_id AND l.show_shipped_quantity <> 0";
@@ -1241,6 +1248,9 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
 
         case 'delivered':
             return "(" . $has_address . " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $delivered . "))";
+
+        case 'returned':
+            return "(" . $has_address . " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $returned . "))";
     }
 
     return '';

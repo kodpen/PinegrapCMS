@@ -22,8 +22,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * What came in of an Offline Payment order and what did not, null when no
  * receipt was recorded on it or the receipts cover it. Pure.
  *
+ * Goods that went back on a return invoice are not paid for: the invoice asks
+ * for that much less. A refund of the same goods is counted once.
+ *
  * @param array $order    status, payment_method, paid_at, total,
- *                        refunded_amount and gift_card_short (absent: 0)
+ *                        refunded_amount, gift_card_short and returned, minor
+ *                        units (pg_order_erp_returned()) (absent: 0)
  * @param int   $received pg_order_erp_received(), minor units of the order's
  *                        currency
  * @return array|null 'state' waiting (the rest is still to be paid), marked
@@ -51,14 +55,14 @@ function pg_order_part_payment(array $order, $received)
     }
 
     $left = $marked
-        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0)) - $received)
+        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
         : pg_order_cod_remainder(array('received' => $received) + $order);
 
     return ($left > 0) ? array('state' => $marked ? 'marked' : 'waiting', 'received' => $received, 'left' => $left) : null;
 }
 
 /**
- * pg_order_part_payment() of an orders row, its receipts read. Only an
+ * pg_order_part_payment() of an orders row, its receipts and returns read. Only an
  * Offline Payment order asks the database.
  *
  * @param array $order the orders row, with its id
@@ -70,7 +74,13 @@ function pg_order_part_payment_of(array $order)
         return null;
     }
 
-    return pg_order_part_payment($order, pg_order_erp_received((int) ($order['id'] ?? 0)));
+    $received = pg_order_erp_received((int) ($order['id'] ?? 0));
+
+    if ($received <= 0) {
+        return null;
+    }
+
+    return pg_order_part_payment(array('returned' => pg_order_erp_returned((int) ($order['id'] ?? 0))) + $order, $received);
 }
 
 /**
@@ -132,15 +142,34 @@ function pg_order_part_payment_receipt_url(array $order, $part, $can_record = nu
 }
 
 /**
- * The question Payment Received asks of an order that is partly paid. Plain
- * text.
+ * The question Payment Received asks of an order that is partly paid, or
+ * paid on delivery: that one names the amount to collect, as the carrier's
+ * list does, and no bank transfer. Plain text.
  *
- * @param array      $order the orders row (its currency)
- * @param array|null $part  pg_order_part_payment()
- * @return string '' when the order is not partly paid
+ * @param array      $order  the orders row (its currency)
+ * @param array|null $part   pg_order_part_payment()
+ * @param bool|null  $cod_on pg_cod_event_on(), read when null
+ * @return string '' when the order is neither
  */
-function pg_order_part_payment_question(array $order, $part)
+function pg_order_part_payment_question(array $order, $part, $cod_on = null)
 {
+    if ($part === null) {
+        $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+        if (!pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $cod_on)) {
+            return '';
+        }
+
+        if (!isset($order['returned']) && ((int) ($order['erp_invoice_id'] ?? 0) > 0)) {
+            $order['returned'] = pg_order_erp_returned((int) ($order['id'] ?? 0));
+        }
+
+        return lang(array(
+            'string' => 'Record that the {var:1} collected on delivery for this order has arrived?',
+            'vars' => array(pg_order_money($order, pg_order_cod_remainder($order))),
+        ));
+    }
+
     if (!is_array($part) || ($part['state'] !== 'waiting')) {
         return '';
     }
