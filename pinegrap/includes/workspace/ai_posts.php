@@ -196,7 +196,7 @@ function ws_ai_posts_body_shape($html)
     return array(
         'headings'   => array_slice($headings, 0, 30),
         'characters' => mb_strlen($plain),
-        'words'      => ($plain === '') ? 0 : count(preg_split('/\s+/u', $plain)),
+        'words'      => pg_text_word_count($plain),
         'paragraphs' => preg_match_all('/<p\b/i', $html),
         'pictures'   => preg_match_all('/<img\b/i', $html),
         'links'      => preg_match_all('/<a\b/i', $html),

@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Column specs finished for a list: a column the screen's sort menu
  * does not offer is not sortable, and a column with a quick edit field gets
- * that field's input.
+ * that field's input, a whole number and a decimal alike a number's.
  *
  * @param array $specs        key => spec, as pg_list_table_printed() takes them
  * @param array $sort_columns the screen's sort codes => label
@@ -44,7 +44,7 @@ function pg_commerce_list_specs(array $specs, array $sort_columns, array $quick_
         }
 
         $type = $quick_edit[$key]['type'] ?? '';
-        $type = ($type === 'integer') ? 'number' : $type;
+        $type = in_array($type, array('integer', 'decimal'), true) ? 'number' : $type;
 
         if (in_array($type, pg_list_table_edit_kinds(), true)) {
             $specs[$key]['editable'] = $type;

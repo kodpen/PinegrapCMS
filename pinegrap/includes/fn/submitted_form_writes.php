@@ -120,12 +120,27 @@ function pg_submitted_form_field_writable($field, $office_use_only_access)
  */
 function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete, $office_use_only_access, $pretty_urls, $files)
 {
+    // The questions the form's own rules hide for these answers.
+    $hidden = array();
+
+    if ($complete) {
+        $given = array();
+
+        foreach ($fields as $field) {
+            $given[(string) $field['id']] = ($field['type'] == 'file upload')
+                ? (string) ($files[$field['id']]['name'] ?? '')
+                : $liveform->get_field_value($field['id']);
+        }
+
+        $hidden = pg_submitted_form_rule_hidden($page_id, 0, $given);
+    }
+
     foreach ($fields as $field) {
         if (!pg_submitted_form_field_writable($field, $office_use_only_access)) {
             continue;
         }
 
-        if ($field['required'] && $complete) {
+        if ($field['required'] && $complete && !isset($hidden[(string) $field['id']])) {
             $error_message = '';
 
             if (pg_submitted_form_field_caption($field) !== '') {

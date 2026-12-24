@@ -456,7 +456,7 @@ function pg_sms_iletimerkezi_inbox_parse($status, $body, $error = '', $page = 1)
             return (is_array($row) && isset($row[$name]) && is_scalar($row[$name])) ? trim((string) $row[$name]) : '';
         };
         $id = $read('id');
-        $from = pg_sms_number($read('from'));
+        $from = pg_sms_number_read($read('from'), 'TR', 'TR');
 
         if (!ctype_digit($id) || ($from === '')) {
             continue;

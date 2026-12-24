@@ -38,6 +38,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 // How a cell becomes a field's values.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+// The same file sent again after Back is imported once.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('import_submitted_forms');
 
 if (!$_POST) {
@@ -79,7 +81,7 @@ if (!$_POST) {
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             <form name="form" action="import_submitted_forms.php" method="post" enctype="multipart/form-data">
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <!-- Edit screen layout of product_builder.php: the form column, the sticky status column (Summary), the sticky save bar. -->
                 <div class="row">
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -109,6 +111,7 @@ if (!$_POST) {
                             <div class="card-body pt-0">
                                 <p class="my-3">' . lang('The first line names the columns: each heading is the name of a field of the chosen custom form, and every other line is one submitted form. A column whose heading names no field is left out. Separate cells with a comma, semicolon or tab.') . '</p>
                                 <p class="mb-3">' . lang('A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.') . ' ' . lang('A quiz is scored from the answers in the file, not from its quiz_score column.') . '</p>
+                                <p class="mb-3">' . lang('Every line is added as a new submitted form. A file imported again, also one with corrected lines, changes no form that is already here: it adds its lines a second time.') . '</p>
                             </div>
                         </div>
                     </div>
@@ -176,6 +179,7 @@ if (!$_POST) {
     }
 
     validate_token_field();
+    pg_form_saved_once_open('import_submitted_forms');
     
     $liveform->add_fields_to_session();
     
@@ -377,6 +381,12 @@ if (!$_POST) {
                         } else {
                             $add_data = TRUE;
                             $data_values = $read['values'];
+
+                            // Stored without its seconds: said, or a list
+                            // of results lost them unseen.
+                            if (($field['type'] === 'time') && pg_submitted_form_import_seconds($shown)) {
+                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field keeps hours and minutes, so the seconds of "{var:1}" were left out. Use a Text Box field for a finish time or a duration.', 'vars' => array($shown, $field['name']))));
+                            }
                         }
                     }
                     
@@ -466,6 +476,7 @@ if (!$_POST) {
         fclose($handle);
         
         $liveform->remove_form('import_submitted_forms');
+        pg_form_saved_once_remember('import_submitted_forms', PATH . SOFTWARE_DIRECTORY . '/import_submitted_forms.php', 'import_submitted_forms');
 
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were imported','vars'=>$imported_submitted_forms)), $_SESSION['sessionusername']);
 

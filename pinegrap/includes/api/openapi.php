@@ -398,7 +398,7 @@ function api_openapi_build() {
 			'title'       => (defined('TITLE') ? TITLE : 'Pinegrap') . ' API',
 			'version'     => (string)api_version(),
 			'description' => 'Read and write products, stock, orders and customers. '
-				. 'Money is always a whole number of minor units - 1999 is 19.99. '
+				. 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. '
 				. 'Times in answers are ISO-8601 in UTC; a time sent without a Z or an offset is read in the site\'s own time zone. '
 				. 'Listings are cursor paged: follow page.next_cursor until it is null. '
 				. 'Every read answers with an ETag and takes If-None-Match (304 when unchanged) and fields= (only the fields named). '
@@ -820,7 +820,7 @@ function api_openapi_type($param) {
 
 		case 'money':
 
-			$schema = array('type' => 'integer', 'description' => 'Whole number of minor units. 1999 is 19.99.');
+			$schema = array('type' => 'integer', 'description' => 'Hundredths in every currency: 1999 is 19.99.');
 
 			if (isset($param['min'])) {
 
@@ -1078,6 +1078,7 @@ function api_openapi_objects()
         'Meta'         => 'api_meta_schema',
         'MetaWorkspace' => 'api_meta_workspace_schema',
         'Product'      => 'api_product_schema',
+        'ProductUpdated' => 'api_product_updated_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
         'Order'        => 'api_order_schema',
@@ -1380,7 +1381,8 @@ function api_openapi_components()
 
 /**
  * What a rehearsal answers with (api_dry_run_stop()). detail is there only
- * when the endpoint has something to say about what it would have done; the
+ * when the endpoint has something to say about what it would have done, and
+ * warnings only where the write itself would answer with them; the
  * other three are always sent, and dry_run is a field no record carries - it
  * is what tells a rehearsal from a record where the two share a 200.
  *
@@ -1392,7 +1394,8 @@ function api_openapi_dry_run_schema()
         'dry_run'  => 'boolean',
         'would'    => 'string',
         'resource' => 'string',
-        'detail'   => 'object'
+        'detail'   => 'object',
+        'warnings' => 'string[]'
     ));
 
     $schema['required'] = array('dry_run', 'would', 'resource');

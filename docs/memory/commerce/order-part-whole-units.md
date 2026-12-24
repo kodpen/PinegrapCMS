@@ -28,7 +28,9 @@ module: returns, store_credit_refunds, subscription_renewal, ecommerce
 - The OSS report works out each line's tax and discount share in the order's currency, then shares the order's own figures in the shop's currency out by them (`pg_oss_order_in_base()`).
 
 ## Which places still count in hundredths?
-- Those listed in issue #19916: the gift card part, iyzico's installment charge, the credit of a cancelled market order, `pg_order_card_to_base()`, a typed amount off, hand-made ERP documents.
+- The places of issue #19916 are done: `whole-units-gift-card-credit-invoice.md`.
+- Left, read in the code: a renewal's line split from its amount when no earlier line fits (`pg_subscription_renewal_known_figures()`), an expense's VAT (`includes/erp/expenses.php`) and its cash forecast, the home value of a foreign document in a yen shop (`erp_to_base()`), store credit taken back for points.
+- Also a part refund typed with a fraction in View Order, and a part return of a typed invoice whose unit price has one (`erp_return_build()` then works in hundredths).
 - A typed price (19.99 in a yen shop) is stored as typed on purpose: `own-currency-whole-units.md`.
 
 ## What guards it?

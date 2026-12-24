@@ -53,10 +53,10 @@ StyleDesigner.definePart('cleanup', function (K) {
     }
 
     function _cuDay(seconds) {
-        var d = new Date(seconds * 1000);
+        var dates = window.PGWsDates;
         var o = { day: 'numeric', month: 'long' };
-        if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
-        try { return d.toLocaleDateString(document.documentElement.lang || undefined, o); } catch (e) { return d.toDateString(); }
+        if (dates.text(seconds, 'iso').slice(0, 4) !== dates.text(Date.now() / 1000, 'iso').slice(0, 4)) o.year = 'numeric';
+        return dates.words(seconds, o);
     }
 
     // One line of why a row is thought unused.

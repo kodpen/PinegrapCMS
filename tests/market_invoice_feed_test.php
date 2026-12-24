@@ -134,10 +134,117 @@ function test_market_feed_prices()
 	pg_assert_same(array('price' => 4099, 'sale_price' => null), pg_product_feed_market_prices(149900, null, null, $eur), 'converted and rounded by the rule');
 	pg_assert_same(array('price' => 3500, 'sale_price' => null), pg_product_feed_market_prices(149900, null, 3500, $eur), 'the fixed price, never rounded');
 
-	// A saving of 300.00 TRY is 8.10 EUR.
-	pg_assert_same(array('price' => 4099, 'sale_price' => 3289), pg_product_feed_market_prices(149900, 119900, null, $eur), 'the saving converted off the market price');
-	pg_assert_same(array('price' => 3500, 'sale_price' => 2690), pg_product_feed_market_prices(149900, 119900, 3500, $eur), 'off the fixed price too');
-	pg_assert_same(array('price' => 500, 'sale_price' => null), pg_product_feed_market_prices(149900, 119900, 500, $eur), 'a saving that leaves nothing is no sale price');
+	// An offer of 300.00 TRY off is 8.10 EUR.
+	$amount = array(array('amount' => '30000', 'percentage' => '0', 'end_date' => '2030-01-31'));
+	pg_assert_same(array('price' => 4099, 'sale_price' => 3289), pg_product_feed_market_prices(149900, 119900, null, $eur, $amount), 'an amount at the rate off the market price');
+	pg_assert_same(array('price' => 3500, 'sale_price' => 2690), pg_product_feed_market_prices(149900, 119900, 3500, $eur, $amount), 'off the fixed price too');
+	pg_assert_same(array('price' => 500, 'sale_price' => null), pg_product_feed_market_prices(149900, 119900, 500, $eur, $amount), 'an offer that leaves nothing is no sale price');
+	pg_assert_same(array('price' => 3500, 'sale_price' => null), pg_product_feed_market_prices(149900, 119900, 3500, $eur, array()), 'no offer on the product, no sale price');
+}
+
+// The shop of the report: base USD, a market in EUR at 0.90 and one in JPY
+// at 150, 100.10 with a fixed price. The feed took the converted saving off
+// it (101.98); the cart takes the percentage of it (96.00).
+function test_market_feed_sale_price_is_the_carts()
+{
+	$eur = array('id' => 2, 'currency' => 'EUR', 'rate' => 0.9, 'rounding' => 'none', 'step' => 1);
+	$jpy = array('id' => 4, 'currency' => 'JPY', 'rate' => 150.37, 'rounding' => 'none', 'step' => 100);
+	$percent = array(array('amount' => '0', 'percentage' => '20', 'end_date' => '2030-01-31'));
+	$amount = array(array('amount' => '500', 'percentage' => '0', 'end_date' => '2030-01-31'));
+	$both = array(array('amount' => '500', 'percentage' => '20', 'end_date' => '2030-01-31'));
+
+	// One run, two markets, the same offer rows: neither leaves its currency
+	// or its unit on them.
+	foreach (array(1, 2) as $round) {
+		pg_assert_same(array('price' => 12000, 'sale_price' => 9600), pg_product_feed_market_prices(10010, 8008, 12000, $eur, $percent), 'a percentage of the fixed price');
+		pg_assert_same(array('price' => 9009, 'sale_price' => 7207), pg_product_feed_market_prices(10010, 8008, null, $eur, $percent));
+		pg_assert_same(array('price' => 12000, 'sale_price' => 11550), pg_product_feed_market_prices(10010, 9510, 12000, $eur, $amount), '5.00 USD is 4.50 EUR');
+		pg_assert_same(array('price' => 12000, 'sale_price' => 11550), pg_product_feed_market_prices(10010, 9510, 12000, $eur, $both), 'an offer with both takes the amount');
+
+		// 100.10 is 15,052.04 yen; 20% off 15,052 is 12,041.6; 5.00 is 751.85.
+		pg_assert_same(array('price' => 1505200, 'sale_price' => 1204200), pg_product_feed_market_prices(10010, 8008, null, $jpy, $percent), 'whole yen');
+		pg_assert_same(array('price' => 1505200, 'sale_price' => 1430000), pg_product_feed_market_prices(10010, 9510, null, $jpy, $amount));
+		pg_assert_same(array('price' => 1200100, 'sale_price' => 960100), pg_product_feed_market_prices(10010, 8008, 1200100, $jpy, $percent), '9,600.8 of the fixed price');
+		pg_assert_same(array('price' => 1200100, 'sale_price' => 1124900), pg_product_feed_market_prices(10010, 9510, 1200100, $jpy, $amount), 'an amount off the fixed price');
+	}
+}
+
+// Every rule and currency: the feed's figure is the one the pages and the
+// cart work out from the same offers.
+function test_market_feed_prices_follow_the_market_rule()
+{
+	$different = array();
+
+	foreach (array(array('EUR', 0.9), array('JPY', 150.37), array('USD', 1)) as $currency) {
+		foreach (array('none', 'whole', 'end99') as $rule) {
+			$market = array('id' => 2, 'currency' => $currency[0], 'rate' => $currency[1], 'rounding' => $rule, 'step' => pg_currency_minor_step($currency[0]));
+			$state = pg_market_cart_state_for(2, $currency[0], $currency[1], $rule, 'USD');
+
+			foreach (array(99, 10010, 599950) as $base) {
+				foreach (array(null, 12000, 2000000) as $fixed) {
+					foreach (array(array(array(0, 20)), array(array(500, 0)), array(array(2100, 0), array(0, 20))) as $rows) {
+						$offers = array();
+
+						foreach ($rows as $row) {
+							$offers[] = array('amount' => $row[0], 'percentage' => $row[1], 'end_date' => '');
+						}
+
+						$cart = pg_market_product_price_for($state, $base, $fixed, $offers);
+						$feed = pg_product_feed_market_prices($base, null, $fixed, $market, $offers);
+						$sale = (($cart['price'] > 0) && ($cart['price'] < $cart['list'])) ? $cart['price'] : null;
+
+						if ($feed !== array('price' => $cart['list'], 'sale_price' => $sale)) {
+							$different[] = json_encode(array($currency, $rule, $base, $fixed, $rows, $feed, $cart));
+						}
+					}
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $different);
+}
+
+// The best offer in base (21.00 off 100.10) is not the best on a fixed
+// 120.00 (20% off): the dates are those of the offer that gives the price.
+function test_market_feed_sale_end_of_the_winning_offer()
+{
+	$eur = array('id' => 2, 'currency' => 'EUR', 'rate' => 0.9, 'rounding' => 'none', 'step' => 1);
+	$near = date('Y-m-d', strtotime('+3 days'));
+	$far = date('Y-m-d', strtotime('+10 days'));
+	$offers = array(
+		array('amount' => '2100', 'percentage' => '0', 'end_date' => $near),
+		array('amount' => '0', 'percentage' => '20', 'end_date' => $far),
+	);
+	$now = time();
+
+	pg_assert_same(array('price' => 12000, 'sale_price' => 9600, 'sale_window' => pg_product_feed_sale_window($far, $now)),
+		pg_product_feed_priced(10010, 7910, $near, 12000, $eur, $offers, $now));
+	pg_assert_same(array('price' => 9009, 'sale_price' => 7119, 'sale_window' => pg_product_feed_sale_window($near, $now)),
+		pg_product_feed_priced(10010, 7910, $near, null, $eur, $offers, $now), 'converted, the amount stays best');
+	pg_assert_same(array('price' => 10010, 'sale_price' => 7910, 'sale_window' => pg_product_feed_sale_window($near, $now)),
+		pg_product_feed_priced(10010, 7910, $near, 12000, null, $offers, $now), 'no market: the base figures as they came');
+	pg_assert_same(array('price' => 12000, 'sale_price' => null, 'sale_window' => null),
+		pg_product_feed_priced(10010, null, '', 12000, $eur, array(), $now), 'no sale price, no dates');
+	// An amount above the base price leaves nothing there, yet something of
+	// a higher fixed price.
+	pg_assert_same(3900, pg_product_feed_priced(10010, 0, $near, 12000, $eur, array(array('amount' => '9000', 'percentage' => '0', 'end_date' => $near)), $now)['sale_price']);
+}
+
+// The daily build and the push read the offers the same way and price
+// through one function, and the rows are kept for a job, which is a visitor
+// in no market.
+function test_market_feed_offers_reach_the_build_and_the_push()
+{
+	foreach (array('fn/product_feeds.php', 'api/outbound/connectors/merchant_center.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/' . $file);
+		pg_assert_contains('pg_market_visitor_offers(false)', $source, $file);
+	}
+
+	pg_assert_contains('pg_product_feed_priced(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/merchant_center_push.php'));
+
+	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_contains("    }\n    pg_market_visitor_offers(\$for_member, \$product_offers);", $ecommerce, 'kept on every site');
 }
 
 // The item a product becomes in a market's feed.
@@ -153,9 +260,12 @@ function test_market_feed_item()
 	$site = array('base_url' => 'https://shop.example/', 'detail_page' => 'product', 'currency' => 'EUR', 'default_brand' => '',
 		'market' => array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99'));
 
-	$item = pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500), $site);
+	$end = date('Y-m-d', strtotime('+5 days'));
+	$item = pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500,
+		'offers' => array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end))), $site);
 	pg_assert_same(3500, $item['price'], 'the fixed price');
-	pg_assert_same(2690, $item['sale_price']);
+	pg_assert_same(2800, $item['sale_price'], '20% off the fixed price');
+	pg_assert_same(pg_product_feed_sale_window($end, time()), $item['sale_window'], 'the last day of that offer');
 	pg_assert_same('EUR', $item['currency']);
 	pg_assert_same('35.00 EUR', pg_product_feed_money($item['price'], $item['currency']));
 

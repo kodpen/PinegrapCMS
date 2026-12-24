@@ -14,7 +14,7 @@ module: site_search
 ## What does article_suggest.php answer?
 - Root, public, GET only (405): `?folder=<id>&q=<text>`; no folder is 400. JSON `{"results": [{"title", "url", "excerpt"}]}`, `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`.
 - The search is the widget's: `_pg_sw_search_collect($q, ['search_scope' => 'pages', 'search_folder_id' => $folder])`, so the same folder and visitor fences. `pg_article_suggest_rows()` keeps featured then other results, each address once, no files, at most `PG_ARTICLE_SUGGEST_ROWS` (5), excerpt cut to 160 characters.
-- Text under three characters (`pg_article_suggest_query()`) gives an empty list without searching or counting.
+- Text under three characters, two in Chinese, Japanese, Korean or Thai (`pg_article_suggest_query()`) gives an empty list without searching or counting.
 - Rate: `pg_article_suggest_throttled()`, 120 per 10 minutes per `waf_ip_subject()` (`waf_rate` scope `article_suggest`), working with the firewall off; past it 429, logged as `rate-article-suggest` in `waf_log` and `data/firewall.log`, no offence.
 - On a page in another language the control's address carries `pg_lang`: that language's texts are searched and each `url` gets its directory (`pg_article_suggest_address()`).
 - A question is not counted as a site search (no rollup, no visitor term): it is typing, not a search.

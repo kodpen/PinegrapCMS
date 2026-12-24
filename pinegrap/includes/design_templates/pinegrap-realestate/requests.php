@@ -210,7 +210,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your viewing'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your viewing'), 'listing'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('viewing_detail'),
@@ -280,7 +280,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your valuation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your valuation'), 'address'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('valuation_detail'),

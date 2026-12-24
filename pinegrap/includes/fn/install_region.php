@@ -182,6 +182,20 @@ function pg_install_region_build($country)
     ));
 }
 
+// A region with the word its documents name the tax by, where the country's tax
+// is not VAT, whether the region has a file or was built. A word the file holds
+// itself stays.
+function pg_install_region_tax_named($data)
+{
+    $name = isset($data['country'], $data['config']) ? pg_country_tax_name($data['country']) : '';
+
+    if (($name !== '') && !isset($data['config']['erp_tax_name'])) {
+        $data['config']['erp_tax_name'] = array('string' => $name);
+    }
+
+    return $data;
+}
+
 // The region a site in this country starts with: the country's own file, else
 // one built for it, in the time zone given. Without a time zone a file keeps
 // the one it has, letter for letter. An empty array for a country the table
@@ -195,7 +209,7 @@ function pg_install_region_for_country($country, $timezone = '')
     }
 
     $region = pg_install_region_name($country);
-    $data = ($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country);
+    $data = pg_install_region_tax_named(($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country));
 
     if (isset($data['config']['timezone']) && (($region === '') || (is_string($timezone) && (trim($timezone) !== '')))) {
         $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);
@@ -582,8 +596,10 @@ function pg_install_region_write($language, $country = '', $timezone = '')
 
 // The detail of the installer's "Words and region" line: the language's own
 // name and the site's country in that language ("Türkçe · Türkiye"), the
-// country pg_install_region_write() takes. Pure but for lang().
-function pg_install_words_region_detail($language, $country = '')
+// country pg_install_region_write() takes. With a time zone, which may be
+// empty, the currency and the time zone that were written follow, as that
+// function chose them. Pure but for lang().
+function pg_install_words_region_detail($language, $country = '', $timezone = null)
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
 
@@ -595,5 +611,21 @@ function pg_install_words_region_detail($language, $country = '')
 
     $countries = pg_install_seed_country_names();
 
-    return $name . ' · ' . lang($countries[$country] + array('language' => $language));
+    $detail = $name . ' · ' . lang($countries[$country] + array('language' => $language));
+
+    if ($timezone === null) {
+        return $detail;
+    }
+
+    $region = pg_install_region_for_country($country, $timezone);
+
+    foreach ($region['currencies'] as $currency) {
+        if (!empty($currency['base'])) {
+            $detail .= ' · ' . lang($currency['name'] + array('language' => $language));
+        }
+    }
+
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/install_country.php';
+
+    return $detail . ' · ' . pg_install_timezone_name($region['config']['timezone'], $language);
 }

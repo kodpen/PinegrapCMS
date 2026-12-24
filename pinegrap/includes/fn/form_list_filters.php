@@ -5,7 +5,8 @@
  * The stored filters of a classic Form List View (form_list_view_filters):
  * which of them cannot be applied, and whether the list is closed for it.
  * Every path that turns those rows into SQL asks here first: the page, the
- * form view directory, the feed, the sitemap and the search index.
+ * form view directory, the feed, the sitemap and the search index. Also the
+ * fields the page's search, browse and advanced search read.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -139,4 +140,60 @@ function pg_form_list_view_live_filter($filters, $custom_fields)
     }
 
     return array(0, array());
+}
+
+/**
+ * The form's fields a classic Form List View searches, lists under browse
+ * and offers in its advanced search: all of them for whoever may edit the form's records, for anybody else those that
+ * are not for office use only, whether the layout shows them or not. Pure.
+ *
+ * @param array $custom_fields the form's fields, each with `office_use_only`
+ * @param bool  $edits         pg_sw_can_edit_submitted_forms() of the form
+ * @return array
+ */
+function pg_form_list_view_search_fields($custom_fields, $edits)
+{
+    if ($edits) {
+        return $custom_fields;
+    }
+
+    return array_values(array_filter($custom_fields, function ($custom_field) {
+        return empty($custom_field['office_use_only']);
+    }));
+}
+
+/**
+ * The browse fields of a view without those its reader does not see. A row
+ * whose field is not in the view's form is left as it is. Pure.
+ *
+ * @param array $browse_fields the view's browse fields, each with an `id`
+ * @param array $custom_fields the form's fields
+ * @param array $reader_fields pg_form_list_view_search_fields()
+ * @return array
+ */
+function pg_form_list_view_reader_browse($browse_fields, $custom_fields, $reader_fields)
+{
+    $left_out = array_diff(array_column($custom_fields, 'id'), array_column($reader_fields, 'id'));
+
+    return array_values(array_filter($browse_fields, function ($browse_field) use ($left_out) {
+        return !in_array($browse_field['id'], $left_out);
+    }));
+}
+
+/**
+ * Whether an advanced search tag names a field of the form that its reader
+ * does not see. A name that is no field of the form is not one. Pure.
+ *
+ * @param string $name          the tag's name in lower case
+ * @param array  $custom_fields the form's fields
+ * @param array  $reader_fields pg_form_list_view_search_fields()
+ * @return bool
+ */
+function pg_form_list_view_reader_lacks($name, $custom_fields, $reader_fields)
+{
+    $names = function ($fields) {
+        return array_map('mb_strtolower', array_column($fields, 'name'));
+    };
+
+    return in_array($name, $names($custom_fields), true) && !in_array($name, $names($reader_fields), true);
 }

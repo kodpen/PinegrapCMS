@@ -374,7 +374,9 @@ function pg_privacy_request_submit(array $input, $source, array $person)
     }
 
     $id = (int) mysqli_insert_id(db::$con);
-    pg_audit('create', 'privacy_request', $id, array(), pg_privacy_request_audit_view($row), '');
+    // A page in another site language says which one the person reads: the
+    // answer is written in it (pg_privacy_request_language()).
+    pg_audit('create', 'privacy_request', $id, array(), pg_privacy_request_audit_view($row) + (pg_tr_active() ? array('language' => pg_tr_language()) : array()), '');
 
     if ($row['source'] === 'form') {
         $signature = pg_privacy_request_proof_token($id, $row['email'], $now, pg_fs_key());
@@ -400,17 +402,19 @@ function pg_privacy_request_send_proof($email, $url)
 {
     $site = (defined('ORGANIZATION_NAME') && (trim((string) ORGANIZATION_NAME) !== '')) ? (string) ORGANIZATION_NAME : (string) HOSTNAME_SETTING;
 
-    $body =
+    list($subject, $body) = pg_site_lang(function () use ($site, $email, $url) {
+        return array(lang('Confirm your request about your personal data'),
         lang(array('string' => 'Someone, probably you, sent {var:1} a request about the personal data kept for {var:2}.', 'vars' => array($site, $email))) . "\n\n"
         . lang('To send it, open the link below and press the button on the page:') . "\n"
         . $url . "\n\n"
-        . lang('If you did not send it, you can ignore this e-mail: nothing is done without your confirmation, and the link stops working after 48 hours.') . "\n";
+        . lang('If you did not send it, you can ignore this e-mail: nothing is done without your confirmation, and the link stops working after 48 hours.') . "\n");
+    }, true);
 
     return (bool) email(array(
         'to'                 => $email,
         'from_name'          => $site,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your request about your personal data'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,

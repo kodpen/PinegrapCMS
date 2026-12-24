@@ -237,6 +237,15 @@ function pg_dashboard_recent_orders($limit)
         $orders[] = $row;
     }
 
+    // Shipped as the orders list's Shipping column says it.
+    $sent = array();
+
+    if ($orders && (ECOMMERCE_SHIPPING == true)) {
+        $sent = array_flip(array_map('intval', (array) db_values("SELECT orders.id FROM orders
+            WHERE (orders.id IN (" . implode(',', array_map('intval', array_column($orders, 'id'))) . "))
+                AND " . pg_order_list_quick_sql('sent', date('Y-m-d'), false, pg_shipment_rows_ready()))));
+    }
+
     foreach ($orders as $index => $order) {
         $name = '';
 
@@ -268,15 +277,8 @@ function pg_dashboard_recent_orders($limit)
             $name = '[' . lang('Visitor') . ']';
         }
 
-        $id = $order['id'];
-        $shipped = false;
-        if (ECOMMERCE_SHIPPING == true) {
-            $ship_result = db_q("SELECT id FROM shipping_tracking_numbers WHERE order_id = ? LIMIT 1", array((string) $id)) or output_error('Query failed.');
-            $shipped = (bool) mysqli_fetch_assoc($ship_result);
-        }
-
         $orders[$index]['name'] = $name;
-        $orders[$index]['shipped'] = $shipped;
+        $orders[$index]['shipped'] = isset($sent[(int) $order['id']]);
     }
 
     return $orders;

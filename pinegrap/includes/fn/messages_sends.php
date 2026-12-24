@@ -243,12 +243,18 @@ function pg_messages_sends_sources()
 /**
  * The filters of the list, each checked: a value that is not one of the
  * choices reads as its default (every channel, source and state; 7 days).
+ * One e-mail asked for by its id (message, a mail_outbox id) stands alone,
+ * whatever its state and age, so no other filter is read beside it.
  *
  * @param array $input the address's values or the list's parameters
- * @return array channel, source, state, period
+ * @return array channel, source, state, period; message when one is asked for
  */
 function pg_messages_sends_filters(array $input)
 {
+    if (isset($input['message']) && is_scalar($input['message']) && preg_match('/^[1-9][0-9]{0,9}$/D', (string) $input['message'])) {
+        return pg_messages_sends_defaults() + array('message' => (string) $input['message']);
+    }
+
     return pg_log_filters_checked($input, array(
         'channel' => pg_messages_sends_channels(),
         'source' => pg_messages_sends_sources(),
@@ -265,7 +271,7 @@ function pg_messages_sends_filters(array $input)
  */
 function pg_messages_sends_url(array $filters)
 {
-    return pg_log_filters_url('messages_sends.php', $filters, pg_messages_sends_defaults());
+    return pg_log_filters_url('messages_sends.php', $filters, pg_messages_sends_defaults() + array('message' => ''));
 }
 
 /**
@@ -378,6 +384,13 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
         return null;
     }
 
+    // One e-mail by its id: no other branch, and not held to the period.
+    $message = (int) ($filters['message'] ?? 0);
+
+    if (($message > 0) && ($branch !== 'mail')) {
+        return null;
+    }
+
     $now_datetime = date('Y-m-d H:i:s', (int) $now);
     $where = array();
     $params = array();
@@ -392,8 +405,8 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
                 0 AS done, 0 AS total, mail_outbox.last_error AS error, mail_outbox.attempts AS attempts,
                 (CASE WHEN mail_outbox.status = 'sent' THEN mail_outbox.sent_at ELSE mail_outbox.send_after END) AS next_at, 0 AS owner, 0 AS expires
                 FROM mail_outbox";
-            $where[] = 'mail_outbox.created_at >= ?';
-            $params[] = $since;
+            $where[] = ($message > 0) ? 'mail_outbox.id = ?' : 'mail_outbox.created_at >= ?';
+            $params[] = ($message > 0) ? $message : $since;
             break;
 
         case 'sms':
@@ -637,12 +650,12 @@ function pg_messages_sends_columns()
 
     return array(
         'what' => array('heading' => lang('Message'), 'width' => '22rem', 'sort' => 'what'),
-        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient'),
-        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels())),
+        'recipient' => array('heading' => lang('To'), 'width' => '12rem', 'sort' => 'recipient', 'card' => true),
+        'channel' => array('heading' => lang('Channel'), 'width' => '7rem', 'sort' => pg_list_label_order('channel', pg_messages_sends_channels()), 'card' => true),
         'source' => array('heading' => lang('Source'), 'width' => '10rem', 'sort' => pg_list_label_order('source', pg_messages_sends_sources())),
-        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states)),
+        'state' => array('heading' => lang('Status'), 'width' => '9rem', 'kind' => 'badge', 'sort' => pg_list_label_order('state', $states), 'card' => true),
         'result' => array('heading' => lang('Result'), 'width' => '12rem'),
-        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at'),
+        'at' => array('heading' => lang('Date'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'at', 'card' => true),
         'actions' => array('heading' => lang('Action'), 'width' => '6rem', 'kind' => 'actions'),
     );
 }

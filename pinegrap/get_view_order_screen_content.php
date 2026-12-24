@@ -212,6 +212,9 @@ function get_view_order_screen_body($properties)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
 
+    // The pre-order notes of the lines, by line: the day each was sold with.
+    $preorder_labels = pg_preorder_order_labels($row['id']);
+
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
 
@@ -507,6 +510,8 @@ function get_view_order_screen_body($properties)
                         $output_description = h($short_description);
                     }
                     
+                    $output_description .= pg_preorder_note_html($preorder_labels[$order_item_id] ?? '');
+
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to the description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                         $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -2075,6 +2080,9 @@ function get_view_order_screen_body($properties)
                 ) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
+
+                // The pre-order note the line was sold with, '' without one.
+                $item['preorder_label'] = $preorder_labels[$item['id']] ?? '';
 
                 // What stands under the line, HTML, as on the receipt page.
                 $item['member_line'] = pg_order_receipt_line_html($line_notes, $item['id']);

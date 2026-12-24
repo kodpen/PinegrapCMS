@@ -67,7 +67,30 @@ function pg_design_ai_bind_unfilterable()
 function pg_design_ai_bind_orderable()
 {
     return array('read' => array('submitted_date_and_time', 'submitted_form_id'),
-        'counted' => array('number_of_views', 'number_of_comments', 'newest_activity_date_and_time'));
+        'counted' => array_keys(pg_design_ai_bind_order_names()));
+}
+
+/**
+ * The record statistics a form list orders by, with their labels: the lists'
+ * own (pg_sw_form_order_counters()) without the recent views, which take a
+ * number of days besides. The star rating is one a list only orders by, so
+ * it is no field to show or to filter on.
+ *
+ * @return array name => label
+ */
+function pg_design_ai_bind_order_names()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+
+    $labels = array('number_of_views' => lang('Number of Views'), 'number_of_comments' => lang('Number of Comments'),
+        'newest_activity_date_and_time' => lang('Newest Activity Date & Time'), 'comment_rating_average' => lang('Average star rating'));
+    $out = array();
+
+    foreach (array_diff(pg_sw_form_order_counters(), array('recent_views')) as $name) {
+        $out[$name] = isset($labels[$name]) ? $labels[$name] : $name;
+    }
+
+    return $out;
 }
 
 /**
@@ -530,7 +553,7 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
 
     if (isset($op['order']) && ($op['order'] !== '') && ($op['order'] !== array())) {
         $want = is_array($op['order']) ? ($op['order']['field'] ?? null) : $op['order'];
-        $field = pg_design_ai_bind_field($collection, $catalog['standard'], $want);
+        $field = pg_design_ai_bind_field($collection, $catalog['standard'] + pg_design_ai_bind_order_names(), $want);
 
         if (!$field) {
             return $fail('order: {"field":"…","direction":"asc"|"desc"}, the field one of ' . $field_names . ', or a record\'s own.');
@@ -769,7 +792,7 @@ function pg_design_ai_find_collections_in($words, $catalog)
     }
 
     $out['own_fields'] = $own;
-    $out['note'] = 'Bind a list with bind_list: node (the element holding the items), collection, fields (an element of the first item => a field; a picture takes its src, a link its text or {"field":"form_item_view","as":"href"}), filters, order, max_results.';
+    $out['note'] = 'Bind a list with bind_list: node (the element holding the items), collection, fields (an element of the first item => a field; a picture takes its src, a link its text or {"field":"form_item_view","as":"href"}), filters, order, max_results. A list is ordered by a field of the collection, ' . implode(', ', array_merge(pg_design_ai_bind_orderable()['read'], pg_design_ai_bind_orderable()['counted'])) . '.';
 
     return $out;
 }

@@ -126,6 +126,7 @@ function db($sql) { return true; }
 
 define("BASE_CURRENCY_SYMBOL", "$");
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php';
 require PG_FUNCTIONS_DIR . '/edit_offer_f.php';
 
 PHP

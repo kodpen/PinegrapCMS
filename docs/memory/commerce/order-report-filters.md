@@ -13,7 +13,7 @@ module: order_report
 - The save refuses it with "Please select a field for each filter.", the visitor report's message (`visitors/visitor-report-filters-and-form.md`).
 
 ## How do the Phone filters compare?
-- `pg_order_report_compare_sql()`: the value as typed, or the same number written another way (+90, 0, spaces). "Contains" looks for its digits, "is equal to" for the digits with any prefix `pg_phone_search_digits()` drops; the two negations ask that neither matches. Fewer than seven digits and the size comparisons work as typed.
+- `pg_order_report_compare_sql()`: the value as typed, or the same number written another way, any country's (calling code, 0, spaces). "Contains" looks for its national part, "is equal to" for the very number (`ui/phone-search-places.md`); the two negations ask that neither matches. Fewer than seven digits and the size comparisons work as typed.
 - Symptom: "+90 532 000 00 01" missed an order whose phone is stored as "0532 000 00 01".
 
 ## How do Product Name and the Shipping fields filter?

@@ -682,7 +682,10 @@ if (
     $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
-    $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    // Built again for the buyer's e-mail, in the order's language.
+    $cancel_reason = function () use ($cancel_days) {
+        return lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    };
 
     foreach ((array) $unpaid_orders as $unpaid_order) {
 
@@ -1863,6 +1866,17 @@ if (function_exists('pg_credit_mails_run')) {
     pg_credit_mails_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('access_ending_mails');
+try {
+// Bought folder access that ends soon (includes/fn/access_ending_mails.php):
+// the customers whose moment fell since the last pass. Before the mail pass,
+// so a notice made now goes out in this run.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+pg_access_ending_mails_run(time());
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

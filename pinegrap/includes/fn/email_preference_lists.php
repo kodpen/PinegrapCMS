@@ -120,8 +120,18 @@ function pg_email_opt_in_shown($contact_id, $address, $proven)
  */
 function pg_email_lists_shown($contact_id, $address, $proven)
 {
-    $where = pg_email_shown_where($contact_id, $address, $proven);
+    return pg_email_lists_where(pg_email_shown_where($contact_id, $address, $proven));
+}
 
+/**
+ * The lists of the contacts a condition picks, as pg_email_lists_state()
+ * gives them.
+ *
+ * @param string $where an SQL condition on contacts, its values escaped
+ * @return bool[]
+ */
+function pg_email_lists_where($where)
+{
     return pg_email_lists_state(
         db_items(
             "SELECT contacts_contact_groups_xref.contact_id, contacts_contact_groups_xref.contact_group_id
@@ -133,6 +143,29 @@ function pg_email_lists_shown($contact_id, $address, $proven)
             FROM opt_in
             INNER JOIN contacts ON contacts.id = opt_in.contact_id
             WHERE " . $where));
+}
+
+/**
+ * The lists that stood ticked only through a contact that keeps the old
+ * address, and were left ticked by a person who moves off it: none of the
+ * contacts that move takes their mail. Pure.
+ *
+ * @param bool[] $answers the boxes as posted, by contact group id
+ * @param bool[] $shown   pg_email_lists_shown(), read before the save
+ * @param bool[] $held    pg_email_lists_where() of the contacts that move
+ * @return int[] contact group ids
+ */
+function pg_email_lists_left_behind(array $answers, array $shown, array $held)
+{
+    $left = array();
+
+    foreach ($answers as $id => $ticked) {
+        if ($ticked && !empty($shown[$id]) && empty($held[$id])) {
+            $left[] = (int) $id;
+        }
+    }
+
+    return $left;
 }
 
 /**

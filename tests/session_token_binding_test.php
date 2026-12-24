@@ -74,3 +74,17 @@ function test_session_binding_cookie_mismatch_is_broken()
 	pg_assert_same('session token does not match the device', pg_session_token_binding_broken());
 	_session_binding_reset();
 }
+
+// A session ended in initialize_user() is opened again, empty, before the page
+// of the same request is drawn: its forms carry a token the session keeps.
+function test_session_ended_on_a_page_view_is_opened_again()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$ended = substr($source, (int) strpos($source, "'string' => 'session ended on this device ({var:1})'"), 2600);
+	$destroyed = strpos($ended, 'session_destroy();');
+	$redirected = strpos($ended, '/registration_entrance.php');
+	$opened = strpos($ended, 'pg_session_install_open();');
+
+	pg_assert_true(($destroyed !== false) && ($redirected !== false) && ($opened !== false), 'ended, redirected and opened');
+	pg_assert_true(($destroyed < $redirected) && ($redirected < $opened), 'a posted form is sent to sign in first');
+}

@@ -6,12 +6,12 @@ module: delivery_problems
 
 ## Where is it and who opens it?
 - Orders menu › "Delivery problems" (after Returns), `view_delivery_problems.php`; the work is `includes/fn/delivery_problems.php`. Gate `validate_ecommerce_access()` (Manager and up, or the store right), as the orders list.
-- The rows come from `shipment_problems`, written by the hourly pass (`includes/fn/delivery_tower_passes.php`). Before the table exists the screen says it comes with the update.
+- The rows come from `shipment_problems`, written by the hourly pass (`includes/fn/delivery_tower_passes.php`). Before the table exists the screen says so.
 
 ## How is the list put together?
 - Above the toolbar, the link segments "Problems" / "Carrier scorecard" shared with the scorecard (`delivery-tower-segments.md`).
-- A printed list on the list table driver (`delivery_problems` in `pg_list_table_printed_lists()`), at most 2,000 rows (`PG_DELIVERY_PROBLEMS_LIST`): open ones oldest found first, closed ones newest closed first.
-- Columns: Parcel (opens the drawer), Order (link; a marketplace order carries a grey "Marketplace" pill; the recipient under it), Carrier, Kind pill, Since (days since found, to the closing if closed), Assignee, first words of the note.
+- A printed list on the list table driver (`delivery_problems` in `pg_list_table_printed_lists()`), at most 2,000 rows (`PG_DELIVERY_PROBLEMS_LIST`): open ones oldest found first, closed ones newest first.
+- Columns: Parcel (opens the drawer), Order (a marketplace order has a grey "Marketplace" pill; the recipient under it), Carrier (`carrier-lists-and-reports.md`), Kind pill, Since (days since found, to the closing if closed), Assignee, first words of the note.
 - Kind pills: Stuck and Not handed over amber, Delivery problem and Returned rose; grey once closed.
 - Filters in the toolbar: Open / Closed / All as link segments; kind and carrier as `pg_filter_select()`; a quiet "Settings" at the right (`delivery-problems-settings.md`). No fill: nothing is added here.
 - With rows chosen the bar offers "Assign to…" and "Close…", each a drawer whose fields belong to the list's form (`ids_field` `problems[]`). Closed rows among the chosen are skipped.

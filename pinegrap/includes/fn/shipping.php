@@ -1061,6 +1061,182 @@ function pg_shipment_view($row, $method, $default)
 }
 
 /**
+ * The carrier a list or a report counts a parcel under: the one
+ * pg_shipment_view() names for it, as its key, or the name as typed when the
+ * store does not know it.
+ *
+ * What a method spells is kept for the request, so a walk over many parcels
+ * reads each method once.
+ *
+ * @param  array  $row     number, carrier, and the address's method_carrier
+ *                         (shipping_methods.carrier, by the method's id) and
+ *                         shipping_method_code
+ * @param  string $default the site's default carrier (pg_shipping_default_carrier())
+ * @return string '' when nothing names one
+ */
+function pg_shipment_carrier_shown($row, $default)
+{
+    static $spelled = array();
+
+    $typed = isset($row['carrier']) ? trim((string) $row['carrier']) : '';
+
+    if ($typed !== '') {
+        $key = pg_shipping_carrier_text($typed);
+
+        return pg_shipping_carrier_exists($key) ? $key : $typed;
+    }
+
+    $number = isset($row['number']) ? trim((string) $row['number']) : '';
+
+    if ($number === '') {
+        return '';
+    }
+
+    $method = pg_shipment_method($row['method_carrier'] ?? '', $row['shipping_method_code'] ?? '');
+
+    if (!isset($spelled[$method])) {
+        $spelled[$method] = pg_shipping_method_carrier($method);
+    }
+
+    return ($spelled[$method] !== '') ? $spelled[$method] : pg_shipping_carrier($number, '', $default);
+}
+
+/**
+ * Parcel rows with the carrier pg_shipment_carrier_shown() reads in place of
+ * the row's own.
+ *
+ * @param  array $rows
+ * @return array the rows under their own keys
+ */
+function pg_shipment_carriers_shown($rows)
+{
+    $default = pg_shipping_default_carrier();
+
+    foreach ((array) $rows as $key => $row) {
+        $rows[$key]['carrier'] = pg_shipment_carrier_shown($row, $default);
+    }
+
+    return (array) $rows;
+}
+
+/**
+ * pg_shipment_carrier_shown() as an SQL expression, so a list can filter and
+ * page by the carrier its rows print. The query holds
+ * shipping_tracking_numbers and ship_tos under their own names.
+ *
+ * The methods and the codes are read by the PHP rule and written into the
+ * expression as ids and codes; only the shape of a number is read in SQL
+ * (pg_shipping_carrier_sql_pattern()), and only on a site without a default
+ * carrier.
+ *
+ * @param  string $from the FROM part of the parcels asked about, with both
+ *                      tables: the codes their addresses kept are read there
+ * @return string
+ */
+function pg_shipment_carrier_sql($from)
+{
+    $row = "TRIM(shipping_tracking_numbers.carrier)";
+    $methods = array();
+    $codes = array();
+
+    foreach ((array) db_items("SELECT id, carrier FROM shipping_methods WHERE carrier <> '' ORDER BY id") as $method) {
+        $carrier = trim((string) $method['carrier']);
+
+        if (pg_shipping_carrier_exists($carrier)) {
+            $methods[$carrier][] = (int) $method['id'];
+        }
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT ship_tos.shipping_method_code " . $from . "
+        WHERE (shipping_tracking_numbers.carrier = '') AND (ship_tos.shipping_method_code <> '')") as $code) {
+        $carrier = pg_shipping_method_carrier($code);
+
+        if ($carrier !== '') {
+            // In hexadecimal: db_q() reads a question mark as a placeholder
+            // also inside quotes.
+            $codes[$carrier][] = '_utf8mb4 0x' . bin2hex((string) $code);
+        }
+    }
+
+    return pg_shipment_carrier_sql_case($row, $methods, $codes, pg_shipping_default_carrier());
+}
+
+/**
+ * The expression of pg_shipment_carrier_sql() from what was read. Pure.
+ *
+ * @param  string $row     the row's own carrier as SQL
+ * @param  array  $methods carrier key => shipping method ids
+ * @param  array  $codes   carrier key => method codes that spell it, as SQL literals
+ * @param  string $default the site's default carrier, or ''
+ * @return string
+ */
+function pg_shipment_carrier_sql_case($row, $methods, $codes, $default)
+{
+    $number = "TRIM(shipping_tracking_numbers.number)";
+    $sql = "(CASE";
+
+    // A known carrier written another way ("DHL") is its key.
+    foreach (array_keys(pg_shipping_carriers()) as $carrier) {
+        $sql .= " WHEN " . $row . " = '" . $carrier . "' THEN '" . $carrier . "'";
+    }
+
+    $sql .= "
+        WHEN COALESCE(" . $row . ", '') <> '' THEN " . $row . "
+        WHEN COALESCE(" . $number . ", '') = '' THEN ''";
+
+    foreach ($methods as $carrier => $ids) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_id IN (" . implode(', ', array_map('intval', $ids)) . ") THEN '" . $carrier . "'";
+    }
+
+    foreach ($codes as $carrier => $literals) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_code IN (" . implode(', ', $literals) . ") THEN '" . $carrier . "'";
+    }
+
+    if ($default !== '') {
+        return $sql . " ELSE '" . $default . "' END)";
+    }
+
+    // The number as it was typed against every carrier, then in capitals
+    // without spaces, as pg_shipping_carrier() reads it.
+    foreach (array($number, "UPPER(REPLACE(" . $number . ", ' ', ''))") as $form) {
+        foreach (pg_shipping_carriers() as $carrier => $entry) {
+            $shapes = array();
+
+            foreach ($entry['patterns'] as $pattern) {
+                $shapes[] = "CONVERT(" . $form . " USING utf8mb4) COLLATE utf8mb4_bin REGEXP '" . pg_shipping_carrier_sql_pattern($pattern) . "'";
+            }
+
+            if ($shapes) {
+                $sql .= "
+        WHEN " . implode(' OR ', $shapes) . " THEN '" . $carrier . "'";
+            }
+        }
+    }
+
+    return $sql . " ELSE '' END)";
+}
+
+/**
+ * A carrier's number pattern (pg_shipping_carriers()) in the part of the
+ * regular expression language every MySQL and MariaDB reads: digits and word
+ * edges as classes, no backslash, and no question mark, which db_q() reads as
+ * a placeholder. Pure.
+ *
+ * @param  string $pattern with its slashes
+ * @return string
+ */
+function pg_shipping_carrier_sql_pattern($pattern)
+{
+    $pattern = str_replace('[\dT]', '[0-9T]', trim($pattern, '/'));
+    $pattern = str_replace(array('\d', '\D', '?'), array('[0-9]', '[^0-9]', '{0,1}'), $pattern);
+    $pattern = preg_replace('/(^|\()\\\\b/', '$1(^|[^0-9A-Za-z_])', $pattern);
+
+    return str_replace('\b', '([^0-9A-Za-z_]|$)', $pattern);
+}
+
+/**
  * One parcel as the external API's shipments and the order.shipped and
  * order.delivered webhooks give it: the carrier and the link the order screen
  * shows (pg_shipment_view()), the status and the two dates as UTC times. What
@@ -2336,14 +2512,22 @@ function pg_shipping_postcode_province_text($province)
  * quantity went with its address's parcel. Until then the step is the
  * earliest delivery_date as an estimate.
  *
+ * An address whose every parcel is returned to the sender waits for nothing:
+ * its delivery_date is no estimate, and it is a returned step instead, the
+ * rule of View Order and All Orders (pg_order_view_address_shipping()). The
+ * other addresses speak for Delivered; with none, there is no such step.
+ *
  * @param  array $addresses each: ship_date, delivery_date (Y-m-d, '' or
  *                          '0000-00-00'), shipped_quantity (int), parcels
- *                          (rows with shipped_at, delivered_at unix ints, 0
- *                          when unknown), lines (rows with quantity,
- *                          shipped_quantity, show_shipped_quantity)
+ *                          (rows with shipped_at, delivered_at, status_at
+ *                          unix ints, 0 when unknown, and status), lines
+ *                          (rows with quantity, shipped_quantity,
+ *                          show_shipped_quantity), name (the recipient's)
  * @return array shipped => {ts, estimate}, delivered => {ts, estimate,
  *               arrived, parcels} (how many of the order's parcels arrived);
- *               ts 0 is no step
+ *               ts 0 is no step; returned => a list of {ts, name}, one for
+ *               each returned address, or one without a name when no other
+ *               address is left
  */
 function pg_shipment_timeline_steps($addresses)
 {
@@ -2367,16 +2551,23 @@ function pg_shipment_timeline_steps($addresses)
     $parcel_count = 0;
     $arrived = 0;
     $left_to_ship = false;
+    $returned = array();
+    $returned_parcels = 0;
+    $others = false;
 
     foreach ((array) $addresses as $address) {
         if (!is_array($address)) {
             continue;
         }
+        $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
+        $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+        $is_returned = pg_shipment_parcels_returned($parcels);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
         $shipped_estimate = $earliest($shipped_estimate, $ship_day);
-        $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
+        if (!$is_returned) {
+            $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
+        }
 
-        $parcels = isset($address['parcels']) ? (array) $address['parcels'] : array();
         $parcel_shipped = 0;
         foreach ($parcels as $parcel) {
             $parcel_shipped = $earliest($parcel_shipped, isset($parcel['shipped_at']) ? (int) $parcel['shipped_at'] : 0);
@@ -2393,7 +2584,18 @@ function pg_shipment_timeline_steps($addresses)
             $shipped_real = $earliest($shipped_real, ($parcel_shipped > 0) ? $parcel_shipped : $ship_day);
         }
 
-        $lines = isset($address['lines']) ? (array) $address['lines'] : array();
+        if ($is_returned) {
+            $returned[] = array(
+                'ts'   => max(array_map(function ($parcel) { return (int) ($parcel['status_at'] ?? 0); }, $parcels)),
+                'name' => (string) ($address['name'] ?? ''),
+            );
+            $returned_parcels += count($parcels);
+            continue;
+        }
+        if (!empty($parcels) || !empty($lines)) {
+            $others = true;
+        }
+
         if (!$shipped && !empty($lines)) {
             $left_to_ship = true;
         }
@@ -2404,7 +2606,12 @@ function pg_shipment_timeline_steps($addresses)
         }
     }
 
-    $delivered = ($arrived > 0) && ($arrived === $parcel_count) && !$left_to_ship;
+    $delivered = ($arrived > 0) && ($arrived === $parcel_count - $returned_parcels) && !$left_to_ship;
+
+    if (!empty($returned) && !$others) {
+        $delivered_estimate = 0;
+        $returned = array(array('ts' => max(array_column($returned, 'ts')), 'name' => ''));
+    }
 
     return array(
         'shipped'   => ($shipped_real > 0)
@@ -2416,22 +2623,42 @@ function pg_shipment_timeline_steps($addresses)
             'arrived'  => $arrived,
             'parcels'  => $parcel_count,
         ),
+        'returned'  => $returned,
     );
 }
 
 /**
+ * Whether the carrier is bringing back, or brought back, every parcel of an
+ * address. Pure.
+ *
+ * @param  array $parcels rows with status
+ * @return bool false without a parcel
+ */
+function pg_shipment_parcels_returned($parcels)
+{
+    foreach ((array) $parcels as $parcel) {
+        if (($parcel['status'] ?? '') !== 'returned') {
+            return false;
+        }
+    }
+
+    return !empty($parcels);
+}
+
+/**
  * The line under the order view timeline's Estimated delivery step once a
- * part of the order has arrived: how many of its parcels did.
+ * part of the order has arrived: how many of its parcels did. The Delivered
+ * step says it too when the others went back to the sender.
  *
  * @param  array  $delivered pg_shipment_timeline_steps()['delivered']
- * @return string '' before the first parcel arrives and once the step is a fact
+ * @return string '' before the first parcel arrives and once all of them did
  */
 function pg_shipment_delivered_note($delivered)
 {
     $arrived = isset($delivered['arrived']) ? (int) $delivered['arrived'] : 0;
     $parcels = isset($delivered['parcels']) ? (int) $delivered['parcels'] : 0;
 
-    if (empty($delivered['estimate']) || $arrived < 1) {
+    if ($arrived < 1 || (empty($delivered['estimate']) && $arrived >= $parcels)) {
         return '';
     }
     if ($arrived >= $parcels) {

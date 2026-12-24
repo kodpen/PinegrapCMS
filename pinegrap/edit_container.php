@@ -55,20 +55,29 @@ if (!$_POST) {
         $liveform->assign_field_value('name', $container['name']);
         $liveform->assign_field_value('enabled', $container['enabled']);
 
-        // The figures in the site's units, without extra zeros and with the
-        // panel's decimal mark; a zero weight is left blank.
+        // The sizes and the weight in the site's units.
         $decimal = pg_number_separators()['decimal'];
 
         foreach (array('length', 'width', 'height', 'weight') as $field) {
-            if (($field !== 'weight') || ($container['weight'] > 0)) {
-                $liveform->assign_field_value($field, str_replace('.', $decimal, (string) pg_pb_measure_for_screen($container[$field] + 0, $field, pg_site_metric_units())));
-            }
+            $liveform->assign_field_value($field, pg_container_box_value($container[$field], $field, pg_site_metric_units()));
+
+            // What the box opened with, so the save leaves a figure nobody
+            // changed as stored (pg_container_form_figures()).
+            $liveform->assign_field_value($field . '_was', $container[$field]);
         }
+
+        $liveform->assign_field_value('measures_metric_was', pg_site_metric_units() ? '1' : '0');
 
         // If there is a cost, convert from cents to dollars; otherwise leave blank.
         if ($container['cost']) {
             $liveform->assign_field_value('cost', str_replace('.', $decimal, (string) ($container['cost'] / 100)));
         }
+    }
+
+    $opened_figures = '';
+
+    foreach (array('length_was', 'width_was', 'height_was', 'weight_was', 'measures_metric_was') as $field) {
+        $opened_figures .= '<input type="hidden" name="' . $field . '" value="' . h($liveform->get_field_value($field)) . '" />';
     }
 
     // The last change, under the Summary.
@@ -93,6 +102,7 @@ if (!$_POST) {
                     <form action="edit_container.php" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '" />
+                        ' . $opened_figures . '
                         ' . pg_container_form_layout(pg_container_form_cards($liveform, $status_rows), '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('container')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>

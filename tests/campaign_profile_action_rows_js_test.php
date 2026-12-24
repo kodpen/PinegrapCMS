@@ -72,7 +72,7 @@ function test_campaign_profile_action_rows_js_close_with_their_action()
 {
 	// Every action that opens a box or a picker, each followed by one that
 	// opens another.
-	$actions = array('credit_expiring', 'email_campaign_sent', 'credit_issued', 'order_completed', 'subscription_renewed', 'booking_confirmed', 'product_ordered', 'calendar_event_reserved', 'custom_form_submitted', 'contact_group_joined', 'credit_issued', 'calendar_event_reserved');
+	$actions = array('credit_expiring', 'access_ending', 'email_campaign_sent', 'credit_issued', 'order_completed', 'subscription_renewed', 'booking_confirmed', 'product_ordered', 'calendar_event_reserved', 'custom_form_submitted', 'contact_group_joined', 'access_ending', 'credit_issued', 'calendar_event_reserved');
 	$ids = array(
 		'calendar_event_id'         => array('#calendar_event_id_row'),
 		'custom_form_page_id'       => array('#custom_form_page_id_row'),
@@ -84,6 +84,8 @@ function test_campaign_profile_action_rows_js_close_with_their_action()
 		'subscription_fields'       => array('#subscription_fields_row'),
 		'booking_fields'            => array('#booking_fields_row'),
 		'credit_fields'             => array('#credit_fields_row'),
+		'access_fields'             => array('#access_fields_row'),
+		'access_schedule'           => array('#access_schedule_period_and_base'),
 	);
 	$open = campaign_profile_action_rows_js_test_run($actions);
 

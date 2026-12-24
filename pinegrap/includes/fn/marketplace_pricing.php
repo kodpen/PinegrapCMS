@@ -614,18 +614,17 @@ function mp_pricing_cost_rates()
 /**
  * The VAT a floor takes out of the price on a shop with tax off: the stored
  * price is then final with the VAT inside, at the rate the drivers declare,
- * the product's own, else the zone's, else none.
+ * the product's own, else the shop's (pg_shop_own_rate()), else none.
  *
- * @param array $product  products row: tax_rate
+ * @param array $product  products row: tax_rate, tax_class
  * @return float
  */
 function mp_pricing_tax_off_rate($product)
 {
-    $zone = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
     $own = $product['tax_rate'] ?? null;
 
     if (($own === null) || ($own === '')) {
-        return ($zone === false) ? 0.0 : (float) $zone;
+        return (float) pg_shop_own_rate((string) ($product['tax_class'] ?? 'standard'));
     }
 
     return (float) $own;

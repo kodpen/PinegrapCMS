@@ -73,7 +73,7 @@ function test_monthly_box_renewal_carries_the_answers()
 	pg_assert_same(array('Filter'), $pdo->query('SELECT data FROM form_data WHERE order_id = 503')->fetchAll(PDO::FETCH_COLUMN), 'a line without a recipient');
 
 	$write = monthly_box_year_test_order_write();
-	$copied = strpos($write, 'db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id))');
+	$copied = strpos($write, 'db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id))');
 	pg_assert_true($copied !== false, 'the order is written with them');
 	pg_assert_true($copied < strpos($write, 'pg_order_complete($order_id'), 'before the receipt and the webhooks read the order');
 }

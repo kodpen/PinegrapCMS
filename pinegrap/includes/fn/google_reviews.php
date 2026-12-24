@@ -397,13 +397,16 @@ function pg_grev_refresh($language, $asked = false)
     $state['cache'][$language] = $entry;
     pg_grev_state_put($state);
 
-    $result = pg_grev_fetch($state['key'], $state['place_id'], $language);
+    // The reason is read by staff; $language is the language of the reviews.
+    $result = pg_staff_lang(function () use ($state, $language) {
+        return pg_grev_fetch($state['key'], $state['place_id'], $language);
+    });
 
     if ($result['ok']) {
         $entry = array('fetched_at' => $now, 'tried_at' => $now, 'asked_at' => $asked_at, 'logged' => false, 'place' => $result['place']);
     } else {
         if (empty($entry['logged']) && function_exists('log_activity')) {
-            log_activity(lang(array('string' => 'Google reviews could not be read: {var:1}', 'vars' => array($result['error']))), 'SYSTEM');
+            log_activity(pg_log_lang(array('string' => 'Google reviews could not be read: {var:1}', 'vars' => array($result['error']))), 'SYSTEM');
         }
 
         $entry['logged'] = true;

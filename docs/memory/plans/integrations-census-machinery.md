@@ -9,7 +9,7 @@ description: Census (2026-11-17) of what an outside program can do with a site: 
 - OpenAPI 3.0.3 at `integration.php/openapi.json`, built from the route table: it names Basic and Bearer only, has no `oauth2` block and no webhook payloads. Without credentials: `/.well-known/pinegrap.json`.
 
 ## Can a platform subscribe to events by itself?
-- With a key, yes: 137 events (76 core, 32 ERP, 29 Workspace; `order.created` …). `POST /webhooks` makes a subscription of up to 20 events and answers its secret once, `DELETE /webhooks/{id}` ends it; deliveries are signed and tried six times.
+- With a key, yes: 137 events (76 core, 32 ERP, 29 Workspace; `order.created` …). `POST /webhooks` makes a subscription of up to 20 events and answers its secret once, `DELETE /webhooks/{id}` ends it; deliveries are signed and tried again (`api/api-webhook-events.md`).
 - With OAuth, no: `pg_oauth_ceiling()` takes `webhooks:manage` out of every OAuth connection.
 - No sample payload for an event, only `webhook.test`; no log of delivered events; the panel cannot make a subscription.
 

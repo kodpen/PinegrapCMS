@@ -316,11 +316,13 @@ function pg_report_view_visitor_figures($grand, $ecommerce, $symbol)
 /**
  * The shipping report's summary figures, from its Grand Total row: the
  * products listed, then the units before the period, in it (the sum of its
- * days), after it and in all. Units are those of the status chosen (to
- * ship, shipped or either). Pure.
+ * days), after it and in all. Units without a ship date have a figure of
+ * their own before "Before", only when there are any, so the figures always
+ * add up to the total. Units are those of the status chosen (to ship,
+ * shipped or either). Pure.
  *
- * @param array $totals   the screen's totals: 'before', each date, 'after',
- *                        'total'
+ * @param array $totals   the screen's totals: 'no_date', 'before', each date,
+ *                        'after', 'total'
  * @param array $dates    the period's dates (Y-m-d), in order
  * @param int   $products the number of product rows
  * @return array of pg_report_view_figure()
@@ -333,13 +335,20 @@ function pg_report_view_shipping_figures($totals, $dates, $products)
         $period += (int) ($totals[$date] ?? 0);
     }
 
-    return array(
+    $figures = array(
         pg_report_view_figure(lang('Products'), pg_format_number((int) $products, 0), 'bi-box-seam', 'teal'),
+    );
+
+    if ((int) ($totals['no_date'] ?? 0) > 0) {
+        $figures[] = pg_report_view_figure(lang('No date'), pg_format_number((int) $totals['no_date'], 0), 'bi-calendar-x', 'amber');
+    }
+
+    return array_merge($figures, array(
         pg_report_view_figure(lang('Before'), pg_format_number((int) ($totals['before'] ?? 0), 0), 'bi-chevron-double-left', 'gray'),
         pg_report_view_figure(lang('In this period'), pg_format_number($period, 0), 'bi-calendar3', 'blue'),
         pg_report_view_figure(lang('After'), pg_format_number((int) ($totals['after'] ?? 0), 0), 'bi-chevron-double-right', 'gray'),
         pg_report_view_figure(lang('Total'), pg_format_number((int) ($totals['total'] ?? 0), 0), 'bi-truck', 'violet'),
-    );
+    ));
 }
 
 /**

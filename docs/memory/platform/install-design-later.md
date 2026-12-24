@@ -6,7 +6,7 @@ module: design_later
 
 ## What closes, and why?
 - Owner (2026-12-01, agent question): a new site stays closed to visitors until its first design is on the site ("Evet, kapalı olsun"), for the person who leaves the design for later. A site that chose a template or the classic sample site is open from the first minute, as before (`workflow/decisions-made-product-122.md`, poll 263).
-- The owed step `design_later` (`install-owed-steps.md`) writes the config_text row `install_design_later` (the time) and switches maintenance mode on with no end time (`pg_install_design_later_write()`). New installations only: a restored backup, an upgrade and the command line installation never get the row.
+- The owed step `design_later` (`install-owed-steps.md`) writes the config_text row `install_design_later` (the time) and switches maintenance mode on with no end time (`pg_install_design_later_write()`). New installations only, the command line's with `PG_INSTALL_DESIGN=later` among them: a restored backup, an upgrade and the classic sample site never get the row.
 
 ## Who passes, what do visitors get?
 - It is maintenance mode itself (`maintenance-mode-health.md`): the same gate, manager and above and the listed addresses see the site, a 503 with Retry-After on page renders only, the page cache and System Status follow it. No second mechanism, no table or column.

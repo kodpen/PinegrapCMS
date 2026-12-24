@@ -16,7 +16,7 @@ module: place_list, bookings
 - #19134: every booking names the organization address as its place, also one at another branch.
 - #19135: units of a stock location that was switched off stay for sale and the cart takes them off.
 - #19136: a queue place open past midnight refuses numbers before it and loses the waiting at 00:00.
-- #19137: a classic form's e-mail address per choice is lost when the form is converted.
+- #19137: a classic form's e-mail address per choice when the form is converted: fixed in #19876 (`designer/layout-form-choices.md`).
 
 ## What read clean?
 - A pickup is offered only where the location holds the cart; units can be transferred out of a switched-off location; a placed pickup order still names it.

@@ -84,7 +84,7 @@ function pg_volunteer_session_ids()
     $links = (isset($_SESSION['volunteer']['links']) && is_array($_SESSION['volunteer']['links'])) ? $_SESSION['volunteer']['links'] : array();
     $ids = array_values(array_filter(array_map('intval', array_keys($links))));
 
-    if (!$ids || !pg_volunteer_ready()) {
+    if (!$ids || (pg_encryption_key_own() === '') || !pg_volunteer_ready()) {
         return array();
     }
 
@@ -805,7 +805,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
     }, $states));
     $people = array();
 
-    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone FROM volunteers
+    foreach ((array) db_items("SELECT volunteers.*, contacts.first_name, contacts.last_name, contacts.email_address, contacts.mobile_phone, contacts.home_country, contacts.business_country FROM volunteers
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . $programme['id'] . "' AND volunteers.state IN (" . $in . ")" . (($volunteer_id > 0) ? " AND volunteers.id = '" . (int) $volunteer_id . "'" : '') . "
         ORDER BY volunteers.applied_at DESC, volunteers.id DESC") as $row) {
@@ -884,7 +884,16 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
 
     // One log line for the coordinator's move and the volunteer's own.
     $name = (string) ($volunteer['name'] ?? trim(($volunteer['first_name'] ?? '') . ' ' . ($volunteer['last_name'] ?? '')));
-    log_activity('volunteer "' . $name . '" of programme "' . $programme['name'] . '" was moved to ' . $to . (((int) $user_id > 0) ? '' : ' by themselves'));
+    log_activity(pg_staff_lang(function () use ($name, $programme, $to, $user_id) {
+        $labels = array('active' => lang('Active'), 'paused' => lang('Paused'), 'left' => lang('Has left'));
+
+        return lang(array(
+            'string' => ((int) $user_id > 0)
+                ? 'volunteer "{var:1}" of programme "{var:2}" was moved to "{var:3}"'
+                : 'volunteer "{var:1}" of programme "{var:2}" moved to "{var:3}" by themselves',
+            'vars'   => array($name, $programme['name'], $labels[$to] ?? $to),
+        ));
+    }));
 
     if ($volunteer['state'] === 'applied') {
         pg_volunteer_announce('volunteer.approved', (int) $volunteer['id']);

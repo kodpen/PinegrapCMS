@@ -14,6 +14,9 @@ description: Who changes or removes a leave on the Workspace plan, which of the 
 - Change the kind, the scope or the people (`ws_leave_kept()` in `ws_event_save_check()`, so the dry run too): the refusal says that only the days, the title and the note can change. A maker still may.
 - The plan item form shows them closed (PR #19781): `ws_event_get` sends that sentence as `kept_reason` (`ws_leave_kept_reason()`, the save's own), and `eventForm()` disables Kind, Who and the people, lists only the people the leave names, and writes the reason under Kind. Before, they were open and the save refused.
 
+## And somebody with no right over the item?
+- The form opens closed (PR #19925): `ws_event_get` sends `closed_reason` (`ws_event_closed_reason()`, the save's and the delete's own sentence), `eventForm()` disables every field, writes it on the first line and hides the footer; Join and Meeting note stay. Before, the fields were open with no Save.
+
 ## Who hears of it?
 - `leave_told.php`, inbox kinds `leave_entered`, `leave_changed`, `leave_removed`. Somebody else entered, changed or removed it: each person it names. The person did: whoever entered it (its maker).
 - `ws_leave_news()` (pure) decides; nobody hears of what they did themselves, and a save that changes no day, title or note tells nobody. A leave of a whole department or the company tells nobody.

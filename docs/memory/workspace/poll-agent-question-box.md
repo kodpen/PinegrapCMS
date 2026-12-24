@@ -15,6 +15,8 @@ description: The agent question's box (agentQuestionNode() in workspace.js, AQ4b
 - Several answers or an "Other" row: the rows only tick; "Other" is not a row but a "Write your own answer" field beside one Send. With one answer, words in the field untick the rows and a ticked row clears the words. Send with nothing ticked or written shows "Tick an answer or write your own first.".
 - The server settles it on that one call (`poll-agent-question.md`); the answer redraws the box from the message it returns.
 
+- The large option picture and a row's thumbnail are `pollOptionFigure()` and `pollOptionThumb()`, shared by the person's poll, this box and the stack over the message box (`agent-question-stack-cards.md`).
+
 ## What does the answered box show?
 - The chosen options as green rows (check mark, picture, label, description, links); "Other" as "<label>: <words>". The foot: "<name> answered · <time>" (`answered_by`, `closed_on`). The answer's line in the conversation: `agent-question-stack-server.md`.
 - Taken back: greyed as the person's poll, "The question was taken back.", the "Asked again" / "The earlier poll" links.

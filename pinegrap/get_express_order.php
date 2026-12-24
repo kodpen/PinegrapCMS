@@ -48,7 +48,7 @@ function get_express_order_content($properties) {
     $output_ship_tos = '';
     $output_recurring_ship_tos = '';
 
-    $properties = get_page_type_properties($page_id, 'express order');
+    $properties = pg_express_order_labels((array) get_page_type_properties($page_id, 'express order'));
 
     $shopping_cart_label = $properties['shopping_cart_label'];
     $quick_add_label = $properties['quick_add_label'];
@@ -793,7 +793,9 @@ function get_express_order_content($properties) {
                 $discounted_product_prices = get_discounted_product_prices();
 
                 // a market's fixed prices of all of them, in one query
-                pg_market_prices_read(array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id'));
+                $quick_add_ids = array_column(mysqli_fetch_all($result, MYSQLI_ASSOC), 'id');
+                pg_market_prices_read($quick_add_ids);
+                $quick_add_preorders = pg_preorder_labels($quick_add_ids);
                 mysqli_data_seek($result, 0);
                 
                 // initialize variables for determining which type of products are in quick add pick list
@@ -920,6 +922,8 @@ function get_express_order_content($properties) {
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
 
+                    $output_label .= h(pg_preorder_list_text($quick_add_preorders[$id] ?? ''));
+
                     // If the device type is mobile then prepare radio button for product,
                     // because we will output a set of radio buttons for mobile instead of a pick list.
                     if ($device_type == 'mobile') {
@@ -963,7 +967,7 @@ function get_express_order_content($properties) {
                     $output_quantity_row =
                         '<tr id="quick_add_quantity_row" style="' . $quick_add_quantity_row_style . '">
                             <td><strong>' . h(lang('Qty')) . ':</strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -1211,6 +1215,9 @@ function get_express_order_content($properties) {
                 $donations_exist_in_recurring = false;
                 $row_count = 1;
 
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
                     $order_item_id = $order_item['id'];
@@ -1279,6 +1286,8 @@ function get_express_order_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
                         $output_description = add_edit_button_for_images('product', $product_id, $output_description);
@@ -1316,7 +1325,7 @@ function get_express_order_content($properties) {
                     // else order item is a normal order item
                     } else {
                         // output quantity field
-                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
+                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" inputmode="numeric" autocomplete="off" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
                     }
                     
                     // if order item is a donation, do not display price
@@ -3317,6 +3326,11 @@ function get_express_order_content($properties) {
                     $output_hosted_card_open = ($output_hosted_card !== '') ? '<div data-pg-eo-cc-fields>' : '';
                     $output_hosted_card_close = ($output_hosted_card !== '') ? '</div>' : '';
 
+                    // Nothing to pay today, and the card is saved for a subscription.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                    $card_saved_text = ($card_charge_total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'express');
+                    $output_card_saved = ($card_saved_text !== '') ? '<p class="card_saved_message" style="margin: 0 0 .75em">' . h($card_saved_text) . '</p>' : '';
+
                     $output_payment_methods .=
                         '<div class="payment data" style="margin-bottom: 1em">
                             <div style="margin-bottom: 10px">' .
@@ -3324,7 +3338,7 @@ function get_express_order_content($properties) {
                                 '<label for="payment_method_credit_debit_card"> ' . h(lang('Credit/Debit Card')) . '</label>
                             </div>
                             <div id="credit_debit_card_fields" class="credit_debit_card" style="margin-top: .25em">
-                                ' . $output_hosted_card . $output_hosted_card_open . '
+                                ' . $output_card_saved . $output_hosted_card . $output_hosted_card_open . '
                                 <table>
                                     <tr>
                                         <td
@@ -4055,6 +4069,7 @@ function get_express_order_content($properties) {
 
                 $quick_add['label'] = $quick_add_label;
                 $quick_add['product_group_id'] = $quick_add_product_group_id;
+                $products = pg_preorder_label_rows($products);
                 $quick_add['products'] = $products;
                 $quick_add['available_products'] = false;
                 $quick_add['quantity'] = false;
@@ -4141,6 +4156,8 @@ function get_express_order_content($properties) {
                         
                         $output_label .= ' - ' . h($out_of_stock_message);
                     }
+
+                    $output_label .= h(pg_preorder_list_text($product['preorder_label']));
 
                     $quick_add['product_id_options'][$output_label] = $product['id'];
 
@@ -4255,6 +4272,7 @@ function get_express_order_content($properties) {
         $retrieve_order_url = '';
         $installment = false;
         $installment_table = '';
+        $card_saved_text = '';
         $threedsecure = false;
         $threedsecure_required = '';
 
@@ -4513,6 +4531,9 @@ function get_express_order_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 
@@ -6030,6 +6051,11 @@ function get_express_order_content($properties) {
                     // assets/js/payment_hosted.js moves it into the layout's card section
                     // and switches the layout's card inputs off.
                     $system .= _eo_hosted_card_html((int) round((($total_with_surcharge > 0) ? $total_with_surcharge : $total) * 100));
+
+                    // Nothing to pay today, and the card is saved for a subscription:
+                    // the layout says so above its card fields.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                    $card_saved_text = ($total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'express');
                 }
 
                 // If PayPal Express Checkout payment method should be shown, then prepare.
@@ -6259,9 +6285,13 @@ function get_express_order_content($properties) {
             $attributes .= ' enctype="multipart/form-data"';
         }
 
+        // A layout of the page's own that has no place for it says it above
+        // the order.
+        $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
+
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages() . $access_account_line,
+            'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
             'edit' => $edit,
             'form' => $form,
             'attributes' => $attributes,
@@ -6370,6 +6400,7 @@ function get_express_order_content($properties) {
             'currency_system' => $currency_system,
             'installment' => $installment,
             'installment_table' => $installment_table,
+            'card_saved_text' => $card_saved_text,
             'threedsecure' => $threedsecure,
             'threedsecure_required' => $threedsecure_required));
             
