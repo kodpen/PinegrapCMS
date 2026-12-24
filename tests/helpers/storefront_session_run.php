@@ -18,7 +18,15 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('PG_API_ENTRY', true);
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+// "php storefront_session_run.php shipped": a key that is not the site's own.
+$own = !isset($argv[1]) || ($argv[1] !== 'shipped');
 define('ENCRYPTION_KEY', 'test-key');
+
+if (!$own) {
+	define('PG_ENCRYPTION_KEY_SHIPPED', hash('sha256', 'test-key'));
+}
 
 class Refused extends Exception {}
 
@@ -54,8 +62,11 @@ function api_fail($status, $code, $message) { throw new Refused($code); }
 function pg_user_enabled_sql($alias = '') { return ' AND ' . $alias . '.user_disabled_at = 0'; }
 function pg_auth_remembered_signin_refusal($user_id) { return S::$refusal; }
 function pg_auth_token_revoke($selector) { S::$pdo->exec("DELETE FROM auth_tokens WHERE selector = '" . escape($selector) . "'"); }
+function pg_auth_tokens_table_exists() { return true; }
+function pg_auth_tokens_have_kind() { return true; }
 function api_time($unix) { return gmdate('Y-m-d\TH:i:s\Z', $unix); }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/includes/api/storefront_session.php');
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/includes/api/resources/storefront_customer.php');
 
@@ -89,6 +100,31 @@ function set($sql) { S::$pdo->exec('UPDATE auth_tokens SET ' . $sql); }
 function rows() { return (int) S::$pdo->query('SELECT COUNT(*) FROM auth_tokens')->fetchColumn(); }
 
 $out = array();
+
+// Without a key of the site's own, nothing is opened, renewed or accepted.
+if (!$own) {
+	fresh();
+
+	try {
+		api_storefront_require_ready();
+		$out['ready'] = 'yes';
+	} catch (Refused $e) {
+		$out['ready'] = $e->getMessage();
+	}
+
+	// A pair as it was given before.
+	$now = time();
+	$selector = str_repeat('a', 24);
+	$first = api_storefront_refresh_first($selector, 2, $now, 7, ENCRYPTION_KEY);
+	S::$pdo->exec("INSERT INTO auth_tokens (selector, validator_hash, user_id, expires_at, created_at, last_used_at, kind)
+		VALUES ('" . $selector . "', '" . api_storefront_refresh_hash($first, 7, ENCRYPTION_KEY) . "', 2, " . ($now + 999999) . ", $now, $now, 'customer')");
+	$out['token'] = shopper(api_storefront_access_token($selector, 7, $now + 600, ENCRYPTION_KEY));
+	$out['refresh'] = api_storefront_session_exchange($selector . ':' . $first, S::$app)['error'];
+	$out['restore'] = api_storefront_session_restore(array('session_id' => $selector));
+
+	print json_encode($out);
+	exit;
+}
 
 // A session whose secret begins with 0, as the columns that hold 0 do: the
 // check below compares whole secrets, not how they begin.

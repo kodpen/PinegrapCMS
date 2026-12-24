@@ -250,7 +250,29 @@ function test_order_export_payment_provider()
 	pg_assert_same('PayPal Checkout', pg_order_export_provider($pending), 'a shop that keeps no payment time');
 
 	$headings = pg_order_export_order_headings(array('currency' => false, 'billing' => array('Colour')));
-	pg_assert_same(array('installment_charges', 'Colour', 'payment_provider'), array_slice($headings, -3), 'no other column moves');
+	pg_assert_same(array('installment_charges', 'Colour', 'payment_provider', 'order_note'), array_slice($headings, -4), 'no other column moves');
+}
+
+// The buyer's note, in the last column: whole, its line breaks inside the
+// cell, and never read as a formula.
+function test_order_export_order_note()
+{
+	$module = order_export_test_module(500);
+	$columns = array_fill_keys(array('order_number', 'custom_field_1', 'custom_field_2', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_email_address',
+		'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number',
+		'billing_fax_number', 'payment_method', 'card_type', 'cardholder', 'card_number', 'expiration_month', 'expiration_year', 'card_verification_number',
+		'referral_source_code', 'po_number', 'tax_exempt', 'opt_in', 'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total', 'commission',
+		'order_date', 'transaction_id', 'authorization_code', 'special_offer_code', 'reference_code', 'tracking_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
+		'utm_content', 'member_id', 'affiliate_code', 'http_referer', 'ip_address', 'installment_charges', 'status', 'charged_currency'), '');
+	$cell = function ($note) use ($columns, $module) {
+		$cells = call_user_func($module . '\\pg_order_export_order_cells', array('notes' => $note) + $columns, array(), array('currency' => false, 'billing' => array()), array('role' => 0, 'view_card_data' => true));
+
+		return end($cells);
+	};
+
+	pg_assert_same("Ring \"\"twice\"\"\nThank you", $cell("Ring \"twice\"\nThank you"));
+	pg_assert_same('', $cell(null));
+	pg_assert_same("'=1+1", $cell('=1+1'));
 }
 
 // Queries go with the portions, never with the orders or their lines.

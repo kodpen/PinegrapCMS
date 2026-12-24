@@ -381,18 +381,24 @@ function lang($properties = false)
     if (!isset($translations[$selected_software_language])) {
         // The shards in includes/local/<code>/, else includes/local/<code>.json;
         // an empty map when the language has neither or it does not decode.
-        $translations[$selected_software_language] = pg_lang_map($selected_software_language);
+        // Without OPcache the map would be some 20 MB of the request, so a
+        // word is then read from the language's index (an object).
+        $translations[$selected_software_language] = pg_lang_index_open($selected_software_language) ?: pg_lang_map($selected_software_language);
     }
+
+    $known = is_array($translations[$selected_software_language])
+        ? (isset($translations[$selected_software_language][$string]) ? $translations[$selected_software_language][$string] : null)
+        : pg_lang_index_word($translations[$selected_software_language], $string);
 
     // if_known: the wording the language's file has for the string, or null
     // when the file does not know it - nothing filled in.
     if (is_array($properties) && !empty($properties['if_known'])) {
-        return isset($translations[$selected_software_language][$string]) ? $translations[$selected_software_language][$string] : null;
+        return $known;
     }
 
     // If translation exists, replace string
-    if (isset($translations[$selected_software_language][$string])) {
-        $string = $translations[$selected_software_language][$string];
+    if ($known !== null) {
+        $string = $known;
     } elseif ($frontend_language_selected && function_exists('pg_tr_ui_text')) {
         // A front-end page in a language with no language file: the site's
         // own translation of the wording, while it has one.

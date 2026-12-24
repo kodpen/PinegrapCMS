@@ -38,7 +38,7 @@ function pg_install_classic_starter($available)
 // chosen language: a new site ($starter_language is the posted starter
 // folder's, '' for a backup) with a design template or "later". The classic
 // sample site ('standard') and a post without the Design step's answer (the
-// command line) load their starter folder. Pure.
+// command line without PG_INSTALL_DESIGN) load their starter folder. Pure.
 function pg_install_from_baseline($starter_language, $design, $baseline_exists)
 {
     if (((string) $starter_language === '') || !$baseline_exists) {
@@ -64,10 +64,11 @@ function pg_install_writes_new_site_state($new_site_language)
 // of the site it was taken from (the backup destination's secrets, mail and
 // payment keys): restored over that site, the key data/config.php has
 // ($existing) is kept, as a new one would leave each of them unreadable. A
-// new site, or a server with no key yet, takes $generated. Pure.
-function pg_install_encryption_key($new_site_language, $existing, $generated)
+// new site, or a server with no key of its own yet, takes $generated.
+// $shipped is the sha256 of the shipped value, for a test. Pure.
+function pg_install_encryption_key($new_site_language, $existing, $generated, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
 {
-    if (!pg_install_writes_new_site_state($new_site_language) && is_string($existing) && (trim($existing) !== '')) {
+    if (!pg_install_writes_new_site_state($new_site_language) && pg_encryption_key_is_own($existing, $shipped)) {
         return $existing;
     }
 

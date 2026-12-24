@@ -1,32 +1,35 @@
 ---
 name: application-access-permission-picker
-description: Application Access permission picker: areas with icons, a row per scope group, None / Read / Write, search, counts, the four bulk buttons and their rule, the money pill
+description: Application Access permission picker as rails: a None / Read / Write rail an area, its rows on opening, "Custom", search, None, All read, All write, "What this application can do"
 ---
 
 ## Where is the picker drawn?
-- `includes/api/app_permissions_view.php`: `api_settings_permission_rows($prefix, $id_prefix)` (moved out of `api_settings.php`) draws it for the drawer (`d_scope`) and New application's step 2 (`n_scope`); the first copy brings its `<style>` and the plain script `assets/js/api_app_access.js` (no bundle). Since #10826.
-- Posted names stay `scope[<group>]`, so the save, the starting points (`START_CARDS`) and the drawer's `setRadio()` read them as before.
+- `includes/api/app_permissions_view.php`: `api_settings_permission_rows($prefix, $id_prefix)` draws it for the drawer (`d_scope`) and New application's step 2 (`n_scope`); the first copy brings its `<style>` and scripts (`assets/js/pg_reach.js`, `assets/js/api_app_access.js`, no bundle).
+- Posted names are `scope[<group>]` with '', `read` or `write`, as before the rails: the save, the starting points (`START_CARDS`) and the drawer's `setRadio()` read them unchanged. `api_app_posted_scopes()` turns them into the stored scopes. An area's own radios carry `form=""` and are never posted.
 
-## How is it laid out?
-- A sticky bar: "Search permissions", the count "{n} of {m} chosen", and All, None, All read, All write.
-- Inside a drawer the bar sticks at `top: -16px` with 24 px above its parts, over the body's 16 px padding: stuck at 0 the scrolled rows showed through that band (fixed in #12790). In the drawer's Permissions tab it keeps its place with `margin-top: -16px`.
-- Under the picker: the Advanced section with "Send e-mail without approval" (`app-mail-send-screen.md`).
-- One bordered section per area, in this order: Store, Storefront, Content, Design, Workspace, Accounting, Site (`api_app_permission_areas()`); an area with no rows is left out. Its head: icon tile, title, "{n} / {m} chosen", and a `...` menu with the same four buttons for that area.
-- A row: the group's icon, name, its line (`api_settings_group_text()`, also moved here), and a `pg-seg` radio group: None plus only the levels the row offers (Webhooks says Manage).
-- `api_app_permission_area_keys()` names the area of every core and module group; a module group may carry `'area'`; an unknown key sits under Site. `tests/api_app_permissions_view_test.php` fails when a group has no area, icon or line.
+## How is a permission chosen?
+- One row an area, in the order of `api_app_permission_areas()`: icon, name, a line of what it covers, and a rail (`pg_reach_scale()`) under the heads None, Read, Write. Before, about forty rows of three buttons stood open at once.
+- The area's rail sets every row of it. A row that only reads stops at Read; a row that only writes stays at None for Read. It asks nothing.
+- The chevron opens the rows, each with its line, the "Moves money" pill and its own rail. A row that only writes keeps the Read column empty.
+- An area whose rows differ has a striped rail with no stop chosen and "Custom · {n} of {m}", which describes the rail to a screen reader; a row's change says the area's new state in a live region.
+- `api_app_area_choice($groups, $choices)` gives an area's level or `custom` (pure; twin `pgAppAccess.areaChoice()`).
 
-## What do the bulk buttons tick?
-- `api_app_bulk_choice($groups, $which)` (`includes/api/app_access.php`, pure; twin `pgAppAccess.bulkChoice()`, compared in Node by the test):
-  - All: the highest level of every row (write where offered, else read).
-  - None: nothing.
-  - All read: read where offered; a write-only row gets nothing.
-  - All write: write where offered; a read-only row gets nothing, so All and All write differ.
-- With a search typed, a button acts only on the rows shown; an area's menu only on its rows.
+## What do None, All read and All write do?
+- What every area's rail would do (`api_app_bulk_choice()`, twin `bulkChoice()`). "All write" gives a row that only reads its read; the button "All" did the same and is gone (`workflow/decisions-made-panel-28.md`).
+- "All write" asks first ("Give permissions that move money?") when it would newly tick rows that move money, and names how many and which.
+- With a search typed, a chip and an area's rail act only on the rows shown. The search opens the areas with a hit and hides the others; cleared, each area is open or shut as before.
 
-## How are rows that move money shown?
-- A row whose scope has a `moves_money` route (`api_app_permission_money_scopes()`: `api_schema()` and the modules' routes) carries the pill "Moves money"; `data-money` says whether its read or only its write moves money.
-- All and All write show beside them how many such rows they would tick (`api_app_bulk_money_count()`, twin `pgAppAccess.moneyCount()`); after one is used the line "{n} permissions that move money are ticked." says it, until another application is opened or a starting point ticks its rows (`clearPickNote()`, #11826).
+## What does "What this application can do" say?
+- An area a line, in the words of the list's tiles ("Store: writes, moves money"), under it the names of its granted rows that move money. It stands beside the picker where the picker is 800 px wide or more, else under it: the drawers (760 px) have it under.
+
+## What changes on a phone?
+- Under 560 px of the picker's own width a rail takes a line of its own, 44 px high, and only the heads None, Read, Write stay in sight while scrolling; the search and the chips scroll away.
+
+## How does a new permission get its area?
+- `api_app_permission_area()`: the group's own `'area'`, else `api_app_permission_area_keys()`, else the area of the group its scope is named after (`campaigns:sms` goes to that of `campaigns`), else Site. `tests/api_app_permissions_view_test.php` fails when a group has none of the first three, no icon or no line.
+- "Moves money" follows the routes marked `moves_money` (`api_app_permission_money_scopes()`).
 
 ## What did it not take on?
-- A permission the owner's account lacks is not shown off: the screen has never done so; the API caps the key at the owner's rights (`external-api-authorization.md`).
-- The old `.api-seg` rules in `api_settings.php`'s style block no longer match any row; a later change can drop them.
+- A permission the owner's account lacks is not shown off; the API caps the key at the owner's rights (`external-api-authorization.md`).
+
+Related: docs/memory/api/application-access-list-tiles.md, docs/memory/workspace/data-site-access-grid.md

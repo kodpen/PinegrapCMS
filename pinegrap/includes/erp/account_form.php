@@ -734,7 +734,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
             }
             input.addEventListener("input", function () {
                 var query = input.value.trim();
-                if (query.length < 2) { close(); return; }
+                if (window.pgTyping.length(query) < 2) { close(); return; }
                 var current = ++request;
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {

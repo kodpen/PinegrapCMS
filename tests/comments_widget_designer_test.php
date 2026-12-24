@@ -596,6 +596,7 @@ function sect(icon, title, body) { return '<section>' + body + '</section>'; }
 function row(label, ctrl) { return '<div class="row" data-label="' + label + '">' + ctrl + '</div>'; }
 function _getCmtVal(k) { return k === 'pg_comments' ? '1' : ''; }
 function _pgActivePage() { return { page_name: 'topic' }; }
+var document = { getElementById: function () { return null; } };
 function _swPageOptions() { return ''; }
 var _allPagesCache = [];
 var closed = function (html) {
@@ -618,6 +619,38 @@ JS;
 	pg_assert_contains('Leave it empty to show no message.', $res['block'], 'the block says an empty one prints nothing');
 	pg_assert_contains('placeholder="' . $plain . '"', $res['widget'], 'the widget shows the sentence it prints for an empty one');
 	pg_assert_false(strpos($res['widget'], 'Leave it empty to show no message.') !== false, 'and does not say it prints none');
+}
+
+// Under the E-mail page: the record's sender reads the comments by e-mail on
+// a page they may not open, as pg_comment_mails_past_access() decides it.
+function test_comments_widget_designer_says_who_reads_by_email()
+{
+	$script = <<<'JS'
+function _sdT(s) { return s; }
+function esc(s) { return String(s || ''); }
+function sect(icon, title, body) { return body; }
+function row(label, ctrl) { return ctrl; }
+function _sdCommentsOffWarn() { return ''; }
+function _swPageOptions() { return ''; }
+function _getCmtVal(k) { return k === 'pg_comments' ? '1' : (k === 'pg_comments_email_page' ? _mail : ''); }
+function _pgActivePage() { return { page_name: 'ticket' }; }
+function _swTabHasWidget(p, types) { return _record && types[0] === 'form_item_view'; }
+var _allPagesCache = [], _mail, _record;
+var document = { getElementById: function () { return { selectedIndex: 0, options: [{ getAttribute: function () { return _access; } }] }; } };
+var _access;
+var said = function (access, mail, record) {
+    _access = access; _mail = mail; _record = record;
+    return _sdCommentSettingsSect({ widget: true }).indexOf('The sender of the form gets the comment') !== -1;
+};
+process.stdout.write(JSON.stringify([said('registration', '14', true), said('private', '14', true), said('public', '14', true), said('registration', '0', true), said('registration', '14', false)]));
+JS;
+
+	$res = comments_widget_designer_test_node(array('_sdCommentSettingsSect'), $script);
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, false), $res, 'members, private, public, no e-mail page, no record on the page');
 }
 
 // -- the canvas and the Preview ---------------------------------------------------
@@ -2608,7 +2641,7 @@ JS;
 	pg_assert_same('Summer Collection', $res['catalog']['names']['comments'][0], 'a group\'s name');
 	pg_assert_same('Spring Open Day', $res['calendar event view']['names']['member'][0], 'an event\'s name');
 	pg_assert_same('Spring Open Day', $res['calendar event view']['names']['email'][0], 'and in an e-mail about it');
-	pg_assert_same('', $res['standard']['names']['email'][0], 'none in an e-mail about a page\'s own thread');
+	pg_assert_same('How do I reset my password?', $res['standard']['names']['email'][0], 'an e-mail names a page\'s or record\'s thread too');
 
 	pg_assert_same('', $res['standard']['text'], 'no thread note on a page');
 	pg_assert_contains('product or product group in the address', $res['catalog detail']['text'], 'the product page says whose comments it shows');
@@ -2736,6 +2769,7 @@ function row(label, ctrl) { return '<div class="row" data-label="' + label + '">
 var _on = '0', _name = '';
 function _getCmtVal(k) { return k === 'pg_comments' ? _on : ''; }
 function _pgActivePage() { return { page_name: _name }; }
+var document = { getElementById: function () { return null; } };
 function _swPageOptions() { return ''; }
 var _allPagesCache = [];
 var off = _sdCommentSettingsSect({ widget: true });

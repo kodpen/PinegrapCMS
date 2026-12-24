@@ -709,9 +709,9 @@ function pg_check_in_search_order_number($text)
 }
 
 /**
- * The digits a phone number is looked for by: without its separators, the
- * leading zeros and what stands before the last ten digits, so "0532 …",
- * "532 …" and "+90 532 …" are one number. Pure.
+ * The digits a phone number is looked for by: its national part
+ * (pg_phone_search_national()), of which the last ten digits are enough, so
+ * a calling code typed without its + (442079460958) does no harm. Pure.
  *
  * @param string $text
  * @return string '' when the text is not a phone number (seven digits or
@@ -719,28 +719,7 @@ function pg_check_in_search_order_number($text)
  */
 function pg_check_in_search_phone($text)
 {
-    if (preg_match('/^[\d\s()+.\/\-]+$/u', (string) $text) !== 1) {
-        return '';
-    }
-
-    $digits = ltrim(preg_replace('/\D+/', '', (string) $text), '0');
-
-    return (strlen($digits) >= 7) ? substr($digits, -10) : '';
-}
-
-/**
- * A phone column without its separators. Pure.
- *
- * @param string $column
- * @return string
- */
-function pg_check_in_phone_column($column)
-{
-    foreach (array(' ', '-', '(', ')', '.', '/') as $separator) {
-        $column = "REPLACE(" . $column . ", '" . $separator . "', '')";
-    }
-
-    return $column;
+    return substr(pg_phone_search_national($text), -10);
 }
 
 /**

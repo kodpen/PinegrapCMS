@@ -11,7 +11,7 @@ module: cash_on_delivery
 
 ## Is a COD order cancelled by the unpaid transfer sweep?
 - No. `pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on)` (`includes/fn/ecommerce.php`) adds `AND NOT pg_order_is_cod_sql(true, $on_account)` to its WHERE when the event is on; `job.php` passes `pg_cod_event_on()`. Never skip them after the bulk read: skipped rows fill the 50-row batch and later orders are never reached (the shipped-order fault).
-- The COD switch is site-wide, so while `cod_code` is on the sweep in effect cancels nothing. Site Settings › Ecommerce says so under "Cancel unpaid bank transfer orders after".
+- While `cod_code` is on the sweep cancels only orders that hand no goods over (#19405). Site Settings › Ecommerce says so under "Cancel unpaid bank transfer orders after".
 - Architect (2026-12-19, agent channel message 4394): COD orders leave the sweep and read "Payment on delivery". The sweep cancels because the transfer did not arrive; a COD order expects no transfer, and an unshipped one is the shop's delay, not the customer's.
 
 ## Where is it tested?

@@ -69,7 +69,7 @@ function test_dealer_season_document_totals_stay_on_one_page()
 // applied in the store and on documents, but were not on the list.
 function test_dealer_season_price_list_holds_every_product()
 {
-	$body = pg_test_function_source('erp_account_price_rows');
+	$body = pg_test_function_source('erp_account_price_rows_select') . pg_test_function_source('erp_account_price_rows');
 	pg_assert_contains('INNER JOIN products', $body, 'the rows are read');
 	pg_assert_false(stripos($body, 'LIMIT') !== false, 'no row of the terms in force is left off');
 }

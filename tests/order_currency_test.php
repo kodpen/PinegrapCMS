@@ -84,11 +84,11 @@ function test_order_currency_money_parts()
 {
 	$symbols = array('EUR' => '&euro;', 'GBP' => ' ');
 
-	pg_assert_same(array('symbol' => '&#8378;', 'suffix' => ''), pg_order_money_parts('', 'TRY', '&#8378;', $symbols));
-	pg_assert_same(array('symbol' => '&#8378;', 'suffix' => ''), pg_order_money_parts('TRY', 'TRY', '&#8378;', $symbols));
-	pg_assert_same(array('symbol' => '&euro;', 'suffix' => ''), pg_order_money_parts('EUR', 'TRY', '&#8378;', $symbols));
-	pg_assert_same(array('symbol' => '', 'suffix' => ' GBP'), pg_order_money_parts('GBP', 'TRY', '&#8378;', $symbols), 'a blank symbol');
-	pg_assert_same(array('symbol' => '', 'suffix' => ' USD'), pg_order_money_parts('USD', 'TRY', '&#8378;', $symbols), 'not listed');
+	pg_assert_same(array('symbol' => '&#8378;', 'suffix' => '', 'code' => 'TRY'), pg_order_money_parts('', 'TRY', '&#8378;', $symbols));
+	pg_assert_same(array('symbol' => '&#8378;', 'suffix' => '', 'code' => 'TRY'), pg_order_money_parts('TRY', 'TRY', '&#8378;', $symbols));
+	pg_assert_same(array('symbol' => '&euro;', 'suffix' => '', 'code' => 'EUR'), pg_order_money_parts('EUR', 'TRY', '&#8378;', $symbols));
+	pg_assert_same(array('symbol' => '', 'suffix' => ' GBP', 'code' => 'GBP'), pg_order_money_parts('GBP', 'TRY', '&#8378;', $symbols), 'a blank symbol');
+	pg_assert_same(array('symbol' => '', 'suffix' => ' USD', 'code' => 'USD'), pg_order_money_parts('USD', 'TRY', '&#8378;', $symbols), 'not listed');
 }
 
 // The fill takes a marketplace order in another currency that has no
@@ -154,8 +154,8 @@ function test_order_currency_display_scope()
 	pg_order_display(pg_order_display_for(array('charged_currency' => 'EUR'), 'TRY', array('EUR' => '€')));
 
 	pg_assert_same(12.5, pg_visitor_amount(12.5), 'not converted');
-	pg_assert_same(array('symbol' => '€', 'suffix' => ' EUR'), pg_visitor_currency_parts(), 'its symbol and code');
-	pg_assert_same(array('symbol' => '€', 'suffix' => ' EUR'), pg_visitor_currency_parts('$'), 'whatever symbol the caller passes');
+	pg_assert_same(array('symbol' => '€', 'suffix' => ' EUR', 'code' => 'EUR'), pg_visitor_currency_parts(), 'its symbol and code');
+	pg_assert_same(array('symbol' => '€', 'suffix' => ' EUR', 'code' => 'EUR'), pg_visitor_currency_parts('$'), 'whatever symbol the caller passes');
 	pg_assert_contains('€' . pg_format_number(12.5, 2) . ' EUR', prepare_price_for_output(1250, false, '', 'html'));
 	pg_assert_same('€' . pg_format_number(12.5, 2) . ' EUR', prepare_price_for_output(1250, false, '', 'plain_text'));
 	pg_assert_false(pg_order_display_converts(), 'no base total beside it');

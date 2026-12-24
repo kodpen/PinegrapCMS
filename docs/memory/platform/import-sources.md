@@ -23,7 +23,7 @@ module: importers
 - Webflow: no contacts file (User Accounts closed 2026-01-29; form submissions are one CSV per form, left out); pages only as a paid plan's code ZIP, left out.
 - Wix: no export of pages or blog posts; app collections (Stores, Bookings, Forms, Members) export as other collections do.
 - None of the three: the look and the pages by address, which Import My Site fetches (`import-design-fetch.md`); a sign-in to the service. Pictures are addresses on the service's servers, fetched only while the old site is live (`import-media.md`).
-- No products file names a weight unit: the mapping asks it (`import-squarespace.md`).
+- No products file names a unit of weight or size: the mapping asks it (`import-measures.md`).
 
 ## Where do the columns come from?
 - Each service's help centre, read 2026-11-27, no real export: Squarespace `support.squarespace.com/hc/en-us/articles/` (206566687 site XML, 115000378108 product columns, 229497568 customers); Wix `support.wix.com/en/article/` (`wix-stores-exporting-and-importing-your-products`, `wix-stores-importing-products-to-wix-stores`, `exporting-your-contacts`).

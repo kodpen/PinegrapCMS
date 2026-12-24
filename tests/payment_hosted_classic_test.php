@@ -52,7 +52,7 @@ function test_payment_hosted_classic_builtin_sections()
 
 		$order = array(
 			'<div id="credit_debit_card_fields" class="credit_debit_card"',
-			"' . \$output_hosted_card . \$output_hosted_card_open . ' <table>",
+			"' . \$output_card_saved . \$output_hosted_card . \$output_hosted_card_open . ' <table>",
 			"</table> ' . \$output_hosted_card_close . '",
 			"' . \$output_surcharge_message . ' </div>",
 		);

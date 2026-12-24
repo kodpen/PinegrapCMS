@@ -381,12 +381,13 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
  *                           checked against the record
  * @param int    $channel_id the channel the drawer was opened from, or 0
  * @param bool   $decision   keep the change in that channel as a decision
- * @return array ok, error, stale, lines (what changed, in words), decision_id
+ * @return array ok, error, stale, lines (what changed, in words), decision_id,
+ *               off_sale (where a product switched off goes on, or null)
  */
 function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $channel_id = 0, $decision = false)
 {
     $fail = function ($error, $stale = false) {
-        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0);
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0, 'off_sale' => null);
     };
 
     $check = ws_quick_edit_check($viewer, $type, $id);
@@ -452,6 +453,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    $off_sale = array();
     $person = ws_person_name($viewer['id']);
     $now = time();
 
@@ -472,6 +474,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
         if (!$done['ok']) {
             return $fail($done['error']);
+        }
+
+        if (ws_off_sale_switches($row['type'], 'update', $values)) {
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
         }
 
         foreach ($row['fields'] as $item) {
@@ -503,6 +509,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         $body = ws_quick_edit_decision_body($type, $tag, $lines);
+        $goes_on = ws_off_sale_said($off_sale);
+        $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
         if ($sent['ok']) {
@@ -515,7 +523,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
 }
 
 /**
@@ -621,8 +629,8 @@ function ws_quick_create_missing_error($type, $label)
  * The fields of a kind's create the drawer does not draw: a group's
  * products are put in from each product (its groups) or with a proposal,
  * not picked one by one in an empty group's form; a product's pictures are
- * a list the drawer has no input for, and its options, compare-at price,
- * prices by market and catalog name are set once the product is made.
+ * a list the drawer has no input for, and so are its options and its prices
+ * by market; its compare-at price and catalog name are set on its own page.
  *
  * @param string $type
  * @return string[]

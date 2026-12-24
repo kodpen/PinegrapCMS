@@ -19,7 +19,7 @@ description: A task whole in one proposal (AA4): checklist, labels, column, due 
 ## Who may, and is a half written?
 - `ws_task_whole_new()` and `ws_task_whole_next()` check every part with the applier's rights, when proposed and when applied; somebody on leave is refused as on the screen (`ws_may_override()`, access.php).
 - A part that fails after the others takes a new task to the bin and puts a changed one back.
-- AA5 calls these per row, then `ws_task_whole_create()` / `ws_task_whole_update()`; both answer `undo`.
+- A bulk card of tasks goes through the same functions a row at a time (`assistant-bulk-work.md`); `ws_task_whole_create()` / `ws_task_whole_update()` both answer `undo`.
 
 ## What does Undo put back?
 - `undo` (the parts altered, before and after, ticks included) is kept in the change's `snapshot` as `task_undo` when applied under a leave, a tier or a job. A new task goes to the bin with its steps. Refused once somebody changed one of those parts.

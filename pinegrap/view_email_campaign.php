@@ -141,7 +141,7 @@ if ($format == 'plain_text') {
 
 // if user has a user role, is not the creator of the e-mail campaign and there is not a reference code, then output error
 if (!$_GET['r'] && ($user['role'] == 3) && ($created_user_id != $user['id'])) {
-    log_activity(lang('access denied to view e-mail campaign because user is not the creator of the e-mail campaign'), $_SESSION['sessionusername']);
+    log_activity(pg_log_lang(array('string' => 'access denied to view e-mail campaign because user is not the creator of the e-mail campaign')), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
 }
 

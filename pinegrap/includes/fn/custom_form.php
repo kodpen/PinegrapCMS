@@ -214,11 +214,12 @@ function pg_cf_fields_ask_mobile($fields, $query = array())
  * @param bool       $asks_mobile    pg_cf_fields_ask_mobile()
  * @param mixed      $contact_number the visitor's contacts.mobile_phone, or ''
  * @param bool|null  $sms_ready      pg_sms_ready(), read when null
+ * @param string|array $country      the contact's, as pg_sms_number() takes it
  * @return bool
  */
-function pg_cf_sms_question_drawn($asks_mobile, $contact_number, $sms_ready = null)
+function pg_cf_sms_question_drawn($asks_mobile, $contact_number, $sms_ready = null, $country = '')
 {
-    return pg_consent_sms_offered($asks_mobile || pg_consent_sms_number_known($contact_number), $sms_ready);
+    return pg_consent_sms_offered($asks_mobile || pg_consent_sms_number_known($contact_number, $country), $sms_ready);
 }
 
 /**
@@ -238,7 +239,7 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
     foreach ($fields as $key => $field) {
         if (!is_array($field) || !isset($field['contact_field']) || pg_cf_contact_column($field['contact_field'])
             || (string)$field['contact_field'] === '') continue;
-        if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number);
+        if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number, null, pg_sms_contact_countries($contact));
         if (!$drawn) unset($fields[$key]);
     }
     return $fields;
@@ -272,15 +273,16 @@ function pg_cf_sms_start_value($contact)
  * @param bool  $asked  a visible choice field bound to opt_in_sms
  * @param mixed $number the contact's mobile_phone after the save
  * @param mixed $posted the field's posted value
+ * @param string|array $country the contact's, as pg_sms_number() takes it
  * @return array
  */
-function pg_cf_sms_answers($asked, $number, $posted)
+function pg_cf_sms_answers($asked, $number, $posted, $country = '')
 {
     if (is_array($posted)) {
         $posted = in_array('1', array_map('strval', array_filter($posted, 'is_scalar')), true) ? '1' : '0';
     }
     $ticked = is_scalar($posted) && ((int)$posted === 1);
-    return pg_consent_sms_answers($asked, pg_consent_sms_number_known($number), $ticked ? '1' : '0');
+    return pg_consent_sms_answers($asked, pg_consent_sms_number_known($number, $country), $ticked ? '1' : '0');
 }
 
 /**
@@ -317,18 +319,41 @@ function pg_cf_email_is_someone_else($typed, $known)
  * @param string     $typed       the form's contact e-mail value
  * @param int|string $contact_id  the signed-in person's contact, or ''
  * @param string     $sql_update  the contact columns the form writes
+ * @param string     $first_name  the form's contact first name, '' to go by
+ *                                the address alone
  * @return bool
  */
-function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
+function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '')
 {
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || (string)$sql_update === '') return false;
 
     $known = array(defined('USER_EMAIL_ADDRESS') ? USER_EMAIL_ADDRESS : '');
+    $contact = null;
     if ((int)$contact_id > 0) {
-        $known[] = (string)db_value("SELECT email_address FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $contact = db_item("SELECT email_address, first_name FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $known[] = (string)($contact['email_address'] ?? '');
     }
 
-    return pg_cf_email_is_someone_else($typed, $known);
+    return pg_cf_email_is_someone_else($typed, $known)
+        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '');
+}
+
+/**
+ * Whether the first name a form writes to a contact is another person's than
+ * the contact's (pg_person_told_apart()): two children booked with their
+ * parent's address. Only a form that also asks for the address says who it
+ * is about. Pure.
+ *
+ * @param string $typed       the form's contact e-mail value
+ * @param mixed  $first_name  the form's contact first name
+ * @param mixed  $known       the contact's first name
+ * @return bool
+ */
+function pg_cf_first_name_is_someone_else($typed, $first_name, $known)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return (trim((string)$typed) !== '') && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
 }
 
 /**
@@ -1302,6 +1327,36 @@ function pg_cf_default_email_body($fields)
 }
 
 /**
+ * Whether a sender's body is the list pg_cf_default_email_body() writes for
+ * these fields: every field the visitor sees, in the form's order, with none,
+ * some or all of the staff-only ones among them. Pure.
+ *
+ * @param string $body
+ * @param array  $fields rows with `name`, `label` and `office_use_only`
+ * @return string 'staff' with a staff-only field in it, 'visitor' without,
+ *                '' for a body somebody wrote
+ */
+function pg_cf_sender_list_kind($body, $fields)
+{
+    $rest = trim(str_replace(array("\r\n", "\r"), "\n", (string)$body));
+    if ($rest === '') return '';
+
+    $rest .= "\n";
+    $kind = 'visitor';
+    foreach ((array)$fields as $f) {
+        $line = trim(pg_cf_default_email_body(array($f)));
+        if ($line === '') continue;
+        if (strncmp($rest, $line . "\n", strlen($line) + 1) === 0) {
+            $rest = substr($rest, strlen($line) + 1);
+            if (!empty($f['office_use_only'])) $kind = 'staff';
+        } elseif (empty($f['office_use_only'])) {
+            return '';
+        }
+    }
+    return ((string)$rest === '') ? $kind : '';
+}
+
+/**
  * The plain text body a submission e-mail goes out with.
  *
  * The mailer refuses an empty message, so an empty body sat in the mail
@@ -1337,13 +1392,15 @@ function pg_cf_email_body_fallback($body, $fields, $for_submitter = false)
 /**
  * pg_cf_email_body_fallback() for a form page; the fields are read only when
  * the body is empty. $for_submitter: the e-mail goes to the submitter, and
- * the fields' labels read in their language, as on the form.
+ * the fields' labels read in their language, as on the form; a stored list
+ * of the form's fields with a staff-only one in it counts as empty. The list
+ * is looked for in the stored body, as $body may be its translation.
  */
 function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
 {
-    if (trim((string)$body) !== '') return (string)$body;
-
     $page_id = (int)$page_id;
+    if (trim((string)$body) !== '' && (!$for_submitter || $page_id <= 0)) return (string)$body;
+
     $fields  = array();
     if ($page_id > 0) {
         $fields = db_items(
@@ -1351,6 +1408,11 @@ function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
              WHERE page_id = '$page_id' AND form_type = 'custom'
                  AND name != '' AND type != 'information'
              ORDER BY sort_order ASC, id ASC");
+    }
+    if (trim((string)$body) !== '') {
+        $stored = db_value("SELECT submitter_email_body FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
+        if (pg_cf_sender_list_kind($stored, $fields) !== 'staff') return (string)$body;
+        $body = '';
     }
     if ($for_submitter && is_array($fields) && function_exists('pg_tr_text')) {
         foreach ($fields as $i => $field) {
@@ -1777,8 +1839,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     if ((string)$row['administrator_email_body'] === '' || (string)$row['administrator_email_body'] === $was) {
         $set['administrator_email_body'] = $now;
     }
-    if ((string)$row['submitter_email_body'] === '' || (string)$row['submitter_email_body'] === $was) {
-        $set['submitter_email_body'] = $now;
+    // The sender's list holds only the fields the visitor sees.
+    if ((string)$row['submitter_email_body'] === '' || pg_cf_sender_list_kind($row['submitter_email_body'], $old_fields) !== '') {
+        $set['submitter_email_body'] = pg_cf_default_email_body(array_filter((array)$new_fields, function ($f) {
+            return empty($f['office_use_only']);
+        }));
     }
 
     if (empty($set)) return;
@@ -1894,12 +1959,12 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $existing = array();
     $old_list = array();
     foreach ((array)db_items(
-        "SELECT id, name, label, type, wysiwyg, rss_field"
+        "SELECT id, name, label, type, wysiwyg, rss_field, office_use_only"
          . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
-        $old_list[] = array('name' => $row['name'], 'label' => $row['label']);
+        $old_list[] = array('name' => $row['name'], 'label' => $row['label'], 'office_use_only' => !empty($row['office_use_only']));
     }
     // The fields records are named after, before this save moves them.
     $sources_before = pg_cf_address_sources($page_id);
@@ -2027,7 +2092,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
 
         $kept[$id] = $name;
         $result['written']++;
-        $written_list[] = array('name' => $name, 'label' => $label);
+        $written_list[] = array('name' => $name, 'label' => $label, 'office_use_only' => !empty($f['office_use_only']));
 
         pg_cf_write_field_options($page_id, $id, $type,
             isset($f['options']) ? $f['options'] : array());
@@ -2201,7 +2266,9 @@ function pg_cf_stored_choices($field_id)
  * the same label, then the first. A value that is gone is the same choice
  * under a new value only when its label is still there, once on both sides. A
  * choice whose value and label are both new is another choice: what belonged
- * to the old one must not send its visitors to that person. Pure.
+ * to the old one must not send its visitors to that person. Texts are
+ * compared as they are written: "Istanbul" and "İstanbul" are two choices,
+ * and what a case fold joins differs between PHP versions. Pure.
  *
  * @param array[] $stored  choices with `label` and `value`
  * @param array[] $options the new list, the same keys
@@ -2212,14 +2279,9 @@ function pg_cf_same_choices($stored, $options)
     $text = function ($choice, $key) {
         return trim((string)(isset($choice[$key]) ? $choice[$key] : ''));
     };
-    $fold = function ($choice, $key) use ($text) {
-        return mb_strtolower($text($choice, $key), 'UTF-8');
-    };
     $same = array(
         function ($a, $b) use ($text) { return $text($a, 'value') === $text($b, 'value') && $text($a, 'label') === $text($b, 'label'); },
         function ($a, $b) use ($text) { return $text($a, 'value') === $text($b, 'value'); },
-        // The database compares a submitted value without case.
-        function ($a, $b) use ($fold) { return $fold($a, 'value') === $fold($b, 'value'); },
     );
     $out = array();
     foreach ($same as $is) {
@@ -7065,21 +7127,7 @@ function pg_cf_fill_mail_link_tokens($content, $values, $format)
  */
 function pg_cf_mail_link_decode_tokens($html)
 {
-    $html = (string)$html;
-
-    if (stripos($html, '%5E%5E') === false) {
-        return $html;
-    }
-
-    $names = array_map(function ($name) { return preg_quote($name, '/'); }, pg_cf_mail_link_names());
-    // The hex digits in either case; the name exactly as ^^name^^ takes it.
-    $token = '/%5[eE]%5[eE](' . implode('|', $names) . ')%5[eE]%5[eE]/';
-
-    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
-        return preg_replace($token, '^^$1^^', $tag[0]);
-    }, $html);
-
-    return ($result === null) ? $html : $result;
+    return pg_mail_decode_merge_fields($html, pg_cf_mail_link_names());
 }
 
 /**
@@ -8130,7 +8178,8 @@ function pg_cf_article_suggest_script()
          . 'if(r.excerpt){var e=document.createElement("div");e.className="small text-body-secondary";e.textContent=String(r.excerpt);a.appendChild(e);}'
          . 'list.appendChild(a);});box.appendChild(list);box.hidden=!list.children.length;};'
          . 'var ask=function(){var q=c.value.trim();if(q===last)return;last=q;var n=++seq;'
-         . 'if(q.length<3){draw([]);return;}'
+         // Three letters, two in a script without blanks (pg_search_text_length()).
+         . 'if(q.length+(q.match(/[\\u0E00-\\u0E7F\\u3041-\\u30FA\\u3400-\\u9FFF\\uAC00-\\uD7A3]/g)||[]).length<3){draw([]);return;}'
          . 'var x=new XMLHttpRequest();x.open("GET",c.getAttribute("data-pg-suggest")+"&q="+encodeURIComponent(q),true);'
          . 'x.onload=function(){if(n!==seq||x.status!==200)return;var d=null;try{d=JSON.parse(x.responseText);}catch(e){}'
          . 'draw(d&&Array.isArray(d.results)?d.results:[]);};x.send();};'

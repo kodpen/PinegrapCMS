@@ -620,7 +620,8 @@ function pg_course_folder_ids($folder_id)
  *
  * @param int $user_id
  * @param int $folder_id
- * @return array rows: status, order_date
+ * @return array rows: status, order_date (for a line sold on pre-order the
+ *               day it opened; none while it waits)
  */
 function pg_course_member_orders($user_id, $folder_id)
 {
@@ -629,15 +630,15 @@ function pg_course_member_orders($user_id, $folder_id)
     }
 
     $rows = db_items(
-        "SELECT DISTINCT orders.id, orders.status, orders.order_date
+        "SELECT DISTINCT orders.id, orders.status, " . pg_preorder_access_at_sql() . " AS order_date
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             " . pg_order_rights_orders_sql($user_id) . "
             AND (products.grant_private_access = '1')
-            AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . "
-        ORDER BY orders.order_date ASC");
+            AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
+        ORDER BY order_date ASC");
 
     return is_array($rows) ? $rows : array();
 }

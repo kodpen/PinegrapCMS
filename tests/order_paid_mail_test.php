@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function order_paid_mail_test_order(array $over = array())
 {
@@ -54,6 +55,56 @@ function test_order_paid_mail_amount_waits_for_the_whole_order()
 	pg_assert_same(0, pg_order_paid_mail_amount(array('paid_at' => 0) + $order, 700), 'the transfer is still awaited');
 }
 
+// A window asks before the payment is recorded; what it says of the e-mail is
+// what the sending will decide.
+function test_order_paid_mail_notice_before_the_record()
+{
+	// No id: the address is read from the row, not from the database.
+	$order = array('id' => 0, 'paid_at' => 0, 'payment_method' => 'Offline Payment', 'billing_email_address' => 'ada@example.test') + order_paid_mail_test_order();
+	$sender = 'shop@example.test';
+
+	pg_assert_same('email', pg_order_paid_mail_notice($order, 'payment', $sender));
+	pg_assert_same('none', pg_order_paid_mail_notice(array('billing_email_address' => '') + $order, 'payment', $sender), 'no address');
+	pg_assert_same('none', pg_order_paid_mail_notice($order, 'payment', ''), 'the site has no sender address');
+	pg_assert_same('marketplace', pg_order_paid_mail_notice(array('type' => 'marketplace') + $order, 'payment', $sender));
+	pg_assert_same('still_awaiting', pg_order_paid_mail_notice(array('gift_card_short' => 700) + $order, 'gift_card_short', $sender), 'the transfer is still to come');
+	pg_assert_same('email', pg_order_paid_mail_notice(array('gift_card_short' => 700, 'total' => 0) + $order, 'gift_card_short', $sender), 'the gift cards were to pay it all');
+
+	$send = pg_test_function_source('pg_order_paid_mail_send');
+	pg_assert_contains('pg_order_paid_mail_to($order)', $send, 'the sending asks the same address');
+	pg_assert_contains('pg_order_mail_address((int) $order[\'id\'])', pg_test_function_source('pg_order_paid_mail_to'), 'a stored order\'s address may be its contact\'s');
+}
+
+// The sentence the windows add, in a request of a site that can send.
+function test_order_paid_mail_line_only_when_one_goes()
+{
+	$seen = pg_test_php_run(<<<'PHP'
+define('SOFTWARE_LANGUAGE', 'en');
+define('EMAIL_ADDRESS', 'shop@example.test');
+require_once($pg_dir . '/functions.php');
+
+$order = array('status' => 'complete', 'type' => '', 'total' => 125050, 'paid_at' => 0, 'gift_card_short' => 0,
+	'payment_method' => 'Offline Payment', 'transaction_id' => '', 'billing_email_address' => 'ada@example.test');
+
+echo json_encode(array(
+	pg_order_paid_mail_line($order),
+	pg_order_paid_mail_line(array('billing_email_address' => '') + $order),
+	pg_order_paid_mail_line(array('type' => 'marketplace') + $order),
+	pg_order_paid_mail_line(array('paid_at' => 1765000000) + $order),
+));
+PHP
+	);
+
+	pg_assert_same(array(' The buyer is told by e-mail.', '', '', ''), $seen);
+}
+
+// Both screens that ask before one order's payment is recorded add it.
+function test_order_paid_mail_line_is_in_the_windows()
+{
+	pg_assert_contains('h(pg_order_paid_mail_line($head_order))', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'View Order');
+	pg_assert_contains('. pg_order_paid_mail_line($payment_row);', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_submitted_form.php'), 'a submitted form\'s fee');
+}
+
 function test_order_paid_mail_body_names_the_order_the_amount_and_the_link()
 {
 	$data = array('customer' => 'Ada <b>', 'order_number' => '1004', 'amount' => '$1,250.50', 'order_url' => 'https://shop.test/order?id=9&x=1', 'from_name' => 'Shop & Co');
@@ -90,5 +141,5 @@ function test_order_paid_mail_speaks_the_orders_language()
 	$held = strpos($source, 'pg_order_mail_lang($order,');
 
 	pg_assert_true(($held !== false) && ($held < strpos($source, "'The payment of your order")) && ($held < strpos($source, 'pg_order_money(')));
-	pg_assert_true(strpos($source, 'return (bool) email(') > strpos($source, 'pg_order_paid_mail_body('), 'sent after the language is let go');
+	pg_assert_true(strpos($source, '$sent = (bool) email(') > strpos($source, 'pg_order_paid_mail_body('), 'sent after the language is let go');
 }

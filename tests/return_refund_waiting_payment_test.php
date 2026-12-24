@@ -73,7 +73,7 @@ function test_return_refund_waiting_payment_short_gift_card()
 function test_return_refund_waiting_payment_methods()
 {
 	$cod = array('payment_method' => 'Offline Payment', 'erp_on_account' => 0);
-	pg_assert_same(true, pg_order_is_cod($cod['payment_method'], $cod['erp_on_account'], true), 'the row is cash on delivery');
+	pg_assert_same(true, pg_order_is_cod($cod['payment_method'], $cod['erp_on_account'], true, true), 'the row is cash on delivery');
 	pg_assert_same(0, return_refund_waiting_payment_limit($cod, 0), 'cash on delivery');
 	// The checkout writes On Account as an offline payment with erp_on_account.
 	pg_assert_same(0, return_refund_waiting_payment_limit(array('erp_on_account' => 1), 0), 'written to an account');

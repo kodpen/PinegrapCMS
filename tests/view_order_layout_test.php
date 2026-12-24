@@ -31,6 +31,14 @@ function test_vol_layout_flags()
 	pg_assert_same(array(), array_keys(array_filter($f)), 'an order with none');
 }
 
+// The note stands with a reverse charge, not with the ticked box alone.
+function test_vol_layout_flags_vat_note()
+{
+	pg_assert_true(pg_ov_layout_flags(array('tax_exempt' => '1', 'vat_note' => 'Reverse charge: VAT id DE123456789 confirmed by VIES.'), false)['has_vat_note']);
+	pg_assert_false(pg_ov_layout_flags(array('tax_exempt' => '1', 'vat_note' => ''), false)['has_vat_note']);
+	pg_assert_false(pg_ov_layout_flags(array('tax_exempt' => '1'), false)['has_vat_note']);
+}
+
 // The extra reads are made only for a tree that names one of the flags.
 function test_vol_layout_flags_named()
 {

@@ -436,5 +436,7 @@ return array(
         'organization_zip_code' => '',
         'organization_country' => 'USA',
         'ecommerce_tax_exempt' => 1,
+        // The word documents name the tax by.
+        'erp_tax_name' => 'Sales tax',
     ),
 );

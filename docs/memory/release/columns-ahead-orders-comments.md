@@ -8,7 +8,6 @@ description: Columns of 2026.11.0 on orders, order reports, form list views, sto
 |---|---|---|
 | `orders.erp_invoiced_outside` | 444 | an order invoiced outside Pinegrap leaves Invoice an Order (PR #19568) |
 | table `form_old_file` | 458 | the old address of a record's replaced picture leads to the new one (issue #19358) |
-| `orders.notes` | 464 | the buyer's note on View Order, in print, e-mail, export and API, at most 1,000 letters. The checkout, the order view widget, the API's write and the Workspace use the column already |
 | `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the level `offer` (PR #19038); `payment_driver` is offered once the columns can keep it |
 | `stock_locations.closed_to_sale`, `order_return_items.fit_quantity` and `fit_location_id` | 454 | a location for damaged goods, and how much of a return came back fit for sale |
 | `form_list_view_pages.order_by_1_standard_field` to `_3`, `form_list_view_filters.standard_field` as VARCHAR(40) | 468 | the order by stars; the check stands already (`ui/form-list-view-field-columns.md`) |

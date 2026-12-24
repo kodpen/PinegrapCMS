@@ -6,7 +6,7 @@ module: campaign_hold
 
 ## When is a bulk campaign held instead of sent?
 - Its start time is more than 24 hours ago (`PG_CAMPAIGN_LATE_SECONDS`, a constant): `pg_campaign_too_late()`, asked by `email_campaign_job.php` before either sending flow picks recipients.
-- Owner (2026-12-22): "if more than 24 hours have passed, it waits". After an outage of days nobody expects an old offer to go out by itself.
+- Owner (2026-12-22): "if more than 24 hours have passed, it waits". Nobody expects an old offer days later.
 - One already begun is held only when the job stood still: its last finished run (`pg_cron_health_last_runs()`) is older than `stale_after` in `pg_cron_jobs()` (6 hours). At 25 recipients a run a long list takes over a day, and it must run on.
 - Without a start time (`1000-01-01`, zero date) nothing is late.
 - Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late. One exception: [[automatic-mails-wait]].
@@ -35,5 +35,6 @@ module: campaign_hold
 - A profile counted from the reservation (`schedule_base = 'action'`) goes too: its text does not say the event is ahead.
 - The profiles that follow it are still created; `campaign.sent` is not announced, because its payload cannot say that nothing went.
 - The Send Campaign window asks the same (`pg_email_campaign_close_begun()`).
+- A booking's reminder: `commerce/booking-messages-taken-back.md`.
 
 Related: docs/memory/platform/maintenance-mode-jobs-wait.md, docs/memory/platform/outage-catch-up-hunt.md

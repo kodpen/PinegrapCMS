@@ -630,6 +630,31 @@
         return wrap;
     }
 
+    // A line of words and links in turn, such as where a product switched
+    // off goes on being sold (includes/workspace/product_off_sale_line.php):
+    // the links to lists stand after the sentence, a dot between them.
+    function linePieces(pieces) {
+        var line = document.createDocumentFragment();
+        var lists = 0;
+
+        pieces.forEach(function (piece) {
+            if (piece.list) {
+                line.appendChild(document.createTextNode(lists ? ' · ' : ' '));
+                lists += 1;
+            }
+
+            if (piece.url) {
+                var link = el('a', '', piece.text);
+                link.href = piece.url;
+                line.appendChild(link);
+            } else {
+                line.appendChild(document.createTextNode(piece.text));
+            }
+        });
+
+        return line;
+    }
+
     // The line of a product on sale without a picture of its own
     // (includes/workspace/product_picture_line.php): its words and, once
     // there is a screen to add one on, the link there.
@@ -637,7 +662,7 @@
         var node = el('div', 'ws-change-warning');
 
         node.appendChild(icon('bi-exclamation-triangle', 'me-1'));
-        node.appendChild(document.createTextNode(line.text));
+        node.appendChild(line.pieces ? linePieces(line.pieces) : document.createTextNode(line.text));
 
         if (line.url) {
             var link = el('a', '', line.link);
@@ -8400,7 +8425,7 @@
     function newsPlace(top, height, end, panel, call) {
         var place = -1;
 
-        if (!panel && (height >= 120)) {
+        if (!panel && (height >= 200)) {
             if (top >= 52) {
                 place = 10;
             } else if (end + 108 <= height) {
@@ -8410,6 +8435,77 @@
 
         return (call && (call.top < place + 50) && (call.bottom > place)) ? -1 : place;
     }
+
+    // How high the open card of the question stack may stand, from the
+    // conversation's height without the stack (room): half of it, and never
+    // leaving the conversation under 160 px. Where not even the head and one
+    // row fit in that, the stack starts folded, and opened by hand it takes
+    // what the 160 px leave and scrolls as a whole; the layers and the gap
+    // under them take 20 px of it. Pure.
+    function questionStackRoom(room) {
+        var most = room - 180;
+        var folds = Math.min(room / 2, most) < 236;
+
+        return { max: Math.round(folds ? Math.max(140, most) : Math.min(room / 2, most)), folds: folds };
+    }
+
+    // The stack after a look, an answer or a question taken back. held: {
+    // ids (its questions before, oldest first), front }; ids: those waiting
+    // now. The card in front stays while it waits; when it left, the one
+    // after it comes to the front, or with none after it the one before.
+    // fresh: the ones that are new. Pure.
+    function questionStackNext(held, ids) {
+        var front = held.front || 0;
+
+        if (ids.indexOf(front) < 0) {
+            var at = (held.ids || []).indexOf(front);
+            var waits = function (id) { return ids.indexOf(id) >= 0; };
+
+            front = (at < 0) ? (ids[0] || 0)
+                : (held.ids.slice(at + 1).filter(waits)[0] || held.ids.slice(0, at).filter(waits).pop() || ids[0] || 0);
+        }
+
+        return {
+            front: front,
+            at: Math.max(0, ids.indexOf(front)),
+            fresh: ids.filter(function (id) { return (held.ids || []).indexOf(id) < 0; })
+        };
+    }
+
+    // What a key does in the question stack. state: { words (the focus is in
+    // the words field, which keeps its arrows and figures), rtl, rows }.
+    // 'fold', 'prev', 'next', a row's number, or null for a key that is not
+    // the stack's. Pure.
+    function questionStackKey(key, state) {
+        if (key === 'Escape') {
+            return 'fold';
+        }
+
+        if (state.words) {
+            return null;
+        }
+
+        if ((key === 'ArrowLeft') || (key === 'ArrowRight')) {
+            return ((key === 'ArrowRight') !== !!state.rtl) ? 'next' : 'prev';
+        }
+
+        return (/^[1-9]$/.test(key) && (parseInt(key, 10) <= state.rows)) ? parseInt(key, 10) : null;
+    }
+
+    // The open items the bar's chip lists: where the stack of agent questions
+    // is drawn, the questions asked of the reader are there. Pure.
+    function openItemsBesideStack(items, drawn) {
+        return (items || []).filter(function (item) { return !drawn || (item.kind !== 'question') || !item.mine; });
+    }
+
+    // From this width the agent questions stand as a stack of cards.
+    var QUESTION_STACK_WIDE = '(min-width: 576px)';
+
+    // What was ticked and written in a question not sent yet ({ ticks, words }
+    // by poll id), and the questions whose answer is on its way: kept over a
+    // look, a fold and a change of channel.
+    var questionDrafts = {};
+    var questionsBusy = {};
 
     // The runs of plain application lines in a conversation, oldest first:
     // lines in a row from one application on one day (dayOf(), optional).
@@ -14125,7 +14221,7 @@
                 recap: (shown && brief.recap) ? brief.recap : null,
                 messages: brief ? (brief.new_count || 0) : 0,
                 pin: (pin && !pin.hidden && !self.pinClosedHere(pin)) ? pin : null,
-                items: here ? (self.openItems || []) : []
+                items: here ? openItemsBesideStack(self.openItems, self.questionsShown()) : []
             };
         },
 
@@ -17454,6 +17550,7 @@
                 self.messages = data.messages;
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
+                self.takeQuestions(data.question_stack || null);
 
                 // Opening a channel reads it and its notifications; the sidebar
                 // and the menu's count say so at once rather than on the next
@@ -18052,6 +18149,8 @@
             self.closeBarPanel(null, false);
             self.bar = null;
             self.news = null;
+            self.stack = null;
+            self.questionsLeftTab = self.questionsLeftTab || (self.tab !== 'messages');
 
             var center = clear(self.center);
 
@@ -18377,6 +18476,7 @@
                 self.drawMessages();
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
+                self.questionHolder();
                 self.drawSelectBar();
                 self.fit();
 
@@ -20021,6 +20121,11 @@
 
         messageNode: function (message, previous) {
             var self = this;
+
+            // What an agent question was answered; on a phone the plain line.
+            if (message.answer_line && self.questionsWide()) {
+                return self.answerLineNode(message);
+            }
 
             if (message.kind === 'system') {
                 var line = el('div', 'ws-msg-system');
@@ -22954,8 +23059,10 @@
         // The rows of a card of pictures for many products
         // (bulk_pictures.php): every one of them, those past the first six
         // folded until they are opened, each with a button that takes its
-        // product out for the person who may apply the card. Answers the
-        // button that opens the folded ones, null where all of them show.
+        // product out for the person who may apply the card. A card of work
+        // (bulk_work.php) says beside each row what it came to, and applies
+        // one alone. Answers the button that opens the folded ones, null
+        // where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -22967,24 +23074,46 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                value.appendChild(el('span', 'ws-change-to', field.to));
+                var says = value.appendChild(el('span', 'ws-change-to'));
 
-                if (change.bulk.take_out) {
-                    var out = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('bulk_take_out', field.label));
+                if (field.state !== 'refused') {
+                    if (field.from) {
+                        says.appendChild(el('span', 'ws-change-from', field.from));
+                        says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                    }
 
-                    out.addEventListener('click', function () {
-                        takes.forEach(function (one) { one.disabled = true; });
+                    says.appendChild(document.createTextNode(field.to));
+                }
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: 'take_out', value: field.row }).then(function () {
+                if (field.mark) {
+                    says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                var act = function (icon, label, what) {
+                    var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
+
+                    one.addEventListener('click', function () {
+                        takes.forEach(function (other) { other.disabled = true; });
+
+                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
                             self.sync();
                         }).catch(function (error) {
-                            takes.forEach(function (one) { one.disabled = false; });
+                            takes.forEach(function (other) { other.disabled = false; });
                             fail(error);
                             self.sync();
                         });
                     });
-                    takes.push(out);
-                    value.appendChild(out);
+                    takes.push(one);
+                    value.appendChild(one);
+                };
+                var waits = field.row && !field.state;
+
+                if (change.bulk.each && waits) {
+                    act('bi-check2', t('bulk_apply_row', field.label), 'apply_row');
+                }
+
+                if (change.bulk.take_out && waits) {
+                    act('bi-x-lg', t('bulk_take_out', field.label), 'take_out');
                 }
 
                 if (index >= 6) {
@@ -23516,7 +23645,7 @@
 
                 // Many records at once (bulk.php): how many, a few of them
                 // below, and while it is applied how far it has got.
-                if (change.bulk) {
+                if (change.bulk && !change.bulk.work) {
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
@@ -23532,7 +23661,7 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && change.bulk.pictures);
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23657,7 +23786,7 @@
                     meter.appendChild(fill);
                     card.appendChild(meter);
                     card.appendChild(el('div', 'ws-draft-meta', (change.status === 'applying' ? t('bulk_running') + ' ' + t('bulk_progress', progress.done + progress.skipped + progress.failed, progress.total) + ' · ' : '')
-                        + t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed)));
+                        + (change.bulk.work ? change.bulk.said : t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed))));
 
                     (progress.errors || []).forEach(function (error) {
                         card.appendChild(el('div', 'small fg-emphasis-danger', error));
@@ -23680,13 +23809,17 @@
                     card.appendChild(pictureLine(change.picture));
                 }
 
+                if (change.off_sale) {
+                    card.appendChild(pictureLine(change.off_sale));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
                     var apply = button('pg-button pg-button-fill pg-button-sm', t('change_apply'), 'bi-check2');
 
                     apply.addEventListener('click', function () {
-                        var question = change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -23840,7 +23973,7 @@
                         card.appendChild(undo);
                     }
                 } else if (change.status === 'undone') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone)));
+                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
@@ -24597,6 +24730,59 @@
             return figure;
         },
 
+        // The large picture beside the options, a button that opens the viewer
+        // on the option it shows; show(option) puts another option's there.
+        pollOptionFigure: function (poll) {
+            var self = this;
+            var figure = button('ws-poll-figure');
+            var image = el('img');
+
+            figure.appendChild(image);
+            self.pollFigureCount(figure, poll, null);
+            figure.addEventListener('click', function () {
+                self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
+            });
+
+            return {
+                node: figure,
+                show: function (option) {
+                    if (!option || !option.picture) {
+                        return;
+                    }
+
+                    image.src = option.picture.url;
+                    image.alt = option.label;
+                    figure.setAttribute('data-option-id', String(option.id));
+                    self.pollFigureName(figure, t('poll_picture_open', option.label));
+                }
+            };
+        },
+
+        // An option's own picture on its row, or null: it opens the viewer
+        // and does not tick the row.
+        pollOptionThumb: function (poll, option, question) {
+            var self = this;
+
+            if (!option.picture || !option.picture.image) {
+                return null;
+            }
+
+            var thumb = el('span', 'ws-poll-thumb');
+            var image = el('img');
+
+            image.src = option.picture.url;
+            image.alt = '';
+            image.loading = 'lazy';
+            thumb.appendChild(image);
+            thumb.title = t('poll_picture_open', option.label);
+            thumb.addEventListener('click', function (event) {
+                event.preventDefault();
+                self.pollPictures(poll, option.id, question);
+            });
+
+            return thumb;
+        },
+
         // An option's description, links and, on the "Other" row, the words
         // the voters wrote, under its label; withPill puts the Recommended
         // pill beside the label (the poll box puts it beside the count).
@@ -24763,17 +24949,6 @@
             var otherInput = null;
             var otherBox = null;
 
-            // The large picture follows the option pointed at, and starts on
-            // the reader's choice, else the recommended one, else the first.
-            function showPicture(option) {
-                var image = figure.querySelector('img');
-
-                image.src = option.picture.url;
-                image.alt = option.label;
-                figure.setAttribute('data-option-id', String(option.id));
-                self.pollFigureName(figure, t('poll_picture_open', option.label));
-            }
-
             if (layout.figure === 'question') {
                 var questionSplit = el('div', 'ws-poll-split');
 
@@ -24784,16 +24959,14 @@
             } else if (shape === 'split') {
                 var split = el('div', 'ws-poll-split');
 
-                figure = button('ws-poll-figure');
-                figure.appendChild(el('img'));
-                self.pollFigureCount(figure, poll, null);
-                figure.addEventListener('click', function () {
-                    self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
-                });
-                split.appendChild(figure);
+                figure = self.pollOptionFigure(poll);
+                split.appendChild(figure.node);
                 split.appendChild(list);
                 card.appendChild(split);
-                showPicture(poll.options.filter(function (option) { return option.mine; })[0]
+                // The large picture follows the option pointed at, and starts
+                // on the reader's choice, else the recommended one, else the
+                // first.
+                figure.show(poll.options.filter(function (option) { return option.mine; })[0]
                     || poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
             } else {
                 card.appendChild(list);
@@ -24844,20 +25017,9 @@
                 input.addEventListener('change', send);
                 row.appendChild(input);
 
-                if (layout.thumbs && option.picture && option.picture.image) {
-                    var thumb = el('span', 'ws-poll-thumb');
-                    var image = el('img');
+                var thumb = layout.thumbs ? self.pollOptionThumb(poll, option, question) : null;
 
-                    image.src = option.picture.url;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    thumb.appendChild(image);
-                    thumb.title = t('poll_picture_open', option.label);
-                    // The picture opens; it does not tick the row.
-                    thumb.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        self.pollPictures(poll, option.id, question);
-                    });
+                if (thumb) {
                     row.appendChild(thumb);
                 }
 
@@ -24885,8 +25047,8 @@
                 row.appendChild(meta);
 
                 if (figure) {
-                    row.addEventListener('mouseenter', function () { showPicture(option); });
-                    row.addEventListener('focusin', function () { showPicture(option); });
+                    row.addEventListener('mouseenter', function () { figure.show(option); });
+                    row.addEventListener('focusin', function () { figure.show(option); });
                 }
 
                 list.appendChild(row);
@@ -25104,19 +25266,6 @@
             var otherInput = null;
             var error = el('div', 'ws-poll-error d-none');
 
-            function showPicture(option) {
-                if (!figure || !option || !option.picture) {
-                    return;
-                }
-
-                var image = figure.querySelector('img');
-
-                image.src = option.picture.url;
-                image.alt = option.label;
-                figure.setAttribute('data-option-id', String(option.id));
-                self.pollFigureName(figure, t('poll_picture_open', option.label));
-            }
-
             if (layout.figure === 'question') {
                 var questionSplit = el('div', 'ws-poll-split');
 
@@ -25128,16 +25277,11 @@
             } else if (shape === 'split') {
                 var split = el('div', 'ws-poll-split');
 
-                figure = button('ws-poll-figure');
-                figure.appendChild(el('img'));
-                self.pollFigureCount(figure, poll, null);
-                figure.addEventListener('click', function () {
-                    self.pollPictures(poll, parseInt(figure.getAttribute('data-option-id') || '0', 10));
-                });
-                split.appendChild(figure);
+                figure = self.pollOptionFigure(poll);
+                split.appendChild(figure.node);
                 split.appendChild(list);
                 card.appendChild(split);
-                showPicture(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
+                figure.show(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
             } else {
                 card.appendChild(list);
             }
@@ -25152,6 +25296,7 @@
                 busy(true);
                 api('ws_poll_vote', { poll_id: poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
                     self.replaceMessage(data.message);
+                    (self.isThread ? self.main : self).questionLeaves(poll.id);
                     self.sync(true);
                 }).catch(function (failure) {
                     busy(false);
@@ -25184,27 +25329,17 @@
                 });
                 row.appendChild(input);
 
-                if (layout.thumbs && option.picture && option.picture.image) {
-                    var thumb = el('span', 'ws-poll-thumb');
-                    var image = el('img');
+                var thumb = layout.thumbs ? self.pollOptionThumb(poll, option, question) : null;
 
-                    image.src = option.picture.url;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    thumb.appendChild(image);
-                    thumb.title = t('poll_picture_open', option.label);
-                    thumb.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        self.pollPictures(poll, option.id, question);
-                    });
+                if (thumb) {
                     row.appendChild(thumb);
                 }
 
                 row.appendChild(self.pollOptionText(option, true));
 
                 if (figure) {
-                    row.addEventListener('mouseenter', function () { showPicture(option); });
-                    row.addEventListener('focusin', function () { showPicture(option); });
+                    row.addEventListener('mouseenter', function () { figure.show(option); });
+                    row.addEventListener('focusin', function () { figure.show(option); });
                 }
 
                 list.appendChild(row);
@@ -25274,6 +25409,1037 @@
             }
 
             return finish();
+        },
+
+        // ── The stack of agent questions (includes/workspace/agent_question_stack.php) ──
+
+        questionsWide: function () {
+            return !window.matchMedia || window.matchMedia(QUESTION_STACK_WIDE).matches;
+        },
+
+        // Is the stack this screen's place for the questions asked of the
+        // reader? In the channel's own conversation, not in a discussion's
+        // panel, a direct message or an earlier version.
+        questionsShown: function () {
+            var stack = this.questions;
+
+            return !this.isThread && !this.era && !!stack && !!this.channel && (stack.channelId === this.channel.id) && !this.channel.direct
+                && (this.tab === 'messages') && this.questionsWide();
+        },
+
+        // The stamp a look sends: the stack is asked for only where it is
+        // drawn; drawn again, it asks at once (questionHolder()).
+        questionsAsked: function () {
+            return this.questionsShown() ? this.questions.stamp : undefined;
+        },
+
+        // The questions as the server gave them, less those answered here
+        // while that answer of the server was on its way.
+        takeQuestions: function (given) {
+            var self = this;
+
+            if (!given) {
+                self.questions = null;
+                return;
+            }
+
+            self.questionsLeftTab = false;
+
+            var gone = self.questionsGone || {};
+            var items = given.items.filter(function (item) { return !gone[item.poll_id]; });
+
+            self.questions = {
+                channelId: self.channel.id,
+                stamp: given.stamp,
+                items: items,
+                total: Math.max(items.length, given.total - (given.items.length - items.length)),
+                front: (self.questionFronts || {})[self.channel.id] || 0
+            };
+        },
+
+        // The holder of the stack: the first part of the message box's wrap,
+        // so Tab meets it before the box.
+        questionHolder: function () {
+            var self = this;
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+
+            self.stack = stack;
+
+            if (self.era || !self.channel.can_post) {
+                return;
+            }
+
+            self.composerWrap.insertBefore(stack.host, self.composerWrap.firstChild);
+            stack.pane.addEventListener('scroll', function () { stack.scrolledAt = Date.now(); }, { passive: true });
+
+            // The conversation's height without the stack decides how high the
+            // open card may stand.
+            if (window.ResizeObserver) {
+                var watch = new ResizeObserver(function () {
+                    if (self.stack !== stack) {
+                        watch.disconnect();
+                        return;
+                    }
+
+                    self.fitQuestions();
+                });
+
+                watch.observe(stack.pane);
+            }
+
+            self.fitQuestions();
+            self.drawQuestions();
+
+            // Back on the conversation from another tab: what changed
+            // meanwhile was not asked for.
+            if (self.questionsLeftTab) {
+                self.questionsLeftTab = false;
+                window.setTimeout(function () { self.sync(); }, 0);
+            }
+        },
+
+        // Folded: what the reader chose for the channel in this tab, else as
+        // the room allows, and folded for the first question that comes to
+        // somebody reading further up (questionsLook()).
+        questionsFolded: function () {
+            var choice = null;
+
+            try {
+                choice = window.sessionStorage.getItem('ws-questions-folded:' + this.channel.id);
+            } catch (error) {
+                choice = (this.questionFolds || {})[this.channel.id] || null;
+            }
+
+            return choice ? (choice === '1') : (this.stack.low || this.stack.held);
+        },
+
+        foldQuestions: function (folded) {
+            var self = this;
+
+            self.questionFolds = self.questionFolds || {};
+            self.questionFolds[self.channel.id] = folded ? '1' : '0';
+
+            try {
+                window.sessionStorage.setItem('ws-questions-folded:' + self.channel.id, folded ? '1' : '0');
+            } catch (error) {
+                // Kept for this page only (questionFolds).
+            }
+
+            self.stack.held = false;
+            self.drawQuestions(folded ? '' : 'moved');
+        },
+
+        fitQuestions: function () {
+            var self = this;
+            var stack = self.stack;
+
+            if (!stack || !stack.host.isConnected) {
+                return;
+            }
+
+            var wide = self.questionsWide();
+
+            // Crossing the phone's width: the stack and its chip take the
+            // other form, and so do the lines of the answers.
+            if (wide !== stack.wide) {
+                stack.wide = wide;
+                (self.messages || []).forEach(function (message) {
+                    if (message.answer_line) {
+                        self.redrawMessage(message.id);
+                    }
+                });
+                self.drawBar();
+                self.drawQuestions();
+
+                if (wide) {
+                    self.sync();
+                }
+            }
+
+            var room = stack.pane.clientHeight + stack.host.offsetHeight;
+
+            if (!stack.pane.clientHeight || (room === stack.room)) {
+                return;
+            }
+
+            var space = questionStackRoom(room);
+            var low = stack.low;
+
+            stack.room = room;
+            stack.host.style.setProperty('--ws-qs-max', space.max + 'px');
+
+            // Not under the hands of somebody answering.
+            if (!stack.host.contains(document.activeElement)) {
+                stack.low = space.folds;
+            }
+
+            if (stack.low !== low) {
+                self.drawQuestions();
+            } else {
+                self.fadeQuestions();
+            }
+        },
+
+        // The rows and the question fade at their lower edge while more of
+        // them waits past it; a long question that scrolls takes the keyboard too.
+        fadeQuestions: function () {
+            var root = this.stack ? this.stack.root : null;
+            var rows = root ? root.querySelector('.ws-qs-rows') : null;
+            var words = root ? root.querySelector('.ws-qs-words') : null;
+
+            [rows, words].forEach(function (part) {
+                if (part) {
+                    part.classList.toggle('ws-qs-more', (part.scrollHeight - part.clientHeight - part.scrollTop) > 2);
+                }
+            });
+
+            if (words) {
+                if (words.scrollHeight > words.clientHeight + 2) {
+                    words.tabIndex = 0;
+                } else {
+                    words.removeAttribute('tabindex');
+                }
+            }
+        },
+
+        // What a look brings: a stack that moved. The card in front and an
+        // answer half written stay; while the conversation is being scrolled
+        // the drawing waits, as a pane that changes its height then would
+        // take a jump back to the end.
+        questionsLook: function (given, messages) {
+            var self = this;
+
+            if (!given || !self.stack || !self.questionsShown()) {
+                return;
+            }
+
+            var before = self.questions.items;
+            var held = { ids: before.map(function (item) { return item.poll_id; }), front: self.questions.front };
+
+            self.takeQuestions(given);
+
+            var next = questionStackNext(held, self.questions.items.map(function (item) { return item.poll_id; }));
+            var fresh = self.questions.items.filter(function (item) { return next.fresh.indexOf(item.poll_id) >= 0; });
+            var last = fresh[fresh.length - 1];
+
+            // Its message is said by the conversation's own line when it came
+            // with this look; a discussion's question is said by nobody else.
+            var said = !!last && ((messages || []).length <= 3) && (messages || []).some(function (message) { return message.id === last.message_id; });
+
+            if (last && !said && window.pgAnnounce) {
+                window.pgAnnounce(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
+            }
+
+            // Nothing stood there and the reader is further up: the first
+            // question shows its line only, so it covers nothing being read.
+            if (!before.length && fresh.length && !self.atEnd) {
+                self.stack.held = true;
+            }
+
+            before.forEach(function (item) {
+                if (self.questions.items.every(function (one) { return one.poll_id !== item.poll_id; })) {
+                    self.questionDropped(item, item.poll_id === held.front);
+                }
+            });
+            self.questions.front = next.front;
+            self.drawQuestionsQuietly((held.front && (next.front !== held.front)) ? 'moved' : '');
+        },
+
+        // A question left without an answer from here. Words half written in
+        // it are not thrown away: they stand in the stack's line until the
+        // reader takes them or closes it.
+        questionDropped: function (item, wasFront) {
+            var draft = questionDrafts[item.poll_id];
+            var note = (this.questionNotes || {})[this.channel.id];
+            var message = this.findMessage(item.message_id);
+            var poll = message ? message.poll : null;
+            var words = draft ? draft.words.trim() : '';
+
+            // Its answer is on its way: that call's end speaks for it.
+            if (questionsBusy[item.poll_id]) {
+                return;
+            }
+
+            delete questionDrafts[item.poll_id];
+
+            if ((!words && !(wasFront && draft && draft.ticks.length) && !(note && (note.pollId === item.poll_id)))) {
+                return;
+            }
+
+            var text = (note && (note.pollId === item.poll_id)) ? note.text : t('qs_left');
+
+            if (poll && poll.withdrawn) {
+                text = t('aq_taken_back_note');
+            } else if (poll && poll.answered_by) {
+                text = t('qs_left_by', poll.answered_by.name);
+            }
+
+            this.noteQuestions({ pollId: item.poll_id, text: text, words: words });
+        },
+
+        noteQuestions: function (note) {
+            this.questionNotes = this.questionNotes || {};
+            this.questionNotes[this.channel.id] = note;
+
+            if (note && window.pgAnnounce) {
+                window.pgAnnounce(note.text);
+            }
+        },
+
+        // Answered here: it leaves at once, the next look only confirms it.
+        questionLeaves: function (pollId, motion) {
+            var self = this;
+
+            self.questionsGone = self.questionsGone || {};
+            self.questionsGone[pollId] = true;
+            delete questionDrafts[pollId];
+
+            if (!self.questions || !self.questions.items.some(function (item) { return item.poll_id === pollId; })) {
+                return;
+            }
+
+            var held = { ids: self.questions.items.map(function (item) { return item.poll_id; }), front: self.questions.front };
+            var ids = held.ids.filter(function (id) { return id !== pollId; });
+
+            self.questions.items = self.questions.items.filter(function (item) { return item.poll_id !== pollId; });
+            self.questions.total = Math.max(self.questions.items.length, self.questions.total - 1);
+            self.questions.front = questionStackNext(held, ids).front;
+            self.drawQuestions(motion);
+        },
+
+        drawQuestionsQuietly: function (motion) {
+            var self = this;
+            var stack = self.stack;
+            var wait = 250 - (Date.now() - stack.scrolledAt);
+
+            clearTimeout(stack.timer);
+
+            if ((wait > 0) || self.fingerOn) {
+                stack.timer = window.setTimeout(function () {
+                    if (self.stack === stack) {
+                        self.drawQuestionsQuietly(motion);
+                    }
+                }, Math.max(50, wait));
+                return;
+            }
+
+            self.drawQuestions(motion);
+        },
+
+        // A question's words on one line, for a screen reader.
+        questionWords: function (item) {
+            return this.plain(item.message.html) || t('poll_question');
+        },
+
+        // The stack as things stand now: one line while folded, else the card
+        // in front over a thin layer for each further question, four in all
+        // at most. The card is drawn again only when it changed, so a look
+        // takes neither the focus nor the words being written. motion:
+        // 'answered' (the next card rises and the layers close up) or 'moved'.
+        drawQuestions: function (motion) {
+            var self = this;
+            var stack = self.stack;
+
+            if (!stack || !stack.host.isConnected || !self.channel) {
+                return;
+            }
+
+            var shown = self.questionsShown();
+            var items = shown ? self.questions.items : [];
+            var note = shown ? ((self.questionNotes || {})[self.channel.id] || null) : null;
+            var held = stack.host.contains(document.activeElement);
+
+            if (!items.length && !note) {
+                if (stack.root) {
+                    stack.root.remove();
+                    stack.root = null;
+                    stack.signature = '';
+                    stack.held = false;
+                    self.fit();
+                }
+
+                if (held) {
+                    self.leaveQuestions();
+                }
+
+                return;
+            }
+
+            // An input method is composing in the words field.
+            if (stack.composing) {
+                stack.waits = true;
+                return;
+            }
+
+            var next = questionStackNext({ ids: [], front: self.questions.front }, items.map(function (item) { return item.poll_id; }));
+            var item = items[next.at] || null;
+            var total = items.length ? self.questions.total : 0;
+            var folded = !!item && self.questionsFolded();
+
+            self.questions.front = next.front;
+            self.questionFronts = self.questionFronts || {};
+            self.questionFronts[self.channel.id] = next.front;
+
+            if (!stack.root) {
+                stack.root = el('div', 'ws-qs pg-tone-amber');
+                stack.root.setAttribute('role', 'group');
+                stack.root.setAttribute('aria-label', t('qs_title'));
+                stack.root.tabIndex = -1;
+                stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
+                stack.host.appendChild(stack.root);
+            }
+
+            var layers = folded ? 1 : Math.min(Math.max(total, 1), 4);
+            var layered = String(layers);
+            var signature = JSON.stringify([folded, folded ? total : 0, note, item && !folded ? [item.poll_id, item.thread, !!questionsBusy[item.poll_id], item.message.html, item.message.time,
+                item.message.sender ? item.message.sender.name : '', item.message.file ? item.message.file.url : '', item.message.poll.multiple, item.message.poll.options] : 0]);
+
+            if (stack.root.getAttribute('data-ws-layers') !== layered) {
+                Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-layer'), function (layer) { layer.remove(); });
+                stack.root.setAttribute('data-ws-layers', layered);
+                stack.root.style.setProperty('--ws-qs-n', layered);
+
+                for (var k = 1; k < layers; k++) {
+                    var layer = el('div', 'ws-qs-layer');
+
+                    layer.style.setProperty('--ws-qs-k', String(k));
+                    layer.setAttribute('aria-hidden', 'true');
+                    stack.root.insertBefore(layer, stack.root.firstChild);
+                }
+            }
+
+            if (stack.signature !== signature) {
+                var active = held ? document.activeElement : null;
+                var key = active ? active.getAttribute('data-ws-qs') : '';
+                var same = stack.drawn && item && (stack.drawn === item.poll_id);
+                var caret = (same && (key === 'words')) ? [active.selectionStart, active.selectionEnd] : null;
+                var rows = same ? stack.root.querySelector('.ws-qs-rows') : null;
+                var top = rows ? rows.scrollTop : 0;
+
+                stack.signature = signature;
+                stack.drawn = item ? item.poll_id : 0;
+
+                Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-card, .ws-qs-fold'), function (node) { node.remove(); });
+                stack.root.appendChild(folded ? self.questionFoldNode(total) : self.questionCardNode(item, note));
+
+                if (rows && stack.root.querySelector('.ws-qs-rows')) {
+                    stack.root.querySelector('.ws-qs-rows').scrollTop = top;
+                }
+
+                if (held) {
+                    var to = (same || /^(prev|next)$/.test(key || '')) ? stack.root.querySelector('[data-ws-qs="' + key + '"]:not(:disabled)') : null;
+
+                    (to || stack.root).focus({ preventScroll: true });
+
+                    if (to && caret) {
+                        to.setSelectionRange(caret[0], caret[1]);
+                    }
+                }
+            }
+
+            self.placeQuestions(next.at, total);
+
+            // The next card comes under the pointer that answered the last
+            // one: the second press of a double click is not its answer.
+            if (motion) {
+                stack.quietUntil = Date.now() + 400;
+                playMotion(stack.root.querySelector('.ws-qs-card, .ws-qs-fold'), 'ws-qs-in');
+
+                if (motion === 'answered') {
+                    Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-layer'), function (layer) { playMotion(layer, 'ws-qs-close'); });
+                }
+            }
+
+            self.fadeQuestions();
+            self.fit();
+        },
+
+        // The pager's words and the ends it cannot pass; none for one question.
+        placeQuestions: function (at, total) {
+            var root = this.stack.root;
+            var pager = root.querySelector('.ws-qs-pager');
+
+            if (!pager) {
+                return;
+            }
+
+            var most = this.questions.items.length;
+            var prev = pager.querySelector('[data-ws-qs="prev"]');
+            var next = pager.querySelector('[data-ws-qs="next"]');
+            var lost = (prev === document.activeElement) ? (at === 0) : ((next === document.activeElement) && (at >= most - 1));
+
+            pager.hidden = total < 2;
+            pager.querySelector('.ws-qs-place').textContent = t('qs_place_short', at + 1, (total > 99) ? '99+' : total);
+
+            // A button that is switched off would drop the focus.
+            if (lost) {
+                root.focus({ preventScroll: true });
+            }
+
+            prev.disabled = at === 0;
+            next.disabled = at >= most - 1;
+        },
+
+        questionFoldNode: function (total) {
+            var self = this;
+            var node = button('ws-qs-fold', '');
+            var tile = el('span', 'ws-card-tile');
+
+            tile.appendChild(icon('bi-robot'));
+            node.appendChild(tile);
+            node.appendChild(el('span', 'ws-qs-fold-title', t('qs_title')));
+            node.appendChild(el('span', 'pg-pill pg-tone-amber', (total === 1) ? t('qs_wait_one') : t('qs_wait', (total > 99) ? '99+' : total)));
+            node.appendChild(icon('bi-chevron-up'));
+            node.title = t('qs_unfold');
+            node.setAttribute('aria-expanded', 'false');
+            node.setAttribute('data-ws-qs', 'unfold');
+            node.addEventListener('click', function () { self.foldQuestions(false); });
+
+            return node;
+        },
+
+        // The line a refusal or a question that left leaves behind.
+        questionNoteNode: function (note) {
+            var self = this;
+            var node = el('div', 'ws-qs-note');
+            var text = el('div', 'ws-qs-note-text', note.text);
+            var close = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('close'));
+
+            node.appendChild(icon('bi-info-circle'));
+
+            if (note.words) {
+                text.appendChild(el('span', 'ws-qs-note-words', note.words));
+            }
+
+            node.appendChild(text);
+
+            if (note.words) {
+                var take = button('pg-button pg-button-quiet pg-button-sm', t('qs_take_words'));
+
+                take.setAttribute('data-ws-qs', 'take');
+                take.addEventListener('click', function () {
+                    self.noteQuestions(null);
+                    self.insertText(note.words);
+                    self.drawQuestions();
+                });
+                node.appendChild(take);
+            }
+
+            close.setAttribute('data-ws-qs', 'close');
+            close.addEventListener('click', function () {
+                self.noteQuestions(null);
+                self.drawQuestions();
+            });
+            node.appendChild(close);
+
+            return node;
+        },
+
+        // The card in front. It shares the box's parts (cardHead(),
+        // pollLayout(), pollOptionText(), the pictures) and its rules: with
+        // one answer and no "Other" the press is the answer, else the rows
+        // tick and one Send goes.
+        questionCardNode: function (item, note) {
+            var self = this;
+            var card = el('div', 'ws-qs-card');
+
+            if (note) {
+                card.appendChild(self.questionNoteNode(note));
+            }
+
+            if (!item) {
+                return card;
+            }
+
+            var message = item.message;
+            var poll = message.poll;
+            var picture = self.pollQuestionPicture(message);
+            var question = picture ? self.pollQuestionView(message, picture) : null;
+            var layout = self.pollLayout(poll, picture);
+            var draft = questionDrafts[poll.id] || { ticks: [], words: '' };
+            var busy = !!questionsBusy[poll.id];
+            var parts = [t('qs_asks_you', message.sender ? message.sender.name : ''), item.thread ? t('qs_thread', item.thread.title) : message.time];
+
+            if (poll.multiple) {
+                parts.push(t('poll_multiple'));
+            }
+
+            var head = self.cardHead('bi-robot', t('aq_title'), parts);
+            var pager = el('div', 'ws-qs-pager');
+            var fold = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('qs_fold'));
+
+            head.querySelector('.ws-card-title').appendChild(el('span', 'pg-pill pg-tone-amber', t('open_yours')));
+
+            [['prev', 'bi-chevron-left', -1], ['next', 'bi-chevron-right', 1]].forEach(function (one, index) {
+                var step = button('pg-icon-button pg-icon-button-sm', '', one[1], t('qs_' + one[0]));
+
+                step.setAttribute('data-ws-qs', one[0]);
+                step.addEventListener('click', function () { self.turnQuestion(one[2]); });
+                pager.appendChild(step);
+
+                if (!index) {
+                    pager.appendChild(el('span', 'ws-qs-place'));
+                }
+            });
+            fold.setAttribute('data-ws-qs', 'fold');
+            fold.addEventListener('click', function () { self.foldQuestions(true); });
+            head.appendChild(pager);
+            head.appendChild(fold);
+            card.appendChild(head);
+
+            // The question, its own picture small at its left.
+            var asks = el('div', 'ws-qs-asks');
+            var words = el('div', 'ws-qs-words ws-msg-body');
+
+            if (question) {
+                var figure = self.pollQuestionFigure(poll, question);
+
+                figure.classList.add('ws-qs-picture');
+                asks.appendChild(figure);
+            }
+
+            setHtml(words, message.html);
+            words.addEventListener('scroll', function () { self.fadeQuestions(); }, { passive: true });
+            asks.appendChild(words);
+            card.appendChild(asks);
+
+            // The rows, beside the large picture where every option has one.
+            var rows = el('div', 'ws-poll-options ws-qs-rows');
+            var large = (layout.figure === 'option') ? self.pollOptionFigure(poll) : null;
+            var other = layout.other_field ? poll.options.filter(function (option) { return option.other; })[0] : null;
+            var field = null;
+            var number = 0;
+
+            rows.addEventListener('scroll', function () { self.fadeQuestions(); }, { passive: true });
+
+            function paint() {
+                Array.prototype.forEach.call(rows.children, function (row) {
+                    var on = draft.ticks.indexOf(parseInt(row.getAttribute('data-option-id'), 10)) >= 0;
+                    var mark = row.querySelector('.ws-qs-mark');
+
+                    row.classList.toggle('ws-qs-ticked', on);
+
+                    if (!layout.direct) {
+                        mark.setAttribute(poll.multiple ? 'aria-checked' : 'aria-pressed', on ? 'true' : 'false');
+                    }
+
+                    clear(mark);
+
+                    if (on) {
+                        mark.appendChild(icon('bi-check-lg'));
+                    } else {
+                        mark.textContent = mark.getAttribute('data-ws-number');
+                    }
+                });
+            }
+
+            function keep() {
+                questionDrafts[poll.id] = draft;
+
+                if ((self.questionNotes || {})[self.channel.id] && (self.questionNotes[self.channel.id].pollId === poll.id)) {
+                    var line = card.querySelector('.ws-qs-note');
+
+                    // Said about the last try; the card itself stays as it is.
+                    self.noteQuestions(null);
+
+                    if (line) {
+                        line.remove();
+                    }
+                }
+            }
+
+            poll.options.forEach(function (option) {
+                if (option === other) {
+                    return;
+                }
+
+                number++;
+
+                var row = el('div', 'ws-poll-option ws-qs-row');
+                var mark = button('ws-qs-mark', '');
+                var text = self.pollOptionText(option, true);
+                var thumb = self.pollOptionThumb(poll, option, question);
+
+                row.setAttribute('data-option-id', String(option.id));
+                mark.setAttribute('data-ws-number', String(number));
+                mark.setAttribute('data-ws-qs', 'row-' + option.id);
+                mark.setAttribute('aria-label', option.label + (option.recommended ? ', ' + t('poll_recommended') : ''));
+                mark.disabled = busy || !layout.can_answer;
+
+                if (option.description) {
+                    var described = text.querySelector('.ws-poll-desc');
+
+                    described.id = nextId('ws-qs-desc-');
+                    mark.setAttribute('aria-describedby', described.id);
+                }
+
+                if (poll.multiple) {
+                    mark.setAttribute('role', 'checkbox');
+                }
+
+                row.appendChild(mark);
+
+                if (thumb) {
+                    row.appendChild(thumb);
+                }
+
+                row.appendChild(text);
+
+                // The whole row is the button; its links and picture are not.
+                row.addEventListener('click', function (event) {
+                    if (event.target.closest('a, .ws-poll-thumb') || mark.disabled || (Date.now() < self.stack.quietUntil)) {
+                        return;
+                    }
+
+                    if (layout.direct) {
+                        self.answerQuestion(item, [option.id], '');
+                        return;
+                    }
+
+                    var at = draft.ticks.indexOf(option.id);
+
+                    if (at >= 0) {
+                        draft.ticks.splice(at, 1);
+                    } else if (poll.multiple) {
+                        draft.ticks.push(option.id);
+                    } else {
+                        draft.ticks = [option.id];
+
+                        // One answer: the tick takes the place of the words.
+                        if (field) {
+                            field.value = '';
+                            draft.words = '';
+                        }
+                    }
+
+                    keep();
+                    paint();
+                });
+
+                if (large) {
+                    row.addEventListener('mouseenter', function () { large.show(option); });
+                    row.addEventListener('focusin', function () { large.show(option); });
+                }
+
+                rows.appendChild(row);
+            });
+
+            // An option taken out of the question meanwhile is not sent.
+            draft.ticks = draft.ticks.filter(function (id) {
+                return poll.options.some(function (option) { return (option.id === id) && (option !== other); });
+            });
+            paint();
+
+            if (large) {
+                var split = el('div', 'ws-qs-split');
+
+                large.node.classList.add('ws-qs-large');
+                large.show(poll.options.filter(function (option) { return option.recommended; })[0] || poll.options[0]);
+                split.appendChild(large.node);
+                split.appendChild(rows);
+                card.appendChild(split);
+            } else {
+                card.appendChild(rows);
+            }
+
+            if (layout.send) {
+                var line = el('div', 'ws-qs-send');
+                var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
+
+                if (other) {
+                    field = el('input', 'pg-input pg-input-sm');
+                    field.maxLength = 255;
+                    field.value = draft.words;
+                    field.placeholder = t('poll_other_placeholder');
+                    field.disabled = busy;
+                    field.setAttribute('aria-label', t('poll_other_placeholder'));
+                    field.setAttribute('data-ws-qs', 'words');
+                    field.addEventListener('input', function () {
+                        draft.words = field.value;
+
+                        // One answer: the words take the place of the tick.
+                        if (!poll.multiple && field.value.trim() && draft.ticks.length) {
+                            draft.ticks = [];
+                            paint();
+                        }
+
+                        keep();
+                    });
+                    field.addEventListener('compositionstart', function () { self.stack.composing = true; });
+                    field.addEventListener('compositionend', function () {
+                        self.stack.composing = false;
+
+                        if (self.stack.waits) {
+                            self.stack.waits = false;
+                            window.setTimeout(function () { self.drawQuestions(); }, 0);
+                        }
+                    });
+                    field.addEventListener('keydown', function (event) {
+                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
+                            event.preventDefault();
+                            send.click();
+                        }
+                    });
+                    line.appendChild(field);
+                }
+
+                send.disabled = busy;
+                send.setAttribute('data-ws-qs', 'send');
+                send.addEventListener('click', function () {
+                    var ids = draft.ticks.slice();
+                    var written = field ? field.value.trim() : '';
+
+                    if (Date.now() < self.stack.quietUntil) {
+                        return;
+                    }
+
+                    if (written) {
+                        ids.push(other.id);
+                    }
+
+                    if (!ids.length) {
+                        self.noteQuestions({ pollId: poll.id, text: t(other ? 'aq_choose_first' : 'qs_choose_first'), words: '' });
+                        self.drawQuestions();
+                        return;
+                    }
+
+                    self.answerQuestion(item, ids, written);
+                });
+                line.appendChild(send);
+                card.appendChild(line);
+            }
+
+            var foot = el('div', 'ws-card-foot ws-qs-foot');
+            var go = button('pg-button pg-button-ghost pg-button-sm ws-card-push', t('qs_open'));
+
+            // The box's sentences: whose answer it is, or that the press is it.
+            var names = (poll.asked || []).map(function (person) { return person.name; }).join(', ');
+
+            foot.appendChild(el('span', 'ws-card-count', layout.direct ? t('aq_click_answers') : (names ? t('aq_only', names) : '')));
+            go.setAttribute('data-ws-qs', 'open');
+            go.addEventListener('click', function () {
+                if (item.thread) {
+                    self.openThread(item.thread.id, item.message_id);
+                } else {
+                    self.jumpTo(item.message_id, true);
+                }
+            });
+            foot.appendChild(go);
+            card.appendChild(foot);
+            card.setAttribute('aria-busy', busy ? 'true' : 'false');
+
+            return card;
+        },
+
+        // The question before or after the one in front, left unanswered.
+        turnQuestion: function (step) {
+            var self = this;
+            var items = self.questions.items;
+            var at = items.map(function (item) { return item.poll_id; }).indexOf(self.questions.front) + step;
+
+            if ((at < 0) || (at >= items.length)) {
+                return;
+            }
+
+            var note = (self.questionNotes || {})[self.channel.id];
+
+            // A word about the question left behind goes with it.
+            if (note && !note.words) {
+                self.noteQuestions(null);
+            }
+
+            self.questions.front = items[at].poll_id;
+            self.drawQuestions('moved');
+
+            if (window.pgAnnounce) {
+                window.pgAnnounce(t('qs_place', at + 1, (self.questions.total > 99) ? '99+' : self.questions.total) + '. ' + self.questionWords(items[at]));
+            }
+        },
+
+        questionKeys: function (event) {
+            var self = this;
+            var root = self.stack.root;
+
+            if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing || event.defaultPrevented) {
+                return;
+            }
+
+            var rows = root.querySelectorAll('.ws-qs-row');
+            var act = questionStackKey(event.key, {
+                words: /^(INPUT|TEXTAREA)$/.test(event.target.tagName),
+                rtl: window.getComputedStyle(root).direction === 'rtl',
+                rows: rows.length
+            });
+
+            if (act === null) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            // A key held down answers, or folds, once.
+            if (event.repeat && (act !== 'prev') && (act !== 'next')) {
+                return;
+            }
+
+            if (act === 'fold') {
+                if (!self.questionsFolded()) {
+                    self.foldQuestions(true);
+                }
+
+                self.leaveQuestions();
+            } else if (typeof act === 'number') {
+                rows[act - 1].click();
+            } else if (!self.questionsFolded()) {
+                self.turnQuestion((act === 'next') ? 1 : -1);
+            }
+        },
+
+        // The focus goes from the stack to the message box; not under a
+        // finger, where it would bring the keyboard up.
+        leaveQuestions: function () {
+            if (this.input && this.input.isConnected && !touchScreen()) {
+                this.input.focus({ preventScroll: true });
+            }
+        },
+
+        // The answer, by the box's own call. The card stays, its parts off,
+        // until the server has taken it; a refusal is said in the stack's
+        // line, and the look that follows takes the question off when it no
+        // longer waits.
+        answerQuestion: function (item, ids, words) {
+            var self = this;
+            var channelId = self.channel.id;
+
+            if (questionsBusy[item.poll_id]) {
+                return;
+            }
+
+            questionsBusy[item.poll_id] = true;
+            self.noteQuestions(null);
+            self.drawQuestions();
+
+            api('ws_poll_vote', { poll_id: item.poll_id, option_ids: ids, other_text: words || '' }).then(function (data) {
+                delete questionsBusy[item.poll_id];
+
+                [self, self.threadView].forEach(function (view) {
+                    if (view && view.channel && view.pane && (view.channel.id === item.channel_id)) {
+                        view.replaceMessage(data.message);
+                        view.sync();
+                    }
+                });
+                self.questionLeaves(item.poll_id, 'answered');
+
+                if (item.channel_id !== channelId) {
+                    self.sync();
+                }
+            }).catch(function (error) {
+                delete questionsBusy[item.poll_id];
+
+                if (!self.channel || (self.channel.id !== channelId)) {
+                    fail(error);
+                    return;
+                }
+
+                self.noteQuestions({ pollId: item.poll_id, text: (error && error.message) ? error.message : t('error_generic'), words: '' });
+
+                if (!self.questions || !self.questions.items.some(function (one) { return one.poll_id === item.poll_id; })) {
+                    self.questionDropped(item, true);
+                }
+
+                self.drawQuestions();
+                self.sync();
+            });
+        },
+
+        // The line of an answer in the conversation (message.answer_line): who
+        // answered, the question quiet on one line, the answer strong at its
+        // end. A press goes to the question; the chevron opens the line in
+        // place to the whole question and the answer, to be read only. Its
+        // own data carries the words, so opening asks nothing.
+        answerLineNode: function (message) {
+            var self = this;
+            var line = message.answer_line;
+            var node = el('div', 'ws-answered');
+            var row = el('div', 'ws-answered-line');
+            var go = button('ws-answered-go', '');
+            var mark = el('span', 'ws-answered-mark');
+            var words = line.answer.map(function (one) { return one.text ? one.label + ': ' + one.text : one.label; });
+            var open = button('pg-icon-button pg-icon-button-sm ws-answered-open', '', 'bi-chevron-down', t('qs_line_open'));
+            var body = el('div', 'ws-answered-body');
+
+            node.setAttribute('data-ws-message', message.id);
+            mark.appendChild(icon('bi-check-lg'));
+            go.appendChild(mark);
+            go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
+            go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.title = t('qs_go') + ' · ' + message.time;
+            go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
+            row.appendChild(go);
+            row.appendChild(open);
+            node.appendChild(row);
+            body.id = nextId('ws-answered-');
+            open.setAttribute('aria-controls', body.id);
+            node.appendChild(body);
+
+            function draw() {
+                body.appendChild(el('div', 'ws-answered-whole', line.question));
+
+                line.answer.forEach(function (one, index) {
+                    var chosen = el('div', 'ws-poll-answer');
+                    var text = el('span', 'ws-poll-text');
+
+                    chosen.appendChild(icon('bi-check-lg'));
+
+                    if (one.picture && one.picture.image) {
+                        var thumb = button('ws-poll-thumb', '', '', t('poll_picture_open', one.label));
+                        var image = el('img');
+
+                        image.src = one.picture.url;
+                        image.alt = '';
+                        thumb.appendChild(image);
+                        thumb.addEventListener('click', function () { viewImages([{ src: one.picture.url, alt: one.label, caption: one.label }], 0); });
+                        chosen.appendChild(thumb);
+                    }
+
+                    text.appendChild(el('span', 'ws-poll-label', words[index]));
+
+                    if (one.description) {
+                        text.appendChild(el('span', 'ws-poll-desc', one.description));
+                    }
+
+                    chosen.appendChild(text);
+                    body.appendChild(chosen);
+                });
+
+                var foot = el('div', 'ws-answered-foot');
+                var jump = button('pg-button pg-button-ghost pg-button-sm ws-card-push', t('qs_open'));
+
+                foot.appendChild(el('span', '', (line.asker ? t('qs_asked', line.asker.name) + ' · ' : '') + message.time + ' · ' + t('qs_final')));
+                jump.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
+                foot.appendChild(jump);
+                body.appendChild(foot);
+            }
+
+            function show(on) {
+                self.answersOpen = self.answersOpen || {};
+                self.answersOpen[message.id] = on;
+
+                if (on && !body.firstChild) {
+                    draw();
+                }
+
+                body.hidden = !on;
+                node.classList.toggle('ws-answered-on', on);
+                open.setAttribute('aria-expanded', on ? 'true' : 'false');
+            }
+
+            open.addEventListener('click', function () { show(body.hidden); });
+            show(!!(self.answersOpen && self.answersOpen[message.id]));
+
+            return node;
         },
 
         // Sends the ticked options, with the words of the "Other" row; an
@@ -30305,7 +31471,7 @@
                 return;
             }
 
-            if ((type === 'all') && (query.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(query.trim()) < 2)) {
                 self.drawPicker([], t('type_to_search'));
                 return;
             }
@@ -30708,7 +31874,7 @@
 
             // Before a word: the recent picks and every kind as a cell;
             // every kind at once needs a couple of letters to go on.
-            if ((type === 'all') && (search.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(search.trim()) < 2)) {
                 clearTimeout(self.pickerTimer);
                 self.drawPicker(people.concat(hashHome(hashKindsHere)));
                 return;
@@ -32343,7 +33509,7 @@
         search: function (query) {
             var self = this;
 
-            if (query.trim().length < 2) {
+            if (window.pgTyping.length(query.trim()) < 2) {
                 return;
             }
 
@@ -32542,6 +33708,8 @@
                 // that started or ended since brings the head again.
                 follow: self.isThread ? ((self.channel.thread || {}).follow || '') : undefined,
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
+                // The stamp of the stack of agent questions the screen holds.
+                question_stack: self.questionsAsked(),
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0,
                 // The reader's own writing, for the others' typing line.
@@ -32766,6 +33934,8 @@
                     self.drawBar();
                 }
 
+                self.questionsLook(data.question_stack, data.messages);
+
                 // The Activity tab of Channel info reads again after a
                 // message, a vote or an answer of the channel changed.
                 if (window.PGWsChannelActivity && !self.isThread && self.infoOpen && self.channel && (data.messages.length || (data.changed || []).length || itemsMoved)) {
@@ -32935,6 +34105,7 @@
             briefing: null,
             bar: null,
             news: null,
+            stack: null,
             pane: null,
             composerWrap: null,
             input: null,
@@ -37643,7 +38814,11 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        var reopen = function () { openRecord(type, id, label, options); };
+        // said: a line of the save just made, shown until the drawer is drawn
+        // again.
+        var reopen = function (said) {
+            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+        };
 
         node.classList.add('ws-record-drawer');
         node.querySelector('.drawer-title').textContent = t('workspace') + (label ? ' · ' + label : '');
@@ -37655,7 +38830,7 @@
         // A kind the drawer cannot edit (a page, an invoice) has no fields
         // section; asking would print the refusal under an empty title.
         if (!BOOT || !BOOT.quick_edit || BOOT.quick_edit.indexOf(type) !== -1) {
-            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen);
+            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen, (options && options.said) || null);
         }
 
         var newTask = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-check2-square');
@@ -37817,9 +38992,14 @@
     // between. What the server lists is drawn as inputs; a save sends only
     // what changed, with the values the drawer was given, so a record
     // somebody else wrote meanwhile is not written over.
-    function quickEditLoad(box, type, id, open, reopen) {
+    function quickEditLoad(box, type, id, open, reopen, said) {
         api('ws_record_fields', { type: type, id: id }).then(function (data) {
             clear(box);
+
+            if (said) {
+                data.notices = [said].concat(data.notices || []);
+            }
+
             box.appendChild(quickEditSection(type, id, data, open, reopen));
         }).catch(function (error) {
             clear(box);
@@ -38128,9 +39308,9 @@
             api('ws_record_fields_save', {
                 type: type, id: id, fields: changed, from: from,
                 channel_id: channelId, decision: !!(decision && decision.checked)
-            }).then(function () {
+            }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen();
+                reopen(saved && saved.off_sale);
             }).catch(function (error) {
                 save.disabled = false;
 

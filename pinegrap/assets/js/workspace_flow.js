@@ -3265,6 +3265,13 @@
         // A box with no channel yet is offered the flow's home, the channel
         // a flow opened from a channel lives in.
         if (type === 'channel') {
+            if (!value && noChannels()) {
+                control = emptyList(t(SETTINGS[type] || type), stepLists().lists.channels.why, '');
+                control.setAttribute('data-setting', type);
+
+                return control;
+            }
+
             answers.channel = value || (state.flow && state.flow.channel_id) || 0;
             control = channelPick({ channel_id: answers.channel }, t('fl_post_pick'));
             control.addEventListener('change', function () { answers.channel = parseInt(control.value, 10) || 0; });
@@ -10079,7 +10086,7 @@
         }
 
         if (node.kind === 'join') {
-            channelField(box, node, t('fl_join_channel'), t('fl_join_any'));
+            channelField(box, node, t('fl_join_channel'), t('fl_join_any'), 'any');
         }
 
         if (node.kind === 'mention') {
@@ -10392,6 +10399,33 @@
         return K.select(channels, config.channel_id || 0);
     }
 
+    // Whether the person has no channel to choose, and what is said of it is
+    // known: somebody who builds no flows is given no reasons.
+    function noChannels() {
+        return !!(stepLists().lists.channels || {}).why && !(BOOT.channels || []).some(function (channel) {
+            return ((channel.kind === 'public') || (channel.kind === 'private')) && !channel.archived;
+        });
+    }
+
+    // The field of a channel select (channelPick()). With no channel to
+    // choose it says why: in the place of the select for a box that needs a
+    // channel, under it for one that goes on without
+    // (optional), never where "any channel" is an answer (optional 'any').
+    function channelChoice(label, pick, config, optional, help) {
+        var none = noChannels() && !config.channel_id && (optional !== 'any') && (pick.options.length < 2);
+        var why = none ? stepLists().lists.channels.why : null;
+
+        if (why && !optional) {
+            return emptyList(label, why, '');
+        }
+
+        var wrap = field(label, pick, help);
+
+        listNote(wrap, pick, why ? why.text : '');
+
+        return wrap;
+    }
+
     // Whether the flow starts when somebody joins a channel: its post boxes
     // may then write in the channel joined (-1), as the server allows
     // (ws_flow_starts_on_join()).
@@ -10407,7 +10441,7 @@
             config.channel_id = parseInt(pick.value, 10) || 0;
             refreshNode(node);
         });
-        box.appendChild(field(t('fl_post_channel'), pick));
+        box.appendChild(channelChoice(t('fl_post_channel'), pick, config));
         box.appendChild(valueField(node, t('fl_post_body'), config.body, 4000, function (value) {
             config.body = value;
             refreshNode(node);
@@ -10927,7 +10961,7 @@
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_task_channel'), pick));
+        box.appendChild(channelChoice(t('fl_task_channel'), pick, config, true));
         stageField(box, node, config.channel_id || 0);
 
         var due = el('input', 'pg-input pg-input-sm wsf-number');
@@ -11048,15 +11082,16 @@
         }
     }
 
-    // A channel picker whose choice goes to config.channel_id.
-    function channelField(box, node, label, none) {
+    // A channel picker whose choice goes to config.channel_id; optional for
+    // a box that works without one.
+    function channelField(box, node, label, none, optional) {
         var pick = channelPick(node.config, none);
 
         pick.addEventListener('change', function () {
             node.config.channel_id = parseInt(pick.value, 10) || 0;
             refreshNode(node);
         });
-        box.appendChild(field(label, pick));
+        box.appendChild(channelChoice(label, pick, node.config, optional));
     }
 
     // The channel a mention of the flow by name starts it in, and what counts.
@@ -11067,7 +11102,7 @@
             node.config.channel_id = parseInt(pick.value, 10) || 0;
             refreshNode(node);
         });
-        box.appendChild(field(t('fl_mention_channel'), pick, t('fl_mention_help')));
+        box.appendChild(channelChoice(t('fl_mention_channel'), pick, node.config, false, t('fl_mention_help')));
     }
 
     // A tick whose state goes to config[key].
@@ -11106,7 +11141,7 @@
             refreshNode(node);
         });
         box.appendChild(field(t('fl_digest_mode'), mode));
-        channelField(box, node, t('fl_digest_channel_pick'), t('fl_task_no_channel'));
+        channelField(box, node, t('fl_digest_channel_pick'), t('fl_task_no_channel'), true);
         box.appendChild(field(t('fl_digest_who'), peopleList(node, el('div', 'wsf-people'), 'user_ids', 50), t('fl_digest_who_help')));
         box.appendChild(field(t('fl_digest_only'), only));
         box.appendChild(valueField(node, t('fl_email_subject'), config.subject, 250, function (value) {
@@ -11169,7 +11204,7 @@
             refreshNode(node);
         }, false));
         box.appendChild(field(t('fl_report_counts'), list));
-        channelField(box, node, t('fl_post_channel'), t('fl_task_no_channel'));
+        channelField(box, node, t('fl_post_channel'), t('fl_task_no_channel'), true);
         reportToField(box, node);
     }
 
@@ -11309,7 +11344,7 @@
                 tell();
                 refreshNode(node);
             });
-            askWrap.appendChild(field(t('fl_approval_channel'), room));
+            askWrap.appendChild(channelChoice(t('fl_approval_channel'), room, config));
             closesField(askWrap, node);
         };
         var drawTools = function () {
@@ -11390,19 +11425,12 @@
     // A box that starts another flow and goes on without waiting for it.
     function chainFields(box, node) {
         var config = node.config;
-        var options = [[0, t('fl_chain_pick')]].concat(chainTargets().map(function (item) { return [item.id, item.name]; }));
 
-        if (config.flow_id && !options.some(function (option) { return option[0] === config.flow_id; })) {
-            options.push([config.flow_id, '#' + config.flow_id]);
-        }
-
-        var pick = K.select(options, config.flow_id || 0);
-
-        pick.addEventListener('change', function () {
-            config.flow_id = parseInt(pick.value, 10) || 0;
+        box.appendChild(listChoice('flows', t('fl_chain_flow'), t('fl_chain_help'), t('fl_chain_pick'), idsAndNames(chainTargets()), config.flow_id, 'chain-flow-' + node.id, function (value) {
+            config.flow_id = parseInt(value, 10) || 0;
             refreshNode(node);
-        });
-        box.appendChild(field(t('fl_chain_flow'), pick, t('fl_chain_help')));
+            drawSettings();
+        }));
     }
 
     // A For each box: what it goes through (a list, or a count: Repeat N
@@ -12140,7 +12168,7 @@
         }
 
         if (info.channel) {
-            channelField(box, node, t('fl_event_channel'), t('fl_event_any_channel'));
+            channelField(box, node, t('fl_event_channel'), t('fl_event_any_channel'), 'any');
         }
     }
 
@@ -14151,6 +14179,8 @@
             // (assets/js/workspace_flow_assist_second.js).
             second: window.PGWsFlowAssistSecond ? function (id) { return window.PGWsFlowAssistSecond.limitsField(node, assistSecondHelpers(node), id); } : null,
             channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
+            // The reason, with its way out, while there is no channel; or null.
+            channelNone: function (label, config) { return (!config.channel_id && noChannels()) ? emptyList(label, stepLists().lists.channels.why, '') : null; },
             // The people list writing a holder's key (the deciders' ids).
             peoplePick: function (holder, key, max, label) {
                 return peopleList({ kind: 'assist', config: holder }, el('div', 'wsf-people'), key, max, label, function () { refreshNode(node); });

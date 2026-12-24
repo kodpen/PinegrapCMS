@@ -11,6 +11,7 @@ description: GET /reports/sales: periods are site days and months by site.timezo
 
 ## How is a cart summed (status=incomplete)?
 - A cart has no orders.* figures until it is placed, so reading them counted every abandoned basket 0. Now `api_reports_sales_cart_joins()` sums its active lines (subtotal, tax) and its recipients' `shipping_cost` (a recipient only while it holds an active line), as the Order Report does (`commerce/order-report-screen.md`); discount is `orders.discount`, the gift card and charges 0. PR #15148.
+- Without a line it is not counted (`cart-without-lines.md`).
 
 ## How is an order's day found?
 - The session's `time_zone` is `date('P')`, the offset of the moment of the request (`init.php`), so `FROM_UNIXTIME()` put every order of a window at today's offset: asked in winter, a Berlin order at 00:30 on 31 March (summer, 22:30 UTC) fell on 30 March, and a window across a clock change could count a period too many against the limit (issue #3411).

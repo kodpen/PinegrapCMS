@@ -170,21 +170,35 @@
     }
 
     var toastTimer = null;
+    var toastSaid = null;
 
+    // A screen reader says what is added to a live region that is there
+    // already. So the words come in a moment after the box, each time: the
+    // first notice is said, and one with the same words again. They leave
+    // with the notice, whose box only fades.
     function toast(message) {
         var box = document.getElementById('pg-guest-toast');
+        var words;
 
         if (!box) {
             box = el('div', 'pg-guest-toast');
             box.id = 'pg-guest-toast';
             box.setAttribute('role', 'status');
+            box.appendChild(el('span'));
             document.body.appendChild(box);
         }
 
-        box.textContent = message;
+        words = box.firstChild;
+        words.setAttribute('aria-hidden', 'true');
+        words.textContent = message;
         box.classList.add('show');
+        clearTimeout(toastSaid);
+        toastSaid = setTimeout(function () { words.removeAttribute('aria-hidden'); }, 100);
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { box.classList.remove('show'); }, 4000);
+        toastTimer = setTimeout(function () {
+            box.classList.remove('show');
+            words.setAttribute('aria-hidden', 'true');
+        }, 4000);
     }
 
     // ── The room's call ──────────────────────────────────────────────────
@@ -1348,7 +1362,9 @@
 
     text.addEventListener('input', grow);
     text.addEventListener('keydown', function (event) {
-        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && !touchScreen()) {
+        // Safari marks the Enter that ends a word of an input method by its
+        // keyCode alone.
+        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touchScreen()) {
             event.preventDefault();
             send();
         }

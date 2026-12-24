@@ -93,13 +93,13 @@ function test_shipping_report_column_of_a_ship_date()
 }
 
 // The screen reads the lines without a date and draws the column, its line
-// under the table and a heading without a link only when there are units.
+// under the table and its heading only when there are units.
 function test_shipping_report_screen_reads_lines_without_a_date()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 
 	pg_assert_false(strpos($source, "ship_tos.ship_date != '0000-00-00'") !== false, 'the query leaves no line out for its date');
 	pg_assert_contains("\$has_no_date = ((\$totals['no_date'] ?? 0) > 0);", $source);
-	pg_assert_contains("\$output_no_date_heading = \$has_no_date ? '<th class=\"' . \$side_class . '\">' . h(lang('No date')) . '</th>' : '';", $source);
+	pg_assert_contains("\$output_no_date_heading = '';\n\n    if (\$has_no_date) {", $source);
 	pg_assert_contains("(\$has_no_date ? '<p class=\"pg-report-frame-note", $source);
 }

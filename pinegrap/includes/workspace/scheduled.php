@@ -2446,10 +2446,12 @@ function ws_scheduled_event_rule($row)
  * "Tomorrow 16:05", "24.12 16:05". Only for a text drawn when it is read: a
  * line that is kept takes pg_short_time_text().
  *
- * @param int $time
+ * @param int  $time
+ * @param bool $words the month in words (ws_day_words()), for the answer to a
+ *                    date somebody typed
  * @return string
  */
-function ws_scheduled_moment($time)
+function ws_scheduled_moment($time, $words = false)
 {
     $time = (int) $time;
 
@@ -2470,6 +2472,10 @@ function ws_scheduled_moment($time)
 
     if ($day === date('Y-m-d', strtotime('-1 day'))) {
         return lang('Yesterday') . ' ' . $clock;
+    }
+
+    if ($words) {
+        return ws_day_words($day) . ' ' . $clock;
     }
 
     return pg_short_time_text($time, (date('Y', $time) === date('Y')) ? 'day_and_time' : 'date_and_time');

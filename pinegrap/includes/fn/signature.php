@@ -105,8 +105,9 @@ function pg_signature_document_hash($page_id, $fields, $values, $consent_text)
 // because it is assigned after the fact and carries no meaning.
 //
 // ENCRYPTION_KEY is the site's key and never leaves the server, so a seal cannot
-// be recomputed by someone who only has the database.
-function pg_signature_seal($record)
+// be recomputed by someone who only has the database. $key is another key, for
+// the re-seal that carries a record over to a new one.
+function pg_signature_seal($record, $key = null)
 {
     $material = array(
         (int) (isset($record['form_id']) ? $record['form_id'] : 0),
@@ -127,9 +128,11 @@ function pg_signature_seal($record)
         (string) (isset($record['stamp_token']) ? $record['stamp_token'] : ''),
     );
 
-    $key = defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '';
+    if ($key === null) {
+        $key = defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '';
+    }
 
-    return hash_hmac('sha256', implode("\n", $material), $key);
+    return hash_hmac('sha256', implode("\n", $material), (string) $key);
 }
 
 // True when the stored record still seals to the value it was written with.
