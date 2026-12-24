@@ -161,7 +161,7 @@ function ws_record_site_status_word($kind, $word)
     $statuses = array(
         'comment'      => array('published', 'pending', 'scheduled'),
         'campaign'     => array('ready', 'paused', 'cancelled', 'complete'),
-        'return'       => array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'open'),
+        'return'       => array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back', 'open'),
         'subscription' => array('active', 'past_due', 'paused', 'cancelled', 'ended'),
     );
 

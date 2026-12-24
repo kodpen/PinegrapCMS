@@ -12,7 +12,7 @@ description: Staff record a return request on the panel (add_return.php, source 
 - A box per line named `qty_<order item id>` (`pg_return_staff_quantities()`): liveform refills flat names, never `qty[<id>]`.
 - The reason select from `pg_return_reason_options()`: a liveform select takes label => value and prints both raw, so labels are escaped and the code is posted.
 - The customer's words go to `customer_note` (the customer sees them on the order page and in the mail; needed with "other").
-- The request-received mail box is off by default and drawn only when the order has an address with `@` and the site a sender (the condition of `pg_return_mail_context()`).
+- The request-received mail box is off by default and drawn only when `pg_order_mail_address()` gives one and the site a sender (the condition of `pg_return_mail_context()`).
 
 ## Are staff held to the customer's timing rules?
 - No (`pg_return_customer_rules()` is false for panel). One rule for both sides: `pg_return_rule_breach($state)` (pure: `not_sent`, `delivery_date_unknown`, `window_closed` or ''). `pg_return_create_check()` refuses a customer on it with the same codes and sentences as before; the form shows it as an alert above the form and a confirm on the button (the form's `submitshortcut` makes Ctrl+S press it too), and records anyway.

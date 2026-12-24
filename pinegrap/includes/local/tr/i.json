@@ -435,6 +435,7 @@
     "If the download did not start, use this link:": "İndirme başlamadıysa bu bağlantıyı kullanın:",
     "If the first assistant does not answer in this time, the job goes on with the second from the record it stopped at; the record names both.": "İlk asistan bu sürede cevap vermezse iş kaldığı kayıttan ikinciyle sürer; kayıtta ikisi de yazar.",
     "If the flowers are not right, tell us within a day and we replace them.": "Çiçekler istediğiniz gibi değilse bir gün içinde bize söyleyin, yenisini gönderelim.",
+    "If the goods of a closed return went back to the customer, open that return and record it: {var:1}.": "Kapatılmış bir iadenin ürünleri müşteriye geri gittiyse o iadeyi açıp bunu kaydedin: {var:1}.",
     "If the job before is still running": "Önceki iş sürüyorsa",
     "If the moment has passed": "An geçmişse",
     "If the post breaks the guidelines, the moderator edits or hides it, or writes to the member who posted it.": "Gönderi yönergelere uymuyorsa moderatör onu düzenler ya da gizler veya gönderiyi yazan üyeye yazar.",

@@ -215,7 +215,19 @@ if ($order_id <= 0) {
     $deliveries = pg_return_staff_deliveries($order_lines, $states, $today);
 
     if (empty($deliveries)) {
-        $leave('view_order', $order_url, lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.'));
+        // A closed return holds its goods until somebody says they went back
+        // to the customer (pg_return_can_give_back()): name the ones that may
+        // be what is in the way.
+        $kept = array();
+
+        foreach (pg_returns_of_order($order_id) as $row) {
+            if (((string) $row['status'] === 'closed') && pg_return_can_give_back($row)) {
+                $kept[] = '#' . (int) $row['id'];
+            }
+        }
+
+        $leave('view_order', $order_url, lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.')
+            . ($kept ? ' ' . lang(array('string' => 'If the goods of a closed return went back to the customer, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $kept)))) : ''));
     }
 
     // The delivery asked for when it is one of them, else the first.
@@ -268,9 +280,10 @@ if ($order_id <= 0) {
         : '';
 
     // The e-mail box only when the request-received e-mail can be sent: the
-    // order has an address and the site a sender (pg_return_mail_context()).
-    $mail_to = trim((string) $order['billing_email_address']);
-    $can_mail = ($mail_to !== '') && (strpos($mail_to, '@') !== false) && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+    // customer has an address and the site a sender (pg_return_mail_context()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $mail_to = pg_order_mail_address($order_id);
+    $can_mail = ($mail_to !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
 
     $output_notify = $can_mail ? '
                         <div class="form-field">

@@ -15246,14 +15246,15 @@ function pg_order_cancellation_mails_customer($order)
 }
 
 /**
- * Hand a cancellation email to the mail queue for the order's billing address.
- * Skips silently when the order has no billing email or required globals
+ * Hand a cancellation email to the mail queue, for pg_order_mail_address().
+ * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured.
  */
 function _send_order_cancellation_email($order, $reason, $refund_status)
 {
-    $to = isset($order['billing_email_address']) ? trim((string) $order['billing_email_address']) : '';
-    if ($to === '' || strpos($to, '@') === false) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+    if ($to === '') {
         return false;
     }
     if (!defined('EMAIL_ADDRESS') || EMAIL_ADDRESS === '') {
