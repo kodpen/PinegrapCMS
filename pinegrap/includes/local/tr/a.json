@@ -7238,6 +7238,7 @@
     "An ERP sales quote was turned into an invoice draft at the prices quoted": "Bir ERP satış teklifi, teklif edilen fiyatlarla fatura taslağına dönüştürüldü",
     "An ERP sales quote was written and took its number": "Bir ERP satış teklifi yazıldı ve numarasını aldı",
     "An ERP stock count was applied: the store's stock of every product on it was set to what was counted. Carries line_count and changed (the products whose stock moved)": "Bir ERP stok sayımı uygulandı: sayımdaki her ürünün mağaza stoku sayılan miktara ayarlandı. line_count ve changed (stoku değişen ürünler) taşır",
+    "An EU VAT id with its country prefix, for example DE123456789.": "AB KDV numarası ülke ön ekiyle yazılır, örneğin DE123456789.",
     "An HTML campaign sends the page as it was when the campaign was made, so its message cannot be changed.": "HTML kampanya, sayfayı kampanyanın oluşturulduğu andaki haliyle gönderir; bu yüzden mesajı değiştirilemez.",
     "An HTML page or a project": "Bir HTML sayfası ya da bir proje",
     "An HTML page or a project archive; its pages become tabs.": "Bir HTML sayfası ya da proje arşivi; sayfaları sekme olur.",

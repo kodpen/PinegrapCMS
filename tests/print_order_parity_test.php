@@ -44,7 +44,7 @@ function test_print_order_parity_tax_number_and_office()
 
 	pg_assert_contains('contacts.tax_number AS contact_tax_number', $source, 'the tax number read');
 	pg_assert_contains('contacts.tax_office AS contact_tax_office', $source, 'the tax office read');
-	pg_assert_contains('VKN / TCKN: \' . h($contact_tax_number)', $source, 'the tax number printed');
+	pg_assert_contains('h(pg_vat_tax_number_label()) . \': \' . h($contact_tax_number)', $source, 'the tax number printed');
 	pg_assert_contains("lang('Tax Office') . ': ' . h(\$contact_tax_office)", $source, 'the tax office printed');
 }
 

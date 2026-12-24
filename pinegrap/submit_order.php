@@ -601,7 +601,16 @@ function submit_order($type) {
             // An EU VAT id typed for a member state other than the site's is
             // checked against VIES. When the answer changes the tax, the total
             // check below sends the customer back to the new total.
+            $vat_id_shown = pg_vat_order_id($_SESSION['ecommerce']['order_id'] ?? 0);
             $tax_exempt = pg_vat_checkout_apply($liveform, $tax_exempt, $_SESSION['ecommerce']['order_id'] ?? 0);
+            // What the check says stops no order; it is shown again when
+            // another check sends the customer back. It stays on the form,
+            // which sends the order back once, when it ended the reverse
+            // charge of the total the customer last saw: an instalment
+            // payment skips the total check below.
+            $vat_notices = (($vat_id_shown === '') || (pg_vat_order_id($_SESSION['ecommerce']['order_id'] ?? 0) !== ''))
+                ? pg_vat_checkout_notices_take($liveform)
+                : array();
             
             // get old address verified value from the database
             $query = "SELECT billing_address_verified FROM orders WHERE id = ?";
@@ -829,6 +838,19 @@ function submit_order($type) {
     $order_affiliate_code = (string) $row['affiliate_code'];
     $special_offer_code = $row['special_offer_code'];
     
+    // A VAT id confirmed on an earlier day is asked about again before the
+    // payment; when the order is taxed now, the notice sends the customer
+    // back to the new total. A payment's return is not asked again: the
+    // payment may already be taken.
+    if ((ECOMMERCE_TAX == true) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
+        $vat_notice = pg_vat_order_recheck($_SESSION['ecommerce']['order_id'] ?? 0);
+
+        if ($vat_notice !== '') {
+            $liveform->add_notice(h($vat_notice));
+            $tax_exempt = 0;
+        }
+    }
+
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
         update_order_item_taxes();
@@ -1738,6 +1760,10 @@ function submit_order($type) {
         if (($liveform->check_form_notices() == TRUE) && !pg_payment_is_return_mode($_GET['mode'] ?? '')) {
             update_order_item_prices();
             apply_offers_to_cart();
+        }
+
+        foreach ($vat_notices ?? array() as $vat_notice) {
+            $liveform->add_notice($vat_notice);
         }
 
         // A hold left by an earlier submit (the visitor came back from the
