@@ -18,7 +18,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 - Data table cells naming the person: `pg_privacy_wtable_rows()`; exported as `workspace` `table_row`, emptied on erasure (`ws_wtable_cells`), row kept (`workspace/workflow-tables.md`).
 
 ## What stays, what goes?
-- Kept, personal fields replaced: bookings (`commerce/booking-retention.md`), orders (legal_acceptance NULL), ship_tos (district too), order_documents (IP, user agent), order_returns, gift_cards (names, message), ERP accounts and their invoices (issued too) / quotes / waybills, comments, consent_log (id-only: token first), ws_approval_guests, cart_quotes, audit_log. Reasons: `workflow/decisions-made-product.md`.
+- Kept, personal fields replaced: bookings (`commerce/booking-retention.md`), orders (notes, legal_acceptance NULL), ship_tos (district too), order_documents (IP, agent), order_returns, gift_cards (names, message), ERP accounts, their invoices (issued too), quotes, waybills, comments, consent_log (id-only: token first), ws_approval_guests, cart_quotes, audit_log. Reasons: `workflow/decisions-made-product.md`.
 - A submission others answered on a public page stays, its texts replaced: `erased-member-topic-stays.md`.
 - Deleted: a typed Fediverse address's comments (`api/api-fediverse.md`), uploads (row, disk), form_data, form_signatures, form_old_address, forms, `record_revisions`, watchers, wishlist, stock_notify, campaign recipients, mail and SMS queue, `mail_bounces`, site chats, address_book, push, passkeys, identities, two-step, auth_tokens (API devices too), opt_in, group memberships, contacts, user (as `pg_user_delete()`), pictures.
 - Flow runs: cancelled, emptied (`contact-holders-flow-runs.md`).

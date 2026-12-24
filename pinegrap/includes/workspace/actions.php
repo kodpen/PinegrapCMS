@@ -5861,6 +5861,8 @@ function ws_handle_action($action, $request)
                 'person'   => (int) ($request['person'] ?? 0),
                 'mine'     => !empty($request['mine']),
                 'label'    => (int) ($request['label'] ?? 0),
+                'field'    => (int) ($request['field'] ?? 0),
+                'field_value' => (string) ($request['field_value'] ?? ''),
                 'figure'   => (string) ($request['figure'] ?? ''),
                 'after'    => (string) ($request['after'] ?? ''),
             )));
@@ -5900,6 +5902,8 @@ function ws_handle_action($action, $request)
                 'mine'      => !empty($request['mine']),
                 'q'         => (string) ($request['q'] ?? ''),
                 'label'     => (int) ($request['label'] ?? 0),
+                'field'     => (int) ($request['field'] ?? 0),
+                'field_value' => (string) ($request['field_value'] ?? ''),
                 'cancelled' => !empty($request['cancelled']),
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),

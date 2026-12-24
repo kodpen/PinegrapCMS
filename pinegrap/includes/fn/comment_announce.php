@@ -24,6 +24,10 @@
 // comment with half of its followers told. A comment left published without a
 // stamp is announced by the general job (pg_comment_announce_missed()).
 //
+// An address gets one e-mail about a comment, whatever roles it has: these two
+// go to nobody the administrators' or the asker's e-mail went to
+// (pg_comment_mail_recipients()).
+//
 // A path that publishes without announcing (an imported comment, a staff
 // answer to a product question) writes the stamp with the row.
 if (!defined('PG_FUNCTIONS_DIR')) {
@@ -143,12 +147,15 @@ function pg_comment_announce_row($comment_id)
             comments.item_id,
             comments.published,
             comments.created_user_id,
+            writer.user_email AS writer_address,
+            " . (pg_product_questions_ready() ? 'comments.kind' : "'comment' AS kind") . ",
             " . (pg_comment_announce_ready() ? 'comments.announced_timestamp' : '0 AS announced_timestamp') . ",
             page.comments_submitter_email_page_id,
             page.comments_watcher_email_page_id,
             forms.user_id AS submitter_user_id
         FROM comments
         LEFT JOIN page ON page.page_id = comments.page_id
+        LEFT JOIN user AS writer ON writer.user_id = comments.created_user_id
         LEFT JOIN forms ON (comments.item_type = 'submitted_form') AND (forms.id = comments.item_id)
         WHERE comments.id = '" . (int) $comment_id . "'");
 
@@ -217,23 +224,18 @@ function pg_comment_announce_mail(array $properties)
 }
 
 /**
- * Builds the announcement's messages without sending one.
+ * The messages of one comment e-mail, built without sending one.
  *
- * @param int   $comment_id
- * @param array $targets pg_comment_announce_targets()
+ * @param callable $send sends it
  * @return array of email() properties
  */
-function pg_comment_announce_messages($comment_id, array $targets)
+function pg_comment_announce_collect($send)
 {
-    if (!in_array(true, $targets, true)) {
-        return array();
-    }
-
     $messages = array();
     pg_comment_announce_list('open');
 
     try {
-        pg_comment_announce_draw($comment_id, $targets);
+        $send();
     } finally {
         $messages = pg_comment_announce_list('close');
     }
@@ -242,18 +244,65 @@ function pg_comment_announce_messages($comment_id, array $targets)
 }
 
 /**
+ * The built messages that go out: one to an address, none to one that hears
+ * of the comment another way (pg_comment_mail_recipients()). Pure.
+ *
+ * @param array $built  email() properties by role: submitter, watcher
+ * @param array $told   addresses that hear of it another way, by role: administrator, asker
+ * @param mixed $writer the writer's address, '' for a guest
+ * @return array of email() properties
+ */
+function pg_comment_announce_kept(array $built, array $told, $writer)
+{
+    $lists = $told;
+
+    foreach ($built as $role => $messages) {
+        $lists[$role] = array_column($messages, 'to');
+    }
+
+    $recipients = pg_comment_mail_recipients($lists, $writer);
+    $kept = array();
+
+    foreach ($built as $role => $messages) {
+        foreach ($messages as $message) {
+            $at = array_search(trim((string) $message['to']), $recipients[$role], true);
+
+            if ($at !== false) {
+                unset($recipients[$role][$at]);
+                $kept[] = $message;
+            }
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * Builds the announcement's messages without sending one.
+ *
  * @param int   $comment_id
  * @param array $targets pg_comment_announce_targets()
+ * @param array $told    see pg_comment_announce_kept()
+ * @param mixed $writer  the writer's address, '' for a guest
+ * @return array of email() properties
  */
-function pg_comment_announce_draw($comment_id, array $targets)
+function pg_comment_announce_messages($comment_id, array $targets, array $told, $writer)
 {
+    $built = array();
+
     if ($targets['submitter']) {
-        send_comment_email_to_custom_form_submitter($comment_id);
+        $built['submitter'] = pg_comment_announce_collect(function () use ($comment_id) {
+            send_comment_email_to_custom_form_submitter($comment_id);
+        });
     }
 
     if ($targets['watchers']) {
-        send_comment_email_to_watchers($comment_id);
+        $built['watcher'] = pg_comment_announce_collect(function () use ($comment_id) {
+            send_comment_email_to_watchers($comment_id);
+        });
     }
+
+    return pg_comment_announce_kept($built, $told, $writer);
 }
 
 /**
@@ -266,7 +315,11 @@ function pg_comment_announce_draw($comment_id, array $targets)
  *                       are built, so a comment whose drawing ends the process
  *                       is not tried again (pg_comment_announce_missed());
  *                       skip_submitter: the author is left out, for a caller
- *                       that knows a guest wrote under their own record
+ *                       that knows a guest wrote under their own record;
+ *                       told: the administrators' addresses this comment was
+ *                       mailed to, for a caller that knows them (none:
+ *                       array()); left out, they are those it was mailed to
+ *                       when it was written (pg_comment_admin_told())
  * @return bool whether this call announced it
  */
 function pg_comment_announce($comment_id, array $options = array())
@@ -285,9 +338,26 @@ function pg_comment_announce($comment_id, array $options = array())
         $targets['submitter'] = false;
     }
 
-    // Before the upgrade there is nothing to ask: mailed as it was.
+    $told = array('administrator' => array(), 'asker' => array());
+    $writer = (string) $row['writer_address'];
+
+    // One comment, one e-mail to an address.
+    if (in_array(true, $targets, true)) {
+        $told['administrator'] = isset($options['told']) ? (array) $options['told'] : pg_comment_admin_told($comment_id);
+        $told['asker'] = ((string) $row['kind'] === 'answer') ? array_filter(array(pg_product_question_asker_address($comment_id))) : array();
+    }
+
+    // The submitter's page is not drawn for an address it does not go to.
+    if ($targets['submitter']
+        && !pg_comment_mail_recipients($told + array('submitter' => array(pg_comment_submitter_address($row['item_id']))), $writer)['submitter']) {
+        $targets['submitter'] = false;
+    }
+
+    // Before the upgrade there is nothing to ask: mailed each time.
     if (!pg_comment_announce_ready()) {
-        pg_comment_announce_draw($comment_id, $targets);
+        foreach (pg_comment_announce_messages($comment_id, $targets, $told, $writer) as $properties) {
+            email($properties);
+        }
 
         return true;
     }
@@ -302,7 +372,7 @@ function pg_comment_announce($comment_id, array $options = array())
     }
 
     // A demonstration site sends nothing and queues nothing, as email().
-    $messages = pg_demo() ? array() : pg_comment_announce_messages($comment_id, $targets);
+    $messages = pg_demo() ? array() : pg_comment_announce_messages($comment_id, $targets, $told, $writer);
 
     if (!$messages) {
         return $claim_first || pg_comment_announce_claim($comment_id);

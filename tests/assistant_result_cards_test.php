@@ -201,7 +201,7 @@ function test_assistant_result_cards_script()
 
 	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
 
-	pg_assert_contains('{leave: leave, goOn: goOn, again: again, post: post}', $talk);
+	pg_assert_contains('{leave: leave, goOn: goOn, again: again, post: post,', $talk);
 }
 
 // The words the cards draw come from the server, translated.

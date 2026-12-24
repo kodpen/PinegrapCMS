@@ -1057,6 +1057,13 @@ define('PRIVATE_LABEL', $private_label);
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();
 
+// Numbers a visitor typed with an Arabic or Persian keyboard. The staff's own
+// texts are left as typed (a heading that is only a year).
+if (!empty($_POST) && !(defined('USER_ROLE') && ((int) USER_ROLE < 3) && USER_LOGGED_IN)) {
+    $_REQUEST = array_replace($_REQUEST, array_intersect_key(pg_posted_digits($_POST), $_REQUEST));
+    $_POST = pg_posted_digits($_POST);
+}
+
 // A form with more fields than max_input_vars, completed before the firewall
 // reads it (includes/fn/post_vars.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/post_vars.php');

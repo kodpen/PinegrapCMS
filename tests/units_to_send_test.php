@@ -81,3 +81,79 @@ function test_units_to_send_refunded()
 	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'refunded' => 1))), 'all sent: none was before');
 	pg_assert_same(array(array(0, 2, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 1))), 'one that came back in a return had been sent');
 }
+
+// A line of 3 units with 2 refunded, its address having the given parcels.
+function units_to_send_test_parcels(array $parcels, array $line = array(), $days = 1)
+{
+	$left = array_filter($parcels, 'pg_shipment_left_shop');
+
+	return units_to_send_test_read(array($line + array('refunded' => 2, 'tracked' => $left !== array())), 'online', $days);
+}
+
+function test_units_to_send_a_bought_label_has_not_left()
+{
+	// shipped_at is the moment the label was bought: it proves nothing.
+	$label = array('number' => '1Z999', 'source' => 'carrier', 'status' => 'created', 'shipped_at' => 1799999000, 'delivered_at' => 0);
+
+	pg_assert_same(array(array(2, 0, 1, true)), units_to_send_test_parcels(array($label)), 'a label nothing moved on: one unit is still to send');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_parcels(array(array('status' => 'in_transit') + $label)), 'the carrier\'s first scan: the address left');
+	pg_assert_same(array(array(2, 0, 1, true)), units_to_send_test_parcels(array()), 'a voided label takes its number with it');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_parcels(array(array('delivered_at' => 1799999500) + $label)), 'a delivery date: it arrived');
+	pg_assert_same(array(array(0, 0, 0, false)), units_to_send_test_parcels(array($label), array('refunded' => 0), 400), 'on an old order nobody knows, as with nothing recorded');
+	pg_assert_same(array(array(2, 1, 0, true)), units_to_send_test_parcels(array($label), array('shipped_quantity' => 1, 'show_shipped_quantity' => 1)), 'marked as shipped with the parcel still created');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_parcels(array($label, array('source' => 'panel') + $label)), 'a number staff typed beside the label');
+}
+
+function test_units_to_send_which_parcel_has_left()
+{
+	$row = array('number' => 'T1', 'source' => 'carrier', 'status' => 'created', 'delivered_at' => 0);
+
+	foreach (array('panel', 'api', 'csv', 'marketplace', 'shipworks', '') as $source) {
+		pg_assert_true(pg_shipment_left_shop(array('source' => $source) + $row), 'a number from "' . $source . '" counts at once');
+	}
+
+	foreach (array('in_transit', 'out_for_delivery', 'delivered', 'returned', 'exception') as $status) {
+		pg_assert_true(pg_shipment_left_shop(array('status' => $status) + $row), 'a label past created: ' . $status);
+	}
+
+	pg_assert_false(pg_shipment_left_shop(array('status' => 'mystery') + $row), 'an unknown status reads as created');
+	pg_assert_false(pg_shipment_left_shop(array('number' => ' ', 'source' => 'panel') + $row), 'no number, no parcel');
+	pg_assert_true(pg_shipment_left_shop(array('number' => 'T1')), 'before the source column a number counts');
+}
+
+function test_units_to_send_which_parcel_has_left_in_sql()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE parcels (id INTEGER PRIMARY KEY, number TEXT, source TEXT, status TEXT, delivered_at INT)');
+	$rows = array();
+
+	foreach (array('T1', ' ') as $number) {
+		foreach (array('carrier', 'panel', '') as $source) {
+			foreach (array_merge(pg_shipment_statuses(), array('', 'mystery')) as $status) {
+				foreach (array(0, 1799999500) as $delivered_at) {
+					$rows[] = array('number' => $number, 'source' => $source, 'status' => $status, 'delivered_at' => $delivered_at);
+					$db->prepare('INSERT INTO parcels (number, source, status, delivered_at) VALUES (?, ?, ?, ?)')->execute(array($number, $source, $status, $delivered_at));
+				}
+			}
+		}
+	}
+
+	$ids = function (array $kept) {
+		return array_map(function ($index) {
+			return $index + 1;
+		}, array_keys($kept));
+	};
+	$asked = function ($ready) use ($db) {
+		return array_map('intval', $db->query('SELECT p.id FROM parcels AS p WHERE ' . pg_shipment_left_shop_sql('p', $ready) . ' ORDER BY p.id')->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same($ids(array_filter($rows, 'pg_shipment_left_shop')), $asked(true), 'the SQL keeps what the function keeps');
+	pg_assert_same($ids(array_filter($rows, function ($row) {
+		return trim($row['number']) !== '';
+	})), $asked(false), 'before the parcel columns every number counts');
+}

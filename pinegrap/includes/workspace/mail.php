@@ -1230,10 +1230,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         $conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now);
     }
 
-    // Whoever holds an ongoing conversation hears the customer wrote again.
-    if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
-        ws_notify((int) $conversation['assignee_id'], 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
-    }
+    // Whoever holds the conversation hears the customer wrote, or the people
+    // of the box while nobody does (mail_notice.php).
+    $answer_ok = ws_mail_auto_reply_allowed($parsed);
+
+    ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, array('ruled' => $ruled, 'automatic' => !$answer_ok));
 
     // The scheduled actions and flows waiting for mail (watch.php). The
     // mail's text stays out: it is untrusted, and the card carries it.
@@ -1269,8 +1270,6 @@ function ws_mail_ingest($raw, $box, $options = array())
     // unless a rule closed it; an ongoing one whose holder is away, their
     // away text (mail_away.php). Never a list's mail, another automatic
     // answer or an address nobody reads (RFC 3834).
-    $answer_ok = ws_mail_auto_reply_allowed($parsed);
-
     if ($opened && ($ruled !== 'close') && $answer_ok && function_exists('ws_mail_auto_reply')) {
         ws_mail_auto_reply($box, $item_id);
     } elseif (!$opened && $answer_ok && function_exists('ws_mail_away_reply')) {

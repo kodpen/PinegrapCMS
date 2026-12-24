@@ -10629,6 +10629,20 @@ const StyleDesigner = (function () {
         return (document.documentElement && document.documentElement.lang) || 'en';
     }
 
+    // A site written in Arabic, Hebrew, Persian or Urdu: its pages say
+    // dir="rtl" and load Bootstrap's right-to-left file on the way out
+    // (pg_tr_rtl_page()), so the canvas and the preview do too. The tree, the
+    // assets and the exported HTML keep the usual file.
+    function _sdDocRtl() {
+        var langs = (typeof sdDesign !== 'undefined' && sdDesign && Array.isArray(sdDesign.siteLanguages)) ? sdDesign.siteLanguages : [];
+        return !!(langs[0] && langs[0].rtl);
+    }
+    function _sdDirSheet(href) {
+        return _sdDocRtl()
+            ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
+            : href;
+    }
+
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
     // button, a scroller's previous / next buttons; the theme switch is an
@@ -10675,11 +10689,11 @@ const StyleDesigner = (function () {
         }
         // The editor's view of the design sits on <html>, where the theme
         // switchers' engine writes it too (applyCanvasTheme()).
-        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
+        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
             _sdConsoleHookScript() +
-            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
+            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
@@ -21851,6 +21865,7 @@ const StyleDesigner = (function () {
             __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
             __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
             __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
+            __item_contents: _sdT('Contents') + ': 1 × ' + _sdT('Ceramic Mug'),
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
             __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
@@ -22094,7 +22109,7 @@ const StyleDesigner = (function () {
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
             __account_title: bill[2], __document_count: '2',
-            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open),
+            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
             __invoice_status: _sdT('{var:1} days overdue', [String(m.overdue_days)]),
@@ -39074,7 +39089,7 @@ const StyleDesigner = (function () {
         // ── CSS: external links ──
         var cssHrefs = [];
         cssRows.forEach(function(f) {
-            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdAssetHref(f));
+            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdDirSheet(_sdAssetHref(f)));
         });
         _sdSyncCanvasLinks('pg-ext-css-', cssHrefs, true);
         // The editor's own Bootstrap Icons sheet (its toolbars draw with it)
@@ -53532,6 +53547,7 @@ const StyleDesigner = (function () {
             ['__account_title',        _sdT('Account name')],
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
+            ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
             ['__document_count',       _sdT('Number of documents listed')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
@@ -54280,6 +54296,7 @@ const StyleDesigner = (function () {
             ['__item_ship_to',           _sdT('This item\'s shipping address')],
             ['__item_preorder_label',    _sdT('Pre-order note')],
             ['__item_member_line',       _sdT('Member number and where the membership is open (HTML)')],
+            ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
             // The item form and gift card parts' boxes show by these; their
             // rows are the order.item_forms and order.item_gift_cards lists.
             ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
@@ -58629,6 +58646,7 @@ const StyleDesigner = (function () {
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
             ['has_overdue',        _sdT('Something is overdue')],
+            ['has_held_money',     _sdT('The account holds money no invoice has taken')],
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],
@@ -77158,6 +77176,7 @@ const StyleDesigner = (function () {
                 ['__item_image_alt',         _sdT('Image alt text')],
                 ['__item_url',               _sdT('Product detail page URL')],
                 ['__item_ship_to',           _sdT('This item\'s shipping address')],
+                ['__item_contents',          _sdT('Contents of the bundle as it was sold')],
                 ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
                 ['__item_has_gift_card',     _sdT('Has gift cards (1 or empty)')]
             ].concat(SW_ORDER_LINE_ENTITY_TOKENS, SW_PRODUCT_ENTITY_TOKENS)
@@ -78231,7 +78250,8 @@ const StyleDesigner = (function () {
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
                             text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
-                        ])
+                        ]),
+                        text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
                     ]),
                     text('div', 'fw-semibold text-nowrap', _sdT('Row total'), '₺99,90', '__item_total')
                 ])
@@ -81767,7 +81787,12 @@ const StyleDesigner = (function () {
                                     _bindings: { text: '__item_short_description' } }),
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('Stock code'), cssClass: 'text-muted small mb-0 font-monospace',
-                                    _bindings: { text: '__item_number' } })
+                                    _bindings: { text: '__item_number' } }),
+                                // What a bundle held when it was sold.
+                                createNode('content', { contentType: 'paragraph',
+                                    text: _sdT('Contents of the bundle as it was sold'), cssClass: 'text-muted small mb-0',
+                                    _bindings: { text: '__item_contents', show_if: '__item_contents' },
+                                    _bindParams: { show_if: { op: 'not_empty' } } })
                             ]),
                             // Qty + line total stack on right
                             createNode('semantic', { tag: 'div', cssClass: 'text-end flex-shrink-0', customName: _sdT('Quantity/Amount') }, [
@@ -83154,6 +83179,8 @@ const StyleDesigner = (function () {
                         createNode('content', { contentType: 'link', text: _sdT('Download the statement'), href: '#', cssClass: 'btn btn-sm btn-outline-secondary ms-auto',
                             _bindings: { href: '__statement_url' } })
                     ]),
+                    createNode('semantic', { tag: 'div', cssClass: 'alert alert-info', text: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'), customName: _sdT('Unallocated Money'),
+                        _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),
@@ -87673,6 +87700,7 @@ const StyleDesigner = (function () {
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
+        if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
 
         // Replace the <meta_tags> placeholder with the design's and the page's
@@ -87707,7 +87735,7 @@ const StyleDesigner = (function () {
         }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
-            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
+            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
             '<!--pg-theme-slot-->' +
             (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : ''));
 
@@ -87748,7 +87776,7 @@ const StyleDesigner = (function () {
                 return;
             }
             if (f.type === 'external-css') {
-                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + f.content.trim() + '">\n';
+                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + _sdDirSheet(f.content.trim()) + '">\n';
                 if (_pvTheme && _sdIsBootstrapCssHref(f.content)) { _pvExtCss += _pvTheme + '\n'; _pvThemeDone = true; }
             } else {
                 if (f.content) _pvInlineCss += '/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content + '\n';

@@ -4290,7 +4290,11 @@ function update_multiple_submitted_form_address_names($custom_form_page_id)
 }
 // Create a function that will update the address name for a submitted form
 // for pretty URL feature.
-function update_submitted_form_address_name($submitted_form_id)
+//
+// $own_save is false where a form's records are gone through without a save of
+// their own: a record left without a name because its title is in another
+// alphabet then stays as it is, and gets one when it is saved itself.
+function update_submitted_form_address_name($submitted_form_id, $own_save = true)
 {
     // The address name comes from a slug field of a collection form when it
     // has a value, else from the Title field (the one with the RSS title
@@ -4324,6 +4328,14 @@ function update_submitted_form_address_name($submitted_form_id)
     // it was on the site, which pg_record_old_address_saved() keeps.
     $record = db_item("SELECT page_id, address_name, complete FROM forms WHERE id = '" . escape($submitted_form_id) . "'");
     $custom_form_page_id = is_array($record) ? $record['page_id'] : '';
+    $stored_name = is_array($record) ? (string) $record['address_name'] : '';
+    if (!$own_save && ($stored_name === '') && (pg_address_name_of_ascii(pg_transliterate_to_ascii($title)) === '')) {
+        return '';
+    }
+    // A name made of this title before the table knew its letters stays.
+    if (pg_address_name_kept($stored_name, $title)) {
+        return $stored_name;
+    }
     if ($address_name != '') {
         $address_name = get_unique_submitted_form_address_name(array(
             'address_name' => $address_name,
@@ -4358,10 +4370,18 @@ function create_address_name($content)
     // Turkish title lost its keywords entirely: "Bulut Bilişimin Avantajları"
     // produced "bulut-bili-imin-avantajlar".
     //
-    // pg_transliterate_to_ascii() is the table catalog addresses already use,
+    // pg_address_to_ascii() is the table catalog addresses already use,
     // so a product and a post now spell the same word the same way.
-    $address_name = pg_transliterate_to_ascii($content);
-    $address_name = mb_strtolower($address_name);
+    $address_name = pg_address_name_of_ascii(pg_address_to_ascii($content));
+    // Cut before the name is looked up, with room for its number: cut later by
+    // the column, two long titles would end up under one name.
+    return (strlen($address_name) > PG_ADDRESS_NAME_MAX) ? rtrim(substr($address_name, 0, PG_ADDRESS_NAME_MAX), '-') : $address_name;
+}
+// The address name of a text whose letters are already spelled in ASCII; what
+// is left of another script becomes a dash. Not cut to the column.
+function pg_address_name_of_ascii($content)
+{
+    $address_name = mb_strtolower($content);
     // Convert a few symbols to their english equivalent.
     $address_name = str_replace('@', ' at ', $address_name);
     $address_name = str_replace('%', ' percent ', $address_name);

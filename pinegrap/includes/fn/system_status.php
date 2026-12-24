@@ -2382,6 +2382,7 @@ function get_system_status_checks()
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
+    //   mailbox   → automatic e-mails
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2446,6 +2447,7 @@ function get_system_status_checks()
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
         'Unpaid Transfers'         => 'Transfers',
+        'Automatic E-mails'        => 'Auto E-mails',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2489,6 +2491,7 @@ function get_system_status_checks()
         'Unlisted Proxy',
         'Payment Mode',
         'Unpaid Transfers',
+        'Automatic E-mails',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5184,6 +5187,26 @@ function get_system_status_checks()
             pg_transfer_cancel_wait_text($transfer_wait['count'], $transfer_wait['until']),
             lang(array('string' => 'Until {var:1}', 'vars' => array(pg_maintenance_time_text($transfer_wait['until'])))),
             OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_transfer_cancel_orders_url($transfer_wait['oldest'], time())
+        );
+    }
+
+    // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
+    //
+    // A tile only while a profile of automatic e-mails is on and the campaign
+    // job is off or has not run for a day. Scheduled Tasks passes over a job
+    // its own setting stops. Reported, not scored, like Product Feeds.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+    $automatic_mail = pg_automatic_mail_status(time());
+
+    if ($automatic_mail !== null) {
+        $output .= $makeIcon(
+            'bi-mailbox',
+            'fg-warning',
+            'Automatic E-mails',
+            pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
+            lang('Not sent'),
+            pg_settings_link('mail_sending', 'pgset-mail-campaign')
         );
     }
 

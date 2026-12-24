@@ -144,8 +144,7 @@ function test_import_squarespace_customers()
 	pg_assert_same('ayse@example.com', $ayse['data']['email_address'], 'address in lower case');
 	pg_assert_same('Demir Ltd, Bağdat Cd. 10, İstanbul 34730, TR', $ayse['data']['description'], 'billing first, kept whole');
 	pg_assert_same(array('vip', 'wholesale'), $ayse['data']['tags'], 'tags');
-	pg_assert_false($ayse['data']['opt_in'], 'no consent column');
-	pg_assert_false($items['squarespace:email:john@example.com']['data']['opt_in'], 'never subscribed');
+	pg_assert_same(null, $ayse['data']['opt_in'], 'no consent column, no answer');
 	pg_assert_same(array('title' => 'Ayşe Demir', 'detail' => 'ayse@example.com'), pg_import_squarespace_plan($ayse), 'plan');
 }
 

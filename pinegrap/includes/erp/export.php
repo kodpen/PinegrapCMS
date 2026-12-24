@@ -38,7 +38,7 @@ if (!defined('ERP_EXPORT_MAX_ROWS')) {
 }
 
 /**
- * How many invoices are read, with their lines, and written at a time.
+ * How many records (an invoice with its lines) are read and written at a time.
  */
 if (!defined('ERP_EXPORT_READ_AT_ONCE')) {
     define('ERP_EXPORT_READ_AT_ONCE', 500);
@@ -142,7 +142,8 @@ function erp_export_columns($profile)
             // exported here can be loaded back.
             return array(lang('Name'), lang('Type'), lang('Taxpayer'), erp_tax_id_label(), lang('Tax Office'), lang('E-mail Address'),
                 lang('Phone Number'), lang('Address'), lang('District'), lang('City'), lang('State / Province'), lang('Postal Code'), lang('Country'),
-                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance'), lang('Account ID'));
+                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance'), lang('Account ID'),
+                lang('Document language'));
 
         case 'csv_invoices':
             // A second tax, where the store names one, adds its columns at the
@@ -340,11 +341,12 @@ function erp_export_not_exported_sql($entity, $id_column, $profile)
 }
 
 /**
- * Accounts for an accounts profile.
+ * Which accounts an accounts profile writes, by title. Their rows are read a
+ * part at a time (erp_export_load_accounts()).
  *
  * @param array $filters
  * @param array $profile
- * @return array
+ * @return array ids
  */
 function erp_export_fetch_accounts($filters, $profile)
 {
@@ -358,7 +360,42 @@ function erp_export_fetch_accounts($filters, $profile)
         $where .= erp_export_not_exported_sql('account', 'a.id', $profile);
     }
 
-    return (array) db_items("SELECT a.* FROM erp_accounts a WHERE " . $where . " ORDER BY a.title ASC, a.id ASC LIMIT " . (int) ERP_EXPORT_MAX_ROWS);
+    return array_map('intval', (array) db_values("SELECT a.id FROM erp_accounts a WHERE " . $where . " ORDER BY a.title ASC, a.id ASC LIMIT " . (int) ERP_EXPORT_MAX_ROWS));
+}
+
+/**
+ * The accounts of a part of the file, in the order of $ids.
+ *
+ * @param array $ids
+ * @return array|null null when one of them could not be read
+ */
+function erp_export_load_accounts($ids)
+{
+    $accounts = (array) db_items("SELECT * FROM erp_accounts WHERE id IN (" . implode(',', array_map('intval', $ids)) . ")", 'id');
+
+    return erp_export_in_order($ids, $accounts);
+}
+
+/**
+ * Rows read by id, put in the order of $ids. Pure.
+ *
+ * @param array $ids
+ * @param array $rows id => row, in any order
+ * @return array|null null when one of them is missing
+ */
+function erp_export_in_order($ids, $rows)
+{
+    $ordered = array();
+
+    foreach ($ids as $id) {
+        if (!isset($rows[$id])) {
+            return null;
+        }
+
+        $ordered[] = $rows[$id];
+    }
+
+    return $ordered;
 }
 
 /**
@@ -466,28 +503,28 @@ function erp_export_load_invoices($ids)
 }
 
 /**
- * The file's rows for a list of invoices, read a part at a time as the
- * writer asks for them, so a long period is never held whole.
+ * The file's rows for a list of records, read a part at a time as the writer
+ * asks for them, so a long list is never held whole.
  *
  * @param array    $ids
- * @param callable $load    A part's ids to its invoices, null when not read
- *                          (erp_export_load_invoices())
- * @param callable $mapper  The profile's row mapper, given the invoices
+ * @param callable $load    A part's ids to its records, null when not read
+ *                          (erp_export_load_invoices() and its likes)
+ * @param callable $mapper  The profile's row mapper, given the records
  * @param object   $tally   rows is counted up; failed is set when a part was
  *                          not read, and the rows end there
  * @return Generator
  */
-function erp_export_invoice_rows($ids, $load, $mapper, $tally)
+function erp_export_part_rows($ids, $load, $mapper, $tally)
 {
     foreach (array_chunk($ids, ERP_EXPORT_READ_AT_ONCE) as $part) {
-        $invoices = $load($part);
+        $records = $load($part);
 
-        if ($invoices === null) {
+        if ($records === null) {
             $tally->failed = true;
             return;
         }
 
-        foreach ($mapper($invoices) as $row) {
+        foreach ($mapper($records) as $row) {
             $tally->rows++;
             yield $row;
         }
@@ -495,11 +532,12 @@ function erp_export_invoice_rows($ids, $load, $mapper, $tally)
 }
 
 /**
- * Collections and payments for a receipts profile.
+ * Which collections and payments a receipts profile writes, oldest first.
+ * Their rows are read a part at a time (erp_export_load_receipts()).
  *
  * @param array $filters
  * @param array $profile
- * @return array
+ * @return array ids
  */
 function erp_export_fetch_receipts($filters, $profile)
 {
@@ -519,15 +557,32 @@ function erp_export_fetch_receipts($filters, $profile)
         $where .= erp_export_not_exported_sql('receipt', 'c.id', $profile);
     }
 
-    return (array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name,
+    return array_map('intval', (array) db_values("SELECT c.id
+        FROM erp_cash_transactions c
+        LEFT JOIN erp_cash_transactions o ON c.doc_type = 'cancel' AND o.id = c.doc_id
+        WHERE " . $where . "
+        ORDER BY c.doc_date ASC, c.id ASC
+        LIMIT " . (int) ERP_EXPORT_MAX_ROWS));
+}
+
+/**
+ * The receipts of a part of the file with their account's and till's names,
+ * in the order of $ids.
+ *
+ * @param array $ids
+ * @return array|null null when one of them could not be read
+ */
+function erp_export_load_receipts($ids)
+{
+    $receipts = (array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name,
             o.doc_type AS cancelled_doc_type
         FROM erp_cash_transactions c
         LEFT JOIN erp_cash_transactions o ON c.doc_type = 'cancel' AND o.id = c.doc_id
         LEFT JOIN erp_accounts a ON c.account_id = a.id
         LEFT JOIN erp_cash_accounts t ON c.cash_account_id = t.id
-        WHERE " . $where . "
-        ORDER BY c.doc_date ASC, c.id ASC
-        LIMIT " . (int) ERP_EXPORT_MAX_ROWS);
+        WHERE c.id IN (" . implode(',', array_map('intval', $ids)) . ")", 'id');
+
+    return erp_export_in_order($ids, $receipts);
 }
 
 // -- row mappers -----------------------------------------------------------------
@@ -583,6 +638,7 @@ function erp_export_rows_csv_accounts($accounts, $profile)
             ((int) ($a['overdue_notify_customer'] ?? 1) === 1) ? lang('Yes') : lang('No'),
             erp_export_amount($a['balance'], $profile),
             (string) (int) $a['id'],
+            erp_account_language_known($a['language'] ?? ''),
         );
     }
 
@@ -895,19 +951,20 @@ function erp_export_build($profile, $filters)
 {
     $warnings = array();
     $returns_skipped = 0;
-    $records = array();
     $ids = array();
     $tally = (object) array('rows' => 0, 'failed' => false);
     $mapper = 'erp_export_rows_' . $profile['id'];
 
     switch ($profile['entity']) {
         case 'accounts':
-            $records = erp_export_fetch_accounts($filters, $profile);
+            $ids = erp_export_fetch_accounts($filters, $profile);
+            $load = 'erp_export_load_accounts';
             $entity = 'account';
             break;
 
         case 'receipts':
-            $records = erp_export_fetch_receipts($filters, $profile);
+            $ids = erp_export_fetch_receipts($filters, $profile);
+            $load = 'erp_export_load_receipts';
             $entity = 'receipt';
             break;
 
@@ -915,22 +972,14 @@ function erp_export_build($profile, $filters)
             $fetched = erp_export_fetch_invoices($filters, $profile);
             $ids = $fetched['ids'];
             $returns_skipped = (int) $fetched['returns_skipped'];
+            $load = 'erp_export_load_invoices';
             $entity = 'invoice';
             break;
     }
 
-    if ($entity === 'invoice') {
-        $rows = erp_export_invoice_rows($ids, 'erp_export_load_invoices', function ($invoices) use ($mapper, $profile) {
-            return $mapper($invoices, $profile);
-        }, $tally);
-    } else {
-        foreach ($records as $record) {
-            $ids[] = (int) $record['id'];
-        }
-
-        $rows = $mapper($records, $profile);
-        $tally->rows = count($rows);
-    }
+    $rows = erp_export_part_rows($ids, $load, function ($part) use ($mapper, $profile) {
+        return $mapper($part, $profile);
+    }, $tally);
 
     // The Paraşüt templates know four currencies and spell the lira TRL. A
     // store whose base is something else still gets its file; the operator

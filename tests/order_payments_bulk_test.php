@@ -122,6 +122,7 @@ function pg_order_record_payment($id, $user_id) {
 	global $db;
 	if ($GLOBALS['throw'] === $id) { throw new RuntimeException('test'); }
 	$db['pressed'][] = $id . ':' . $user_id;
+	$GLOBALS['held'][] = pg_order_auto_receipt_held();
 	if ($db['orders'][$id]['gift_card_short'] > 0) { $db['orders'][$id]['gift_card_short'] = 0; return true; }
 	if ($db['orders'][$id]['paid_at'] > 0) { return false; }
 	$db['orders'][$id]['paid_at'] = 1000;
@@ -194,6 +195,21 @@ function test_order_payments_bulk_with_a_till_receipts_each_open_invoice()
 			array('1004'),
 			array('1|1|11|3|100|USD|2026-12-20|cash|9', '5|5|15|3|500|USD|2026-12-20|cash|9'),
 		), 'the invoice the payment issued has its receipt too; another currency is left alone');
+}
+
+function test_order_payments_bulk_holds_back_the_automatic_receipt()
+{
+	order_payments_bulk_test_check('
+		$held = array();
+		$throw = 2;
+		pg_order_payments_record(array(1 => 100, 5 => 500, 2 => 200), $till);
+		$with = $held;
+		$held = array();
+		$throw = 0;
+		pg_order_payments_record(array(4 => 400), array("user_id" => 9, "till" => null));
+		$out = array($with, $held, pg_order_auto_receipt_held());',
+		array(array(true, true), array(false), false),
+		'while the till a person chose is written to; not in a run that writes none, nor after an error');
 }
 
 function test_order_payments_bulk_goes_on_past_an_order_that_fails()

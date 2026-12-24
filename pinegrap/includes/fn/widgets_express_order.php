@@ -5339,12 +5339,13 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             // the mask instantly puts it back. Formatters receive this flag so
             // they can skip APPENDING a trailing separator while deleting.
             var deleting = !!(ev && ev.inputType && ev.inputType.indexOf('delete') === 0);
-            var before = el.value;
+            // The digits of an Arabic or Persian keyboard are digits too.
+            var before = el.value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (c) { return c.charCodeAt(0) & 15; });
             var caret  = el.selectionStart;
             var digitsBeforeCaret = (before.slice(0, caret).match(/\d/g) || []).length;
             var digits = before.replace(/\D/g, '').slice(0, maxDigits);
             var after  = formatter(digits, deleting);
-            if (after === before) return;
+            if (after === el.value) return;
             el.value = after;
             // Walk forward until we've passed the same number of digits.
             var seen = 0, newCaret = after.length;
@@ -5587,6 +5588,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
     }
     function drawFigure(name, text) {
+        // On a right-to-left page the minus would stand after the amount
+        // (pg_rtl_text_marks()).
+        if (document.documentElement && document.documentElement.dir === 'rtl' && text.charAt(0) === '-') text = '\u200E' + text;
         document.querySelectorAll('.pg-eo-' + name + '-formatted').forEach(function (el) { el.textContent = text; });
     }
     function drawTotal(cents) {

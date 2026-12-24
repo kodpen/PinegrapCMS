@@ -1221,6 +1221,7 @@ function ws_mail_send_answer($viewer, $check, $writer, $now)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . $conversation_id . "'");
+    ws_mail_notice_answered($conversation);
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $item_id . "'");
     $state = is_array($item) ? ws_mail_send_hand_on($item, $check) : 'failed';

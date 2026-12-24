@@ -186,7 +186,9 @@ function test_gift_card_screen_and_list_share_one_save()
 		pg_assert_false(strpos($source, 'UPDATE gift_cards') !== false, $file . ' writes no gift card itself');
 	}
 
-	pg_assert_contains('pg_gift_card_list_row_cells(', $list, 'the list draws its rows as the answer does');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list.php');
+
+	pg_assert_contains('pg_gift_card_list_row_cells(', $source, 'the list draws its rows as the answer does');
 }
 
 function test_gift_card_quick_log_line_masks_the_code()

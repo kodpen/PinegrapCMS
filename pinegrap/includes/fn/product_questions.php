@@ -822,6 +822,31 @@ function pg_product_question_answer_mail_due($question, $answer, $email)
 }
 
 /**
+ * The address an answer's own e-mail to the asker goes to, '' when it sends
+ * none (pg_product_question_answer_mail_due()).
+ *
+ * @param int $answer_id the answer's comment id
+ * @return string
+ */
+function pg_product_question_asker_address($answer_id)
+{
+    $answer = db_item("SELECT id, published, created_user_id, answer_of FROM comments WHERE (id = '" . (int) $answer_id . "') AND (kind = 'answer')");
+
+    if (!is_array($answer) || !$answer) {
+        return '';
+    }
+
+    $question = db_item(
+        "SELECT comments.published, comments.created_user_id, user.user_email AS email
+        FROM comments
+        LEFT JOIN user ON user.user_id = comments.created_user_id
+        WHERE (comments.id = '" . (int) $answer['answer_of'] . "') AND (comments.kind = 'question')");
+    $email = is_array($question) ? (string) ($question['email'] ?? '') : '';
+
+    return pg_product_question_answer_mail_due($question, $answer, $email) ? trim($email) : '';
+}
+
+/**
  * Mail the asker that their question has an answer: the newest published
  * answer, once each time an answer is first published (edit_comment.php's
  * Answer box, add_comment.php when staff answer from the page), or the
@@ -829,9 +854,12 @@ function pg_product_question_answer_mail_due($question, $answer, $email)
  * (pg_product_question_published()). Answers whether a mail was queued.
  *
  * @param mixed $question_id
+ * @param array $told the administrators' addresses the answer was mailed to:
+ *                    an asker among them has heard of it
+ *                    (pg_comment_mail_recipients())
  * @return bool
  */
-function pg_product_question_answer_mail($question_id)
+function pg_product_question_answer_mail($question_id, array $told = array())
 {
     $id = (is_scalar($question_id) && !is_bool($question_id)) ? (int) $question_id : 0;
 
@@ -860,7 +888,8 @@ function pg_product_question_answer_mail($question_id)
         LIMIT 1");
     $email = isset($question['email']) ? (string) $question['email'] : '';
 
-    if (!pg_product_question_answer_mail_due($question, $answer, $email)) {
+    if (!pg_product_question_answer_mail_due($question, $answer, $email)
+        || !pg_comment_mail_recipients(array('administrator' => $told, 'asker' => array($email)))['asker']) {
         return false;
     }
 
@@ -928,9 +957,15 @@ function pg_product_question_published($comment_id)
         return false;
     }
 
-    $question_id = pg_product_question_published_mail_id(db_item("SELECT id, kind, answer_of FROM comments WHERE id = '" . $id . "'"));
+    $row = db_item("SELECT id, kind, answer_of FROM comments WHERE id = '" . $id . "'");
+    $question_id = pg_product_question_published_mail_id($row);
 
-    return ($question_id > 0) && pg_product_question_answer_mail($question_id);
+    if ($question_id <= 0) {
+        return false;
+    }
+
+    // A held answer told the administrators when it was written.
+    return pg_product_question_answer_mail($question_id, ($row['kind'] === 'answer') ? pg_comment_admin_told($id) : array());
 }
 
 /**

@@ -390,7 +390,8 @@ function test_bundle_card_search_says_why_a_product_is_refused()
 	$start = strpos($search, "if (\$request === 'search_products') {");
 	$block = substr($search, $start, strpos($search, "if (\$request === 'search_customers')") - $start);
 
-	pg_assert_contains('selection_type, recurring, grant_private_access', $block, 'the columns the rule reads are selected');
+	pg_assert_contains('selection_type, recurring', $block, 'the columns the rule reads are selected');
+	pg_assert_contains("pg_product_gift_select_sql('products')", $block, 'and those of what it gives');
 	pg_assert_contains("pg_bundles_ready() ? ', bundle' : ''", $block, 'the bundle flag once the step ran');
 	pg_assert_contains("'component_refusal' =>", $block, 'the answer says why');
 	pg_assert_contains('pg_bundle_component_problem($row)', $block, 'by the rule the save applies');

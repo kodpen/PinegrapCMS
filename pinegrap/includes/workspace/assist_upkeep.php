@@ -579,7 +579,8 @@ function ws_assist_up_reply_follow($record, $effects, $reply_id)
                 WHERE publish_cancel = '1' AND page_id = ? AND item_id = ? AND item_type = ?",
                 array((int) $record['page_id'], (int) $record['item_id'], (string) $record['item_type']));
         } elseif ($effect === 'announce') {
-            pg_comment_announce($reply_id);
+            // No administrator is mailed about a reply written here.
+            pg_comment_announce($reply_id, array('told' => array()));
         } elseif (($effect === 'fediverse') && function_exists('pg_config_text') && (pg_config_text('ap_settings') !== '')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
             pg_ap_reply_send($reply_id);

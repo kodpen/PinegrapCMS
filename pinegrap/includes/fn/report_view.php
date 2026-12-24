@@ -242,14 +242,15 @@ function pg_report_view_range($start, $stop)
 /**
  * The summary figures over the chart: the order count and every money
  * column the table's Grand Total row prints, in its order (the charge
- * columns only when the table shows them). Pure.
+ * columns and the two sale columns only when the table shows them). Pure.
  *
  * @param array  $grand          the grand total bucket (pg_order_report_bucket())
  * @param array  $charge_columns pg_order_report_charge_columns($grand)
  * @param string $symbol         the base currency's stored symbol
+ * @param array  $sale_columns   pg_order_report_sale_columns($grand)
  * @return array of pg_report_view_figure()
  */
-function pg_report_view_figures($grand, $charge_columns, $symbol)
+function pg_report_view_figures($grand, $charge_columns, $symbol, $sale_columns = array())
 {
     // Each column's name, icon and tone.
     $columns = array(
@@ -261,13 +262,15 @@ function pg_report_view_figures($grand, $charge_columns, $symbol)
         'surcharge' => array(lang('Card surcharge'), 'bi-credit-card', 'gray'),
         'installment_charges' => array(lang('Installment Charge'), 'bi-calendar3', 'gray'),
         'total' => array(lang('Total'), 'bi-cash-stack', 'blue'),
+        'gift_cards_sold' => array(lang('Gift cards sold'), 'bi-gift', 'violet'),
+        'net_sales' => array(lang('Net sales'), 'bi-bar-chart', 'teal'),
     );
 
     $figures = array(
         pg_report_view_figure(lang('Orders'), pg_format_number((int) ($grand['count'] ?? 0), 0), 'bi-bag', 'teal'),
     );
 
-    foreach (array_merge(array('subtotal', 'discount', 'tax', 'shipping'), (array) $charge_columns, array('total')) as $name) {
+    foreach (array_merge(array('subtotal', 'discount', 'tax', 'shipping'), (array) $charge_columns, array('total'), (array) $sale_columns) as $name) {
         $figures[] = pg_report_view_figure($columns[$name][0], pg_report_view_money($grand[$name] ?? 0, $symbol), $columns[$name][1], $columns[$name][2]);
     }
 

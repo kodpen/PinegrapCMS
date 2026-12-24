@@ -221,6 +221,29 @@ function list_view_export_rows_orders()
 	return array('columns' => pg_order_page_list_columns(true, array()), 'cells' => pg_order_page_list_row($order, $context)['cells']);
 }
 
+function list_view_export_rows_gift_cards()
+{
+	$gift_card = array(
+		'id' => '7', 'code' => '4059436642850475', 'balance' => '2500', 'amount' => '5000', 'expiration_date' => '2027-11-04', 'notes' => '', 'credit_user_id' => '0',
+		'from_name' => 'Ada', 'recipient_email_address' => 'ada@example.com', 'delivery_date' => '2026-12-05',
+		'created_timestamp' => (string) list_view_export_rows_time(), 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+		'created_username' => 'ali', 'last_modified_username' => 'ali',
+	);
+
+	return array('columns' => pg_gift_card_list_columns(), 'cells' => pg_gift_card_list_row_cells($gift_card, '2026-11-05', array()));
+}
+
+function list_view_export_rows_key_codes()
+{
+	$key_code = array(
+		'id' => '7', 'code' => 'SPRING', 'offer_code' => 'SPRING', 'enabled' => '1', 'expiration_date' => '2027-11-04', 'notes' => '', 'single_use' => '0',
+		'report' => 'key_code', 'last_modified_timestamp' => (string) list_view_export_rows_time(), 'last_modified_username' => 'ali',
+		'offer_id' => '3', 'offer_description' => 'Spring offer', 'offer_status' => 'enabled', 'offer_start_date' => '2026-01-01', 'offer_end_date' => '2099-01-01',
+	);
+
+	return array('columns' => pg_key_code_list_columns(), 'cells' => pg_key_code_list_row_cells($key_code, '2026-11-05', array()));
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -311,6 +334,8 @@ function list_view_export_rows_builders()
 		'view_submitted_forms' => 'list_view_export_rows_submitted_forms',
 		'view_products' => 'list_view_export_rows_products',
 		'view_orders' => 'list_view_export_rows_orders',
+		'view_gift_cards' => 'list_view_export_rows_gift_cards',
+		'view_key_codes' => 'list_view_export_rows_key_codes',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
 		'view_waf_log' => 'list_view_export_rows_waf',

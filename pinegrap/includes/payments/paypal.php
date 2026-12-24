@@ -75,6 +75,26 @@ function pg_payment_paypal_authorize($order, $amount, $payment)
     return pg_payment_paypal_authorize_with($order, $amount, $payment, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
 }
 
+function pg_payment_paypal_earlier($order, $amount, $context)
+{
+    $settings = pg_payment_paypal_order_settings(pg_payment_paypal_settings(), $order);
+
+    // PayPal can no longer be asked, as Stripe without its keys.
+    if (($settings['client_id'] === '') || ($settings['client_secret'] === '')) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $token = pg_payment_paypal_token($settings, 'pg_payment_paypal_request');
+
+    if ($token['token'] === '') {
+        return pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $token['message'], $token['code']);
+    }
+
+    $earlier = pg_payment_paypal_earlier_with($order, $amount, $settings, 'pg_payment_paypal_request', $token['token']);
+
+    return ($earlier !== null) ? $earlier : array('success' => true, 'status' => 'none');
+}
+
 function pg_payment_paypal_complete($order, $amount, $return, $state)
 {
     return pg_payment_paypal_complete_with($order, $amount, $return, $state, pg_payment_paypal_settings(), 'pg_payment_paypal_request');

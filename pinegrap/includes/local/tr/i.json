@@ -646,6 +646,7 @@
     "In %s days": "%s gün sonra",
     "In ({var:1})": "Giren ({var:1})",
     "In 1 day": "1 gün sonra",
+    "In 1 row the Opt In cell said neither yes nor no. A new contact is not opted in by it, and contacts already on file keep their status.": "1 satırda onay hücresi ne evet ne hayır diyor. Yeni kişi bu satırla onaylı olmaz, kayıtlı kişilerin durumu değişmez.",
     "In 10 months": "10 ay sonra",
     "In 3 days": "3 gün sonra",
     "In 4 months": "4 ay sonra",
@@ -957,6 +958,7 @@
     "In your podcast app": "Podcast uygulamanızda",
     "In your {var:1} account: {var:2}.": "{var:1} hesabınızda: {var:2}.",
     "In {var:1}": "{var:1} cinsinden",
+    "In {var:1} rows the Opt In cell said neither yes nor no. New contacts are not opted in by it, and contacts already on file keep their status.": "{var:1} satırda onay hücresi ne evet ne hayır diyor. Yeni kişiler bu satırlarla onaylı olmaz, kayıtlı kişilerin durumu değişmez.",
     "In {var:1} › System users, add a system user and assign it the app and the WhatsApp account. Then press Generate token: choose the app, Never as the expiry, and the permissions whatsapp_business_messaging, whatsapp_business_management and business_management.": "{var:1} › Sistem kullanıcıları bölümünde bir sistem kullanıcısı ekleyin, ona uygulamayı ve WhatsApp hesabını atayın. Sonra Token oluştur'a basın: uygulamayı, süre olarak Hiçbir zaman'ı ve whatsapp_business_messaging, whatsapp_business_management ve business_management izinlerini seçin.",
     "In {var:1} › System users, add a system user. With Assign assets, give it the app with full control (Manage app) and the WhatsApp account with full control (Everything). Then press Generate token: choose the app, Never as the expiry (Meta suggests 60 days, and a token that expires is refused here), and the permissions whatsapp_business_messaging and whatsapp_business_management. Meta shows the token once: copy it before closing the window.": "{var:1} › Sistem kullanıcıları bölümünde bir sistem kullanıcısı ekleyin. Varlık atayarak ona uygulamayı tam kontrolle (Manage app) ve WhatsApp hesabını tam kontrolle (Everything) verin. Sonra Jeton oluştur'a basın: uygulamayı, süre olarak Asla'yı (Meta 60 gün önerir; süresi dolan jeton burada kabul edilmez) ve whatsapp_business_messaging ile whatsapp_business_management izinlerini seçin. Meta jetonu yalnızca bir kez gösterir: pencereyi kapatmadan önce kopyalayın.",
     "In {var:1}, create an app of the Business type and add WhatsApp to it. Copy its App ID and App secret from App settings › Basic.": "{var:1} üzerinde İşletme türünde bir uygulama oluşturun ve ona WhatsApp'ı ekleyin. Uygulama Kimliği ile Uygulama Gizli Anahtarı'nı Uygulama ayarları › Temel sayfasından kopyalayın.",
@@ -1805,6 +1807,10 @@
     "It is the yeast, the temperature and the time, not the colour; here is what each one brings to the glass.": "Farkı renk değil; maya, sıcaklık ve zaman yaratır. İşte her birinin bardağa kattıkları.",
     "It is too long for one text layer.": "Tek bir yazı katmanı için çok uzun.",
     "It is used in other designs too: {var}": "Başka tasarımlarda da kullanılıyor: {var}",
+    "It is written as an exchange gain dated {var:1}, the day of the last movement in {var:2}.": "{var:1} tarihli kur farkı kârı olarak yazılır; bu, {var:2} cinsinden son hareketin günüdür.",
+    "It is written as an exchange gain dated {var:1}, the first open day: the last movement in {var:2} is in the locked period.": "{var:1} tarihli kur farkı kârı olarak yazılır; bu, ilk açık gündür: {var:2} cinsinden son hareket kilitli dönemdedir.",
+    "It is written as an exchange loss dated {var:1}, the day of the last movement in {var:2}.": "{var:1} tarihli kur farkı zararı olarak yazılır; bu, {var:2} cinsinden son hareketin günüdür.",
+    "It is written as an exchange loss dated {var:1}, the first open day: the last movement in {var:2} is in the locked period.": "{var:1} tarihli kur farkı zararı olarak yazılır; bu, ilk açık gündür: {var:2} cinsinden son hareket kilitli dönemdedir.",
     "It is written from right to left.": "Sağdan sola yazılmış.",
     "It is written over every software file. Changes made to those files by hand are lost; files that are not in the package stay where they are. The data folder and the database are not touched.": "Paket her yazılım dosyasının üzerine yazılır. Bu dosyalarda elle yapılmış değişiklikler kaybolur; pakette olmayan dosyalar yerinde kalır. data klasörüne ve veritabanına dokunulmaz.",
     "It is your turn": "Sıra sizde",
@@ -2253,5 +2259,6 @@
     "iyzico did not say which currency this payment was taken in ({var:1}), so no refund was sent. Try again later. If it stays so, refund it in the iyzico panel, then record it on the order's return request with \"Record a refund made another way\"; the order screen has no place to record it.": "iyzico bu ödemenin hangi para biriminde alındığını bildirmedi ({var:1}); bu yüzden iade gönderilmedi. Daha sonra yeniden deneyin. Durum sürerse iadeyi iyzico panelinden yapın, sonra siparişin iade talebinde \"Başka bir yolla yapılan iadeyi kaydet\" ile kaydedin; sipariş ekranında bunu kaydedecek bir yer yok.",
     "iyzico gave no card-side reason for this refusal. The bank's own answer is shown on the payment's detail in the iyzico panel; iyzico support can say what it means.": "iyzico bu ret için karta bağlı bir neden bildirmedi. Bankanın kendi yanıtı iyzico panelinde ödemenin detayında görünür; ne anlama geldiğini iyzico destek söyleyebilir.",
     "iyzico kept the replaced card of subscription #{var:1}: {var:2}.": "iyzico, {var:1} numaralı aboneliğin değiştirilen kartını silmedi: {var:2}.",
-    "iyzico logo address": "iyzico logosunun adresi"
+    "iyzico logo address": "iyzico logosunun adresi",
+    "iyzico names payment {var:1} of {var:2} {var:3}, which is not what the order was sent away with.": "iyzico'nun bildirdiği ödeme {var:1} ({var:2} {var:3}), siparişin gönderildiği ödemeyle uyuşmuyor."
 }

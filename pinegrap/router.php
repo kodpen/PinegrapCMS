@@ -555,6 +555,30 @@ if ($short_link && !empty($short_link['is_pattern'])) {
     $short_link = null;
 }
 
+// The address of a pattern link asked for again with the link's id
+// (pg_short_link_not_found()): its destination is not open to everybody, so
+// the destination answers, not the 404 the address would get.
+$short_link_captures = array();
+
+if (!$short_link && isset($_GET['pg_link']) && is_string($_GET['pg_link']) && ctype_digit($_GET['pg_link'])) {
+    router_short_link_module();
+    $pattern_result = mysqli_query(db::$con, $short_link_select . "
+        WHERE short_links.id = '" . (int) $_GET['pg_link'] . "'");
+    $pattern = $pattern_result ? mysqli_fetch_assoc($pattern_result) : null;
+
+    if (is_array($pattern) && !empty($pattern['is_pattern']) && empty($pattern['recycled']) && ((string) $pattern['destination_type'] !== 'workspace_guest')) {
+        foreach (array_unique(array($short_link_name, pg_short_link_path_name($short_link_name))) as $pattern_name) {
+            $captures = pg_short_link_pattern_captures($pattern['name'], trim($pattern_name, '/'));
+
+            if ($captures !== null) {
+                $short_link = $pattern;
+                $short_link_captures = $captures;
+                break;
+            }
+        }
+    }
+}
+
 // A link whose page or file was deleted has nothing to show: the address is
 // answered as if no link had it (a 404, or a pattern), not with the home page
 // an empty page name would draw.
@@ -577,12 +601,40 @@ if ($short_link) {
 
     // Opened once, until a time, or a guest's way into the workspace: here it
     // is decided whether this visit goes on to where the link leads.
-    router_short_link_gate($short_link, $item_name);
+    $router_link_counts = router_short_link_gate($short_link, $item_name);
 
-    // A link that sends visitors on (2026.11.0, 11.0.12) answers with the
-    // destination's own address instead of showing it here.
-    if (in_array((int) ($short_link['redirect_code'] ?? 0), array(301, 302), true)) {
-        router_short_link_redirect($short_link);
+    // A link that sends visitors on (2026.11.0, 11.0.12), or one to an
+    // address, answers with the destination's own address instead of showing
+    // it here, once the destination lets this visitor in.
+    router_short_link_answer($short_link, $router_link_counts, $short_link_captures);
+    $router_link_check = $GLOBALS['router_short_link_check'];
+
+    if ($router_link_check !== null) {
+        // What the destination's own address would be asked with.
+        parse_str((string) parse_url(pg_short_link_answer()['location'], PHP_URL_QUERY), $_GET);
+
+        if (($router_link_check['language'] !== '') && !defined('FRONTEND_LANGUAGE')) {
+            define('FRONTEND_LANGUAGE', router_translation_prefixes()[$router_link_check['language']]);
+            define('LANGUAGE_PREFIX', $router_link_check['language']);
+            define('LANGUAGE_PATH', PATH . $router_link_check['language'] . '/');
+        }
+
+        if ($router_link_check['script'] === 'file') {
+            $_GET['name'] = $router_link_check['name'];
+            require(dirname(__FILE__) . '/get_file.php');
+            exit();
+        }
+
+        if ((string) $short_link['destination_type'] !== 'url') {
+            router_short_link_address($short_link, $item_name);
+        } elseif (empty($short_link['is_pattern'])) {
+            // A pattern may still stand for the address the link leads to.
+            define('PG_SHORT_LINK_PATH', $router_link_check['name']);
+        }
+
+        $_GET['page'] = $router_link_check['name'];
+        require(dirname(__FILE__) . '/get_page.php');
+        exit();
     }
 
     // Prepare destination differently based on the destination type.
@@ -627,54 +679,12 @@ if ($short_link) {
             }
 
 
-            // The address this link answers at, for the page's language
-            // links and the automatic language redirect (/en/<name> answers
-            // too, pg_lang_short_link_path()). Not for a link opened once,
-            // which a second request finds spent, nor for a token address,
-            // which is kept out of every later address.
-            if (((string) ($short_link['link_mode'] ?? 'permanent') !== 'once') && ((string) $short_link['name'] !== '')) {
-                define('PG_SHORT_LINK_ADDRESS', $item_name);
-            }
+            router_short_link_address($short_link, $item_name);
 
             $_GET['page'] = $page_path;
             require(dirname(__FILE__) . '/get_page.php');
             exit();
 
-            break;
-        
-        // If the destination type is URL then forward visitor to URL.
-        case 'url':
-            // The address is completed as a 301 link's is (a full address
-            // as it is, /x from the host's root, x below the site) by
-            // pg_short_link_location(), without the visitor's query string but
-            // for the tracking code on an address of this site.
-            // Rebuilt from parse_url() before, it lost the port and the user
-            // part of a full address and sent other characters unencoded.
-            $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
-            $config = mysqli_fetch_assoc($result);
-
-            $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
-
-            // The tag a campaign e-mail writes beside its code goes along with it.
-            if (($carried !== '') && (($_GET['utm_medium'] ?? '') === 'email') && (strpos((string) $short_link['url'], 'utm_medium=') === false)) {
-                $carried .= '&utm_medium=email';
-            }
-
-            $url = pg_short_link_location($short_link, array(), $carried, $config['url_scheme'] . $config['hostname'], PATH, PATH);
-
-            // A link that closes is not remembered by the browser as a
-            // permanent move: the next visit has to ask again.
-            $permanent = ((($short_link['link_mode'] ?? 'permanent') === 'permanent') && ((int) ($short_link['expires_at'] ?? 0) === 0));
-
-            // Nobody chose a permanent move here, and a browser keeps a 301
-            // for good: after the link's address was corrected it went on to
-            // the earlier one for everybody who had opened it before.
-            if ($permanent) {
-                header('Cache-Control: private, no-cache');
-            }
-
-            header('Location: ' . $url, true, $permanent ? 301 : 302);
-            exit();
             break;
     }
 }
@@ -721,51 +731,118 @@ function router_utf8_name($name)
 }
 
 /**
- * Sends the visitor of a short link that answers with a redirect to the
- * destination's own address, with the link's status (pg_short_link_status():
- * 301 or 302, 302 for a link that closes) and the visitor's query string. The
- * address is written by pg_short_link_location()
- * (includes/fn/short_link_redirects.php), loaded here on its own: the module
- * runs no query and needs nothing of functions.php for this. A link whose
- * destination is gone (a deleted page or file) never gets here: the router
- * answers its address as if no link had it.
+ * Settles how a short link answers, and answers at once when nothing is left
+ * to ask: a link with a 301 or 302 (pg_short_link_status(): 302 for a link
+ * that closes) goes to the destination's own address with the visitor's query
+ * string, a link to an address goes there without it. The address is written
+ * by pg_short_link_location() (includes/fn/short_link_redirects.php), loaded
+ * here on its own.
  *
- * @param array $short_link The row with page_name and the catalog address names
+ * Returns when the destination is shown at the link's address, or, with what
+ * has to be asked in $GLOBALS['router_short_link_check'], when it is not open
+ * to everybody: its own script then sends the visitor on, or answers them as
+ * it does at the destination's address (pg_short_link_answer_open()).
+ *
+ * @param array  $short_link The row with page_name, file_name and the catalog address names
+ * @param string $counts     What router_short_link_gate() left to do
+ * @param array  $captures   What the stars of a pattern matched
  * @return void
  */
-function router_short_link_redirect($short_link)
+function router_short_link_answer($short_link, $counts, $captures)
 {
-    router_short_link_module();
+    $GLOBALS['router_short_link_check'] = null;
 
-    $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
-    $config = mysqli_fetch_assoc($result);
-
-    if ((string) $short_link['destination_type'] === 'file') {
-        $file = mysqli_query(db::$con, "SELECT name FROM files WHERE id = '" . (int) $short_link['file_id'] . "'");
-        $file_row = $file ? mysqli_fetch_assoc($file) : null;
-        $short_link['file_name'] = is_array($file_row) ? (string) $file_row['name'] : '';
-    }
-
-    $request = (string) REQUEST_URL;
-    $request = substr($request, 0, strcspn($request, '#'));
-    $mark = strpos($request, '?');
-
-    $location = pg_short_link_location(
-        $short_link,
-        array(),
-        ($mark === false) ? '' : (string) substr($request, $mark + 1),
-        $config['url_scheme'] . $config['hostname'],
-        PATH,
-        defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH);
+    $answer = array(
+        'id' => (int) $short_link['id'],
+        'counts' => $counts,
+        'item' => in_array((string) $short_link['destination_type'], array('product_group', 'product'), true),
+    );
 
     $code = pg_short_link_status($short_link);
 
-    if (($location === '') || ($code === 0)) {
+    // A pattern always redirects.
+    if (($code === 0) && !empty($short_link['is_pattern'])) {
+        $code = 301;
+    }
+
+    $to_address = ($code === 0) && ((string) $short_link['destination_type'] === 'url');
+
+    if (($code === 0) && !$to_address) {
+        pg_short_link_answer($answer);
         return;
+    }
+
+    $result = mysqli_query(db::$con, "SELECT url_scheme, hostname FROM config") or router_output_error('Query failed.');
+    $config = mysqli_fetch_assoc($result);
+    $query = pg_short_link_query_without_pattern(pg_short_link_request_query(REQUEST_URL));
+    $language = defined('LANGUAGE_PATH') ? LANGUAGE_PATH : PATH;
+
+    // An address is completed as a 301 link's is (a full address as it is,
+    // /x from the host's root, x below the site), without the visitor's query
+    // string but for the tracking code on an address of this site.
+    if ($to_address) {
+        $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
+
+        // The tag a campaign e-mail writes beside its code goes along with it.
+        if (($carried !== '') && (($_GET['utm_medium'] ?? '') === 'email') && (strpos((string) $short_link['url'], 'utm_medium=') === false)) {
+            $carried .= '&utm_medium=email';
+        }
+
+        $query = $carried;
+
+        // A link that closes is not remembered by the browser as a
+        // permanent move: the next visit has to ask again.
+        $code = pg_short_link_closes($short_link) ? 302 : 301;
+    }
+
+    $location = pg_short_link_location($short_link, $captures, $query, $config['url_scheme'] . $config['hostname'], PATH, $language);
+
+    // In the Recycle Bin: the page or file answers at the link's address.
+    if ($location === '') {
+        pg_short_link_answer($answer);
+        return;
+    }
+
+    $check = pg_short_link_destination_check($short_link, $location, $config['hostname'], PATH, router_translation_prefixes());
+
+    if ($check !== null) {
+        $GLOBALS['router_short_link_check'] = $check;
+        pg_short_link_answer(array('location' => $location, 'code' => $code, 'item' => $check['item'], 'open' => $check['open']) + $answer);
+        return;
+    }
+
+    // Counted, or the one-time link spent; the redirect itself is written
+    // here, as it is kept like any other one.
+    pg_short_link_answer($answer);
+    pg_short_link_answer_open();
+
+    // Nobody chose a permanent move here, and a browser keeps a 301 for good:
+    // after the link's address was corrected it went on to the earlier one
+    // for everybody who had opened it before.
+    if ($to_address && ($code === 301)) {
+        header('Cache-Control: private, no-cache');
     }
 
     header('Location: ' . $location, true, $code);
     exit();
+}
+
+/**
+ * The address a link answers at, for the page's language links and the
+ * automatic language redirect (/en/<name> answers too,
+ * pg_lang_short_link_path()). Not for a link opened once, which a second
+ * request finds spent, nor for a token address, which is kept out of every
+ * later address.
+ *
+ * @param array  $short_link the row
+ * @param string $item_name  what was asked for
+ * @return void
+ */
+function router_short_link_address($short_link, $item_name)
+{
+    if (((string) ($short_link['link_mode'] ?? 'permanent') !== 'once') && ((string) $short_link['name'] !== '')) {
+        define('PG_SHORT_LINK_ADDRESS', $item_name);
+    }
 }
 
 /**
@@ -995,6 +1072,9 @@ function router_language_file_redirect($rest)
  *
  * @param array  $short_link the row
  * @param string $token      what was asked for: the token, for a link that has one
+ * @return string what is left to do once the destination lets the visitor in
+ *                (pg_short_link_answer_open()): 'once' to spend the link,
+ *                'visit' to count the visit, '' for neither
  */
 function router_short_link_gate($short_link, $token)
 {
@@ -1002,7 +1082,7 @@ function router_short_link_gate($short_link, $token)
     $expires = (int) ($short_link['expires_at'] ?? 0);
 
     if (($mode === 'permanent') && ($expires === 0) && ((string) $short_link['destination_type'] !== 'workspace_guest')) {
-        return;
+        return '';
     }
 
     $now = time();
@@ -1022,7 +1102,7 @@ function router_short_link_gate($short_link, $token)
     }
 
     if (($expires > 0) && ($expires <= $now)) {
-        router_short_link_gone('expired');
+        pg_short_link_gone('expired');
     }
 
     // get_file.php would mark a public file it shows at this address as kept
@@ -1034,7 +1114,7 @@ function router_short_link_gate($short_link, $token)
     if ($mode === 'once') {
 
         if ((int) ($short_link['used_at'] ?? 0) > 0) {
-            router_short_link_gone('used');
+            pg_short_link_gone('used');
         }
 
         // A messenger drawing a preview of the link, a crawler or a HEAD
@@ -1059,16 +1139,7 @@ function router_short_link_gate($short_link, $token)
             exit();
         }
 
-        // Spent by the first request that gets here: one UPDATE on the row
-        // that still has no used_at, so of two at once only one changes it.
-        mysqli_query(db::$con, "UPDATE short_links SET used_at = '" . $now . "', use_count = use_count + 1, last_used_at = '" . $now . "'
-            WHERE id = '" . (int) $short_link['id'] . "' AND used_at = 0");
-
-        if (mysqli_affected_rows(db::$con) !== 1) {
-            router_short_link_gone('used');
-        }
-
-        return;
+        return 'once';
     }
 
     // A timed link's visits counted as the screens show them ("opened"): a
@@ -1077,19 +1148,10 @@ function router_short_link_gate($short_link, $token)
     $client = function_exists('waf_classify_bot') ? waf_classify_bot((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) : array('class' => 'human');
 
     if (pg_short_link_visit_kind((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER, (string) $client['class']) === 'person') {
-        mysqli_query(db::$con, "UPDATE short_links SET use_count = use_count + 1, last_used_at = '" . $now . "' WHERE id = '" . (int) $short_link['id'] . "'");
+        return 'visit';
     }
-}
 
-/**
- * A short link that no longer opens: to the page that says so.
- *
- * @param string $why used | expired
- */
-function router_short_link_gone($why)
-{
-    header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/short_link_gone.php?r=' . (($why === 'used') ? 'used' : 'expired'), true, 302);
-    exit();
+    return '';
 }
 
 /**
