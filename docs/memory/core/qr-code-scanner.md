@@ -16,14 +16,14 @@ module: qr
 
 ## When is a text new?
 - One showing is one text, however long it is held. Out of view for two seconds, it is a new one. Another code is new at once.
-- The screen's `text` callback answers `false` while it is busy: the text is offered again. `again(ms)` offers a text still in view once more (no answer came).
+- The screen's `found` callback answers `false` while it is busy: the text is offered again. `again(ms)` offers a text still in view once more (no answer came).
 
 ## When is the camera let go?
 - Stop, page left, tab hidden, phone locked. After the last three it opens again by itself when the page is back, unless Stop was pressed.
 - A camera that ends while in use (another app took it, it was unplugged) says so and gives the button back.
 
 ## What does the screen say when there is no camera?
-- A reason each: refused, missing, taken by another app, page opened over http, a browser that gives pages no camera, the reader not loaded. The typed code works in every case; the volunteer page has none and points to the phone's own camera.
+- A reason each: refused, missing, taken by another app, page opened over http, a browser that gives pages no camera, the reader not loaded, the camera lost while in use. The typed code works in every case; the volunteer page has none and points to the phone's own camera.
 
 Test: `tests/qr_scan_test.php` (Node), `tests/event_check_in_door_test.php`.
 
