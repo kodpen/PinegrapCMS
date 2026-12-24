@@ -94,6 +94,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'task_overdue'       => 'tasks',
         'task_assistant'     => 'tasks',
         'calendar_refused'   => 'tasks',
+        'timer_kept'         => 'tasks',
         // A note, or the notes screen.
         'note_shared'        => 'notes',
         'note_updated'       => 'notes',
