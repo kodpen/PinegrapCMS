@@ -1905,7 +1905,19 @@ function pg_backup_remote_record($result)
     log_activity(lang(array('string' => 'The remote backup copy failed: {var:1}', 'vars' => array($error))), 'SYSTEM');
 
     // A backup that exists only on the server it protects is lost with that
-    // server, so the failed copy is worth telling someone about.
+    // server, so the failed copy is worth telling someone about - unless
+    // the destination's connected account stopped and that was told: one
+    // cause, one alert.
+    list($type, $config) = pg_backup_remote_config();
+
+    if (pg_backup_cloud_is_type($type)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+        if (pg_connect_stopped_told((int) ($config['connection_id'] ?? 0))) {
+            return;
+        }
+    }
+
     if (function_exists('pg_ops_alert')) {
         pg_ops_alert('backup_remote_failed', $error);
     }

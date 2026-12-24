@@ -298,6 +298,12 @@ function pg_notification_visible($notification, $rights)
 		return (($target > 0) || ($rights['role'] < 3));
 	}
 
+	// A person's own connected account that stopped
+	// (includes/fn/connect_stopped.php): addressed to them.
+	if ($action == 'connection_stopped') {
+		return ($target > 0);
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
@@ -1093,6 +1099,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = $held_words['url'];
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'connection_stopped') {
+
+		// title is the account, order_total its provider and reference_id the
+		// connection; the words are made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+		$stopped_words = pg_connect_stopped_bell_display($notification);
+		$display['title']       = h($stopped_words['title']);
+		$display['description'] = h($stopped_words['description']);
+		$display['url']         = $stopped_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-plug';
 		$display['action']      = $action;
 
 	} elseif ($action == 'booking_refused') {

@@ -1,10 +1,32 @@
 ---
 name: api-connected-accounts-stopped
-description: Who is told that a connected account stopped (status reauth) and has to be connected again: the operations alert of the site's accounts, the owner's bell row of a person's own
-module: connect
+description: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent
+module: connect_stopped
 ---
 
 ## Who is told that a connected account stopped?
-- One of the site's own accounts: the operations alert `connection_stopped`, "A connected account has to be connected again", once per stop. It names the provider and the account and opens the account's place on Connections.
-- A person's own account (`user_id` > 0): a bell row for that person alone; nobody else reads it.
-- Until this, only the Connections screen and one Site Log line said it.
+- One of the site's own accounts (`user_id` 0): the operations alert `connection_stopped`, "A connected account has to be connected again" (bell, e-mail, device banner, the chat targets that choose the code; `platform/ops-alerts.md`). Architect (2026-12-24, #19153): once per account.
+- A person's own account: a bell row for that person alone (action `connection_stopped`, `target_user_id`, `reference_id` = the account), "Your connected account has to be connected again". No e-mail, and no administrator sees it.
+- Both name the provider, the account and the features that wait (`pg_connect_stopped_text()`). Until #19393 only Connections and one Site Log line said it.
+
+## What do they open?
+- `pg_connect_stopped_place()`: the site's account its provider's page (Google, Microsoft, GitHub, Xero, QuickBooks, Paraşüt) or drawer on Connections, an MCP server its row of Site Settings; a person's own the screen that asked for it (calendar, notes, file picker, Workspace), as Connections is the manager's. A provider that gets a page of its own is added there (a test compares).
+- The alert's `notifications.product_id` carries the account id; `pg_ops_alert_code_url()` reads it.
+
+## When, and when again?
+- `pg_connect_mark_reauth()` tells only from the call that turned the row to `reauth`; later calls answer from the row. A provider that does not answer, a 5xx or `invalid_client` is no stop (`api-connected-accounts-renewal.md`).
+- Connected again or removed: `pg_connect_stopped_clear()` deletes the rows and the alert's send time, so a second stop on the same day is told again.
+- A permission found withdrawn only while the account is being disconnected tells nobody (`pg_connect_ending()`).
+- An account already in `reauth` before the update is not told; Connections shows it as before.
+
+## Which other warnings could ring for the same cause?
+- Remote backups: the failed copy keeps its Site Log line and the error on the Backups card, but `backup_remote_failed` stays silent while the destination's account is stopped and that was told (`pg_connect_stopped_told()`). Any other failure rings as before.
+- The site's mail: `mail_failures` does not count the e-mails a stopped account refused (`pg_connect_stopped_mail_sql()`, by the start of the kept error). The bell rows naming e-mails the queue gave up on stay: they say what to send again. The alert's own e-mail leaves through the same account, so then the bell, the banner and the chat targets carry it.
+- Accounting sends: held, no send fails, so `accounting_sync_failed` never rang for a stop; the connection's alert is the one.
+- Workspace mailboxes: only a red System Status tile, no message; the connection's alert is the one.
+
+## What is left?
+- TikTok Shop answers a refused renewal with a number of its own, never `invalid_grant`, so its account never turns to `reauth` and is not told.
+
+Tests: `tests/connect_stopped_test.php`.
+Related: docs/memory/api/api-connected-accounts-renewal.md, docs/memory/platform/ops-alerts.md, docs/memory/ui/bell-row-deleted-record.md
