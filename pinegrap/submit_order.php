@@ -5279,6 +5279,7 @@ function submit_order($type) {
                     
                     // if there was an error creating recurring profile with Sage, then log activity and e-mail administrator
                     if ($payment_gateway_error_message != '') {
+                        $payment_gateway_error_message .= ' ' . pg_log_lang(array('string' => 'The order keeps only the last four digits of the card, so please ask the customer for the card.'));
 
                         log_activity($payment_gateway_error_message, $_SESSION['sessionusername'] ?? '');
 

@@ -27,8 +27,30 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
 
 /**
+ * Whether nothing runs renewals on the gateway an order's card was typed for:
+ * a driver without a recurring mode (iyzico with stored-card renewals off)
+ * or Stripe (classic), which makes no recurring profile. The other legacy
+ * gateways make one; with no gateway the store charges the card by hand. Pure.
+ *
+ * @param string $payment_method orders.payment_method
+ * @param string $gateway        the Payment Gateway setting
+ * @param string $driver         pg_payment_order_driver(), '' for a legacy gateway
+ * @param string $recurring_mode pg_payment_recurring_mode() of that driver
+ * @return bool
+ */
+function pg_order_receipt_gateway_renews_nothing($payment_method, $gateway, $driver, $recurring_mode)
+{
+    if (((string) $payment_method !== 'Credit/Debit Card') || ((string) $gateway === '')) {
+        return false;
+    }
+
+    return ((string) $driver !== '') ? ((string) $recurring_mode === '') : ((string) $gateway === 'Stripe');
+}
+
+/**
  * Whether the subscription an order sold will not renew: the store charges
- * the renewals itself, the order charged nothing and kept no card. Decided
+ * the renewals itself, or nothing does on the order's gateway, and the order
+ * charged nothing and kept no card. Decided
  * by pg_subscription_checkout_card_step(), which answers 'save_card' for a
  * card that could be kept and 'no_renewal' for none. Pure.
  *
@@ -37,15 +59,16 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
  * @param string $recurring_mode pg_payment_recurring_mode() of the order's driver
  * @param bool   $card_saved     a card was kept for the order
  * @param bool   $charged_today  the order took a payment
+ * @param bool   $renews_nothing pg_order_receipt_gateway_renews_nothing()
  * @return bool
  */
-function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_saved, $charged_today)
+function pg_order_receipt_will_not_renew(array $lines, $recurring_mode, $card_saved, $charged_today, $renews_nothing = false)
 {
     $held = array_filter($lines, function ($line) {
         return (int) ($line['quantity'] ?? 1) > 0;
     });
 
-    return ($recurring_mode === 'store')
+    return (($recurring_mode === 'store') || ($renews_nothing && !$card_saved))
         && (pg_subscription_checkout_card_step($held, $recurring_mode, $card_saved, $charged_today) === 'no_renewal');
 }
 
@@ -253,7 +276,11 @@ function pg_order_receipt_no_renewal($order_id, $lines = null)
         || (pg_subscriptions_ready() && ((int) db_value("SELECT COUNT(*) FROM subscriptions WHERE order_id = '$order_id'") > 0))
         || ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '$order_id') AND (recurring_profile_id <> '')") > 0);
 
-    return pg_order_receipt_will_not_renew($lines, ($driver !== '') ? pg_payment_recurring_mode($driver) : '', $card_saved, false);
+    $recurring_mode = ($driver !== '') ? pg_payment_recurring_mode($driver) : '';
+    $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string) ECOMMERCE_PAYMENT_GATEWAY : '';
+
+    return pg_order_receipt_will_not_renew($lines, $recurring_mode, $card_saved, false,
+        pg_order_receipt_gateway_renews_nothing($order['payment_method'], $gateway, $driver, $recurring_mode));
 }
 
 /**

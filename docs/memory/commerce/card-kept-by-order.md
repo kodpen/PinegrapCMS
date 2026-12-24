@@ -10,6 +10,10 @@ module: ecommerce, order_completion
 - With no gateway the shop charges by hand: `card-data-manual-processing.md`.
 - The contact has no card column. The card as a renewal charges it is the sealed `card_ref` of the subscription (`subscriptions.md`).
 
+## What is said when the card is needed again?
+- A subscription nothing will renew: `order-receipt-membership-and-renewal.md`.
+- Sage could not make its recurring profile: the log line and the mail to the shop end with "The order keeps only the last four digits of the card, so please ask the customer for the card." The other legacy gateways' refusals are not told at all.
+
 ## Which orders charge nothing at the checkout?
 - A subscription that starts later, or one whose first amount a gift card, store credit or an offer took to 0. The card is asked for, as the order has a recurring line.
 - An order with nothing to pay and no recurring line asks for no card and keeps none.
