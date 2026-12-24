@@ -341,7 +341,9 @@ function pg_review_purchase_stands_sql($returns)
 
 /**
  * The SQL condition of the comments a product's rating counts: published,
- * from a verified purchase that still stands, with one to five stars.
+ * from a verified purchase that still stands, with one to five stars. One
+ * purchase opens one review, so each of a buyer's reviews counts
+ * (pg_comment_ratings_sql() without its one-each rule).
  *
  * @param bool|null $returns whether the returns tables exist; null asks
  * @return string
@@ -405,10 +407,7 @@ function pg_review_refresh_products($product_ids)
 
         db("UPDATE products
             LEFT JOIN (
-                SELECT comments.item_id, AVG(comments.rating) AS average, COUNT(*) AS number
-                FROM comments
-                WHERE " . pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))
-                GROUP BY comments.item_id
+                " . pg_comment_ratings_sql(pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))", false) . "
             ) AS rated ON rated.item_id = products.id
             SET
                 products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
@@ -447,17 +446,14 @@ function pg_review_refresh_all()
 
     db("UPDATE products
         LEFT JOIN (
-            SELECT comments.item_id, ROUND(AVG(comments.rating), 2) AS average, COUNT(*) AS number
-            FROM comments
-            WHERE " . pg_review_rating_sql() . "
-            GROUP BY comments.item_id
+            " . pg_comment_ratings_sql(pg_review_rating_sql(), false) . "
         ) AS rated ON rated.item_id = products.id
         SET
-            products.rating_avg = COALESCE(rated.average, 0),
+            products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
             products.rating_count = COALESCE(rated.number, 0)
         WHERE
             (products.rating_count <> COALESCE(rated.number, 0))
-            OR (products.rating_avg <> COALESCE(rated.average, 0))");
+            OR (products.rating_avg <> ROUND(COALESCE(rated.average, 0), 2))");
 
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
