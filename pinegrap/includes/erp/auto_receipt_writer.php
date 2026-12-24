@@ -471,7 +471,7 @@ function erp_auto_receipt_card_note($order_id)
         $standing = erp_auto_receipts_of_order($order_id);
 
         return empty($standing) ? '' : erp_auto_receipt_note_html(
-            lang(array('string' => 'This order waits for its payment again, but receipt #{var:1}, written when it was marked paid, still stands. Cancel it if the money did not arrive.', 'vars' => array((int) $standing[0]['id']))),
+            lang(array('string' => 'Receipt #{var:1}, written when this order was marked paid, still stands, while the order waits for its payment again. Cancel it if the money did not arrive.', 'vars' => array((int) $standing[0]['id']))),
             erp_can_open_receipt() ? array(array('label' => lang('Open the receipt'), 'url' => 'erp_receipt.php?id=' . (int) $standing[0]['id'])) : array()
         );
     }

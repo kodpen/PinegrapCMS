@@ -1974,9 +1974,8 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
- * issues on its own (pg_erp_auto_invoice()), then the receipt of the payment
- * (pg_order_auto_receipt()), the designed form's record whose fee the order
- * charged, the booking whose deposit it charged, and the sale
+ * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
+ * fee the order charged, the booking whose deposit it charged, and the sale
  * and its payment for the connected accounting service.
  *
  * @param int $order_id
