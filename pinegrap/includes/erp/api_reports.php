@@ -156,6 +156,7 @@ function erp_api_profit_report_present($report, $limit)
             'included' => !empty($report['orders']['included']),
             'count' => (int) $report['orders']['count'],
             'net' => api_money($report['orders']['net']),
+            'before_books_count' => erp_orders_kept_out_period('before', (string) $report['from'], (string) $report['to'])['count'],
         ),
     );
 }
@@ -212,6 +213,7 @@ function erp_api_profit_report_schema()
             'included' => 'boolean',
             'count' => 'integer',
             'net' => 'integer',
+            'before_books_count' => 'integer',
         ),
     );
 }

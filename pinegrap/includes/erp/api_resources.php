@@ -3705,6 +3705,10 @@ function erp_api_vat_report_present($report)
         'uninvoiced_orders' => array(
             'count' => (int) $report['orders']['count'],
             'tax' => api_money($report['orders']['tax']),
+            'outside_count' => (int) ($report['orders']['outside_count'] ?? 0),
+            'outside_tax' => api_money($report['orders']['outside_tax'] ?? 0),
+            'before_books_count' => (int) ($report['orders']['before_count'] ?? 0),
+            'before_books_tax' => api_money($report['orders']['before_tax'] ?? 0),
         ),
     );
 }
@@ -3766,6 +3770,10 @@ function erp_api_vat_report_schema()
         'uninvoiced_orders' => array(
             'count' => 'integer',
             'tax' => 'integer',
+            'outside_count' => 'integer',
+            'outside_tax' => 'integer',
+            'before_books_count' => 'integer',
+            'before_books_tax' => 'integer',
         ),
     );
 }

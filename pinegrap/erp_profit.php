@@ -206,6 +206,15 @@ if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
         'vars' => (int) $report['orders']['count'],
     )));
 }
+// The orders of the period placed before the books start: left out whatever the
+// switch says, as nothing they cost is in the books either.
+$orders_before_books = erp_orders_kept_out_period('before', $period['from'], $period['to']);
+if ($orders_before_books['count'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => '{var:1} completed order(s) of this period were placed before {var:2}, the day the books start, so they are not in these figures.',
+        'vars' => array(pg_format_number($orders_before_books['count'], 0), prepare_form_data_for_output(erp_books_start_date(), 'date', false)),
+    )));
+}
 $output_notes = empty($notes) ? '' : '<div class="alert theme-info small my-5"><ul class="mb-0 ps-5"><li>' . implode('</li><li>', $notes) . '</li></ul></div>';
 
 // Orders the invoices do not cover: said plainly, one click to count them.

@@ -971,6 +971,11 @@ function erp_profit_report($from, $to, $options = array())
  * a finished sale (erp_order_billable_sql()) whose invoice link is empty - a
  * cancelled invoice empties it again, and counts for nothing itself.
  *
+ * An order placed before the day the books start is left out: the purchases
+ * and expenses of that time are not in the books, so its sale alone would read
+ * as profit. An order invoiced outside Pinegrap stays in: the mark says who
+ * wrote its invoice, not that nothing was sold, and what it cost is here.
+ *
  * @param string $from
  * @param string $to
  * @return string  WHERE condition over orders
@@ -981,6 +986,7 @@ function erp_profit_orders_where($from, $to)
     $end = strtotime((string) $to . ' 23:59:59');
 
     return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
+        AND NOT " . erp_order_before_books_sql('orders') . "
         AND orders.order_date BETWEEN '" . (int) $start . "' AND '" . (int) $end . "'";
 }
 

@@ -1839,6 +1839,8 @@
     "Placed an order?": "Sipariş verdi mi?",
     "Placed as a software developer": "Yazılım geliştirici olarak işe yerleşti",
     "Placed as an accountant": "Muhasebeci olarak işe yerleşti",
+    "Placed before {var:1}, the day the books start, so it is not waiting for an invoice.": "Defterlerin başladığı gün olan {var:1} tarihinden önce verilmiş; bu yüzden fatura beklemiyor.",
+    "Placed before {var:1}, the day the books start. They are not offered in Invoice an Order and are not invoiced on their own; one of them can still be invoiced from its own screen.": "Defterlerin başladığı gün olan {var:1} tarihinden önce verilmiş. Siparişi Faturalandır ekranında sunulmaz ve kendiliğinden faturalanmazlar; biri yine de kendi ekranından faturalanabilir.",
     "Placed by its area. Choose “None” to place it by column and row.": "Alanına göre yerleşiyor. Sütun ve satıra göre yerleştirmek için “Yok” seçin.",
     "Placed by the firewall and lifted when they expire, or now with Release. Saving this screen does not clear them.": "Güvenlik duvarı koyar; süreleri dolunca ya da hemen Kaldır ile kalkar. Bu ekranı kaydetmek onları silmez.",
     "Placed by the firewall and released automatically when they expire. Saving this screen does not clear them.": "Güvenlik duvarı tarafından konur ve süresi dolunca otomatik kalkar. Bu ekranı kaydetmek onları temizlemez.",

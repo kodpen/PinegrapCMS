@@ -73,6 +73,14 @@ if (
     }
 }
 
+// The day the books start; a form without the field keeps the stored day.
+$erp_books_start_posted = pg_schema_has('config_text') && is_string(post_value('erp_books_start_date'));
+$erp_books_start_value = erp_books_start_read($erp_books_start_posted ? post_value('erp_books_start_date') : '');
+
+if ($erp_books_start_value['error'] !== '') {
+    $liveform->mark_error('erp_books_start_date', h($erp_books_start_value['error']));
+}
+
 // The overdue reminder recipients: every address is checked, and a wrong one
 // is named rather than dropped without a word.
 foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $erp_overdue_address) {
@@ -344,6 +352,11 @@ if ($liveform->check_form_errors()) {
             " . $sql_erp_overdue . "
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
+
+    // Orders placed before this day wait for no invoice.
+    if ($erp_books_start_posted && !erp_books_start_save($erp_books_start_value['date'])) {
+        $liveform->add_warning(h(lang('The day the books start could not be saved.')));
+    }
 
     $erp_settings_saved = erp_settings_cards_save($_POST, $erp_settings_cards);
 

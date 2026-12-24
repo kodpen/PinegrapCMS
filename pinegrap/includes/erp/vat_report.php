@@ -667,24 +667,36 @@ function erp_vat_report($from, $to)
 /**
  * The completed orders of a period no invoice has been raised for, and the
  * tax they carry in the home currency, less what was refunded on them: a
- * sale the report cannot see.
+ * sale the report cannot see. The orders kept out of the invoice list are
+ * counted apart: nobody will raise an invoice for them here, and the tax of
+ * one invoiced outside Pinegrap is on that invoice.
  *
  * @param string $from
  * @param string $to
- * @return array ['count', 'tax']
+ * @return array ['count', 'tax', 'outside_count', 'outside_tax', 'before_count', 'before_tax']
  */
 function erp_vat_uninvoiced_orders($from, $to)
 {
     if (!function_exists('waf_table_has_column') || !waf_table_has_column('orders', 'erp_invoice_id')) {
-        return array('count' => 0, 'tax' => 0);
+        return array('count' => 0, 'tax' => 0, 'outside_count' => 0, 'outside_tax' => 0, 'before_count' => 0, 'before_tax' => 0);
     }
 
     // A market's order keeps its tax in the currency it was charged in; a
     // refund gave its share of the tax back.
-    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql(erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS tax
-        FROM orders WHERE " . erp_profit_orders_where($from, $to));
+    $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'));
+    $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql($tax) . "), 0) AS tax
+        FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders'));
+    $outside = erp_orders_kept_out_period('outside', $from, $to, $tax);
+    $before = erp_orders_kept_out_period('before', $from, $to, $tax);
 
-    return array('count' => is_array($row) ? (int) $row['count'] : 0, 'tax' => is_array($row) ? (int) $row['tax'] : 0);
+    return array(
+        'count' => is_array($row) ? (int) $row['count'] : 0,
+        'tax' => is_array($row) ? (int) $row['tax'] : 0,
+        'outside_count' => $outside['count'],
+        'outside_tax' => $outside['amount'],
+        'before_count' => $before['count'],
+        'before_tax' => $before['amount'],
+    );
 }
 
 /**

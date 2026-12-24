@@ -1505,6 +1505,7 @@ function pg_settings_legacy_anchors()
         'erp_auto_invoice_min_total' => array('accounting', 'pgset-erp-orders'),
         'erp_auto_invoice_tax_number_only' => array('accounting', 'pgset-erp-orders'),
         'erp_auto_invoice_marketplace' => array('accounting', 'pgset-erp-orders'),
+        'erp_books_start_date' => array('accounting', 'pgset-erp-orders'),
         'erp_invoice_mail_auto' => array('accounting', 'pgset-erp-orders'),
         'erp_invoice_mail_message' => array('accounting', 'pgset-erp-orders'),
         'erp_shipping_tax' => array('accounting', 'pgset-erp-orders'),
