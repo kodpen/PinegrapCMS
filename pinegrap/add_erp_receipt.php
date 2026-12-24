@@ -114,6 +114,15 @@ if ($preset_refusal !== '') {
     // an order comes with its currency too; one the list does not offer is
     // named the same way, so its figure never stands under another currency.
     $fx_on = erp_fx_enabled();
+    $output_refund_question = '';
+
+    // A refund of an order whose money pays another invoice is asked about
+    // once more.
+    if (!$is_collection && ($back_order_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('add_erp_receipt.php', $back_order_id), get_token_field());
+    }
+
     $preset_currency = ($preset_invoice !== null) ? erp_fx_money_currency($preset_invoice) : erp_base_currency();
 
     if (($preset_invoice === null) && !$is_collection && ($back_order_id > 0) && ($preset_amount_currency !== '')) {
@@ -308,7 +317,7 @@ if ($preset_refusal !== '') {
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-
+            ' . $output_refund_question . '
             <form name="form" action="add_erp_receipt.php" method="post">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="direction" value="' . h($direction) . '" />
@@ -640,6 +649,26 @@ if ($preset_refusal !== '') {
     // rather than a row with a guessed method.
     $payment_method = (string) $liveform->get_field_value('payment_method');
 
+    // A payment that is an order's refund: when part of that money pays
+    // another invoice by now, the form asks once more before it is recorded.
+    if (!$is_collection && ($back_order_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $refund_paid = erp_kurus($liveform->get_field_value('amount'));
+        $refund_elsewhere = pg_refund_elsewhere($back_order_id, $refund_paid, array(
+            'currency' => $currency,
+            'amount_base' => ($currency === erp_base_currency()) ? $refund_paid : erp_to_base($refund_paid, $exchange_rate),
+        ));
+
+        if (pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))) {
+            pg_refund_elsewhere_keep('add_erp_receipt.php', $back_order_id, $_POST, $refund_elsewhere, array(
+                'title' => lang('Record the payment all the same?'),
+                'button' => lang('Record the refund'),
+            ));
+            $liveform->add_warning(h(pg_refund_elsewhere_text($refund_elsewhere)) . ' ' . h(lang('Nothing has been recorded yet.')));
+            go($back);
+        }
+    }
+
     $result = erp_post_receipt(array(
         'direction' => $direction,
         'account_id' => (int) $liveform->get_field_value('account_id'),
@@ -665,6 +694,10 @@ if ($preset_refusal !== '') {
     }
 
     log_activity($is_collection ? lang('erp receipt was recorded') : lang('erp payment was recorded'), $_SESSION['sessionusername']);
+
+    if (!empty($refund_elsewhere['amount'])) {
+        pg_refund_elsewhere_log((string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $refund_elsewhere, $_SESSION['sessionusername']);
+    }
 
     // Read before the form is thrown away, not after.
     $settled_invoice_id = (int) ($preset_invoice_id ?: $liveform->get_field_value('invoice_id'));

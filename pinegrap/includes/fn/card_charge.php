@@ -201,3 +201,67 @@ function pg_order_card_uncharged_label(): string
 {
     return lang('Card to be charged');
 }
+
+/**
+ * The placed card orders of the site's checkout that carry neither a card
+ * nor a payment: no card type or number, no payment id or authorization, no
+ * recorded payment, and something to pay. A marketplace's order and one
+ * entered by the store have another type; an order paid by bank transfer or
+ * at the door has another method, one covered by gift cards or store credit
+ * nothing left to pay; a test payment has its id as a live one has. Pure.
+ *
+ * @param bool $paid_known orders.paid_at exists
+ * @return string a condition on the orders table
+ */
+function pg_card_orders_bare_sql($paid_known): string
+{
+    return "(orders.payment_method = 'Credit/Debit Card') AND (orders.status IN ('complete', 'exported')) AND (orders.type = 'online') AND (orders.total > 0)"
+        . " AND (orders.card_type = '') AND (orders.card_number = '') AND (COALESCE(orders.transaction_id, '') = '') AND (orders.authorization_code = '')"
+        . ($paid_known ? ' AND (orders.paid_at = 0)' : '');
+}
+
+/**
+ * How many such orders there are, and the newest five.
+ *
+ * @return array|null count, orders (id and number, newest first); null for none
+ */
+function pg_card_orders_bare()
+{
+    $where = pg_card_orders_bare_sql(pg_schema_has('orders', 'paid_at'));
+    $count = (int) db_value('SELECT COUNT(*) FROM orders WHERE ' . $where);
+
+    if ($count === 0) {
+        return null;
+    }
+
+    $orders = array();
+
+    foreach ((array) db_items('SELECT orders.id, orders.order_number FROM orders WHERE ' . $where . ' ORDER BY orders.id DESC LIMIT 5') as $row) {
+        $orders[] = array('id' => (int) $row['id'], 'number' => (string) $row['order_number']);
+    }
+
+    return array('count' => $count, 'orders' => $orders);
+}
+
+/**
+ * What System Status and the maintenance scan say of them: only what is seen
+ * on the orders, not why. Pure over lang().
+ *
+ * @param array $bare pg_card_orders_bare()
+ * @return string
+ */
+function pg_card_orders_bare_text(array $bare): string
+{
+    $numbers = implode(', ', array_column($bare['orders'], 'number'));
+
+    if ((int) $bare['count'] === 1) {
+        return lang(array('string' => '1 card order carries neither a card nor a payment: {var:1}.', 'vars' => array($numbers)));
+    }
+
+    return lang(array(
+        'string' => ((int) $bare['count'] > count($bare['orders']))
+            ? '{var:1} card orders carry neither a card nor a payment. The newest are {var:2}.'
+            : '{var:1} card orders carry neither a card nor a payment: {var:2}.',
+        'vars' => array(pg_format_number((int) $bare['count'], 0), $numbers),
+    ));
+}

@@ -261,7 +261,7 @@ $listing_widgets = array(
             $form_step(2, lang('Price and size')),
             $row(array(
                 $col(array($field('re-lst-price', lang('Price'), $number('re-lst-price', 'price'), 'mb-3', lang('The number the lists sort on: the sale price, or the monthly rent.'))), '6'),
-                $col(array($field('re-lst-price-label', lang('Price as shown'), $input('re-lst-price-label', 'text', 'price_label', 'off'), 'mb-3', lang('As the cards show it, for example $1,500 a month.'))), '6'),
+                $col(array($field('re-lst-price-label', lang('Price as shown'), $input('re-lst-price-label', 'text', 'price_label', 'off'), 'mb-3', lang('Write it with the currency and its period, as the cards show it.'))), '6'),
                 $col(array($field('re-lst-bedrooms', lang('Bedrooms'), $number('re-lst-bedrooms', 'bedrooms'))), '4'),
                 $col(array($field('re-lst-bathrooms', lang('Bathrooms'), $number('re-lst-bathrooms', 'bathrooms'))), '4'),
                 $col(array($field('re-lst-size', lang('Size (m²)'), $number('re-lst-size', 'size'))), '4'),

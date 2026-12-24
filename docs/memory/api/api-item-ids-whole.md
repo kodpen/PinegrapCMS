@@ -12,8 +12,13 @@ description: An id inside a batch item or a list of the site API is read whole o
 - A list parameter with `'of' => 'integer'` (`group_ids`, `product_ids`, `zone_ids`, `assignees`, ...) is checked by the router: an item its handler would cast to another number is 422 with the row code `items_not_integer` (`api_list_items_are_whole()`, `includes/api/router.php`). An item no number starts (`""`, `"abc"`, null) is still the handler's to pass over or refuse.
 - Inside a list of objects the handler checks. Product attributes, a variant set's price rules and `payment_parts[].till_id` of `POST /orders` read their ids whole too.
 
+## And in the Workspace?
+- `refs[].id` of a task (`POST /workspace/tasks`, its update) and `id` of a proposed change are read whole or refused by name, and nothing of the call is written. Before, "500-BLK" linked record 500 to the task or proposed a change of it.
+- `assignees` of a task an assistant's answer proposes: the proposal is kept, without the person whose id cannot be read, and says so. Before, "5-x" proposed person 5.
+- The rule is `pg_is_whole_number()` (`includes/fn/core.php`), which the router's list check asks too.
+
 ## What is left?
-- Still cast in the Workspace's API: `refs[].id` of a task, `id` of a proposed change (a person applies it) and `assignees` of a task an assistant's answer proposes.
+- Pinegrap AI's own proposed tasks (`ws_ai_drafts_input()`) take the digits out of an assignee, for the tags a model copies.
 - Read clean: path parts and query parameters (the router's `int`), order lines, returns, cart quotes, offers, ERP lines, stock counts, form values, the marketplaces' orders and the CSV imports (they match a product by its code).
 
 Related: docs/memory/api/api-developer-first-week-hunt.md, docs/memory/api/api-unread-list-fields.md
