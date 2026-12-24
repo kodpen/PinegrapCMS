@@ -3449,7 +3449,9 @@ if (!$_POST) {
         if ($new_refunded_total >= (int)$order_row['total']) {
             $response = process_order_cancellation(
                 $order_id,
-                trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']),
+                function () use ($refund_mail) {
+                    return trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']);
+                },
                 true,                                           // admin context (page is admin-gated)
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
                 false                                           // no void: the money is back already

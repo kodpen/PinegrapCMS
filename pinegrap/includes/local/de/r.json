@@ -992,6 +992,7 @@
     "Refundable": "Erstattungsfähig",
     "Refunded": "Erstattet",
     "Refunded amount (with symbol)": "Erstatteter Betrag (mit Symbol)",
+    "Refunded before the cancellation": "Vor der Stornierung erstattet",
     "Refunded on this order so far": "Bisher für diese Bestellung erstattet",
     "Refunded {var:1} {var:2} for order #{var:3}.": "{var:1} {var:2} für Bestellung #{var:3} erstattet.",
     "Refunds": "Erstattungen",

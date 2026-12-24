@@ -6428,7 +6428,10 @@ function ws_change_write_order($viewer, $action, $record, $values)
         $reason = trim((string) ($values['cancellation_reason'] ?? ''));
 
         if ($reason === '') {
-            $reason = ws_change_sentence('Cancelled in the Workspace, on Claude\'s proposal.', 'Cancelled in the Workspace by the scheduled action “{var:1}”.', null, 'Cancelled in the Workspace by {var:1}.');
+            // Built again for the buyer's e-mail, in the order's language.
+            $reason = function () {
+                return ws_change_sentence('Cancelled in the Workspace, on Claude\'s proposal.', 'Cancelled in the Workspace by the scheduled action “{var:1}”.', null, 'Cancelled in the Workspace by {var:1}.');
+            };
         }
 
         $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id']);

@@ -1116,7 +1116,9 @@ function api_orders_update($params) {
 
 		$reason = isset($params['cancellation_reason'])
 			? $params['cancellation_reason']
-			: lang(array('string' => 'Cancelled through the API by {var:1}.', 'vars' => $app['name']));
+			: function () use ($app) {
+				return lang(array('string' => 'Cancelled through the API by {var:1}.', 'vars' => $app['name']));
+			};
 
 		// put_stock_back left out: the default, put back unless the order has
 		// a tracking number (pg_order_cancel_puts_stock_back()).

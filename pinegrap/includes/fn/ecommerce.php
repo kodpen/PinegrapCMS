@@ -14106,7 +14106,11 @@ function get_protected_shipping_method_filter()
  * having checked the role first.
  *
  * @param int      $order_id       Target order PK
- * @param string   $reason         Visitor / operator typed reason (≤ 500 chars)
+ * @param string|\Closure $reason   Visitor / operator typed reason (≤ 500 chars),
+ *                                 or, for a sentence of the software's own,
+ *                                 a closure that builds it with lang(): the
+ *                                 e-mail says it in the buyer's language
+ *                                 (pg_order_cancel_reason_text())
  * @param bool     $is_admin       True when invoked from an admin context
  * @param int      $user_id        Canceller's user_id (0 for guest)
  * @param bool|null $attempt_refund NULL (default) follows the
@@ -14184,6 +14188,23 @@ function pg_order_cancel_busy_message()
     return lang('This order is being cancelled or restored at this moment, so nothing was changed. Wait a moment and try again.');
 }
 
+/**
+ * The reason of a cancellation in the language held. A typed text stays as
+ * typed; a sentence of the software's own comes as a closure that builds it.
+ * Only a Closure is run: a typed word may be a function's name.
+ *
+ * @param mixed $reason string or \Closure
+ * @return string at most 500 characters, as orders.cancellation_reason
+ */
+function pg_order_cancel_reason_text($reason)
+{
+    if ($reason instanceof \Closure) {
+        $reason = $reason();
+    }
+
+    return trim(mb_substr((string) $reason, 0, 500));
+}
+
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
 function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
@@ -14192,6 +14213,13 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     if ($order_id <= 0) {
         return array('status' => 'error', 'message' => lang('Order id is missing.'), 'refund_status' => '', 'order_id' => 0);
     }
+
+    // The order, the site log and the payment service keep the panel's words;
+    // the buyer's e-mail words the reason again in the buyer's language.
+    $mail_reason = $reason;
+    $reason = pg_staff_lang(function () use ($mail_reason) {
+        return pg_order_cancel_reason_text($mail_reason);
+    });
 
     // Minimal selection — enough for cancel gating + email + refund.
     // refunded_amount: what the order screen or a return gave back already,
@@ -14536,7 +14564,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false;
     if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
         try {
-            _send_order_cancellation_email($order, $reason_clean, $refund_status_outcome);
+            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
         } catch (\Throwable $e) {
             log_activity(pg_log_lang(array('string' => 'Cancellation email failed for order #{var:1}: {var:2}', 'vars' => array($order_log_number, $e->getMessage()))));
         } catch (\Exception $e) {
@@ -15555,7 +15583,8 @@ function pg_order_cancellation_mails_customer($order)
 /**
  * Hand a cancellation email to the mail queue, for pg_order_mail_address().
  * Skips silently when there is no address or required globals
- * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured.
+ * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured. $reason is
+ * process_order_cancellation()'s, a text or a closure.
  */
 function _send_order_cancellation_email($order, $reason, $refund_status)
 {
@@ -15617,9 +15646,10 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
                 . '</p>';
         }
 
+        $reason_text = pg_order_cancel_reason_text($reason);
         $reason_paragraph = '';
-        if ($reason !== '') {
-            $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
+        if ($reason_text !== '') {
+            $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason_text) . '</p>';
         }
 
         $amount_paragraph = '';

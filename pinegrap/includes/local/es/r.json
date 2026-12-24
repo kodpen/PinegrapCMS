@@ -996,6 +996,7 @@
     "Refundable": "Reembolsable",
     "Refunded": "Reembolsado",
     "Refunded amount (with symbol)": "Importe reembolsado (con símbolo)",
+    "Refunded before the cancellation": "Reembolsado antes de la cancelación",
     "Refunded on this order so far": "Reembolsado en este pedido hasta ahora",
     "Refunded {var:1} {var:2} for order #{var:3}.": "Se reembolsaron {var:1} {var:2} del pedido #{var:3}.",
     "Refunds": "Reembolsos",
