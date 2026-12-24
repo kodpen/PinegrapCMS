@@ -435,7 +435,7 @@ function pg_subscription_renewal_known_figures($amount, $item)
         $price = 0;
 
         foreach (array($today['last'] ?? null, $item) as $line) {
-            if (!is_array($line) || !isset($line['tax_total'])) {
+            if (!is_array($line) || !isset($line['tax_total']) || pg_subscription_address_line_elsewhere($line, $today)) {
                 continue;
             }
 
@@ -460,6 +460,11 @@ function pg_subscription_renewal_known_figures($amount, $item)
     if ($price <= 0) {
         return null;
     }
+
+    // In whole units of the money: half a yen cannot be written.
+    $step = max(1, (int) ($today['step'] ?? 1));
+    $most = intdiv($amount, $quantity);
+    $price = min((int) pg_round_to_step($price, $step), $most - $most % $step);
 
     return array(
         'price'    => $price,
@@ -1004,6 +1009,7 @@ function pg_subscription_renewal_first_order($row)
     }
 
     $item['today'] = pg_subscription_price_today($row);
+    $item = pg_subscription_address_tax_places($row, $item);
 
     if ($item['today'] !== null) {
         $item['today']['last'] = pg_subscription_renewal_last_line($row);
@@ -1024,19 +1030,21 @@ function pg_subscription_renewal_first_order($row)
  * its amount was charged at last.
  *
  * @param array $row the subscriptions row
- * @return array|null price, quantity, tax_total, tax_rate when stored; null
+ * @return array|null price, quantity, tax_total, tax_rate when stored,
+ *                    tax_place (pg_subscription_address_tax_place()); null
  *                    before the first renewal
  */
 function pg_subscription_renewal_last_line($row)
 {
-    $line = db_item("SELECT oi.price, oi.quantity, oi.tax_total" . (pg_schema_has('order_items', 'tax_rate') ? ', oi.tax_rate' : '') . "
+    $line = db_item("SELECT oi.price, oi.quantity, oi.tax_total, st.country, st.state" . (pg_schema_has('order_items', 'tax_rate') ? ', oi.tax_rate' : '') . "
         FROM subscription_events AS e
         INNER JOIN order_items AS oi ON oi.order_id = e.order_id
+        LEFT JOIN ship_tos AS st ON (oi.ship_to_id > 0) AND (st.id = oi.ship_to_id)
         WHERE (e.subscription_id = '" . e((int) ($row['id'] ?? 0)) . "') AND (e.kind = 'renewed') AND (e.order_id > 0)
             AND (oi.product_id = '" . e((int) ($row['product_id'] ?? 0)) . "')
         ORDER BY e.id DESC, oi.id ASC LIMIT 1");
 
-    return $line ? $line : null;
+    return $line ? $line + array('tax_place' => pg_subscription_address_tax_place($line)) : null;
 }
 
 /**
@@ -1280,7 +1288,10 @@ function pg_subscription_renewal_language($order, array $served)
 /**
  * Writes and completes the renewal order: the first order's customer and
  * billing columns, tax details and language, its line's product at the stored price with the answers
- * given for it, and the recipient's address when the line had one. Completed through
+ * given for it, and the recipient's address when the line had one: the one
+ * chosen for the subscription, else the first order's
+ * (includes/fn/subscription_address.php). The order carries the account's
+ * current e-mail address, so its receipt goes there. Completed through
  * pg_order_complete() as a payment service's message completes an order,
  * then invoiced when the store invoices paid orders.
  *
@@ -1292,7 +1303,7 @@ function pg_subscription_renewal_language($order, array $served)
  */
 function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 {
-    $order = $first['order'];
+    $order = pg_subscription_address_order($row, $first['order']);
     $item = $first['item'];
     $figures = pg_subscription_renewal_figures($row, $item);
 
@@ -1339,8 +1350,18 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 
     $order_id = (int) mysqli_insert_id(db::$con);
     $ship_to_id = 0;
+    $answered = $item;
+    $recipient = pg_subscription_address_write_recipient((int) $row['id'], $order_id, (int) $item['product_id']);
 
-    if ((int) $item['ship_to_id'] > 0) {
+    if ($recipient !== null) {
+        $ship_to_id = $recipient['ship_to_id'];
+
+        // The shipping form was answered for the first order's place: a note
+        // for the courier there is wrong at another one.
+        if (!$recipient['same_place']) {
+            $answered['ship_to_id'] = 0;
+        }
+    } elseif ((int) $item['ship_to_id'] > 0) {
         // With the method, whose handling and shipping days and excluded dates
         // give the ship date. One deleted since gives none, as for any order.
         $copied = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
@@ -1380,7 +1401,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
     $line_id = (int) mysqli_insert_id(db::$con);
 
-    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($item, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
+    db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
     $result = db_q(pg_order_lines_sql(), array((string) $order_id)) or output_error('Query failed.');
     $lines = array();
@@ -2156,6 +2177,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             return false;
         }
 
+        $email = pg_subscription_account_email($row);
         $context = array(
             'product_name' => (string) db_value("SELECT " . pg_subscription_product_name_sql() . "
                 FROM subscriptions AS s
@@ -2182,7 +2204,8 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             'action'        => $action,
             'order_id'      => ((int) $order_id > 0) ? (int) $order_id : (int) $row['order_id'],
             'contact_id'    => $first['order']['contact_id'],
-            'email_address' => $first['order']['billing_email_address'],
+            'email_address' => ($email !== '') ? $email : $first['order']['billing_email_address'],
+            'email_address_first' => ($email !== ''),
             'fields'        => $fields,
             'unless_named'  => $unless_named,
             'data'          => array('subscription' => $row),
@@ -2388,8 +2411,8 @@ function pg_subscription_price_comparable($row, $base = null)
 
 /**
  * What the store charges today for a subscription's product: its price, and
- * the tax rate the cart takes for the first order's address (the line's
- * recipient, else the billing one). Null for a subscription kept in another
+ * the tax rate the cart takes for the address it goes to (the one chosen for
+ * it, else the first order's recipient, else the billing one). Null for a subscription kept in another
  * currency than the store's base, whose price and tax stay as they were
  * made, and when the first order, its recipient or the product is gone.
  *
@@ -2415,6 +2438,8 @@ function pg_subscription_price_today($row)
         INNER JOIN products AS p ON p.id = s.product_id
         LEFT JOIN ship_tos AS st ON st.id = oi.ship_to_id
         WHERE s.id = '" . e((int) ($row['id'] ?? 0)) . "'");
+
+    $sale = pg_subscription_address_sale($sale, (int) ($row['id'] ?? 0));
 
     if (!$sale || (((int) $sale['ship_to_id'] > 0) && ((int) $sale['recipient_id'] <= 0))) {
         return null;

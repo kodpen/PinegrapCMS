@@ -1617,6 +1617,8 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // contact_id: The ID of the contact that generated the action.
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
+// email_address_first: true uses the passed email address before the contact's; the contact's
+// opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
@@ -1677,7 +1679,7 @@ function pg_auto_campaigns_write($properties)
             WHERE id = '" . e($contact_id) . "'");
     }
     // If a contact email was found, then use that email address for recipient.
-    if (!empty($contact['email_address'])) {
+    if (!empty($contact['email_address']) && (empty($properties['email_address_first']) || !$email_address)) {
         $email_address = $contact['email_address'];
         // Otherwise if no email address was passed either, then return, because we have no one to email.
     } else if (!$email_address) {

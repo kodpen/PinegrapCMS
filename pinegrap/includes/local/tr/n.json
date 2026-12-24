@@ -4058,6 +4058,7 @@
     "Nothing is scheduled until you open the draft in the form and save it.": "Taslağı formda açıp kaydedene kadar hiçbir şey programlanmaz.",
     "Nothing is selected.": "Hiçbir şey seçilmedi.",
     "Nothing is sent": "Hiçbiri gönderilmez",
+    "Nothing is sent for this subscription, so it has no delivery address.": "Bu abonelik için gönderim yapılmadığından teslimat adresi yoktur.",
     "Nothing is sent until {var:1} is connected again; the sends wait.": "{var:1} yeniden bağlanana kadar hiçbir şey gönderilmez; gönderimler bekler.",
     "Nothing is sent while the account that owns this application is disabled or deleted.": "Bu uygulamanın sahibi olan hesap devre dışı ya da silinmiş olduğu sürece hiçbir şey gönderilmez.",
     "Nothing is sent while the survey is off.": "Anket kapalıyken hiçbir şey gönderilmez.",

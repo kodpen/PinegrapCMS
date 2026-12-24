@@ -442,6 +442,10 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'address_changed':
+            return lang('Delivery address changed');
+        case 'address_cleared':
+            return lang('Delivery address set back to the first order\'s');
         case 'card_update_opened':
             return lang('Card update opened');
         case 'price_notice':

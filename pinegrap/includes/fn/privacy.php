@@ -925,6 +925,8 @@ function pg_privacy_erase_tables()
             'card_ref'   => '',
             'card_last4' => '',
             'user_id'    => 0,
+            // The entry goes with the address book.
+            'address_book_id' => null,
         )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
