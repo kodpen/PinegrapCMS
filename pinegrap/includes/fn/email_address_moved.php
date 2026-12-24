@@ -501,9 +501,10 @@ function pg_email_move_waiting_mail($old, $new)
         return;
     }
 
-    // The rows of the update below, so it comes before it.
-    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id)
-        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id)
+    // The rows of the update below, so it comes before it. The new row waits
+    // for the pick at the send when the first one does (its claim_token).
+    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id, claim_token)
+        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id), email_recipients.claim_token
         FROM email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
         INNER JOIN email_campaigns ON email_campaigns.id = email_recipients.email_campaign_id
@@ -520,7 +521,7 @@ function pg_email_move_waiting_mail($old, $new)
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)
             AND ((email_campaigns.purpose = 'transactional') OR (others.opt_in = '1'))
-        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type");
+        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type, email_recipients.claim_token");
 
     db("UPDATE email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id

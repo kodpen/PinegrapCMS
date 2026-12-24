@@ -2745,7 +2745,7 @@ function api_schema() {
 			'handler' => 'api_campaigns_list',
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
-			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
+			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending; estimate true: a group is filled by rules, so who gets it is picked when the send starts and the count is today\'s). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),
@@ -2780,7 +2780,7 @@ function api_schema() {
 			'handler' => 'api_campaigns_recipients',
 			'returns' => array('list' => 'CampaignRecipient'),
 			'summary' => 'Who a campaign goes to',
-			'description' => 'In the order the job sends them, cursor paged: the address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
+			'description' => 'In the order the job sends them, cursor paged. While recipients.estimate of the campaign is true these are the ones picked when it was made; the send picks them again. The address, the contact it came from, sent, pending or failed, how many attempts were made and why the last one did not go through.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('sent', 'pending', 'failed')),
@@ -2799,7 +2799,7 @@ function api_schema() {
 			'returns' => 'Campaign',
 			'status'  => 201,
 			'summary' => 'Make a plain-text campaign, kept as a draft',
-			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
+			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. The people of a group filled by rules are picked again when it is sent (recipients.estimate). It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
 			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),

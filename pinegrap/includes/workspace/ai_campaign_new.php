@@ -32,7 +32,7 @@ function ws_ai_cn_campaign_kind()
             'excluded_contact_group_ids' => array('ids', 'contact_group', lang('Excluded contact groups'), ''),
             'email_address'              => array('email', 100, lang('One more address'), ''),
         ),
-        'guide'  => 'A new one is plain text, goes to the addresses of contact_group_ids less those of excluded_contact_group_ids, plus email_address, and needs subject, body, from_email, purpose (commercial skips contacts who opted out) and a recipient; it is kept paused, so leave status out: making it ready is a change of its own',
+        'guide'  => 'A new one is plain text, goes to the addresses of contact_group_ids less those of excluded_contact_group_ids, plus email_address, and needs subject, body, from_email, purpose (commercial skips contacts who opted out) and a recipient; it is kept paused, so leave status out: making it ready is a change of its own; the people of a group filled by rules are picked when it is sent, so their count now is an estimate',
     );
 }
 
@@ -138,7 +138,7 @@ function ws_ai_cn_recipients_row($viewer, $values)
 
     $count = pg_email_campaign_recipient_count($viewer, pg_email_campaign_text_check($viewer, (array) $values));
 
-    return ($count === null) ? array() : array(array('name' => 'recipients', 'label' => lang('Recipients'), 'from' => '', 'to' => pg_format_number($count, 0), 'html' => ''));
+    return ($count === null) ? array() : array(array('name' => 'recipients', 'label' => lang('Recipients'), 'from' => '', 'to' => array_intersect(array_map('intval', $ids), pg_audience_dynamic_group_ids()) ? pg_email_campaign_pick_about($count) . ' · ' . lang('Picked when the campaign is sent') : pg_format_number($count, 0), 'html' => ''));
 }
 
 /**

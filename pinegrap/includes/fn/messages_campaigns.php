@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 /**
  * The statuses each state shows, per channel. Active: still to send or
@@ -256,6 +257,8 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
     // Delivered, suppressed, bounced and complained per campaign, one read
     // for the whole list.
     $delivery = $mine ? pg_mail_bounce_campaign_counts(array_column($mine, 'id')) : array();
+    // Those to a group filled by rules, whose count is today's until the send.
+    $waiting = array_flip(pg_email_campaign_pick_waiting_ids(array_column($mine, 'id')));
     $send_to = urlencode(REQUEST_URL);
     $rows = array();
 
@@ -264,7 +267,12 @@ function pg_messages_campaign_email_rows(array $statuses, array $user)
         $count = db_q("SELECT COUNT(*), COALESCE(SUM(complete = '1'), 0) FROM email_recipients WHERE email_campaign_id = ?", array((string) $id)) or output_error('Query failed.');
         list($total, $done) = array_map('intval', mysqli_fetch_row($count));
 
-        $to = h(lang(array('string' => '{var:1} Contact{suffix:1}', 'vars' => pg_format_number($total, 0), 'suffix' => ($total == 1) ? '' : 's')));
+        $estimate = isset($waiting[$id]) ? pg_email_campaign_pick_estimate($id) : null;
+        $total = ($estimate !== null) ? $estimate : $total;
+
+        $to = ($estimate !== null)
+            ? h(pg_email_campaign_pick_about($estimate)) . '<div class="small fg-secondary">' . h(lang('Picked when the campaign is sent')) . '</div>'
+            : h(lang(array('string' => '{var:1} Contact{suffix:1}', 'vars' => pg_format_number($total, 0), 'suffix' => ($total == 1) ? '' : 's')));
 
         $subject = ((string) $campaign['subject'] !== '') ? h($campaign['subject']) : '[' . h(lang('No name')) . ']';
         $start = pg_messages_campaign_start_time($campaign['start_time']);
