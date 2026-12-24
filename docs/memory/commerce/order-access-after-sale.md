@@ -16,7 +16,7 @@ module: order_access_account
 - A private file's 403 says the same (`get_file_ended_message()` in `get_file.php`, #18620).
 
 ## Where does the buyer see the last day?
-- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable; the Account widget does not yet (#18621).
+- My Account, "Purchased Access" (`pg_order_access_bought()`, variable `bought_access` of the page's layout): each product with "Open until", "Ended on" or "No end date". The starter site's layout (`layouts/971.php`) prints it too; a site's own saved layout only when it uses the variable. The Account widget prints it by itself (`pg_acct_place_bought_access()`, #18621).
 
 Tests: `tests/order_access_account_test.php`.
 
