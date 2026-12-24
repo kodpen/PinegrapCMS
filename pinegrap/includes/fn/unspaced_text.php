@@ -385,9 +385,9 @@ function pg_text_page_letters($page)
             ? mb_convert_encoding(chr($byte), 'UTF-8', $from)
             : @iconv(str_replace('windows-', 'CP', $page), 'UTF-8', chr($byte));
 
-        // A byte with no letter comes out as nothing, as "?" or as the
-        // control character of its number.
-        if (is_string($letter) && ($letter !== '') && ($letter !== '?') && !preg_match('/^[\x{80}-\x{9F}\x{FFFD}]/u', $letter)) {
+        // A byte with no letter comes out as nothing, as "?", as the control
+        // character of its number, or as U+FFFD or U+FFFE (PHP 7.1).
+        if (is_string($letter) && ($letter !== '') && ($letter !== '?') && !preg_match('/^[\x{80}-\x{9F}\x{FFFD}\x{FFFE}]/u', $letter)) {
             $pages[$page][chr($byte)] = $letter;
         }
     }
