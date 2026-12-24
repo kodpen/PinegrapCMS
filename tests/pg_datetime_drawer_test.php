@@ -196,3 +196,13 @@ function test_pg_datetime_drawer_calendar_has_a_surface_inside_its_column()
 	pg_assert_contains('.pg-date-inline[hidden]', $css, 'a hidden wrapper takes no room');
 	pg_assert_true(strpos($rule, '--bs-') === false, 'the rule reads only --pg-* tokens');
 }
+
+// The Bookings staff drawer's days off table: a column of it is narrower than
+// a month, which cut the last weekday and the arrow to the next month.
+function test_booking_days_off_calendar_is_not_cut()
+{
+	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+
+	pg_assert_contains(".pg-embedded-table.pg-booking-hours > tbody > tr > td:has(> .pg-date-inline:not([hidden])) {\n    grid-column: 1 / -1;", $css, 'a phone gives the open calendar the row');
+	pg_assert_true((bool) preg_match('/\.pg-booking-hours > tbody > tr > td > \.pg-date-inline \{[^}]*width: max-content;[^}]*max-width: none;/', $css), 'a wider screen lets it over the empty columns');
+}

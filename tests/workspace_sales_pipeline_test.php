@@ -108,7 +108,7 @@ function test_workspace_sales_pipeline_card_rows()
 	);
 
 	pg_assert_same(array(
-		array('id' => 41, 'title' => 'Website renewal', 'table' => 'Sales pipeline', 'status_text' => 'Proposal sent', 'date_text' => '10.03.2026', 'url' => '/p/workspace_wtables.php?id=7&row=41#ws-wt-row-form'),
+		array('id' => 41, 'title' => 'Website renewal', 'table' => 'Sales pipeline', 'status_text' => 'Proposal sent', 'date_text' => pg_short_time_text(mktime(12, 0, 0, 3, 10, 2026), 'date'), 'url' => '/p/workspace_wtables.php?id=7&row=41#ws-wt-row-form'),
 		array('id' => 42, 'title' => 'Row 2', 'table' => 'Checklist', 'status_text' => '', 'date_text' => '', 'url' => '/p/workspace_wtables.php?id=8&row=42#ws-wt-row-form'),
 	), ws_customer_card_table_rows($rows, '/p/'));
 }

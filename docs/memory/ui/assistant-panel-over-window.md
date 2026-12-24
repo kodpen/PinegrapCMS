@@ -8,6 +8,7 @@ module: assistant_panel
 - A modal `<dialog>` puts a backdrop over the page and makes everything outside it inert, the column too: with Site Settings open the column could not be clicked or typed into (#17366, the tester's "Deneme 02").
 - Now `place()` in `assets/js/pg_assistant_panel.js` moves `#assistant_panel` into the top open modal `dialog.dialog` (`shown.bs.dialog`) and marks it `.pg-assistant-host`; it goes back to its place in `.software-container` at `hide.bs.dialog` (next turn, once Bootstrap has set `.hiding`) or a native `close`.
 - An open dialog has no transform, so the column's `position: fixed` stays the screen's; inside the dialog it is above the backdrop and in the dialog's focus loop.
+- Below 1200 px a window that a card of the column opened (Compare, "Apply 2 changes?") does not take the column in: it stands over the column (`data-pg-assistant-own`, set by where the last press was). Before, the column covered it, so on a phone "Apply all" asked behind the column and seemed dead.
 - Left alone: drawers (the bell's lies over the column's own edge), a dialog opened from inside the column, non-modal dialogs.
 
 ## How does it sit?

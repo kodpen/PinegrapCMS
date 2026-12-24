@@ -20,6 +20,7 @@ module: image
 
 ## Which pictures stay as written?
 - A tag with a width or height, an `aspect-ratio` or `contain` of its own or an unquoted style; an SVG; a file of unknown size; a `^^token^^`; an address elsewhere; a hand-written `<picture>`; `sizes="auto"`; a srcset of another file. A `sizes` list `pg_img_sizes()` does not write gets the ratio only.
+- Those are the ones the Publish check still lists without a width and height (`pg_img_place_kept()`, `designer-publish-weight.md`).
 - E-mails and the page editor (`mode` `edit`) must not get it; `pg_img_strip_responsive()` also removes the two properties.
 
 ## What does it cost?

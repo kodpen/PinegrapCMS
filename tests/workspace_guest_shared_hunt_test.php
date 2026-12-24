@@ -69,7 +69,7 @@ function test_ws_calls_sweep_takes_out_the_guests_barred()
 
 function test_closing_a_guests_way_in_sweeps_the_calls()
 {
-	foreach (array('ws_guest_link_issue', 'ws_guest_end', 'ws_channel_share_change') as $name) {
+	foreach (array('ws_guest_link_issue', 'ws_guest_way_in_close') as $name) {
 		$body = workspace_guest_shared_hunt_test_function('includes/workspace/guests.php', $name);
 
 		pg_assert_true(strpos($body, 'ws_guest_calls_left(') !== false, $name);

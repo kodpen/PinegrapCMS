@@ -233,3 +233,85 @@ function test_workspace_change_names_undo_as_the_decision()
 	pg_assert_contains('ws_change_undo_name(', $undo);
 	pg_assert_false(strpos($undo, 'ws_change_record_name(') !== false, 'never past the rule');
 }
+
+// A decision that names its record by kind and number only lists which fields
+// changed and no value, before or after; a name the change gives is a value
+// too. A new or a deleted record of that sort gives nothing of its content.
+function test_workspace_change_names_unnamed_lists_fields_only()
+{
+	$types = array('note' => array('label' => 'Note', 'tag' => '', 'names' => array('title'), 'fields' => array(
+		'title' => array('text', 200, 'Title', 'title'), 'body' => array('long', 9000, 'Text', 'body'), 'channel_id' => array('int', array(1, 9), 'Channel', ''))));
+	$fields = array(array('name' => 'title', 'from' => 'Budget', 'to' => 'Plan'), array('name' => 'body', 'from' => 'old words', 'to' => 'new words'));
+	$decide = function ($type, $action, $fields, $record, $named) use ($types) {
+		return ws_change_decision_text($types, $type, $action, $fields, array_column($fields, 'to', 'name'), $record, 4, array('ok' => true), 'Budget', $named);
+	};
+	$held = array('id' => 4, 'title' => 'Budget', 'body' => 'old words');
+
+	$update = $decide('note', 'update', $fields, $held, false);
+	pg_assert_same(array('Title', 'Text'), $update['lines']);
+	pg_assert_same(lang(array('string' => '{var:1} was changed on Claude\'s proposal. {var:2}', 'vars' => array('Note #4', 'Title · Text'))), $update['body']);
+
+	$create = $decide('note', 'create', $fields, null, false);
+	pg_assert_same(array(), $create['lines']);
+	pg_assert_same(trim(lang(array('string' => '{var:1} was added on Claude\'s proposal. {var:2}', 'vars' => array('Note #4', '')))), $create['body']);
+
+	$delete = $decide('note', 'delete', $fields, $held, false);
+	pg_assert_same(array(), $delete['lines']);
+	pg_assert_same(lang(array('string' => '{var:1} was deleted on Claude\'s proposal.', 'vars' => 'Note #4')), $delete['body']);
+
+	pg_assert_contains('Title: “Budget” → “Plan”', $decide('note', 'update', $fields, $held, true)['body'], 'a named one keeps its values');
+	pg_assert_contains('ws_change_decision_changed(', pg_test_function_source('ws_scheduled_change_said'), 'a scheduled action lists them by the same function');
+}
+
+// A bulk change of a private kind, or of one whose record is not named, says
+// the fields, the count and the kind; its values and search words are given
+// where they are asked for, on the card.
+function test_workspace_change_names_bulk_summary()
+{
+	$spec = array('type' => 'contact', 'action' => 'update', 'operation' => 'set', 'field' => 'company', 'fields' => array('company'), 'value' => 'Acme', 'scope' => 'search', 'search' => 'Ada', 'only_empty' => '');
+	$types = ws_change_types();
+	$company = ws_change_field($types['contact'], 'company')[2];
+	$said = function ($what, $label) {
+		return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, 12, $label)));
+	};
+
+	pg_assert_same($said($company, $types['contact']['label']), ws_bulk_summary($spec, 12));
+
+	$full = ws_bulk_summary($spec, 12, true);
+	pg_assert_contains('“Acme”', $full);
+	pg_assert_contains('“Ada”', $full);
+
+	$write = array('operation' => 'generate', 'instruction' => 'Write to Ada', 'scope' => 'all') + $spec;
+	pg_assert_same($said($company, $types['contact']['label']), ws_bulk_summary($write, 12));
+	pg_assert_contains('Write to Ada', ws_bulk_summary($write, 12, true));
+
+	$delete = array('action' => 'delete', 'operation' => '', 'field' => '', 'fields' => array()) + $spec;
+	pg_assert_same(lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array(12, $types['contact']['label']))), ws_bulk_summary($delete, 12));
+
+	if (isset($types['erp_account'])) {
+		$limit = array('type' => 'erp_account', 'operation' => 'percent', 'field' => 'risk_limit', 'fields' => array('risk_limit'), 'value' => 15.0) + $spec;
+		pg_assert_false(strpos(ws_bulk_summary($limit, 12), '15') !== false);
+	}
+
+	// The kind is there only with the mail tables.
+	$mail = array('type' => 'mail_state', 'field' => 'status', 'fields' => array('status'), 'value' => 'closed', 'scope' => 'ids') + $spec;
+	$kind = $types['mail_state'] ?? array('label' => 'mail_state', 'fields' => array());
+	$status = ws_change_field($kind, 'status');
+	pg_assert_same($said($status ? $status[2] : 'status', $kind['label']), ws_bulk_summary($mail, 12));
+	pg_assert_same(ws_ai_mk_summary($mail, 12), ws_bulk_summary($mail, 12, true));
+
+	$product = array('type' => 'product', 'field' => 'name', 'fields' => array('name'), 'value' => 'Cable') + $spec;
+	pg_assert_same(ws_bulk_summary($product, 12, true), ws_bulk_summary($product, 12), 'a named kind keeps its values');
+	pg_assert_contains('“Cable”', ws_bulk_summary($product, 12));
+}
+
+// The card asks for the values and gives them to the readers of the values;
+// the decision asks for none.
+function test_workspace_change_names_bulk_card_and_decision()
+{
+	$row = array('fields' => json_encode(array('type' => 'contact', 'action' => 'update', 'operation' => 'set', 'field' => 'company', 'fields' => array('company'), 'value' => 'Acme', 'scope' => 'search', 'search' => 'Ada')), 'snapshot' => json_encode(array('matched' => 3)));
+
+	pg_assert_contains('“Acme”', ws_bulk_present($row)['summary']);
+	pg_assert_contains("'record_label' => \$sees ? \$bulk['summary'] : ''", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("(int) \$state['total']),", pg_test_function_source('ws_bulk_finish'));
+}

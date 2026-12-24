@@ -89,6 +89,82 @@ function pg_market_cart_price_for($state, $base_minor)
 }
 
 /**
+ * A product's list price in a market, before any offer: its fixed price
+ * there when it has one, in the currency's smallest unit and never rounded
+ * by the market's rule, else its base price as pg_market_cart_price_for()
+ * gives it. The one place that chooses between the two. Pure.
+ *
+ * @param array|null            $state      pg_market_cart_state_for()
+ * @param int|float|string      $base_minor products.price
+ * @param int|float|string|null $fixed      pg_market_fixed_price(), null for none
+ * @return int
+ */
+function pg_market_list_price_for($state, $base_minor, $fixed = null)
+{
+    if (($state !== null) && ($fixed !== null)) {
+        return (int) pg_round_to_step((int) $fixed, pg_market_cart_step_for($state));
+    }
+
+    return pg_market_cart_price_for($state, $base_minor);
+}
+
+/**
+ * What one piece of a product costs in a market, worked out in the order
+ * the cart does: the list price first (pg_market_list_price_for()), then
+ * the offer that leaves the lowest price on it (an amount converted at the
+ * rate, or a percentage of that list price), then a member's agreed price
+ * at the rate, which only a lower offer beats. An agreed price stands
+ * without an offer even above a fixed price, as the cart charges it. The
+ * best offer is chosen here, on the market's figures: an amount that beats
+ * a percentage on the base price can lose to it on a fixed one. Pure.
+ *
+ * @param array|null            $state      pg_market_cart_state_for(), null: in base
+ * @param int|float|string      $base_minor products.price
+ * @param int|float|string|null $fixed      the product's fixed price in the market
+ * @param array                 $offers     rows with 'amount' (base minor units) and
+ *                                          'percentage'; a row with an amount takes that
+ * @param array|null            $member     the product's row of pg_erp_member_prices()
+ * @return array  list (int), price (int), source ('list', 'offer' or 'account'),
+ *                offer (the key of the winning row, null for none)
+ */
+function pg_market_product_price_for($state, $base_minor, $fixed = null, $offers = array(), $member = null)
+{
+    $list = pg_market_list_price_for($state, $base_minor, $fixed);
+    $result = array('list' => $list, 'price' => $list, 'source' => 'list', 'offer' => null);
+
+    if ($list > 0) {
+        foreach ((array) $offers as $key => $offer) {
+            $amount = is_numeric($offer['amount'] ?? null) ? (float) $offer['amount'] : 0.0;
+            $percentage = is_numeric($offer['percentage'] ?? null) ? $offer['percentage'] : 0;
+
+            if (($amount == 0) && ((float) $percentage == 0)) {
+                continue;
+            }
+
+            $price = ($amount != 0)
+                ? $list - pg_market_cart_amount_for($state, $amount)
+                : pg_round_to_step(pg_percent_off($list, $percentage), pg_market_cart_step_for($state));
+            $price = max(0, (int) round($price));
+
+            if (($result['offer'] === null) || ($price < $result['price'])) {
+                $result = array('list' => $list, 'price' => $price, 'source' => 'offer', 'offer' => $key);
+            }
+        }
+    }
+
+    if (is_array($member) && isset($member['price'])) {
+        $agreed = pg_market_cart_member_prices_for($state, array($member))[0];
+
+        if (($result['offer'] === null)
+            || (erp_storefront_price($agreed['list'] ?? $list, $agreed['terms'] ?? array('price' => $agreed['price']), $result['price'])['source'] !== 'offer')) {
+            $result = array('list' => $list, 'price' => (int) $agreed['price'], 'source' => 'account', 'offer' => null);
+        }
+    }
+
+    return $result;
+}
+
+/**
  * Any other base amount in the cart's currency: an offer's amount or
  * threshold, a shipping rate, a member's agreed price. Converted at the
  * rate and rounded half away from zero to the currency's smallest unit
@@ -270,9 +346,7 @@ function pg_market_cart_offer_row_for($state, $row, $fixed = null)
             }
 
             $price = (($fixed !== null) && ($product_id > 0)) ? call_user_func($fixed, (int) $state['market_id'], $product_id) : null;
-            $row[$key] = ($price !== null)
-                ? pg_round_to_step((int) $price, pg_market_cart_step_for($state))
-                : pg_market_cart_price_for($state, $row[$key]);
+            $row[$key] = pg_market_list_price_for($state, $row[$key], $price);
         }
     }
 
@@ -596,7 +670,7 @@ function pg_market_cart_price($base_minor, $product_id = 0)
     $state = pg_market_cart();
     $fixed = ($state === null) ? null : pg_market_fixed_price($state['market_id'], $product_id);
 
-    return ($fixed !== null) ? pg_round_to_step($fixed, pg_market_cart_step_for($state)) : pg_market_cart_price_for($state, $base_minor);
+    return pg_market_list_price_for($state, $base_minor, $fixed);
 }
 
 /**
@@ -619,11 +693,7 @@ function pg_market_cart_line_list_for($state, $product_minor, $line_minor, $disc
         return (int) round((float) $line_minor);
     }
 
-    if (($state !== null) && ($fixed !== null)) {
-        return pg_round_to_step($fixed, pg_market_cart_step_for($state));
-    }
-
-    return pg_market_cart_price_for($state, (int) round((float) $product_minor));
+    return pg_market_list_price_for($state, (int) round((float) $product_minor), $fixed);
 }
 
 /**
