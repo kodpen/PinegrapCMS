@@ -20,8 +20,6 @@ description: Bug hunt of a menu changed on a live site (2026-12-23, #18877): two
 - The widget's menu button, dropdown, arrow keys and Escape at 1,440 and 390 px, light and dark; a name of 100 characters, forty items under one.
 
 ## What was left?
-- A new or renamed item is not sent to "Translate on save" (#18883).
-- Rows stored before with an address without its start stay until the item is saved (#18884).
 - An item's typed address does not follow a page rename (`platform/page-rename-follow.md`).
 - Not walked: copying a page, the sitemap beside the menu, a real phone.
 

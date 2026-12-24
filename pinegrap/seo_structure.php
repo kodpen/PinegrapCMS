@@ -1315,8 +1315,9 @@ function pg_seo_catalog_group_subtree($groups, $roots)
 // widget displays, picked the way pg_seo_render_context() picks one for the
 // legacy page types: the newest record the widget would show an anonymous
 // visitor, so the newest one its filters let through
-// (pg_sw_record_view_filters(); a draft under "Status is equal to
-// Published" would be scored as the not-found screen).
+// (pg_sw_record_view_filters(), pg_sw_record_view_complete_only(); a draft
+// under "Status is equal to Published" would be scored as the not-found
+// screen).
 //
 // Returns array() when the page carries no record widget, FALSE when it
 // carries one and there is nothing to score: no record yet, none that
@@ -1356,6 +1357,7 @@ function pg_seo_widget_record_query($page_id)
                 (forms.page_id = '" . $custom_form_page_id . "')
                 AND (forms.reference_code != '')
                 {$clause['where']}
+                " . pg_sw_record_view_complete_sql($cfg) . "
             ORDER BY forms.id DESC
             LIMIT 1");
 

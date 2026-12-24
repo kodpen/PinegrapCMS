@@ -16,7 +16,7 @@ module: record_site_link
 - A collection in the Recycle Bin gives null too: the Preview's read answers missing for its items (bug hunt, #14592). A shared component opened alone gets none.
 - The core, once the editor is up, drops `record` from the address and shows a toast with the record's title and the button "Edit this record's content"; the button calls `_pgPagesHost().openRecord()`, as a row of the "Content" tab does (`record-write-content-tab.md`). A change that waits for approval leaves the bar's "Open the record" instead of the switch.
 - Why a button: the Preview is a window of its own (`window.open`), which the pop-up blocker lets open only inside a click; opened on load it met the blocker.
-- A record the page's view filters leave out (the strip's case) is not drawn by the Preview: it draws the default record and says so, with the switch off, as for a "Content" row (sandbox, 2026-12-05).
+- The Preview draws a record not Complete yet; one the view filters leave out it does not: it draws the default record and says so, with the switch off, as for a "Content" row (sandbox, 2026-12-05).
 
 ## Where does the site print it?
 - `pg_rec_site_record_link($record_id)`: the link for the page a visitor's request draws (`pg_rendered_page()`) and the signed-in person; '' in the designer's own Preview, which registers no page.

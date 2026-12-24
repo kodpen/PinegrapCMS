@@ -4,9 +4,9 @@
  * The cookie notice of a visitor page (markup: pg_consent_markup() in
  * includes/fn/consent.php). Shows the notice until the visitor answers every
  * optional category the page has, keeps the answer in the pg_consent cookie,
- * starts the scripts held for an allowed category, deletes the cookies of a
- * refused one (also those set before any answer) and, when a category is
- * turned off again, reloads so nothing of it keeps running.
+ * starts the scripts and players held for an allowed category, deletes the
+ * cookies of a refused one (also those set before any answer) and, when a
+ * category is turned off again, reloads so nothing of it keeps running.
  *
  * Cookie value: "1" followed by ".<letter><0|1>" per answered category, the
  * same format pg_consent_parse() reads on the server. Answers for categories
@@ -194,7 +194,30 @@
         request.send(body);
     }
 
-    // ── Held scripts ────────────────────────────────────────────────────
+    // ── Held scripts and players ────────────────────────────────────────
+
+    // A held player (pg_consent_hold_player()) gets its address back on the
+    // same element, so its box and any reference a script holds to it stay.
+    // Its own document goes first: a frame with both shows that one, and
+    // must not ask for the address in between.
+    function play(choices) {
+        Array.prototype.forEach.call(document.querySelectorAll('iframe[data-pg-consent]'), function (node) {
+            var category = (node.getAttribute('data-pg-consent') || '').toLowerCase();
+
+            if (!LETTERS.hasOwnProperty(category) || !choices[category]) {
+                return;
+            }
+
+            ['srcdoc', 'src'].forEach(function (name) {
+                var value = node.getAttribute('data-pg-' + name);
+
+                if (value !== null) {
+                    node.removeAttribute('data-pg-' + name);
+                    node.setAttribute(name, value);
+                }
+            });
+        });
+    }
 
     // A held script is re-created as a live one in the same place. External
     // scripts keep their relative order (async off unless the original asked
@@ -245,6 +268,8 @@
 
             node.parentNode.replaceChild(live, node);
         });
+
+        play(choices);
 
         if (announce === false) {
             return;

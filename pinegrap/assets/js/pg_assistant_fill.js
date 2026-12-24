@@ -1,0 +1,1649 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * An assistant fills the open form (fill_screen,
+ * includes/workspace/ai_screen_fill.php): while "Watch my screen" is on,
+ * form() lists the screen's fields beside the watch's text
+ * (pg_assistant_watch.js), and under() writes the values an answer carries
+ * into them and draws the card under it: "Filled 12 fields on this
+ * screen", each field with its old and new value, what was not filled and
+ * why, and Undo.
+ *
+ * It writes values and nothing else: a write never sends a form or leaves
+ * the page (still() holds back what a field's own script would start), and
+ * a field whose change sends its form is not listed. Never listed or
+ * written: what the watch does not read (a password, a field marked or
+ * named secret, a hidden one), a file field, a code editor, a field that is
+ * disabled or read-only, a list's search and filters, a screen marked
+ * data-pg-secret="screen" and the security screens the server names.
+ *
+ * Each form() is a look with an id of its own; its fields are kept here, so
+ * values reach only the page they were asked on. Values for a look this
+ * page does not hold, or after its record or address changed, are not
+ * written and the card says so.
+ *
+ * A value goes through the field's own setter (pg_fields.js, pg_picker.js,
+ * the rich text editor's setData()) and its events, so what follows from it
+ * follows. When the screen has come to rest, a list another field changed
+ * is tried again and a value a script took back is written once more; a
+ * value that does not hold is taken out whole and listed as not filled.
+ *
+ * Undo puts the old values back in one step, those that followed too. A
+ * field the person changed since keeps what they gave it, and so does the
+ * filled field their value needs (the country of the state they chose).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+(function () {
+    "use strict";
+
+    // The server's ceilings (WS_AI_FILL_FIELDS, WS_AI_FILL_CHOICES), the
+    // looks kept, the rows a card shows before "Show all".
+    var FIELDS = 300;
+    var CHOICES = 50;
+    var LOOKS = 12;
+    var ROWS = 6;
+    // The screen is at rest once its fields have stood still for STILL and
+    // no request of the page runs; read every EVERY, waited for at most
+    // REST, milliseconds. A list still short of a wanted choice is given LIST.
+    var EVERY = 100;
+    var STILL = 500;
+    var LIST = 1500;
+    var REST = 5000;
+
+    var page = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    var count = 0;
+    var looks = {};
+    var order = [];
+    var jobs = {};
+    var line = Promise.resolve();
+    // The page's own fetch() requests under way while values are written.
+    var asking = 0;
+
+    function watch() {
+        return window.pgAssistantWatch;
+    }
+
+    // ------------------------------------------------------------ values
+
+    function fold(text) {
+        var lang = (document.documentElement && document.documentElement.lang) || undefined;
+        var said = String(text === null || text === undefined ? "" : text).replace(/\s+/g, " ").trim();
+
+        try {
+            return said.toLocaleLowerCase(lang);
+        } catch (e) {
+            return said.toLowerCase();
+        }
+    }
+
+    // The one choice a wanted value names: by its value, else by its text.
+    // choices: [{value, text, off}]. null for none, or for a text two
+    // different choices carry. Pure.
+    function choiceOf(choices, wanted) {
+        var open = choices.filter(function (one) {
+            return !one.off;
+        });
+        var by = open.filter(function (one) {
+            return one.value === String(wanted);
+        });
+
+        if (by.length) {
+            return by[0];
+        }
+        by = (fold(wanted) === "") ? [] : open.filter(function (one) {
+            return fold(one.text) === fold(wanted);
+        });
+
+        return (by.length && by.every(function (one) {
+            return one.value === by[0].value;
+        })) ? by[0] : null;
+    }
+
+    // "1234.56" as the number a money box shows, with its own decimal sign.
+    // The box's own way of writing (1.234,56) is taken too. null for what is
+    // no number, or one with more decimals than the box holds (1.234 on a
+    // box of two: a thousand, or one and a bit?). Pure.
+    function moneyText(value, radix, digits) {
+        var said = String(value).replace(/[\s\u00A0]/g, "");
+
+        if (said === "") {
+            return "";
+        }
+        if (!/^-?\d+(\.\d+)?$/.test(said) && (radix === ",") && /^-?(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(said)) {
+            said = said.replace(/\./g, "").replace(",", ".");
+        } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(said) && (radix !== ",")) {
+            said = said.replace(/,/g, "");
+        }
+        if (!/^-?\d+(\.\d+)?$/.test(said) || ((said.split(".")[1] || "").length > digits)) {
+            return null;
+        }
+
+        return said.replace(".", radix);
+    }
+
+    // The number a money box's text says. Pure.
+    function moneyNumber(text, radix) {
+        var said = String(text).replace(/[^\d,.\-]/g, "");
+
+        said = (radix === ",") ? said.replace(/\./g, "").replace(",", ".") : said.replace(/,/g, "");
+
+        return (said === "") ? null : parseFloat(said);
+    }
+
+    // A date, a date and time or a time as ISO text; null for none that is
+    // on the calendar. Pure.
+    function isoOf(value, type) {
+        var said = String(value).trim();
+        var parts = /^(?:(\d{4})-(\d{2})-(\d{2}))?(?:[T ]?(\d{1,2}):(\d{2})(?::\d{2})?)?$/.exec(said);
+
+        if (!parts || ((type !== "time") && !parts[1]) || ((type === "time") && (parts[1] || !parts[4]))) {
+            return null;
+        }
+        if (parts[1]) {
+            var day = new Date(Date.UTC(+parts[1], +parts[2] - 1, +parts[3]));
+
+            if ((day.getUTCMonth() !== +parts[2] - 1) || (day.getUTCDate() !== +parts[3])) {
+                return null;
+            }
+        }
+        if (parts[4] && ((+parts[4] > 23) || (+parts[5] > 59))) {
+            return null;
+        }
+
+        var date = parts[1] ? parts[1] + "-" + parts[2] + "-" + parts[3] : "";
+        var time = parts[4] ? ("0" + parts[4]).slice(-2) + ":" + parts[5] : "";
+
+        if (type === "date") {
+            return time ? null : date;
+        }
+
+        return (type === "time") ? time : date + " " + (time || "00:00");
+    }
+
+    // ------------------------------------------------------------ fields
+
+    function fire(el, names) {
+        names.forEach(function (name) {
+            el.dispatchEvent(new Event(name, {bubbles: true}));
+        });
+    }
+
+    // Site Settings puts back what nobody typed unless it is told whose it
+    // is (window.pgSettingsAdopt()), so it is told with each write.
+    function adopt(els) {
+        if (typeof window.pgSettingsAdopt === "function") {
+            window.pgSettingsAdopt(els);
+        }
+    }
+
+    function adoptRef(ref) {
+        var holder = (ref.type === "picker") ? holderOf(ref.el) : null;
+
+        adopt(holder ? ref.els.concat([holder]) : ref.els);
+    }
+
+    // Read-only by its screen; the Site Settings guard against password
+    // managers marks the fields it only holds (data-pgro).
+    function shut(el) {
+        return !!el.disabled || (!!el.matches && el.matches(":disabled")) || (!!el.readOnly && !el.hasAttribute("data-pgro"));
+    }
+
+    // Would a change of the field send its form or leave the page.
+    function sends(el) {
+        return /submit|location|\.href|window\.open|navigate/i.test([el.getAttribute("onchange"), el.getAttribute("oninput"), el.getAttribute("onclick")].join(" "));
+    }
+
+    // The screen a field stands on: the open category of the Site Settings
+    // window is a screen of its own.
+    function screenOf(el) {
+        var box = el.closest("#pg_settings_modal");
+        var now = box ? box.querySelector(".pg-sm-link.is-active[data-pane]") : null;
+
+        return box ? "settings_" + (now ? now.getAttribute("data-pane") : "") + ".php" : "";
+    }
+
+    // Is nothing filled on a screen, as the server says (ws_ai_fill_line()
+    // closed). Pure.
+    function closedScreen(screen, closed) {
+        var pane = /^settings_([a-z0-9_]*)\.php$/.exec(screen || "");
+
+        if (!closed || !/^[a-z0-9_]+\.php$/.test(screen || "")) {
+            return true;
+        }
+
+        return pane ? ((closed.settings || []).indexOf(pane[1]) < 0) : ((closed.screens || []).indexOf(screen) >= 0);
+    }
+
+    function typeOf(el) {
+        var tag = el.tagName.toLowerCase();
+        var type = String(el.type || "").toLowerCase();
+
+        if (el.hasAttribute("data-pg-date-selects")) {
+            return "date";
+        }
+        if (el.classList.contains("pg-pfield-input")) {
+            return "picker";
+        }
+        if (tag === "select") {
+            return el.multiple ? "multi" : "select";
+        }
+        if (tag === "textarea") {
+            return watch().editor(el) ? "rich" : "textarea";
+        }
+        if (tag !== "input") {
+            return "";
+        }
+        if (el.hasAttribute("data-pg-chips")) {
+            return "chips";
+        }
+        if (el.hasAttribute("data-pg-date") || (type === "date")) {
+            return "date";
+        }
+        if (el.hasAttribute("data-pg-datetime") || (type === "datetime-local")) {
+            return "datetime";
+        }
+        if (el.hasAttribute("data-pg-time") || (type === "time")) {
+            return "time";
+        }
+        if (el.getAttribute("data-inputmask-alias") === "currency") {
+            return "money";
+        }
+        if (type === "range") {
+            return "number";
+        }
+
+        return (["text", "number", "checkbox", "radio", "email", "url", "tel", "color"].indexOf(type) >= 0) ? type : "";
+    }
+
+    // A field that may be listed and written now; its widget may stand in
+    // for it on the screen.
+    function fillable(el, column) {
+        var w = watch();
+        var tag = el.tagName.toLowerCase();
+        var form = el.form || el.closest("form");
+
+        if ((column && column.contains(el)) || !typeOf(el) || el.closest("#assistant_panel, [data-pg-list-table], .pg-list-table, [role='search'], .pg-toolbar, .cke, .pg-code-editor, .pg-chips")) {
+            return false;
+        }
+        // "Select all" over a list of check boxes.
+        if (/^multiselect-checkbox-checker/.test(el.id || "")) {
+            return false;
+        }
+        if ((form && (String(form.getAttribute("method") || "").toLowerCase() === "get")) || sends(el)) {
+            return false;
+        }
+        if (tag === "div" || tag === "fieldset" || tag === "span") {
+            // A date's month, day and year lists behind one box.
+            var lists = el.querySelectorAll("select");
+
+            return !el.closest("[data-pg-secret]") && (lists.length >= 3) && !Array.prototype.some.call(lists, shut) && w.told.shown(el);
+        }
+        if (w.told.secret(el) || el.closest("[data-pg-date-selects]")) {
+            return false;
+        }
+        if (el.classList.contains("pg-pfield-input")) {
+            var value = holderOf(el);
+
+            return !!value && !el.disabled && !w.told.secret(value) && w.told.shown(el);
+        }
+
+        var editor = w.editor(el);
+
+        return !shut(el) && !(editor && editor.readOnly) && w.fieldShown(el);
+    }
+
+    // The hidden input a picker field posts.
+    function holderOf(el) {
+        var box = el.closest("[data-pg-picker-field]");
+
+        return box ? box.querySelector("[data-pg-picker-value]") : null;
+    }
+
+    function nameOf(el) {
+        if (el.hasAttribute("data-pg-date-selects")) {
+            var month = el.querySelector("select");
+
+            return month ? String(month.name || "").replace(/_?(month|day|year)$/, "") : "";
+        }
+
+        var from = el.classList.contains("pg-pfield-input") ? holderOf(el) : el;
+
+        return (from && from.name) || (el.id ? "#" + el.id : "");
+    }
+
+    function groupLabel(el) {
+        var box = el.closest("fieldset, [role='radiogroup'], [role='group']");
+        var legend = box ? box.querySelector("legend") : null;
+        var by = box ? document.getElementById(box.getAttribute("aria-labelledby") || "") : null;
+
+        return watch().told.words(legend || by || {childNodes: []}, 120, true) || (box && box.getAttribute("aria-label")) || el.name;
+    }
+
+    function labelOf(el, type) {
+        if (type === "radio") {
+            return groupLabel(el);
+        }
+        if (el.hasAttribute("data-pg-date-selects")) {
+            var label = el.querySelector("legend, label");
+
+            return label ? watch().told.words(label, 120, true) : nameOf(el);
+        }
+
+        // Without the mark of a required field.
+        return watch().told.label(el).replace(/\s*\*$/, "");
+    }
+
+    // The screen's fields now: key => {el, els (a radio group), type}. A
+    // key is the field's name; check boxes of one name add their value, and
+    // other repeats a number.
+    function scan(column) {
+        var w = watch();
+        var found = {};
+        var open = w.dialogs(column);
+        var modal = open.filter(function (node) {
+            try {
+                return node.matches(":modal");
+            } catch (e) {
+                return false;
+            }
+        });
+        // Behind a modal window nothing can be seen or corrected.
+        var roots = modal.length ? modal : open.concat([document.querySelector(".software-content") || document.body]);
+        var seen = [];
+
+        roots.forEach(function (root) {
+            Array.prototype.forEach.call(root.querySelectorAll("input, select, textarea, [data-pg-date-selects]"), function (el) {
+                if ((seen.indexOf(el) >= 0) || !fillable(el, column)) {
+                    return;
+                }
+                seen.push(el);
+
+                var type = typeOf(el);
+                var name = nameOf(el);
+
+                if (!name) {
+                    return;
+                }
+                if (type === "radio") {
+                    if (found[name] && (found[name].type === "radio") && (found[name].el.form === el.form)) {
+                        found[name].els.push(el);
+                        return;
+                    }
+                } else if ((type === "checkbox") && /\[\]$/.test(name)) {
+                    name += "=" + el.value;
+                }
+
+                var key = name;
+
+                for (var n = 2; found[key]; n++) {
+                    key = name + "~" + n;
+                }
+                found[key] = {el: el, els: [el], type: type};
+            });
+        });
+
+        return found;
+    }
+
+    function choicesOf(ref) {
+        if ((ref.type === "select") || (ref.type === "multi")) {
+            return Array.prototype.map.call(ref.el.options, function (option) {
+                return {value: option.value, text: watch().told.clean(option.textContent, 80), off: option.disabled || (!!option.parentNode && !!option.parentNode.disabled)};
+            });
+        }
+        if (ref.type === "radio") {
+            return ref.els.map(function (el) {
+                return {value: el.value, text: watch().told.label(el), off: el.disabled};
+            });
+        }
+
+        return [];
+    }
+
+    // The record a field belongs to: its form's address and the id posted
+    // with it.
+    function recordOf(el) {
+        var form = el.form || el.closest("form, dialog, [role='dialog']");
+        var ids = form ? Array.prototype.filter.call(form.querySelectorAll("input[type='hidden']"), function (one) {
+            return one.name === "id";
+        }).map(function (one) {
+            return one.value;
+        }) : [];
+
+        return (form ? (form.id || "") + "|" + (form.getAttribute("action") || "") : "") + "|" + ids.join(",");
+    }
+
+    function address() {
+        return location.pathname + location.search;
+    }
+
+    // ------------------------------------------------------------ reading
+
+    // What a field holds, as it can be put back; compared as text.
+    function raw(ref) {
+        var el = ref.el;
+
+        switch (ref.type) {
+        case "checkbox":
+            return el.checked;
+        case "radio":
+            var on = ref.els.filter(function (one) {
+                return one.checked;
+            })[0];
+
+            return on ? on.value : null;
+        case "multi":
+            return Array.prototype.filter.call(el.options, function (option) {
+                return option.selected;
+            }).map(function (option) {
+                return [option.value, option.textContent];
+            });
+        case "select":
+            var option = el.options[el.selectedIndex];
+
+            return option ? [option.value, option.textContent] : null;
+        case "rich":
+            var editor = watch().editor(el);
+
+            return editor ? String(editor.getData() || "") : el.value;
+        case "picker":
+            var box = el.closest("[data-pg-picker-field]");
+            var meta = box ? box.querySelector(".pg-pfield-meta") : null;
+            var holder = holderOf(el);
+
+            return [holder ? holder.value : "", el.value, meta ? meta.textContent : ""];
+        case "date":
+            if (el.hasAttribute("data-pg-date-selects")) {
+                return window.pgDatePicker ? window.pgDatePicker.get(el) : "";
+            }
+        }
+
+        return el.value;
+    }
+
+    function same(a, b) {
+        return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    // What the card says of a value read by raw().
+    function said(type, value, words) {
+        var text = value;
+
+        if (type === "checkbox") {
+            return value ? words.on : words.off;
+        }
+        if (type === "select") {
+            text = value ? (value[1] || value[0]) : "";
+        } else if (type === "multi") {
+            text = value.map(function (one) {
+                return String(one[1] || one[0]).trim();
+            }).join(", ");
+        } else if (type === "picker") {
+            text = value[0] ? (value[1] || value[0]) : "";
+        } else if (type === "rich") {
+            text = watch().told.html(value, 200);
+        }
+
+        return watch().told.clean(text, 200) || words.empty;
+    }
+
+    function saidOf(ref, value, words) {
+        if ((ref.type === "radio") && (value !== null)) {
+            var on = ref.els.filter(function (one) {
+                return one.value === value;
+            })[0];
+
+            return on ? watch().told.label(on) : String(value);
+        }
+        if (ref.el.pgParts && same(value, raw(ref))) {
+            return ref.el.pgParts.box.value || words.empty;
+        }
+
+        return said(ref.type, value, words);
+    }
+
+    // ------------------------------------------------------------ writing
+    //
+    // Each writer answers a promise of '' (it holds the value) or why not
+    // (ws_ai_fill_card_words() why); a refused value leaves the field as it
+    // was.
+
+    function radixOf(el) {
+        return el.getAttribute("data-inputmask-radixPoint") || ".";
+    }
+
+    // Would the browser take the text in the field, asked of a copy so
+    // that nothing is written yet.
+    function takes(el, value) {
+        if ((el.maxLength > 0) && (value.length > el.maxLength)) {
+            return "long";
+        }
+        if (value === "") {
+            return "";
+        }
+
+        var copy = el.cloneNode(false);
+
+        copy.value = value;
+        if ((copy.value !== value) && !((el.type === "number") && (copy.value !== "") && (parseFloat(copy.value) === parseFloat(value))) && (copy.value !== value.toLowerCase())) {
+            return "value";
+        }
+
+        var is = copy.validity || {};
+
+        return (is.badInput || is.typeMismatch || is.patternMismatch || is.rangeOverflow || is.rangeUnderflow || is.stepMismatch) ? "value" : "";
+    }
+
+    function refresh(el) {
+        if (el.pgFieldKind && window.pgFields) {
+            window.pgFields.refresh(el);
+        }
+    }
+
+    function putText(el, text) {
+        el.value = text;
+        adopt([el]);
+        fire(el, ["input", "change"]);
+        // A narrow box shows the value's start, not its end.
+        el.scrollLeft = 0;
+    }
+
+    function writeSelect(ref, wanted) {
+        var el = ref.el;
+        var list = choicesOf(ref);
+        var picks = wanted.map(function (one) {
+            return ((one === "") && !choiceOf(list, "")) ? null : choiceOf(list, one);
+        });
+
+        if (picks.indexOf(null) >= 0) {
+            var source = el.getAttribute("data-pg-source");
+
+            return source ? remoteChoices(el, wanted, picks, source).then(function (ok) {
+                return ok ? writeSelect(ref, wanted) : "choice";
+            }) : Promise.resolve("choice");
+        }
+
+        var values = picks.map(function (one) {
+            return one.value;
+        });
+
+        if ((el.pgFieldKind === "combobox") && window.pgCombobox) {
+            window.pgCombobox.set(el, el.multiple ? values : (values[0] || ""));
+        } else {
+            Array.prototype.forEach.call(el.options, function (option) {
+                option.selected = values.indexOf(option.value) >= 0;
+            });
+            fire(el, ["input", "change"]);
+        }
+
+        return Promise.resolve("");
+    }
+
+    // A list searched on the server: the wanted ones are asked for and
+    // added as options; true when each was found.
+    function remoteChoices(el, wanted, picks, source) {
+        return Promise.all(wanted.map(function (one, index) {
+            if (picks[index]) {
+                return true;
+            }
+
+            return fetch(source + (source.indexOf("?") < 0 ? "?" : "&") + "q=" + encodeURIComponent(one), {credentials: "same-origin", headers: {Accept: "application/json"}}).then(function (answer) {
+                return answer.json();
+            }).then(function (data) {
+                var hit = choiceOf(((data && data.results) || []).map(function (item) {
+                    return {value: String(item.id), text: String(item.text || "")};
+                }), one) || (el.hasAttribute("data-pg-free-text") ? {value: one, text: one} : null);
+
+                if (!hit) {
+                    return false;
+                }
+                if (!choiceOf(choicesOf({el: el, type: "select"}), hit.value)) {
+                    el.appendChild(new Option(hit.text, hit.value));
+                }
+
+                return true;
+            });
+        })).then(function (found) {
+            return found.every(Boolean);
+        }, function () {
+            return false;
+        });
+    }
+
+    function writeChips(el, list) {
+        var cut = el.getAttribute("data-pg-separator") || el.getAttribute("data-separator") || ",";
+
+        if (list.some(function (one) {
+            return one.indexOf(cut) >= 0;
+        })) {
+            return "value";
+        }
+        if ((el.maxLength > 0) && (list.join(cut).length > el.maxLength)) {
+            return "long";
+        }
+        if (window.pgChips) {
+            window.pgChips.set(el, list);
+        } else {
+            putText(el, list.join(cut));
+        }
+
+        return "";
+    }
+
+    function writeDate(ref, value) {
+        var el = ref.el;
+        var iso = (value === "") ? "" : isoOf(value, ref.type);
+        var native = /^(date|datetime-local|time)$/.test(String(el.type || ""));
+        var tool = (ref.type === "date") ? window.pgDatePicker : window.pgDateTimeField;
+
+        if (iso === null) {
+            return "value";
+        }
+        if (native && takes(el, iso.replace(" ", "T"))) {
+            return "value";
+        }
+        if (!window.pgFields || !tool || !(el.hasAttribute("data-pg-date-selects") || el.hasAttribute("data-pg-date") || el.hasAttribute("data-pg-datetime") || el.hasAttribute("data-pg-time"))) {
+            putText(el, iso.replace(" ", "T"));
+
+            return "";
+        }
+
+        tool.set(el, iso);
+
+        return (tool.get(el) === iso) ? "" : "value";
+    }
+
+    function writeRich(el, html) {
+        var editor = watch().editor(el);
+
+        if (!editor) {
+            return Promise.resolve("gone");
+        }
+        if (editor.readOnly) {
+            return Promise.resolve("shut");
+        }
+
+        return new Promise(function (done) {
+            var timer = window.setTimeout(function () {
+                done("failed");
+            }, 4000);
+
+            function set() {
+                // The editor loads the text in the background.
+                editor.setData(html, {callback: function () {
+                    window.clearTimeout(timer);
+                    editor.updateElement();
+                    // Its own listeners (the AI mark, a counter).
+                    editor.fire("change");
+                    fire(el, ["input", "change"]);
+                    done(((html === "") || watch().told.html(editor.getData()) || /<(img|iframe|hr|table)/i.test(editor.getData())) ? "" : "value");
+                }});
+            }
+
+            if (editor.status === "ready") {
+                set();
+            } else {
+                editor.on("instanceReady", set);
+            }
+        });
+    }
+
+    function askPicker(params) {
+        var node = document.getElementById("pg_picker_config");
+        var config = {};
+
+        try {
+            config = JSON.parse(node ? node.textContent : "{}") || {};
+        } catch (e) {
+            config = {};
+        }
+        if (!config.endpoint) {
+            return Promise.reject(new Error("no picker"));
+        }
+
+        return fetch(config.endpoint + "?" + params.map(function (pair) {
+            return encodeURIComponent(pair[0]) + "=" + encodeURIComponent(pair[1]);
+        }).join("&"), {credentials: "same-origin", headers: {Accept: "application/json"}}).then(function (answer) {
+            return answer.ok ? answer.json() : {};
+        });
+    }
+
+    // A record by its stored value (an id, a file's name), else by its
+    // exact name: only one the picker's own server answer lets be chosen.
+    function writePicker(el, value) {
+        var box = el.closest("[data-pg-picker-field]");
+        var kind = box.getAttribute("data-pg-picker-kind") || "";
+
+        if (!window.pgPicker || !window.pgPicker.set) {
+            return Promise.resolve("failed");
+        }
+        if (value === "") {
+            window.pgPicker.clear(el);
+
+            return Promise.resolve("");
+        }
+
+        return askPicker([["kind", kind], ["request", "resolve"], ["values[]", value]]).then(function (answer) {
+            var item = (answer.items || [])[0];
+
+            if (item && item.text && ((item.state === "ok") || (item.state === undefined)) && !item.mark) {
+                return item;
+            }
+
+            return askPicker([["kind", kind], ["request", "search"], ["q", value], ["per_page", 8]]).then(function (found) {
+                var hits = (found.items || []).filter(function (one) {
+                    return !one.mark && !one.isFolder && (fold(one.text) === fold(value));
+                });
+
+                return (hits.length === 1) ? hits[0] : null;
+            });
+        }).then(function (item) {
+            if (!item || !el.isConnected) {
+                return "found";
+            }
+            window.pgPicker.set(el, item);
+
+            return "";
+        }, function () {
+            return "found";
+        });
+    }
+
+    function write(ref, value) {
+        var el = ref.el;
+        var why = "";
+
+        switch (ref.type) {
+        case "checkbox":
+            // A click, as a hand gives it: a box's own script often listens
+            // to that alone.
+            if (el.checked !== (value === "on")) {
+                el.click();
+                why = (el.checked === (value === "on")) ? "" : "value";
+            }
+
+            return Promise.resolve(why);
+        case "radio":
+            var pick = choiceOf(choicesOf(ref), value);
+            var one = pick ? ref.els.filter(function (each) {
+                return each.value === pick.value;
+            })[0] : null;
+
+            if (!one) {
+                return Promise.resolve("choice");
+            }
+            if (!one.checked) {
+                one.click();
+            }
+
+            return Promise.resolve(one.checked ? "" : "value");
+        case "select":
+            return writeSelect(ref, [String(value)]);
+        case "multi":
+            return writeSelect(ref, [].concat(value).map(String));
+        case "chips":
+            return Promise.resolve(writeChips(el, [].concat(value).map(String)));
+        case "date":
+        case "datetime":
+        case "time":
+            return Promise.resolve(writeDate(ref, String(value)));
+        case "rich":
+            return writeRich(el, String(value));
+        case "picker":
+            return writePicker(el, String(value));
+        case "money":
+            var text = moneyText(value, radixOf(el), parseInt(el.getAttribute("data-inputmask-digits") || "2", 10));
+
+            if (text === null) {
+                return Promise.resolve("value");
+            }
+            putText(el, text);
+
+            return Promise.resolve(((text === "") || (moneyNumber(el.value, radixOf(el)) === moneyNumber(text, radixOf(el)))) ? "" : "value");
+        }
+
+        why = el.inputmask ? "" : takes(el, String(value));
+        if (!why) {
+            putText(el, String(value));
+            // A mask or the field's own script made another value of it.
+            why = ((el.value === "") && (String(value) !== "")) ? "value" : "";
+        }
+
+        return Promise.resolve(why);
+    }
+
+    // Puts a value read by raw() back, with the events of a change.
+    function restore(ref, value) {
+        var el = ref.el;
+
+        switch (ref.type) {
+        case "checkbox":
+            if (el.checked !== value) {
+                el.click();
+            }
+            break;
+        case "radio":
+            ref.els.forEach(function (one) {
+                if ((value === null) ? one.checked : ((one.value === value) && !one.checked)) {
+                    if (value === null) {
+                        one.checked = false;
+                        fire(one, ["input", "change"]);
+                    } else {
+                        one.click();
+                    }
+                }
+            });
+            break;
+        case "select":
+        case "multi":
+            var values = (ref.type === "multi") ? value : (value ? [value] : []);
+
+            values.forEach(function (pair) {
+                // A list searched on the server holds only what was chosen.
+                if (el.hasAttribute("data-pg-source") && !Array.prototype.some.call(el.options, function (option) {
+                    return option.value === pair[0];
+                })) {
+                    el.appendChild(new Option(pair[1], pair[0]));
+                }
+            });
+            Array.prototype.forEach.call(el.options, function (option) {
+                option.selected = values.some(function (pair) {
+                    return pair[0] === option.value;
+                });
+            });
+            if (!values.length && (ref.type === "select")) {
+                el.selectedIndex = -1;
+            }
+            fire(el, ["input", "change"]);
+            refresh(el);
+            break;
+        case "rich":
+            return writeRich(el, value);
+        case "picker":
+            window.pgPicker.set(el, value[0] ? {value: value[0], text: value[1], detail: value[2]} : null);
+            break;
+        case "chips":
+            if (window.pgChips) {
+                el.value = value;
+                window.pgChips.set(el, window.pgChips.get(el));
+                break;
+            }
+            putText(el, value);
+            break;
+        case "date":
+            if (el.hasAttribute("data-pg-date-selects")) {
+                window.pgDatePicker.set(el, value);
+                break;
+            }
+            putText(el, value);
+            refresh(el);
+            break;
+        default:
+            putText(el, value);
+            refresh(el);
+        }
+
+        return Promise.resolve("");
+    }
+
+    // Holds back what a field's own script would start while values are
+    // written: a form sent, a page left, a window opened. Let go at the
+    // person's first press or key, whose acts are their own. Answers the
+    // function that lets go.
+    function still() {
+        var proto = window.HTMLFormElement ? window.HTMLFormElement.prototype : {};
+        var was = {submit: proto.submit, request: proto.requestSubmit, open: window.open, fetch: window.fetch};
+        var on = true;
+
+        function none() {
+            return null;
+        }
+        function ask() {
+            var answer = was.fetch.apply(window, arguments);
+
+            asking++;
+            answer.then(less, less);
+
+            return answer;
+        }
+        function less() {
+            asking--;
+        }
+        function stop(event) {
+            if (event.cancelable !== false) {
+                event.preventDefault();
+                if (event.stopImmediatePropagation) {
+                    event.stopImmediatePropagation();
+                }
+            }
+        }
+        function hand(event) {
+            if (event.isTrusted) {
+                off();
+            }
+        }
+        function off() {
+            if (!on) {
+                return;
+            }
+            on = false;
+            proto.submit = was.submit;
+            if (was.request) {
+                proto.requestSubmit = was.request;
+            }
+            window.open = was.open;
+            if (window.fetch === ask) {
+                window.fetch = was.fetch;
+            }
+            window.removeEventListener("submit", stop, true);
+            window.removeEventListener("pointerdown", hand, true);
+            window.removeEventListener("keydown", hand, true);
+            if (window.navigation && window.navigation.removeEventListener) {
+                window.navigation.removeEventListener("navigate", stop);
+            }
+        }
+
+        proto.submit = none;
+        if (was.request) {
+            proto.requestSubmit = none;
+        }
+        window.open = none;
+        if (was.fetch) {
+            window.fetch = ask;
+        }
+        window.addEventListener("submit", stop, true);
+        window.addEventListener("pointerdown", hand, true);
+        window.addEventListener("keydown", hand, true);
+        if (window.navigation && window.navigation.addEventListener) {
+            window.navigation.addEventListener("navigate", stop);
+        }
+
+        return off;
+    }
+
+    function snapshot(refs) {
+        var out = {};
+
+        Object.keys(refs).forEach(function (key) {
+            out[key] = raw(refs[key]);
+        });
+
+        return out;
+    }
+
+    // Until the fields stand still: what a value started (a list read from
+    // the server, a sum) is done.
+    function rest(column, stand) {
+        var from = Date.now();
+        var last = null;
+        var since = from;
+
+        return new Promise(function (done) {
+            (function look() {
+                var now = JSON.stringify(snapshot(scan(column)));
+                var busy = asking > 0 || (window.jQuery && (window.jQuery.active > 0));
+
+                if ((now !== last) || busy) {
+                    last = now;
+                    since = Date.now();
+                }
+                if ((Date.now() - since >= (stand || STILL)) || (Date.now() - from > REST)) {
+                    done();
+                    return;
+                }
+                window.setTimeout(look, EVERY);
+            })();
+        });
+    }
+
+    // One after another, each waited for.
+    function each(list, run) {
+        return list.reduce(function (before, item) {
+            return before.then(function () {
+                return run(item);
+            });
+        }, Promise.resolve());
+    }
+
+    // ------------------------------------------------------------ marks
+
+    // "Written with AI" beside the label of a written field: the field's own
+    // mark where the screen has one (pg_ai_fields.js), else one of ours that
+    // goes once the value is another.
+    function mark(ref, words) {
+        var el = ref.el;
+        var own = el.id ? Array.prototype.filter.call(document.querySelectorAll("[data-pg-ai-mark]"), function (node) {
+            return node.getAttribute("data-pg-ai-field") === el.id;
+        }) : [];
+
+        if (own.length) {
+            document.dispatchEvent(new CustomEvent("pg:ai-write-used", {detail: {field: el.id}}));
+
+            return null;
+        }
+
+        var label = (ref.type === "radio") ? null : (el.hasAttribute("data-pg-date-selects") ? el.querySelector("legend, label") : (el.labels && el.labels[0]));
+
+        if (!label || label.querySelector(".pg-ai-mark")) {
+            return null;
+        }
+
+        var tag = document.createElement("span");
+        var star = document.createElement("i");
+
+        tag.className = "pg-ai-mark badge rounded-pill bg-subtle-primary fg-emphasis-primary border border-subtle-primary fw-normal ms-2 no-popover";
+        tag.title = words.mark;
+        star.className = "bi bi-stars";
+        star.setAttribute("aria-hidden", "true");
+        tag.appendChild(star);
+        tag.appendChild(document.createTextNode(" " + words.mark_short));
+        label.appendChild(tag);
+
+        return tag;
+    }
+
+    // A mark goes with the value it was put on.
+    function follow(job) {
+        function check() {
+            if (job.state !== "done") {
+                return;
+            }
+            window.setTimeout(function () {
+                var refs = scan(job.column);
+
+                Object.keys(job.marks).forEach(function (key) {
+                    if (!refs[key] || !same(raw(refs[key]), job.after[key])) {
+                        job.marks[key].remove();
+                        delete job.marks[key];
+                    }
+                });
+                if (!Object.keys(job.marks).length) {
+                    document.removeEventListener("change", check, true);
+                }
+            }, 0);
+        }
+
+        document.addEventListener("change", check, true);
+    }
+
+    // ------------------------------------------------------------ a fill
+
+    // The screen's name as the top bar says it.
+    function titleNow() {
+        var head = document.querySelector(".pg-navhead-title, .software-content h1");
+
+        return (head && watch().told.shown(head) && watch().told.words(head, 160)) || watch().told.clean(document.title, 160);
+    }
+
+    // The screen's fields for the server, as JSON, and the look kept here
+    // for the values that come back; '' when there is none to fill.
+    function form(column) {
+        if (!watch() || document.querySelector("[data-pg-secret='screen']")) {
+            return "";
+        }
+
+        var refs = scan(column);
+        var keys = Object.keys(refs).slice(0, FIELDS);
+
+        if (!keys.length) {
+            return "";
+        }
+
+        var id = page + "-" + (++count);
+        var look = {address: address(), screen: column.getAttribute("data-pg-assistant-screen") || "", keys: keys, was: {}, records: {}};
+        var fields = keys.map(function (key) {
+            var ref = refs[key];
+            var editor = (ref.type === "rich") ? watch().editor(ref.el) : null;
+            var choices = choicesOf(ref).filter(function (one) {
+                return !one.off;
+            });
+            var out = {key: key, label: labelOf(ref.el, ref.type), type: ref.type};
+            var screen = screenOf(ref.el);
+
+            // An editor still starting writes its text its own way later:
+            // no telling then whether the person changed it.
+            look.was[key] = (editor && (editor.status !== "ready")) ? undefined : raw(ref);
+            look.records[key] = recordOf(ref.el);
+            if (screen) {
+                out.screen = screen;
+            }
+            if (choices.length) {
+                out.choices = choices.slice(0, CHOICES).map(function (one) {
+                    return [one.value, one.text];
+                });
+                out.more = Math.max(0, choices.length - CHOICES);
+            }
+            if (ref.el.hasAttribute("data-pg-source")) {
+                out.more = (out.more || 0) + 1;
+            }
+
+            return out;
+        });
+
+        looks[id] = look;
+        order.push(id);
+        while (order.length > LOOKS) {
+            delete looks[order.shift()];
+        }
+
+        return JSON.stringify({look: id, screen: look.screen, title: titleNow(), fields: fields});
+    }
+
+    // May the values be written here: 'away' (another page, record or
+    // loading of it), 'closed' (nothing is filled on it), '' when they may.
+    function refused(fill, look, refs) {
+        if (!look || (look.address !== address()) || (look.screen !== fill.screen)) {
+            return "away";
+        }
+        if (closedScreen(look.screen, fill.closed) || document.querySelector("[data-pg-secret='screen']")) {
+            return "closed";
+        }
+
+        return fill.fields.some(function (one) {
+            return refs[one.key] && (look.records[one.key] !== undefined) && (recordOf(refs[one.key].el) !== look.records[one.key]);
+        }) ? "away" : "";
+    }
+
+    function run(job) {
+        var fill = job.fill;
+        var column = job.column;
+        var look = looks[fill.look];
+        var refs = scan(column);
+        var why = refused(fill, look, refs);
+
+        if (why) {
+            job.state = why;
+            return Promise.resolve();
+        }
+
+        var before = snapshot(refs);
+        var values = {};
+        var got = {};
+        var left = {};
+        var focus = document.activeElement;
+        var release = still();
+
+        fill.fields.forEach(function (one) {
+            var key = one.key;
+            var ref = refs[key];
+
+            if (look.keys.indexOf(key) < 0) {
+                left[key] = "gone";
+            } else if (ref && (ref.type !== one.type)) {
+                left[key] = "gone";
+            } else if (ref && screenOf(ref.el) && closedScreen(screenOf(ref.el), fill.closed)) {
+                left[key] = "shut";
+            } else if (ref && (look.was[key] !== undefined) && !same(look.was[key], before[key])) {
+                // Asked of the screen before any value is written: what a
+                // written field changes is no person's change.
+                left[key] = "touched";
+            } else {
+                values[key] = one.value;
+            }
+        });
+
+        // The screen's own order: a country stands before its states.
+        var keys = look.keys.filter(function (key) {
+            return values[key] !== undefined;
+        });
+
+        function put(key) {
+            var now = scan(column)[key];
+
+            if (!now) {
+                left[key] = "gone";
+                return Promise.resolve();
+            }
+
+            var old = raw(now);
+
+            // A field another one brought up: what it held when looked at.
+            if (!before.hasOwnProperty(key)) {
+                before[key] = (look.was[key] !== undefined) ? look.was[key] : old;
+            }
+
+            return write(now, values[key]).then(function (reason) {
+                adoptRef(now);
+                if (!reason) {
+                    delete left[key];
+                    got[key] = raw(now);
+                    return undefined;
+                }
+                left[key] = reason;
+                delete got[key];
+
+                return same(raw(now), old) ? undefined : restore(now, old);
+            }, function () {
+                left[key] = "failed";
+                delete got[key];
+            });
+        }
+
+        return each(keys, put).then(function () {
+            return rest(column, keys.some(function (key) {
+                return left[key] === "choice";
+            }) ? LIST : STILL);
+        }).then(function () {
+            var now = scan(column);
+            // A list filled by another field, a field that has come up, a
+            // value the screen's own script took back.
+            var again = keys.filter(function (key) {
+                return got.hasOwnProperty(key) ? (!now[key] || !same(raw(now[key]), got[key])) : (["choice", "gone"].indexOf(left[key]) >= 0);
+            });
+
+            return again.length ? each(again, put).then(function () {
+                return rest(column);
+            }) : undefined;
+        }).then(function () {
+            var now = scan(column);
+            var lost = keys.filter(function (key) {
+                return got.hasOwnProperty(key) && (!now[key] || !same(raw(now[key]), got[key]));
+            });
+
+            return each(lost, function (key) {
+                delete got[key];
+                left[key] = now[key] ? "value" : "gone";
+
+                return (now[key] && before.hasOwnProperty(key)) ? restore(now[key], before[key]) : undefined;
+            });
+        }).then(function () {
+            var now = scan(column);
+
+            job.before = before;
+            job.after = snapshot(now);
+            job.labels = {};
+            job.rows = keys.filter(function (key) {
+                return got.hasOwnProperty(key);
+            }).map(function (key) {
+                return {key: key, label: labelIn(fill, key), from: saidOf(refs[key] || now[key], before[key], fill.words), to: saidOf(now[key], job.after[key], fill.words)};
+            });
+            job.left = fill.fields.filter(function (one) {
+                return left[one.key];
+            }).map(function (one) {
+                return {key: one.key, label: one.label, why: left[one.key]};
+            });
+            // What followed from the written values.
+            job.also = Object.keys(before).filter(function (key) {
+                return now[key] && !got.hasOwnProperty(key) && !same(before[key], job.after[key]);
+            });
+            job.also.forEach(function (key) {
+                job.labels[key] = labelOf(now[key].el, now[key].type);
+            });
+            job.marks = {};
+            job.rows.forEach(function (row) {
+                var tag = mark(now[row.key], fill.words);
+
+                if (tag) {
+                    job.marks[row.key] = tag;
+                }
+            });
+            job.also.forEach(function (key) {
+                adoptRef(now[key]);
+            });
+            job.state = "done";
+            follow(job);
+        }).then(function () {
+            release();
+            giveBack(focus);
+        }, function (error) {
+            release();
+            throw error;
+        });
+    }
+
+    function giveBack(focus) {
+        if (focus && focus.isConnected && focus.focus && (document.activeElement !== focus) && (focus !== document.body)) {
+            focus.focus({preventScroll: true});
+        }
+    }
+
+    function labelIn(fill, key) {
+        var one = fill.fields.filter(function (field) {
+            return field.key === key;
+        })[0];
+
+        return one ? (one.label || one.key) : key;
+    }
+
+    // The old values back, each field the fill or its followers changed;
+    // one the person changed since keeps theirs.
+    function undo(job) {
+        var column = job.column;
+        var refs = scan(column);
+        var look = looks[job.fill.look];
+        var mine = job.rows.map(function (row) {
+            return row.key;
+        }).concat(job.also);
+        var keys = Object.keys(job.before).filter(function (key) {
+            return mine.indexOf(key) >= 0;
+        });
+
+        if (refused(job.fill, look, refs)) {
+            job.state = "away";
+            return Promise.resolve();
+        }
+
+        var theirs = {};
+        var needed = [];
+        var focus = document.activeElement;
+        var release = still();
+
+        keys.forEach(function (key) {
+            if (refs[key] && !same(raw(refs[key]), job.after[key])) {
+                theirs[key] = raw(refs[key]);
+            }
+        });
+
+        function back() {
+            var now = scan(column);
+
+            return each(keys.filter(function (key) {
+                return now[key] && !same(raw(now[key]), theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]);
+            }), function (key) {
+                var ref = scan(column)[key];
+
+                return ref ? restore(ref, theirs.hasOwnProperty(key) ? theirs[key] : job.before[key]).then(function () {
+                    adoptRef(ref);
+                }) : undefined;
+            }).then(function () {
+                return rest(column);
+            });
+        }
+
+        function lost() {
+            var now = scan(column);
+
+            return Object.keys(theirs).filter(function (key) {
+                return !now[key] || !same(raw(now[key]), theirs[key]);
+            });
+        }
+
+        // A value of the person's that no longer holds needs a filled field
+        // as it was: those that can change a list are given back one at a
+        // time until it does.
+        function keepNeeded() {
+            if (!lost().length) {
+                return undefined;
+            }
+
+            return each(keys.filter(function (key) {
+                return !theirs.hasOwnProperty(key) && ["select", "multi", "radio", "checkbox", "picker"].indexOf((scan(column)[key] || {}).type) >= 0;
+            }), function (key) {
+                var before = lost();
+
+                if (!before.length) {
+                    return undefined;
+                }
+                theirs[key] = job.after[key];
+
+                return back().then(back).then(function () {
+                    if (lost().length < before.length) {
+                        needed.push(key);
+                        return undefined;
+                    }
+                    delete theirs[key];
+
+                    return back();
+                });
+            });
+        }
+
+        // Twice: a list's old value waits for the field that fills the list.
+        return back().then(back).then(keepNeeded).then(function () {
+            var now = scan(column);
+
+            keys.forEach(function (key) {
+                if (now[key]) {
+                    adoptRef(now[key]);
+                }
+            });
+            job.needed = needed;
+            job.stuck = lost().concat(keys.filter(function (key) {
+                return !theirs.hasOwnProperty(key) && (!now[key] || !same(raw(now[key]), job.before[key]));
+            }));
+            job.kept = Object.keys(theirs).filter(function (key) {
+                return (needed.indexOf(key) < 0) && (job.stuck.indexOf(key) < 0);
+            });
+            Object.keys(job.marks).forEach(function (key) {
+                if (!theirs.hasOwnProperty(key)) {
+                    job.marks[key].remove();
+                }
+            });
+            job.marks = {};
+            job.state = "undone";
+        }).then(function () {
+            release();
+            giveBack(focus);
+        }, function (error) {
+            release();
+            throw error;
+        });
+    }
+
+    // ------------------------------------------------------------ the card
+
+    function el(tag, className, text) {
+        var node = document.createElement(tag);
+
+        if (className) {
+            node.className = className;
+        }
+        if (text) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    function icon(name) {
+        var node = el("i", "bi " + name);
+
+        node.setAttribute("aria-hidden", "true");
+
+        return node;
+    }
+
+    function counted(text, n, title) {
+        return String(text || "").replace("{n}", n).replace("{title}", title || "");
+    }
+
+    function names(job, keys) {
+        return keys.map(function (key) {
+            return job.labels[key] || labelIn(job.fill, key);
+        }).join(", ");
+    }
+
+    function titleOf(job) {
+        var words = job.fill.words;
+        var n = job.rows.length;
+
+        if (!n) {
+            return words.none;
+        }
+        if (job.old) {
+            return counted((n === 1) ? words.filled_on_one : words.filled_on, n, job.fill.title);
+        }
+
+        return counted((n === 1) ? words.filled_one : words.filled, n);
+    }
+
+    function draw(job) {
+        var words = job.fill.words;
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-fill");
+
+        if ((job.state === "away") || (job.state === "closed")) {
+            node = el("p", "pg-text-meta pg-assistant-card-done is-trouble pg-assistant-fill");
+            node.setAttribute("role", "status");
+            node.appendChild(icon("bi-info-circle"));
+            node.appendChild(el("span", "", words[job.state]));
+
+            return node;
+        }
+
+        var title = el("div", "pg-assistant-card-title");
+
+        title.appendChild(icon("bi-input-cursor-text"));
+        title.appendChild(el("span", "", (job.state === "working") ? words.working : titleOf(job)));
+        node.appendChild(title);
+        title.setAttribute("role", "status");
+        if (job.state === "working") {
+            return node;
+        }
+
+        job.rows.forEach(function (row, index) {
+            var one = el("div", "pg-assistant-card-row");
+
+            one.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+            if (row.from !== row.to) {
+                one.appendChild(el("s", "pg-text-meta", row.from));
+                one.appendChild(document.createTextNode(" \u2192 "));
+            }
+            one.appendChild(document.createTextNode(row.to));
+            one.hidden = !job.open && (index >= ROWS);
+            node.appendChild(one);
+        });
+        if (job.rows.length > ROWS) {
+            var more = el("button", "pg-assistant-card-undo pg-assistant-card-fold", job.open ? words.fewer : counted(words.all, job.rows.length));
+
+            more.type = "button";
+            more.setAttribute("aria-expanded", job.open ? "true" : "false");
+            more.addEventListener("click", function () {
+                job.open = !job.open;
+                redraw(job, ".pg-assistant-card-fold");
+            });
+            node.appendChild(more);
+        }
+        if (job.also.length && (job.state === "done")) {
+            node.appendChild(el("p", "pg-text-meta", words.also + " " + names(job, job.also)));
+        }
+        if (job.left.length) {
+            node.appendChild(el("p", "pg-assistant-card-label", counted((job.left.length === 1) ? words.left_one : words.left, job.left.length)));
+
+            var list = el("ul", "pg-assistant-steps");
+
+            job.left.forEach(function (row) {
+                var one = el("li", "is-refused");
+
+                one.appendChild(icon("bi-x"));
+                one.appendChild(el("span", "", (row.label || row.key) + ": " + (words.why[row.why] || words.why.failed)));
+                list.appendChild(one);
+            });
+            node.appendChild(list);
+        }
+
+        var foot = el("p", "pg-text-meta pg-assistant-card-done");
+
+        if (job.state === "undone") {
+            foot.appendChild(el("span", "", words.undone));
+        } else if (job.rows.length) {
+            foot.appendChild(el("span", "", words.unsaved));
+            if (!job.old) {
+                var back = el("button", "pg-assistant-card-undo", words.undo);
+
+                back.type = "button";
+                back.disabled = !!job.busy;
+                back.addEventListener("click", function () {
+                    job.busy = true;
+                    back.disabled = true;
+                    line = line.then(function () {
+                        return undo(job);
+                    }).then(null, failed).then(function () {
+                        job.busy = false;
+                        redraw(job);
+                        report(job);
+                    });
+                });
+                foot.appendChild(document.createTextNode(" \u00B7 "));
+                foot.appendChild(back);
+            }
+        }
+        if (foot.childNodes.length) {
+            node.appendChild(foot);
+        }
+        ["kept", "needed", "stuck"].forEach(function (part) {
+            if (job[part] && job[part].length) {
+                node.appendChild(el("p", "pg-text-meta", words[part] + " " + names(job, job[part])));
+            }
+        });
+
+        return node;
+    }
+
+    function redraw(job, focus) {
+        var node = draw(job);
+
+        if (job.node && job.node.parentNode) {
+            job.node.parentNode.replaceChild(node, job.node);
+        }
+        job.node = node;
+        if (focus && node.querySelector(focus)) {
+            node.querySelector(focus).focus();
+        }
+    }
+
+    function failed(error) {
+        if (window.console && window.console.error) {
+            window.console.error(error);
+        }
+    }
+
+    // The server keeps what was written, so the card reads the same after a
+    // reload; the values themselves are not sent again then.
+    function report(job) {
+        if ((job.state !== "done") && (job.state !== "undone")) {
+            return;
+        }
+        job.send({action: "assistant_talk_filled", request: job.fill.request, report: JSON.stringify({state: job.state, rows: job.rows, left: job.left})});
+    }
+
+    // Under an answer: its card, null for an answer that fills nothing. The
+    // first drawing writes the values, one fill after another.
+    function under(item, column, send) {
+        var fill = item.fill;
+        var job = fill ? jobs[item.id] : null;
+
+        if (!fill) {
+            return null;
+        }
+        if (!job) {
+            job = {fill: fill, column: column, send: send, state: "", rows: [], left: [], also: [], labels: {}, marks: {}};
+            if (fill.result) {
+                job.state = fill.result.state;
+                job.rows = fill.result.rows || [];
+                job.left = fill.result.left || [];
+                job.old = true;
+            } else if (!looks[fill.look]) {
+                job.state = "away";
+            } else {
+                job.state = "working";
+                line = line.then(function () {
+                    return run(job);
+                }).then(null, function (error) {
+                    failed(error);
+                    job.state = "done";
+                    job.left = fill.fields.map(function (one) {
+                        return {key: one.key, label: one.label, why: "failed"};
+                    });
+                }).then(function () {
+                    redraw(job);
+                    report(job);
+                });
+            }
+            jobs[item.id] = job;
+        }
+        job.node = draw(job);
+
+        return job.node;
+    }
+
+    window.pgAssistantFill = {
+        form: form,
+        under: under,
+        // The parts without a page, for the tests.
+        told: {choice: choiceOf, money: moneyText, number: moneyNumber, iso: isoOf, closed: closedScreen}
+    };
+})();

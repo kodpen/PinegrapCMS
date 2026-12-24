@@ -128,7 +128,7 @@ function test_workspace_visit_contact_card_section()
 {
 	$at = mktime(10, 0, 0, 11, 4, 2026);
 
-	pg_assert_same(array(array('id' => 77, 'title' => 'Showroom visit', 'date_text' => '04.11.2026', 'url' => '/pg/workspace_calendar.php?month=2026-11&event=77')),
+	pg_assert_same(array(array('id' => 77, 'title' => 'Showroom visit', 'date_text' => pg_short_time_text(mktime(12, 0, 0, 11, 4, 2026), 'date'), 'url' => '/pg/workspace_calendar.php?month=2026-11&event=77')),
 		ws_customer_card_visits(array(array('id' => '77', 'title' => 'Showroom visit', 'starts_at' => (string) $at)), '/pg/'));
 	pg_assert_same(array(), ws_customer_card_visits(array(), '/pg/'), 'no visit, no section');
 	pg_assert_true(strpos(workspace_visit_contact_test_source('ws_customer_card'), "\$card['sections']['visits']") !== false, 'the card carries the section');

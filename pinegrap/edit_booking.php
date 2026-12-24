@@ -510,7 +510,8 @@ foreach (array_keys($waiting_moves) as $to) {
 
 $final = (count($status_options) === 1);
 $service_name = isset($booking_services[(int) $booking['service_id']]) ? $booking_services[(int) $booking['service_id']]['name'] : '';
-$staff_name = isset($booking_staff[(int) $booking['staff_id']]) ? $booking_staff[(int) $booking['staff_id']]['name'] : '';
+$staff_name = pg_booking_agenda_staff_label($booking_staff, (int) $booking['staff_id']);
+$staff_state = pg_booking_agenda_staff_state($booking_staff, (int) $booking['staff_id']);
 
 // The customer card: the contact the booking's address belongs to, for
 // those who may open contacts.
@@ -527,7 +528,7 @@ if (((int) $user['role'] <= 2) || !empty($user['manage_contacts'])) {
 $facts = array(
     lang('Time')    => h(pg_booking_agenda_time($booking['start_at'], true)) . ' – ' . h(pg_booking_agenda_time($booking['end_at'])),
     lang('Service') => h($service_name),
-    lang('Staff')   => h($staff_name),
+    lang('Staff')   => h($staff_name) . (($staff_state !== '') ? '<div class="small fg-secondary">' . h($staff_state) . '</div>' : ''),
     lang('Source')  => h(pg_booking_agenda_source_label($booking['source'])),
     lang('Created') => h(pg_booking_agenda_time($booking['created_at'], true)),
 );

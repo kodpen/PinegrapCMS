@@ -276,6 +276,9 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         $data['channel_id'] = ($here && in_array((string) $here['kind'], array('public', 'private'), true) && ws_can_read_channel($viewer, $here)) ? (int) $here['id'] : 0;
     }
 
+    // An assistant's draft never publishes a post unasked: the switch of a
+    // "Write a post" box is a person's, a template's included.
+    $data['graph'] = ws_step_post_box_switch_kept($data['graph'], null)['graph'];
     $checked = ws_flow_save_check($viewer, array_intersect_key($data, array('name' => true, 'channel_id' => true, 'graph' => true)));
 
     if (!$checked['ok']) {
@@ -293,7 +296,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         'snapshot'  => array(
             'sentence'   => '',
             'data'       => array('name' => $checked['sets']['name'], 'channel_id' => $home, 'graph' => $checked['graph']),
-            'notes'      => $input['notes'],
+            'notes'      => array_merge($input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
             'channel_id' => $home,
         ),
     ));
@@ -463,7 +466,8 @@ function ws_flow_draft_opened($viewer, $row, $draft, $input)
 {
     $home = ws_channel($input['channel_id']);
     $public = $home && in_array((string) $home['kind'], array('public', 'private'), true) && ws_can_read_channel($viewer, $home);
-    $saved = ws_flow_save($viewer, array('name' => $input['name'], 'channel_id' => $public ? (int) $home['id'] : 0, 'graph' => $input['graph']));
+    $graph = ws_step_post_box_switch_kept($input['graph'], null)['graph'];
+    $saved = ws_flow_save($viewer, array('name' => $input['name'], 'channel_id' => $public ? (int) $home['id'] : 0, 'graph' => $graph));
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'flow_id' => 0, 'left' => array());
@@ -1380,6 +1384,9 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'assist.resume' => array('hint' => 'with mode list, true starts after the last record the run before reached and begins again at the start after the end; false always starts at the start'),
         'assist.skip_same' => array('hint' => 'with mode list, true skips a record whose fields have not changed since the box last looked and found nothing to do, or had its proposals decided'),
         'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
+        'write_post.home' => array('hint' => 'the place the post is kept in, the id find_post_homes gives: the page id of the form that holds the posts, or the id of a folder of article pages with a minus; left out when the site has one place'),
+        'write_post.prompt' => array('hint' => 'what the post is about, values allowed; its shape is read from the newest posts of the place'),
+        'write_post.publish' => array('hint' => 'left out: only a person turns it on, in the box\'s settings, and what is sent here is not kept; without it the post is saved as a draft'),
         'ai.classes' => array('hint' => 'with mode classify, up to ' . WS_STEP_AI_CLASSES_MAX . ' outcome names; an arrow leaves on class_1 for the first, class_2 for the second, and on other when none fits'),
         // Not the sending hours of $any below: the hours its changes may be applied.
         'assist.hours' => array('hint' => ws_flow_setting_shapes()['assist.hours']),
@@ -1402,6 +1409,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'whatsapp' => 'queues an approved WhatsApp template (template) with its variables filled through the site\'s WhatsApp account; offered only where WhatsApp is set up; it gives sent (1, or 0) and emailed (the e-mails sent in its place)',
         'sms'      => 'queues a text message of text (up to ' . WS_STEP_SMS_TEXT_MAX . ' characters, values allowed) through the site\'s SMS settings; offered only where the site can send SMS; it gives sent (1, or 0 when the person has no mobile number or did not agree to marketing)',
         'ai'       => 'asks Pinegrap AI on the site\'s quota and waits for its answer (answer); only prompt and text, with their values, are sent; closes_in is the hours it waits before leaving on failed',
+        'write_post' => 'a post on the site: this box, then Post a message (post) with its link, {{node.ID.link}}, never the article itself; Pinegrap AI writes the post where the site keeps its posts and saves it as a draft a person publishes; it gives title, link (the post in the panel), address (its public address, empty while it is not live), live (1 or 0) and post_id; closes_in is the hours it waits before leaving on failed',
         'set_variable' => 'changes a variable the flow declares (name): op set writes value, op add or subtract adds or takes value from a number variable in one step, so two runs at once both count; value may read the run\'s values and {{var.NAME}}; it gives value, the variable\'s value after it',
         'split'    => 'sends each run down one of its arms, taken at random by the arms\' shares (an A/B test, a share of runs held back); the arm taken is kept for the run and given as arm, its name',
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
@@ -1922,24 +1930,31 @@ function ws_flow_ai_graph($args, $keys, $context = array())
     // The variables its boxes read and set; the graph check names a wrong one.
     $graph['variables'] = is_array($args['variables'] ?? null) ? $args['variables'] : array();
 
-    return array('ok' => true, 'error' => '', 'graph' => ws_flow_auto_layout(ws_flow_ai_question_boxes(ws_flow_graph_normalize($graph), $context), array()));
+    // The switch that puts a post on the site unread is a person's.
+    $graph = ws_step_post_box_switch_kept(ws_flow_graph_normalize($graph), null)['graph'];
+
+    return array('ok' => true, 'error' => '', 'graph' => ws_flow_auto_layout(ws_flow_ai_question_boxes($graph, $context), array()));
 }
 
 /**
  * Changes to a flow (add, connect, remove, set) made on its graph, in order
  * (pure). Each change is kept as it was read, so the same patch can be made
  * again later on the draft as it is then. The boxes it adds are laid out next
- * to the box they follow; the others keep their places.
+ * to the box they follow; the others keep their places. The switch
+ * "Publish without asking" of a "Write a post" box is taken out of the
+ * changes unless a person makes them: it stays as it is on the box, and off
+ * on a new one.
  *
- * @param array $graph ws_flow_graph_normalize()
- * @param mixed $ops   the changes, as sent
- * @param array $keys  ws_flow_ai_setting_keys()
- * @return array ok, error, graph, ops (as read), touched (ids of the boxes added or changed)
+ * @param array $graph  ws_flow_graph_normalize()
+ * @param mixed $ops    the changes, as sent
+ * @param array $keys   ws_flow_ai_setting_keys()
+ * @param bool  $person a person makes the changes, not an assistant or a connection
+ * @return array ok, error, graph, ops (as read), touched (ids of the boxes added or changed), kept (ids of the boxes whose switch was sent otherwise)
  */
-function ws_flow_patch_apply($graph, $ops, $keys)
+function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'graph' => null, 'ops' => array(), 'touched' => array());
+        return array('ok' => false, 'error' => $error, 'graph' => null, 'ops' => array(), 'touched' => array(), 'kept' => array());
     };
 
     if (!is_array($ops) || empty($ops)) {
@@ -1968,8 +1983,21 @@ function ws_flow_patch_apply($graph, $ops, $keys)
 
     $kept = array();
     $touched = array();
+    $switches = array();
     $text = function ($value) {
         return is_scalar($value) ? (string) $value : '';
+    };
+    // The settings without the switch; the box noted when it was to change.
+    $unswitched = function ($id, $settings, $on) use ($person, &$switches) {
+        if (!$person && array_key_exists('publish', $settings)) {
+            if (ws_step_post_box_normalize($settings)['publish'] !== $on) {
+                $switches[$id] = true;
+            }
+
+            unset($settings['publish']);
+        }
+
+        return $settings;
     };
 
     foreach (array_values($ops) as $i => $op) {
@@ -1990,6 +2018,10 @@ function ws_flow_patch_apply($graph, $ops, $keys)
 
             if (!ws_flow_node_id_valid($id) || ($index_of($id) >= 0)) {
                 return $fail($where . 'a new box needs an id of small letters, digits and _ that no box has yet.');
+            }
+
+            if ($made['node']['kind'] === 'write_post') {
+                $made['node']['config'] = $unswitched($id, $made['node']['config'], false);
             }
 
             $graph['nodes'][] = $made['node'];
@@ -2092,6 +2124,16 @@ function ws_flow_patch_apply($graph, $ops, $keys)
                 return $fail($made['error']);
             }
 
+            if ($node['kind'] === 'write_post') {
+                $sent = $made['node']['config'];
+                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config']['publish']));
+
+                // Nothing but the switch was sent: no change is left.
+                if (!empty($sent) && empty($made['node']['config']) && !array_key_exists('label', $op)) {
+                    continue;
+                }
+            }
+
             $change = array('op' => 'set', 'id' => $id, 'settings' => $made['node']['config']);
 
             if (array_key_exists('label', $op)) {
@@ -2131,9 +2173,13 @@ function ws_flow_patch_apply($graph, $ops, $keys)
         return $fail($where . 'op is add, connect, remove, set or declare.');
     }
 
+    if (empty($kept)) {
+        return $fail('only a person turns publish of a write_post box on or off, in the box\'s settings on the canvas; leave it out.');
+    }
+
     $graph = ws_flow_graph_normalize($graph);
 
-    return array('ok' => true, 'error' => '', 'graph' => ws_flow_auto_layout($graph, array_keys($placed)), 'ops' => $kept, 'touched' => array_keys($touched));
+    return array('ok' => true, 'error' => '', 'graph' => ws_flow_auto_layout($graph, array_keys($placed)), 'ops' => $kept, 'touched' => array_keys($touched), 'kept' => array_keys($switches));
 }
 
 /**
@@ -2475,7 +2521,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept = array('type' => 'flow', 'action' => 'draft', 'record_id' => 0, 'fields' => array(), 'reason' => '', 'snapshot' => array(
             'sentence'   => '',
             'data'       => array('name' => (string) $flow['name'], 'channel_id' => (int) $flow['channel_id'], 'graph' => $checked['graph']),
-            'notes'      => ($reason !== '') ? array($reason) : array(),
+            'notes'      => array_merge(($reason !== '') ? array($reason) : array(), ws_step_post_box_draft_notes($checked['graph'], $patch['touched'])),
             'channel_id' => (int) $flow['channel_id'],
             // The flow it changes and the changes themselves, made again on
             // its draft as it is when the card is opened.
@@ -2487,6 +2533,7 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     $state['proposals']['flows'][] = $kept;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
+    $posts = ws_step_post_box_draft_notes(ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['touched'] : null);
     $said = array();
 
     foreach ($outline['lines'] as $line) {
@@ -2497,7 +2544,9 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.',
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.'
+            // Whether a post goes live unread is not the model's to decide.
+            . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
 }
 
@@ -2931,7 +2980,8 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
 
 /**
  * What the strip under a drafted flow says: first the parts of the request
- * that are not in it, then what it does. Pure but for lang().
+ * that are not in it, then what it does, then that a post it writes is a
+ * draft. Pure but for lang().
  *
  * @param array $draft ws_flow_ai_sketch_draft()
  * @return string[]
@@ -2948,7 +2998,7 @@ function ws_flow_ai_sketch_notes($draft)
         $notes[] = (string) $draft['reason'];
     }
 
-    return $notes;
+    return isset($draft['graph']) ? array_merge($notes, ws_step_post_box_draft_notes($draft['graph'])) : $notes;
 }
 
 /**

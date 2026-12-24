@@ -41,11 +41,19 @@ $commerce_parts = array();
 $commerce_head = '
     <div class="d-flex flex-column gap-3 mb-5">
         <div class="d-flex align-items-center gap-5">
-            <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce"' . ($commerce_on ? '' : ' aria-describedby="ecommerce_help"') . '/>
+            <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_checked . ' id="ecommerce" name="ecommerce" aria-describedby="ecommerce_help"/>
             <label class="pg-text-2" for="ecommerce">' . lang('Enable Commerce') . '</label>
-        </div>' . ($commerce_on ? '' : '
+        </div>' . ($commerce_on ? '
+        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('Switched off, nothing can be bought: the cart and checkout pages stay empty, and product addresses answer "not found" to visitors and search engines until it is on again. Products and orders are kept.') . '</p>' : '
         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ecommerce_help">' . lang('The store is off. These settings are kept but nothing on the site uses them until Commerce is enabled.') . '</p>') . '
     </div>';
+
+// What the checkout needs from other screens: an address takes its tax from a
+// tax zone (or, where the switch is on, its country's rate), and a shipped
+// product goes out by a method whose zone lists a country.
+$commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
+    || (bool) db_value("SELECT 1 FROM tax_zones INNER JOIN tax_zones_countries_xref ON tax_zones_countries_xref.tax_zone_id = tax_zones.id LIMIT 1");
+$commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
 
 // ── Store ──
 // The checked pack before a label (includes/fn/shipment_labels.php), a
@@ -119,6 +127,8 @@ $commerce_parts['store'] = array('html' => '
                     </div>' . pg_commerce_settings_group(lang('Prices and tax'))
                     . pg_commerce_settings_switch('ecommerce_multicurrency', $ecommerce_multicurrency_checked !== '', lang('Multi-currency'), '', ' onclick="show_or_hide_ecommerce_payment_gateway()"')
                     . pg_commerce_settings_switch('ecommerce_tax', $ecommerce_tax_checked !== '', lang('Tax'))
+                    . ($commerce_tax_set ? '' : '
+                    <div class="col-12 form-text mt-0">' . lang('No tax zone covers a country yet, so no tax is charged, not even a product\'s own rate.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php') . '">' . lang('All Tax Zones') . '</a></div>')
                     . $tax_by_country_row
                     . pg_commerce_settings_switch('ecommerce_tax_exempt', $ecommerce_tax_exempt_checked !== '', lang('Allow tax-exempt')) . '
                     <div class="pg-f-md">
@@ -141,7 +151,7 @@ $commerce_parts['store'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_store($commerce_on, $ecommerce_next_order_number, ($ecommerce_tax == 1) && ($ecommerce_tax_exempt == 1));
+    </div>') + pg_commerce_fold_store($commerce_on, $ecommerce_next_order_number, ($ecommerce_tax == 1) && ($ecommerce_tax_exempt == 1), $commerce_tax_set);
 
 // ── Shipping ──
 
@@ -198,7 +208,8 @@ $commerce_parts['shipping'] = array('html' => '
                 ' . lang('Shipping') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . '
+                <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . ($commerce_method_set ? '' : '
+                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Recipient mode'), 'ecommerce_recipient_mode', $commerce_seg_options('ecommerce_recipient_mode', array(
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
@@ -246,7 +257,7 @@ $commerce_parts['shipping'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected);
+    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set);
 
 // ── Stock locations ──
 // Where units are kept (includes/fn/stock_moves.php). A location is never

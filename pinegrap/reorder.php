@@ -120,7 +120,7 @@ if ($ro_plan['add']) {
         . '<input type="hidden" name="s" value="' . h($ro_link['s']) . '">'
         . '<button type="submit" class="pg-button pg-button-fill w-100"><i class="bi bi-cart-plus me-1" aria-hidden="true"></i>' . h(lang('Add to Cart')) . '</button>'
         . '<p class="small fg-secondary mt-4 mb-0">' . h(lang('Prices are the store\'s current prices, shown in the cart before you order.'))
-        . ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => date('d.m.Y H:i', (int) $ro_link['e'])))) . '</p>'
+        . ' ' . h(lang(array('string' => 'This link works until {var:1}.', 'vars' => pg_short_time_text((int) $ro_link['e'])))) . '</p>'
         . '</form>';
 } elseif ($ro_error === '') {
     $ro_body .= '<p>' . h(lang('None of these products can be ordered now.')) . '</p>';

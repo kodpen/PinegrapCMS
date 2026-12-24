@@ -66,29 +66,17 @@ $waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_numb
     " . ($where ? ('WHERE ' . implode(' AND ', $where)) : '') . "
     ORDER BY w.issue_date DESC, w.id DESC");
 
-// Orders that have shipped and carry no note yet, for the picker in the
-// toolbar. Complete and linked to a contact, the way the invoice picker asks.
-// One more than is listed is read, so that the list can say it is cut.
+// Orders with an address that carries no note yet, for the picker in the
+// toolbar.
 $open_orders_limit = 300;
-$open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
-        TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
-        COALESCE(contacts.company, '') AS contact_company
-    FROM orders
-    LEFT JOIN contacts ON contacts.id = orders.contact_id
-    WHERE " . erp_order_billable_sql('orders.status') . "
-      AND orders.contact_id > 0
-      AND NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled')
-    ORDER BY orders.order_date DESC
-    LIMIT " . ($open_orders_limit + 1));
-$open_orders_cut = (count($open_orders) > $open_orders_limit);
-$open_orders = array_slice($open_orders, 0, $open_orders_limit);
+$open_orders = erp_waybill_open_orders($open_orders_limit);
 
 $output_order_options = '<option value="">' . lang('Delivery note for an order') . '</option>';
-foreach ($open_orders as $order) {
-    $output_order_options .= '<option value="' . (int) $order['id'] . '">' . h(erp_order_picker_label($order)) . '</option>';
+foreach ($open_orders['orders'] as $order) {
+    $output_order_options .= '<option value="' . (int) $order['id'] . '">' . h(erp_waybill_open_order_label($order)) . '</option>';
 }
 
-if ($open_orders_cut) {
+if ($open_orders['cut']) {
     $output_order_options .= '<option value="" disabled>' . h(lang(array('string' => 'Only the newest {var:1} orders are listed; for an older one, open the order and use Issue the Delivery Note.', 'vars' => $open_orders_limit))) . '</option>';
 }
 

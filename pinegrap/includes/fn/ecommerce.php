@@ -7576,6 +7576,8 @@ function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns)
  * no such offer the list is empty. A running campaign that discounts this
  * product without a rule lowers the visitor's own price
  * (pg_offer_quantity_ceiling()): a break above it is never charged.
+ * For a visitor in a market the prices are in its currency, worked out on
+ * the product's price there (pg_shown_money_text() prints them).
  *
  * @param int $product_id
  * @param int $list_cents the product's list price
@@ -7651,7 +7653,16 @@ function pg_offer_quantity_breaks($product_id, $list_cents, $own_cents)
     if (!$candidates) {
         return array();
     }
-    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, pg_offer_quantity_campaigns($product_id, $today)));
+    $campaigns = pg_offer_quantity_campaigns($product_id, $today);
+    $market = pg_market_visitor_state();
+    if ($market !== null) {
+        $own = pg_market_product_price_for($market, $list_cents, pg_market_fixed_price($market['market_id'], $product_id), array(), pg_erp_member_prices()[$product_id] ?? null);
+        $list_cents = $own['list'];
+        $own_cents = $own['price'];
+        $candidates = pg_market_offers_for($market, $candidates, $list_cents);
+        $campaigns = pg_market_offers_for($market, $campaigns, $list_cents);
+    }
+    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns));
 }
 
 /**
@@ -9817,6 +9828,10 @@ function get_price_range($product_group_id, $discounted_product_prices)
     // initialize variable for storing the original price for a discounted product
     // we use this to be able to show when there is a discount when there is only one product in a product group
     $original_price = 0;
+    // The same figures in the visitor's market, null outside one: the
+    // cheapest product in base is not always the cheapest there
+    // (pg_price_range_shown()).
+    $market_range = null;
     $product_groups = array();
     // get all product groups in this product group
     $query = "SELECT id
@@ -9846,6 +9861,11 @@ function get_price_range($product_group_id, $discounted_product_prices)
             // if largest price is not set or the largest price of this product group is the largest price so far, then store largest price
             if ((isset($large_price) == false) || ($price_range['largest_price'] > $large_price)) {
                 $large_price = $price_range['largest_price'];
+            }
+        }
+        if ($price_range['market'] !== null) {
+            foreach (array('smallest_price', 'largest_price') as $market_end) {
+                $market_range = pg_market_range_with($market_range, array('price' => $price_range['market'][$market_end]), $price_range['market']['original_price'], $price_range['market']['discounted']);
             }
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
@@ -9881,8 +9901,12 @@ function get_price_range($product_group_id, $discounted_product_prices)
     }
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
+    pg_market_prices_read($products);
     // loop through all products in order to get price range
     foreach ($products as $product) {
+        if (pg_market_pricing()) {
+            $market_range = pg_market_range_with($market_range, pg_product_price_shown($product['id'], $product['price']));
+        }
         // remember that non-donation products exist
         $non_donation_products_exist = true;
         // if this product is discounted by an offer, then remember that discounted products exist, store original price, and set the product price to the discounted price
@@ -9914,7 +9938,8 @@ function get_price_range($product_group_id, $discounted_product_prices)
         'non_donation_products_exist' => $non_donation_products_exist,
         'number_of_products' => $number_of_products,
         'discounted_products_exist' => $discounted_products_exist,
-        'original_price' => $original_price
+        'original_price' => $original_price,
+        'market' => $market_range
     );
     return $price_range;
 }
@@ -9926,31 +9951,33 @@ function get_price_info($properties)
     $discounted_product_prices = $properties['discounted_product_prices'];
     // if this item is a product group, then get price range for all product groups and products in this product group
     if ($item['type'] == 'product group') {
+        // in a market, the range of its prices there
+        $item['price_range'] = pg_price_range_shown($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range
             if ($item['price_range']['smallest_price'] == $item['price_range']['largest_price']) {
                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                 if (($item['price_range']['number_of_products'] == 1) && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return prepare_price_for_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
+                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                 } else {
                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                     if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                        return '<span class="software_discounted_price">' . prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
+                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                     } else {
-                        return prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
+                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
                     }
                 }
                 // else the smallest price and largest price are not the same, so output price range
             } else {
                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                 if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return '<span class="software_discounted_price">' . prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . prepare_price_for_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
+                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                 } else {
-                    return prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . prepare_price_for_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
+                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
                 }
             }
         }
@@ -9964,7 +9991,7 @@ function get_price_info($properties)
             $discounted = true;
             $discounted_price = $discounted_product_prices[$item['id']];
         }
-        return prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html');
+        return pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html');
     }
     return '';
 }
@@ -10133,6 +10160,8 @@ function pg_offer_guest_view($on = null)
 // $offer_ends: filled with product id => end_date (Y-m-d) of the offer that
 // gives each campaign price, for a Product block's priceValidUntil; a member's
 // agreed price has none.
+// In a market the offers on each product are also kept for the product's price
+// there (pg_market_visitor_offers()); what is returned stays in base.
 function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 {
     if (!$for_member && !pg_offer_guest_view()) {
@@ -10145,6 +10174,7 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     $discounted_product_prices = array();
     $offer_ends = array();
+    $product_offers = array();
     $special_offer_code = '';
     $offer_code = '';
     $guest = pg_offer_guest_view();
@@ -10292,6 +10322,11 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
                 foreach ($targets as $target) {
                     $product_id = (int) $target['id'];
                     $price = $target['price'];
+                    $product_offers[$product_id][] = array(
+                        'amount' => $offer_action['discount_product_amount'],
+                        'percentage' => $offer_action['discount_product_percentage'],
+                        'end_date' => (string) $offer['end_date'],
+                    );
                     $discounted_price = 0;
                     // if discount is by amount, then get discounted price
                     if ($offer_action['discount_product_amount']) {
@@ -10312,6 +10347,9 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
                 }
             }
         }
+    }
+    if (pg_market_pricing()) {
+        pg_market_visitor_offers($for_member, $product_offers);
     }
     // The signed-in member's agreed prices (pg_erp_member_prices()) where
     // they are lower than the campaign's; the two never stack. Feeds pass
@@ -10347,14 +10385,18 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
  */
 function pg_number_separators()
 {
-    static $separators = null;
+    static $kept = array();
 
-    if ($separators === null) {
+    // Kept per language: a request can hold another one for a part of it (a
+    // customer's e-mail, pg_tr_hold_language()) and go on in its own.
+    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
+    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+
+    if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
         // A page served in another language writes figures that language's
         // way (Settings > Languages and Translation).
-        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
         if ($locale !== '') $sample = $locale;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
@@ -10364,9 +10406,10 @@ function pg_number_separators()
             if ($thousands === ' ') $thousands = "\u{00A0}";
             $separators = array('decimal' => $m[2], 'thousands' => $thousands);
         }
+        $kept[$key] = $separators;
     }
 
-    return $separators;
+    return $kept[$key];
 }
 
 /**
@@ -11250,9 +11293,11 @@ function check_inventory($liveform)
     // With stock per location the cart is checked against the location the
     // order will take its units from: what that location cannot cover is
     // refused as the total's shortfall is, and nothing counts from another
-    // location. Without locations the total is counted as before.
+    // location. While no shipping method is chosen that may be a pickup place
+    // that covers the cart alone (includes/fn/stock_pickup.php). Without
+    // locations the total is counted as before.
     $cart_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
-    $stock_location_id = pg_stock_order_location($cart_order_id);
+    $stock_location_id = pg_stock_pickup_cart_location($cart_order_id);
     // Units other checkouts hold for their payment are not free for this
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
@@ -11556,10 +11601,10 @@ function update_recurring_commissions()
             // get existing commissions for this profile, so we can determine if a commission already exists
             $query = "SELECT created_timestamp FROM commissions WHERE recurring_commission_profile_id = ?";
             $result = db_q($query, array((string) $recurring_commission_profile['id'])) or output_error(lang('Query failed.'));
-            $existing_commission_dates = array();
-            // loop through commissions in order to add dates to array
+            $existing_commission_times = array();
+            // loop through commissions in order to add their times to array
             while ($row = mysqli_fetch_assoc($result)) {
-                $existing_commission_dates[] = date('Y-m-d', $row['created_timestamp']);
+                $existing_commission_times[] = (int) $row['created_timestamp'];
             }
             // if the number of commissions is 0, then it is unlimited, so set it to a very high number
             if ($recurring_commission_profile['number_of_commissions'] == 0) {
@@ -11608,8 +11653,22 @@ function update_recurring_commissions()
                         continue 2;
                     }
                 }
+                // A commission holds the midnight its period began at in the
+                // time zone the site had then, and two zones lie up to 26 hours
+                // apart. One within two days is this period's: the shortest
+                // period is a month, so it cannot be the next one's.
+                $instance_start_time = strtotime($instance_start_date);
+                $instance_written = false;
+
+                foreach ($existing_commission_times as $existing_commission_time) {
+                    if (abs($existing_commission_time - $instance_start_time) <= 172800) {
+                        $instance_written = true;
+                        break;
+                    }
+                }
+
                 // if there is not already an existing commission for this instance, then create commission record
-                if (in_array($instance_start_date, $existing_commission_dates) == false) {
+                if ($instance_written == false) {
                     $query = "INSERT INTO commissions (
 
                             reference_code,
@@ -11645,7 +11704,7 @@ function update_recurring_commissions()
                             ?,
 
                             UNIX_TIMESTAMP())";
-                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) strtotime($instance_start_date))) or output_error(lang('Query failed.'));
+                    $result = db_q($query, array((string) generate_commission_reference_code(), (string) $recurring_commission_profile['affiliate_code'], (string) $recurring_commission_profile['order_id'], (string) $recurring_commission_profile['amount'], (string) $recurring_commission_profile['id'], (string) $instance_start_time)) or output_error(lang('Query failed.'));
                 }
             }
         }
@@ -15112,70 +15171,83 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    // In the currency the order was charged in, as its receipt named it.
-    $amount_str   = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
     $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
-
-    $subject = lang(array(
-        'string' => 'Your order #{var:1} has been cancelled',
-        'vars'   => array($order_number),
-    ));
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
     // payment money: an order that owes card money alone has its own.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
-    $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
-        return pg_order_money($order, $cents);
-    });
 
-    $refund_paragraph = '';
-    if ($refund_status === 'refunded') {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
-            . '</p>';
-    } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-        && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
-        $refund_paragraph = '<p style="margin:0 0 12px;">'
-            . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-            . '</p>';
-    }
+    // The caller's row does not carry the language the customer ordered in.
+    $language = array('legal_acceptance' => pg_schema_has('orders', 'legal_acceptance')
+        ? db_value("SELECT legal_acceptance FROM orders WHERE id = '" . $order_id . "'")
+        : null);
 
-    $reason_paragraph = '';
-    if ($reason !== '') {
-        $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
-    }
+    // Staff cancel from the panel: the mail speaks the customer's language,
+    // not theirs.
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+        // In the currency the order was charged in, as its receipt named it.
+        $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
-    $amount_paragraph = '';
-    if ($amount_str !== '') {
-        $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
-    }
-
-    $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
-        . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
-        . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
-        . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
-        . '<p style="margin:0 0 12px;">'
-        . h(lang(array(
-            'string' => 'Your order #{var:1} has been cancelled.',
+        $subject = lang(array(
+            'string' => 'Your order #{var:1} has been cancelled',
             'vars'   => array($order_number),
-        ))) . '</p>'
-        . $amount_paragraph
-        . $reason_paragraph
-        . $refund_paragraph
-        . $parts_rows
-        . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
-        . '</div></body></html>';
+        ));
+
+        $parts_rows = pg_order_cancel_parts_mail_html($parts, function ($cents) use ($order) {
+            return pg_order_money($order, $cents);
+        });
+
+        $refund_paragraph = '';
+        if ($refund_status === 'refunded') {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
+                . '</p>';
+        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
+            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+            $refund_paragraph = '<p style="margin:0 0 12px;">'
+                . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
+                . '</p>';
+        }
+
+        $reason_paragraph = '';
+        if ($reason !== '') {
+            $reason_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Cancellation reason')) . ':</strong> ' . h($reason) . '</p>';
+        }
+
+        $amount_paragraph = '';
+        if ($amount_str !== '') {
+            $amount_paragraph = '<p style="margin:0 0 12px;"><strong>' . h(lang('Order Total')) . ':</strong> ' . h($amount_str) . '</p>';
+        }
+
+        $body = '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+            . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
+            . '<h2 style="margin:0 0 16px;font-size:18px;color:#b02a37;">' . h(lang('Order Cancelled')) . '</h2>'
+            . '<p style="margin:0 0 12px;">' . h(lang('Hello')) . ($customer !== '' ? ' ' . h($customer) : '') . ',</p>'
+            . '<p style="margin:0 0 12px;">'
+            . h(lang(array(
+                'string' => 'Your order #{var:1} has been cancelled.',
+                'vars'   => array($order_number),
+            ))) . '</p>'
+            . $amount_paragraph
+            . $reason_paragraph
+            . $refund_paragraph
+            . $parts_rows
+            . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h($from_name) . '</p>'
+            . '</div></body></html>';
+
+        return array('subject' => $subject, 'body' => $body);
+    });
 
     return email(array(
         'to'                 => $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => $subject,
+        'subject'            => $mail['subject'],
         'format'             => 'html',
-        'body'               => $body,
+        'body'               => $mail['body'],
         'type'               => 'system',
         // A bulk cancel would wait on the mail server once per order.
         'source'             => 'order:' . $order_id,
@@ -16254,10 +16326,10 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
     $output =
         '<button type="button" class="btn p-0 border-0 no-submit" style="cursor: zoom-in;"'
         . ' data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="0"'
-        . ' data-pg-lb-src="' . h(PATH . encode_url_path($image_name)) . '"'
+        . ' data-pg-lb-src="' . h(pg_file_page_address($image_name)) . '"'
         . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"'
         . ' aria-label="' . h(lang('View images')) . '">'
-        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(PATH . encode_url_path($image_name))) . '" />'
+        . '<img style="width: 50px;height:50px;" class="img-fluid img-thumbnail lazy" alt="" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_image_panel_thumb_url(pg_file_page_address($image_name))) . '" />'
         . '</button>';
 
     $index = 1;
@@ -16271,7 +16343,7 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
 
         $output .=
             '<span hidden data-pg-lb-gallery="' . h($gallery) . '" data-pg-lb-index="' . $index . '"'
-            . ' data-pg-lb-src="' . h(PATH . encode_url_path($more_image)) . '"'
+            . ' data-pg-lb-src="' . h(pg_file_page_address($more_image)) . '"'
             . ' data-pg-lb-alt="' . h($caption) . '" data-pg-lb-caption="' . h($caption) . '"></span>';
 
         $index++;

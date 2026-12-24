@@ -192,8 +192,8 @@ function test_editor_save_keeps_window_workspace_preview()
 
 	pg_assert_true($start !== false, 'the Preview saves through ws_file_office_save');
 	pg_assert_contains('previewFile(fresh, onSaved, {', $then, 'Save keeps the window open on the file read again');
-	pg_assert_contains('if (!fresh) {', $then, 'only a save over one\'s own file');
-	pg_assert_true(strpos($then, 'pgUI.dialog.hide(previewModal);') > strpos($then, 'if (!fresh) {'), 'Send still closes the window');
+	pg_assert_contains('if (!fresh || state.closing) {', $then, 'only a save over one\'s own file');
+	pg_assert_true(strpos($then, 'pgUI.dialog.hide(previewModal);') > strpos($then, 'if (!fresh || state.closing) {'), 'Send still closes the window');
 	pg_assert_contains("previewHead.setState(now.saved ? 'saved' : null,", $source, 'the head says Saved');
 	pg_assert_contains('function previewFile(file, onSaved, again) {', $source, 'the window is drawn again in place');
 }

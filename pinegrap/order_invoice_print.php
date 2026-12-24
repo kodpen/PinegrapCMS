@@ -152,7 +152,7 @@ $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_curre
 
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
-$order_date_str = $order_date_ts > 0 ? date('d.m.Y H:i', $order_date_ts) : '';
+$order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 
 // Billing one-liner blocks
 $billing_name = trim((string)$order['billing_first_name'] . ' ' . (string)$order['billing_last_name']);
@@ -348,7 +348,7 @@ header('Content-Type: text/html; charset=utf-8');
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
                         <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
-                        <td><?= h(date('d.m.Y', strtotime((string)$it['starts']))) ?></td>
+                        <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>
                         <td class="num"><?= h($fmt((int)$it['line_total'])) ?></td>

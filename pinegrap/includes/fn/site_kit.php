@@ -138,6 +138,24 @@ function _pg_site_kit_bare_pages()
     return array('contact', 'search');
 }
 
+// The search page's name: the noun ("Arama"), which the address key holds.
+// The key 'Search' is the word on a search button, a verb in most languages.
+function pg_site_kit_search_title()
+{
+    $word = (string)lang('search');
+    return mb_strtoupper(mb_substr($word, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($word, 1, null, 'UTF-8');
+}
+
+// The pages the kit names itself, by what they hold there: hello's Support
+// Center is a search page once its topics and questions are left out
+// (_pg_site_kit_bare_pages()).
+function _pg_site_kit_named_pages()
+{
+    return array(
+        'search' => array('name' => lang('search'), 'title' => pg_site_kit_search_title(), 'meta_description' => lang('Search the whole site')),
+    );
+}
+
 // The template widgets a tree places, in order.
 function _pg_site_kit_widget_refs($node, &$refs)
 {
@@ -150,20 +168,21 @@ function _pg_site_kit_widget_refs($node, &$refs)
     }
 }
 
-// A bare page's content: its page header, then its widgets in a section.
-function _pg_site_kit_bare_content($main)
+// A bare page's content: its page header, then its widgets. One that keeps
+// hello's layout ($own: widget keys) stood in hello's section, so it gets a
+// section; the editor's starters bring a container themselves.
+function _pg_site_kit_bare_content($main, $own)
 {
     $content = array();
     if (isset($main[0]['props']['tag']) && $main[0]['props']['tag'] === 'header') $content[] = $main[0];
     $refs = array();
     foreach ($main as $node) _pg_site_kit_widget_refs($node, $refs);
-    $placed = array();
     foreach ($refs as $ref) {
-        $placed[] = array('type' => 'shared_ref', 'props' => array('templateWidget' => $ref), 'children' => array());
+        $placed = array('type' => 'shared_ref', 'props' => array('templateWidget' => $ref), 'children' => array());
+        $content[] = !isset($own[$ref]) ? $placed : array('type' => 'semantic', 'props' => array('tag' => 'section', 'cssClass' => 'py-5', 'customName' => lang('Content')), 'children' => array(
+            array('type' => 'container', 'props' => array('fluid' => false, 'cssClass' => ''), 'children' => array($placed)),
+        ));
     }
-    $content[] = array('type' => 'semantic', 'props' => array('tag' => 'section', 'cssClass' => 'py-5', 'customName' => lang('Content')), 'children' => array(
-        array('type' => 'container', 'props' => array('fluid' => false, 'cssClass' => ''), 'children' => $placed),
-    ));
     return $content;
 }
 
@@ -244,7 +263,8 @@ function pg_site_kit_config($cfg, $keys)
  * need), their widgets and the header's, in the template format. Pure.
  *
  * Each page keeps its key, name, folder, title, flags, comments and form
- * settings; a form's sample records are left out (the site starts empty).
+ * settings, the search page but for its names (_pg_site_kit_named_pages());
+ * a form's sample records are left out (the site starts empty).
  * Its tree is its content in a main element with no header or footer
  * around it, under a page header where neither the page nor its widget has
  * an h1 (_pg_site_kit_headed_pages()); links to pages outside the kit go
@@ -267,7 +287,13 @@ function pg_site_kit_template($tpl, $parts)
     }
     $cut = pg_site_kit_cut($tpl, $keys, $keys, $header, pg_site_kit_email_pages(), _pg_site_kit_bare_pages());
     $headed = _pg_site_kit_headed_pages();
+    $named = _pg_site_kit_named_pages();
     foreach ($cut['pages'] as $i => $p) {
+        if (isset($named[$p['key']])) {
+            $p['tree'] = _pg_site_kit_retitle($p['tree'], (string)$p['title'], $named[$p['key']]['title']);
+            $p = array_merge($p, $named[$p['key']]);
+            $cut['pages'][$i] = $p;
+        }
         if (!isset($headed[$p['key']])) continue;
         $top = _pg_site_kit_page_header($tpl, (string)$p['title'], $headed[$p['key']]);
         if ($top === null) continue;
@@ -300,6 +326,10 @@ function pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails, $bare = array())
     $bare = array_flip($bare);
     $emails = array_flip($emails);
     $empty_frame = array('props' => array(), 'before' => array(), 'after' => array());
+    $own = array_flip(pg_site_kit_own_tree_kinds());
+    $own_widgets = array_filter((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array(), function ($w) use ($own) {
+        return isset($own[pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())]);
+    });
 
     $out = array();
     $mail = false;
@@ -311,7 +341,7 @@ function pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails, $bare = array())
             $p['tree'] = pg_feature_pages_prune($p['tree'], $keys);
         } else {
             $main = _pg_feature_pages_main_children($p['tree']);
-            if (isset($bare[$key])) $main = _pg_site_kit_bare_content($main);
+            if (isset($bare[$key])) $main = _pg_site_kit_bare_content($main, $own_widgets);
             $kept = array();
             foreach ($main as $node) {
                 $node = pg_feature_pages_prune($node, $keys);
@@ -326,7 +356,6 @@ function pg_site_kit_cut($tpl, $pages, $keys, $loose, $emails, $bare = array())
         $out[] = $p;
     }
 
-    $own = array_flip(pg_site_kit_own_tree_kinds());
     $widgets = array();
     foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $wkey => $w) {
         $wpage = isset($w['page']) ? (string)$w['page'] : '';

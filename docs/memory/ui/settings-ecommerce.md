@@ -5,7 +5,7 @@ module: commerce_settings_fold
 ---
 
 ## How is the pane drawn?
-- "Enable Commerce" (`ecommerce`, a `pg-switch`) stands at the pane's head, above the rows, with the line "The store is off…" while off; the ERP save needs it there (`ui/settings-features.md`).
+- "Enable Commerce" (`ecommerce`, a `pg-switch`) stands at the pane's head, above the rows, with the line "The store is off…" while off and, while on, one that says what switching it off does ("Switched off, nothing can be bought: …"); the ERP save needs it there (`ui/settings-features.md`).
 - Then folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) in this order: Store, Payment methods, Shipping, Address autocomplete, Stock locations, Gift cards, Rewards, Reference price, Affiliate programme, Referral programme, Product feeds: a shop's set-up first, its programmes after. Order, names, icons, lines and pills: `includes/fn/commerce_settings_fold.php` (`pg_commerce_fold_*()`, pure but for `lang()`). Test: `tests/settings_commerce_fold_test.php`.
 - Purpose line (the registry's description): "How the shop sells, takes payment and ships."
 - What each row says closed: `ui/settings-ecommerce-row-lines.md`.

@@ -98,9 +98,10 @@ function pg_approve_affiliate_form_website_url($website)
  *
  * @param array $contact          The contacts row
  * @param bool  $already_approved The contact is an approved affiliate
+ * @param int   $commissions      How many commissions name the contact's code
  * @return string  HTML
  */
-function pg_approve_affiliate_form_card($contact, $already_approved)
+function pg_approve_affiliate_form_card($contact, $already_approved, $commissions = 0)
 {
     $labels = array(
         'name' => lang('Name'),
@@ -142,6 +143,8 @@ function pg_approve_affiliate_form_card($contact, $already_approved)
         $approval = lang(array('string' => 'Approve {var:1} as an affiliate? The affiliate code is created if there is none yet, and a welcome e-mail is sent to the contact.', 'vars' => $email));
     }
 
+    $note = $already_approved ? '' : pg_affiliate_approval_commissions_note($commissions);
+
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
@@ -158,7 +161,8 @@ function pg_approve_affiliate_form_card($contact, $already_approved)
                                     ' . lang('Approve Affiliate') . '
                                 </h2>
                                 <div class="card-body pt-0">
-                                    <p class="mb-0">' . $approval . '</p>
+                                    <p class="mb-0">' . $approval . '</p>' . (($note !== '') ? '
+                                    <p class="mt-3 mb-0" id="approval_commissions">' . h($note) . '</p>' : '') . '
                                 </div>
                             </div>
                         </div>';

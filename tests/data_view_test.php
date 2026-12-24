@@ -458,6 +458,23 @@ function test_data_view_a_chart_whose_label_or_value_column_is_gone()
 	pg_assert_same('description', pg_data_view_rows($table, array('table' => 7, 'show' => 'table', 'columns' => array(98, 99)), 0, $reader)['state'], 'a table view whose columns are all deleted asks to choose them again');
 }
 
+// A filter on a column deleted, closed or retyped since: staff are told,
+// where the page showed a table with nothing in it. One that compares with
+// an empty value still keeps the empty cells.
+function test_data_view_a_filter_that_no_longer_fits_is_said()
+{
+	$state = function ($column, $op, $value) {
+		return pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11, 12), 'where' => array(array('column' => $column, 'op' => $op, 'value' => $value))), 0, data_view_test_reader())['state'];
+	};
+
+	pg_assert_same('description', $state(99, 'eq', 'x'), 'a deleted column');
+	pg_assert_same('closed', $state(14, 'eq', 'x'), 'a column closed to the site');
+	pg_assert_same('description', $state(12, 'gt', 'many'), 'a word for a number');
+	pg_assert_same('description', $state(12, 'contains', '1'), 'a comparison its type does not take');
+	pg_assert_same('', $state(12, 'gt', '1'));
+	pg_assert_same('', $state(11, 'eq', ''), 'the empty cells');
+}
+
 // The JSON a view puts on the page: read through pg_data_view_rows(), its shape, never a closed column.
 function test_data_view_json_holds_only_what_the_site_reads()
 {

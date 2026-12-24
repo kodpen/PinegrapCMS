@@ -156,7 +156,11 @@ function test_account_email_mail_failure_uses_helper()
 // as unknown.
 function test_account_email_forgot_password_source()
 {
-	$fp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
+	// The page finds the setting; the lookup, the token and the e-mail are the
+	// shared request the storefront API calls too.
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
+	$fp = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
+	pg_assert_same(0, preg_match("/'to'\\s*=>/", $page), 'the page sends no mail of its own');
 	pg_assert_same(0, preg_match("/'to'\\s*=>\\s*\\\$email\\b/", $fp), 'never the typed address');
 	pg_assert_same(1, preg_match_all("/'to'\\s*=>\\s*\\\$user\\['email'\\]/", $fp), 'built-in e-mail to the stored address');
 	pg_assert_same(1, preg_match_all("/'secret'\\s*=>\\s*true/", $fp), 'built-in e-mail is secret');
@@ -166,13 +170,16 @@ function test_account_email_forgot_password_source()
 
 	// Both answers pay for finding and drawing the designed page: the setting
 	// is found before the lookup, the unknown answer draws the page unsent.
-	$setting = strpos($fp, "pg_account_email_setting('forgot_password', 'reset', \$pg_widget_id)");
-	$lookup  = strpos($fp, 'user_email AS email');
+	$setting = strpos($page, "pg_account_email_setting('forgot_password', 'reset', \$pg_widget_id)");
+	$lookup  = strpos($page, 'pg_password_reset_request($email, $send_to, $set_password_url, $pg_reset_email, $pg_kept_to_panel);');
 	pg_assert_true($setting !== false && $lookup !== false && $setting < $lookup, 'setting found before the lookup');
 	$unknown = strpos($fp, "!pg_password_reset_address_matches(");
-	$unsent  = strpos($fp, 'pg_account_email_reset_unsent($pg_reset_email);');
-	$notice  = ($unknown === false) ? false : strpos($fp, '$form->add_notice(', $unknown);
-	pg_assert_true($unsent !== false && $unknown !== false && $notice !== false && $unknown < $unsent && $unsent < $notice, 'unknown answer draws the page');
+	$unsent  = strpos($fp, 'pg_account_email_reset_unsent($reset_email);');
+	$token   = strpos($fp, '$token = pg_password_reset_new_token();');
+	pg_assert_true($unsent !== false && $unknown !== false && $token !== false && $unknown < $unsent && $unsent < $token, 'unknown answer draws the page, and no token is made');
+	$notice  = ($lookup === false) ? false : strpos($page, '$form->add_notice(', $lookup);
+	pg_assert_true($notice !== false, 'the notice follows the request');
+	pg_assert_same(1, substr_count($page, '$form->add_notice('), 'one notice for both answers');
 
 	$acct = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 	$start = strpos($acct, 'function pg_account_email_send_reset(');

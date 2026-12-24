@@ -905,6 +905,21 @@ function pg_contact_form_keyboard_attributes($keyboard)
  */
 function pg_contact_form_text_field($values, $name, $label, $maxlength, $keyboard = '', $column = 'col-12')
 {
+    $call = in_array($name, array('mobile_phone', 'business_phone', 'home_phone'), true) ? pg_phone_call_address($values[$name] ?? '') : '';
+
+    // A stored number is called from its own box, as the e-mail box writes
+    // to its address.
+    if ($call !== '') {
+        return '
+                                        <div class="' . $column . ' my-3">
+                                            <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
+                                            <span class="pg-input">
+                                                <input value="' . pg_contact_form_value($values, $name) . '" type="text" name="' . $name . '" id="' . $name . '" maxlength="' . (int) $maxlength . '"' . pg_contact_form_keyboard_attributes($keyboard) . ' />
+                                                <a class="pg-icon-button pg-icon-button-sm" href="' . h($call) . '" aria-label="' . h(lang('Call this number')) . '"><span class="bi bi-telephone" aria-hidden="true"></span></a>
+                                            </span>
+                                        </div>';
+    }
+
     return '
                                         <div class="' . $column . ' my-3">
                                             <label for="' . $name . '" class="form-label pg-field-label">' . $label . '</label>
@@ -1144,12 +1159,23 @@ function pg_contact_form_more_card($values)
             $line = $affiliate_open ? lang('Not approved') : lang('Not an affiliate');
         }
 
+        // A new contact has no earlier sales and no code to close.
+        $switch_help = !empty($values['id']) ? '
+                                            <div class="pg-field-help" id="affiliate_approved_hint">' . lang('The affiliate\'s offer code closes and opens with this switch, also one closed by hand. Recurring commissions from earlier sales go on.') . '</div>' : '';
+
+        $commissions_note = pg_affiliate_approval_commissions_note($values['affiliate_commission_count'] ?? 0);
+
+        if (($switch_help !== '') && ($commissions_note !== '')) {
+            $switch_help .= '
+                                            <div class="pg-field-help" id="affiliate_commissions_hint">' . h($commissions_note) . '</div>';
+        }
+
         $output .= pg_contact_form_fold('affiliate', lang('Affiliate Information'), 'bi-share', $line, $affiliate_open, '
                                         <div class="col-12 my-1">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="affiliate_approved" name="affiliate_approved" value="1"' . (($switch_help !== '') ? ' aria-describedby="affiliate_approved_hint' . (($commissions_note !== '') ? ' affiliate_commissions_hint' : '') . '"' : '') . (!empty($values['affiliate_approved']) ? ' checked' : '') . '>
                                                 <label class="pg-text-2" for="affiliate_approved">' . lang('Approved') . '</label>
-                                            </div>
+                                            </div>' . $switch_help . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="affiliate_name" class="form-label pg-field-label">' . lang('Affiliate Name') . '</label>

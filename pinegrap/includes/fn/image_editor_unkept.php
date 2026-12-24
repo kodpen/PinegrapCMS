@@ -98,3 +98,29 @@ function pg_image_editor_canvas_why_text($why)
 
     return lang('The picture is saved, but its layers are not: the version could not be written. Save again.');
 }
+
+/**
+ * The sentence for the same code when the canvas was sent to a channel or
+ * kept for a note: the editor has closed, so it says that the canvas opens
+ * again as one flat picture and what keeps the layers of another; '' for ''.
+ *
+ * @param string $why
+ * @return string
+ */
+function pg_image_editor_canvas_sent_why_text($why)
+{
+    switch ((string) $why) {
+        case '':
+            return '';
+        case 'too_large':
+            return lang('The picture is there, but its layers were not kept: the canvas is larger than 1 MB. It opens again as one flat picture. A canvas with fewer or simpler drawings keeps its layers.');
+        case 'svg_picture':
+            return lang('The picture is there, but its layers were not kept: an SVG on the canvas holds a picture. It opens again as one flat picture. A picture added as a layer of its own keeps the layers.');
+        case 'picture':
+            return lang('The picture is there, but its layers were not kept: a picture on the canvas could not be kept as a file. It opens again as one flat picture.');
+        case 'no_versions':
+            return lang('The picture is there, but its layers were not kept: this site keeps no versions yet. It opens again as one flat picture. Layers are kept once the software update is finished.');
+    }
+
+    return lang('The picture is there, but its layers were not kept: the version could not be written. It opens again as one flat picture.');
+}

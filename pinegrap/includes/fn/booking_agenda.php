@@ -406,8 +406,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
 
 /**
  * The label of where a booking was made (bookings.source): the site's
- * booking widget, the panel's agenda or the external API; an unknown value
- * shows as stored.
+ * booking widget, a staff member's meeting link, the panel's agenda or the
+ * external API; an unknown value shows as stored.
  *
  * @param string $source
  * @return string
@@ -417,6 +417,7 @@ function pg_booking_agenda_source_label($source)
     $source = (string) $source;
     $labels = array(
         'site'  => lang('Online booking'),
+        'link'  => lang('Meeting link'),
         'panel' => lang('Panel'),
         'api'   => lang('API'),
     );
@@ -514,6 +515,47 @@ function pg_booking_agenda_staff()
     });
 
     return $staff;
+}
+
+/**
+ * The name the panel shows for a booking's staff member (pure but for
+ * lang()): a member whose panel account was deleted is named by its number,
+ * one taken off the staff list as removed, so no booking stands without a
+ * word on whose it was.
+ *
+ * @param array $staff    pg_booking_agenda_staff()
+ * @param int   $staff_id bookings.staff_id
+ * @return string
+ */
+function pg_booking_agenda_staff_label($staff, $staff_id)
+{
+    if (!isset($staff[(int) $staff_id])) {
+        return lang('Removed staff member');
+    }
+
+    $member = $staff[(int) $staff_id];
+    $name = trim((string) ($member['name'] ?? ''));
+
+    return ($name !== '') ? $name : lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) ($member['user_id'] ?? 0)));
+}
+
+/**
+ * What stands in the way of a booking's staff member (pure but for lang()):
+ * their panel account deleted or switched off, '' when nothing does.
+ *
+ * @param array $staff    pg_booking_agenda_staff()
+ * @param int   $staff_id bookings.staff_id
+ * @return string
+ */
+function pg_booking_agenda_staff_state($staff, $staff_id)
+{
+    $member = $staff[(int) $staff_id] ?? array();
+
+    if (!isset($member['account_enabled']) || $member['account_enabled']) {
+        return '';
+    }
+
+    return (trim((string) ($member['name'] ?? '')) === '') ? lang('Panel account deleted') : lang('Panel account switched off');
 }
 
 /**
@@ -855,7 +897,7 @@ function pg_booking_agenda_list_columns()
 function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 {
     $id = (int) $row['id'];
-    $who = isset($staff[(int) $row['staff_id']]) ? $staff[(int) $row['staff_id']]['name'] : '';
+    $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
     $email = (string) $row['email'];
     $phone = (string) $row['phone'];
     $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . h($phone);

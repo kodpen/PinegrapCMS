@@ -1959,10 +1959,20 @@ function get_shipping_methods($properties) {
         }
     }
 
-    // A pickup method is offered only while its location holds the cart.
-    $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) $order_id);
+    // A pickup method is offered only while its location holds the cart, a
+    // delivery not when only a pickup place does.
+    $found_methods = $shipping_methods;
+    $shipping_methods = pg_stock_pickup_methods_filter($shipping_methods, (int) $order_id, (int) $ship_to_id);
 
     if (!$shipping_methods) {
+        // A delivery serves the address, but only a pickup place, which does
+        // not serve it, holds the cart.
+        if (count(pg_stock_pickup_method_locations($found_methods)) < count($found_methods)) {
+            return array(
+                'status' => 'error',
+                'message' => lang('Sorry, the items of your order can only be collected at a pickup location, and no pickup location that holds them is available for this address.'));
+        }
+
         return array(
             'status' => 'error',
             'message' => lang('Sorry, no pickup location holds every item of your order, and no other shipping method is available for this recipient.'));
@@ -2282,8 +2292,15 @@ function check_shipping_method($properties) {
                 OR (available_on_" . $day_of_week . "_cutoff_time > CURRENT_TIME())
             )");
 
-    // A pickup method whose location is off or no longer holds the cart.
-    if ($shipping_method && !pg_stock_pickup_methods_filter(array($shipping_method['id']), (int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
+    // A pickup method whose location is off or no longer holds the cart, or a
+    // delivery while only a pickup place holds it.
+    if ($shipping_method && !pg_stock_pickup_methods_filter(array($shipping_method['id']), (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) $ship_to_id)) {
+        if (!pg_stock_pickup_method_locations(array($shipping_method['id']))) {
+            return array(
+                'status' => 'error',
+                'message' => lang('Sorry, the items of your order can only be collected at a pickup location. Please select a pickup method.'));
+        }
+
         return array(
             'status' => 'error',
             'message' => lang('Sorry, the pickup location does not hold every item of your order. Please select a different method.'));

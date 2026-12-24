@@ -84,6 +84,7 @@ function test_submitted_form_group_hidden_field()
 	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'check box', 'multiple' => 0), false), 'and so does a new one');
 	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'radio button', 'multiple' => 0), false), 'a radio group on a new form');
 	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'pick list', 'multiple' => 1), false), 'a multiple pick list on a new form');
+	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'pick list', 'multiple' => 1), true), 'and on an existing one, where it can be emptied');
 	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'radio button', 'multiple' => 0), true), 'not a radio group on an existing form');
 	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'pick list', 'multiple' => 0), false), 'not a single pick list, which always posts');
 	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'text box', 'multiple' => 0), false), 'not a text box');

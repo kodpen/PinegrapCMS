@@ -8,8 +8,9 @@
  * Which address takes a note, with which goods, and which note is already in
  * its way is decided in waybills.php (erp_waybill_order_deliveries(),
  * erp_waybill_address_note()). This file asks it for every address of an
- * order at once and turns the answers into the rows of the documents card
- * and the address question of New Delivery Note.
+ * order at once and turns the answers into the rows of the documents card and
+ * of an issued invoice, the address question of New Delivery Note and the
+ * order list of Delivery Notes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -94,28 +95,213 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills)
 function erp_waybill_addresses_read($order_id)
 {
     $order_id = (int) $order_id;
-    $waybills = (array) db_items("SELECT * FROM erp_waybills WHERE order_id = '" . $order_id . "' AND status <> 'cancelled' ORDER BY id ASC");
 
-    if (erp_waybill_address_note($waybills, 0) !== null) {
-        return erp_waybill_addresses(array(), array(), $waybills);
+    return erp_waybill_addresses_read_many(array($order_id))[$order_id];
+}
+
+/**
+ * erp_waybill_addresses() of many orders at once: at most three queries
+ * whatever their number.
+ *
+ * @param array $order_ids
+ * @return array  order id => erp_waybill_addresses()
+ */
+function erp_waybill_addresses_read_many(array $order_ids)
+{
+    $order_ids = array_values(array_unique(array_map('intval', $order_ids)));
+
+    if (!$order_ids) {
+        return array();
     }
 
-    $recipients = (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC");
+    $by_order = function ($sql) {
+        $grouped = array();
+
+        foreach ((array) db_items($sql) as $row) {
+            $grouped[(int) $row['order_id']][] = $row;
+        }
+
+        return $grouped;
+    };
+
+    $waybills = $by_order("SELECT * FROM erp_waybills WHERE order_id IN (" . implode(', ', $order_ids) . ") AND status <> 'cancelled' ORDER BY id ASC");
+
+    // A note for the whole order answers without its addresses.
+    $asked = array_filter($order_ids, function ($order_id) use ($waybills) {
+        return erp_waybill_address_note($waybills[$order_id] ?? array(), 0) === null;
+    });
+    $recipients = $asked ? $by_order("SELECT * FROM ship_tos WHERE order_id IN (" . implode(', ', $asked) . ") ORDER BY id ASC") : array();
 
     // One recipient is one note: which goods go there is not needed.
-    if (count($recipients) < 2) {
-        return erp_waybill_addresses(array(), array(), $waybills);
-    }
+    $several = array_keys(array_filter($recipients, function ($rows) {
+        return count($rows) > 1;
+    }));
 
     // The lines erp_waybill_order_address() reads for a single address.
-    $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
+    $items = $several ? $by_order("SELECT order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
             products.short_description
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
-        WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
-        ORDER BY order_items.id ASC");
+        WHERE order_items.order_id IN (" . implode(', ', $several) . ") AND order_items.saved_for_later = 0
+        ORDER BY order_items.id ASC") : array();
 
-    return erp_waybill_addresses($items, $recipients, $waybills);
+    $reads = array();
+
+    foreach ($order_ids as $order_id) {
+        $is_several = in_array($order_id, $several, true);
+
+        $reads[$order_id] = erp_waybill_addresses(
+            $is_several ? ($items[$order_id] ?? array()) : array(),
+            $is_several ? $recipients[$order_id] : array(),
+            $waybills[$order_id] ?? array()
+        );
+    }
+
+    return $reads;
+}
+
+/**
+ * The orders a delivery note can still be written for, newest first: the
+ * order list of Delivery Notes. Finished sales linked to a contact, the way
+ * the invoice picker asks.
+ *
+ * The SQL only narrows: it drops an order whose note stands for all of it and
+ * one with a note for each address that has goods.
+ * erp_waybill_open_orders_take() decides on the partly noted ones, so an
+ * order it leaves out is made up for from the next rows and the list is cut
+ * only where there are more.
+ *
+ * @param int $limit
+ * @return array orders (rows for erp_waybill_open_order_label()), cut (bool:
+ *               there are more than $limit)
+ */
+function erp_waybill_open_orders($limit)
+{
+    $limit = (int) $limit;
+    $rows_read = $limit + 1;
+    $noted = "EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled')";
+
+    // Before the upgrade that adds the column every note is a whole order's.
+    $partly = waf_table_has_column('erp_waybills', 'ship_to_id')
+        ? " OR (NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled' AND w.ship_to_id = 0)
+            AND EXISTS (SELECT 1 FROM order_items
+                INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id AND ship_tos.order_id = order_items.order_id
+                WHERE order_items.order_id = orders.id AND order_items.saved_for_later = 0
+                  AND NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled' AND w.ship_to_id = ship_tos.id)))"
+        : '';
+
+    $orders = array();
+    $offset = 0;
+
+    do {
+        $rows = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_email_address,
+                TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
+                COALESCE(contacts.company, '') AS contact_company,
+                " . $noted . " AS noted
+            FROM orders
+            LEFT JOIN contacts ON contacts.id = orders.contact_id
+            WHERE " . erp_order_billable_sql('orders.status') . "
+              AND orders.contact_id > 0
+              AND (NOT " . $noted . $partly . ")
+            ORDER BY orders.order_date DESC, orders.id DESC
+            LIMIT " . $offset . ", " . $rows_read);
+
+        $partly_noted = array_column(array_filter($rows, function ($row) {
+            return (int) $row['noted'] === 1;
+        }), 'id');
+
+        $orders = array_merge($orders, erp_waybill_open_orders_take($rows, erp_waybill_addresses_read_many($partly_noted)));
+        $offset += $rows_read;
+    } while ((count($rows) === $rows_read) && (count($orders) <= $limit));
+
+    return array('orders' => array_slice($orders, 0, $limit), 'cut' => (count($orders) > $limit));
+}
+
+/**
+ * Which of the orders read still take a note, with how many addresses of a
+ * partly noted one are left. Pure.
+ *
+ * @param array $orders  order rows; noted: 1 when the order has an open note
+ * @param array $reads   order id => erp_waybill_addresses(), of the noted ones
+ * @return array  the rows kept, each with addresses_left (0 without a note)
+ */
+function erp_waybill_open_orders_take(array $orders, array $reads)
+{
+    $taken = array();
+
+    foreach ($orders as $order) {
+        $order['addresses_left'] = 0;
+
+        if ((int) $order['noted'] === 1) {
+            $order['addresses_left'] = count($reads[(int) $order['id']]['missing'] ?? array());
+
+            if ($order['addresses_left'] === 0) {
+                continue;
+            }
+        }
+
+        $taken[] = $order;
+    }
+
+    return $taken;
+}
+
+/**
+ * An order in the order list of Delivery Notes: the picker's label, and how
+ * many of its addresses are left when some have their note.
+ *
+ * @param array $order  erp_waybill_open_orders() row
+ * @return string  plain text
+ */
+function erp_waybill_open_order_label(array $order)
+{
+    $label = erp_order_picker_label($order);
+
+    return ($order['addresses_left'] > 0)
+        ? $label . ' · ' . lang(array('string' => 'Addresses left: {var:1}', 'vars' => (string) $order['addresses_left']))
+        : $label;
+}
+
+/**
+ * The delivery notes of an issued invoice whose order goes to several
+ * addresses: the documents card's Delivery Note step as a card of its own,
+ * with the form in place of the step's action. Pure.
+ *
+ * @param array $read        erp_waybill_addresses() of the invoice's order
+ * @param int   $invoice_id
+ * @param bool  $open        as erp_waybill_addresses_step() takes it
+ * @param bool  $can_write   false for who only reads: no button
+ * @return string  HTML, '' for an order that takes one note and for one that
+ *                 gets no more notes and has none
+ */
+function erp_waybill_addresses_invoice_card(array $read, $invoice_id, $open, $can_write)
+{
+    $step = erp_waybill_addresses_step(array(
+        'state' => 'ready', 'title' => '', 'action' => $open ? 'waybill' : '', 'reason' => '',
+        'links' => array(array('label' => lang('Issue the Delivery Note'), 'url' => 'add_erp_waybill.php?invoice_id=' . (int) $invoice_id)),
+    ), $read, $open);
+
+    if (empty($step['rows'])) {
+        return '';
+    }
+
+    $button = '';
+
+    foreach ($can_write ? $step['links'] : array() as $link) {
+        $button .= '<a class="pg-button pg-button-ghost" href="' . h($link['url']) . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($link['label']) . '</a>';
+    }
+
+    return '
+            <div class="card my-7" id="erp_invoice_waybills">
+                <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <span>' . lang('Delivery Note') . (($step['title'] !== '') ? ' <span class="fw-normal text-nowrap">' . h($step['title']) . '</span>' : '') . '</span>
+                    ' . $button . '
+                </div>
+                <div class="card-body pt-0">
+                    ' . (($can_write && ($step['reason'] !== '')) ? '<div class="small fg-secondary">' . h($step['reason']) . '</div>' : '') . '
+                    ' . erp_waybill_addresses_rows($step['rows']) . '
+                </div>
+            </div>';
 }
 
 /**

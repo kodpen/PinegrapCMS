@@ -199,6 +199,12 @@ if (!isset($_POST['submit'])) {
         }
     }
 
+    // A code that commissions name stays with the affiliate they are owed
+    // to, whether or not a contact still holds it.
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == false) && pg_aff_code_earned($liveform->get_field_value('affiliate_code'))) {
+        $liveform->mark_error('affiliate_code', lang('That affiliate code is already in use. Please enter a different affiliate code.'));
+    }
+
     // if there is not already an error for the affiliate code field, check if the affiliate code is already in use
     if (!$code_kept && ($liveform->check_field_error('affiliate_code') == FALSE)) {
         $query =
@@ -423,6 +429,12 @@ if (!isset($_POST['submit'])) {
                     $result = db_q($query, array((string) $liveform->get_field_value('affiliate_code'), (string) $offer['code'], (string) $user_id)) or output_error('Query failed.');
                 }
             }
+        }
+
+        // The approval opens the affiliate's key codes; an affiliate approved
+        // before this send moved no switch.
+        if (pg_affiliate_switch_moved($existing_affiliate_approved, $affiliate_approved) === 'on') {
+            pg_affiliate_codes_switch($liveform->get_field_value('affiliate_code'), true, $user_id);
         }
 
         // store information in session so affiliate sign up confirmation page can output values

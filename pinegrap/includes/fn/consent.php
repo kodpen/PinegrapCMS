@@ -508,7 +508,8 @@ function pg_consent_hold_scripts($html, $category)
  * A module keeps its type as data-pg-type, which pg_consent.js gives the
  * started script back: run as a classic script, its imports fail.
  * A tag already held, a tag of no known category and a plain script are left
- * as they are.
+ * as they are. A marked player (<iframe>) waits by the same rules
+ * (pg_consent_hold_player()).
  *
  * @param string $content the page
  * @return string
@@ -533,15 +534,144 @@ function pg_consent_hold_marked($content)
     }, $content);
 
     // A regex failure (null) keeps the page as it is.
+    $content = is_string($held) ? $held : $content;
+    $held = preg_replace_callback(pg_consent_player_pattern(), function ($match) {
+        $mark = pg_consent_player_mark(pg_consent_player_attributes($match[1]));
+
+        return ($mark['category'] !== '') ? pg_consent_hold_player($match[0], $mark['category']) : $match[0];
+    }, $content);
+
     return is_string($held) ? $held : $content;
 }
 
 /**
- * The scripts a page holds back on its own: a designer writes a third-party
- * script as <script type="text/plain" data-pg-consent="marketing"
+ * One <iframe> start tag, read as a browser reads it: an attribute's quoted
+ * value is taken whole, as a srcdoc holds ">" and a title may hold text that
+ * reads like an attribute. Group 1 is the attributes.
+ *
+ * @return string
+ */
+function pg_consent_player_pattern()
+{
+    return '/<iframe(?=[\s\/>])((?:[\s\/]++|[^\s\/>][^\s\/>=]*+(?:\s*+=\s*+(?:"[^"]*+"|\'[^\']*+\'|[^\s>"\'][^\s>]*+))?+)*+)>/i';
+}
+
+/**
+ * The attributes of an <iframe> start tag, in the order they are written.
+ *
+ * @param string $attributes group 1 of pg_consent_player_pattern()
+ * @return array rows of 'name' (lowercase), 'value' (entities decoded),
+ *               'written' (the attribute as written, with the space or slash
+ *               before it), 'lead' (that space or slash) and 'rest' (what
+ *               follows the name as written)
+ */
+function pg_consent_player_attributes($attributes)
+{
+    $rows = array();
+
+    preg_match_all('/([\s\/]*+)([^\s\/>][^\s\/>=]*+)(\s*+=\s*+("[^"]*+"|\'[^\']*+\'|[^\s>"\'][^\s>]*+))?+/', $attributes, $matches, PREG_SET_ORDER);
+
+    foreach ($matches as $match) {
+        $value = isset($match[4]) ? $match[4] : '';
+
+        if (($value !== '') && (($value[0] === '"') || ($value[0] === "'"))) {
+            $value = substr($value, 1, -1);
+        }
+
+        $rows[] = array(
+            'name' => strtolower($match[2]),
+            'value' => html_entity_decode($value, ENT_QUOTES, 'UTF-8'),
+            'written' => $match[0],
+            'lead' => $match[1],
+            'rest' => isset($match[3]) ? $match[3] : '',
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * The category an <iframe> is marked for and the name the notice lists it
+ * under. An unquoted category written against the closing slash
+ * (data-pg-consent=marketing/>) counts without it.
+ *
+ * @param array $rows pg_consent_player_attributes()
+ * @return array 'category' ('' when it has no known one), 'name'
+ */
+function pg_consent_player_mark(array $rows)
+{
+    $found = array();
+
+    // Of an attribute written twice the browser reads the first.
+    foreach ($rows as $row) {
+        if (!isset($found[$row['name']])) {
+            $found[$row['name']] = $row['value'];
+        }
+    }
+
+    $category = isset($found['data-pg-consent']) ? strtolower(rtrim($found['data-pg-consent'], '/')) : '';
+
+    return array(
+        'category' => array_key_exists($category, pg_consent_category_letters()) ? $category : '',
+        'name' => isset($found['data-pg-consent-name']) ? trim($found['data-pg-consent-name']) : '',
+    );
+}
+
+/**
+ * Holds one player, marked or not, for a category: its src and srcdoc are
+ * kept as data-pg-src and data-pg-srcdoc, so the browser has nothing to
+ * load, and the empty frame keeps the player's box and its other attributes.
+ * pg_consent.js gives them back in place once the category is allowed. A src
+ * beside a data-pg-src the author wrote is dropped, as it would load. A
+ * player with nothing to load is left as it is. Which players wait is the
+ * caller's to decide.
+ *
+ * @param string $tag an <iframe> start tag, as pg_consent_player_pattern()
+ *                    matches it
+ * @param string $category analytics | marketing, written on the tag in place
+ *                         of any the tag has
+ * @return string
+ */
+function pg_consent_hold_player($tag, $category)
+{
+    // "<iframe" and ">" around the attributes.
+    $attributes = substr($tag, 7, -1);
+    $rows = pg_consent_player_attributes($attributes);
+    $names = array_column($rows, 'name');
+
+    if (!array_intersect(array('src', 'srcdoc'), $names)) {
+        return $tag;
+    }
+
+    $mark = 'data-pg-consent="' . $category . '"';
+    $output = in_array('data-pg-consent', $names, true) ? '' : ' ' . $mark;
+
+    foreach ($rows as $row) {
+        if (($row['name'] === 'src') || ($row['name'] === 'srcdoc')) {
+            if (!in_array('data-pg-' . $row['name'], $names, true)) {
+                $output .= $row['lead'] . 'data-pg-' . $row['name'] . $row['rest'];
+            }
+        } elseif ($row['name'] === 'data-pg-consent') {
+            // As pg_consent.js reads it, whatever the author's spelling.
+            $output .= $row['lead'] . $mark;
+        } else {
+            $output .= $row['written'];
+        }
+    }
+
+    // What follows the last attribute: the line break before the ">".
+    preg_match('/\s*+$/D', $attributes, $tail);
+
+    return substr($tag, 0, 7) . $output . $tail[0] . '>';
+}
+
+/**
+ * The scripts and players (<iframe>, pg_consent_player_mark()) a page holds
+ * back on its own: a designer writes a third-party script as
+ * <script type="text/plain" data-pg-consent="marketing"
  * data-pg-consent-name="Meta Pixel"> and the notice lists it under its
- * category. A script without a name is listed as an unnamed service; one
- * inside an HTML comment is not listed.
+ * category. One without a name is listed as an unnamed service; one inside
+ * an HTML comment is not listed.
  *
  * @param string $content the page
  * @return array category => list of names ('' for an unnamed one), each name once
@@ -559,11 +689,9 @@ function pg_consent_page_services($content)
 
     // The category quoted or not (data-pg-consent=marketing is valid HTML,
     // and pg_consent.js reads it either way).
-    if (!preg_match_all('/<script\b[^>]*\bdata-pg-consent\s*=\s*(?:("|\')(analytics|marketing)\1|(analytics|marketing)(?=[\s\/>]))[^>]*>/i', (string) $content, $tags, PREG_SET_ORDER)) {
-        return $services;
-    }
+    preg_match_all('/<script\b[^>]*\bdata-pg-consent\s*=\s*(?:("|\')(analytics|marketing)\1|(analytics|marketing)(?=[\s\/>]))[^>]*>/i', (string) $content, $tags, PREG_SET_ORDER);
 
-    foreach ($tags as $tag) {
+    foreach ((array) $tags as $tag) {
         if (preg_match('/\bdata-pg-consent-builtin\s*=/i', $tag[0])) {
             continue;
         }
@@ -577,6 +705,17 @@ function pg_consent_page_services($content)
 
         if (!in_array($name, $services[$category], true)) {
             $services[$category][] = $name;
+        }
+    }
+
+    // The marked players (<iframe>), after the scripts.
+    preg_match_all(pg_consent_player_pattern(), $content, $players);
+
+    foreach (isset($players[1]) ? $players[1] : array() as $attributes) {
+        $mark = pg_consent_player_mark(pg_consent_player_attributes($attributes));
+
+        if (($mark['category'] !== '') && !in_array($mark['name'], $services[$mark['category']], true)) {
+            $services[$mark['category']][] = $mark['name'];
         }
     }
 
@@ -645,17 +784,18 @@ function pg_consent_catalogue($content)
     // (pg_experiment_bucket_write()); written only while one runs.
     $catalogue['necessary'][] = array('pg_exp', true, lang('Keeps showing you the same version of a page while the site compares two versions of it.'));
 
-    // Every page drawn for a browser without it writes the time it was
-    // first seen (pg_audience_returning_touch()), so a page can greet a
-    // returning visitor.
-    $catalogue['necessary'][] = array('pg_ret', true, lang('Remembers that you have visited the site before, so a page can show returning visitors something of their own.'));
-
     $tracking = defined('VISITOR_TRACKING') && VISITOR_TRACKING;
 
     if ($tracking) {
         $catalogue['analytics'][] = array('software[number_of_visits]', true, lang('Counts your visits, to tell new visitors from returning ones.'));
         $catalogue['analytics'][] = array('software[tracking_code]', true, lang('Remembers the tracking code of the link you arrived with.'));
         $catalogue['analytics'][] = array('lsid', true, lang('Remembers the campaign (UTM) that brought you to the site.'));
+    }
+
+    // Tells a returning visitor from a new one (pg_audience_returning_touch());
+    // written only while published content is shown by that.
+    if (function_exists('pg_audience_returning_in_use') && pg_audience_returning_in_use()) {
+        $catalogue['analytics'][] = array(PG_AUDIENCE_RETURNING_COOKIE, true, lang('Remembers that you have visited the site before, so a page can show returning visitors something of their own.'));
     }
 
     // Only while the page prints the tag: a stored ID pg_ga_tag_id() refuses
@@ -758,7 +898,7 @@ function pg_consent_popup_row()
 function pg_consent_revoke_names()
 {
     return array(
-        'analytics' => array('software[number_of_visits]', 'software[tracking_code]', 'lsid', '_ga', '_ga_*', '_gid', '_gat*'),
+        'analytics' => array('software[number_of_visits]', 'software[tracking_code]', 'lsid', 'pg_ret', '_ga', '_ga_*', '_gid', '_gat*'),
         // The pop-ups' cookie and the per-row ones before it; 'software[auto_dialog_*'
         // matches software[auto_dialog_<id>] by prefix.
         // The visitor journey's key: the server also deletes its browser row

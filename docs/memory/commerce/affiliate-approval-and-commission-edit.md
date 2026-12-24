@@ -11,7 +11,7 @@ module: commission_list
 - The request e-mail can be opened again. The GET screen reads `affiliate_approved`: an approved contact gets 'already an approved affiliate' with the code and a Go to Contact button, no form. A POST for an approved contact writes nothing, sends no welcome e-mail and returns to the contact with a notice (PR #5713, #5684); since PR #5741 the refusal lives in `pg_affiliate_approve()` (`includes/fn/contacts.php`, shared with `POST /affiliates/{id}/approve`), which answers `'already_approved'`; the group check stays in the screen above the call. Before, each approval re-sent the welcome e-mail with a BCC to the affiliate address.
 
 ## Can staff change or clear an affiliate code?
-- Not one that has commissions or a recurring profile (`pg_contact_form_affiliate_code_change_refusal()`, PR #18823): Edit Contact refuses on the code box, as commissions are found by the code alone. The same code in other letters, and one a second contact holds too, may be saved. Approved is switched off instead.
+- Not one that has commissions or a recurring profile (`pg_contact_form_affiliate_code_change_refusal()`, PR #18823): Edit Contact refuses on the code box, as commissions are found by the code alone. The same code in other letters, and one a second contact holds too, may be saved. Approved is switched off instead (`affiliate-switched-off.md`).
 - A code that earned nothing may change; the new one of an approved affiliate gets its key code for the group offer (`pg_contact_form_affiliate_key_code_due()`). Before, its link gave no offer.
 
 ## What do the commission edit screens show?

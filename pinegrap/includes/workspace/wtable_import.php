@@ -144,6 +144,35 @@ function ws_wtable_import_money($text)
 }
 
 /**
+ * Is a code one of ws_wtable_import_currencies()? The site's own currencies
+ * are read only for a code whose sign the import does not know.
+ *
+ * @param string $code
+ * @return bool
+ */
+function ws_wtable_import_currency_known($code)
+{
+    return in_array($code, array('TRY', 'USD', 'EUR', 'GBP'), true) || (($code !== '') && in_array($code, ws_wtable_import_currencies(), true));
+}
+
+/**
+ * Does an amount name another currency than its column's? A column without
+ * one is in the site's currency. Three letters that are no currency
+ * ("100 NET") name none.
+ *
+ * @param string $named  the amount's currency, '' for none
+ * @param string $column the column's currency, '' for the site's
+ * @return bool
+ */
+function ws_wtable_import_other_currency($named, $column)
+{
+    $named = strtoupper((string) $named);
+    $column = strtoupper(((string) $column !== '') ? (string) $column : (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+    return ($named !== '') && ($column !== '') && ($named !== $column) && ws_wtable_import_currency_known($named);
+}
+
+/**
  * A date as written in a file, day and month in the site's order, with an
  * optional time (pg_import_cell_date()).
  *
@@ -261,14 +290,19 @@ function ws_wtable_import_guess($values)
 
     foreach (array('date', 'money', 'number', 'status') as $type) {
         if ($type === 'money') {
-            $marked = false;
+            $marked = array();
 
             foreach ($filled as $value) {
                 $money = ws_wtable_import_money($value);
-                $marked = $marked || ($money && ($money['currency'] !== ''));
+
+                if ($money && ($money['currency'] !== '')) {
+                    $marked[$money['currency']] = true;
+                }
             }
 
-            if (!$marked || !$all('ws_wtable_import_money')) {
+            // Amounts in two currencies are no one column's money: text
+            // keeps both.
+            if ((count($marked) !== 1) || !$all('ws_wtable_import_money')) {
                 continue;
             }
         } elseif (($type === 'date') && !$all('ws_wtable_import_date')) {
@@ -429,6 +463,12 @@ function ws_wtable_import_cell($column, $text, $people = array())
 
             if ($money === null) {
                 return $text;
+            }
+
+            // An amount in another currency would keep its figure and change
+            // its worth: the store refuses it (currency_other).
+            if (ws_wtable_import_other_currency($money['currency'], $options['currency'] ?? '')) {
+                return array('currency' => $money['currency']);
             }
 
             $minor = round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));

@@ -26,7 +26,7 @@
  *            decodes), parse, other (ms), from a Chromium trace
  *
  * Usage:  node tools/prototype_speed/measure.js --out=<dir> [--base=http://127.0.0.1:8000]
- *         [--sizes=20,50,100] [--seconds=5] [--user=admin@example.test] [--password=sandbox-admin]
+ *         [--sizes=20,50,100] [--seconds=5] [--user=admin@example.test] [--password=Sandbox-Only-2026]
  *         The designs are found by name ("Prototype speed <size>"); run
  *         fill.php first. The output folder must be outside the repository.
  *

@@ -291,6 +291,30 @@ function api_openapi_build() {
 				'schema'      => array('type' => 'string', 'maxLength' => 64)
 			);
 
+			if (!empty($route['shopper_address'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Shopper-Address',
+					'in'          => 'header',
+					'required'    => false,
+					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'schema'      => array('type' => 'string', 'maxLength' => 45)
+				);
+
+			}
+
+			if (!empty($route['customer_token'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Customer-Token',
+					'in'          => 'header',
+					'required'    => true,
+					'description' => 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.',
+					'schema'      => array('type' => 'string')
+				);
+
+			}
+
 			// Declared only where the handler stops for it. A module writes its
 			// own routes through the seam, and one that has not put the stop in
 			// must not advertise a rehearsal that would write.
@@ -596,6 +620,7 @@ function api_openapi_tag_sentences()
         'Offers'             => 'Offers, the discounts checkout applies, and their rules.',
         'Key_codes'          => 'Key codes, which a customer enters at checkout to unlock an offer.',
         'Design'             => 'The visual designer: designs, pages, proposals, revisions, ads, auto dialogs and common regions.',
+        'Storefront'         => 'What a shop front of its own calls for a shopper: signing a customer in, up and out.',
         'Auth'               => 'A person\'s own team devices session: sign in, pair, refresh, sign out, and the devices signed in.',
         'Notifications'      => 'The caller\'s notifications and what of them was read.',
         'Push'               => 'Push notifications to the caller\'s browsers and devices.',
@@ -1267,6 +1292,7 @@ function api_openapi_objects()
         'DesignPrototypeVerdict' => 'api_design_prototype_verdict_schema',
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',
         'AuthSession'    => 'api_auth_session_schema',
+        'StorefrontSession' => 'api_storefront_session_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',

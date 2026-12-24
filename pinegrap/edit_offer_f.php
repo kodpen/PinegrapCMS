@@ -333,6 +333,71 @@ function _pg_offer_product_groups()
     return $cache;
 }
 
+/**
+ * How many products an offer on each group reaches: those placed in the group
+ * itself ('own', pg_offer_group_products()), and those only in the groups
+ * under it, which it does not reach ('below'). A variant set's products are in
+ * the set, not in the category the set stands in. Pure.
+ *
+ * @param array $parents group id => parent id
+ * @param array $links   products_groups_xref rows (product_group, product)
+ * @return array group id => array('own' => int, 'below' => int)
+ */
+function _pg_offer_group_reach($parents, $links)
+{
+    $own = array();
+    $under = array();
+
+    foreach ($links as $link) {
+        $group = (int) $link['product_group'];
+        $product = (int) $link['product'];
+
+        if (!isset($parents[$group])) {
+            continue;
+        }
+
+        $own[$group][$product] = true;
+        $seen = array($group => true);
+        $parent = (int) $parents[$group];
+
+        // A group that is its own ancestor would loop.
+        while (isset($parents[$parent]) && !isset($seen[$parent])) {
+            $seen[$parent] = true;
+            $under[$parent][$product] = true;
+            $parent = (int) $parents[$parent];
+        }
+    }
+
+    $reach = array();
+
+    foreach (array_keys($parents) as $group) {
+        $mine = $own[$group] ?? array();
+        $reach[$group] = array('own' => count($mine), 'below' => count(array_diff_key($under[$group] ?? array(), $mine)));
+    }
+
+    return $reach;
+}
+
+// The product groups as the editor lists them, each with its reach among the
+// products on sale (_pg_offer_group_reach()).
+function _pg_offer_product_groups_with_reach()
+{
+    $parents = array();
+    foreach ((array) db_items("SELECT id, parent_id FROM product_groups") as $row) {
+        $parents[(int) $row['id']] = (int) $row['parent_id'];
+    }
+    $reach = _pg_offer_group_reach($parents, (array) db_items(
+        "SELECT xref.product_group, xref.product
+        FROM products_groups_xref AS xref
+        INNER JOIN products ON products.id = xref.product
+        WHERE products.enabled = '1'"));
+    $groups = _pg_offer_product_groups();
+    foreach ($groups as $index => $group) {
+        $groups[$index] += $reach[$group['id']] ?? array('own' => 0, 'below' => 0);
+    }
+    return $groups;
+}
+
 // $full picks the path ("Shop › Chairs"), which is what the picker
 // shows; the chips and the summary sentence use the short name instead, or a
 // condition naming five groups fills the row.

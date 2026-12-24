@@ -182,12 +182,11 @@ function pg_subscription_customer_io()
         'call' => function ($driver, $operation, $driver_row) {
             return pg_payment_call((string) $driver, $operation, array($driver_row));
         },
-        // Lines of one order share the stored card: it is forgotten only
-        // when no other running subscription of the order uses it.
+        // The stored card is forgotten only when no other running
+        // subscription is charged to it.
         'card_shared' => function ($row) {
-            return (int) db_value("SELECT COUNT(*) FROM subscriptions
-                WHERE (order_id = '" . e((int) $row['order_id']) . "') AND (driver = '" . e((string) $row['driver']) . "')
-                    AND (id <> '" . e((int) $row['id']) . "') AND status IN ('active', 'past_due', 'paused')") > 0;
+            return pg_subscription_card_is_shared((string) $row['driver'], (int) $row['order_id'],
+                pg_subscription_card_ref_open($row['card_ref'] ?? ''), pg_subscription_cards_elsewhere($row));
         },
         'log' => function ($message) {
             log_activity($message, 'UNKNOWN');
@@ -297,8 +296,7 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         }
 
         // Nothing is charged again: the stored card is forgotten at the
-        // service unless another subscription of the same order still runs
-        // on it. A failure there leaves the cancel standing.
+        // service unless another running subscription is charged to it. A failure there leaves the cancel standing.
         if (($action === 'cancel') && !$io['card_shared']($row)) {
             $answer = $io['call']((string) $row['driver'], 'subscription_cancel', pg_subscription_driver_row($row));
 

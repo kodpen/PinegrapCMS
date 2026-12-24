@@ -48,8 +48,20 @@ if (!is_array($invoice)) {
     exit();
 }
 
+// Every field of the form but the lines is one value. One posted as an
+// array counts as not given: (int) read an array account as account 1,
+// (string) wrote "Array" into the notes and trim() stopped the request.
+pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'draft_was')));
+
 // Only a draft is edited here; anything issued is a document and is read.
 if ((string) $invoice['status'] !== 'draft') {
+    // A save or an issue pressed on a screen opened before the draft was
+    // issued: what was typed there went nowhere, and the document says so.
+    if ($_POST && in_array($_POST['erp_action'] ?? '', array('draft', 'issue'), true)) {
+        $liveform_document = new liveform('edit_erp_invoice');
+        $liveform_document->add_warning(lang('The draft was already issued when the button was pressed, so that press saved nothing. An issued invoice is corrected with a return.'));
+    }
+
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
 }
 
@@ -65,6 +77,14 @@ if (!$_POST) {
         LEFT JOIN products p ON l.product_id = p.id
         WHERE l.invoice_id = '" . $invoice_id . "'
         ORDER BY l.line_no ASC, l.id ASC");
+
+    // The draft as this screen opened it (erp_invoice_draft_digest()). A form
+    // coming back after a refused save keeps the one it was sent with, or a
+    // change made by somebody else in between would pass unseen.
+    $draft_was = (string) $liveform->get_field_value('draft_was');
+    if ($draft_was === '') {
+        $draft_was = erp_invoice_draft_digest($invoice, $stored_rows);
+    }
 
     // The purchase order the draft was made from (10.58): the way back to it.
     $purchase_order_number = ((int) ($invoice['purchase_order_id'] ?? 0) > 0)
@@ -114,6 +134,7 @@ if (!$_POST) {
     <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $invoice_id . '" />
+        <input type="hidden" name="draft_was" value="' . h($draft_was) . '" />
         ' . erp_invoice_form_cards($liveform, array(
             'keep_account_id' => (int) $invoice['account_id'],
             'stored' => $invoice,
@@ -149,11 +170,6 @@ if (!$_POST) {
 
     validate_token_field();
 
-    // Every field of the form but the lines is one value. One posted as an
-    // array counts as not given: (int) read an array account as account 1,
-    // (string) wrote "Array" into the notes and trim() stopped the request.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action')));
-
     $action = (string) ($_POST['erp_action'] ?? 'draft');
 
     if ($action === 'delete') {
@@ -184,6 +200,8 @@ if (!$_POST) {
     }
 
     $data = $read['data'];
+    // A form without the field (opened before it existed) saves as before.
+    $data['stored_was'] = (string) ($_POST['draft_was'] ?? '');
 
     // The box shows the stored due date back: one the payment term worked
     // out for the old date moves with a new date instead of staying behind.
@@ -214,6 +232,13 @@ if (!$_POST) {
 
     if (!$saved['success']) {
         erp_tx_rollback();
+        // The form opens again with what was typed and the digest of the
+        // draft as it is now, so a second press writes over it knowingly.
+        if (!empty($saved['stale'])) {
+            $liveform->assign_field_value('draft_was', $saved['stored_digest']);
+            $liveform->mark_error('_error', h($saved['error']) . ' <a href="' . h($self_url) . '" target="_blank" rel="noopener">' . lang('Open the saved draft') . '</a>');
+            go($self_url);
+        }
         $liveform->mark_error($saved['field'] ?? '_error', h($saved['error']));
         go($self_url);
     }
