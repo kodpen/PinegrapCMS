@@ -852,7 +852,8 @@ function pg_consent_sms_contact_known($contact_id)
  * A column not listed is kept: amounts, dates, statuses, products, payment
  * and carrier references, the country (tax reports read it). An entry keyed
  * otherwise than its table names it in 'table'; one that replaces only a
- * part of the inventory's categories names that part in 'categories'.
+ * part of the inventory's categories names that part in 'categories'. An
+ * entry with 'files' has no table: that function finds and removes.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -1082,6 +1083,11 @@ function pg_privacy_erase_tables()
         // The revisions of every item the erasure deletes or blanks: an old
         // copy would still hold what the record no longer does.
         'record_revisions'             => array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The files an import of corrected records keeps to undo it hold the
+        // records as they were (includes/fn/record_import_erase.php). No
+        // table: the entry's function counts the files and takes out of them
+        // the same records whose revisions go.
+        'record_imports'               => array('files' => 'pg_record_import_erase', 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
         'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
@@ -1410,6 +1416,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
+        'record_imports'               => lang('Copies of the records in import files (number of files)'),
         'files'                        => lang('Uploaded files'),
         'form_data_cells'              => lang('Form answers holding the address'),
         'form_data'                    => lang('Form answers'),
@@ -2659,6 +2666,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
     foreach (pg_privacy_erase_tables() as $key => $spec) {
         if (is_array($only) && !in_array($key, $only, true)) {
+            continue;
+        }
+
+        if (isset($spec['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+
+            // Called with nothing to find too: an erasure ends the previews
+            // that wait, whose new lines name no record.
+            $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+
+            if ($rows > 0) {
+                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
+            }
+
             continue;
         }
 

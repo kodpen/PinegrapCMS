@@ -109,6 +109,7 @@ function pg_privacy_inventory_retentions()
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
+        'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -140,6 +141,8 @@ function pg_privacy_inventory_rule_retentions()
  *
  * categories: keys of pg_privacy_inventory_categories().
  * subjects:   keys of pg_privacy_inventory_subjects().
+ * files:      optional: the data stands in files, not in a table; the
+ *             function that counts them.
  * purpose:    why it is kept (English, a few words).
  * ground:     a key of pg_privacy_inventory_grounds().
  * retention:  a key of pg_privacy_inventory_retentions(), or a list of them.
@@ -283,6 +286,10 @@ function pg_privacy_inventory()
             'where' => '`id` IN (SELECT `file_id` FROM `form_data` WHERE `file_id` > 0)'),
         'record_revisions' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'applicant'),
             'purpose' => 'Earlier copies of edited records', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
+        // Files in data/record_imports, not a table: 'files' counts them.
+        'record_imports' => array('categories' => array('identity', 'contact', 'address', 'messages'), 'subjects' => array('customer', 'visitor', 'applicant'),
+            'purpose' => 'Files that undo an import of corrected form records; read by whoever may edit the form\'s records, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('record_imports', 'form_submissions'),
+            'files' => 'pg_record_import_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
 
@@ -476,6 +483,12 @@ function pg_privacy_inventory_counts()
 
     foreach (pg_privacy_inventory() as $table => $line) {
         $counts[$table] = array('records' => null, 'people' => null);
+
+        if (isset($line['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            $counts[$table]['records'] = (int) $line['files']();
+            continue;
+        }
 
         if (!pg_schema_has($table) || (!empty($line['person']) && !pg_schema_has($table, $line['person'][0]))) {
             continue;
