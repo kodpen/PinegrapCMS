@@ -2669,6 +2669,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
+- workspace/mail-away-stand-in-told.md: "I am away": the stand-in is told when named, moved or released, the line "Given to B, as A is away", the "Away" plan and the range kept as one from both sides, a check-in and a person on leave
 - workspace/mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan
 - workspace/mail-blocks-own-domain.md: Blocks on the site's own addresses: a mailbox's address refused; a domain holding team addresses (gmail.com too) confirmed with the count; API 409 team_addresses and force
 - workspace/mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step
