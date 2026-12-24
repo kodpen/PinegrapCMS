@@ -16,6 +16,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
@@ -37,6 +38,12 @@ $pg_sc_row = (($pg_sc_id > 0) && pg_subscriptions_ready())
     : null;
 $pg_sc_state = pg_subscription_card_link_state($pg_sc_source, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', $pg_sc_row ?: null, time());
 
+// The site has no keys to ask the service with, or cannot open the stored
+// card: a second try would answer the same, so no button is shown.
+if (($pg_sc_state === 'open') && (pg_subscription_renewal_wait_reason($pg_sc_row, pg_subscription_renewal_io()) !== '')) {
+    $pg_sc_state = 'shop';
+}
+
 if ($pg_sc_post && ($pg_sc_state === 'open')) {
     // The first order: iyzico's card page names the buyer by its e-mail.
     $pg_sc_driver_row = pg_subscription_driver_row($pg_sc_row);
@@ -57,7 +64,7 @@ if ($pg_sc_post && ($pg_sc_state === 'open')) {
         exit;
     }
 
-    $pg_sc_state = 'failed';
+    $pg_sc_state = (pg_subscription_renewal_keys_refused($pg_sc_answer) !== '') ? 'shop' : 'failed';
 }
 
 switch ($pg_sc_state) {
@@ -67,6 +74,10 @@ switch ($pg_sc_state) {
 
     case 'failed':
         $pg_sc_message = lang('The payment service\'s card page could not be opened. Please try again later.');
+        break;
+
+    case 'shop':
+        $pg_sc_message = lang('The card of this subscription cannot be changed online at the moment. Please contact us.');
         break;
 
     case 'expired':

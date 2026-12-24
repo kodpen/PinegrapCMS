@@ -1,13 +1,11 @@
 ---
 name: channel-open-items-line
-description: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals
+description: A channel's open items on the "Waiting for you" chip (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals
 ---
 
-## What does the line show?
-- Under the pinned line in `.ws-strip` (`drawCenter()`), `drawOpenItems()` (workspace.js) draws one line when the channel has open items: the first one's kind (Poll, Agent question, Check-in, Approval request), its short text and Go (`jumpTo(message_id, true)`), as a click on the text.
-- More than one: a button with the count (`.ws-open-count`) opens the list in the panel's context menu (`ctxMenu()`), one row per item, each going to its own message.
-- An item waiting for the reader's own answer carries a "Waiting for you" pill and the amber icon tile (teal otherwise); such items come first. No item, or an earlier version of the conversation open: no line.
-- Phone: beside the catch-up line or the pin it keeps only the count button (one item too); alone it keeps its text, Go its icon.
+## Where are the open items shown?
+- On the "Waiting for you" chip of the channel bar and in its part of the panel (`barOpenItems()`, `workspace-channel-bar.md`): a row an item with its kind (Poll, Agent question, Check-in, Approval request), its short text and Go (`jumpTo(message_id, true)`).
+- An item waiting for the reader's own answer carries a "Waiting for you" pill and comes first; the chip and the part are amber while there is one. No item, or an earlier version of the conversation open: no chip.
 
 ## Where does the list come from?
 - `ws_channel_open_items($viewer, $channel)` (`includes/workspace/open_items.php`), in `ws_channel_open`'s answer as `open_items`, in `ws_sync` when a message came or changed (a vote, answer, decision or close) and on the periodic `counts` look. The screen redraws only on a change.

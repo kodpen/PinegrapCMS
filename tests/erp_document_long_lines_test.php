@@ -67,7 +67,7 @@ function erp_document_long_lines_draw($template)
 	foreach (array(99, 100, 1000) as $no) {
 		$lines[] = array(
 			'no' => $no, 'description' => str_repeat('Donaudampfschifffahrt', 6), 'quantity' => '3',
-			'unit' => 'Piece', 'unit_name' => 'Piece', 'unit_price' => '12.345,00', 'base' => '37.035,00',
+			'unit' => 'Piece', 'unit_name' => 'Quadratmeter', 'unit_price' => '12.345,00', 'base' => '37.035,00',
 			'tax_rate' => '%20', 'tax' => '7.407,00', 'total' => '44.442,00',
 		);
 	}
@@ -119,6 +119,15 @@ function test_erp_document_long_lines_keep_the_number_whole()
 		pg_assert_true(in_array('99', $texts, true), $template . ': line 99');
 		pg_assert_true(in_array('100', $texts, true), $template . ': line 100 in one piece');
 		pg_assert_true(in_array('1000', $texts, true), $template . ': line 1000 in one piece');
+	}
+}
+
+// The cell breaks a word anywhere for a long description; a unit is one word
+// and moves under its figure whole.
+function test_erp_document_long_lines_keep_the_unit_whole()
+{
+	foreach (array('invoice_default', 'purchase_order') as $template) {
+		pg_assert_true(in_array('Quadratmeter', array_column(erp_document_long_lines_draw($template), 0), true), $template);
 	}
 }
 

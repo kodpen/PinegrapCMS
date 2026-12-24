@@ -338,25 +338,9 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                // prepare product description for error
-                $product_description = '';
-                
-                // if there is a name, then add it to the description
-                if ($name != '') {
-                    $product_description .= $name;
-                }
-                
-                // if there is a short description, then add it to the description
-                if ($short_description != '') {
-                    // if the description is not blank, then add separator
-                    if ($product_description != '') {
-                        $product_description .= ' - ';
-                    }
-                    
-                    $product_description .= $short_description;
-                }
-                
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_description))));
+                // The store name in one plain sentence, as on the product page:
+                // nothing went wrong, so there is no "An error occurred:" above it.
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
             }
             
         // else product was not found, so prepare error
@@ -574,6 +558,7 @@ if ($order_submitted == false) {
             $query =
                 "SELECT
                     offers.id,
+                    offers.code,
                     offers.description,
                     offers.status,
                     offers.start_date,
@@ -653,6 +638,9 @@ if ($order_submitted == false) {
                             
                             // loop through the offers in order to prepare descriptions
                             foreach ($offers as $offer) {
+                                // an offer without a message is named by its code
+                                $offer['description'] = pg_offer_public_label($offer);
+
                                 // if this offer is active and this description has not already been added, then add it
                                 if (
                                     pg_offer_is_running($offer, $current_date)
@@ -1111,7 +1099,7 @@ if ($order_submitted == false) {
 
         // If the user is not logged in or is ghosting or if the user is logged in and wants
         // his/her contact info updated with billing info, then update contact.
-        if (!USER_LOGGED_IN or $ghost or ($_SESSION['software']['update_contact'] !== false)) {
+        if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
 
             $sql_fax = '';
 
@@ -2088,12 +2076,10 @@ if (ECOMMERCE_SHIPPING) {
             'country'    => $country,
         ), $state_required, $zip_code_required)) {
 
-            // Try to find an existing recipient in address book
-            $address_book_entry = db_item(
-                "SELECT id, first_name, last_name FROM address_book
-                WHERE
-                    user = '" . e(USER_ID) . "'
-                    AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+            // Try to find an existing recipient in address book; the customer's
+            // own is found under the word of any language.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            $address_book_entry = pg_account_saved_address((int) USER_ID, (string) $recipient['ship_to_name']);
             $address_book_id = $address_book_entry['id'] ?? '';
 
             // A present sent to somebody else leaves the customer's own entry as it is.

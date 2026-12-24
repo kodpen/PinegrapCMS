@@ -5445,6 +5445,17 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // "Send the answer by choice": who gets the answer of each choice of the
+    // page's own form (assets/js/pg_choice_mail.js).
+    var _cfMailApi = null;
+    function _cfMail() {
+        return _cfMailApi || (_cfMailApi = window.PGChoiceMail({
+            _sdT: _sdT, esc: esc, pages: function () { return _pages || []; },
+            _pgActivePage: _pgActivePage, _pgTreeOf: _pgTreeOf, _cfWidgetsOn: _cfWidgetsOn, _cfControls: _cfControls,
+            _cfFieldsOf: _cfFieldsOf, _cfNodeAttr: _cfNodeAttr, _cfIsOtherInput: _cfIsOtherInput, _sdReadChoices: _sdReadChoices
+        }));
+    }
+
     // A custom form widget just placed or turned into a page form: when the
     // page has no form record yet, its notification address starts as the
     // site's own address. A page whose form already exists keeps what it
@@ -7218,6 +7229,8 @@ const StyleDesigner = (function () {
         if (_sdLgState && !_sdLgDrawing) _sdLgKeep();
         var key = _saveStateRun.one || ((typeof coalesceKey === 'string' && coalesceKey !== '') ? coalesceKey : null);
         var now = Date.now();
+
+        _cfMail().bindAll();
 
         // The tree is about to change; anything indexed by its shape is stale.
         // Before the coalescing check, because a coalesced call still mutates —
@@ -21834,6 +21847,9 @@ const StyleDesigner = (function () {
             __installment_count: '3', __installment_charges: _sdMoney(0), __installment_per_month: _sdMoney(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
+            __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
+            __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
+            __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
             __order_gift_card_discount: _sdMoney(0), __order_currency: 'TRY', __order_paid_date: stamp,
@@ -48831,6 +48847,7 @@ const StyleDesigner = (function () {
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
                             '</div>'
                         ) +
+                        _cfMail().partHtml(_cfActive, row) +
                         row(_sdT('Notification subject'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('New form submission')) + '">'
                         ) +
@@ -49003,6 +49020,9 @@ const StyleDesigner = (function () {
                                 _cfFL += '<div style="font-size:.66rem;color:#888;line-height:1.4">' + _sdT('The fields are <strong>read-only</strong>: they are edited on that form\'s own page.') + '</div>';
                             }
                             _cfExistingRows += row(_sdT('Fields ({var})', _cfF.fields.length), _cfFL);
+                            var _cfMailOf = _swFormCollRow(_cfFormId);
+                            var _cfMailSeen = _cfMail().foreignHtml(_cfF, (_cfMailOf && (_cfMailOf.page_name || _cfMailOf.form_name)) || (_cfF.settings && _cfF.settings.form_name) || '');
+                            if (_cfMailSeen) _cfExistingRows += row(_sdT('Send the answer by choice'), _cfMailSeen);
                         }
                     }
                 }
@@ -51222,6 +51242,8 @@ const StyleDesigner = (function () {
             });
         });
 
+        _cfMail().wire();
+
         // The fee: written as one object in the server's shape; the product
         // and the amount source show or hide the rows under them.
         document.querySelectorAll('.sd-cf-pay').forEach(function (el) {
@@ -51307,6 +51329,7 @@ const StyleDesigner = (function () {
                 }
                 delete _cfForeign[from];
                 p.formSettings = (res.settings && typeof res.settings === 'object') ? res.settings : {};
+                p.choiceMail = null;
                 // The rows moved page; the controls point at them under the
                 // new page's id from now on.
                 _cfAdoptIds(p, res.fields || []);
@@ -54228,6 +54251,13 @@ const StyleDesigner = (function () {
             ['__withdrawal_deadline',   _sdT('Last day of the right of withdrawal')],
             ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')]
         ]},
+        { label: _sdT('Account and access'), tokens: [
+            ['__new_account_email',            _sdT('New account email (when the order opened one)')],
+            ['__new_account_set_password_url', _sdT('Set password link address (only for the buyer)')],
+            ['__access_waiting_text',          _sdT('Notice that what was bought is not open yet')],
+            ['__no_renewal_text',              _sdT('Notice that the subscription will not renew by itself')],
+            ['__access_return_url',            _sdT('Address of the page the buyer came for')]
+        ]},
         { label: _sdT('More order details'), tokens: SW_ORDER_ENTITY_TOKENS },
         { label: _sdT('More recipient details'), tokens: SW_SHIP_TO_ENTITY_TOKENS },
         { label: _sdT('More item details (loop)'), tokens: SW_ORDER_LINE_ENTITY_TOKENS },
@@ -54247,6 +54277,7 @@ const StyleDesigner = (function () {
             ['__item_url',               _sdT('Product detail page URL')],
             ['__item_ship_to',           _sdT('This item\'s shipping address')],
             ['__item_preorder_label',    _sdT('Pre-order note')],
+            ['__item_member_line',       _sdT('Member number and where the membership is open (HTML)')],
             // The item form and gift card parts' boxes show by these; their
             // rows are the order.item_forms and order.item_gift_cards lists.
             ['__item_has_form_data',     _sdT('Has product form answers (1 or empty)')],
@@ -58263,6 +58294,11 @@ const StyleDesigner = (function () {
             ['has_tax',                 _sdT('There is tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
+            ['has_new_account',         _sdT('The order just opened an account for the buyer')],
+            ['has_set_password_link',   _sdT('A set password link is ready for the buyer')],
+            ['has_access_waiting',      _sdT('What was bought is not open yet')],
+            ['has_no_renewal',          _sdT('The subscription will not renew by itself')],
+            ['has_access_return',       _sdT('The order opened the page the buyer came for')],
             ['has_timeline',            _sdT('The order has a history')],
             ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
@@ -58593,6 +58629,7 @@ const StyleDesigner = (function () {
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],
+            ['invoice_is_returned', _sdT('Row: closed by its returns, nothing paid')],
             ['invoice_is_unpaid',  _sdT('Row: nothing paid yet, not yet due')],
             ['invoice_is_partial', _sdT('Row: partly paid, not yet due')],
             ['invoice_is_overdue', _sdT('Row: past its due date')],
@@ -63263,7 +63300,8 @@ const StyleDesigner = (function () {
             }).map(function (o) {
                 var v = _sdAttr(o, 'value');
                 var txt = _sdTextOf(o);
-                return { value: (v === null ? txt : v),
+                return { cid: o._id,
+                         value: (v === null ? txt : v),
                          label: txt,
                          selected: _sdAttr(o, 'selected') !== null,
                          node: o };
@@ -63281,7 +63319,8 @@ const StyleDesigner = (function () {
                 // A picture choice's tile carries the option's picture.
                 var pText = lbl ? _cfPictureTextNode(lbl) : null;
                 var pImg = pText ? _cfPictureImg(lbl) : null;
-                return { value: _sdAttr(inp, 'value') || '',
+                return { cid: inp._id,
+                         value: _sdAttr(inp, 'value') || '',
                          label: _sdTextOf(pText || lbl),
                          selected: _sdAttr(inp, 'checked') !== null,
                          picture: pText ? String((pImg && pImg.props.src) || '') : null,
@@ -63400,6 +63439,11 @@ const StyleDesigner = (function () {
      * blocks are AMENDED and only the surplus is removed / the shortfall
      * cloned — a designer who styled the first checkbox keeps that styling on
      * every choice, and does not lose it by adding a fifth answer.
+     *
+     * A choice keeps the `_id` of its element (`cid`, _sdReadChoices()): the
+     * boxes stay where they are and take the ids of the choices they now
+     * hold, so what is held by element (PGChoiceMail bind()) follows a removed or
+     * a renamed choice, and undo finds it again.
      */
     /* @pg-site-output */
     function _sdWriteChoices(n, list) {
@@ -63408,8 +63452,10 @@ const StyleDesigner = (function () {
             n.children = list.map(function (c) {
                 var attrs = [{ name: 'value', value: c.value }];
                 if (c.selected) attrs.push({ name: 'selected', value: '' });
-                return createNode('semantic', { tag: 'option', customName: _sdT('Option'),
-                                                text: c.label || c.value, _attrs: attrs });
+                var option = createNode('semantic', { tag: 'option', customName: _sdT('Option'),
+                                                      text: c.label || c.value, _attrs: attrs });
+                if (c.cid) option._id = c.cid;
+                return option;
             });
             return;
         }
@@ -63449,6 +63495,10 @@ const StyleDesigner = (function () {
             if (idx !== -1) kids.splice(idx, 1);
         }
         g.owner.children = kids;
+        list.forEach(function (c, at) {
+            var box = _sdBlockInput(existing[at]);
+            if (box) box._id = c.cid || gid();
+        });
     }
 
     function _sdApplyChoiceToBlock(block, choice, template, stem, index) {
@@ -63522,7 +63572,7 @@ const StyleDesigner = (function () {
         };
 
         var read = function () { return _sdReadChoices(n).map(function (c) {
-            return { value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
+            return { cid: c.cid, value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
         var isPic = _sdChoiceKind(n) === 'check' && !!_cfPictureRowOf(n);
 
         document.querySelectorAll('.sd-choice-row').forEach(function (rowEl) {
@@ -63653,6 +63703,8 @@ const StyleDesigner = (function () {
                 var lb = (parts[1] !== undefined && parts[1].trim() !== '') ? parts[1].trim() : v;
                 l.push({ value: v, label: lb, selected: (parts[2] || '').trim().toLowerCase() === 'on' });
             });
+            var had = read(), same = _cfMail().same(had, l);
+            l.forEach(function (c, i) { if (same[i] !== undefined) c.cid = had[same[i]].cid; });
             commit(l);
         });
     }
@@ -83065,6 +83117,7 @@ const StyleDesigner = (function () {
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap justify-content-end align-items-center gap-2 mt-1', customName: _sdT('Status and PDF') }, [
                                 aiBadge(_sdT('Paid'), 'text-bg-success', 'invoice_is_paid', _sdT('Paid Badge')),
+                                aiBadge(_sdT('Returned'), 'text-bg-secondary', 'invoice_is_returned', _sdT('Returned Badge')),
                                 aiBadge(_sdT('Open'), 'text-bg-secondary', 'invoice_is_unpaid', _sdT('Open Badge')),
                                 aiBadge(_sdT('Partially paid'), 'text-bg-warning', 'invoice_is_partial', _sdT('Partially Paid Badge')),
                                 aiBadge(_sdT('12 days overdue'), 'text-bg-danger', 'invoice_is_overdue', _sdT('Overdue Badge'), '__invoice_status'),
@@ -99506,6 +99559,7 @@ const StyleDesigner = (function () {
             // are the widget's controls, and the copy is a different page —
             // its rows are created under its own id on the first save.
             formSettings: JSON.parse(JSON.stringify(src.formSettings || {})),
+            choiceMail: null,
             // The copied texts keep their marks while they stay as they are.
             aiText: JSON.parse(JSON.stringify(src.aiText || {}))
         };
@@ -102355,7 +102409,7 @@ const StyleDesigner = (function () {
             // the server reads them off the widget tree flushed before this
             // request. `page_id: 0` means "this page", resolved on the server.
             if (!rec.unchanged && p.formSettings && typeof p.formSettings === 'object' && _cfPageHasOwnForm(t)) {
-                rec.forms = [{ page_id: p.page_id || 0, settings: p.formSettings }];
+                rec.forms = [{ page_id: p.page_id || 0, settings: _cfMail().send(p) }];
             }
             out.push(rec);
         }
@@ -102427,6 +102481,7 @@ const StyleDesigner = (function () {
                 _cfAdoptIds(p, Array.isArray(f.fields) ? f.fields : []);
                 _cfDropFieldCache(f.page_id);
                 p.formSettings = (f.settings && typeof f.settings === 'object') ? f.settings : {};
+                _cfMail().bind(p);
                 // A page form that e-mails nobody is published as asked; it
                 // is said once per page and editor session, not blocked.
                 if (p.formSettings.exists && _cfSettingsSilent(p.formSettings) && !_cfSilentWarned[f.page_id] &&
@@ -112027,12 +112082,22 @@ const StyleDesigner = (function () {
         };
     }
 
+    // Whether a collection's own page places no component that may count: the
+    // twin of _pg_design_frame_bare() (includes/fn/design_frame.php), which
+    // says why such a page does not count. Pure.
+    function _sdFrameBare(t, names) {
+        return !((t && t.children) || []).some(function (n) {
+            return n && n.type === 'shared_ref' && Object.prototype.hasOwnProperty.call(names, _sdRefId(n));
+        });
+    }
+
     // The frame a page added with the "+" starts with, handed to `done`: of
     // this design's pages as they stand in the editor. A new page nothing was
-    // put on yet does not count. A component not read yet is asked for first,
+    // put on yet and a collection's own bare page do not count. A component not read yet is asked for first,
     // since only its row says whether it is a system widget.
     function _sdDesignFrame(done) {
-        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var pages = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); });
+        var trees = pages.map(_pgTreeOf);
         var ids = {};
         trees.forEach(function (t) {
             ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
@@ -112043,7 +112108,9 @@ const StyleDesigner = (function () {
                 var c = _sharedCache[id];
                 if (c && !c.system_region_config) names[id] = c.name || '';
             });
-            done(_sdFrameOf(trees, names));
+            done(_sdFrameOf(trees.filter(function (t, i) {
+                return !(parseInt((pages[i].formSettings || {}).collection, 10) === 1 && _sdFrameBare(t, names));
+            }), names));
         };
         var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
         if (missing.length) prefetchShared(missing, give); else give();

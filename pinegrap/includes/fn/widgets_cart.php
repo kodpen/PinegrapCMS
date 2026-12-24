@@ -1052,6 +1052,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         _pg_inject_html_after_messages($tree_decoded,
             '<div class="pg-cart-upsell-auto mb-3">' . $_pg_cart_upsell_html . '</div>');
     }
+    // What a quantity of timed access gives.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+    _pg_inject_html_after_messages($tree_decoded, pg_order_access_quantity_line($_SESSION['ecommerce']['order_id'] ?? 0));
     // Put in last, so it stands above the upsell offers.
     if ($_pg_cart_received !== '') {
         _pg_inject_html_after_messages($tree_decoded, $_pg_cart_received);
@@ -2304,8 +2307,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
     // The rows of the cart's lists (widgets_lists_cart.php), filed only when
     // the tree drew one.
-    $_cart_lists    = pg_sw_list_wanted('cart');
-    $_offers_listed = isset($_cart_lists['cart.offers']);
+    $_cart_lists = pg_sw_list_wanted('cart');
     if ($_cart_lists) pg_sw_list_publish('cart', pg_sw_list_cart_rows($items, $_cart_offers, $_cart_periods));
 
     // ── Static tokens ──────────────────────────────────────────────────────
@@ -2364,7 +2366,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // Applied offers info — alert-style block listing every offer
         // currently affecting the cart (item-level + order-level discount +
         // shipping discount). Empty string when no offers apply.
-        '__applied_offers'             => $applied_offers_html,
+        '__applied_offers'             => pg_sw_box_mark('offers', $applied_offers_html),
 
         // Pending offers — bonus products the cart has QUALIFIED for but that
         // only join the basket once the visitor claims them. Own <form>
@@ -2439,9 +2441,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $rendered = pg_sw_sweep_tokens($rendered);
         // Same applied_offers placeholder substitution as above.
         if (strpos($rendered, '<!--pg-applied-offers-placeholder-->') !== false) {
-            $rendered = str_replace('<!--pg-applied-offers-placeholder-->', $applied_offers_html, $rendered);
+            $rendered = str_replace('<!--pg-applied-offers-placeholder-->', pg_sw_box_mark('offers', $applied_offers_html), $rendered);
         }
-        $rendered = _pg_sw_resolve_visibility($rendered, $_cart_layout_flags);
+        $rendered = _pg_sw_resolve_visibility(pg_sw_box_auto('offers', $applied_offers_html) . $rendered, $_cart_layout_flags);
         return _pg_widget_layout_css_once() . $update_form_html . $rendered . _pg_qty_stepper_inline_js() . _pg_remove_from_cart_inline_js();
     }
 
@@ -2455,31 +2457,29 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // tree → backend renders `<!--pg-applied-offers-placeholder-->` → we swap
     // it here for the actual alert. Empty replacement when there are no
     // active offers (so the placeholder simply disappears).
-    $applied_placeholder_used = (strpos($body, '<!--pg-applied-offers-placeholder-->') !== false);
-    if ($applied_placeholder_used) {
-        $body = str_replace('<!--pg-applied-offers-placeholder-->', $applied_offers_html, $body);
-    }
+    $body = str_replace('<!--pg-applied-offers-placeholder-->', pg_sw_box_mark('offers', $applied_offers_html), $body);
 
     // Upsell offers were injected as a tree node (right after messages)
     // BEFORE the tree was rendered to HTML, so they\'re already inside
     // $body at the proper position — no string-level prepend needed.
-    // Applied offers still use the placeholder-marker mechanism for designer
-    // control; if no marker was placed, append them after the messages too.
-    // A tree that lists the offers itself (cart.offers) has them already.
-    if (!$applied_placeholder_used && !$_offers_listed && $applied_offers_html !== '') {
+    // The applied offers are added there too. The finish pass keeps that box
+    // only while the design shows none (pg_sw_box_settle()): not the content
+    // element, not a box bound to the section, not the cart.offers list.
+    if ($applied_offers_html !== '') {
+        $_offers_auto = pg_sw_box_auto('offers', $applied_offers_html);
         // Inject applied offers right after messages in $body via simple
         // marker swap. The messages node emits a known wrapper we can split
         // on; if not present, prepend to the form body as a last resort.
         $body = preg_replace(
             '/(<div[^>]*class="[^"]*pg-cart-upsell-auto[^"]*"[^>]*>.*?<\/div>)/s',
-            '$1' . pg_regex_replacement($applied_offers_html),
+            '$1' . pg_regex_replacement($_offers_auto),
             $body,
             1,
             $_replaced
         );
         if (empty($_replaced)) {
             // No upsell anchor — prepend applied to the body.
-            $body = $applied_offers_html . $body;
+            $body = $_offers_auto . $body;
         }
     }
 
@@ -4198,7 +4198,13 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
-        _eo_apply_section_bindings($tree_decoded_for_eo, $sections_html);
+        // The boxes the widget adds by itself where the design shows none are
+        // marked, so the finish pass finds these copies (pg_sw_box_settle()).
+        _eo_apply_section_bindings($tree_decoded_for_eo, array(
+            'errors_notices' => pg_sw_box_mark('notices', $sections_html['errors_notices']),
+            'upsell_offers'  => pg_sw_box_mark('suggestions', $sections_html['upsell_offers']),
+            'applied_offers' => pg_sw_box_mark('offers', $sections_html['applied_offers']),
+        ) + $sections_html);
 
         // The opt_in_displayed field the system screens post, added only
         // while the tree still draws the opt-in box: it tells the handlers
@@ -4442,21 +4448,17 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // only one that let a raw ^^token^^ reach the browser.
         $designed_body = pg_sw_sweep_tokens($designed_body);
 
-        // ── 5b. Auto-inject upsell + applied offers when designer\'s saved
-        // tree has no eo_upsell_offers / eo_applied_offers binding. Without
-        // this fallback, designers who customized their tree BEFORE the
-        // offers feature shipped wouldn\'t see the banner — they\'d have to
-        // re-add the bindings manually. Auto-injection is non-destructive:
-        // if the tree already includes the section anchor, the offers HTML
-        // was already substituted into it; we detect via the anchor classes.
-        $eo_auto_upsell = (!empty($sections_html['upsell_offers'])
-                           && strpos($designed_body, 'pg-eo-upsell-offer') === false)
-                              ? '<div class="container pg-eo-upsell-auto pt-3">' . $sections_html['upsell_offers'] . '</div>'
-                              : '';
-        $eo_auto_applied = (!empty($sections_html['applied_offers'])
-                            && strpos($designed_body, 'pg-eo-applied-offers') === false)
-                              ? '<div class="container pg-eo-applied-auto pt-3">' . $sections_html['applied_offers'] . '</div>'
-                              : '';
+        // ── 5b. The offer boxes and the messages, added above the form where
+        // the design shows none: a tree without the section, or one whose
+        // box or list a condition, an empty list or a display class hides
+        // (decided by the finish pass, pg_sw_box_settle()). The messages
+        // only without a Messages node, which prints them itself.
+        $eo_auto_notices = ($sections_html['errors_notices'] !== '')
+            ? pg_sw_box_auto('notices', '<div class="container pg-eo-notices-auto pt-3">' . $sections_html['errors_notices'] . '</div>') : '';
+        $eo_auto_upsell  = ($sections_html['upsell_offers'] !== '')
+            ? pg_sw_box_auto('suggestions', '<div class="container pg-eo-upsell-auto pt-3">' . $sections_html['upsell_offers'] . '</div>') : '';
+        $eo_auto_applied = ($sections_html['applied_offers'] !== '')
+            ? pg_sw_box_auto('offers', '<div class="container pg-eo-applied-auto pt-3">' . $sections_html['applied_offers'] . '</div>') : '';
 
         // Backward-compat: legacy trees that use the `terms` section binding
         // (server-rendered checkbox + link → `#pg-eo-terms-modal`) but don't
@@ -4482,6 +4484,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             '<div class="container py-4 pg-eo-wrap">'
             . $_eo_received
             . $_eo_access_line
+            . $eo_auto_notices
             . $eo_auto_upsell
             . $eo_auto_applied
             . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'

@@ -1975,8 +1975,9 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
  * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
- * fee the order charged, the booking whose deposit it charged, and the sale
- * and its payment for the connected accounting service.
+ * fee the order charged, the booking whose deposit it charged, the sale
+ * and its payment for the connected accounting service, and the review
+ * request of an order shipped before it was paid.
  *
  * @param int $order_id
  * @return void
@@ -1993,6 +1994,11 @@ function pg_order_paid_steps(int $order_id)
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
     pg_accounting_sync_order_paid($order_id);
+
+    // An order shipped before it was paid (cash on delivery) is asked for
+    // its review now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_review_on_payment($order_id);
 }
 
 /**
@@ -11318,7 +11324,9 @@ function check_quantity($liveform)
     foreach (pg_cart_price_change_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $price_notice) {
         $liveform->add_notice($price_notice);
     }
-    // Get order items that have a minimum or maximum quantity.
+    // Get order items that have a minimum or maximum quantity, or whose
+    // product one account needs only once (access without an end).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
     $order_items = db_items("SELECT
 
             order_items.id,
@@ -11334,6 +11342,8 @@ function check_quantity($liveform)
             products.minimum_quantity,
 
             products.maximum_quantity,
+
+            IF(" . pg_order_access_one_is_enough_sql() . ", 1, 0) AS one_is_enough,
 
             products.name,
 
@@ -11357,9 +11367,12 @@ function check_quantity($liveform)
 
                 OR (products.maximum_quantity != '0')
 
+                OR " . pg_order_access_one_is_enough_sql() . "
+
             )");
     foreach ($order_items as $order_item) {
-        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $order_item['maximum_quantity'], $order_item['added_by_offer']);
+        $one_is_enough = !empty($order_item['one_is_enough']);
+        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $one_is_enough ? 1 : $order_item['maximum_quantity'], $order_item['added_by_offer']);
         if ($limit['kind'] === '') {
             continue;
         }
@@ -11389,7 +11402,9 @@ function check_quantity($liveform)
             $product_description = lang('an item');
         }
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
-        if ($limit['kind'] === 'fixed') {
+        if ($one_is_enough) {
+            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? $order_item['short_description'] : $product_description));
+        } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a minimum quantity of {var:1} for {var:2}, so we have increased the quantity for you.', 'vars' => $vars)));
@@ -14265,6 +14280,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $subscriptions = pg_order_subscriptions_cancel_step($order_id, $order_log_number, $cancel_subscriptions, $is_admin, $user_id);
 
+    // ── Withdraw the order's waiting automatic e-mails ─────────────────
+    // A restore starts them again at the times they had.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_withdraw($order_id, $now);
+
     // ── Void the affiliate commissions of this order ───────────────────
     // Only the request that cancelled the order (the guarded write above)
     // gets here, so two cancellations at once void them once.
@@ -14969,6 +14989,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
+
+    // The automatic e-mails the cancellation withdrew start again, and the
+    // customer it wrote to hears that the order stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 

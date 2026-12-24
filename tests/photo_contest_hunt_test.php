@@ -147,6 +147,8 @@ function test_photo_contest_review_file_refusals()
 	pg_assert_same($none, $got['removed'], 'a removed reviewer');
 	pg_assert_same($none, $got['draft'], 'a programme back in draft');
 	pg_assert_same($none, $got['taken_back'], 'a review taken back');
+	pg_assert_same($none, $got['incomplete'], 'a record turned back to incomplete');
+	pg_assert_same($got['own'], $got['incomplete_decided'], 'one with a decision is left as it is');
 }
 
 function test_photo_contest_ended_juror_link_sends_no_file()

@@ -52,6 +52,20 @@ if ($contact_ids === null) {
     output_error(lang('Too many contacts are selected. Select fewer contacts and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// The question of Merge Selected, before it is asked: it names the ticked
+// contacts of one address whose first names differ. Without a message the
+// button asks its own.
+if (isset($_POST['merge_question'])) {
+    $rows = ($contact_ids && pg_contact_list_may_merge($user)) ? pg_contact_merge_reread(array_map(function ($contact_id) {
+        return array('id' => $contact_id);
+    }, $contact_ids)) : array();
+    $question = pg_contact_merge_question($rows);
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(($question !== '') ? array('message' => $question . "\n\n" . lang(array('string' => 'Rows selected: {var:1}', 'vars' => pg_format_number(count($contact_ids), 0)))) : array());
+    exit;
+}
+
 // Rows picked that the list no longer holds are counted aloud.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
 $bulk_gone_text = pg_bulk_result_gone_text($_POST['selection'] ?? '', $contact_ids);
@@ -332,7 +346,7 @@ if ($contact_ids) {
             }
             
             // merge the contacts, then refresh the screen with a notice
-            $number_of_merged_contacts = merge_contacts($duplicate_contacts_to_merge, $refused_groups);
+            $number_of_merged_contacts = merge_contacts($duplicate_contacts_to_merge, $refused_groups, true);
 
             if ($number_of_merged_contacts > 0) {
                 log_activity(pg_contact_merge_notice($number_of_merged_contacts, array()), $_SESSION['sessionusername']);

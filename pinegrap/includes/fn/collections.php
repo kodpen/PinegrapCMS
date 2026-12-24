@@ -339,7 +339,7 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
         'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_visitor_price($price / 100), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
-        'image' => ($image !== '') ? $base_path . encode_url_path($image) : '',
+        'image' => pg_product_picture_url($image, $base_path),
     );
 }
 
@@ -1015,6 +1015,19 @@ function pg_coll_number_order_sql($alias, $direction)
 function pg_coll_reference_holds_sql($data_sql, $code)
 {
     return "(FIND_IN_SET('" . e((string)$code) . "', REPLACE(IFNULL($data_sql, ''), ' ', '')) > 0)";
+}
+
+/**
+ * Whether a value is written as a reference code is
+ * (generate_form_reference_code()): ten digits and capital letters. Another
+ * text may be an answer stored before its field pointed at records. Pure.
+ *
+ * @param string $value
+ * @return bool
+ */
+function pg_coll_reference_code_shaped($value)
+{
+    return preg_match('/^[0-9A-Z]{10}$/D', (string)$value) === 1;
 }
 
 /**

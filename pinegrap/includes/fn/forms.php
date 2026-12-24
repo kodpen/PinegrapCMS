@@ -2602,7 +2602,7 @@ function logout()
     // own when its validator verifies (pg_logout_token_plan()). Not the
     // operator's after "log in as": that cookie is kept below so the operator
     // is signed back in under their own account.
-    $auth_cookie = (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) ? $_COOKIE['software']['auth'] : '';
+    $auth_cookie = pg_sign_in_cookie();
     $auth_tables = pg_auth_tokens_table_exists();
     $auth_plan = pg_logout_token_plan(
         (string) strtok($auth_cookie, ':'),
@@ -2628,7 +2628,7 @@ function logout()
     // so the user can automatically log back in under their own account now,
     // unless the cookie held the left account's own token, revoked above.
     if ($auth_plan['clear_cookie']) {
-        setcookie('software[auth]', '', time() - 1000, '/');
+        pg_sign_in_cookie_clear();
     }
     // remove the device type cookie, so if this visitor is a control panel user that was just previewing
     // mobile then the mobile site will not appear by default in their desktop web browser the next time

@@ -836,7 +836,17 @@ function erp_order_flow_money($order, $invoice)
     $refunds = array();
 
     if ($linked) {
-        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
+        // Less what of them has gone to other invoices: money a return left
+        // here and somebody put on a later invoice is not owed back again.
+        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.currency, c.exchange_rate,
+                c.amount - COALESCE(a.amount, 0) AS amount, c.amount_base - COALESCE(a.amount_base, 0) AS amount_base
+            FROM erp_cash_transactions c
+            LEFT JOIN (SELECT t.doc_id, SUM(s.amount) AS amount, SUM(s.amount_base) AS amount_base
+                FROM erp_cash_transactions o
+                INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
+                INNER JOIN erp_settlements s ON s.account_txn_id = t.id
+                WHERE o.order_id = '" . $order_id . "'
+                GROUP BY t.doc_id) a ON a.doc_id = c.id
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
               AND NOT EXISTS (SELECT 1 FROM erp_settlements s
                   INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id

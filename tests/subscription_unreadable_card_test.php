@@ -270,7 +270,7 @@ function test_unreadable_cards_alert()
 
 	$turkish = json_decode((string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/local/tr/s.json'), true);
 	$key = array_values(array_filter(array_keys($turkish), function ($text) {
-		return strpos($text, 'Subscriptions waiting for their renewal: {var:1}.') === 0;
+		return strpos($text, 'Subscriptions waiting for their renewal: {var:1}. This site\'s encryption key') === 0;
 	}));
 	pg_assert_same(1, count($key));
 	pg_assert_true(mb_strlen(str_replace('{var:1}', '12345', $turkish[$key[0]]), 'UTF-8') <= 250, 'the Turkish fits too');

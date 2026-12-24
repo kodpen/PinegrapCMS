@@ -545,3 +545,111 @@ function test_submitted_form_list_older_empty()
 	pg_assert_contains('start_month=3&amp;start_day=5&amp;start_year=2026&amp;stop_month=12&amp;stop_day=23&amp;stop_year=2026', $html);
 	pg_assert_contains('list_tab=T1', $html);
 }
+
+function submitted_form_list_test_choice($options, $type = 'radio button', $rules = '')
+{
+	$rows = array();
+	foreach ($options as $value => $label) {
+		$rows[] = is_array($label) ? $label : array('label' => (string) $label, 'value' => (string) $value);
+	}
+
+	return array('type' => $type, 'rules' => $rules, 'options' => $rows);
+}
+
+// "Satisfied" listed the "Dissatisfied" answers too, and 1 on a 0 to 10
+// scale every 10.
+function test_submitted_form_list_filter_names_an_option()
+{
+	$fields = array(
+		array('id' => '5', 'page_id' => '30', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey')
+			+ submitted_form_list_test_choice(array('Satisfied' => 'Satisfied', 'Dissatisfied' => 'Dissatisfied')),
+		array('id' => '9', 'page_id' => '31', 'name' => 'mood', 'label' => 'Mood', 'form_name' => 'Survey')
+			+ submitted_form_list_test_choice(array('S' => 'Satisfied')),
+	);
+	$boxes = pg_submitted_form_list_field_boxes(array('30', '31'), $fields);
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => ' satisfied'));
+
+	pg_assert_same(array('5', 'Satisfied', 'Dissatisfied'), $filters['30']['params'], 'the option itself, without case, never the other one');
+	pg_assert_same(array('9', 'S'), $filters['31']['params'], 'on another page by that page\'s stored value');
+	pg_assert_same(false, strpos($filters['30']['sql'][0], 'LIKE'), 'no part match');
+
+	foreach ($filters as $filter) {
+		pg_assert_same(substr_count($filter['sql'][0], '?'), count($filter['params']));
+	}
+
+	$filters = pg_submitted_form_list_field_filters($boxes, array('form_field_5' => 'satis'));
+	pg_assert_same(array('5', pg_list_like_pattern('satis')), $filters['30']['params'], 'any other text is searched inside the answers');
+}
+
+function test_submitted_form_list_named_option()
+{
+	$named = function ($options, $value, $type = 'radio button', $rules = '') {
+		$named = pg_submitted_form_list_named_option(submitted_form_list_test_choice($options, $type, $rules), $value);
+		return ($named === null) ? null : $named['values'];
+	};
+
+	$scale = array_combine(range(0, 10), range(0, 10));
+	pg_assert_same(array('1'), $named($scale, '1'), 'an option that is a number');
+	pg_assert_same(array('0'), $named($scale, '0'));
+	pg_assert_same(null, $named($scale, '01'), 'read as text, not by its value');
+	pg_assert_same(array('Red'), $named(array('Red' => 'Red', 'Dark red' => 'Dark red'), 'red', 'check box'));
+	pg_assert_same(array('a', 'b'), $named(array('a' => 'Same', 'b' => 'Same', 'c' => 'Else'), 'same'), 'two options of one text');
+	pg_assert_same(array('yes'), $named(array('Yes' => 'Yes', 'yes' => 'yes'), 'yes'), 'the same spelling first');
+	pg_assert_same(null, $named(array('' => 'Choose…', 'a' => 'A'), 'Choose…'), 'an option without a value is no answer');
+	pg_assert_same(null, $named(array('' => ''), ''), 'no text names nothing');
+	pg_assert_same(null, $named(array('a' => 'A'), 'a', 'text box'), 'a text box has no options');
+	pg_assert_same(null, $named(array('Happy' => 'Happy'), 'Satisfied'), 'the name an option had is searched inside the answers');
+
+	pg_assert_same(array('Iğdır'), $named(array('Iğdır' => 'Iğdır'), 'ığdır'), 'Turkish');
+	pg_assert_same(array('Iğdır'), $named(array('Iğdır' => 'Iğdır'), 'IĞDIR'));
+	pg_assert_same(array('İstanbul'), $named(array('İstanbul' => 'İstanbul'), 'istanbul'));
+	pg_assert_same(array('schon'), $named(array('schon' => 'schon', 'schön' => 'schön'), 'Schon'), 'German: an accent is another word');
+	pg_assert_same(array('Straße'), $named(array('Straße' => 'Straße'), 'STRASSE'));
+	pg_assert_same(array('Masse'), $named(array('Maße' => 'Maße', 'Masse' => 'Masse'), 'masse'), 'ss before ß');
+	pg_assert_same(array('Οδός'), $named(array('Οδός' => 'Οδός'), 'ΟΔΌΣ'), 'Greek: the final sigma');
+}
+
+function test_submitted_form_list_named_other_option()
+{
+	$choice = submitted_form_list_test_choice(array('friend' => 'A friend'), 'check box', '{"other":{"label":"Something else","earlier":["100% other"]}}');
+	$named = pg_submitted_form_list_named_option($choice, 'something ELSE');
+	pg_assert_same(array('Something else', '100% other'), $named['values']);
+
+	$condition = pg_submitted_form_list_field_condition(12, 'something ELSE', false, $named);
+	pg_assert_same(array('12', 'Something else', '100% other', 'Something else: %', '100\\% other: %', 'friend'), $condition['params'], 'with a typed text or none, today\'s text and the one before');
+	pg_assert_same(substr_count($condition['sql'], '?'), count($condition['params']));
+	pg_assert_same($named, pg_submitted_form_list_named_option($choice, '100% Other'), 'named by the text it had too');
+	pg_assert_same(null, pg_submitted_form_list_named_option($choice, 'Radio'), 'a typed text is searched inside the answers');
+}
+
+// The Excel export wrote a scale's 7 and a date as text: no average, no sort.
+function test_submitted_form_export_types_by_place()
+{
+	$scale = '{"kind":{"is":"scale","from":0,"to":10}}';
+	$fields = pg_submitted_form_export_merge(array('30', '31'), array(
+		array('id' => '1', 'page_id' => '30', 'name' => 'score', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '2', 'page_id' => '30', 'name' => 'stars', 'type' => 'radio button', 'rules' => '{"kind":{"is":"rating","count":5}}'),
+		array('id' => '3', 'page_id' => '30', 'name' => 'colour', 'type' => 'radio button', 'rules' => ''),
+		array('id' => '4', 'page_id' => '30', 'name' => 'day', 'type' => 'date', 'rules' => null),
+		array('id' => '5', 'page_id' => '30', 'name' => 'submitted', 'type' => 'text box', 'rules' => ''),
+		array('id' => '6', 'page_id' => '30', 'name' => 'contact', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '7', 'page_id' => '31', 'name' => 'score', 'type' => 'radio button', 'rules' => $scale),
+		array('id' => '8', 'page_id' => '31', 'name' => 'contact', 'type' => 'text box', 'rules' => ''),
+	));
+	$types = pg_submitted_form_export_types(true, $fields);
+	$fixed = pg_submitted_form_export_columns();
+
+	pg_assert_same('date', $types[array_search('submitted', $fixed, true)], 'the record\'s own dates');
+	pg_assert_same(array('number', 'number', 'number', 'text', 'date', 'text', 'text'), array_slice($types, count($fixed)),
+		'the quiz score, a scale, a rating, a choice, a date; a text box stays text whatever its name, a column that is a text box on another page too');
+	pg_assert_same(count($fixed) + count($fields), count(pg_submitted_form_export_types(false, $fields)), 'a type for every column');
+
+	$cell = function ($field, $data) {
+		return pg_submitted_form_answer_cell($field, array($field['id'] => array(array('data' => $data, 'type' => 'standard'))))['export'];
+	};
+	pg_assert_same(array('type' => 'number', 'value' => 7), $cell($fields[0], '7'), '"Export this view to Excel" too');
+	pg_assert_same(array('type' => 'number', 'value' => 0), $cell($fields[0], '0'));
+	pg_assert_same(array('type' => 'text', 'value' => 'none'), $cell($fields[0], 'none'), 'an answer that is no number');
+	pg_assert_same(array('type' => 'text', 'value' => '0532'), $cell($fields[4], '0532'), 'a phone number keeps its first 0');
+	pg_assert_same(array('type' => 'text', 'value' => '=1+1'), $cell($fields[4], '=1+1'));
+}

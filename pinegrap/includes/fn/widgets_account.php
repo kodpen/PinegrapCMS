@@ -1794,11 +1794,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $connect_buttons     = pg_signin_connect_buttons($user_id, $self);
 
     // This browser's own token, to mark "this device".
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string)$_COOKIE['software']['auth'], 2);
-        $current_selector = (string)$auth_parts[0];
-    }
+    $current_selector = pg_sign_in_cookie_selector();
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
     $pk_column  = pg_auth_tokens_have_passkey();
     $devices = (array)db_items(
@@ -1993,6 +1989,45 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // account_invoices
 // ============================================================================
 
+/**
+ * Gives a returned invoice a badge in a My Invoices row that has no element
+ * for invoice_is_returned: the row's Paid badge, shown for this state with
+ * the status text and without the colour of a paid one. A Paid element with
+ * parts of its own is left alone, as its words cannot be told. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw a returned invoice with
+ */
+function _pg_acct_invoices_returned_badge($row_tree)
+{
+    $shown_for = function ($node) {
+        return (is_array($node) && isset($node['props']['_bindings']['eo_visible_if'])) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+    };
+    $has = function ($node) use (&$has, $shown_for) {
+        if ($shown_for($node) === 'invoice_is_returned') return true;
+        foreach ((is_array($node) && !empty($node['children'])) ? $node['children'] : array() as $child) {
+            if ($has($child)) return true;
+        }
+        return false;
+    };
+    if ($has($row_tree)) return $row_tree;
+
+    $fit = function ($node) use (&$fit, $shown_for) {
+        if (!is_array($node)) return $node;
+        if ($shown_for($node) === 'invoice_is_paid' && empty($node['children'])) {
+            $node['props']['_bindings']['eo_visible_if'] = 'invoice_is_returned';
+            $node['props']['_bindings']['text'] = '__invoice_status';
+            if (isset($node['props']['cssClass'])) {
+                $node['props']['cssClass'] = str_replace(array('text-bg-success', 'bg-success', 'text-success'), array('text-bg-secondary', 'bg-secondary', 'text-secondary'), (string)$node['props']['cssClass']);
+            }
+            return $node;
+        }
+        foreach (!empty($node['children']) ? $node['children'] : array() as $i => $child) $node['children'][$i] = $fit($child);
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2007,9 +2042,11 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
 // ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
+// invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
 // paid, not yet due), invoice_is_overdue; invoice_is_open (anything still
-// owed), invoice_has_order.
+// owed), invoice_has_order. A tree from before invoice_is_returned shows its
+// Paid badge with the status on it (_pg_acct_invoices_returned_badge()).
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
 // owes), has_credit (the store owes the member), no_balance, has_overdue.
@@ -2050,10 +2087,11 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     ));
 
     $status_text = array(
-        'return'  => lang('Return'),
-        'paid'    => lang('Paid'),
-        'partial' => lang('Partially paid'),
-        'open'    => lang('Open'),
+        'return'   => lang('Return'),
+        'returned' => lang('Returned'),
+        'paid'     => lang('Paid'),
+        'partial'  => lang('Partially paid'),
+        'open'     => lang('Open'),
     );
 
     $rows = '';
@@ -2062,11 +2100,12 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
-            $t = $row_tree;
+            $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
                 'invoice_is_paid'    => $state === 'paid',
+                'invoice_is_returned' => $state === 'returned',
                 'invoice_is_unpaid'  => $state === 'open',
                 'invoice_is_partial' => $state === 'partial',
                 'invoice_is_overdue' => $state === 'overdue',
@@ -2251,10 +2290,12 @@ function _pg_my_account_extras($logged_in, $cfg = array())
     }
 
     if ($shop && $viewer['id'] > 0) {
+        // The site orders and the counter sales made to the member; the
+        // user_id of a counter sale is the cashier.
         $orders = (array)db_items(
             "SELECT id, order_number, order_date, (total / 100) AS total, status"
              . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders
-             WHERE user_id = '" . $viewer['id'] . "' AND status IN ('complete', 'exported', 'cancelled')
+             WHERE " . pg_order_rights_orders_sql($viewer['id']) . " AND status IN ('complete', 'exported', 'cancelled')
              ORDER BY order_date DESC, id DESC LIMIT 50");
         if ($orders) {
             $view = _pg_acct_page_url(0, 'view order');

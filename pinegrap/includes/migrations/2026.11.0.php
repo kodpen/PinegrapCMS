@@ -343,6 +343,16 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
 	upgrade_2026_11_0_session_install();        // 11.0.355
 	upgrade_2026_11_0_membership_activations(); // 11.0.356
+	upgrade_2026_11_0_order_item_access();      // 11.0.357
+	upgrade_2026_11_0_currency_keep_rate();     // 11.0.358
+	upgrade_2026_11_0_product_preorder_limit(); // 11.0.359
+	upgrade_2026_11_0_order_contact_index();    // 11.0.360
+	upgrade_2026_11_0_erp_account_language();   // 11.0.361
+	upgrade_2026_11_0_erp_payment_account_copy(); // 11.0.362
+	upgrade_2026_11_0_erp_waybill_account_copy(); // 11.0.363
+	upgrade_2026_11_0_product_created();        // 11.0.364
+	upgrade_2026_11_0_product_access_when_paid(); // 11.0.365
+	upgrade_2026_11_0_campaign_action_text();   // 11.0.366
 	upgrade_2026_11_0_comment_announced();      // 11.0.367
 	upgrade_2026_11_0_order_invoiced_outside(); // 11.0.368
 	upgrade_2026_11_0_order_payment_driver();   // 11.0.369
@@ -773,7 +783,8 @@ function upgrade_2026_11_0_shipments() {
 	// keeps any value a later release may have added.
 	$action = install_column_info('email_campaign_profiles', 'action');
 
-	if (is_array($action) && (stripos((string) $action['Type'], "'order_delivered'") === false)) {
+	// 11.0.366 made the column plain text, which takes every value.
+	if (is_array($action) && upgrade_2026_11_0_action_is_enum($action) && (stripos((string) $action['Type'], "'order_delivered'") === false)) {
 
 		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $action['Type'], $matches);
 		$values = array();
@@ -1467,7 +1478,7 @@ function upgrade_2026_11_0_conversion_pack() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -3110,7 +3121,7 @@ function upgrade_2026_11_0_delivered_campaigns() {
 
 	$action = install_column_info('email_campaigns', 'action');
 
-	if (!$action) {
+	if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 		return;
 
@@ -4054,7 +4065,7 @@ function upgrade_2026_11_0_subscriptions() {
 	// a value another step added stays, and the default is kept as it stands.
 	$action = install_column_info('email_campaign_profiles', 'action');
 
-	if (is_array($action)) {
+	if (is_array($action) && upgrade_2026_11_0_action_is_enum($action)) {
 
 		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $action['Type'], $matches);
 		$values = array();
@@ -4120,7 +4131,7 @@ function upgrade_2026_11_0_subscription_campaigns() {
 
 	$action = install_column_info('email_campaigns', 'action');
 
-	if (!$action) {
+	if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 		return;
 
@@ -4208,7 +4219,7 @@ function upgrade_2026_11_0_subscription_price_notice() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5362,7 +5373,7 @@ function upgrade_2026_11_0_booking_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5730,7 +5741,7 @@ function upgrade_2026_11_0_contact_group_joined_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -5775,7 +5786,7 @@ function upgrade_2026_11_0_credit_campaigns() {
 
 		$action = install_column_info($table, 'action');
 
-		if (!$action) {
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
 
 			continue;
 
@@ -11200,6 +11211,15 @@ function upgrade_2026_11_0_ws_channel_owner_gone() {
 		return;
 	}
 
+	// A channel passes only to one of its members. A new installation has
+	// none, and all of the Workspace's files on top of an installation do not
+	// fit the 128 MB of a server without OPcache.
+	if ((int) db_value("SELECT 1 FROM ws_channel_members LIMIT 1") !== 1) {
+		install_skipped(lang('Workspace: no channel whose owner is gone left to pass on'));
+
+		return;
+	}
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 	if (!ws_ready(true)) {
@@ -12205,6 +12225,241 @@ function upgrade_2026_11_0_membership_activations() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('A membership is activated through a link sent to the e-mail address on file. A contact without an address is confirmed on the contact.'));
+
+}
+
+// 11.0.357 - The day the access an order line sold on pre-order gives was
+// opened (includes/fn/preorder_access.php): order_items.access_from. NULL on
+// such a line is "not out yet"; on every other line it says nothing, the
+// access began with the order. The files of pre-orders already sold are open
+// since their order, so those lines take the order's day, once, as the
+// column is added.
+function upgrade_2026_11_0_order_item_access() {
+
+	$new = !install_column_exists('order_items', 'access_from');
+
+	install_add_column('order_items', 'access_from', "DATE NULL DEFAULT NULL");
+
+	if ($new) {
+
+		db("UPDATE order_items
+			INNER JOIN orders ON orders.id = order_items.order_id
+			SET order_items.access_from = DATE(FROM_UNIXTIME(orders.order_date))
+			WHERE (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL)");
+
+	}
+
+	install_note(lang('A file sold on pre-order opens on the day it is out, and its days of access start on that day. The buyer gets one e-mail then. Files that are open now stay open.'));
+
+}
+
+// 11.0.358 - A currency whose rate the automatic update leaves alone:
+// currencies.keep_rate, 1 for a rate the shop keeps by hand. 0 is every
+// currency there is, updated as before.
+function upgrade_2026_11_0_currency_keep_rate() {
+
+	install_add_column('currencies', 'keep_rate', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0 AFTER base");
+
+}
+
+// 11.0.359 - How many of a product may be pre-ordered:
+// products.preorder_limit. NULL is no limit, as before.
+function upgrade_2026_11_0_product_preorder_limit() {
+
+	if (!install_add_columns_instant('products', array('preorder_limit' => "INT UNSIGNED NULL DEFAULT NULL"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.preorder_limit')));
+
+		}
+
+		install_add_column('products', 'preorder_limit', "INT UNSIGNED NULL DEFAULT NULL");
+
+	}
+
+}
+
+// 11.0.360 - The orders of a contact are found through an index: the
+// contact's order list and count, the last order asked about each contact and
+// the retention passes read the whole table for them. No row is changed. The
+// index is waited for only while it is missing and this pass's budget is
+// spent.
+function upgrade_2026_11_0_order_contact_index() {
+
+	if (install_pass_spent() && !install_index_exists('orders', 'idx_contact')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'orders.idx_contact')));
+
+	}
+
+	install_add_index('orders', 'idx_contact', 'INDEX idx_contact (contact_id)');
+
+	install_note(lang('The orders of a contact are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.361 - The language an account's documents are written in:
+// erp_accounts.language, a code of site_languages. '' is the site's own
+// language, as before.
+function upgrade_2026_11_0_erp_account_language() {
+
+	install_add_column('erp_accounts', 'language', "VARCHAR(16) NOT NULL DEFAULT ''");
+
+}
+
+// 11.0.362 - The name and tax number a receipt, a payment, a cheque or a note
+// was written to, kept on its own row as an invoice keeps them:
+// account_title and account_tax_number on erp_cash_transactions and
+// erp_cheques. The columns come empty.
+function upgrade_2026_11_0_erp_payment_account_copy() {
+
+	$columns = array(
+		'account_title'      => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_tax_number' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	foreach (array('erp_cash_transactions', 'erp_cheques') as $table) {
+
+		if (!install_add_columns_instant($table, $columns)) {
+
+			foreach ($columns as $column => $definition) {
+
+				if (install_pass_spent() && !install_column_exists($table, $column)) {
+
+					install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . $column)));
+
+				}
+
+				install_add_column($table, $column, $definition);
+
+			}
+
+		}
+
+	}
+
+}
+
+// 11.0.363 - Who a delivery note was written to, kept on the note as an
+// invoice keeps it: the columns of erp_invoices under the same names, the
+// e-mail address left out. A note from before stays without a copy ('') and
+// is read from its account.
+function upgrade_2026_11_0_erp_waybill_account_copy() {
+
+	$columns = array(
+		'account_title'        => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_tax_number'   => "VARCHAR(32) NOT NULL DEFAULT ''",
+		'account_tax_office'   => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_address'      => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'account_district'     => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_city'         => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_state'        => "VARCHAR(100) NOT NULL DEFAULT ''",
+		'account_country_code' => "CHAR(2) NOT NULL DEFAULT ''",
+		'account_postcode'     => "VARCHAR(20) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('erp_waybills', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('erp_waybills', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_waybills' . '.' . $column)));
+
+			}
+
+			install_add_column('erp_waybills', $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.364 - When a product was added: products.created_timestamp, a UNIX
+// time. 0 is a product from before this step, whose day nobody recorded.
+function upgrade_2026_11_0_product_created() {
+
+	if (!install_add_columns_instant('products', array('created_timestamp' => "INT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.created_timestamp')));
+
+		}
+
+		install_add_column('products', 'created_timestamp', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+}
+
+// 11.0.365 - Whether the access a product sells waits for the payment:
+// products.access_when_paid. 0 opens it with the order, as before; 1 opens it
+// when the order is paid. Every product there is stays at 0; the code that
+// makes a new product writes its value.
+function upgrade_2026_11_0_product_access_when_paid() {
+
+	if (!install_add_columns_instant('products', array('access_when_paid' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.access_when_paid')));
+
+		}
+
+		install_add_column('products', 'access_when_paid', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+}
+
+// 11.0.366 - The action of a campaign profile and of a campaign is plain
+// text: email_campaign_profiles.action and email_campaigns.action, VARCHAR(40)
+// with the default each had. The kinds are the list of
+// pg_email_campaign_profile_actions(), which the form, the import and the API
+// check, so a new kind needs no step. A stored value, '' included, stays as it
+// is, and the column keeps its collation and its index. The change copies the
+// table, so a spent pass leaves it to the next one. A column that is not an
+// ENUM is left alone.
+function upgrade_2026_11_0_campaign_action_text() {
+
+	foreach (array('email_campaign_profiles' => 'calendar_event_reserved', 'email_campaigns' => '') as $table => $default) {
+
+		$action = install_table_exists($table) ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name($table) . " WHERE Field = 'action'") : null;
+
+		if (!upgrade_2026_11_0_action_is_enum($action)) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.action VARCHAR')));
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.action')));
+
+		}
+
+		$collation = (string) ($action['Collation'] ?? '');
+
+		install_modify_column($table, 'action', "VARCHAR(40)"
+			. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+			. " NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+}
+
+// Whether the row SHOW COLUMNS gives for a campaign's action column is still a
+// list of values. The steps that add a value to the list ask it first: read
+// from a text column the list is empty, and a list made from it would turn
+// every other stored action to ''.
+function upgrade_2026_11_0_action_is_enum($action) {
+
+	return is_array($action) && (stripos((string) ($action['Type'] ?? ''), 'enum(') === 0);
 
 }
 

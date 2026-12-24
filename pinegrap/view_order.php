@@ -859,6 +859,9 @@ if (!$_POST) {
     $head_items = 0;
     $head_units = 0;
 
+    // The booking a deposit's line pays for, under that line.
+    $booking_lines = pg_booking_deposit_order_lines($id, $user);
+
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
     // here and drawn once the head's pills are known, each card with its
@@ -1073,16 +1076,11 @@ if (!$_POST) {
                     // "Automatic" resolves to the carrier the shipping method
                     // names, else to the guess every screen makes from the
                     // method code, the site's default and the number.
-                    $shipment_method = (string) $recipient['shipping_method_code'];
-
-                    if ($recipient['shipping_method_id'] && pg_shipment_rows_ready()) {
-                        $shipment_method_carrier = (string) db_value("SELECT carrier FROM shipping_methods WHERE id = '" . (int) $recipient['shipping_method_id'] . "'");
-
-                        if (pg_shipping_carrier_exists($shipment_method_carrier)) {
-                            $shipment_method = $shipment_method_carrier;
-                        }
+                    if (!isset($shipment_methods)) {
+                        $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
                     }
 
+                    $shipment_method = $shipment_methods[$ship_to_id] ?? '';
                     $shipment_default = pg_shipping_default_carrier();
 
                     foreach ($shipment_rows as $shipment_row) {
@@ -1543,6 +1541,8 @@ if (!$_POST) {
                         pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                     );
                 }
+
+                $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
                 
                 $output_shipped_quantity_field = '';
                 
@@ -1869,6 +1869,8 @@ if (!$_POST) {
                     pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                 );
             }
+
+            $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
             
             $output_recurring_payment_period = '';
             $output_recurring_number_of_payments = '';
@@ -3696,6 +3698,12 @@ if (!$_POST) {
         $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
         if ($restored_subscriptions !== '') {
             $liveform->add_notice(h($restored_subscriptions));
+        }
+
+        // The restore stands without the e-mail to the customer; staff tell
+        // them another way.
+        if (pg_order_state_restored_unsent($order_id)) {
+            $liveform->add_warning(h(lang('The e-mail that tells the customer that the order stands could not be sent. Tell the customer yourself.')));
         }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 

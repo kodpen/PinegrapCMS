@@ -267,7 +267,7 @@ function test_every_account_page_prints_the_membership_note()
 	}
 
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php'),
-		"!pg_sign_in_site_page_closed(\$user['id'], \$user['role'], \$_REQUEST['send_to'])") !== false, 'the sign-in asks');
+		"!pg_sign_in_site_page_closed(\$user['id'], \$user['role'], \$send_to)") !== false, 'the sign-in asks');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'),
 		'pg_sign_in_site_page_note(') !== false, 'the sign-in form notes it');
 }

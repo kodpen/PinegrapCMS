@@ -1191,37 +1191,54 @@ function ws_ai_posts_document_values($fields, $title, $text)
 }
 
 /**
+ * ws_ai_posts_all_homes() for writing, read once a request: what a screen
+ * offers. A write reads its own, as the rights may have changed since.
+ *
+ * @param array $viewer ws_viewer()
+ * @return array ws_ai_posts_all_homes()
+ */
+function ws_ai_posts_writable($viewer)
+{
+    static $read = array();
+
+    $user = (int) ($viewer['id'] ?? 0);
+
+    if (!isset($read[$user])) {
+        $read[$user] = (($user > 0) && function_exists('ws_ai_app') && ws_ai_app())
+            ? ws_ai_posts_all_homes($viewer, true)
+            : array('homes' => array(), 'caller' => null, 'error' => '', 'lacks' => ($user > 0) ? 'app' : 'person');
+    }
+
+    return $read[$user];
+}
+
+/**
+ * Those of the homes that have a field for a post's text. Pure.
+ *
+ * @param array[] $homes ws_ai_posts_all_homes() homes
+ * @return array[] with their keys
+ */
+function ws_ai_posts_with_body($homes)
+{
+    return array_filter((array) $homes, function ($home) {
+        return ws_ai_posts_document_fields($home['__fields'])['body'] !== '';
+    });
+}
+
+/**
  * The homes a reader may save a document in as a draft post: those of
  * find_post_homes with a body field, as {id, name}, a folder of article
  * pages among them; none when Pinegrap AI's key or the reader lacks
- * forms:write and pages:write. Read once a request.
+ * forms:write and pages:write.
  *
  * @param array $viewer ws_viewer()
  * @return array[]
  */
 function ws_ai_posts_card_homes($viewer)
 {
-    static $read = array();
-
-    $user = (int) ($viewer['id'] ?? 0);
-
-    if (isset($read[$user])) {
-        return $read[$user];
-    }
-
-    $read[$user] = array();
-
-    if (($user <= 0) || !function_exists('ws_ai_app') || !ws_ai_app()) {
-        return array();
-    }
-
-    foreach (ws_ai_posts_all_homes($viewer, true)['homes'] as $home) {
-        if (ws_ai_posts_document_fields($home['__fields'])['body'] !== '') {
-            $read[$user][] = array('id' => (int) $home['home'], 'name' => (string) $home['name']);
-        }
-    }
-
-    return $read[$user];
+    return array_values(array_map(function ($home) {
+        return array('id' => (int) $home['home'], 'name' => (string) $home['name']);
+    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer)['homes'])));
 }
 
 /**

@@ -20,10 +20,10 @@ module: cart_own_recipient
 - A cart opened in Turkish, then the site's language changed, or the same shop visited under another language's address: the next product opened a second recipient. The checkout asked for the address twice and charged two parcels.
 
 ## And in the address book? (#18935)
-- `pg_account_saved_address()` (`includes/fn/cart_sign_in.php`) finds the customer's own entry under the page's word, else the newest one under another language's. The shipping forms start with it, the classic shipping step updates it and the order's completion adds no second one. The entry keeps its stored name.
+- `pg_account_saved_address()` (`includes/fn/cart_sign_in.php`) finds the customer's own entry under the page's word, else the newest one under another language's. The shipping forms start with it, the classic shipping step and the Express Order post update it and the order's completion adds no second one. The entry keeps its stored name.
 - The recipient lists (`initialize_recipients()`, `add_recipient()` in `includes/fn/mail.php`) leave every such word out. Before, a site changed from Turkish to English offered "kendime" beside "myself" as another person and the address form was empty.
 
 ## What still compares with one language's word?
-- The PayPal Express address in `submit_order.php`; the address book write of `express_order.php` (#18947), which adds a second own entry.
+- The PayPal Express address in `submit_order.php`.
 
 Tests: `tests/cart_recipient_kept_right_test.php`, `tests/saved_address_own_word_test.php`. Related: docs/memory/commerce/cart-product-changes-hunt.md, docs/memory/commerce/offer-gift-lines.md

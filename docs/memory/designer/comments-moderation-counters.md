@@ -36,4 +36,4 @@ module: comments
 
 ## What is left?
 - `includes/fn/mail.php`: the admin e-mail link is built from page type (no `?r=` on a designed page); the submitter mail's From address comes via `form_item_view_pages`, which a designed page lacks.
-- `submit_order.php` product comments; `duplicate_page_f.php` copies no counter rows; a submitter who also watches gets two e-mails.
+- `submit_order.php` product comments; `duplicate_page_f.php` copies no counter rows.

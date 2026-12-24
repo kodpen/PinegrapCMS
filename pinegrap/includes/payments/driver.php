@@ -58,7 +58,13 @@
  *                                               for one period (amount, currency
  *                                               from the row); a charge the card
  *                                               holder must confirm answers redirect
- *                                               with the confirmation address
+ *                                               with the confirmation address;
+ *                                               raw.keys 'refused' (the service
+ *                                               takes no request of the site's keys)
+ *                                               or 'mode' (test keys, live
+ *                                               subscription) on a failure keeps the
+ *                                               row waiting instead of failing it, so
+ *                                               only for an answer that is certain
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
  *                                               customer replaces the stored card
  *   pg_payment_<key>_subscription_cancel($subscription)

@@ -5,7 +5,7 @@ description: The address (district) and parcels blocks of GET /orders/{id} shipm
 
 ## What does the API give per parcel? (PR #2004)
 - Each `shipments[]` entry of `GET /orders/{id}` keeps `tracking_numbers` (strings, for older clients) and adds `parcels`: `number`, `carrier` (key or null), `carrier_name`, `tracking_url`, `status`, `shipped_at`, `delivered_at` (UTC `Y-m-d\TH:i:sZ`, null when 0). Unknown values are null, never ''.
-- Built by `pg_shipment_api_parcel($row, $method, $default)` (pure, `tests/shipping_test.php`) over `pg_shipment_view()`, so the carrier and link are the ones the order screen and the e-mails show (row's own, else method code, default, number shape). `pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)` reads the address's numbered rows.
+- Built by `pg_shipment_api_parcel($row, $method, $default)` (pure, `tests/shipping_test.php`) over `pg_shipment_view()`, so the carrier and link are the ones the order screen and the e-mails show (row's own, else the shipping method's (`shipment-method-carrier.md`), default, number shape). `pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)` reads the address's numbered rows.
 - Declared in `api_order_schema()` (`includes/api/resources/orders.php`); the `orders.get` description in `includes/api/schema.php` explains the fields.
 
 ## What does the address carry? (#3917)

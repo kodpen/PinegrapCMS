@@ -193,7 +193,8 @@ function get_view_order_screen_body($properties)
     // A payment the service has not settled yet (a bank debit still
     // processing, a PayPal payment under review).
     $payment_confirming_note = pg_order_payment_confirming_note($row);
-    $order_user_id = $row['user_id'];
+    // A counter sale belongs to its buyer: its user_id is the cashier.
+    $order_user_id = pg_order_rights_user_id(array('id' => $order_id, 'user_id' => $row['user_id']));
     $reference_code = $row['reference_code'];
 
     // The discount, tax and total the order was charged, or the visitor's
@@ -316,6 +317,9 @@ function get_view_order_screen_body($properties)
             }
             
             $applied_offers = array();
+
+            // What each address's shipping method says about its parcels' carrier.
+            $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods($ship_tos) : array();
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -873,7 +877,7 @@ function get_view_order_screen_body($properties)
                         // A placed order lists the address's parcels, each at its own carrier.
                         if ($status != 'incomplete') {
                             $output_shipping_tracking_numbers = pg_order_page_parcels_html(
-                                pg_order_page_parcels(pg_shipment_rows($ship_to_id), $shipping_method_code, pg_shipping_default_carrier())
+                                pg_order_page_parcels(pg_shipment_rows($ship_to_id), $shipment_methods[$ship_to_id] ?? '', pg_shipping_default_carrier())
                             );
                         }
 
@@ -1838,6 +1842,9 @@ function get_view_order_screen_body($properties)
             $start_date = true;
         }
 
+        // What each address's shipping method says about its parcels' carrier.
+        $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods(array_column($recipients, 'id')) : array();
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1850,7 +1857,7 @@ function get_view_order_screen_body($properties)
             $recipient['shipping_tracking_numbers'] = array();
 
             if ($status != 'incomplete') {
-                $recipient['shipping_tracking_numbers'] = pg_order_page_parcels(pg_shipment_rows($recipient['id']), $recipient['shipping_method_code'] ?? '', pg_shipping_default_carrier());
+                $recipient['shipping_tracking_numbers'] = pg_order_page_parcels(pg_shipment_rows($recipient['id']), $shipment_methods[$recipient['id']] ?? '', pg_shipping_default_carrier());
             }
 
             $recipient['ship_to_heading'] = false;

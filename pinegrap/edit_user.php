@@ -763,12 +763,7 @@ if (!$_POST) {
     $edit_user_session_rows   = '';
     $edit_user_session_latest = 0;
 
-    $edit_user_current_selector = '';
-
-    if (isset($_COOKIE['software']['auth'])) {
-        $edit_user_cookie_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $edit_user_current_selector = (string) $edit_user_cookie_parts[0];
-    }
+    $edit_user_current_selector = pg_sign_in_cookie_selector();
 
     $edit_user_pin_column = pg_schema_has('auth_tokens', 'pinned');
 

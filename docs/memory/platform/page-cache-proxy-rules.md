@@ -5,13 +5,13 @@ description: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudf
 
 ## What must every proxy rule do?
 - Cache only GET/HEAD, never `/<SOFTWARE_DIRECTORY>/` (panel, endpoints, `get_file.php` has its own headers).
-- Pass (never serve from cache) a request carrying a `pg_nc` or `software[auth]` cookie (`software%5Bauth%5D` when encoded).
+- Pass (never serve from cache) a request carrying a `pg_nc` cookie or one whose name starts with `software[auth` (`software%5Bauth` when encoded). No closing bracket in the rule: an install in a subfolder writes `software[auth_…]` (`sign-in-cookie-per-install.md`).
 - Take the lifetime from the origin: `s-maxage` for the proxy, `max-age=0` for the browser. Never ignore `Cache-Control` or `Set-Cookie`: a non-cacheable answer is `no-store` and may set a session cookie.
-- Never strip the request's cookies: the gate decides per request at the origin, so a miss must reach it with them (`pg_language`, the session, visit counters, the form's session). The cache key stays host + path.
+- Never strip the request's cookies: the gate decides per request at the origin, so a miss must reach it with them (`pg_language`, the session, visit counters, the form's session). The cache key is host + path; a query is never public, and a record's `?r=` page says `private` (`page-cache-record-address.md`).
 - Check with `curl -sI`: `X-Pinegrap-Cache: cacheable` or `bypass` (the reason only for staff, `page-cache-gate.md`).
 
 ## Cloudflare?
-- Cache Rule: when method is GET or HEAD, URI path does not start with `/<SOFTWARE_DIRECTORY>/`, and the Cookie header contains neither `pg_nc=` nor `software[auth]` / `software%5Bauth%5D`: Eligible for cache; Edge TTL "Use cache-control header if present"; Browser TTL "Respect origin".
+- Cache Rule: when method is GET or HEAD, URI path does not start with `/<SOFTWARE_DIRECTORY>/`, and the Cookie header contains neither `pg_nc=` nor `software[auth` / `software%5Bauth` (no closing bracket): Eligible for cache; Edge TTL "Use cache-control header if present"; Browser TTL "Respect origin".
 - HTML is not cached by default, so the rule is needed. Cloudflare ignores `Vary` on HTML; that is why the gate refuses mobile and consent variants rather than varying.
 - A hit skips the Pinegrap WAF, bans and country rule: repeat them in Cloudflare's WAF if needed.
 

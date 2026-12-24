@@ -696,8 +696,13 @@ function pg_membership_activation_send($route, array $contact, array $request)
 
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_membership.php?t=';
-    $mail = pg_membership_activation_mail($route, pg_email_address_matches($request['email'], $to), $request['email'], $site,
-        pg_tr_script_url($url . $token), pg_tr_script_url($url . $refuse));
+    $confirm_url = pg_tr_script_url($url . $token);
+    $refuse_url = pg_tr_script_url($url . $refuse);
+    // In the language confirm_membership.php draws in: that of the page the
+    // form was sent from, otherwise the site's.
+    $mail = pg_site_lang(function () use ($route, $request, $to, $site, $confirm_url, $refuse_url) {
+        return pg_membership_activation_mail($route, pg_email_address_matches($request['email'], $to), $request['email'], $site, $confirm_url, $refuse_url);
+    }, true);
 
     email(array(
         'to'                 => $to,
@@ -1052,7 +1057,10 @@ function pg_membership_activation_done(array $activated, $form, array $page)
         return PATH . SOFTWARE_DIRECTORY . '/membership_confirmation.php' . (($send_to !== '') ? '?send_to=' . urlencode($send_to) : '');
     }
 
-    $done_url = pg_safe_redirect_path($send_to, '/__none__');
+    // A page that refused the visitor is followed only when the account may
+    // open it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $done_url = pg_safe_redirect_path(pg_sign_in_landing($send_to, $activated['user_id']), '/__none__');
 
     if ($done_url !== '/__none__') {
         return $done_url;
