@@ -3787,6 +3787,29 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * What a Product offer says of the stock: a running pre-order is PreOrder
+ * with its day as availabilityStarts, as the shopping feed gives it
+ * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
+ * one, pg_product_jsonld_availability(): a product with stock in hand, or one
+ * whose day has come, is no longer on pre-order.
+ *
+ * @param array  $product inventory, inventory_quantity, backorder and the
+ *                        columns of pg_preorder_select_sql()
+ * @param string $today   Y-m-d
+ * @return array availability and, on pre-order, availabilityStarts
+ */
+function pg_product_jsonld_stock($product, $today)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if ($date !== '') {
+        return array('availability' => 'https://schema.org/PreOrder', 'availabilityStarts' => pg_preorder_moment($date));
+    }
+
+    return array('availability' => pg_product_jsonld_availability($product['inventory'] ?? 0, $product['inventory_quantity'] ?? 0, $product['backorder'] ?? 0));
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
  * without tags; '' when the product has neither, and the block then leaves

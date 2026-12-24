@@ -3916,6 +3916,7 @@ function get_catalog_item_from_url($forget = false)
     $item_inventory = '';
     $item_inventory_quantity = '';
     $item_backorder = '';
+    $item_preorder = array();
 
     // get the product group if there is one
     $query = "SELECT
@@ -3966,7 +3967,7 @@ function get_catalog_item_from_url($forget = false)
                 products.gtin as gtin,
                 inventory,
                 inventory_quantity,
-                backorder
+                backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
 
             WHERE address_name = ?";
@@ -3991,6 +3992,7 @@ function get_catalog_item_from_url($forget = false)
             $item_inventory = $row['inventory'];
             $item_inventory_quantity = $row['inventory_quantity'];
             $item_backorder = $row['backorder'];
+            $item_preorder = array_intersect_key($row, array('preorder' => 0, 'preorder_date' => 0, 'preorder_parts_date' => 0));
         }
     }
     // Tell visitor tracking which catalog item this request actually showed.
@@ -4018,7 +4020,7 @@ function get_catalog_item_from_url($forget = false)
         'inventory' => $item_inventory,
         'inventory_quantity' => $item_inventory_quantity,
         'backorder' => $item_backorder
-    );
+    ) + $item_preorder;
 
     return $cached;
 }

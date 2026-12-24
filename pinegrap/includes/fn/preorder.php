@@ -251,6 +251,19 @@ function pg_preorder_active_date($product, $today)
 }
 
 /**
+ * The moment a pre-order's day begins, as the shopping feed's
+ * availability_date and the product page's availabilityStarts give it: ISO
+ * 8601 at 00:00 in the site's time zone.
+ *
+ * @param  string $date YYYY-MM-DD
+ * @return string
+ */
+function pg_preorder_moment($date)
+{
+    return date('Y-m-d\TH:iO', (int) strtotime((string) $date));
+}
+
+/**
  * The site's today as YYYY-MM-DD (PHP runs in the site's time zone).
  *
  * @return string

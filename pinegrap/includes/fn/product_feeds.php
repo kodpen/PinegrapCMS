@@ -830,7 +830,7 @@ function pg_product_feed_google_row($item, &$reason = null)
 
     if (!empty($item['preorder_date'])) {
         $row['availability'] = 'preorder';
-        $row['availability_date'] = date('Y-m-d\TH:iO', (int) strtotime($item['preorder_date']));
+        $row['availability_date'] = pg_preorder_moment($item['preorder_date']);
     } else {
         $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
     }
