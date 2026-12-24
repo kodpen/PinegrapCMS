@@ -627,7 +627,19 @@ function api_orders_refund_record($params) {
 
 	$none = array('payment' => 0, 'gift_card' => 0, 'total' => 0);
 
+	$confirmed = !empty($params['confirm_money_elsewhere']);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
 	if (api_dry_run_requested()) {
+
+		$elsewhere = pg_refund_elsewhere($id, $recording ? (int)$owed['payment'] : 0);
+
+		if (pg_refund_elsewhere_asks($elsewhere, $confirmed)) {
+
+			api_fail(409, 'refund_money_elsewhere', pg_refund_elsewhere_text($elsewhere), 'confirm_money_elsewhere');
+
+		}
 
 		$detail = array(
 			'order_id'    => $id,
@@ -663,7 +675,7 @@ function api_orders_refund_record($params) {
 
 		if ($credit) {
 
-			$done = pg_credit_refund_cancelled_order($id, (int)$app['owner']['id'], (int)$owed['total']);
+			$done = pg_credit_refund_cancelled_order($id, (int)$app['owner']['id'], (int)$owed['total'], $confirmed);
 
 			$changed = $done['ok'];
 
@@ -678,11 +690,18 @@ function api_orders_refund_record($params) {
 
 		} else {
 
-			$done = pg_order_refund_mark_processed($id, isset($params['reference']) ? $params['reference'] : '', (int)$owed['total']);
+			$done = pg_order_refund_mark_processed($id, isset($params['reference']) ? $params['reference'] : '', (int)$owed['total'], $confirmed);
 
 			$changed = $done['ok'];
 
 			$notice = $changed ? 'none' : 'nothing_new';
+
+		}
+
+		// Part of the money pays another invoice, and nobody confirmed.
+		if (($done['code'] ?? '') === 'money_elsewhere') {
+
+			api_fail(409, 'refund_money_elsewhere', $done['error'], 'confirm_money_elsewhere');
 
 		}
 

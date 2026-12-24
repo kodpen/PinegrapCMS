@@ -417,7 +417,7 @@ function pg_look_examples_round_section($p)
         'id'      => 'round',
         'title'   => lang('Rounder parts (Workspace)'),
         'phone'   => true,
-        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
         'html'    => '<div class="pg-round pg-look-stack">'
             . '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
@@ -430,7 +430,7 @@ function pg_look_examples_round_section($p)
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . '</button>'
             . '</span></div>'
-            . '<div class="pg-look-line"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
+            . '<div class="pg-look-line"><span class="pg-seg pg-list-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
             . '<div class="pg-look-line">'
             . $icon('bi-search', lang('Search'))
             . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')

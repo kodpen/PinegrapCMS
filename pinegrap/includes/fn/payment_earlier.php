@@ -12,8 +12,10 @@
  * whichever way the buyer pays now. What it answers is settled by its driver
  * (the 'earlier' operation, includes/payments/driver.php).
  *
- * PayTR is not asked: its own message completes the order by the order id in
- * its payment number (includes/payments/callback.php).
+ * A payment that was started is always asked about before its order is
+ * closed: by the checkout, a form's fee and a booking's deposit
+ * (pg_payment_earlier()), and before an open order is deleted
+ * (pg_payment_earlier_before_delete()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -47,6 +49,10 @@ function pg_payment_earlier_driver($order)
         return 'stripe';
     }
 
+    if (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}(K[0-9a-f]{16})?$/D', $payment) === 1) {
+        return 'paytr';
+    }
+
     return (((string) ($order['payment_method'] ?? '') === 'PayPal Checkout') && (preg_match('/^[A-Z0-9]{1,36}$/D', $payment) === 1)) ? 'paypal' : '';
 }
 
@@ -60,7 +66,7 @@ function pg_payment_earlier_driver($order)
  * @param string $key    the driver about to be asked, '' for none
  * @param array  $states driver key => what the visit keeps for its return
  * @param array  $io     stand-ins for tests: call(key, args), change(order id,
- *                       from, to)
+ *                       from, to), alert(line, subject)
  * @return array answer (pg_payment_answer() to act on in place of the new
  *               payment, null to go on), driver and method (whose answer it
  *               is), log (lines to write when going on), order (the row as it
@@ -70,6 +76,14 @@ function pg_payment_earlier($order, $amount, $key, $states, $io = array())
 {
     $go_on = array('answer' => null, 'driver' => '', 'method' => '', 'log' => array(), 'order' => $order);
     $driver = pg_payment_earlier_driver($order);
+    $io += array(
+        'alert' => function ($line, $subject) {
+            // Read by the staff, so in the software language.
+            return pg_staff_lang(function () use ($line, $subject) {
+                return pg_ops_alert('payment_notice', $line, $subject);
+            });
+        },
+    );
 
     if (($driver === '') || (($driver === (string) $key) && in_array($driver, array('stripe', 'paypal'), true))) {
         return $go_on;
@@ -98,6 +112,12 @@ function pg_payment_earlier($order, $amount, $key, $states, $io = array())
         }
 
         return array('log' => $answer['log'], 'order' => $order) + $go_on;
+    }
+
+    // The account may not ask at all: told once a day, not for every order
+    // (pg_payment_unclear_line() then has nothing left to tell).
+    if (!$answer['success'] && (($answer['raw']['alert'] ?? '') !== '')) {
+        $io['alert']($answer['raw']['alert'], 'inquiry_' . $driver);
     }
 
     // The visitor may still come back from the page that payment is on.
@@ -183,4 +203,171 @@ function pg_payment_order_lock_name($order_id)
 function pg_payment_wait_busy_sentence()
 {
     return lang('Another payment for this order is being processed right now, so nothing new was charged. Please wait a moment and check your order before you pay again.');
+}
+
+/**
+ * The answer of an earlier payment that was taken, does not pay the order as
+ * it is now and could not be given back: nothing new is started, and the
+ * staff are told (pg_payment_unclear_line() reads the last line).
+ *
+ * @param int    $order_id
+ * @param array  $log     lines, the last one what the staff have to do
+ * @param string $message the service's words
+ * @return array
+ */
+function pg_payment_earlier_kept($order_id, $log, $message)
+{
+    $log = array_values((array) $log);
+    $line = (string) end($log);
+
+    // The alert names the order, whichever line the service's driver wrote.
+    if (($line !== '') && (strpos($line, '#' . (int) $order_id) === false)) {
+        $log[count($log) - 1] = pg_log_lang(array('string' => 'Order #{var:1}: {var:2}', 'vars' => array((int) $order_id, $line)));
+    }
+
+    return array(
+        'log' => $log,
+    ) + pg_payment_unclear(
+        lang('An earlier payment for this order was taken for another total and could not be given back automatically, so nothing new was charged. Please contact the store before you pay again.'),
+        array('message' => (string) $message, 'kept' => true));
+}
+
+/**
+ * The answer while a service does not say what became of an earlier payment.
+ *
+ * @param string $service  its name
+ * @param int    $order_id
+ * @param string $payment  the payment's own number
+ * @param string $message  what came back
+ * @return array
+ */
+function pg_payment_earlier_unknown($service, $order_id, $payment, $message)
+{
+    return array(
+        'log' => array(pg_log_lang(array(
+            'string' => '{var:1} did not say whether the earlier payment {var:2} of order #{var:3} was taken. Look for it on {var:1}\'s own screen before the customer pays again. {var:4}',
+            'vars'   => array((string) $service, (string) $payment, (int) $order_id, (string) $message)))),
+    ) + pg_payment_unclear(
+        lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'),
+        array('message' => (string) $message));
+}
+
+/**
+ * What a person reads whose deletion found the order paid.
+ *
+ * @return string
+ */
+function pg_payment_earlier_taken_text()
+{
+    return lang('The payment of this order was taken, so it was not deleted. Open the order to see its state.');
+}
+
+/**
+ * Whether the Site Log has a line of a pattern since a moment.
+ *
+ * @param string $pattern with % for any text
+ * @param int    $since   Unix time
+ * @return bool
+ */
+function pg_payment_earlier_log_has($pattern, $since)
+{
+    return (string) db_value("SELECT log_id FROM log WHERE (log_timestamp >= '" . (int) $since . "') AND (log_description LIKE '" . e((string) $pattern) . "') LIMIT 1") !== '';
+}
+
+/**
+ * Settles the payment an open order was sent away with before the order is
+ * deleted. One taken for its total completes the order, which is then not
+ * deleted; one for another total is given back. When the service does not
+ * say, or the money cannot be given back, the deletion goes on: the staff
+ * read what is unknown, and one alert names it. A service that did not
+ * answer is not asked again in the same request.
+ *
+ * @param array $order the orders row
+ * @param array $io    stand-ins for tests: earlier(order, amount), complete(
+ *                     order, answer, driver), log(line), alert(line, order)
+ * @return array delete (bool), message (why it was not deleted, or what is
+ *               unknown; '' for nothing to say)
+ */
+function pg_payment_earlier_before_delete($order, $io = array())
+{
+    static $silent = array();
+
+    $driver = pg_payment_earlier_driver($order);
+
+    if ($driver === '') {
+        return array('delete' => true, 'message' => '');
+    }
+
+    $io += array(
+        'earlier'  => function ($order, $amount) {
+            return pg_payment_earlier($order, $amount, '', array());
+        },
+        'complete' => function ($order, $answer, $driver) {
+            return pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array(
+                'amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id'],
+            ), $driver);
+        },
+        'log'      => function ($line) {
+            log_activity($line);
+        },
+        'alert'    => function ($line, $order) {
+            return pg_payment_unclear_alert($line, $order, false);
+        },
+    );
+
+    $unknown = lang(array(
+        'string' => 'Order {var:1} was sent to a payment at {var:2}, and it is not known whether the money was taken. Check payment {var:3} on {var:2}\'s own screen.',
+        'vars'   => array((int) $order['id'], pg_payment_log_name($driver), (string) $order['transaction_id'])));
+
+    if (isset($silent[$driver])) {
+        $io['log']($unknown);
+        $io['alert']($unknown, $order);
+
+        return array('delete' => true, 'message' => $unknown);
+    }
+
+    $earlier = $io['earlier']($order, (int) round((float) ($order['total'] ?? 0)));
+    $answer = $earlier['answer'];
+
+    foreach (($answer === null) ? $earlier['log'] : $answer['log'] as $line) {
+        $io['log']($line);
+    }
+
+    if ($answer === null) {
+        return array('delete' => true, 'message' => '');
+    }
+
+    if ($answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
+        $completed = $io['complete']($order, $answer, $driver);
+
+        if ($completed['status'] === 'completed') {
+            return array('delete' => false, 'message' => lang(array(
+                'string' => 'The payment of this order was taken, so it was not deleted: it is now order {var:1}.',
+                'vars'   => array($completed['order_number']))));
+        }
+
+        if ($completed['status'] === 'refused') {
+            $line = pg_log_lang(array(
+                'string' => 'Order #{var:1} was paid by payment {var:2} at {var:3}, but could not be completed: {var:4}. It was not deleted. Check the payment on {var:3}\'s own screen.',
+                'vars'   => array((int) $order['id'], $answer['transaction_id'], pg_payment_log_name($driver), $completed['reason'])));
+            $io['log']($line);
+            $io['alert']($line, $order);
+        }
+
+        return array('delete' => false, 'message' => pg_payment_earlier_taken_text());
+    }
+
+    if (!empty($answer['raw']['kept'])) {
+        $unknown = lang(array(
+            'string' => 'Order {var:1} was paid by payment {var:3} at {var:2} for another total, and the money could not be given back automatically. Refund it on {var:2}\'s own screen.',
+            'vars'   => array((int) $order['id'], pg_payment_log_name($driver), (string) $order['transaction_id'])));
+    } elseif (!empty($answer['unclear'])) {
+        $silent[$driver] = true;
+    }
+
+    if (!empty($answer['unclear'])) {
+        $io['alert'](pg_payment_unclear_line($driver, (int) $order['id'], $answer), $order);
+    }
+
+    return array('delete' => true, 'message' => $unknown);
 }

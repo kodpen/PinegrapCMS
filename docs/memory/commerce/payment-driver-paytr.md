@@ -9,7 +9,8 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 - No SDK: `pg_curl_run()` POST to `https://www.paytr.com/odeme/api/get-token`; `pg_payment_paytr_authorize_with()` / `_notify_with()` take settings and the HTTP caller for tests.
 
 ## How does a payment go?
-- `authorize()`: `merchant_oid` = `PG<order id>T<unix time>` (new per attempt); `payment_amount` = hundredths (kuruş) with `round()`; basket = base64 JSON `[name, "unit price", qty]`; `no_installment`/`max_installment` from the setting; currency TRY → `TL` (EUR, USD, GBP, RUB as is; another store currency is refused). `paytr_token` = base64 HMAC-SHA256 (key) of merchant_id, user_ip, merchant_oid, email, payment_amount, user_basket, no_installment, max_installment, currency, test_mode + salt (`pg_payment_paytr_token_hash()`).
+- `authorize()`: `merchant_oid` = `PG<order id>T<unix time>K<mark>` (new per attempt);
+  `payment_amount` = hundredths (kuruş) with `round()`; basket = base64 JSON `[name, "unit price", qty]`; `no_installment`/`max_installment` from the setting; currency TRY → `TL` (EUR, USD, GBP, RUB as is; another store currency is refused). `paytr_token` = base64 HMAC-SHA256 (key) of merchant_id, user_ip, merchant_oid, email, payment_amount, user_basket, no_installment, max_installment, currency, test_mode + salt (`pg_payment_paytr_token_hash()`).
 - Answer: `redirect` with `html` = a small page framing `https://www.paytr.com/odeme/guvenli/<token>` plus PayTR's `iframeResizer.min.js`; `transaction_id` = the merchant_oid, kept by the incomplete order (`pg_payment_started_order_values()`, A1).
 - `merchant_ok_url` = the checkout page's next page (`pg_order_checkout_page_row()`), else a receipt or the checkout page; `merchant_fail_url` = the checkout page. Neither confirms anything.
 
@@ -25,10 +26,10 @@ description: PayTR iFrame driver (method 'PayTR', 11.0.122, PR #3036): get-token
 ## Limits?
 - Refund: `payment-driver-paytr-refund.md` (#3055); installments: `payment-driver-paytr-installments.md` (#3070). No cancel through PayTR.
 - The visitor who pays reaches the receipt page while the order is completed by the callback: the receipt does not show the order (no session `completed_order_id`).
-- A success for an earlier attempt's merchant_oid: `payment-driver-paytr-attempts.md`.
+- A success for an earlier attempt: `payment-driver-paytr-attempts.md`.
 - A test-mode payment completes the order like a live one; the log line says "(test mode)".
 
 ## How was it verified?
-- `tests/payment_paytr_test.php` (fixed hash vectors, stand-in get-token answers, outcome and reply). No live PayTR call or browser round trip.
+- `tests/payment_paytr_test.php` (fixed hash vectors, stand-in get-token answers, outcome and reply). No live PayTR call.
 
 Related: commerce/payment-driver-paytr-attempts.md, commerce/payment-driver-paytr-refund.md, commerce/payment-driver-paytr-installments.md, commerce/payment-drivers.md, commerce/payment-callback.md, commerce/payment-method-lists.md, commerce/payment-driver-layer-decisions.md

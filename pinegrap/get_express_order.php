@@ -48,7 +48,7 @@ function get_express_order_content($properties) {
     $output_ship_tos = '';
     $output_recurring_ship_tos = '';
 
-    $properties = get_page_type_properties($page_id, 'express order');
+    $properties = pg_express_order_labels((array) get_page_type_properties($page_id, 'express order'));
 
     $shopping_cart_label = $properties['shopping_cart_label'];
     $quick_add_label = $properties['quick_add_label'];

@@ -61,10 +61,14 @@ function pg_order_refund_shown_refusal(array $order, $owed, $shown)
  * @param string $reference the operator's note of the refund, cut at 255
  * @param int|null $shown what the operator was told the order owes; another
  *                        amount now records nothing
- * @return array ok, code ('' or not_ready, not_found, not_waiting, changed), error
- *               (plain text the caller escapes)
+ * @param bool|int|null $money_elsewhere the confirmation that part of the
+ *                        money already pays another invoice
+ *                        (pg_refund_elsewhere_asks())
+ * @return array ok, code ('' or not_ready, not_found, not_waiting, changed,
+ *               money_elsewhere: 'elsewhere' holds pg_refund_elsewhere()),
+ *               error (plain text the caller escapes)
  */
-function pg_order_refund_mark_processed($order_id, $reference = '', $shown = null)
+function pg_order_refund_mark_processed($order_id, $reference = '', $shown = null, $money_elsewhere = null)
 {
     $order_id = (int) $order_id;
 
@@ -84,10 +88,20 @@ function pg_order_refund_mark_processed($order_id, $reference = '', $shown = nul
         return $not_waiting;
     }
 
-    $changed = pg_order_refund_shown_refusal($order, pg_order_cancel_refund_owed($order)['total'], $shown);
+    $owed = pg_order_cancel_refund_owed($order);
+    $changed = pg_order_refund_shown_refusal($order, $owed['total'], $shown);
 
     if ($changed !== '') {
         return array('ok' => false, 'code' => 'changed', 'error' => $changed);
+    }
+
+    // Money a return freed can pay a later invoice by now: the operator says
+    // once more that it went back as well.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere($order_id, (int) $owed['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
+        return array('ok' => false, 'code' => 'money_elsewhere', 'error' => pg_refund_elsewhere_text($elsewhere), 'elsewhere' => $elsewhere);
     }
 
     $reference = trim(mb_substr((string) $reference, 0, 255));
@@ -112,6 +126,7 @@ function pg_order_refund_mark_processed($order_id, $reference = '', $shown = nul
     log_activity(($reference !== '')
         ? lang(array('string' => 'Refund marked as processed by operator for order #{var:1}. Reference: {var:2}', 'vars' => array(pg_order_log_number($order), $reference)))
         : lang(array('string' => 'Refund marked as processed by operator for order #{var:1}', 'vars' => array(pg_order_log_number($order)))));
+    pg_refund_elsewhere_log(pg_order_log_number($order), $elsewhere);
 
     return array('ok' => true, 'code' => '', 'error' => '');
 }

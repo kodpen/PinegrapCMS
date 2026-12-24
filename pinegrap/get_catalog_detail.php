@@ -57,12 +57,14 @@ function get_catalog_detail($properties) {
 
     // If an item was not found, then output error. Without an address name in the
     // page name (the catalog detail page opened on its own) no lookup was made.
-    if (empty($item['id'])) {
+    $refusal = pg_catalog_item_refusal($item);
+
+    if ($refusal === 'missing') {
         return pg_catalog_gone_answer_html($form, error(lang('This product is no longer in our shop, or its address is not complete.'), 404)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     // If the item is disabled, or is a variant set with every variant disabled, then output error.
-    if (!$item['enabled'] || (($item['type'] == 'product group') && pg_catalog_set_off_sale($item['id']))) {
+    if ($refusal !== '') {
         return pg_catalog_gone_answer_html($form, error(lang('This product is not on sale at the moment.'), 410)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
