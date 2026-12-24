@@ -696,8 +696,13 @@ function pg_membership_activation_send($route, array $contact, array $request)
 
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/confirm_membership.php?t=';
-    $mail = pg_membership_activation_mail($route, pg_email_address_matches($request['email'], $to), $request['email'], $site,
-        pg_tr_script_url($url . $token), pg_tr_script_url($url . $refuse));
+    $confirm_url = pg_tr_script_url($url . $token);
+    $refuse_url = pg_tr_script_url($url . $refuse);
+    // In the language confirm_membership.php draws in: that of the page the
+    // form was sent from, otherwise the site's.
+    $mail = pg_site_lang(function () use ($route, $request, $to, $site, $confirm_url, $refuse_url) {
+        return pg_membership_activation_mail($route, pg_email_address_matches($request['email'], $to), $request['email'], $site, $confirm_url, $refuse_url);
+    }, true);
 
     email(array(
         'to'                 => $to,

@@ -31,6 +31,7 @@ function guest_page_language_test_pages()
 		'application_juror.php'       => 'first',
 		'cart_quote.php'              => 'first',
 		'confirm_email_address.php'   => 'first',
+		'confirm_membership.php'      => 'first',
 		'confirm_subscription.php'    => 'first',
 		'erp_accountant_download.php' => 'first',
 		'feedback.php'                => 'first',
@@ -285,6 +286,7 @@ function test_guest_page_language_what_others_read()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_verdicts.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_link.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
 
 	foreach (array('pg_fs_confirm', 'pg_proto_link_password_try') as $function) {
 		$source = pg_test_function_source($function);
@@ -293,6 +295,8 @@ function test_guest_page_language_what_others_read()
 		pg_assert_contains('pg_log_lang(', $source, $function);
 		pg_assert_true(preg_match('~(?<!_log_)(?<![a-z_])lang\(~', $source) !== 1, $function . ' writes its line in the panel\'s language');
 	}
+
+	pg_assert_contains('pg_site_lang(', pg_test_function_source('pg_membership_activation_send'), 'the mail speaks as the page its links open');
 
 	$launch = pg_test_function_source('pg_launch_summary_folder_id');
 	pg_assert_same(substr_count($launch, 'lang(\'From the customer\')'), 1, 'the folder\'s name is worded once');
