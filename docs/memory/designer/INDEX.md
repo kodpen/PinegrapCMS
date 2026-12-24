@@ -155,6 +155,7 @@
 - comment-author-follows.md: The author of a public thread is an ordinary follower and can stop its e-mails; the submitter e-mail is for private conversations; how older topics were moved over, one mail for one answer (#19362) [decision: here]
 - comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks, a time pause, a per-database data/temp progress file with a done marker
 - comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept [decision: here]
+- comment-email-subject-names-record.md: The e-mail about a new answer or comment names its record in the subject and the text, in every shipped design template; what a member's title may hold and where it is cut (#19364)
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API

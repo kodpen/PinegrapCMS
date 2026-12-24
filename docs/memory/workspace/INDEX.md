@@ -1106,7 +1106,7 @@
 - workspace-flows-assist-trial.md: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the first three records, nothing written or sent; how it stays apart from the real box, Next 3, the cost line, the panel (AB19)
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
-- workspace-flows-box-lists.md: Flow boxes that choose from a list (table, contact group, list page, kind of record, agent, MCP server, scheduled action): why the list is empty, the way out, a chosen value that is gone
+- workspace-flows-box-lists.md: Flow boxes that choose from a list (table, contact group, list page, record kind, agent, MCP server, action, flow, channel): why the list is empty, the way out, a chosen value that is gone
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
 - workspace-flows-box-try.md: Trying one box of a flow's draft without running it (F4e, PR #2024, ws_flow_box_try()): answers per kind, run values, rights, panel action, read-only API route, canvas button
 - workspace-flows-buttons-look.md: The Flows screens' buttons in look A (WL3, #11360): which rank each part takes in workspace_flow.js and workspace_flow_flag.js, the filter chips as pg-seg, the compact run flag, what was left
@@ -1121,6 +1121,7 @@
 - workspace-flows-change-box-value.md: The change box's record named by one value of its run, such as {{trigger.record_id}} (QS1b, PR #9223): setting, publish check without the record, the value read as the box runs, try, refusal
 - workspace-flows-change-box.md: The change box of a flow (F4b3, PR #1957): the scheduled change step as a box, its settings, rights, what it writes, and why its record and values reach only the flow's editors
 - workspace-flows-channel-run-card.md: Add › Start a flow in a channel's composer and the run's card there (C2, #3048): which flows are listed, the start, the system line tied by ws_refs, the card following the run [decision: here]
+- workspace-flows-channel-select.md: A flow box's channel select with no channel to choose says why; a page that shows a record beside its list is not offered to "Read the records of a list" (#20047)
 - workspace-flows-choices.md: GET /workspace/flow-choices (ws_flow_choices()): what a flow editor chooses from, read from the canvas config; its part/event/type filters and those of flow-kinds and flow-templates
 - workspace-flows-condition-box.md: The condition box of a flow (F4c, PR #1980, flow_conditions.php): one scheduled-action condition, yes/no outcomes, a no without an arrow ends the branch, owner rights, what non-editors read
 - workspace-flows-condition-hunt.md: Bug hunt of the flow condition box (flow_conditions.php, #16728): what was read, what was fixed, what is left open
