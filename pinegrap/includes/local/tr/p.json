@@ -3420,7 +3420,7 @@
     "Products on sale that have no picture of their own, or only a placeholder.": "Satışta olup kendi görseli olmayan ya da yalnız yer tutucu görseli olan ürünler.",
     "Products on sale without a picture": "Görseli olmadan satışta olan ürünler",
     "Products only (ECOMMERCE required)": "Sadece ürünler (ECOMMERCE gerekli)",
-    "Products reached in {var:1}: {var:2}. Not reached, because they are in the groups under it: {var:3}.": "{var:1} grubunda ulaşılan ürün: {var:2}. Altındaki gruplarda olduğu için ulaşılmayan: {var:3}.",
+    "Products reached in {var:1} and the groups under it: {var:2}.": "{var:1} grubunda ve altındaki gruplarda ulaşılan ürün: {var:2}.",
     "Products retrieved successfully.": "Ürünler başarıyla getirildi.",
     "Products scoring under 55 out of 100 on title, description, keywords and content.": "Başlık, açıklama, anahtar kelime ve içerik açısından 100 üzerinden 55 altında kalan ürünler.",
     "Products short of stock: {var:1}": "Stoğu yetmeyen ürün: {var:1}",
