@@ -94,7 +94,11 @@ function test_order_list_addresses_feed_the_pill_function()
 	$parcels[] = array('ship_to_id' => '13', 'number' => 'Y2', 'status' => 'delivered');
 	$addresses = pg_order_list_addresses($lines, $parcels);
 	$states = pg_order_view_states(array('status' => 'complete', 'total' => 1000), $addresses[6], $today);
-	pg_assert_same(lang('Delivered'), $states['shipping'][0], 'every parcel delivered');
+	pg_assert_same(lang('Shipped'), $states['shipping'][0], 'the parcel arrived, a shipped quantity of 0 is left to ship');
+
+	$addresses[6][13]['lines'][0]['shipped_quantity'] = 1;
+	$states = pg_order_view_states(array('status' => 'complete', 'total' => 1000), $addresses[6], $today);
+	pg_assert_same(lang('Delivered'), $states['shipping'][0], 'every parcel delivered, nothing left');
 }
 
 function test_order_list_pill_html()
