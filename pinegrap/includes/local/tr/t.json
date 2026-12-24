@@ -7003,6 +7003,7 @@
     "The option {var:1} reads the same as option {var:2} ({var:3}) that the attribute already has.": "{var:1} seçeneği, özelliğin zaten sahip olduğu {var:2} numaralı seçenekle ({var:3}) aynı okunuyor.",
     "The option “{var}” was deleted. Places that chose a value for it drop it at their next save.": "“{var}” seçeneği silindi. Onun için değer seçen yerler bir sonraki kayıtlarında bu seçimi bırakır.",
     "The options shown in the dropdown on the front end.": "Frontend dropdown'da gösterilecek seçenekler.",
+    "The order asked for {var:1}. What is this product?": "Siparişte istenen: {var:1}. Bu ürün nedir?",
     "The order beside the billing and payment": "Sipariş, fatura ve ödemenin yanında",
     "The order can be cancelled": "Sipariş iptal edilebilir",
     "The order can be placed": "Sipariş verilebilir",

@@ -72,11 +72,13 @@ function erp_api_purchase_order_context($rows)
     $context = array('quantities' => array(), 'invoices' => array(), 'skus' => array());
     $ids = array();
     $product_ids = array();
+    $lines = array();
 
     foreach ((array) $rows as $row) {
         $ids[(int) $row['id']] = (int) $row['id'];
+        $lines[(int) $row['id']] = erp_purchase_order_lines($row);
 
-        foreach (erp_purchase_order_lines($row) as $line) {
+        foreach ($lines[(int) $row['id']] as $line) {
             if ((int) ($line['product_id'] ?? 0) > 0) {
                 $product_ids[(int) $line['product_id']] = (int) $line['product_id'];
             }
@@ -90,7 +92,10 @@ function erp_api_purchase_order_context($rows)
     $in = implode(',', $ids);
 
     if (erp_invoice_lines_have_source()) {
-        foreach ((array) db_items("SELECT i.purchase_order_id, it.source_line, IF(i.status = 'draft', 1, 0) AS is_draft, SUM(it.quantity) AS quantity
+        $tied = array();
+
+        foreach ((array) db_items("SELECT i.purchase_order_id, it.source_line, it.product_id, it.unit_code, MIN(it.description) AS description,
+                IF(i.status = 'draft', 1, 0) AS is_draft, SUM(it.quantity) AS quantity
             FROM erp_invoices i
             INNER JOIN erp_invoice_items it ON it.invoice_id = i.id
             WHERE i.purchase_order_id IN (" . $in . ")
@@ -98,11 +103,16 @@ function erp_api_purchase_order_context($rows)
                 AND i.doc_type = 'invoice'
                 AND i.status <> 'cancelled'
                 AND it.source_line <> ''
-            GROUP BY i.purchase_order_id, it.source_line, is_draft") as $row) {
-            $order_id = (int) $row['purchase_order_id'];
-            $key = strtolower((string) $row['source_line']);
-            $bucket = ((int) $row['is_draft'] === 1) ? 'drafted' : 'received';
-            $context['quantities'][$order_id][$bucket][$key] = round(($context['quantities'][$order_id][$bucket][$key] ?? 0) + (float) $row['quantity'], 4);
+            GROUP BY i.purchase_order_id, it.source_line, it.product_id, it.unit_code, is_draft") as $row) {
+            $tied[(int) $row['purchase_order_id']][] = $row;
+
+            if ((int) $row['product_id'] > 0) {
+                $product_ids[(int) $row['product_id']] = (int) $row['product_id'];
+            }
+        }
+
+        foreach ($tied as $order_id => $tied_rows) {
+            $context['quantities'][$order_id] = erp_purchase_order_quantities_of($lines[$order_id] ?? array(), $tied_rows);
         }
     }
 
@@ -131,10 +141,23 @@ function erp_api_purchase_order_context($rows)
  * @param int    $position  The line's place, for a line saved without line_no
  * @param array  $progress  The line's row of erp_purchase_order_progress()
  * @param string $sku
+ * @param array  $skus      product_id => code, for what came instead
  * @return array
  */
-function erp_api_purchase_order_line_present($line, $position, $progress, $sku)
+function erp_api_purchase_order_line_present($line, $position, $progress, $sku, $skus = array())
 {
+    $instead = array();
+
+    foreach ((array) ($progress['instead'] ?? array()) as $came) {
+        $instead[] = array(
+            'product_id' => (int) $came['product_id'],
+            'sku' => (string) ($skus[(int) $came['product_id']] ?? ''),
+            'description' => (string) $came['description'],
+            'unit' => (string) $came['unit_code'],
+            'quantity' => (float) $came['quantity'],
+        );
+    }
+
     return array(
         'key' => (string) ($line['source_line'] ?? ''),
         'line_no' => (int) ($line['line_no'] ?? $position),
@@ -157,6 +180,8 @@ function erp_api_purchase_order_line_present($line, $position, $progress, $sku)
         'received_quantity' => (float) ($progress['received'] ?? 0),
         'drafted_quantity' => (float) ($progress['drafted'] ?? 0),
         'outstanding_quantity' => (float) ($progress['open'] ?? 0),
+        // Other products taken as a replacement, counted in received_quantity.
+        'received_instead' => $instead,
     );
 }
 
@@ -189,7 +214,7 @@ function erp_api_purchase_order_present($row, $context)
     $order_id = (int) $row['id'];
     $lines = array_values(erp_purchase_order_lines($row));
     $quantities = $context['quantities'][$order_id] ?? array();
-    $progress = erp_purchase_order_progress($lines, $quantities['received'] ?? array(), $quantities['drafted'] ?? array());
+    $progress = erp_purchase_order_progress($lines, $quantities['received'] ?? array(), $quantities['drafted'] ?? array(), $quantities['instead'] ?? array());
     $status = (string) $row['status'];
     $expected = erp_api_date($row['expected_date']);
 
@@ -197,7 +222,7 @@ function erp_api_purchase_order_present($row, $context)
 
     foreach ($lines as $index => $line) {
         $out_lines[] = erp_api_purchase_order_line_present($line, $index + 1, $progress[$index] ?? array(),
-            $context['skus'][(int) ($line['product_id'] ?? 0)] ?? '');
+            $context['skus'][(int) ($line['product_id'] ?? 0)] ?? '', $context['skus']);
     }
 
     $invoices = array_map('erp_api_purchase_order_invoice_present', $context['invoices'][$order_id] ?? array());
@@ -278,6 +303,13 @@ function erp_api_purchase_order_schema()
             'received_quantity' => 'number',
             'drafted_quantity' => 'number',
             'outstanding_quantity' => 'number',
+            'received_instead' => array(array(
+                'product_id' => 'integer',
+                'sku' => 'string',
+                'description' => 'string',
+                'unit' => 'string',
+                'quantity' => 'number',
+            )),
         )),
         'invoices' => array(array(
             'id' => 'integer',
