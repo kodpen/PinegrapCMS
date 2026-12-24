@@ -6428,6 +6428,7 @@
     "Still open from earlier reminders: {var:1} document(s), {var:2}.": "Önceki hatırlatmalardan hâlâ açık: {var:1} belge, {var:2}.",
     "Still owed": "Kalan",
     "Still owed (currency; empty when paid)": "Kalan (para birimiyle; ödendiyse boş)",
+    "Still sold in 1 bundle.": "Hâlâ 1 pakette satılıyor.",
     "Still sold in the bundle {var:1}.": "Hâlâ şu pakette satılıyor: {var:1}.",
     "Still sold in the bundles {var:1}.": "Hâlâ şu paketlerde satılıyor: {var:1}.",
     "Still sold in {var:1} bundles.": "Hâlâ {var:1} pakette satılıyor.",

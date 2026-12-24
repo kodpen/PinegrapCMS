@@ -2602,6 +2602,7 @@
     "{var:1} products shown": "{var:1} ürün gösteriliyor",
     "{var:1} products stayed because they are part of a bundle. Take them out of the bundle before deleting them.": "{var:1} ürün bir paketin parçası olduğu için silinmedi. Silmeden önce paketten çıkarın.",
     "{var:1} products were deleted.": "{var:1} ürün silindi.",
+    "{var:1} products were taken off sale.": "{var:1} ürün satıştan kaldırıldı.",
     "{var:1} products were updated": "{var:1} ürün güncellendi",
     "{var:1} products were updated ({var:2}).": "{var:1} ürün güncellendi ({var:2}).",
     "{var:1} products will be updated. Fields left on \"Do not change\" are not touched.": "{var:1} ürün güncellenecek. \"Değiştirme\" bırakılan alanlara dokunulmaz.",

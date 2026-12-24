@@ -159,6 +159,10 @@
             card.appendChild(h.pictureLine(change.picture));
         }
 
+        if (change.off_sale) {
+            card.appendChild(h.pictureLine(change.off_sale));
+        }
+
         var actions = h.el('div', 'ws-draft-actions');
         var buttons = [];
 

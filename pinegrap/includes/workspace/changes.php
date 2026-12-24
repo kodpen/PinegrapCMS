@@ -66,6 +66,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 // The line of a product that goes on sale without a picture.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
 
+// The line of a product switched off that goes on being sold.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_off_sale_line.php');
+
 // Who reads a change's values, and what its record is called.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
@@ -4637,6 +4640,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
+                'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
                     'total'    => $bulk['total'],
                     'delete'   => is_array($spec) && (($spec['action'] ?? '') === 'delete'),
@@ -4968,6 +4972,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
+            'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'status'       => (string) $row['status'],
             'error'        => (string) $row['error'],
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
@@ -5414,6 +5419,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     // cancelled order's units went.
     if ((string) ($done['notice'] ?? '') !== '') {
         $body .= "\n" . $done['notice'];
+    }
+
+    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values));
+
+    if ($off_sale !== '') {
+        $body .= "\n" . $off_sale;
     }
 
     if (function_exists('ws_ai_voice')) {

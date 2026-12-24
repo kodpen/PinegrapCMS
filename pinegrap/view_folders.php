@@ -3956,10 +3956,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             if (response.status === 'error') { toast(response.message || L.request_failed, false); return; }
 
-            undoToast(response.message || L.updated, pushUndo({
+            var entry = pushUndo({
                 undo: { type: 'catalog_enable_restore', states: previous },
                 redo: { type: 'catalog_enable', items: payload, enabled: enabled }
-            }));
+            });
+
+            // A product switched off that is still sold elsewhere: the
+            // server's own markup with the links, kept until closed.
+            if (response.message_html) {
+                toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+            } else {
+                undoToast(response.message || L.updated, entry);
+            }
 
             reload();
         });
@@ -10014,6 +10022,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 var ok = (response.status === 'success') || (response.status === 'partial');
 
                 if (ok) { result.applied = true; }
+                if (ok && response.message_html) { result.html = response.message_html; }
                 if (ok && /_restore$/.test(request.type)) { result.restored = response; }
                 if ((response.status !== 'success') || (Number(response.skipped) > 0)) { result.refused.push(response); }
 
@@ -10034,6 +10043,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // A restore says itself what came back and what was put elsewhere or
         // renamed, as Restore in the bin does.
         if ((result.refused.length === 0) && result.restored) { restoreToast(result.restored); return; }
+        if ((result.refused.length === 0) && result.html) { toast(result.html, true, null, { html: true, tone: 'warning', sticky: true }); return; }
         if (result.refused.length === 0) { toast(doneText); return; }
 
         var reasons = [];

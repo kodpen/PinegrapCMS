@@ -1712,6 +1712,20 @@ function api_products_update($params) {
 	// API keep the score of the title it replaced.
 	$set[] = "seo_analysis_current = '0'";
 
+	// Taken off sale, the product goes on in the bundles that hold it and the
+	// subscriptions that renew it: said in warnings, in a rehearsal too.
+	$off_sale = '';
+
+	if (array_key_exists('enabled', $params) && !$params['enabled']) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+		$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(pg_products_on_sale_among(array($id))), false);
+
+	}
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	api_dry_run_stop('updated', 'product', array('id' => $id, 'fields' => count($set)));
 
 	$audit_before = pg_audit_fetch('products', $id);
@@ -2936,6 +2950,14 @@ function api_product_schema() {
 		'updated_at_unix' => 'integer',
 		'seo'             => 'Seo'
 	) + api_product_fields_schema();
+
+}
+
+// What POST and PATCH /products/{id} answer with: the product, and what the
+// write has to say beside it (api_answer_warnings()).
+function api_product_updated_schema() {
+
+	return api_product_schema() + array('warnings' => 'string[]');
 
 }
 
