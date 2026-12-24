@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for "Send the answer by choice" of Custom Form Settings in the
- * designer (assets/js/style_designer.src.js): an address follows its choice
+ * designer (assets/js/pg_choice_mail.js): an address follows its choice
  * through a rename, a removal, undo and a save that runs meanwhile, and what
  * the save sends. The writer's half is in custom_form_choice_settings_test.php.
  *
@@ -40,20 +40,24 @@ function _test_choice_mail_node($body)
 		return null;
 	}
 
-	$script = 'function _sdT(k, v) { return k + "|" + (v === undefined ? "" : v); }
-		var now = [["n1", "a", "Berlin"], ["n2", "b", "Paris"]], lead = {props: {_cf: {ids: {"3": 7}}}};
-		function _cfMailFields() { return now.length ? [{sid: 5, field: {key: "branch", name: "branch", label: "Branch", lead: lead},
-			choices: now.map(function (c) { return {key: "5:" + c[0], value: c[1], label: c[2]}; })}] : []; }
+	// The form as the editor's own readings give it: one pick list `branch`.
+	$script = 'var window = {};
+		var now = [["n1", "a", "Berlin"], ["n2", "b", "Paris"]], lead = {_id: "f1", props: {_cf: {ids: {"3": 7}}}};
 		function stored(list) { return {exists: true, form_name: "F", choice_mail: [{id: 7, name: "branch",
 			options: list.map(function (o) { return {value: o[0], label: o[1], mail: o[2]}; })}]}; }
 		var p = {page_id: 3, formSettings: stored([["a", "Berlin", "a@x.test"], ["b", "Paris", "b@x.test"]])};
-		function sent() { return _cfSettingsToSend(p).choice_mail.map(function (e) {
+		' . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_choice_mail.js') . '
+		var mail = window.PGChoiceMail({
+			_sdT: function (k, v) { return k + "|" + (v === undefined ? "" : v); }, esc: String,
+			pages: function () { return [p]; }, _pgActivePage: function () { return p; }, _pgTreeOf: function () { return {}; },
+			_cfWidgetsOn: function () { return now.length ? [{sid: 5, owns: true, tree: {}}] : []; }, _cfControls: function () { return []; },
+			_cfFieldsOf: function () { return [{key: "branch", name: "branch", label: "Branch", type: "pick list", lead: lead, members: [lead]},
+				{key: "message", name: "message", label: "Message", type: "text box", lead: {_id: "f2"}, members: []}]; },
+			_sdReadChoices: function () { return [{cid: "n0", value: "", label: "Choose"}].concat(now.map(function (c) { return {cid: c[0], value: c[1], label: c[2]}; })); }
+		});
+		function sent() { return mail.send(p).choice_mail.map(function (e) {
 			return [e.value, e.from ? e.from.value + "/" + e.from.label : null, e.was, e.mail]; }); }
 		';
-
-	foreach (array('_cfSameChoices', '_cfMailBind', '_cfMailRows', '_cfSettingsToSend', '_cfMailRead') as $name) {
-		$script .= _test_choice_mail_function($name) . "\n";
-	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgmail');
 	file_put_contents($file, $script . "\nconsole.log(JSON.stringify((function () {" . $body . "})()));\n");
@@ -68,7 +72,7 @@ function _test_choice_mail_node($body)
 
 function test_designer_choice_mail_follows_the_element()
 {
-	$got = _test_choice_mail_node('_cfMailBind(p);
+	$got = _test_choice_mail_node('mail.bind(p);
 		now = [["n2", "q", "Oslo"], ["n9", "a", "Rome"]]; var renamed = sent();
 		now = [["n1", "a", "Berlin"], ["n2", "b", "Paris"]]; var undone = sent();
 		now = [["m1", "b", "Paris"]]; var moved = sent();
@@ -86,13 +90,13 @@ function test_designer_choice_mail_follows_the_element()
 
 function test_designer_choice_mail_through_a_save()
 {
-	$got = _test_choice_mail_node('_cfMailBind(p);
+	$got = _test_choice_mail_node('mail.bind(p);
 		now[0][1] = "q"; now[0][2] = "Oslo"; p.formSettings.choice_mail_to = {"5:n1": "new@x.test"}; p.choiceMail.to = p.formSettings.choice_mail_to;
 		var first = sent();
 		/* while the save runs: another rename, another address, a new choice */
 		now[0][1] = "r"; now[0][2] = "Riga"; p.choiceMail.to["5:n2"] = "late@x.test"; now.push(["n8", "b2", "Bern"]);
 		p.formSettings = stored([["q", "Oslo", "new@x.test"], ["b", "Paris", "b@x.test"]]);
-		return [first, sent(), Object.keys(_cfSettingsToSend(p)).sort()];');
+		return [first, sent(), Object.keys(mail.send(p)).sort()];');
 
 	if ($got === null) {
 		return;
@@ -108,7 +112,7 @@ function test_designer_choice_mail_through_a_save()
 
 function test_designer_choice_mail_waits_for_the_widget()
 {
-	$got = _test_choice_mail_node('now = []; var out = _cfSettingsToSend(p); return [out.choice_mail === undefined, _cfMailRows(p)];');
+	$got = _test_choice_mail_node('now = []; var out = mail.send(p); return [out.choice_mail === undefined, mail.rowsOf(p)];');
 
 	if ($got !== null) {
 		pg_assert_same(array(true, array()), $got, 'nothing is sent, so the server keeps what is stored');
@@ -124,7 +128,7 @@ function test_designer_choice_mail_waits_for_the_widget()
 function test_designer_choice_mail_check_is_the_field_screens()
 {
 	$cases = array('a@x.test', ' a@x.test , A@x.test, b@y.co.uk ', '', 'nobody', 'a@x.test, b@', 'yıldız@x.test', 'a@x', "o'neil+x@sub.x.test", 'a b@x.test', str_repeat('x', 95) . '@x.test');
-	$got = _test_choice_mail_node('return ' . json_encode($cases) . '.map(_cfMailRead);');
+	$got = _test_choice_mail_node('return ' . json_encode($cases) . '.map(mail.read);');
 
 	if ($got === null) {
 		return;
@@ -156,7 +160,7 @@ function test_designer_choice_mail_same_choices_as_the_server()
 		array(array('q', 'Berlin'), array('e', 'Other')),
 		array(array('q', 'Oslo')),
 	) as $pairs) {
-		$got = _test_choice_mail_node('return _cfSameChoices(' . json_encode($stored) . ', ' . json_encode($list($pairs)) . ');');
+		$got = _test_choice_mail_node('return mail.same(' . json_encode($stored) . ', ' . json_encode($list($pairs)) . ');');
 
 		if ($got === null) {
 			return;
@@ -169,9 +173,10 @@ function test_designer_choice_mail_same_choices_as_the_server()
 
 function test_designer_choice_mail_wiring()
 {
-	pg_assert_contains('_cfMailBindAll();', _test_choice_mail_function('saveState'), 'read before the first change');
-	pg_assert_contains('settings: _cfSettingsToSend(p)', _test_choice_mail_function('_pgTabsSerialize'));
+	pg_assert_contains('_cfMail().bindAll();', _test_choice_mail_function('saveState'), 'read before the first change');
+	pg_assert_contains('settings: _cfMail().send(p)', _test_choice_mail_function('_pgTabsSerialize'));
 	pg_assert_contains('option._id = c.cid', _test_choice_mail_function('_sdWriteChoices'), 'a choice keeps its element\'s id');
-	pg_assert_contains('_cfSameChoices(had, l)', _test_choice_mail_function('_sdBindChoices'), 'the bulk editor keeps the choices it still holds');
+	pg_assert_contains('_cfMail().same(had, l)', _test_choice_mail_function('_sdBindChoices'), 'the bulk editor keeps the choices it still holds');
 	pg_assert_contains('pg_cf_choice_mail_refused()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'), 'an address the server refuses is said');
+	pg_assert_true(in_array('Send the answer by choice', pg_designer_i18n_keys(), true) && in_array('{var:1} of {var:2} with an address', pg_designer_i18n_keys(), true), 'its texts reach the editor');
 }

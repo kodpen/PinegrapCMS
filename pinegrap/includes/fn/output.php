@@ -8745,7 +8745,8 @@ function pg_designer_parts_for($conditions)
 
 /**
  * Every source of the visual designer: the bundled ones
- * (pg_designer_js_sources()), then the sources of its parts
+ * (pg_designer_js_sources(), then the scripts its bundle starts with), then
+ * the sources of its parts
  * (pg_designer_parts()). The readers of the editor's _sdT() keys read this
  * list, so a key only a part uses still reaches the editor's map.
  *
@@ -8756,7 +8757,7 @@ function pg_designer_js_all_sources()
     $out = pg_designer_js_sources();
     $bundles = pg_js_bundles();
 
-    foreach (pg_designer_parts() as $bundle) {
+    foreach (array_merge(array('assets/js/style_designer.min.js'), pg_designer_parts()) as $bundle) {
         foreach (isset($bundles[$bundle]) ? $bundles[$bundle] : array() as $source) {
             if (!in_array($source, $out, true)) {
                 $out[] = $source;

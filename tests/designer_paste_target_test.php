@@ -339,7 +339,7 @@ function designer_paste_target_test_run($cases, $history = false)
 	$script = 'var tree, selectedNode = null, selectedNodes = [], _sharedCache = {}, _sharedDirty = {}, mark = {}; function _sdComponentOnly() { return false; }'
 		. ($history
 			? 'var saves = 0, undoStack = [], redoStack = [], _sharedSnapshots = {}, _saveStateRun = { key: null, at: 0, one: null, seq: 0 }, SAVE_STATE_RUN_MS = 700;'
-				. 'function _dragIndexDrop() {} function _cfMailBindAll() {} function _sdEditableInvalidate() {} function scheduleAutosave() {} function updateUndoRedoState() {}'
+				. 'function _dragIndexDrop() {} function _cfMail() { return {bindAll: function () {}}; } function _sdEditableInvalidate() {} function scheduleAutosave() {} function updateUndoRedoState() {}'
 				. 'function _snapshotAssetFields() { return null; } function _restoreAssetFields() {}'
 				. 'function _sdMayEdit() { return true; } function _blockDuplicateWithToast() { return false; }'
 				. 'var _sdLgState = null, _sdLgDrawing = false, _sdCoVar = null; function _sdLgKeep() {} function _sdLgCancel() { return false; }'
