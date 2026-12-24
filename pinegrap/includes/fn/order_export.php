@@ -399,10 +399,17 @@ function pg_order_export_orders(array $filter, array $ids)
         $columns[] = 'charged_currency';
     }
 
+    // Whether the payment arrived (pg_order_payment_not_arrived()).
+    foreach (array('type', 'paid_at') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
     $orders = array_fill_keys($ids, null);
 
     foreach (db_items(pg_order_export_sql($filter, 'orders',
-        'orders.' . implode(', orders.', $columns) . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
+        'orders.' . implode(', orders.', $columns) . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
         $orders[$order['id']] = $order;
     }
 
@@ -625,7 +632,23 @@ function pg_order_export_custom_cells(array $names, array $answers)
 }
 
 /**
- * The headings of an order's row.
+ * The name of the provider that took an order's payment. An open cart, an
+ * order with nothing to pay and one whose money has not arrived have none,
+ * whichever way to pay was chosen.
+ *
+ * @param array $order pg_order_export_orders()
+ * @return string '' too when the order does not say who took it
+ */
+function pg_order_export_provider(array $order)
+{
+    $waits = array_key_exists('paid_at', $order) && pg_order_payment_not_arrived($order);
+
+    return (($order['status'] === 'incomplete') || ((int) $order['total'] <= 0) || $waits) ? '' : pg_payment_provider_name($order);
+}
+
+/**
+ * The headings of an order's row. The provider stands after the custom
+ * fields, so every other column keeps its place in the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -642,7 +665,8 @@ function pg_order_export_order_headings(array $look)
             'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'member_id', 'affiliate_code'),
         $look['currency'] ? array('currency_code') : array(),
         array('http_referer', 'ip_address', 'installment_charges'),
-        array_map('csv_cell', $look['billing']));
+        array_map('csv_cell', $look['billing']),
+        array('payment_provider'));
 }
 
 /**
@@ -721,7 +745,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         ($order['ip_address'] === '0.0.0.0') ? '' : csv_cell($order['ip_address']),
         pg_order_export_amount($order['installment_charges']));
 
-    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers));
+    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order))));
 }
 
 /**
