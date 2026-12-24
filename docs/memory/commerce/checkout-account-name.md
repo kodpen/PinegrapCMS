@@ -16,6 +16,11 @@ module: cart_sign_in
 ## Who reads it?
 - The Shipping Address widget (`_pg_sa_start_values()`) and the Express Order widget (`_eo_prefill_shipping_fields()`).
 - The classic pages, `get_shipping_address_and_arrival.php` and `get_express_order.php` (issue #19298), through the same `pg_checkout_account_name_read()`.
+
+## Does a name emptied on the classic Express Order page come back?
+- No. That page writes its fields again at every draw until the form is sent, and once more after a product is added by its quick add form. `pg_checkout_account_name_offer()` notes in the session (`ecommerce` > `account_names` by recipient) that the name was offered, `pg_checkout_account_name_sent()` that it was sent back empty: from then on it is not offered.
+- An address book entry is not covered by the note: it is written again after a quick add, as before.
+- The classic shipping step needs no note: a refused form keeps what was sent, and an address without a name does not pass.
 - The billing address needs nothing: every billing form already falls back from the order to the contact, field by field.
 
 ## What was the symptom?
