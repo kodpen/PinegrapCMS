@@ -1013,6 +1013,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
