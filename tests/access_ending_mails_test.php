@@ -280,7 +280,9 @@ $GLOBALS["lines"][13] = array("broken");', 'echo json_encode(array(pg_access_end
 // only.
 function test_access_ending_campaign_is_made_now()
 {
-	$body = pg_test_function_source('create_auto_email_campaigns');
+	// The writing may stand in a function of its own below the one callers use.
+	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	$body = substr($file, (int) strpos($file, 'function create_auto_email_campaigns('));
 
 	pg_assert_contains("'due_profile_id'", $body);
 	pg_assert_contains("AND (email_campaign_profiles.id = '", $body, 'one profile');
