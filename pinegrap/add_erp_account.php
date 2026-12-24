@@ -91,7 +91,7 @@ if (!$_POST) {
             }
 
             if (is_array($prefill)) {
-                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode') as $field) {
+                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode', 'language') as $field) {
                     $liveform->assign_field_value($field, (string) ($prefill[$field] ?? ''));
                 }
                 $liveform->assign_field_value('is_person', $prefill['is_person'] ? '1' : '0');

@@ -13,6 +13,7 @@ description: Start file of the application review desk (Forms › Application pr
 - Reviewers tab and "Give out entries": `application-review-reviewers.md`.
 - "My reviews" and the scoring screen: `application-review-my-reviews.md`; the outside juror's page: `application-review-jurors.md`; the correction link: `application-review-correction-link.md`.
 - Entries tab, combining and the cut: `application-review-ranking.md`; Decisions tab and e-mails: `application-review-decisions.md`; several entries of one person: `application-review-repeats.md`.
+- The pages, the search and the counts of the Entries and Decisions tabs: `application-lists-paged.md`.
 - Report tab and Excel, the API routes, MCP tools and the two events: `application-review-report.md`.
 
 ## How is a part added?

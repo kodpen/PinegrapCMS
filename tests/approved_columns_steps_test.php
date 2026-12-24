@@ -405,7 +405,7 @@ function test_approved_columns_readers_show_the_live_title()
 	}
 
 	ksort($found);
-	pg_assert_same(array('erp_cash_transactions', 'erp_cheques', 'erp_waybills'), array_keys($found));
+	pg_assert_same(array('erp_cash_transactions', 'erp_cheques'), array_keys($found));
 }
 
 function approved_columns_test_sources()

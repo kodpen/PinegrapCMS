@@ -1,7 +1,7 @@
 ---
 name: booking-deposit-order-names-day
-description: The line of a booking's deposit names the service, day, hour and staff member it holds: in the receipt e-mail, on the receipt page and on View Order, with a link to the booking for staff (#19477)
-module: booking_deposits, order_receipt_notes
+description: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order (with a link), the customer's order page, the Order View widget and the API (#19477)
+module: booking_deposits, order_receipt_notes, widgets_order_told
 ---
 
 ## Which booking does a deposit's order belong to?
@@ -21,8 +21,14 @@ module: booking_deposits, order_receipt_notes
 ## Is the staff member named only when the customer chose one?
 - No: the booking does not keep whether the customer picked a person or "Anyone available". The person it was given to is named, as every booking mail does, by the contact's name, never the login name.
 
+## And where the customer or an application reads the order (PR #19872)?
+- The order page in My Account (`get_view_order_screen_content.php`): the receipt's words under the line, no link and no staff note. The generated layout prints `$item['member_line']`; a page's own layout file without it gets the words above the order. Membership lines are not drawn there.
+- The Order View widget, so a designed receipt page and its e-mail too: item token `__item_booking` (plain text, in the item loop and the `order.items` list), else in the block above the order. `__item_member_line` does not carry it.
+- `GET /orders/{id}` (REST and MCP): `booking`, null for any other order: `id`, `order_item_id`, `service_name`, `staff_name`, `start_at`, `end_at`, `state` (a booking status, or `lapsed`, `lost`). Not in the list of orders nor in the answer of a change. `orders:read` is enough, as for the order itself.
+- An order without a deposit costs no query more: the order's own query asks for the booking's id (`pg_booking_deposit_order_column()`, over `bookings.idx_order_id`) and `pg_booking_deposit_of_order()` returns at 0. The widget had read it already with the receipt's notes.
+- Only the buyer reaches the page and the widget; both refuse anybody else before the booking is read.
+
 ## What does not carry it?
-- The customer's own order page in My Account (`get_view_order_screen_content.php`), pages with the Order View widget (`widgets_lists_order.php`), so a designed receipt page too, and the API's order. The API's booking names its order (`order_id`).
 - The booking widget's last screen after a deposit: still open in #19477.
 
 Tests: `tests/booking_deposit_order_test.php`

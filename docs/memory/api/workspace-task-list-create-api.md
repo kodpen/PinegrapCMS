@@ -4,7 +4,7 @@ description: GB4 (#14314) task list and create in the API/MCP: GET /workspace/ta
 ---
 
 ## Which filters does GET /workspace/tasks take?
-- Beside scope, status, department, channel, record, updated_since, delegate, agent_channels and made_by: `label` (a label id, -1 no label), `column` (a board column id), `search` (title words, `ws_text_like_sql()`), `priority` (one, or `hot` for urgent and high), `parent` (the sub-tasks of one task), `from` / `to` (due date range, YYYY-MM-DD; another form is 422).
+- Beside scope, status, department, channel, record, updated_since, delegate, agent_channels and made_by: `label` (a label id, -1 no label), `field` with `field_value` (`workspace/workspace-channel-board-list-read.md`), `column` (a board column id), `search` (title words, `ws_text_like_sql()`), `priority` (one, or `hot` for urgent and high), `parent` (the sub-tasks of one task), `from` / `to` (due date range, YYYY-MM-DD; another form is 422).
 - All go through `ws_tasks_list()` (`includes/workspace/tasks.php`) as SQL, so they narrow before the page is cut: `ws_tasks_label_sql()`, `ws_tasks_stage_sql()`, `t.parent_task_id`.
 - `column` places tasks as the Board does (`ws_channel_stage_of_task()`): the first column of a status also holds the tasks that name no other column of that status. A column the owner cannot read answers 422 on column, as one that is not there.
 

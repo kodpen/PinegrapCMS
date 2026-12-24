@@ -210,29 +210,15 @@ function api_app_agent_tab_data($app_data, $user) {
 
 	$out = array();
 
-	$agents = array();
+	$servers = array_filter($app_data, function ($app) {
+		return $app['kind'] === 'server';
+	});
 
-	foreach ($app_data as $id => $app) {
-
-		if ($app['kind'] !== 'server') {
-			continue;
-		}
-
-		$agent = ws_agent_app_setup_agent($id);
-
-		if ($agent) {
-			$agents[$id] = $agent;
-		}
-
-	}
+	$agents = array_intersect_key(ws_agent_app_setup_agents(), $servers);
 
 	$counts = ($agents && function_exists('ws_agent_request_counts')) ? ws_agent_request_counts(array_values($agents), time()) : array();
 
-	foreach ($app_data as $id => $app) {
-
-		if ($app['kind'] !== 'server') {
-			continue;
-		}
+	foreach ($servers as $id => $app) {
 
 		$refusal = ws_agent_app_setup_refusal(true, (int)$user['role'], $app);
 

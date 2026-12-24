@@ -27,7 +27,6 @@ description: Bug hunt that follows a small magazine's month (2026-12-23), from a
 - #19063: a deleted or incomplete category prints its code in the feed and the structured data.
 - #19064: a corrected title gives the feed item a new guid, so readers get it twice.
 - #19065: an article put back may not return to Fediverse followers (read in the code).
-- #19066: "More from the magazine" lists the open article itself.
 - Not walked: a picture gallery in an article (the templates carry one cover), merging two categories (there is no such action: each article is changed), clock changes, a real mail or feed reader.
 
 Related: docs/memory/designer/content-planned-ahead-hunt.md, docs/memory/designer/rss-feeds-hunt.md, docs/memory/platform/record-rename-address.md, docs/memory/designer/design-template-magazine-publishing.md

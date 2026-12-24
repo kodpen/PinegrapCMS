@@ -23,14 +23,14 @@ function faint_focus_rings_source($path)
 	return preg_replace('~/\*.*?\*/~s', '', (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path));
 }
 
-// The application row keeps its tint and gets an inset ring: the scroll box
-// around the rows clips anything drawn outside them.
+// The application row keeps its tint and gets an inset ring while its name,
+// the row's button, has the focus: the next row would cover an outer one.
 function test_faint_focus_rings_api_rows()
 {
 	$source = faint_focus_rings_source('api_settings.php');
 
-	pg_assert_contains('.api-row:focus-visible { outline: 2px solid var(--pg-primary-ink); outline-offset: -2px; }', $source);
-	pg_assert_same(0, preg_match('/\.api-row:focus-visible[^{]*\{[^}]*outline:\s*0/', $source), 'no row ring removed');
+	pg_assert_contains('.api-row:has(.api-open:focus-visible) { outline: 2px solid var(--pg-primary-ink); outline-offset: -2px; }', $source);
+	pg_assert_same(0, preg_match('/\.api-row[^{]*:focus-visible[^{]*\{[^}]*outline:\s*0/', $source), 'no row ring removed');
 }
 
 // The card clips outer rings, so the scroll region's ring is inset.

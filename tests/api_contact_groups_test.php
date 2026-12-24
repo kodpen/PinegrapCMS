@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
@@ -345,4 +346,99 @@ function test_api_contact_groups_scope_is_not_given_to_existing_keys()
 	$effective = api_effective_scopes(array('contact_groups:write'), api_contact_groups_test_owner(0));
 
 	pg_assert_true(in_array('contact_groups:read', $effective, true), 'write implies read once ticked');
+}
+
+// A rule set as the editor saves it: buyers in Japan or Canada who have
+// spent 150.00 of the shop's currency (15000 in minor units) or more.
+function api_contact_groups_test_rules()
+{
+	return array('match' => 'all', 'conditions' => array(
+		array('key' => 'order_total', 'op' => 'gte', 'value' => 15000),
+		array('match' => 'any', 'conditions' => array(
+			array('key' => 'country', 'op' => 'eq', 'value' => 'JP'),
+			array('key' => 'country', 'op' => 'eq', 'value' => 'CA'),
+		)),
+	));
+}
+
+function test_api_contact_groups_rules_are_read_in_the_stored_shape()
+{
+	$rules = api_contact_groups_test_rules();
+	$row = array(
+		'id' => '4', 'name' => 'Good buyers', 'description' => '', 'email_subscription' => '0',
+		'email_subscription_type' => 'open', 'created_username' => '', 'created_timestamp' => '0',
+		'last_modified_username' => '', 'last_modified_timestamp' => '0',
+		'kind' => 'dynamic', 'computed_at' => '0', 'rules' => json_encode($rules),
+	);
+
+	pg_assert_same($rules, api_contact_group_present($row, 0, true)['rules'], 'as stored');
+	pg_assert_same(null, api_contact_group_present($row, 0, false)['rules'], 'not told to the user role');
+	pg_assert_same(null, api_contact_group_present(array('rules' => '') + $row, 0, true)['rules'], 'none stored');
+	pg_assert_true(api_contact_group_may_rules(api_contact_groups_test_owner(2)), 'manager');
+	pg_assert_false(api_contact_group_may_rules(api_contact_groups_test_owner(3, true)), 'user role');
+}
+
+function test_api_contact_groups_rules_sent_are_laid_over_the_group()
+{
+	$rules = api_contact_groups_test_rules();
+	$stored = array('id' => 4, 'kind' => 'dynamic', 'rules' => json_encode($rules));
+
+	pg_assert_same(null, api_contact_group_rules_posted(array('name' => 'x'), $stored), 'neither sent: the rules are not touched');
+
+	$off = api_contact_group_rules_posted(array('by_rule' => false), $stored);
+
+	pg_assert_same('static', $off['kind'], 'switched off');
+	pg_assert_same($rules, json_decode($off['rules'], true), 'its rules are kept');
+
+	$new = api_contact_group_rules_posted(array('rules' => array('match' => 'any', 'conditions' => array(array('key' => 'city', 'op' => 'eq', 'value' => 'Montréal')))), $stored);
+
+	pg_assert_same('dynamic', $new['kind'], 'the switch stays');
+	pg_assert_same('{"match":"any","conditions":[{"key":"city","op":"eq","value":"Montréal"}]}', $new['rules'], 'the new rules replace the old');
+
+	pg_assert_same('static', api_contact_group_rules_posted(array('rules' => $rules))['kind'], 'a new group: rules alone do not turn it on');
+	pg_assert_same(array('dynamic', 2), array_slice(array_values(array_diff_key(api_contact_group_rules_posted(array('by_rule' => true, 'rules' => $rules)), array('rules' => 1))), 0, 2), 'a new group filled by rules');
+}
+
+function test_api_contact_groups_rules_go_through_the_screens_checks()
+{
+	$source = pg_test_function_source('api_contact_group_rules_or_fail');
+
+	foreach (array('api_contact_group_may_rules($owner)', 'pg_audience_ready()', 'pg_audience_rules_lost(', 'pg_audience_dynamic_rules()', 'pg_audience_save_refusals(') as $call) {
+		pg_assert_contains($call, $source, $call);
+	}
+
+	foreach (array('api_contact_groups_create', 'api_contact_groups_update') as $handler) {
+		$source = pg_test_function_source($handler);
+		$check = strpos($source, 'api_contact_group_rules_or_fail(');
+		$stop = strpos($source, 'api_dry_run_stop(');
+
+		pg_assert_true(($check !== false) && ($check < $stop), $handler . ' checks before the dry run stops');
+		pg_assert_true($stop < strpos($source, 'pg_audience_save('), $handler . ' writes after it');
+	}
+
+	pg_assert_same(array('id' => 4), api_contact_group_dry_run_detail(array('id' => 4), null), 'no rules sent: no count');
+	pg_assert_contains("\$detail['matching_contacts'] = pg_audience_count(", pg_test_function_source('api_contact_group_dry_run_detail'), 'the count of the screen');
+}
+
+function test_api_contact_groups_rules_help_names_every_condition()
+{
+	foreach (api_schema() as $route) {
+		if (!in_array($route['id'], array('contact_groups.create', 'contact_groups.update'), true)) {
+			continue;
+		}
+
+		$params = array_column($route['params'], null, 'name');
+
+		pg_assert_same('bool', $params['by_rule']['type'], $route['id'] . ' by_rule');
+		pg_assert_same('object', $params['rules']['type'], $route['id'] . ' rules');
+		pg_assert_same('contact_groups:write', $route['scope'], $route['id'] . ' needs no other permission');
+
+		foreach (pg_audience_conditions() as $key => $entry) {
+			pg_assert_same(1, preg_match('/\b' . $key . '\b/', $params['rules']['description']), $route['id'] . ' names ' . $key);
+
+			foreach ($entry['ops'] as $op) {
+				pg_assert_same(1, preg_match('/\b' . $op . '\b/', $params['rules']['description']), $route['id'] . ' names ' . $op);
+			}
+		}
+	}
 }

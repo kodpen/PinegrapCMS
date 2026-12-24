@@ -129,10 +129,10 @@ function test_market_visitor_jsonld_price()
 function test_market_visitor_site_search_prints_market_figures()
 {
 	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	$start = strpos($widgets, 'function _pg_sw_search_collect_one(');
+	$start = strpos($widgets, 'function _pg_sw_search_catalog_details(');
 	$codes = array(
 		'classic' => file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php'),
-		'designed' => substr($widgets, $start, strpos($widgets, "\nfunction ", $start + 10) - $start),
+		'designed' => substr($widgets, $start, strpos($widgets, "\nfunction _pg_sw_search_collect_one(", $start) - $start),
 	);
 
 	foreach ($codes as $name => $code) {
