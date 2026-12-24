@@ -71,7 +71,7 @@
 - erp-document-numbering.md: ERP document numbers: erp_next_number() inside the transaction, the three number styles (4.72), what issue_year holds and why, the series of each document kind, the doc_kind ENUM trap.
 - erp-document-template-css.md: CSS of the ERP document templates that dompdf reads its own way: overflow-wrap anywhere for long words (#11434), never text-transform uppercase
 - erp-document-templates-settings.md: Per-document template settings in erp_settings.php (config.erp_<doc>_template, $documents map, preview) and how placeholder references are built from data.
-- erp-draft-invoice-stale-save.md: Two people on one Draft Invoice: a save or an issue from a screen opened before another save is refused once, what was typed stays, a second press replaces; the digest it compares
+- erp-draft-invoice-stale-save.md: Two people on one Draft Invoice: a save or an issue from a screen opened before another save is refused once, what was typed stays, a second press replaces; the digest it compares [decision: decisions-made-product-325.md]
 - erp-e-document-guards.md: What stops a cancel under a send in flight and a hand-over to GİB of a cancelled invoice, and why the invoice screen prints a provider's refusal to cancel.
 - erp-edoc-account-autolink.md: Which provider cards ERP › Account sync links to accounts on its own after a read (erp_edoc_accounts_autolink()): active cards only, the shared number rule, what is left to the operator
 - erp-edoc-account-sync-hunt.md: Bug hunt of ERP › Account sync: no empty side aligned over the other, an unread write said, one send per account; what read clean and what is left
@@ -107,6 +107,7 @@
 - erp-fx-rate-on-a-document.md: Which exchange rate a saved foreign-currency form takes (empty box, typed, a recorded rate shown again on edit), how its source is shown, and the rate bounds of an expense [decision: decisions-made-schema-64.md]
 - erp-fx-rate-typed-check.md: What an ERP Exchange Rate box takes (one number, one decimal separator), which forms ask erp_fx_rate_typed_ok() before erp_fx_rate_in(), and why amounts keep erp_typed_number_ok() (#16649)
 - erp-fx-square-account.md: An ERP account kept in a foreign currency and at zero in it has no home currency balance: when the difference is written, on which date, what takes it back, the press for an old one [decision: decisions-made-product-317.md]
+- erp-goods-bought-in-parts-hunt.md: Goods bought from a supplier that arrive in parts, from the order to the profit report (bug hunt, 2026-12-24, PR #19447): how it is entered, what was fixed, read clean, left
 - erp-import-vat-report-hunt.md: The bug hunt of the ERP Import Accounts screen and the VAT report (2026-12-17): files read, what it fixed, what read clean, what was left
 - erp-input-keyboards.md: Phone keyboards of ERP boxes: liveform's opt-in autocapitalize, the till IBAN, the expense VKN/TCKN, the send-by-e-mail recipient list and the account card's e-mail, phone and postcode
 - erp-internal-waybill.md: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, one open waybill per address of an order, derived invoiced state, editor reuse, units and templates. [decision: decisions-made-schema-83.md]
@@ -176,7 +177,7 @@
 - erp-overdue-hunt.md: Bug hunt of the ERP overdue reminders and notices (notify.php, alerts.php, PR #17594): six faults fixed, the device-only digest's timeless read mark, what read clean, what was left
 - erp-overdue-menu-count.md: The ERP row's overdue count in the main menu, and the Workspace's scheduled overdue count and amount, read only settlements and live returns dated up to today
 - erp-overdue-reminders.md: ERP overdue receivable reminders (erp_overdue_check): thresholds, one summary per period, delivery channels, scheduling, recipients, Workspace collection follow-up.
-- erp-overdue-second-notice.md: ERP overdue round 2 (migration 4.56): candidate states, second notice at threshold+30, snooze, bell/menu badge, customer e-mail switches and stamps.
+- erp-overdue-second-notice.md: ERP overdue round 2 (migration 4.56): candidate states, second notice at threshold+30, snooze, bell/menu badge, customer e-mail switches and stamps. [decision: decisions-made-product-325.md]
 - erp-paged-account-list.md: ERP > Accounts reads 100 rows a batch from the server (#17940): the source and its gate, how amounts, credit limit and e-document notes are searched, the figures over the list, the collation trap
 - erp-parasut-accounts.md: Paraşüt's customer and supplier cards in ERP › Account sync (accounts capability): the lists a read pages through, archived and unlisted cards, card shape, writing a card, the linked card on invoices
 - erp-parasut-buyer-card-fill.md: A reused Paraşüt buyer card gets the order's details only in the fields it holds empty, in one PUT of the whole card; a refused user stops, any other refusal keeps the card (#12013, decision #2441)
@@ -231,7 +232,7 @@
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
 - erp-profit-report.md: ERP profit and loss (includes/erp/profit.php): what counts as revenue and cost, the optional uninvoiced orders, the negative margin text, and where a new cost or revenue source goes.
 - erp-profitability-hunt.md: The bug hunt of Accounting › Profitability and the order profit pass (2026-12-18): what it fixed, what it read clean, what was left
-- erp-purchase-order-double-press.md: Two people or two presses on one purchase order: a save from an outdated screen is refused once, the invoice draft is made under the row lock, status moves announce once.
+- erp-purchase-order-double-press.md: Two people or two presses on one purchase order: a save from an outdated screen is refused once, the invoice draft is made under the row lock, status moves announce once. [decision: decisions-made-product-325.md]
 - erp-purchase-order-rate-source.md: How a purchase order edited on another date knows whether its exchange rate was recorded or typed, though its table stores no source; what is still read as typed, and the day its PDF names
 - erp-purchase-orders.md: ERP purchase orders (10.58): own table and series, the line key that ties invoice lines back, status read from purchase invoices, the draft made from an order, API line keys.
 - erp-purchase-stock-count-hunt.md: The bug hunt of ERP purchase orders and stock counts (2026-12-17): the stale count screen, locked line writes, the API dry run's bundles; what read clean and what was left

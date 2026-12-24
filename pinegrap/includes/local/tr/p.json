@@ -3400,6 +3400,7 @@
     "Products Tax Rate": "Ürün Vergi Oranı",
     "Products With HTML Structure Errors": "HTML Yapı Hatası Olan Ürünler",
     "Products With a Weak SEO Score": "SEO Skoru Zayıf Ürünler",
+    "Products already on another purchase order: {var:1}. What is still to come is taken off their quantities.": "Başka bir satın alma siparişinde de bulunan ürün: {var:1}. Gelecek olan miktar, bu ürünlerin miktarından düşüldü.",
     "Products and <em>select</em>-type groups go to the detail page; <em>browse</em>-type groups open in place.": "Ürün ve <em>seç</em> tipi gruplar detay sayfasına gider; <em>tarama</em> tipi gruplar yerinde açılır.",
     "Products and Child Product Groups to Include": "Dahil Edilecek Ürünler ve Alt Ürün Grupları",
     "Products and groups": "Ürünler ve gruplar",

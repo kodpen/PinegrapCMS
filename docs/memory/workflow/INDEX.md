@@ -333,7 +333,10 @@
 - decisions-made-product-321.md: Decisions made, product part 321 (2026-12-23): a contact that starts not subscribed because nobody asked is marked, and only a given no counts as a refusal of its address
 - decisions-made-product-322.md: Decisions made, product part 322 (2026-12-23), the architect's calls: a table column's type change converts what names it, a repeating task's copy keeps its channel, who gets a team device token
 - decisions-made-product-323.md: Decisions made, product part 323 (2026-12-23): the shop moves or hands over one booking, an offer on a product group counts the groups under it, a saved order report holds the level Offer
-- decisions-made-product-324.md: Decisions made, product part 324 (2026-12-23), architect's calls: Offer level of Order Reports, a sheet's hidden rows, a removed status choice, a checkout's no, pg_ret, No zone, change cards
+- decisions-made-product-324.md: Decisions made, product part 324 (2026-12-23), Offer level of Order Reports, a sheet's hidden rows, a removed status choice, a checkout's no, pg_ret, No zone, new site in search engines
+- decisions-made-product-325.md: Decisions made, product part 325 (2026-12-23/24), architect: an order is shipped by facts, a donation takes no delivery note, joins wait for a flow, contact import and merge, the buyer's sheet
+- decisions-made-product-326.md: Decisions made, product part 326 (2026-12-24), architect: a product in no group, how a new page of a design starts, transit days, a typed number, access rules of the night's hunts
+- decisions-made-product-327.md: Decisions made, product part 327 (2026-12-23/24): owner polls 406 (the installer asks the country) and 407 (bank details from the ERP's bank account); architect: a site never installed
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
@@ -594,6 +597,7 @@
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace-90.md: Decisions made, workspace part 90 (2026-12-21): My Tasks opens as a Board with a channel Board's cards, a count on every view, agent channels' tasks shown until switched off
 - decisions-made-workspace-91.md: Decisions made, workspace part 91 (2026-12-23): task fields marked "On the card" show on every card and row of the task with no limit of two, as badges; a channel keeps up to 50 fields
+- decisions-made-workspace-92.md: Decisions made, Workspace part 92 (2026-12-24), architect: an archived department gives its lead no rights over people; its own tasks stay with the lead
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -618,6 +622,7 @@
 - drawing-shown-as-pictures.md: A drawing is shown to the owner in the agent channel as picture files, today and new each its own picture in one message, never as a live page with a switch (owner, 2026-12-08) [decision: here]
 - environment-variables-never-listed.md: A session never lists its environment variables, not even filtered: a key's value lands in the transcript. How a named variable is checked, what to do when a value was printed [decision: here]
 - git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files [decision: here]
+- github-limit-shared.md: GitHub's hourly API limit is one for the shared account: no session asks for checks in a loop, a holder's hunks are read through git, the open PR list once before a claim; what 2026-12-23 cost
 - github-rest-without-gh.md: GitHub from the owner's machine, where gh is not installed: the token from git credential fill, a REST helper, GraphQL for draft and ready, the ready label, reading CI, mergeable_state unstable
 - held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code [decision: here]
 - held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file [decision: here]
@@ -671,7 +676,7 @@
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - problem-report-reader-rule.md: Who reads a problem report, what a session does with a report's fault or a handed-over batch (bug issue or plan steps), never naming a site, Hostname or installation id
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
-- queue-limit.md: The queue limit: no new task while more than 80 PRs are open, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
+- queue-limit.md: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08) [decision: here]
