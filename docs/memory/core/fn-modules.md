@@ -665,7 +665,7 @@ description: Generated from the module field of the memory files: each includes/
 - `product_list`: [[list-icon-words-hidden]], [[main-menu-products-out-of-stock]], [[product-list-paging]], [[product-list-stock-views]], [[product-modify-dialog]], [[products-quick-edit-hunt]], [[screen-reader-user-hunt]]
 - `product_off_sale`: [[product-off-sale-goes-on]]
 - `product_own_picture`: [[product-own-picture]], [[product-picture-deleted]]
-- `product_parts`: [[assistant-product-guide]], [[product-pictures-card]], [[workspace-product-reach-change]]
+- `product_parts`: [[assistant-product-guide]], [[product-change-all-fields]], [[product-pictures-card]], [[workspace-product-reach-change]]
 - `product_pictures`: [[product-photos-renewed-hunt]], [[product-picture-deleted]], [[product-picture-other-site]]
 - `product_placeholder`: [[product-placeholder-picture]]
 - `product_questions`: [[comments-widget-two-forms]], [[product-question-shop-answer]], [[product-questions]], [[product-questions-hunt]], [[product-questions-output]]

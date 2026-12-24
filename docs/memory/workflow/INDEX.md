@@ -420,7 +420,7 @@
 - decisions-made-product-99.md: Decisions list, product part 99 (2026-11-22 on): the starter sites' three dead Twitter feeds leave both dumps (social links in the footer, two regions emptied); running sites only where untouched
 - decisions-made-product.md: Decisions list, product part: express order and order preview totals, cookie window as the only translated UI text, publish-only editing, robots.txt vs noindex, ERP limits, erasure.
 - decisions-made-schema-10.md: Decisions list, schema part 10 (2026-11-01 on): search engines appended to the visitors ENUM; the ActivityPub reactions table; the joined-a-group profile action; booking deposits
-- decisions-made-schema-100.md: Decisions made, schema part 100 (2026-12-24), owner: two columns for prices stated with their tax, config.ecommerce_prices_include_tax and orders.prices_include_tax
+- decisions-made-schema-100.md: Decisions made, schema part 100 (2026-12-24), owner: prices stated with their tax; orders.prices_include_tax is built, the setting is a config_text row, no config column
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
