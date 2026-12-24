@@ -22515,6 +22515,17 @@ const StyleDesigner = (function () {
         if (!c) return slot === 'city' ? _sdT('City') : _sdT('State / Province');
         return c.tr ? c.words[slot].tr : c.words[slot].other;
     }
+    // The store's word for its tax (VAT, GST, Sales tax) and whether an order
+    // asks the buyer's tax office, which only a Turkish or EU store does
+    // (regionData.country_words, pg_country_words_editor_config()).
+    function _sdTaxWord(vatText) {
+        var c = regionData && regionData.country_words;
+        return (c && c.tax && !c.vat) ? c.tax : vatText;
+    }
+    function _sdTaxOfficeAsked() {
+        var c = regionData && regionData.country_words;
+        return !c || c.tax_office !== false;
+    }
     function _sdAddrKey(text) {
         return String(text).replace(/[*:]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
     }
@@ -79996,8 +80007,8 @@ const StyleDesigner = (function () {
                                 ]),
                                 sem('div', 'form-text', _sdT('11 digits for a person, 10 for a company.'))
                             ]),
-                            fld('col-12 col-md-6 mb-3', _sdT('Tax Office'), 'tax_office', 'text')
-                        ]),
+                            _sdTaxOfficeAsked() ? fld('col-12 col-md-6 mb-3', _sdT('Tax Office'), 'tax_office', 'text') : null
+                        ].filter(Boolean)),
                         // Tax-exempt: only renders when site has both
                         // ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT enabled.
                         sem('div', 'pt-2 border-top mt-2', [
@@ -80092,7 +80103,7 @@ const StyleDesigner = (function () {
                                         // Discount — visible only when order has a discount
                                         totRow(_sdT('Discount'),        '__cart_discount',           'has_discount'),
                                         // Tax — visible only when ECOMMERCE_TAX is on AND order has tax
-                                        totRow(_sdT('VAT'),            '__cart_tax',                'has_tax'),
+                                        totRow(_sdTaxWord(_sdT('VAT')), '__cart_tax',                'has_tax'),
                                         // Shipping — visible only when ship cost > 0
                                         totRow(_sdT('Shipping'),          '__cart_shipping',           'has_shipping_cost'),
                                         // Gift card — visible only when GC redeemed
@@ -81965,7 +81976,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
                                         totalRow(_sdT('Discount'),     '__order_discount',  'text-success'),
-                                        totalRow(_sdT('Tax (VAT)'), '__order_tax',       ''),
+                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
@@ -82623,8 +82634,8 @@ const StyleDesigner = (function () {
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Tax') }, [
                             _swAcctField(_sdT('Tax Number'), apId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: '11' }] }),
-                            _swAcctField(_sdT('Tax Office'), apId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: '100' }] })
-                        ]),
+                            _sdTaxOfficeAsked() ? _swAcctField(_sdT('Tax Office'), apId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: [{ name: 'maxlength', value: '100' }] }) : null
+                        ].filter(Boolean)),
                         createNode('semantic', { tag: 'div', cssClass: 'd-flex flex-wrap gap-2 align-items-center mt-2', customName: _sdT('Buttons') }, [
                             _swAcctSubmit(_sdT('Save')),
                             createNode('content', { contentType: 'link', text: _sdT('Back to my account'), href: '#', cssClass: '',
@@ -83258,8 +83269,8 @@ const StyleDesigner = (function () {
                     ]),
                     createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Tax') }, [
                         _swAcctField(_sdT('Tax Number'), biId + '_taxno', 'text', 'tax_number', { colCss: 'col-sm-6', attrs: biMax(11) }),
-                        _swAcctField(_sdT('Tax Office'), biId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: biMax(100) })
-                    ]),
+                        _sdTaxOfficeAsked() ? _swAcctField(_sdT('Tax Office'), biId + '_taxoffice', 'text', 'tax_office', { colCss: 'col-sm-6', attrs: biMax(100) }) : null
+                    ].filter(Boolean)),
                     biOptional('has_custom_field_1', _swAcctField(_sdT('Custom field 1 label'), biId + '_cf1', 'text', 'custom_field_1', { attrs: biMax(255) }), '__custom_field_1_label'),
                     biOptional('has_custom_field_2', _swAcctField(_sdT('Custom field 2 label'), biId + '_cf2', 'text', 'custom_field_2', { attrs: biMax(255) }), '__custom_field_2_label'),
                     biOptional('has_po_number', _swAcctField(_sdT('PO Number'), biId + '_po', 'text', 'po_number', { attrs: biMax(50) })),

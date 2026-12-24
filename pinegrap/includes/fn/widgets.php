@@ -9830,13 +9830,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $billing_name = implode(' ', $billing_name_parts);
     // A province named like its city (İzmir / IZMIR) is written once, as
     // the address book widget does.
-    $billing_city_line_parts = array_filter(array(
-        trim((string)$order['billing_zip_code']),
-        trim((string)$order['billing_city']),
-        pg_order_view_same_place($order['billing_state'], $order['billing_city'])
-            ? '' : trim((string)$order['billing_state']),
-    ));
-    $billing_city_line = implode(' ', $billing_city_line_parts);
+    $billing_city_line = _pg_sw_list_order_city_line(
+        (string)$order['billing_zip_code'],
+        (string)$order['billing_city'],
+        (string)$order['billing_state'],
+        '',
+        (string)$order['billing_country']
+    );
     $billing_full_parts = array_filter(array(
         $billing_name,
         (string)$order['billing_company'],
@@ -9881,7 +9881,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         (string)($ship_to['zip_code'] ?? ''),
         (string)($ship_to['city'] ?? ''),
         (string)($ship_to['state'] ?? ''),
-        (string)($ship_to['district'] ?? '')
+        (string)($ship_to['district'] ?? ''),
+        (string)($ship_to['country'] ?? '')
     );
     $shipping_full_parts = array_filter(array(
         $shipping_name,

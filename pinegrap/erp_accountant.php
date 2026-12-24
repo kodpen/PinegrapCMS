@@ -1060,7 +1060,7 @@ pg_page_shell(array(
         'extra classes' => 'erp erp_accountant pg-measure-list',
         'icon' => 'erp',
         'heading' => lang('Accountant'),
-        'heading_description' => lang('The period\'s figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.'),
+        'heading_description' => h(lang(array('string' => 'The period\'s figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, {var:1}, receipts, balances and stock value, and the documents as they were issued.', 'vars' => erp_tax_label('tax')))),
         'cancel' => false,
     )) . '
 <main id="content" class="container-fluid">

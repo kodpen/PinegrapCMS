@@ -458,15 +458,16 @@ function pg_sw_list_order_sources()
     );
 }
 
-// "zip city state" of an address row, a state named like its city written
-// once, as the order view writes it.
-function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
+// "zip city state" of an address row, or "city, state zip" where the country
+// (ISO code) writes the postcode last (pg_country_place_line()); a state
+// named like its city is written once, as the order view writes it.
+function _pg_sw_list_order_city_line($zip, $city, $state, $district = '', $country = '')
 {
     $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
     // The district before the city, left out when it repeats the city, as
     // the panel's order screen prints it.
     $district = pg_order_view_district($district, $city);
-    return implode(' ', array_filter(array(trim((string)$zip), $district, trim((string)$city), $state)));
+    return pg_country_place_line($zip, $district, $city, $state, $country);
 }
 
 // The allow-listed values (pg_sw_entity_fields($entity)) a row of the
@@ -537,7 +538,7 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
     $full = implode(', ', array_filter(array(
         $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
+        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district'), $g('country')),
         isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
     )));
     $date = $g('arrival_date');
@@ -574,7 +575,7 @@ function pg_sw_list_order_item_ship_to($r)
     return implode(', ', array_filter(array(
         trim($g('st_first_name') . ' ' . $g('st_last_name')),
         trim($g('st_address_1')),
-        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
+        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district'), $g('st_country')),
         isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
     ), 'strlen'));
 }

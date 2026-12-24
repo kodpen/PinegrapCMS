@@ -226,7 +226,7 @@ function erp_address_from_ship_to($city, $state, $country_code, $district)
 /**
  * The place line of an address, written the way its country writes it:
  * "34710 Kadıköy İstanbul" in Turkey, "Austin, TX 78701" in North America
- * and Australia, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
+ * Australia and India, "London SW1A 1AA" in Britain, "10115 Berlin" in most of
  * Europe. The country's name follows when it is not the store's own, in the
  * language lang() speaks at that moment: the one the labels beside it on the
  * screen or the document are written in.
@@ -255,11 +255,14 @@ function erp_address_locality($parts, $country_code, $with_country = true)
         case 'US':
         case 'CA':
         case 'AU':
+        case 'IN':
             $line = $join(array($join(array($district, $city), ', '), $join(array($state, $postcode))), ', ');
             break;
 
         case 'GB':
         case 'IE':
+        case 'NZ':
+        case 'SG':
             $line = $join(array($district, $city, $state, $postcode));
             break;
 

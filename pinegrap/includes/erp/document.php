@@ -613,6 +613,15 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'proforma' => lang('PROFORMA INVOICE'),
     );
 
+    // A seller's country may ask for a title of its own ("Tax invoice").
+    if ((string) $invoice['direction'] !== 'purchase') {
+        $country_title = pg_country_invoice_title(erp_account_country(''), $doc_type, (int) $invoice['tax_total'], (string) $seller['vkn']);
+
+        if ($country_title !== '') {
+            $titles[$doc_type] = $country_title;
+        }
+    }
+
     $against_number = '';
     if ($is_return && ((int) $invoice['parent_invoice_id'] > 0)) {
         $against_number = (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice['parent_invoice_id'] . "'");

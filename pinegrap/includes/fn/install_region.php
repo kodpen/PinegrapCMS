@@ -201,6 +201,13 @@ function pg_install_region_for_country($country, $timezone = '')
         $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);
     }
 
+    // Where the tax is not VAT, documents start with the country's word for it.
+    $tax_name = pg_country_tax_name($country);
+
+    if ($tax_name !== '') {
+        $data['config']['erp_tax_name'] = array('string' => $tax_name);
+    }
+
     return $data;
 }
 

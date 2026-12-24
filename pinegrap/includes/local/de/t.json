@@ -1,5 +1,6 @@
 {
     "T": "A",
+    "TAX INVOICE": "STEUERRECHNUNG",
     "TTL": "TTL",
     "Tab": "Registerkarte",
     "Tab ": "Registerkarte ",
@@ -7252,6 +7253,7 @@
     "The period lock comes with the software update; run the update to use it.": "Die Periodensperre kommt mit dem Software-Update; führen Sie das Update aus, um sie zu nutzen.",
     "The period lock was lifted.": "Die Periodensperre wurde aufgehoben.",
     "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.": "Zahlen und Pakete des Zeitraums für den Steuerberater: Ein Paket ist eine ZIP-Datei mit einer Arbeitsmappe zu Verkäufen, Einkäufen, Rücksendungen, MwSt., Einnahmen, Salden und Bestandswert sowie den Belegen, wie sie ausgestellt wurden.",
+    "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, {var:1}, receipts, balances and stock value, and the documents as they were issued.": "Zahlen und Pakete des Zeitraums für den Steuerberater: Ein Paket ist eine ZIP-Datei mit einer Arbeitsmappe zu Verkäufen, Einkäufen, Rücksendungen, {var:1}, Einnahmen, Salden und Bestandswert sowie den Belegen, wie sie ausgestellt wurden.",
     "The permission could not be given.": "Die Berechtigung konnte nicht erteilt werden.",
     "The permission picker opens here, as Application Access draws it.": "Die Berechtigungsauswahl öffnet sich hier, wie „Anwendungszugriff“ sie zeichnet.",
     "The permission was not given, so nothing was connected.": "Die Berechtigung wurde nicht erteilt, daher wurde nichts verbunden.",
