@@ -1644,6 +1644,123 @@ function pg_comment_admin_addresses($page_address, $option_addresses, $editor_ad
 }
 
 /**
+ * Who gets which e-mail about one comment, so that an address gets one,
+ * whatever roles it has. The e-mail that carries the most to do wins: the
+ * administrators' (it has the moderation links), the one that answers a
+ * product question for its asker, the record's submitter's, the watchers'.
+ * Addresses are compared without case and outer spaces; an empty one is
+ * none. The comment's writer gets none of them but the administrators' list,
+ * which is taken as given: pg_comment_admin_addresses() has left the writer
+ * out, or kept them for the link that publishes a waiting comment. Pure.
+ *
+ * @param array $lists          addresses by role: administrator, asker, submitter, watcher
+ * @param mixed $writer_address the writer's address, '' for a guest
+ * @return array the four roles, each with the addresses its e-mail goes to
+ */
+function pg_comment_mail_recipients(array $lists, $writer_address = '')
+{
+    $key = function ($address) {
+        return (is_scalar($address) && !is_bool($address)) ? mb_strtolower(trim((string) $address), 'UTF-8') : '';
+    };
+    $seen = array();
+    $recipients = array();
+
+    foreach (array('administrator', 'asker', 'submitter', 'watcher') as $role) {
+        $recipients[$role] = array();
+
+        foreach ((array) ($lists[$role] ?? array()) as $address) {
+            $own = $key($address);
+
+            if (($own === '') || isset($seen[$own])) {
+                continue;
+            }
+
+            $seen[$own] = true;
+            $recipients[$role][] = trim((string) $address);
+        }
+
+        if (($role === 'administrator') && ($key($writer_address) !== '')) {
+            $seen[$key($writer_address)] = true;
+        }
+    }
+
+    return $recipients;
+}
+
+/**
+ * The addresses the administrators' e-mail about a comment goes to by its
+ * page's settings and its record as they are now, the writer's included. A
+ * comment from the Fediverse is told to the page's own address only
+ * (pg_ap_reply_stored()).
+ *
+ * @param int $comment_id
+ * @return string[]
+ */
+function pg_comment_admin_list($comment_id)
+{
+    $comment = db_item(
+        "SELECT
+            comments.item_type,
+            comments.item_id,
+            " . (pg_schema_has('comments', 'remote_id') ? 'comments.remote_id' : "'' AS remote_id") . ",
+            page.comments_administrator_email_to_email_address AS page_address,
+            page.comments_administrator_email_conditional_administrators AS conditional
+        FROM comments
+        LEFT JOIN page ON page.page_id = comments.page_id
+        WHERE comments.id = '" . (int) $comment_id . "'");
+
+    if (!is_array($comment) || !$comment) {
+        return array();
+    }
+
+    $form_id = ((string) $comment['remote_id'] === '') ? pg_comment_record_id($comment['item_type'], $comment['item_id']) : 0;
+    $options = array();
+    $editor = '';
+
+    if ($form_id > 0) {
+        if ((int) $comment['conditional'] === 1) {
+            $options = db_values(
+                "SELECT form_field_options.email_address
+                FROM forms
+                INNER JOIN form_data ON form_data.form_id = forms.id
+                INNER JOIN form_field_options ON
+                    (form_field_options.page_id = forms.page_id)
+                    AND (form_field_options.form_field_id = form_data.form_field_id)
+                    AND (form_field_options.value = form_data.data)
+                WHERE
+                    (forms.id = '" . $form_id . "')
+                    AND (form_field_options.email_address != '')");
+        }
+
+        $editor = db_value(
+            "SELECT user.user_email
+            FROM forms
+            LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
+            WHERE forms.id = '" . $form_id . "'");
+    }
+
+    return pg_comment_admin_addresses($comment['page_address'], $options, $editor);
+}
+
+/**
+ * The administrators who were told of a comment when it was written, for
+ * whoever publishes it later. An imported comment (import_items) told
+ * nobody.
+ *
+ * @param int $comment_id
+ * @return string[]
+ */
+function pg_comment_admin_told($comment_id)
+{
+    if (pg_schema_has('import_items', 'item_id')
+        && db_value("SELECT id FROM import_items WHERE (kind = 'comment') AND (item_id = '" . (int) $comment_id . "') LIMIT 1")) {
+        return array();
+    }
+
+    return pg_comment_admin_list($comment_id);
+}
+
+/**
  * Whether a thread's watchers may get the e-mail about a new comment by the
  * state of its record: a form record (item type submitted_form) only while
  * the record view on the thread's page shows it ('pass',

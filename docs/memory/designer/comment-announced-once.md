@@ -36,6 +36,6 @@ module: comment_announce
 - A comment hidden before the update cannot be told from one that waits: shown again, it is announced once more.
 
 ## What is not covered?
-- The moderators' e-mail stays as it was. The asker's e-mail about a product question goes by its own rule ([[product-questions-output]]).
+- The administrators' e-mail; who got it gets no other ([[comment-one-mail-per-address]]). The asker's e-mail about a product question goes by its own rule ([[product-questions-output]]).
 
 Related: docs/memory/designer/comments-watcher-mail.md, docs/memory/platform/scheduled-comment-claim.md, docs/memory/data/comments-table.md
