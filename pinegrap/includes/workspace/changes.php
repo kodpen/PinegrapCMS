@@ -4462,8 +4462,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        // A customer's name is one of the values the reader may not see.
-        if (!$sees && ws_change_decision_private($type)) {
+        // A customer's name is one of the values the reader may not see, and
+        // so is the name of a record only some people open.
+        if (!$sees && (ws_change_decision_private($type) || in_array($type, ws_change_record_gated(), true))) {
             $label = '';
         }
 

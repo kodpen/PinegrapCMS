@@ -145,10 +145,40 @@ function ws_change_reader_shown($type, $items)
 }
 
 /**
+ * The kinds without a right whose card is read by whoever may open the record
+ * the change is on (ws_change_reader_record()).
+ *
+ * @return string[]
+ */
+function ws_change_record_gated()
+{
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'plan_item', 'task_restore',
+        'menu_item', 'short_link', 'folder', 'glossary_term');
+}
+
+/**
+ * The kinds without a right whose card is read by whoever reads the channel
+ * it stands in. A kind without a right that is neither here nor in
+ * ws_change_record_gated(), nor has a gate of its own in ws_change_sees(),
+ * is read by the person who asked alone.
+ *
+ * @return string[]
+ */
+function ws_change_channel_read()
+{
+    return array(
+        'channel', 'channel_file', 'channel_note', 'memory', 'note_copy', 'note_word', 'mail_reply',
+        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer',
+        'page', 'page_new', 'page_publish', 'page_text', 'form_new', 'file', 'review_date', 'translation', 'translation_update',
+        'comment', 'redirect', 'setting', 'own_status', 'own_quiet_hours',
+    );
+}
+
+/**
  * Whether a reader sees a proposed change's values: they hold the kind's
- * right, and for a booking, which has none, reach that booking on the
- * agenda. One not made yet is seen by the person who asked and by whoever
- * reaches every booking.
+ * right, or, for a kind that has none, may open the record the change is on.
+ * A record not made yet is seen by the person who asked; a booking also by
+ * whoever reaches every booking, a table row by whoever reaches its table.
  *
  * @param array  $viewer
  * @param string $type
@@ -167,16 +197,43 @@ function ws_change_sees($viewer, $type, $right, $row)
         return ws_ai_mk_sees($viewer, (int) $row['record_id']);
     }
 
-    if ((string) $type !== 'booking') {
-        return (!function_exists('ws_ai_tk_sees') || ws_ai_tk_sees($viewer, (string) $type, $row))
-            && (!function_exists('ws_ai_bk_sees') || ws_ai_bk_sees($viewer, (string) $type, $row));
+    $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+
+    if ((string) $type === 'booking') {
+        return ((int) $row['record_id'] > 0)
+            ? ws_change_allowed($viewer, 'booking', (int) $row['record_id'])
+            : ($asker || (ws_ai_agenda_booking_scope($viewer) === null));
+    }
+
+    // A task's note, a time entry; a board's columns and fields.
+    if (in_array((string) $type, array('task_note_edit', 'task_time'), true)) {
+        return ws_ai_tk_sees($viewer, (string) $type, $row);
+    }
+
+    if (isset(ws_ai_bk_scopes()[(string) $type])) {
+        return ws_ai_bk_sees($viewer, (string) $type, $row);
+    }
+
+    if (((string) $right !== '') || $asker || in_array((string) $type, ws_change_channel_read(), true)) {
+        return true;
+    }
+
+    if (!in_array((string) $type, ws_change_record_gated(), true)) {
+        return false;
     }
 
     if ((int) $row['record_id'] > 0) {
-        return ws_change_allowed($viewer, 'booking', (int) $row['record_id']);
+        return ws_change_reader_record($viewer, $type, (int) $row['record_id']) !== null;
     }
 
-    return ((int) $row['requested_by'] === (int) $viewer['id']) || (ws_ai_agenda_booking_scope($viewer) === null);
+    if ((string) $type === 'table_row') {
+        $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
+        $table_id = (int) ($values['table_id'] ?? 0);
+
+        return ($table_id > 0) && (ws_wtable_access($viewer, ws_wtable($table_id)) !== '');
+    }
+
+    return in_array((string) $type, array('menu_item', 'short_link', 'folder', 'glossary_term'), true) && ws_change_allowed($viewer, $type, 0);
 }
 
 /**
@@ -400,14 +457,43 @@ function ws_change_point_show($viewer, $point, $id, $refs)
 function ws_change_reader_name($viewer, $type, $id)
 {
     $id = (int) $id;
+
+    if (in_array((string) $type, array('task_note_edit', 'task_time', 'task_restore'), true)) {
+        return ws_ai_tk_name($viewer, (string) $type, $id);
+    }
+
+    $record = ws_change_reader_record($viewer, $type, $id);
+
+    if ($record === null) {
+        return '';
+    }
+
+    return in_array((string) $type, array('note', 'note_keep'), true)
+        ? ws_note_lock_name($viewer, $record)
+        : ws_change_record_name($type, $record);
+}
+
+/**
+ * The record without a tag a change is made on, for a reader who may open it;
+ * null for anybody else, for a record that is gone and for a kind not named
+ * here. It names the record (ws_change_reader_name()) and opens the card's
+ * values (ws_change_sees()).
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $id
+ * @return array|null
+ */
+function ws_change_reader_record($viewer, $type, $id)
+{
+    $id = (int) $id;
     $record = null;
 
     switch ((string) $type) {
         case 'note':
         case 'note_keep':
-            $note = ws_note_for($viewer, $id, 'view');
-
-            return $note ? ws_note_lock_name($viewer, $note) : '';
+            $record = ws_note_for($viewer, $id, 'view');
+            break;
 
         case 'note_group':
             $record = ws_note_group_reached($viewer, $id);
@@ -432,10 +518,9 @@ function ws_change_reader_name($viewer, $type, $id)
             $record = (is_array($record) && (ws_wtable_access($viewer, ws_wtable((int) $record['table_id'])) !== '')) ? $record : null;
             break;
 
-        case 'task_note_edit':
-        case 'task_time':
         case 'task_restore':
-            return ws_ai_tk_name($viewer, (string) $type, $id);
+            $record = (ws_ai_tk_name($viewer, 'task_restore', $id) !== '') ? array('id' => $id) : null;
+            break;
 
         case 'board_column':
         case 'board_field':
@@ -466,5 +551,5 @@ function ws_change_reader_name($viewer, $type, $id)
             break;
     }
 
-    return is_array($record) ? ws_change_record_name($type, $record) : '';
+    return is_array($record) ? $record : null;
 }
