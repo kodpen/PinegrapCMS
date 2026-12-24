@@ -66,7 +66,7 @@ $bm_context = pg_booking_message_context($bm_row) + array(
 if (!$bm_post && !empty($_GET['ics'])) {
     header('Content-Type: text/calendar; charset=utf-8');
     header('Content-Disposition: attachment; filename="booking-' . $bm_id . '.ics"');
-    print pg_booking_ics($bm_row, $bm_context, $bm_now);
+    print pg_booking_ics($bm_row, $bm_context + array('person' => pg_booking_message_person($bm_row)), $bm_now);
     exit;
 }
 

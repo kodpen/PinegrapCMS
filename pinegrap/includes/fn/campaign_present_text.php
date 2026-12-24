@@ -257,7 +257,7 @@ function pg_campaign_present_rows($condition, $limit)
  * from the record as it is now. Null when the record is gone.
  *
  * @param array $row
- * @return array|null fields, data
+ * @return array|null fields, data, person (a booking's: pg_booking_message_person())
  */
 function pg_campaign_present_action_data(array $row)
 {
@@ -285,7 +285,11 @@ function pg_campaign_present_action_data(array $row)
         $values = pg_booking_message_values($booking, pg_booking_message_context($booking));
         $values['service'] = pg_tr_data_text($values['service']);
 
-        return array('fields' => pg_booking_mail_fields($values), 'data' => array('booking' => $booking));
+        return array(
+            'fields' => pg_booking_mail_fields($values),
+            'data'   => array('booking' => $booking),
+            'person' => pg_booking_message_person($booking),
+        );
     }
 
     if ($action === 'order_review_request') {
@@ -386,7 +390,7 @@ function pg_campaign_present_text(array $row, array &$drawn)
             return null;
         }
 
-        $subject = (string) $row['profile_subject'];
+        $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];
         $body = (string) $row['profile_body'];
 
         if ($html) {
