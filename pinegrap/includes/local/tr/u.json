@@ -844,6 +844,7 @@
     "up {var:1}%": "%{var:1} arttı",
     "up-sell message off": "yukarı satış kapalı",
     "up-sell message on": "yukarı satış açık",
+    "upcoming bookings": "yaklaşan randevular",
     "update, channel, beta, stable, version": "update, channel, beta, stable, version, guncelleme, güncelleme, kanal, kararli, surum, sürüm",
     "update, new record": "güncelle, yeni kayıt",
     "updated": "güncellendiğinde",

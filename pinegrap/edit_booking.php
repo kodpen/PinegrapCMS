@@ -27,6 +27,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_again.php');
 
 $user = validate_user();
 
@@ -154,6 +155,24 @@ if ($_POST) {
 
     // A change to a booking.
     $back = 'edit_booking.php?id=' . $booking_id;
+
+    // "Send the link again" sends what is stored: nothing of the form is
+    // saved with it.
+    if (isset($_POST['submit_send_link'])) {
+        $link_answer = pg_booking_link_again_send($booking_id, $booking_now);
+        $link_text = pg_booking_link_again_text($link_answer, trim((string) $booking['email']));
+
+        $liveform->remove_form();
+        $notice = new liveform('edit_booking');
+
+        if ($link_answer === 'sent') {
+            $notice->add_notice(h($link_text));
+        } else {
+            $notice->add_error(h($link_text));
+        }
+
+        go($back);
+    }
 
     // The move: a refusal stays on the step with its choices, a finished one
     // and a booking that cannot move any more go back to the booking.
@@ -623,6 +642,13 @@ if (((int) $user['role'] <= 2) || !empty($user['manage_contacts'])) {
     }
 }
 
+// The confirmation e-mail once more, with a manage link that opens. The
+// button belongs to a form of its own: Enter in a field of the booking has
+// to save, not send.
+$link_button = pg_booking_link_again_open($booking, pg_booking_key(), $booking_now)
+    ? '<button type="submit" name="submit_send_link" value="1" form="booking_link_form" class="pg-button pg-button-quiet pg-button-sm"><span class="bi bi-envelope" aria-hidden="true"></span>' . h(lang('Send the link again')) . '</button>'
+    : '';
+
 $facts = array(
     lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
     lang('Service') => h($service_name),
@@ -722,6 +748,10 @@ pg_page_shell(array(
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     ' . $move_notice . '
+    ' . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
+    </form>' : '') . '
     <form action="edit_booking.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
@@ -729,7 +759,7 @@ pg_page_shell(array(
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
-                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . $contact_link . '</div>
+                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . (($link_button . $contact_link !== '') ? '<div class="d-flex flex-wrap gap-3">' . $link_button . $contact_link . '</div>' : '') . '</div>
                     <div class="card-body">
                         ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">
