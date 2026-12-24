@@ -113,3 +113,110 @@ div#pg-chat-site .pinegrap-chat-header {
 div#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header {
     padding-right: 42px !important;
 }
+
+/* ── Icons that point sideways ────────────────────────────────────────
+   Mirrored where the text around them runs from right to left. The drawing
+   (::before) is turned and not the element, whose own transform a design may
+   use. Not here, since they look the same on every page: play and other media
+   signs, clocks, brands, telephones, checks, digits and letters, road signs,
+   and signs that show an alignment.
+   pg-no-flip-rtl keeps an icon as drawn (the tick in the designer's icon
+   settings), and so does everything inside an element with it; an icon with
+   pg-flip-rtl (_SD_BLOCK_CSS) and the arrows of the picture viewer
+   (pg_lightbox.css) and of a prototype (prototype.php) are turned by their own rule already. */
+[dir="rtl"] {
+    --pg-icon-turn: -1;
+}
+
+[dir="ltr"],
+.pgl-nav,
+.pg-proto-nav,
+.pg-flip-rtl,
+.pg-no-flip-rtl {
+    --pg-icon-turn: 1;
+}
+
+.bi-arrow-90deg-left::before,
+.bi-arrow-90deg-right::before,
+.bi-arrow-bar-left::before,
+.bi-arrow-bar-right::before,
+.bi-arrow-down-left::before,
+.bi-arrow-down-left-circle::before,
+.bi-arrow-down-left-circle-fill::before,
+.bi-arrow-down-left-square::before,
+.bi-arrow-down-left-square-fill::before,
+.bi-arrow-down-right::before,
+.bi-arrow-down-right-circle::before,
+.bi-arrow-down-right-circle-fill::before,
+.bi-arrow-down-right-square::before,
+.bi-arrow-down-right-square-fill::before,
+.bi-arrow-left::before,
+.bi-arrow-left-circle::before,
+.bi-arrow-left-circle-fill::before,
+.bi-arrow-left-short::before,
+.bi-arrow-left-square::before,
+.bi-arrow-left-square-fill::before,
+.bi-arrow-return-left::before,
+.bi-arrow-return-right::before,
+.bi-arrow-right::before,
+.bi-arrow-right-circle::before,
+.bi-arrow-right-circle-fill::before,
+.bi-arrow-right-short::before,
+.bi-arrow-right-square::before,
+.bi-arrow-right-square-fill::before,
+.bi-arrow-up-left::before,
+.bi-arrow-up-left-circle::before,
+.bi-arrow-up-left-circle-fill::before,
+.bi-arrow-up-left-square::before,
+.bi-arrow-up-left-square-fill::before,
+.bi-arrow-up-right::before,
+.bi-arrow-up-right-circle::before,
+.bi-arrow-up-right-circle-fill::before,
+.bi-arrow-up-right-square::before,
+.bi-arrow-up-right-square-fill::before,
+.bi-backspace::before,
+.bi-backspace-fill::before,
+.bi-backspace-reverse::before,
+.bi-backspace-reverse-fill::before,
+.bi-box-arrow-down-left::before,
+.bi-box-arrow-down-right::before,
+.bi-box-arrow-in-down-left::before,
+.bi-box-arrow-in-down-right::before,
+.bi-box-arrow-in-left::before,
+.bi-box-arrow-in-right::before,
+.bi-box-arrow-in-up-left::before,
+.bi-box-arrow-in-up-right::before,
+.bi-box-arrow-left::before,
+.bi-box-arrow-right::before,
+.bi-box-arrow-up-left::before,
+.bi-box-arrow-up-right::before,
+.bi-caret-left::before,
+.bi-caret-left-fill::before,
+.bi-caret-left-square::before,
+.bi-caret-left-square-fill::before,
+.bi-caret-right::before,
+.bi-caret-right-fill::before,
+.bi-caret-right-square::before,
+.bi-caret-right-square-fill::before,
+.bi-chevron-bar-left::before,
+.bi-chevron-bar-right::before,
+.bi-chevron-compact-left::before,
+.bi-chevron-compact-right::before,
+.bi-chevron-double-left::before,
+.bi-chevron-double-right::before,
+.bi-chevron-left::before,
+.bi-chevron-right::before,
+.bi-forward::before,
+.bi-forward-fill::before,
+.bi-indent::before,
+.bi-reply::before,
+.bi-reply-all::before,
+.bi-reply-all-fill::before,
+.bi-reply-fill::before,
+.bi-send::before,
+.bi-send-fill::before,
+.bi-text-indent-left::before,
+.bi-text-indent-right::before,
+.bi-unindent::before {
+    transform: scaleX(var(--pg-icon-turn, 1));
+}

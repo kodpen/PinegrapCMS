@@ -171,3 +171,72 @@ function test_text_direction_texts_stay_plain()
 		pg_assert_true((bool) preg_match('~^' . preg_quote($selector, '~') . ',$~m', strstr($css, 'unicode-bidi: plaintext', true)), 'a text container: ' . $selector);
 	}
 }
+
+// Which icons are mirrored is said twice, in the stylesheet and in the
+// designer, which offers its tick under those alone. Both are held against
+// the names of the icon font.
+function test_text_direction_sideways_icons()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+	preg_match_all('~^\.(bi-[a-z0-9-]+)::before~m', $css, $listed);
+	preg_match_all('~^\.(bi-[a-z0-9-]+)::before~m', file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css'), $font);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_same(1, preg_match('~var _SD_ICON_SIDEWAYS = /(\^bi-[^\n]+\$)/;~', $source, $pattern), 'the designer has its list');
+
+	$sideways = array_values(preg_grep('~' . $pattern[1] . '~', array_unique($font[1])));
+	sort($sideways);
+	$in_css = $listed[1];
+	sort($in_css);
+	pg_assert_same($in_css, $sideways, 'the two lists are one');
+
+	// Every arrow, chevron and caret of the font that names a side.
+	foreach (preg_grep('~^bi-(arrow|box-arrow|chevron|caret)-.*(left|right)~', array_unique($font[1])) as $name) {
+		pg_assert_same(!in_array($name, array('bi-arrow-left-right'), true), in_array($name, $in_css, true), $name);
+	}
+
+	foreach (array('bi-reply', 'bi-forward-fill', 'bi-indent', 'bi-unindent', 'bi-box-arrow-in-right', 'bi-send') as $name) {
+		pg_assert_true(in_array($name, $in_css, true), $name . ' is mirrored');
+	}
+
+	foreach (array('bi-play-fill', 'bi-skip-forward', 'bi-fast-forward', 'bi-clock', 'bi-arrow-clockwise', 'bi-facebook', 'bi-telephone', 'bi-telephone-forward', 'bi-check', 'bi-send-check', 'bi-1-circle', 'bi-type', 'bi-arrow-up', 'bi-chevron-down', 'bi-sign-turn-left', 'bi-text-left') as $name) {
+		pg_assert_false(in_array($name, $in_css, true), $name . ' stays');
+	}
+
+	// An icon turned by its own rule, or kept, is not turned here.
+	pg_assert_contains(".pgl-nav,\n.pg-proto-nav,\n.pg-flip-rtl,\n.pg-no-flip-rtl {\n    --pg-icon-turn: 1;", str_replace("\r\n", "\n", $css));
+}
+
+// The tick "Keep as drawn on right-to-left pages" in the designer.
+function test_text_direction_icon_tick()
+{
+	$source = str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$from = strpos($source, '    var _SD_ICON_SIDEWAYS');
+	$code = substr($source, $from, strpos($source, '    // The options section for such an element: the icon') - $from);
+	$file = tempnam(sys_get_temp_dir(), 'pg');
+	file_put_contents($file, 'function esc(s) { return s; } function _sdT(s) { return s; } function row(l, c) { return l + c; } function swAttr(a, on) { return a + (on ? " checked" : ""); }' . "\n" . $code . '
+		console.log(JSON.stringify([
+			_sdIconKeepClass("ms-2 pg-flip-rtl", true), _sdIconKeepClass("ms-2 pg-no-flip-rtl", false),
+			_sdIconKeepClass("", true), _sdIconKeepClass("pg-flip-rtl", false),
+			_sdIconKeepRow({ props: {} }, "bi-star"),
+			/ checked/.test(_sdIconKeepRow({ props: { cssClass: "a pg-no-flip-rtl" } }, "bi-arrow-right")),
+			/ checked/.test(_sdIconKeepRow({ props: {} }, "bi-arrow-right"))
+		]));');
+	$out = json_decode((string) shell_exec('node ' . escapeshellarg($file)), true);
+	unlink($file);
+
+	pg_assert_same(array('ms-2 pg-no-flip-rtl', 'ms-2', 'pg-no-flip-rtl', 'pg-flip-rtl', '', true, false), $out);
+	pg_assert_same(2, substr_count($source, ') + _sdIconKeepRow(n, '), 'an icon, and an element drawn as one');
+	pg_assert_contains('_sdConsoleHookScript() + _sdRtlSheet() +', $source, 'the canvas');
+	pg_assert_contains('_baseTag + _sdRtlSheet())', $source, 'the preview');
+}
+
+// The full screen picture viewer goes the way the page reads; on a page read
+// from left to right its script stays as it was.
+function test_text_direction_picture_viewer_option()
+{
+	pg_assert_same('', pg_fancybox_rtl_option('en'));
+	pg_assert_same('', pg_fancybox_rtl_option('tr'));
+	pg_assert_same('Carousel:{rtl:true},', pg_fancybox_rtl_option('ar'));
+	pg_assert_same('Carousel:{rtl:true},', pg_fancybox_rtl_option('he'));
+	pg_assert_contains("'var opts={' . pg_fancybox_rtl_option(pg_tr_mail_language()) . 'Hash:false,", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
+}

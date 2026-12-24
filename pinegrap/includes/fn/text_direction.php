@@ -8,7 +8,7 @@
  *
  *   - Bootstrap's own right-to-left file in place of the usual one,
  *   - assets/css/pg_rtl.css: the software's own texts take the direction of
- *     their first letter,
+ *     their first letter, and icons that point sideways are mirrored,
  *   - a left-to-right mark before a telephone number and a signed amount,
  *     which the browser would otherwise show turned round ("4567 123 50 971+",
  *     "$36.50-"),

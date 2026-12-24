@@ -5528,7 +5528,7 @@ function _pg_fancybox_assets_once()
          // The viewer names a picture after data-alt, else "Image #0": the
          // link's own name or its picture's alt is given first.
          . '<script>(function(){'
-         . 'var opts={Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
+         . 'var opts={' . pg_fancybox_rtl_option(pg_tr_mail_language()) . 'Hash:false,l10n:' . json_encode(pg_fancybox_words(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '};'
          . 'function names(){'
          .   'document.querySelectorAll("[data-fancybox]:not([data-alt])").forEach(function(a){'
          .     'var i=a.querySelector("img"),n=a.getAttribute("aria-label")||(i&&i.getAttribute("alt"))||a.getAttribute("title");'
@@ -5544,6 +5544,19 @@ function _pg_fancybox_assets_once()
          . '};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",pgInit);}else{pgInit();}'
          . '})();</script>';
+}
+
+/**
+ * The option by which the picture viewer goes from right to left on a page in
+ * such a language: next stands on the left, and the arrow keys and the swipe
+ * follow. '' for any other language.
+ *
+ * @param string $language the language the page is drawn in
+ * @return string
+ */
+function pg_fancybox_rtl_option($language)
+{
+    return pg_tr_language_rtl($language) ? 'Carousel:{rtl:true},' : '';
 }
 
 /**
