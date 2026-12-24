@@ -11,13 +11,12 @@ module: preorder
 
 ## How is a pre-order product sold?
 - On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with the pre-order, so every stock gate of cart and checkout lets it through unchanged.
-- Turned on it needs a date after today (`pg_preorder_problem()`); the screen and the API refuse otherwise instead of saving it off.
+- Turned on it needs a date after today (`pg_preorder_problem()`); the screen and the API refuse otherwise.
 
 ## When does a pre-order run?
-- `pg_preorder_active()`: flag set, date after today, and no stock in hand (a tracked product with quantity above 0 ships now; untracked: the date alone). Readers decide live, so an ended pre-order disappears at once.
-- `pg_preorder_end_hourly()` (job.php) clears the flag where the date has come or stock is in, 500 rows a pass; both others stay.
+- `pg_preorder_active()`: flag set, date after today, and no stock in hand (a tracked product with quantity above 0 ships now; untracked: the date alone). Readers decide live.
+- `pg_preorder_end_hourly()` (job.php) clears the flag where the date has come or stock is in, 500 rows a pass.
 - A copied product keeps a running pre-order, never an ended one (`pg_product_copy_preorder_date()`, `duplicate-product-copy-parts.md`).
-
 - A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
@@ -31,8 +30,7 @@ module: preorder
 - The classic checkout's Shipping Address and Arrival step (`shipping_address_and_arrival.php`, classic page and widget) refuses the same day where it is chosen (`pg_sa_preorder_arrival_message()`).
 
 ## When is an advance order sent?
-- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now frees all.
-- Files: `preorder-file-opens-on-its-day.md`.
+- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now frees all. Files: `preorder-file-opens-on-its-day.md`.
 
 ## What does the API carry?
 - `products.preorder_date`: the running pre-order's day or null; a write with a date after today starts it (back order on), null or '' ends it, 422 otherwise, 503 before the step.
