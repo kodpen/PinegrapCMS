@@ -161,7 +161,7 @@ $request_pages[] = array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('We send the quote there within a working day, with what it is based on.'),
             lang('Accept it, and a courier collects the old phone when the new one arrives.'),
-            lang('Once we have checked the phone, the credit comes off your order or back to your card.'),
+            lang('Once we have checked the phone, the credit comes off your order or back to you.'),
         ), lang('Good to know'), array(
             lang('A broken phone still has value: send it in whatever its state.'),
             lang('Back up your phone and sign out of your accounts before it leaves you.'),

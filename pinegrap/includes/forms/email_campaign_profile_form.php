@@ -1072,6 +1072,27 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
 }
 
 /**
+ * The line under the subject that says where its translations are, on a shop
+ * with a website in more than one language. Only whom the Translations screen
+ * admits gets the link.
+ *
+ * @param array $user the signed-in user
+ * @return string HTML, '' when there is nothing to translate into
+ */
+function pg_email_campaign_profile_words_note($user)
+{
+    if (!defined('ECOMMERCE') || !ECOMMERCE || !pg_tr_served_languages()) {
+        return '';
+    }
+
+    $link = ((int) $user['role'] <= 2)
+        ? ' <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/translations.php?group=mails">' . h(lang('Open the Translations screen')) . '</a>' : '';
+
+    return '
+                                    <div class="form-text" id="subject_words_note">' . h(lang('An e-mail about an order goes out in the language the customer ordered in: the subject and the plain text are translated on the Translations screen, under Automatic e-mails.')) . $link . '</div>';
+}
+
+/**
  * The form column (four field cards) and the sticky status column (status
  * and purpose) of the form; the screen wraps them in a row with its save bar.
  *
@@ -1098,6 +1119,7 @@ function pg_email_campaign_profile_calendar_options($options, $keep_id, $row)
 function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0, $keep_pages = array(), $profile_id = 0)
 {
     $rows = pg_email_campaign_profile_action_rows($liveform->get_field_value('action'));
+    $words_note = pg_email_campaign_profile_words_note($user);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 
@@ -1337,7 +1359,7 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                             <div class="row">
                                 <div class="col-12 my-3">
                                     <label for="subject" class="form-label">' . lang('Subject') . '</label>
-                                    ' . $liveform->output_field(array('type'=>'text', 'name'=>'subject', 'id'=>'subject', 'placeholder'=>lang('Subject'), 'maxlength'=>'255', 'class'=>'form-control', 'required'=>'required')) . '
+                                    ' . $liveform->output_field(array('type'=>'text', 'name'=>'subject', 'id'=>'subject', 'placeholder'=>lang('Subject'), 'maxlength'=>'255', 'class'=>'form-control', 'required'=>'required') + (($words_note === '') ? array() : array('aria-describedby'=>'subject_words_note'))) . $words_note . '
                                 </div>
                                 <div class="col-12 my-1">
                                     <fieldset>

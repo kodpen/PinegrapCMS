@@ -131,8 +131,9 @@ function test_workspace_ai_module_reads_catalogue_matches_routes()
 			pg_assert_same($kind['scope'], $route['scope'], $kind[$which] . ' is under ' . $kind['scope']);
 			// An application's / commands may sit with the agents' plumbing
 			// in the register; the list the person types from is read here.
+			// Decisions sit with the channels they are taken in.
 			$family = ws_ai_parity_family_of($kind[$which], $families);
-			pg_assert_true(($family === $area_family[$kind['area']]) || (($key === 'commands') && ($family === 'agents')), $kind[$which] . ' is in its family');
+			pg_assert_true(($family === $area_family[$kind['area']]) || (($key === 'commands') && ($family === 'agents')) || (($key === 'decisions') && ($family === 'channels')), $kind[$which] . ' is in its family');
 			if ($which === 'get') {
 				pg_assert_contains('{id}', $route['path'], $kind['get'] . ' takes the id in its path');
 				continue;

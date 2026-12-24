@@ -1541,8 +1541,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // What a reset does to the values sealed with the key, counted per area
     // under the switch: those the re-seal registry carries over are sealed
     // again in the same save; the rest (signed-in devices, and any area the
-    // registry does not list) are lost, and the save asks for the
-    // confirmation box only when that list is not empty.
+    // registry does not list) are lost, and the links already sent stop
+    // working. The save asks for the confirmation box only when there is one
+    // of these.
     $encryption_key_reset_losses = '';
     $encryption_key_reset_split = pg_encryption_key_reset_split(
         pg_encryption_key_reset_counts(pg_encryption_key_reset_source()),
@@ -1568,14 +1569,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                 </div>';
     }
 
-    if ($encryption_key_reset_split['lost']) {
+    $encryption_key_reset_links = pg_encryption_key_link_text(pg_encryption_key_link_counts(time()));
+
+    if ($encryption_key_reset_split['lost'] || ($encryption_key_reset_links !== '')) {
         $encryption_key_reset_losses .= '
-                                                <div id="ecommerce_reset_encryption_key_losses" class="mt-3">
+                                                <div id="ecommerce_reset_encryption_key_losses" class="mt-3">'
+                                                    . ($encryption_key_reset_split['lost'] ? '
                                                     <div class="form-text">' . lang('These cannot be carried over to the new key and will have to be set up again after a reset:') . '</div>
-                                                    ' . $encryption_key_reset_list($encryption_key_reset_split['lost']) . '
+                                                    ' . $encryption_key_reset_list($encryption_key_reset_split['lost']) : '')
+                                                    . (($encryption_key_reset_links !== '') ? '
+                                                    <div class="form-text mb-2" id="ecommerce_reset_encryption_key_links">' . h($encryption_key_reset_links) . '</div>' : '') . '
                                                     <div class="form-field mb-0">
                                                         <input value="1"' . $ecommerce_reset_encryption_key_disabled . ' class="check" type="checkbox" id="ecommerce_reset_encryption_key_confirm" name="ecommerce_reset_encryption_key_confirm"/>
-                                                        <label class="fg-danger" for="ecommerce_reset_encryption_key_confirm">' . lang('I understand these will have to be set up again') . '</label>
+                                                        <label class="fg-danger" for="ecommerce_reset_encryption_key_confirm">' . (($encryption_key_reset_links !== '') ? lang('I understand these will stop working') : lang('I understand these will have to be set up again')) . '</label>
                                                     </div>
                                                 </div>';
     }

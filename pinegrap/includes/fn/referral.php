@@ -1426,12 +1426,21 @@ function pg_referral_settings_whole($raw, $max)
  *                               referral_reward, referral_reward_days,
  *                               referral_smallest, referral_month_cap
  * @param callable $offer_exists function (int $offer_id): bool
+ * @param array|null $stored  the amounts kept now, field => minor units;
+ *                            null reads them from config_text
  * @return array values (config_text name => string), errors (field =>
- *               'reward', 'reward_needed', 'days', 'smallest',
+ *               'reward', 'reward_needed', 'reward_fraction', 'days',
+ *               'smallest', 'smallest_fraction',
  *               'month_cap' or 'offer'); values is empty when errors is not
  */
-function pg_referral_settings_check(array $post, $offer_exists)
+function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
 {
+    // The stored amount is asked for only once a fraction was typed.
+    $fraction = function ($field, $minor) use ($stored) {
+        return (pg_money_fraction_refusal('', $minor, pg_shop_currency_code()) !== '')
+            && (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), ($stored === null) ? pg_config_text($field) : ($stored[$field] ?? null)) !== '');
+    };
+
     $errors = array();
     $on = isset($post['referral_on']) && ((string) $post['referral_on'] === '1');
 
@@ -1441,6 +1450,8 @@ function pg_referral_settings_check(array $post, $offer_exists)
         $errors['referral_reward'] = 'reward';
     } elseif ($on && ($reward === 0)) {
         $errors['referral_reward'] = 'reward_needed';
+    } elseif ($fraction('referral_reward', $reward)) {
+        $errors['referral_reward'] = 'reward_fraction';
     }
 
     $days = pg_referral_settings_whole($post['referral_reward_days'] ?? '', PG_REFERRAL_DAYS_MAX);
@@ -1453,6 +1464,8 @@ function pg_referral_settings_check(array $post, $offer_exists)
 
     if ($smallest === null) {
         $errors['referral_smallest'] = 'smallest';
+    } elseif ($fraction('referral_smallest', $smallest)) {
+        $errors['referral_smallest'] = 'smallest_fraction';
     }
 
     $month_cap = pg_referral_settings_whole($post['referral_month_cap'] ?? '', PG_REFERRAL_MONTH_CAP_MAX);
@@ -1506,6 +1519,8 @@ function pg_referral_settings_errors()
         'reward_needed' => lang('Type a reward above zero to turn the referral programme on.'),
         'days'          => lang(array('string' => 'Type a whole number of days from 0 to {var:1}; 0 means the credit never expires.', 'vars' => array(PG_REFERRAL_DAYS_MAX))),
         'smallest'      => lang('Type the smallest order as an amount, or leave it empty.'),
+        'reward_fraction'   => h(pg_money_fraction_refusal(lang('Reward'), 1, pg_shop_currency_code())),
+        'smallest_fraction' => h(pg_money_fraction_refusal(lang('Smallest order that counts'), 1, pg_shop_currency_code())),
         'month_cap'     => lang(array('string' => 'Type a whole number from 0 to {var:1}; 0 means no limit.', 'vars' => array(PG_REFERRAL_MONTH_CAP_MAX))),
         'offer'         => lang('Choose an offer that exists, or none.'),
     );
@@ -1522,7 +1537,7 @@ function pg_referral_settings_for_input()
 {
     $settings = pg_referral_settings();
     $amount = function ($minor) {
-        return ($minor > 0) ? pg_format_number($minor / 100, 2) : '';
+        return ($minor > 0) ? pg_format_number($minor / 100, pg_money_decimals($minor / 100, pg_shop_currency_code())) : '';
     };
 
     return array(

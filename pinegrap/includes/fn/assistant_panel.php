@@ -740,7 +740,8 @@ function pg_assistant_talk_send($user, $request)
 
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
-        'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
+        // Notes on the canvas and no message: how many it carries.
+        'body'         => ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
         // Posted as written: the talk's / commands come with its Context row.
         'as_text'      => 1,
         // A reply: the line of the talk it answers (ws_message_parent_check()).
@@ -893,7 +894,8 @@ function pg_assistant_talk_attach($user, $request)
     $sent = ws_handle_action($way['action'], array(
         'channel_id'   => $opened['channel_id'],
         'file_id'      => $way['file_id'],
-        'body'         => is_string($request['body'] ?? null) ? $request['body'] : '',
+        // Notes on the canvas and no message: how many it carries.
+        'body'         => ws_talk_canvas_notes_body($request['body'] ?? '', $canvas['outline']),
         'name'         => is_string($request['name'] ?? null) ? $request['name'] : '',
         // A reply with a file of this device (ws_attach); a copy from the
         // file manager is posted on its own.

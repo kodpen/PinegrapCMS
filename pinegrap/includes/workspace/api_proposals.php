@@ -187,11 +187,11 @@ function ws_proposal_api_routes()
             'returns'     => 'WorkspaceProposal',
             'status'      => 201,
             'summary'     => 'Propose record changes in a channel',
-            'description' => 'Proposes record changes (a product, stock, order, contact, page, task...) or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
+            'description' => 'Proposes record changes (a product, order, task...) or a flow instead of writing them: the text goes into a channel (or discussion) the owner may post in, mentioning the person the key acts for; each change waits on a card for them to apply. An agent key\'s changes within its tier apply at once. ' . $checks,
             'details'     => 'How an AI app or an integration proposes a change to a site record (a product, its stock, an order, a customer, a page, a task...), or a flow, instead of writing it: it writes text into a channel the owner may post in, as the application, with the person the key or the connection acts for mentioned (they are told), and each change waits under it on a card for that person to apply or set aside, with their own rights. An application key registered as an agent of the channel whose tier there covers every change of the call (a channel manager sets it: 2 a reversible change, 3 also an irreversible one) has them applied at once instead, in that person\'s name: the answer gives them as applied, and a member may undo such a change for 7 days while the record still holds it (status undone). ' . $what . ' id may also be a discussion\'s the owner is in. ' . ws_api_changes_details('the person the key or the connection acts for', true),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true, 'description' => 'What is proposed and why, for the person who reads the cards. Tags such as <#order:1045> are kept.'),
                 ws_api_changes_param('the person the key or the connection acts for', true, true, true),
             ),
         ),

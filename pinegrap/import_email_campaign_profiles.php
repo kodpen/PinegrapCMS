@@ -463,6 +463,7 @@ if (!$_POST) {
                     last_modified_timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . e($id) . "'");
             
+            pg_email_campaign_profile_texts_read($id, USER_ID);
             pg_campaign_present_refresh_profile($id);
             $updated_count++;
 
@@ -499,6 +500,7 @@ if (!$_POST) {
             $imported_count++;
             $id = (int) mysqli_insert_id(db::$con);
             $profile_ids[$id] = true;
+            pg_email_campaign_profile_texts_read($id, USER_ID);
         }
 
         $written[$id] = $line;

@@ -26,7 +26,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 
 ## Where else is the money named?
 - The note on a later open invoice and the Balance card of Edit Account link to the invoice that holds it (`erp_over_allocated_invoices()`).
-- API: `totals.over_allocated` of an invoice, `settlements[].over_allocated` of a receipt. There is no route to free it, as there is none to allocate a receipt afterwards.
+- API: `totals.over_allocated` of an invoice, `settlements[].over_allocated` of a receipt. `POST /erp/invoices/{id}/free-over-allocated` frees it, `POST /erp/receipts/{id}/allocate` and `/unallocate` move it by hand (`erp-api-allocate-receipt.md`).
 
 ## What does the order's Refund step see?
 - `erp_order_flow_money()` counts an order's receipt less what of it went to other invoices. Before, a fully returned order whose money was put on a later invoice was still owed all of it.

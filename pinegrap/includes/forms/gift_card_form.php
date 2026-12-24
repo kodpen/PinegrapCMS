@@ -146,7 +146,7 @@ function pg_gift_card_form_card($liveform, $mode, $options)
                                             <label for="' . $field . '" class="form-label">' . $output_label . '</label>
                                             <label class="form-control form-adorn form-adorn-end">
                                                 <span class="form-adorn-text" aria-hidden="true">' . ($options['symbol'] ?? '') . '</span>
-                                                ' . $liveform->output_field(array('type' => 'text', 'id' => $field, 'name' => $field, 'class' => 'form-ghost text-end', 'maxlength'=>'13', 'inputmode'=>'decimal', 'required'=>'required') + pg_money_mask_attributes()) . '
+                                                ' . $liveform->output_field(array('type' => 'text', 'id' => $field, 'name' => $field, 'class' => 'form-ghost text-end', 'maxlength'=>'13', 'inputmode'=>'decimal', 'required'=>'required') + pg_money_box_mask(pg_shop_currency_code())) . '
                                             </label>
                                             ' . $output_help . '
                                         </div>
@@ -185,10 +185,11 @@ function pg_gift_card_form_card($liveform, $mode, $options)
  *
  * @param liveform $liveform
  * @param string   $mode 'add' or 'edit'
+ * @param int|null $stored the balance the screen opened with, in minor units
  * @return string|false  the amount read either way it is typed (12,50 /
  *                       1.234,56 / 1,234.56), as pg_normalize_amount() returns it
  */
-function pg_gift_card_form_check($liveform, $mode)
+function pg_gift_card_form_check($liveform, $mode, $stored = null)
 {
     if ($mode === 'add') {
         $field = 'amount';
@@ -211,6 +212,14 @@ function pg_gift_card_form_check($liveform, $mode)
     // write in strict mode) while the screen says the card was saved.
     if (($liveform->check_field_error($field) == false) && !pg_gift_card_form_amount_fits($amount)) {
         $liveform->mark_error($field, lang(array('string' => 'The highest amount a gift card holds is {var:1}.', 'vars' => html_entity_decode(pg_format_money(PG_GIFT_CARD_AMOUNT_MAX / 100, BASE_CURRENCY_SYMBOL), ENT_QUOTES, 'UTF-8'))));
+    }
+
+    if ($liveform->check_field_error($field) == false) {
+        $refusal = pg_money_fraction_refusal(($mode === 'add') ? lang('Amount') : lang('Balance'), round((float) $amount * 100), pg_shop_currency_code(), $stored);
+
+        if ($refusal !== '') {
+            $liveform->mark_error($field, h($refusal));
+        }
     }
 
     if (pg_gift_card_form_expiration($liveform->get_field_value('expiration_date')) === '') {

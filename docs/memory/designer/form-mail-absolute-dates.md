@@ -8,7 +8,7 @@ module: forms
 - The absolute one: a date and time field as `23.12.2026 14:10`, a date field as `23.12.2026` (`pg_sw_default_date_format()`, the shape a widget's date takes without a format), in the site's zone.
 - The day's shape comes from the language, the time from the site's Time Format (`pg_time_format_code()`), on a translated page too. Before, the language file gave the clock as well: an English site with the 24-hour clock read "4:05 PM", a Turkish one with the 12-hour clock "16:05".
 - Why: the text is fixed at sending, so "A moment ago" stayed wrong for good once the message was read later, and the HTML tooltip followed the time zone of the signed-in sender, not the site's (#18667).
-- Any other `%%format%%` is written as the design gives it, in mail and on the page.
+- Any other `%%format%%` is written as the design gives it, in mail and on the page; its month and day names are English, but in the language held while a customer's e-mail is written (`pg_form_date_written()`, docs/memory/commerce/order-campaign-mails-language.md).
 
 ## How does `prepare_form_data_for_output()` know an e-mail is being built?
 - `pg_form_relative_dates_ok()` (`includes/fn/forms.php`) reads `pg_sw_render_context()['email']`, which `get_page_content()` sets for a whole render: `false` is a page, `true` the body of an HTML e-mail. The designer's preview sets `false` too.
