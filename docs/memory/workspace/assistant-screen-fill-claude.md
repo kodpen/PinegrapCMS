@@ -19,7 +19,7 @@ module: assistant_panel
 - It loads `includes/fn/assistant_panel.php` itself. Symptom before: the external API does not load that module, so Claude's look always answered "the person's Assistant column is shut".
 
 ## In which order does an answer write?
-- Checked before anything; the request closed; the fill kept; then the line, so the column that draws the line has the values. A line that cannot be written reopens the request and takes the fill back.
+- Checked before anything; the request closed; the fill kept; then the line, so the column that draws the line has the values. A fill that passed the check and cannot be kept is 409 `screen_changed`. A line that cannot be written reopens the request and takes the fill back.
 
 ## What does the brief say?
 - `ws_claude_fill_told()`: `fill`, how values are written by type, and the fields of the last look. Nothing of either route while the switch is off. The routine's instructions (`claude.php`) name neither, as they do not follow the switch.
