@@ -81,7 +81,9 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
     }
 
     // The unit of a product's weight and sizes (change_measures.php).
-    $param['description'] .= ' weight, length, width and height take the figure with its unit, such as "300 g", "0.5 lb", "30 cm" or "12 in"; a bare number is pounds for weight, inches for the sizes.';
+    $param['description'] .= $brief
+        ? ' weight: "300 g"; length, width, height: "30 cm".'
+        : ' weight, length, width and height take the figure with its unit, such as "300 g", "0.5 lb", "30 cm" or "12 in"; a bare number is pounds for weight, inches for the sizes.';
 
     // Where a flow draft's data is read without being named here.
     if (!$scheduled) {
