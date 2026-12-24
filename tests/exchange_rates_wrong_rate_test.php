@@ -42,7 +42,7 @@ function test_exchange_rates_wrong_rate_is_not_written_and_is_told()
 
 	pg_assert_true($check !== false, 'the refresh asks');
 	pg_assert_true($check < strpos($refresh, '$currency = $store_currencies[$code];'), 'before the store\'s rate');
-	pg_assert_true($check < strpos($refresh, 'pg_currency_rate_store(pg_currency_rate_feed_day('), 'and the history are written');
+	pg_assert_true($check < strrpos($refresh, 'pg_currency_rate_store('), 'and the history are written');
 	pg_assert_contains("'refused' => \$refused,", $refresh);
 
 	$log = pg_exchange_rates_refused_line('EUR');

@@ -119,6 +119,8 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
         return 0;
     };
 
+    $before = ($currency_id > 0) ? db_item("SELECT code, exchange_rate, base FROM currencies WHERE id = '" . $currency_id . "'") : null;
+
     // The rates before the write: a currency made the base rebases them
     // from its old rate.
     $old_rates = array();
@@ -204,7 +206,57 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
 
     pg_announce($created ? 'currency.created' : 'currency.updated', pg_store_currency_event((string) $values['code'], $currency_id, $rate, $base));
 
+    if (!in_array('exchange_rate', $kept, true) && pg_store_currency_rate_by_hand($before, (string) $values['code'], $rate, $base)) {
+        pg_store_currency_rate_by_hand_keep((string) $values['code'], $before ? (string) $before['exchange_rate'] : '', $rate);
+    }
+
     return $currency_id;
+}
+
+/**
+ * Whether a saved currency has a rate it did not have before: a new one, one
+ * whose rate was changed, or one whose code was. The base has none. Pure.
+ *
+ * @param array|null $before the row before the save (code, exchange_rate); null for a new currency
+ * @param string     $code
+ * @param string     $rate
+ * @param int        $base
+ * @return bool
+ */
+function pg_store_currency_rate_by_hand($before, $code, $rate, $base)
+{
+    if (((int) $base === 1) || ((float) $rate <= 0)) {
+        return false;
+    }
+
+    return !$before
+        || (strtoupper(trim((string) $before['code'])) !== strtoupper(trim((string) $code)))
+        || (pg_store_currency_rate_text($before['exchange_rate']) !== pg_store_currency_rate_text($rate));
+}
+
+/**
+ * Lets a rate set by hand count where the shop's own rate is not read: the
+ * dated history (documents, orders and prices of a marketplace) gets it as
+ * today's, and the supplier feeds priced in the currency are worked out
+ * again, as after a refresh.
+ *
+ * @param string $code
+ * @param string $old_rate '' for a new currency
+ * @param string $rate     units of the currency per base unit
+ * @return void
+ */
+function pg_store_currency_rate_by_hand_keep($code, $old_rate, $rate)
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (pg_currency_rates_table_exists()) {
+        pg_currency_rate_store(date('Y-m-d'), (string) BASE_CURRENCY_CODE, $code, 1 / (float) $rate, 'store');
+    }
+
+    if ((float) $old_rate > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
+        pg_supplier_feed_rates_note(array($code => array((float) $old_rate, (float) $rate)));
+    }
 }
 
 /**
@@ -674,7 +726,9 @@ function pg_store_currency_rates_refresh($user_id)
         // which is what an amount on a document is multiplied by, under the
         // day the feed published it.
         if ($history) {
-            pg_currency_rate_store(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
+            $day = pg_currency_rate_refresh_day(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), pg_currency_rate_hand_day($base_code, $code), $today);
+
+            pg_currency_rate_store($day, $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
         }
 
         $updated++;

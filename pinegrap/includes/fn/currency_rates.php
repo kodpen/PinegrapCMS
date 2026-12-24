@@ -393,6 +393,37 @@ function pg_currency_rate_feed_day($published, $today)
 }
 
 /**
+ * The history day a refreshed rate is kept under when somebody set the rate
+ * by hand: the feed's day, but today when the hand's day is the same or
+ * later. The refresh came after the hand, so its rate is the one in force
+ * from today; the day the other rate was in force keeps it. Pure.
+ *
+ * @param string $feed_day Y-m-d, pg_currency_rate_feed_day()
+ * @param string $hand_day Y-m-d, '' when no rate was set by hand
+ * @param string $today    Y-m-d
+ * @return string
+ */
+function pg_currency_rate_refresh_day($feed_day, $hand_day, $today)
+{
+    return (((string) $hand_day !== '') && (strcmp((string) $hand_day, (string) $feed_day) >= 0)) ? (string) $today : (string) $feed_day;
+}
+
+/**
+ * The last day a rate was set by hand on the currency, '' when none was.
+ *
+ * @param string $base
+ * @param string $code
+ * @return string Y-m-d
+ */
+function pg_currency_rate_hand_day($base, $code)
+{
+    return (string) db_value("SELECT MAX(rate_date) FROM currency_rates
+        WHERE base_code = '" . escape($base) . "'
+          AND currency_code = '" . escape($code) . "'
+          AND source = 'store'");
+}
+
+/**
  * Whether the history table exists yet.
  *
  * The rate job may run on a site whose files were replaced before its upgrade
@@ -415,7 +446,8 @@ function pg_currency_rates_table_exists()
  * @param string $base    Base currency code
  * @param string $code    Currency code
  * @param float  $rate    Base units per 1 unit of $code
- * @param string $source  Feed name, or 'manual'
+ * @param string $source  Feed name, or 'store' for a rate set by hand on the
+ *                        currency (pg_store_currency_rate_by_hand_keep())
  * @return bool
  */
 function pg_currency_rate_store($date, $base, $code, $rate, $source = '')
