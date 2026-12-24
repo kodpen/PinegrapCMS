@@ -33,10 +33,10 @@ return array(
         array('code' => 'CZK', 'name' => array('string' => 'Czech Koruna'), 'symbol' => "Kč\u{00A0}", 'exchange_rate' => '1.00000', 'base' => 1),
     ),
     'tax_zones' => array(
-        array('name' => array('string' => 'Czech Republic VAT'), 'tax_rate' => '21.000', 'countries' => array('CZ'), 'states' => array()),
+        array('name' => array('string' => 'Czechia VAT'), 'tax_rate' => '21.000', 'countries' => array('CZ'), 'states' => array()),
     ),
     'zones' => array(
-        'czech_republic' => array('name' => array('string' => 'Czech Republic'), 'countries' => array('CZ'), 'states' => array()),
+        'czechia' => array('name' => array('string' => 'Czechia'), 'countries' => array('CZ'), 'states' => array()),
     ),
     'shipping_methods' => array(
         array(
@@ -48,7 +48,7 @@ return array(
             // adresu), tax included. It ships on the days of the German
             // sample.
             'columns' => array('base_rate' => 10500) + pg_install_region_data('de')['shipping_methods'][0]['columns'],
-            'zones' => array('czech_republic'),
+            'zones' => array('czechia'),
             'excluded_transit_dates' => array(),
         ),
     ),
