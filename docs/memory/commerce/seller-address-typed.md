@@ -18,7 +18,7 @@ module: organization_address
 - `pg_legal_document_seller()` gives '' for it, and the built-in contract and pre-information templates leave out the whole "Address:" line (`[[…]]`). A template a shop saved itself keeps its label unless it puts the line in `[[…]]`.
 
 ## Is a carrier asked for a rate without an origin?
-- No (#19466). A carrier is asked only when the origin holds what that carrier needs in the organization's country; the checkout reads the missing rate as it reads a carrier that gives none.
+- No (#19466): `carrier-origin.md`.
 
 ## Why?
 - Symptom: a new shop's distance sales contract, packing slip and printed order named a street nobody had typed, and the go-live check passed it. A contract that names an address nobody gave is a fault.
