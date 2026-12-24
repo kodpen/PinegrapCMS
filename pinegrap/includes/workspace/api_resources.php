@@ -6357,10 +6357,18 @@ function ws_api_task_input($params)
         $refs = array();
 
         foreach (array_values((array) $params['refs']) as $index => $ref) {
-            if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_record_type_keys(), true)) {
+            if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_task_ref_kinds(), true)) {
                 // "500-BLK" is not record 500: refused before anything is written.
                 if (!in_array($ref['id'] ?? null, array(null, ''), true) && !pg_is_whole_number($ref['id'])) {
                     api_fail_validation(lang(array('string' => '{var:1} must be a whole number.', 'vars' => 'refs[' . $index . '].id')), 'refs');
+                }
+
+                // A message shows the tasks made from it, so only one the
+                // caller reads is named.
+                $unread = ($ref['type'] === 'message') ? ws_task_whole_refs_refusal(ws_api_viewer(), array('message:' . (int) ($ref['id'] ?? 0))) : '';
+
+                if ($unread !== '') {
+                    api_fail_validation($unread, 'refs');
                 }
 
                 $refs[] = array('type' => $ref['type'], 'id' => (int) ($ref['id'] ?? 0));
@@ -7341,7 +7349,7 @@ function ws_api_plan_get_for($viewer, $params)
    Decisions (the timeline, includes/workspace/timeline.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $changes)
+function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $changes, $tasks = array())
 {
     $id = (int) $row['id'];
     $sender = null;
@@ -7411,6 +7419,7 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
         'marked_by_kind' => ((int) $row['marked_by'] > 0) ? (ws_mark_by_app($row) ? 'app' : 'user') : null,
         'locked'        => !empty($row['locked']),
         'claude_change' => $change,
+        'tasks'         => array_values(array_map('intval', array_column($tasks[$id] ?? array(), 'id'))),
         'file'          => $file,
         'decided_at'    => api_time($row['tl_at']),
         'created_at'    => api_time($row['created_at']),
@@ -7433,6 +7442,7 @@ function ws_api_decision_schema()
         'marked_by_kind' => 'string?',
         'locked'        => 'boolean',
         'claude_change' => 'WorkspaceDecisionChange?',
+        'tasks'         => array('integer'),
         'file'          => 'WorkspaceDecisionFile?',
         'decided_at'    => 'datetime',
         'created_at'    => 'datetime',
@@ -7453,7 +7463,22 @@ function ws_api_decision_file_schema()
 
 function ws_api_decisions_list($params)
 {
-    $viewer = ws_api_viewer();
+    // The application Claude works through reads only where Claude may be
+    // asked, as it does everywhere else.
+    ws_api_decisions_list_for(ws_api_viewer(), $params, ws_api_is_claude() ? 'ws_claude_channel_allowed' : null);
+}
+
+/**
+ * GET /workspace/decisions for a viewer: Pinegrap AI reads it for the person
+ * who asked (ws_report_ai_route_for()).
+ *
+ * @param array         $viewer
+ * @param array         $params
+ * @param callable|null $passes whether a channel is read, by its row; null
+ *                              for every channel the viewer reads
+ */
+function ws_api_decisions_list_for($viewer, $params, $passes = null)
+{
     $days = array();
 
     // A day may come as a full ISO moment; its date is what counts.
@@ -7492,15 +7517,9 @@ function ws_api_decisions_list($params)
         'agent_channels' => (string) ($params['agent_channels'] ?? ''),
     ));
 
-    // The application Claude works through reads only where Claude may be
-    // asked, as it does everywhere else.
-    $channel_filter = null;
-
-    if (ws_api_is_claude()) {
-        $channel_filter = function ($channel) {
-            return ws_claude_channel_allowed(ws_channel($channel['id']));
-        };
-    }
+    $channel_filter = ($passes === null) ? null : function ($channel) use ($passes) {
+        return (bool) call_user_func($passes, ws_channel($channel['id']));
+    };
 
     $limit = (int) ($params['limit'] ?? 50);
     $result = ws_timeline($viewer, $filters, $cursor, $limit, $channel_filter);
@@ -7525,10 +7544,11 @@ function ws_api_decisions_list($params)
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people(array_unique($people_ids));
     $changes = ws_timeline_claude_changes($ids);
+    $tasks = api_has_scope(api_current_scopes(), 'tasks:read') ? ws_message_made_tasks_map($viewer, $ids) : array();
     $out = array();
 
     foreach ($result['rows'] as $row) {
-        $out[] = ws_api_decision_present($viewer, $row, $refs, $result['channels'], $people, $changes);
+        $out[] = ws_api_decision_present($viewer, $row, $refs, $result['channels'], $people, $changes, $tasks);
     }
 
     api_ok_list($out, $limit, ($result['next'] !== null) ? api_cursor_encode($result['next']['v'], $result['next']['i']) : null);

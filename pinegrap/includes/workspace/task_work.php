@@ -445,14 +445,7 @@ function ws_checklist_tasks_map($viewer, $message_ids)
             continue;
         }
 
-        $out[(int) $task['checklist_message_id']][] = array(
-            'id'       => (int) $task['id'],
-            'number'   => ws_task_number($task['id']),
-            'title'    => (string) $task['title'],
-            'progress' => ws_task_progress($task),
-            'open'     => ws_task_is_open($task['status']),
-            'status'   => ws_task_status_label($task['status']),
-        );
+        $out[(int) $task['checklist_message_id']][] = ws_message_task_row($task);
     }
 
     return $out;

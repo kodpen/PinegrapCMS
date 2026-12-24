@@ -275,6 +275,11 @@ function ws_agent_undo_reverse($row, $types = null)
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
+    // A mark, a task made of a message's item (talk_work.php).
+    if ($kind && in_array($type, ws_ai_tw_undone(), true)) {
+        return (ws_ai_tw_undo_of($row) !== null) ? array('action' => 'update', 'fields' => array()) : null;
+    }
+
     // So are the rows of a card of work (bulk_work.php).
     if ($kind && ws_bulk_work_row_is($row)) {
         return (ws_bulk_work_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
@@ -358,7 +363,7 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_always()
 {
-    return array('mail_state', 'own_plan');
+    return array_merge(array('mail_state', 'own_plan'), ws_ai_tw_undone());
 }
 
 /**
@@ -603,6 +608,19 @@ function ws_agent_change_undo($viewer, $change_id)
         }
 
         return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
+
+    // A message's mark, a task made of its item (talk_work.php).
+    if (in_array($type, ws_ai_tw_undone(), true)) {
+        $undone = ws_ai_tw_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, $undone['said']);
     }
 
     // Many tasks or plan items: the rows the card wrote, together.

@@ -290,6 +290,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Status updates and check-ins (status.php).
         'status'     => function_exists('ws_status_cards_map') ? ws_status_cards_map($viewer, $ids) : array(),
         'list_tasks' => ws_checklist_tasks_map($viewer, $ids),
+        // The tasks that name the message as their source (talk_work.php).
+        'made_tasks' => function_exists('ws_message_made_tasks_map') ? ws_message_made_tasks_map($viewer, $ids) : array(),
         'item_tasks' => $item_tasks,
         'can_post'   => $can_post,
         // Requests to Claude, and the tasks and record changes its answers
@@ -558,6 +560,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             && ($mine || ($viewer['role'] < 3)),
         // The tasks this message's checklist became, with their progress.
         'list_tasks'  => $deleted ? array() : ($extra['list_tasks'][$id] ?? array()),
+        // The tasks made from the message, each once.
+        'made_tasks'  => $deleted ? array() : array_values(array_filter($extra['made_tasks'][$id] ?? array(), function ($task) use ($extra, $id) {
+            return !in_array($task['id'], array_column($extra['list_tasks'][$id] ?? array(), 'id'), true);
+        })),
         'has_list'    => !$deleted && ws_task_work_ready() && (strpos((string) $row['body'], '[') !== false) && !empty(ws_checklist_items($row['body'])),
         // Every agent the message woke, in the order they were asked; each
         // its newest request's state. null when none.
