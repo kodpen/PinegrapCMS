@@ -157,8 +157,8 @@ function ini_set_test_own_files()
 // PHP 8 ends the request at a call of a function the host disabled.
 function test_ini_set_never_called_past_the_helpers()
 {
-	// The helpers, and a file whose calls are still to go through them.
-	$allowed = array('includes/fn/ini_set.php', 'includes/fn/library_functions.php', 'includes/fn/record_import.php');
+	// The helpers.
+	$allowed = array('includes/fn/ini_set.php', 'includes/fn/library_functions.php');
 	$found = array();
 
 	foreach (ini_set_test_own_files() as $path => $source) {

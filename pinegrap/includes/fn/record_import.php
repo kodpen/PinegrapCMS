@@ -622,7 +622,7 @@ function pg_record_import_preview($user, $page_id, $path, $options)
         return ($kind === 'same') || pg_record_import_line_write($plan, array('kind' => $kind) + $entry);
     };
 
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $message = ($state['restore'] !== '')
         ? pg_record_import_read_restore($state, $add)
@@ -1023,8 +1023,8 @@ function pg_record_import_write($user, $token, $seconds = 20)
     }
 
     // The browser may stop waiting; a part is finished all the same.
-    @ignore_user_abort(true);
-    @set_time_limit(max(120, (int) $seconds * 6));
+    pg_ignore_user_abort(true);
+    pg_time_limit(max(120, (int) $seconds * 6));
 
     // Read under the lock: the call before may have finished meanwhile.
     $state = pg_record_import_open($user, $token);

@@ -33,7 +33,7 @@ $request['uname'] = function_exists('php_uname') ? php_uname() : PHP_OS;
 - PHPMailer's `set_time_limit()` reads `disable_functions` first; `mail()` is asked for by `email()`; `popen()` is only its sendmail mode, which nothing uses. dompdf asks for `ini_set()` itself.
 
 ## Which test keeps it so?
-- `tests/ini_set_test.php` reads all own PHP files: a direct call of the three fails, and so does a call of `getmypid`, `php_uname`, `chmod`, `disk_*_space`, `exec` and its family, `gethostby*`, `dns_get_record`, `opcache_*`, `putenv`, `mail` with no `function_exists()` in the 45 lines above. `record_import.php` is excepted until its calls use the helpers.
+- `tests/ini_set_test.php` reads all own PHP files: a direct call of the three fails, and so does a call of `getmypid`, `php_uname`, `chmod`, `disk_*_space`, `exec` and its family, `gethostby*`, `dns_get_record`, `opcache_*`, `putenv`, `mail` with no `function_exists()` in the 45 lines above.
 
 ## What is still called without asking?
 - `error_log()` (on failure paths), `readfile()` (downloads), `ini_get()`, `curl_exec()`, `fsockopen()`.
