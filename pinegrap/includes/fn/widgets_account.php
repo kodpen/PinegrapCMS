@@ -1989,49 +1989,6 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // account_invoices
 // ============================================================================
 
-/**
- * Gives a My Invoices widget without an element for __held_money a note that
- * shows it, above the first element that is drawn with or without documents:
- * a widget saved before the token would ask for its invoices and keep quiet
- * about money the account holds. Pure.
- *
- * @param array $tree the widget's tree, its Messages node in place
- * @return array
- */
-function _pg_acct_invoices_held_note($tree)
-{
-    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
-
-    $note = array('type' => 'semantic', 'props' => array(
-        'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
-        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
-    ), 'children' => array());
-
-    $lists = function ($node) {
-        $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
-        return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
-    };
-    $placed = false;
-    $place = function ($node) use (&$place, &$placed, $lists, $note) {
-        if ($placed || !is_array($node) || empty($node['children'])) return $node;
-        foreach ($node['children'] as $i => $child) {
-            if ($placed || !is_array($child)) break;
-            if ($lists($child)) {
-                array_splice($node['children'], $i, 0, array($note));
-                $placed = true;
-                break;
-            }
-            $node['children'][$i] = $place($child);
-        }
-        return $node;
-    };
-    $tree = $place($tree);
-
-    if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
-
-    return $tree;
-}
-
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2146,6 +2103,49 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__statement_url'  => $endpoint . '?statement=1&download=1',
         '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
     )));
+}
+
+/**
+ * Gives a My Invoices widget without an element for __held_money a note that
+ * shows it, above the first element that is drawn with or without documents:
+ * a widget saved before the token would ask for its invoices and keep quiet
+ * about money the account holds. Pure.
+ *
+ * @param array $tree the widget's tree, its Messages node in place
+ * @return array
+ */
+function _pg_acct_invoices_held_note($tree)
+{
+    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+
+    $note = array('type' => 'semantic', 'props' => array(
+        'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
+        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+    ), 'children' => array());
+
+    $lists = function ($node) {
+        $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+        return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
+    };
+    $placed = false;
+    $place = function ($node) use (&$place, &$placed, $lists, $note) {
+        if ($placed || !is_array($node) || empty($node['children'])) return $node;
+        foreach ($node['children'] as $i => $child) {
+            if ($placed || !is_array($child)) break;
+            if ($lists($child)) {
+                array_splice($node['children'], $i, 0, array($note));
+                $placed = true;
+                break;
+            }
+            $node['children'][$i] = $place($child);
+        }
+        return $node;
+    };
+    $tree = $place($tree);
+
+    if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
+
+    return $tree;
 }
 
 // The address of the staff page a widget setting names, for a signed-in
