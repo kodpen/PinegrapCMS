@@ -67,7 +67,9 @@ if (!defined('PG_AP_DELIVERY_KEEP_DAYS')) {
     define('PG_AP_DELIVERY_KEEP_DAYS', 30);
 }
 
-// Attempts of one delivery before it is given up, as the mail queue's.
+// Attempts of one delivery before it is given up, as the mail queue's: the
+// first at once, then after 1, 5 and 30 minutes and 2 and 6 hours, eight and
+// a half hours in all. Settings and the API reference say the same.
 define('PG_AP_MAX_ATTEMPTS', 6);
 
 define('PG_AP_PUBLIC', 'https://www.w3.org/ns/activitystreams#Public');
@@ -404,7 +406,8 @@ function pg_ap_delivery_inboxes($followers)
 
 /**
  * Seconds before the next attempt after $attempts failed ones, 0 past the
- * ladder: the mail queue's (pg_mail_backoff(), one minute to a day).
+ * ladder: the mail queue's (pg_mail_backoff()). The sixth attempt is the
+ * last (PG_AP_MAX_ATTEMPTS), so the day's wait after it is not used.
  *
  * @param int $attempts
  * @return int

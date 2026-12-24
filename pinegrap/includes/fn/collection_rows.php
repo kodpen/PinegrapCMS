@@ -426,6 +426,13 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new, $kept = null)
                 continue;
             }
             $value = $number;
+        } elseif (pg_duration_unit($kind) !== '') {
+            $duration = pg_duration_read($value, pg_duration_unit($kind), is_array($kept) && isset($kept[$id]) && pg_coll_rows_same_values($kept[$id], $value));
+            if ($duration === null) {
+                $errors[$id] = pg_duration_refusal($label, pg_duration_unit($kind));
+                continue;
+            }
+            $value = $duration;
         } elseif ($type === 'date' && !validate_date($value)) {
             $errors[$id] = lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => $label));
             continue;

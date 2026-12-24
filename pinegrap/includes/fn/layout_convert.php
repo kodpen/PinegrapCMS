@@ -1830,6 +1830,7 @@ function _pg_lc_view_order_map($none)
         'h($my_account_url)' => 'token:__my_account_url',
         // What stands under a line: a bundle's contents.
         "\$item['member_line'] ?? ''" => 'token:__item_contents',
+        'pg_order_note_html($order_note)' => 'token:__order_notes',
         // The reorder link's address, put together below ('replace').
         'OUTPUT_PATH' => 'none',
         'OUTPUT_SOFTWARE_DIRECTORY' => 'none',
@@ -1914,6 +1915,7 @@ function _pg_lc_view_order_map($none)
             '!empty($vat_note)' => $flag('has_vat_note'),
             '$payment_method' => $flag('has_payment_method'),
             "\$payment_method == 'Credit/Debit Card'" => $flag('has_card_number'),
+            '!empty($order_note)' => $flag('has_notes'),
             // A payment the service has not settled: the widget's status
             // badge reads Awaiting Payment instead.
             "\$payment_confirming_note !== ''" => $widget,

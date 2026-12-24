@@ -206,6 +206,31 @@ function erp_quote_link_url($token)
 }
 
 /**
+ * A guest link that opens in the account's document language, as the quote's
+ * e-mail and PDF are written; in the site's own language it stays as it is.
+ *
+ * @param string $url         erp_quote_link_url()
+ * @param int    $account_id
+ * @return string
+ */
+function erp_quote_link_for_account($url, $account_id)
+{
+    return pg_tr_script_url($url, pg_tr_request_language(erp_account_language($account_id)));
+}
+
+/**
+ * A day on the quote's page, in the form of the page's language: the quote's
+ * e-mail and PDF write it the same way (erp_document_date()).
+ *
+ * @param string $date  Y-m-d
+ * @return string
+ */
+function erp_quote_page_date($date)
+{
+    return (string) prepare_form_data_for_output((string) $date, 'date', false, pg_sw_default_date_format('date'));
+}
+
+/**
  * The link row a token names, or null: a wrong shape, an unknown hash or a
  * stored hash that differs all read the same.
  *

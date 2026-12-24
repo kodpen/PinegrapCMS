@@ -3065,7 +3065,7 @@ function pg_design_files_bin_where($bin_folder_ids = null)
 // Workspace writes a person.
 function pg_user_display_name($first_name, $last_name, $username)
 {
-    $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
+    $name = pg_person_name($first_name, $last_name);
 
     return ($name !== '') ? $name : (string) $username;
 }

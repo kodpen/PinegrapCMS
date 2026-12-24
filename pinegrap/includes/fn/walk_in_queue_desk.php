@@ -139,13 +139,15 @@ function pg_waiting_desk_buttons($state, $current, $now, $not_here_minutes, $wai
 
 /**
  * A waiting number's pills: priority (with its group's name, '' when the
- * group was removed since), booked, on the way. Pure.
+ * group was removed since), booked (with the time it is due at: the order
+ * keeps it within the grace window), on the way. Pure.
  *
- * @param array $ticket priority, booking_id, on_way_at
- * @param array $groups the place's priority groups
+ * @param array       $ticket      priority, booking_id, booking_at, on_way_at
+ * @param array       $groups      the place's priority groups
+ * @param string|null $time_format the site's clock; TIME_FORMAT when null
  * @return array list of array(kind, text)
  */
-function pg_waiting_desk_pills($ticket, $groups)
+function pg_waiting_desk_pills($ticket, $groups, $time_format = null)
 {
     $pills = array();
 
@@ -162,7 +164,8 @@ function pg_waiting_desk_pills($ticket, $groups)
     }
 
     if ((int) ($ticket['booking_id'] ?? 0) > 0) {
-        $pills[] = array('booked', '');
+        $due = (int) ($ticket['booking_at'] ?? 0);
+        $pills[] = array('booked', ($due > 0) ? pg_short_time_text($due, 'time', null, $time_format) : '');
     }
 
     if ((int) ($ticket['on_way_at'] ?? 0) > 0) {
