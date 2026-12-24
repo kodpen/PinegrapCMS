@@ -168,7 +168,8 @@ function test_refund_elsewhere_every_door_asks()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	$doors = array(
 		'includes/fn/returns.php' => "pg_refund_elsewhere_asks(\$elsewhere, \$options['money_elsewhere'] ?? null)",
-		'view_order.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
+		'includes/fn/order_refund.php' => "pg_refund_elsewhere_asks(\$plan['elsewhere'], \$ask['money_elsewhere'] ?? null)",
+		'view_order.php' => "'money_elsewhere' => pg_refund_elsewhere_posted(\$_POST)",
 		'includes/fn/ecommerce.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
 		'add_erp_receipt.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
 		'includes/fn/store_credit_refunds.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
