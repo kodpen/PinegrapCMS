@@ -1,6 +1,7 @@
 ---
 name: subscriptions-renewal-vat-id
 description: A subscription sold under the reverse charge: the daily job asks VIES again about its VAT id before each charge; an id no longer confirmed is told 14 days ahead, then the renewals carry tax (#19878)
+module: subscription_vat
 ---
 
 ## When is a subscription's VAT id asked again?

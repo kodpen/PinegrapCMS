@@ -189,7 +189,7 @@ function pg_email_campaign_profile_group_label($name, $kind)
 
 /**
  * The mail-merge fields the subscription actions fill in, as the form lists
- * them (pg_subscription_mail_fields(), then the two of
+ * them (pg_subscription_mail_fields(), then the three of
  * pg_subscription_price_mail_fields() only the price change mail fills in).
  *
  * @return array field name => what it holds
@@ -205,6 +205,7 @@ function pg_email_campaign_profile_subscription_fields()
         'order_number' => lang('the number of the renewal order (renewed)'),
         'subscription_new_amount' => lang('the new amount of each charge (price change)'),
         'subscription_new_date' => lang('the date the new amount takes effect (price change)'),
+        'subscription_change_reason' => lang('why the amount changes, when the VAT id is the cause (price change); a text that leaves it out gets it at its end'),
     );
 }
 

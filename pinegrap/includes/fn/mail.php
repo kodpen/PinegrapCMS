@@ -1414,6 +1414,42 @@ function pg_mail_merge_contact_fields($contact)
     );
 }
 
+/**
+ * A profile's text with the fields it must not leave out: each one that has a
+ * text and is not used in the body is put at its end, before the footer of a
+ * page. Pure.
+ *
+ * @param string   $body
+ * @param string   $format html or plain_text
+ * @param array    $fields replace_variables() fields
+ * @param string[] $names
+ * @return string
+ */
+function pg_auto_campaign_unless_named($body, $format, array $fields, array $names)
+{
+    $body = (string) $body;
+
+    foreach ($fields as $field) {
+        $text = trim((string) ($field['data'] ?? ''));
+
+        if (($text === '') || !in_array($field['name'] ?? '', $names, true) || (stripos($body, '^^' . $field['name'] . '^^') !== false)) {
+            continue;
+        }
+
+        if ($format !== 'html') {
+            $body = rtrim($body) . "\n\n^^" . $field['name'] . '^^';
+            continue;
+        }
+
+        $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">^^' . $field['name'] . '^^</p>';
+        $at = strripos($body, '<div class="software_email_footer"');
+        $at = ($at === false) ? strripos($body, '</body>') : $at;
+        $body = ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
+    }
+
+    return $body;
+}
+
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
@@ -1428,6 +1464,7 @@ function pg_mail_merge_contact_fields($contact)
 // email_address: You can pass an email address for recipient, instead of the contact above.
 // If you pass both, then the contact email address will be used.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
+// unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
 function create_auto_email_campaigns($properties)
@@ -1602,6 +1639,7 @@ function create_auto_email_campaigns($properties)
         // URLs, multibyte characters and inline scripts.
         // If there are mail-merge fields, then replace in body.
         if ($fields) {
+            $body = pg_auto_campaign_unless_named($body, $email_campaign_profile['format'], $fields, (array) ($properties['unless_named'] ?? array()));
             $body = replace_variables(array(
                 'content' => $body,
                 'fields' => $fields,

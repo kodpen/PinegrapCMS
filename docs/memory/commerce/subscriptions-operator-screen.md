@@ -12,7 +12,7 @@ module: subscriptions_operator
 - Filters (GET, toolbar form): status, next-charge range (whole days, `next_to` inclusive, running rows with a next charge only; a held row, `next_charge_at` 0, is in no range, #14144), customer search on billing name/e-mail and account username/e-mail (`pg_subscription_operator_where()`; `pg_list_like_pattern()`, a typed `\` is plain, #5181).
 
 ## What does the row page show?
-- `?id=`: the facts (customer, product, amount, period, status with failed attempts, next charge or "Runs until" for a cancelled row in a paid period, a dash for a row cancelled while past due (never charged, ended on the next run; `pg_subscription_operator_next_charge()`), card, driver, first order link, dates).
+- `?id=`: the facts (customer, product, amount, period, status with failed attempts, next charge or "Runs until" for a cancelled row in a paid period, a dash for a row cancelled while past due (never charged, ended on the next run; `pg_subscription_operator_next_charge()`), card, driver, first order link, dates, "Tax": `subscriptions-renewal-vat-id.md`).
 - Then renewal orders (orders named by its events other than the first order, linked to `view_order.php`, status words via `pg_subscription_operator_order_status_label()`) and the history (every event, newest first). On phones the tables scroll inside their card.
 - Order cells show `orders.order_number` (`pg_subscription_operator_order_cell()`, `#<id>` only without one), linked while the order exists, plain text once gone (history LEFT JOINs `orders`; First order reads `order_row` from the select since #14144).
 
@@ -26,4 +26,4 @@ module: subscriptions_operator
 ## Tested?
 - `tests/subscriptions_operator_test.php`: actions, refusals, events, card, gate, token, menu, filters, order, next charge, order cell.
 
-Related: commerce/subscriptions-account.md, commerce/subscriptions.md, commerce/subscriptions-mails.md, commerce/subscriptions-decisions.md
+Related: commerce/subscriptions-account.md, commerce/subscriptions-mails.md, commerce/subscriptions-decisions.md
