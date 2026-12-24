@@ -106,15 +106,15 @@ $ship_time = (string) $waybill['ship_time'];
 $ship_time = ($ship_time !== '' && $ship_time !== '00:00:00') ? substr($ship_time, 0, 5) : '';
 
 if ($is_cancelled) {
-    $output_state = '<span class="fg-danger">' . lang('Cancelled') . '</span>';
+    $output_state = pg_pill(lang('Cancelled'), 'danger');
 } elseif ($invoice_state === 'invoiced') {
-    $output_state = '<span class="fg-success">' . lang('Invoiced') . '</span>';
+    $output_state = pg_pill(lang('Invoiced'), 'success');
 } elseif ($invoice_state === 'draft') {
-    $output_state = '<span class="fg-warning">' . lang('Invoice drafted') . '</span>';
+    $output_state = pg_pill(lang('Invoice drafted'), 'warning');
 } elseif ($order_outside) {
-    $output_state = '<span class="fg-secondary">' . lang('Invoiced outside Pinegrap') . '</span>';
+    $output_state = pg_pill(lang('Invoiced outside Pinegrap'));
 } else {
-    $output_state = '<span class="fg-primary">' . lang('Not yet invoiced') . '</span>';
+    $output_state = pg_pill(lang('Not yet invoiced'), 'primary');
 }
 
 $output_invoice = $empty;
@@ -269,7 +269,7 @@ pg_page_shell([
                             </div>
                             <div class="col-12 sm:col-6 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Account') . '</div>
-                                <div><a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '">' . h($waybill['account_title']) . '</a></div>
+                                <div><a href="edit_erp_account.php?id=' . (int) $waybill['account_id'] . '">' . h(erp_waybill_account_title($waybill)) . '</a></div>
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Date') . '</div>

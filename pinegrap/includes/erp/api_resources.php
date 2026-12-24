@@ -1653,7 +1653,7 @@ function erp_api_cash_accounts_list($params)
 
 function erp_api_waybill_select()
 {
-    return "SELECT w.*, w.updated_at AS _sort, a.title AS account_title, o.order_number, i.full_number AS invoice_number
+    return "SELECT w.*, w.updated_at AS _sort, a.title AS live_account_title, o.order_number, i.full_number AS invoice_number
         FROM erp_waybills w
         LEFT JOIN erp_accounts a ON a.id = w.account_id
         LEFT JOIN orders o ON o.id = w.order_id
@@ -1700,7 +1700,7 @@ function erp_api_waybill_present($row, $lines)
         'number' => (string) $row['full_number'],
         'status' => (string) $row['status'],
         'account_id' => (int) $row['account_id'],
-        'account_title' => (string) ($row['account_title'] ?? ''),
+        'account_title' => erp_waybill_account_title($row),
         'order_id' => (int) $row['order_id'],
         'order_number' => (string) ($row['order_number'] ?? ''),
         'ship_to_id' => (int) ($row['ship_to_id'] ?? 0),

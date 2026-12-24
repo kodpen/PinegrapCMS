@@ -154,6 +154,9 @@ function test_privacy_erase_tables_are_pinned()
 			'erp_waybills' => array(
 				'ship_to_title' => '{name}', 'ship_to_address' => '', 'ship_to_district' => '',
 				'ship_to_city' => '', 'ship_to_state' => '',
+				'account_title' => '{name}', 'account_tax_number' => '', 'account_tax_office' => '',
+				'account_address' => '', 'account_district' => '', 'account_city' => '', 'account_state' => '',
+				'account_postcode' => '',
 			),
 			'erp_document_mails' => array('to_address' => '{token}', 'message' => ''),
 			'comments' => array('name' => '', 'created_user_id' => 0),
