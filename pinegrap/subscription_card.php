@@ -96,7 +96,7 @@ $pg_sc_content = '<p>' . h($pg_sc_message) . '</p>';
 
 if (($pg_sc_state === 'open') || ($pg_sc_state === 'failed')) {
     $pg_sc_content .=
-        '<form method="post" action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/subscription_card.php') . '" class="mt-5">'
+        '<form method="post" action="' . h(pg_tr_script_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/subscription_card.php')) . '" class="mt-5">'
         . get_token_field()
         . '<input type="hidden" name="s" value="' . h((string) $pg_sc_source['s']) . '"/>'
         . '<input type="hidden" name="t" value="' . h((string) $pg_sc_source['t']) . '"/>'

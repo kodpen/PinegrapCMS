@@ -11,6 +11,7 @@ description: The parity register's writes lists: each write route of every given
 - Files have their tools (PP5e, `workspace-file-ai-writes.md`): a file posted, made or replaced in a channel (`propose_change:channel_file`), a message's file edited, replaced or copied (`propose_change:message_file`).
 - The rest of a task has its kinds (PP5f, `assistant-task-rest-writes.md`). So have a board's columns, task fields and imports (`assistant-board-writes.md`).
 - Notes and note groups have their kinds (PP5g, `assistant-note-writes.md`). So have plan items, the asker's status and quiet hours (`assistant-plan-writes.md`); personal plans and the meeting link are named left out (`workflow/decisions-made-product-276.md`).
+- A message's mark, its checklist item made a task and an approval about a task have their kinds (AA6, `assistant-talk-to-work.md`).
 - Campaigns and translations: `pinegrap-ai-translation-writes.md`; Claude's translation queue (`translations.jobs.*`) sits in the agents family.
 - `workspace.commands.*` (an application's / commands, registered, answered and run by a chat client) sits in the agents family: plumbing, not given.
 

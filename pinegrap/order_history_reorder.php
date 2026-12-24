@@ -188,6 +188,8 @@ pg_market_cart_sync();
 
 // The old order's lines go in the way any product is added to a cart, at
 // today's price and shipping, on the event date they were reserved for.
+$quantity_refusals = array();
+
 foreach ($lines as $line) {
     $donation_amount = 0;
 
@@ -203,15 +205,20 @@ foreach ($lines as $line) {
         }
     }
 
-    // A refused line (a gift card line over its cards) is left out as well.
+    // A refused line is left out as well; one over the cards or the product
+    // forms a line holds says so.
     if (!add_order_item($line['product_id'], $line['quantity'], $donation_amount, $line['ship_to_name'], '', $line['calendar_event_id'], $line['recurrence_number'])) {
-        $left_lines[] = $line;
+        $line_refusal = pg_line_quantity_refusal_take();
+
+        if ($line_refusal !== '') {
+            $quantity_refusals[$line_refusal] = h($line_refusal);
+        } else {
+            $left_lines[] = $line;
+        }
     }
 }
 
-pg_gift_card_quantity_refusal_take();
-
-$reorder_notices = pg_order_reorder_check();
+$reorder_notices = array_merge(array_values($quantity_refusals), pg_order_reorder_check());
 
 // Not one line passed the cart's rules (an event that is over or full): the
 // new cart goes and the shopper has the one they had.
@@ -220,7 +227,7 @@ if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)
     $_SESSION['ecommerce']['order_id'] = $previous_order_id;
 
     $refused = new liveform('my_account');
-    $refused->mark_error('reorder', lang('None of these products can be ordered now.'));
+    $refused->mark_error('reorder', $quantity_refusals ? implode(' ', $quantity_refusals) : lang('None of these products can be ordered now.'));
     go($my_account_url);
 }
 
