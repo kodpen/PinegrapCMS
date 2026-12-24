@@ -88,6 +88,11 @@ function ws_talk_leave_kinds()
         'task_handover'  => 'asks',
         'task_time'      => 'may',
         'task_timer'     => 'may',
+        // A mark reads as the person's own decision, an approval tells the
+        // people asked (talk_work.php).
+        'message_mark'   => 'asks',
+        'message_task'   => 'may',
+        'approval'       => 'asks',
         // A board's columns and task fields go back as they came; a choice
         // list is a tier 3 field and a delete is asked. An import makes a
         // channel with its tasks (ai_board_kinds.php).

@@ -40,6 +40,7 @@ function ws_change_moves()
         'group_members' => array('add', 'remove'),
         'task_restore'  => array('restore'),
         'task_item'     => array('item'),
+        'message_task'  => array('item'),
         'task_repeat'   => array('end'),
         'task_handover' => array('agent', 'stop'),
         'task_timer'    => array('timer'),
@@ -124,7 +125,8 @@ function ws_change_waits_for($type, $names)
 }
 
 /**
- * Whether a field names an item of a task's checklist by its number. Pure.
+ * Whether a field names an item of a task's or a message's checklist by its
+ * number. Pure.
  *
  * @param string $type
  * @param string $name
@@ -133,7 +135,7 @@ function ws_change_waits_for($type, $names)
 function ws_change_is_item($type, $name)
 {
     return (((string) $type === 'task') && in_array((string) $name, array('item_checked', 'item_cleared'), true))
-        || (((string) $type === 'task_item') && ((string) $name === 'item'));
+        || (in_array((string) $type, array('task_item', 'message_task'), true) && ((string) $name === 'item'));
 }
 
 /**

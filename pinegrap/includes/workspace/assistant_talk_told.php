@@ -632,6 +632,9 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
             $text = '[file: ' . (string) $row['file_name'] . ']';
         }
 
+        // The notes it was sent with (assistant_talk_canvas_notes.php).
+        $text = function_exists('ws_talk_canvas_notes_with') ? ws_talk_canvas_notes_with($text, (int) $row['id'], $tag) : $text;
+
         $out[] = array(
             'id'          => (int) $row['id'],
             'sender_kind' => (string) $row['sender_kind'],
@@ -841,7 +844,7 @@ function ws_talk_reply_line($asker, $channel, $message)
         return null;
     }
 
-    $row = db_item("SELECT id, sender_kind, body, file_name, created_at, deleted_at FROM ws_messages
+    $row = db_item("SELECT id, sender_kind, body, file_name, asked_place, created_at, deleted_at FROM ws_messages
         WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "'");
 
     if (!is_array($row)) {
@@ -857,6 +860,8 @@ function ws_talk_reply_line($asker, $channel, $message)
         if ((trim($text) === '') && ((string) $row['file_name'] !== '')) {
             $text = '[file: ' . (string) $row['file_name'] . ']';
         }
+
+        $text = function_exists('ws_talk_canvas_notes_with') ? ws_talk_canvas_notes_with($text, (int) $row['id'], (string) $row['asked_place']) : $text;
     }
 
     return array(

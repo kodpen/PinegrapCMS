@@ -122,6 +122,8 @@ if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
     $accounting_walkin_name = (string) $accounting_walkin_title;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
         <div class="card">
@@ -138,7 +140,8 @@ $accounting_parts['erp-sales'] = array('html' => '
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
                     ), lang('Product prices are kept without tax and the amount charged is the same.'))
-                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.'))) . '
+                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')))
+                    . pg_cash_rounding_setting() . '
                 </div>
             </div>
         </div>

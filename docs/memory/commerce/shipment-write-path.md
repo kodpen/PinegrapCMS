@@ -4,7 +4,7 @@ description: The single shipment write path (includes/fn/shipping.php): pg_shipm
 ---
 
 ## What writes shipping_tracking_numbers?
-- `includes/fn/shipping.php` (#879): `pg_shipment_record()` adds a row or updates the one of the same (`ship_to_id`, `number`) in place (id, source, dates kept); `pg_shipment_prune()` removes the address's rows not in a list (`$shown`: only of those); `pg_shipment_delivered()` marks an address delivered.
+- `includes/fn/shipping.php` (#879): `pg_shipment_record()` adds a row or updates the parcel's (`pg_shipment_number_key()`) in place (id, source, dates kept); `pg_shipment_prune()` removes the address's rows not in a list (`$shown`: only of those); `pg_shipment_delivered()` marks an address delivered.
 - Callers: `update_order()` (screen, Workspace: `panel`; `api_orders_ship()`: `api`), `mp_order_apply_tracking()` / `mp_order_mark_dates()` (`marketplace`), labels and tracking (`carrier`), `shipworks.php` `updateshipment` (`shipworks`, #3443: `order.shipped` if `created`; no mail, SMS, ERP invoice). `delete_order.php` deletes an order's rows.
 - Before 11.0.20 (`pg_shipment_rows_ready()`) only the number is written; a delivery has only the caller's guard.
 

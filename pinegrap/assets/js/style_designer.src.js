@@ -17485,6 +17485,8 @@ const StyleDesigner = (function () {
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
+              __subscription_address: _sdT('Delivery address:') + ' ' + [_sdT('Alex Morgan') + ' · ' + _sdT('Example Ltd.'), _sdT('Sample Street 1'), _sdT('Flat 4'),
+                  _sdT('Springfield'), _sdT('Illinois') + ' 62701', _sdT('United States')].join(', '), __subscription_address_note: '',
               __subscription_has_actions: '1' }
         ],
         'account.store_credit': [
@@ -56802,6 +56804,9 @@ const StyleDesigner = (function () {
                         bound('span', 'me-2', _sdT('Card'), '__subscription_card', _sdPartWhen('__subscription_card', 'not_empty')),
                         bound('span', '', _sdT('Last event'), '__subscription_event', _sdPartWhen('__subscription_event', 'not_empty'))
                     ])),
+                bound('div', 'small text-break', _sdT('Delivery address'), '__subscription_address', _sdPartWhen('__subscription_address', 'not_empty')),
+                bound('div', 'small fw-semibold', _sdT('Why the delivery address is not the chosen one'), '__subscription_address_note',
+                    _sdPartWhen('__subscription_address_note', 'not_empty')),
                 _sdPartEl('div', 'mt-2', _sdT('Confirm the payment'), _sdPartWhen('__subscription_confirm_url', 'not_empty'), [
                     _sdPartEl('a', 'btn btn-sm btn-warning', _sdT('Confirm the payment'), { text: _sdT('Confirm the payment'), href: '#',
                         _bindings: { href: '__subscription_confirm_url' }, _attrs: [{ name: 'rel', value: 'noopener noreferrer' }] })
@@ -57149,6 +57154,14 @@ const StyleDesigner = (function () {
         }).join('');
     }
 
+    // pg_subscription_address_account_html() while its form is closed: the link
+    // that opens it.
+    /* @pg-site-output */
+    function _sdAccountSubscriptionAddressHtml(product) {
+        return '<a href="#" class="btn btn-sm btn-outline-secondary">' + esc(_sdT('Change address'))
+            + '<span class="visually-hidden">: ' + esc(product) + '</span></a>';
+    }
+
     // pg_subscription_customer_view_html(); view rows in
     // pg_subscription_customer_view_rows()' shape.
     /* @pg-site-output */
@@ -57167,6 +57180,8 @@ const StyleDesigner = (function () {
             });
             if (r.event !== '') html += '<span>' + esc(r.event) + '</span>';
             html += '</div>';
+            if (r.address !== '') html += '<div class="small text-break">' + esc(r.address) + '</div>';
+            if (r.address_note !== '') html += '<div class="small fw-semibold">' + esc(r.address_note) + '</div>';
             if (r.confirm_url !== '') {
                 html += '<div class="mt-2"><a href="' + esc(r.confirm_url) + '" class="btn btn-sm btn-warning" rel="noopener noreferrer">'
                     + esc(_sdT('Confirm the payment')) + '</a></div>';
@@ -57259,7 +57274,9 @@ const StyleDesigner = (function () {
                 return { product: r.__subscription_product, amount: r.__subscription_amount, tone: r.__subscription_tone,
                     status_label: r.__subscription_status_label, next: r.__subscription_next, price: r.__subscription_price,
                     card: r.__subscription_card, event: r.__subscription_event, confirm_url: r.__subscription_confirm_url,
-                    actions_html: _sdAccountSubscriptionActionsHtml(r.__subscription_status) };
+                    address: r.__subscription_address, address_note: r.__subscription_address_note,
+                    actions_html: _sdAccountSubscriptionActionsHtml(r.__subscription_status)
+                        + _sdAccountSubscriptionAddressHtml(r.__subscription_product) };
             }));
         }
         if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
@@ -77648,6 +77665,8 @@ const StyleDesigner = (function () {
                 ['__subscription_price',        _sdT('Price change notice')],
                 ['__subscription_card',         _sdT('Card')],
                 ['__subscription_event',        _sdT('Last event')],
+                ['__subscription_address',      _sdT('Delivery address')],
+                ['__subscription_address_note', _sdT('Why the delivery address is not the chosen one')],
                 ['__subscription_confirm_url',  _sdT('Payment confirmation URL')],
                 ['__subscription_actions_html', _sdT('Pause, resume, cancel and card update forms (HTML)')],
                 ['__subscription_has_actions',  _sdT('Offers an action (yes/no)')]
@@ -78190,6 +78209,9 @@ const StyleDesigner = (function () {
         __subscription_card:         _sdT('Card ending {var:1}').replace('{var:1}', '4242'),
         __subscription_event:        _sdT('Last event:') + ' ' + _sdT('Renewed') + ' (17.11.2026)',
         __subscription_confirm_url:  '',
+        __subscription_address:      _sdT('Delivery address:') + ' ' + [_sdT('Sam Carter') + ' · ' + _sdT('Cooper Studio'), _sdT('Harbour Road 12'), _sdT('Floor 2'),
+                  _sdT('Portland'), _sdT('Oregon') + ' 97201', _sdT('United States')].join(', '),
+        __subscription_address_note: '',
         __subscription_has_actions:  '1',
         __credit_id:          '6',
         __credit_kind_label:  _sdT('Manual'),

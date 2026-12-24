@@ -914,7 +914,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Record a receipt or a payment',
             'description' => 'Writes the money into a till and onto the account in one transaction, the way the receipt screen does. invoice_id closes that invoice with this money: never more than it is short of is allocated, the rest stays on the account; the invoice must belong to the account, be open, and for a collection be a sales invoice. The application owner must hold the ERP cash right. A dry run makes every check, the period lock and what the invoice still owes included, and writes nothing.',
-            'details' => 'A bank feed or a marketplace settlement report can post what arrived. Send an Idempotency-Key: a bank line posted twice is a balance nobody can reconcile.',
+            'details' => 'Cash that is the open amount of a sales invoice rounded to the smallest coin of its currency closes the invoice in full; cash_rounding of the answer is the difference. A bank feed or a marketplace settlement report can post what arrived. Send an Idempotency-Key: a bank line posted twice is a balance nobody can reconcile.',
             'params' => array(
                 array('name' => 'account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till or bank account the money moved through.'),

@@ -84,6 +84,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
 function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
