@@ -378,6 +378,7 @@
 - key-code-import.md: Key code CSV import and export (import_key_codes.php, view_key_codes.php): a code already there is updated, not re-added; BOM, separator, dates, yes/no cells, formula guard, offer's own code
 - key-codes-hunt.md: Bug hunt of the Key Codes screens and every place a key code is made or read (2026-12-18): what was fixed, what read clean, what was left
 - kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents [decision: here]
+- last-pieces-channels-hunt.md: Bug hunt of the last pieces sold on the site and several marketplaces at once - silent marketplace, long outage, late answers, paused account; what read clean, what is left
 - legal-documents-hunt.md: Checkout legal documents hunt (2026-12-17): the only payment method on the document page, a market order's amounts converted twice; what read clean, what is left
 - list-add-to-cart-open-amount-donation.md: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076, PR #15087) [decision: here]
 - mail-link-thing-gone.md: What a link in an old e-mail shows when its product, campaign or event is gone: the web version answers 410 with a link to the site, the classic product page leads to the shop; what is left as issues

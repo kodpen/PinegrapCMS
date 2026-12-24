@@ -1507,6 +1507,7 @@
 - responsive-images-hunt.md: Bug hunt of responsive images on published pages (2026-12-13, PR #15343): four faults fixed, the replaced-file issue, what read clean on the sandbox
 - responsive-images-replaced-file.md: A replaced file in a stored srcset: the version stamp, and a narrower file's widths fitted at output by pg_img_fit_tags() (#15347); why output time and not a page rebuild
 - responsive-images.md: Designer and widget images with srcset/sizes, AVIF/WebP <picture> on the Image element: which images, sizes rule, widget pass, variant swap, version stamp, e-mail strip (loading order: image-loading)
+- restaurant-season-hunt.md: Bug hunt of a restaurant's site over one season (menu, sold out, QR menu in two languages, tables, an event, closing), 2026-12-23, #19085: fixed, read clean, left
 - rich-text-profiles.md: pg_sanitize_rich_text() profiles: visitor (default, site output) drops class, layout styles and outside images and marks links ugc; staff keeps the shared allow-list; which callers pass staff. [decision: decisions-made-product-39.md]
 - rss-feeds-hunt.md: Bug hunt of the site's RSS feeds (2026-12-19): a catalog list feed with the shop off, a product page feed link escaped twice; what read clean, what was left
 - school-trip-form-hunt.md: Bug hunt of a school trip (a designed form with a signature and a fee, from the parents' phones to the refund): what was fixed, what read clean, what was left
