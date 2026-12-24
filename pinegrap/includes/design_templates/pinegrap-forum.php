@@ -1732,7 +1732,7 @@ $reply_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_comment}}',
-    'email_subject'  => lang('There is a new reply to a topic you follow'),
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new reply to a topic you follow'), 'title'),
     'attachments'    => false,
     'select_name'    => false,
     'message'        => lang('Your reply is signed with the name in your profile and appears at once.'),
@@ -1747,7 +1747,7 @@ $feedback_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_comment}}',
-    'email_subject'  => lang('There is new feedback on a guide you follow'),
+    'email_subject'  => pg_comment_mail_subject(lang('There is new feedback on a guide you follow'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1762,7 +1762,7 @@ $doc_desk_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_doc_message}}',
-    'email_subject'  => lang('New message about a guide sent to the docs'),
+    'email_subject'  => pg_comment_mail_subject(lang('New message about a guide sent to the docs'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1777,7 +1777,7 @@ $conversation_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_reply}}',
-    'email_subject'  => lang('There is a new reply to your conversation'),
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -1806,7 +1806,7 @@ $blog_comments = array(
     'show_date'      => true,
     'login'          => true,
     'email_page'     => '{{tab:email_comment}}',
-    'email_subject'  => lang('There is a new comment on a post you follow'),
+    'email_subject'  => pg_comment_mail_subject(lang('There is a new comment on a post you follow'), 'title'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
     'select_name'    => false,
@@ -4700,6 +4700,7 @@ $reply_sources = array('{{tab:topic}}', '{{tab:doc}}');
 // stylesheet, with its fallback inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(

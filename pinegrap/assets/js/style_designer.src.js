@@ -17818,7 +17818,9 @@ const StyleDesigner = (function () {
                 product: _sdT('Linen Shirt'),
                 group: _sdT('Summer Collection'),
                 event: _sdT('Spring Open Day')
-            }[_sdCommentsStateThread(_sdCommentsCanvasState)] || '';
+            }[_sdCommentsStateThread(_sdCommentsCanvasState)] ||
+                // An e-mail names the record or page as well (pg_comment_mail_item_name()).
+                ((_sdCommentsCanvasState === 'email') ? _sdT('How do I reset my password?') : '');
         }
         if (fieldName === '__comments_label') {
             return _getCmtVal('pg_comments_label') || _sdT('Comment');
@@ -53522,7 +53524,7 @@ const StyleDesigner = (function () {
             ['__comment_author_name',     _sdT('The name a member comments under ("Posting as")')],
             ['__reply_to_name',           _sdT('Name of the comment the form answers ("Replying to")')],
             ['__watcher_count_text',      _sdT('How many people are told of a new comment')],
-            ['__comments_item_name',      _sdT('Name of the product, product group or event the comments are about')],
+            ['__comments_item_name',      _sdT('Name of the product, product group or event the comments are about; in an e-mail also of the record or page')],
             ['__comments_likes_count',    _sdT('Fediverse likes of the page or record (empty at none)')],
             ['__comments_boosts_count',   _sdT('Fediverse boosts of the page or record (empty at none)')],
             ['__comments_reactions_text', _sdT('Fediverse likes and boosts in one line ("3 likes · 1 boost")')]

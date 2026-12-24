@@ -306,6 +306,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_likes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_own.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_announce.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_mail_subject.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_site_tab.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');

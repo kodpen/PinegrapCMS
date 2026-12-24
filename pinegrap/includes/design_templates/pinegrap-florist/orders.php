@@ -135,7 +135,7 @@ $order_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your order request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your order request'), 'bouquet', 'delivery_date'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('request_detail'),
