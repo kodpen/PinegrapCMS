@@ -65,7 +65,10 @@
     // A letter with the marks written after it (i + U+0307, s + U+0327).
     var LETTERS = /[\s\S][\u0300-\u036f]*/g;
 
-    // The text folded by the panel's rule (pgFoldTR()), and for each folded
+    var ACCENTS = /[\u0300-\u036f]/g;
+
+    // The text folded by the panel's rule (pgFoldTR()) and its accents off,
+    // as the database compares it ("cafe" finds "café"), and for each folded
     // character where its letter starts and ends in the text itself: the
     // fold may be shorter (a letter written as two) and still say where to
     // put a mark.
@@ -74,7 +77,7 @@
         var at = 0;
 
         (String(text).match(LETTERS) || []).forEach(function (letter) {
-            var folded = root.pgFoldTR(letter.normalize('NFC'));
+            var folded = root.pgFoldTR(letter.normalize('NFC')).normalize('NFD').replace(ACCENTS, '').normalize('NFC');
 
             for (var i = 0; i < folded.length; i++) {
                 out.from.push(at);
@@ -89,16 +92,32 @@
     }
 
     // Where the words stand in the text: [[start, end], …], end not included.
+    // query: what was typed as one phrase, or a list of the words and
+    // phrases a source looked for, whose places join where they meet.
     function marks(text, query) {
-        var needle = fold(String(query || '').trim()).text;
         var hay = fold(text);
+        var found = [];
         var out = [];
-        var found = needle ? hay.text.indexOf(needle) : -1;
 
-        while (found !== -1) {
-            out.push([hay.from[found], hay.to[found + needle.length - 1]]);
-            found = hay.text.indexOf(needle, found + needle.length);
-        }
+        (Array.isArray(query) ? query : [query]).forEach(function (words) {
+            var needle = fold(String(words || '').trim()).text;
+            var at = needle ? hay.text.indexOf(needle) : -1;
+
+            while (at !== -1) {
+                found.push([hay.from[at], hay.to[at + needle.length - 1]]);
+                at = hay.text.indexOf(needle, at + needle.length);
+            }
+        });
+
+        found.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (place) {
+            var last = out[out.length - 1];
+
+            if (last && (place[0] < last[1])) {
+                last[1] = Math.max(last[1], place[1]);
+            } else {
+                out.push(place);
+            }
+        });
 
         return out;
     }
@@ -493,7 +512,7 @@
 
                 ui.list.appendChild(groupHead(group));
                 group.items.forEach(function (item) {
-                    addRow(item, data.plain ? '' : data.query);
+                    addRow(item, data.plain ? '' : ((data.marks && data.marks.length) ? data.marks : data.query));
                     count++;
                 });
 

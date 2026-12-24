@@ -3433,6 +3433,15 @@ function ws_voice_excerpt_text($text, $recording, $transcript, $length, $label)
 }
 
 /**
+ * The transcript of a message's recording, as a column of a query on
+ * ws_messages: the searches look for words in it as in the message's text
+ * (ws_search_message_fields()). Asked only once ws_voice_schema_ready(). The
+ * reach rules of the search stay as they are: a transcript is found as its
+ * message is.
+ */
+define('WS_VOICE_TRANSCRIPT_SQL', "(SELECT v.transcript FROM ws_voice v WHERE v.file_id = ws_messages.file_id AND v.status = 'done')");
+
+/**
  * The condition that finds a message by its recording's transcript, to be
  * joined with OR to a search on the body: '' while transcripts have no
  * table. The reach rules of the search stay as they are: a transcript is
@@ -3453,8 +3462,9 @@ function ws_voice_search_or($like, $alias = '')
 
 /**
  * Was a message found by its transcript rather than by its words? The
- * transcript in one line when the search words are in it and not in the
- * words, '' otherwise: the search's answer shows where the words were found.
+ * transcript in one line when a word of the search is in it and not in the
+ * message's own text, '' otherwise: the search's answer shows where the
+ * words were found.
  *
  * @param string $text       the message's words
  * @param string $transcript ws_voice.transcript, '' for none
@@ -3466,11 +3476,19 @@ function ws_voice_found_in_transcript($text, $transcript, $query)
     $query = trim((string) $query);
     $heard = ws_voice_transcript_clean($transcript);
 
-    if (($query === '') || ($heard === '') || (mb_stripos($heard, $query) === false)) {
+    if (($query === '') || ($heard === '')) {
         return '';
     }
 
-    return (mb_stripos((string) $text, $query) === false) ? $heard : '';
+    $written = ws_search_places(ws_search_composed($text), $query);
+
+    foreach (ws_search_places(ws_search_composed($heard), $query) as $index => $places) {
+        if (!empty($places) && empty($written[$index])) {
+            return $heard;
+        }
+    }
+
+    return '';
 }
 
 /**
