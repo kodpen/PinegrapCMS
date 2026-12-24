@@ -83,3 +83,14 @@ function test_grown_large_vat_report_reads_a_month_at_a_time()
 	pg_assert_same(false, strpos($source, 'erp_accountant_documents($from, $to)'), 'the whole period is not read at once');
 	pg_assert_contains('unset($documents, $lines);', $source);
 }
+
+function test_grown_large_oss_report_reads_the_lines_of_many_orders_at_once()
+{
+	$source = site_grown_large_hunt_source('includes/fn/tax_oss_report.php');
+	$body = substr($source, strpos($source, 'function pg_oss_report_read('));
+
+	pg_assert_contains('array_chunk($orders, 500)', $body);
+	pg_assert_contains('foreach ($batch as $order)', $body);
+	pg_assert_contains('WHERE order_items.order_id IN (', $body);
+	pg_assert_same(false, strpos($body, "WHERE order_items.order_id = '"), 'no query an order');
+}
