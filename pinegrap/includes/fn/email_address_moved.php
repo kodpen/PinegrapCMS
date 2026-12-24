@@ -483,6 +483,11 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
  * contact is written. Left alone: an address typed in by hand, a mail being
  * sent, and a campaign that has the new address already.
  *
+ * A campaign has one recipient per address, with one of its contacts: when
+ * that one moves off a shared address, the others the campaign was for (in
+ * one of its groups, opted in unless it is transactional) get a recipient of
+ * their own at the old address. The send checks their opt-in and lists again.
+ *
  * @param string $old
  * @param string $new
  * @return void
@@ -495,6 +500,27 @@ function pg_email_move_waiting_mail($old, $new)
     if (($old === '') || !pg_email_given($old, $new) || !pg_schema_has('email_recipients', 'claimed_at')) {
         return;
     }
+
+    // The rows of the update below, so it comes before it.
+    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id)
+        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id)
+        FROM email_recipients
+        INNER JOIN contacts ON contacts.id = email_recipients.contact_id
+        INNER JOIN email_campaigns ON email_campaigns.id = email_recipients.email_campaign_id
+        INNER JOIN contact_groups_email_campaigns_xref AS lists
+            ON (lists.email_campaign_id = email_recipients.email_campaign_id) AND (lists.type = 'included')
+        INNER JOIN contacts_contact_groups_xref AS members ON members.contact_group_id = lists.contact_group_id
+        INNER JOIN contacts AS others ON (others.id = members.contact_id) AND (others.email_address = '" . e($old) . "')
+        LEFT JOIN email_recipients AS twin
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+        WHERE
+            (email_recipients.email_address = '" . e($old) . "')
+            AND (contacts.email_address = '" . e($new) . "')
+            AND (email_recipients.complete = '0')
+            AND (email_recipients.claimed_at = 0)
+            AND (twin.id IS NULL)
+            AND ((email_campaigns.purpose = 'transactional') OR (others.opt_in = '1'))
+        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type");
 
     db("UPDATE email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
