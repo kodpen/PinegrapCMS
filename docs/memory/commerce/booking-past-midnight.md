@@ -1,7 +1,7 @@
 ---
 name: booking-past-midnight
-description: Booking hours that go past midnight: typed as two ranges, a service may run from the first into the next day's, which day a start belongs to, what ends the hours at midnight
-module: bookings
+description: Booking hours past midnight: typed as two ranges, a service may run into the next day, which day a start belongs to; how staff read an end on another day
+module: bookings, booking_agenda
 ---
 
 ## How are hours past midnight kept?
@@ -14,6 +14,14 @@ module: bookings
 - A service of 24 hours stays inside its day and starts with it, whatever the slot step: started later it would take two days.
 - A gap at midnight, a day off, a holiday or shorter special hours of the next day end the hours where they say.
 
-Tests: `tests/three_branches_hunt_test.php`.
+## How do staff read a time whose end is on another day?
+- With the end's date: `3/13/2027 12:00 AM – 3/14/2027 12:00 AM`, `22:00 – 9/1/2027 02:00`. `pg_booking_agenda_range($start, $end, $with_date)` writes every range of the staff screens: Edit Booking's Time row, the times of New booking and of "Move or hand over", the cards of Bookings by day and week.
+- The end names its day from 82,800 seconds on (a whole day of 23 hours) or when it falls on another date. An evening until exactly midnight stays `18:00 – 00:00`.
+- Before (#19333), a whole day read "12:00 AM – 12:00 AM" to staff.
+- What the customer reads (`pg_booking_message_times()`) dates the end of a whole day only; a night booking stays `22:00 – 02:00` there.
+- An end that is offered comes from `pg_booking_end_at()`, never from start plus minutes: a whole day is 23 or 25 hours when the clocks change.
+- The day and week views draw a booking on the day it starts only; the Workspace calendars draw it on every day it touches, until `24:00`.
+
+Tests: `tests/three_branches_hunt_test.php`, `tests/booking_agenda_test.php`.
 
 Related: docs/memory/commerce/bookings-model.md
