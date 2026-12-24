@@ -1439,6 +1439,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_accounting_sync_order_paid($order_id);
     }
 
+    // The receipt of what was taken now, after the answer is sent.
+    pg_order_auto_receipt($order_id, true);
+
     // A page experiment whose goal is an order counts it for the variant the
     // buyer's pg_exp cookie holds; a payment service's own request has none.
     if (function_exists('pg_experiment_goal')) {

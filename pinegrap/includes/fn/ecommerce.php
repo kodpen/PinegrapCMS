@@ -1993,6 +1993,7 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 function pg_order_paid_steps(int $order_id)
 {
     pg_erp_auto_invoice($order_id, 'order_paid');
+    pg_order_auto_receipt($order_id);
 
     // A designed form's record whose fee this order charged, or a booking
     // whose deposit it charged, is now paid.

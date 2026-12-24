@@ -380,6 +380,26 @@ if (pg_edoc_settings_shown()) {
     $accounting_hidden .= $accounting_invoice_card;
 }
 
+// ── Automatic Receipts ──
+// The hidden field tells the save that the card came with the post: the
+// switch says nothing while it is off.
+if (erp_auto_receipts_ready()) {
+    $accounting_receipts = erp_auto_receipts_settings();
+    $accounting_receipts_count = erp_auto_receipts_count($accounting_receipts['tills'], erp_auto_receipt_tills(), erp_base_currency());
+    $accounting_parts['auto-receipts'] = array('html' => '
+    <div id="pgset-auto-receipts" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Automatic receipts') . '
+            </div>
+            <div class="card-body">
+                        <input type="hidden" name="auto_receipts" value="1">' . erp_auto_receipts_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_auto_receipts($accounting_receipts['on'], $accounting_receipts_count['named'], $accounting_receipts_count['broken']);
+    $accounting_guide['auto-receipts'] = erp_auto_receipts_guide();
+}
+
 // ── Accounting Rules ──
 $accounting_rules = erp_rules();
 $accounting_parts['erp-rules'] = array('html' => '

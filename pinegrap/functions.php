@@ -378,6 +378,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_proof.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/passkeys.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_status.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_auto_receipt.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_figures.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery_weak.php');

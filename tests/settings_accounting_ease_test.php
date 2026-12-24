@@ -34,7 +34,7 @@ function settings_accounting_ease_test_names()
 function test_settings_accounting_ease_posts_the_same_fields()
 {
 	pg_assert_same(array(
-		'enable_parasut', 'erp_auto_invoice_marketplace', 'erp_auto_invoice_min_total', 'erp_auto_invoice_on',
+		'auto_receipts', 'enable_parasut', 'erp_auto_invoice_marketplace', 'erp_auto_invoice_min_total', 'erp_auto_invoice_on',
 		'erp_auto_invoice_tax_number_only', 'erp_books_start_date', 'erp_credit_limit_mode', 'erp_default_due_days', 'erp_default_series',
 		'erp_edoc_autosend', 'erp_enabled', 'erp_fx_auto_diff', 'erp_fx_enabled', 'erp_invoice_mail_auto',
 		'erp_invoice_mail_message', 'erp_notify_collection_min', 'erp_notify_collections', 'erp_notify_low_stock',
@@ -44,7 +44,7 @@ function test_settings_accounting_ease_posts_the_same_fields()
 		'erp_overdue_notify_recipients', 'erp_quote_expiry_followup', 'erp_shipping_tax', 'erp_stock_documents',
 		'erp_storefront_account_prices', 'erp_tax2_name', 'erp_tax_name', 'erp_walkin_account_id', 'erp_web_address',
 		'local_sale_prices', 'parasut_default_product_id', 'parasut_default_warehouse_id', 'parasut_tc_in_field',
-	), settings_accounting_ease_test_names(), 'the pane posts the same 42 field names');
+	), settings_accounting_ease_test_names(), 'the pane posts the same 42 field names, and the mark of the automatic receipts\' row');
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
