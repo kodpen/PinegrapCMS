@@ -1921,6 +1921,7 @@
     "No events this month. See the coming meetups and workshops on the Events page.": "Bu ay etkinlik yok. Yaklaşan buluşmalar ve atölyeler Etkinlikler sayfasında.",
     "No events this month. See the next telescope nights and the dome shows.": "Bu ay etkinlik yok. Sıradaki teleskop gecelerine ve kubbe gösterilerine göz atın.",
     "No excess to pay for damage, tyres or glass, and a smaller deposit at pick-up.": "Hasar, lastik ya da cam için muafiyet ödemezsiniz; teslim almada depozito da daha düşüktür.",
+    "No exchange difference is offered for {var:1}: the movements in it are not at zero, so what is left there is still open.": "{var:1} için kur farkı önerilmez: bu para birimindeki hareketler sıfırlanmadı, kalan tutar hâlâ açık.",
     "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates and try again.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Döviz kurlarını güncelleyip yeniden deneyin.",
     "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.": "{var:2} tarihi için {var:1} kuru kayıtlı değil. Döviz Kurlarını Güncelle'yi çalıştırın ya da kuru girin.",
     "No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, or create the account with 0 and enter the balance under Accounts, Opening balances, where a rate can be typed.": "{var:2} günü için {var:1} kuru kayıtlı değil. Döviz Kurlarını Güncelle'yi çalıştırın ya da cari hesabı 0 ile açıp bakiyeyi kurun elle yazılabildiği Cari Hesaplar, Açılış bakiyeleri ekranından girin.",

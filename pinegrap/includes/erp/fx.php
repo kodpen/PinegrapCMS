@@ -1318,9 +1318,20 @@ function erp_fx_square_currencies($account_id, $own, $moves)
         $foreign = $foreign || ($move['currency'] !== $base) || ($move['kind'] === 'fx_diff');
     }
 
-    return $foreign ? array_map('strtoupper', array_column((array) db_items("SELECT DISTINCT currency FROM erp_account_transactions
-        WHERE account_id = '" . (int) $account_id . "' AND currency NOT IN ('" . escape($base) . "', '')
-        ORDER BY currency ASC"), 'currency')) : array();
+    return $foreign ? erp_fx_square_codes($account_id) : array();
+}
+
+/**
+ * Every foreign currency an account has a movement in.
+ *
+ * @param int $account_id
+ * @return string[]
+ */
+function erp_fx_square_codes($account_id)
+{
+    return array_map('strtoupper', array_column((array) db_items("SELECT DISTINCT currency FROM erp_account_transactions
+        WHERE account_id = '" . (int) $account_id . "' AND currency NOT IN ('" . escape(erp_base_currency()) . "', '')
+        ORDER BY currency ASC"), 'currency'));
 }
 
 /**
@@ -1413,16 +1424,86 @@ function erp_fx_square_settle_currency($account_id, $currency, $moves, $home)
 }
 
 /**
- * Write what an account at zero in its own currency has left, on request.
+ * What the exchange rates left on an account for each currency whose
+ * movements are at zero: the account's own, or each foreign one on an account
+ * kept in the home currency.
  *
- * On the date of the movement that brought it to zero, so a locked period
- * refuses it.
+ * @param array $account  id, currency, balance_fc
+ * @return array lines: currency, base (home currency, above 0: the account
+ *               owes it), last_date, date (the day it would be written on);
+ *               open: the foreign currencies of a home currency account whose
+ *               movements are not at zero
+ */
+function erp_fx_square_lines($account)
+{
+    $own = strtoupper(trim((string) ($account['currency'] ?? '')));
+    $home = ($own === erp_base_currency());
+    $found = array('lines' => array(), 'open' => array());
+
+    foreach ($home ? erp_fx_square_codes((int) $account['id']) : array($own) as $currency) {
+        $position = $home ? erp_fx_square_position((int) $account['id'], $currency, array(), true) : erp_fx_square_left($account);
+
+        if (($position === null) || ($position['last_id'] <= 0)) {
+            continue;
+        }
+
+        if ($position['amount'] !== 0) {
+            $found['open'][] = $currency;
+        } elseif ($position['base'] !== 0) {
+            $found['lines'][] = array(
+                'currency' => $currency,
+                'base' => $position['base'],
+                'last_date' => $position['last_date'],
+                'date' => erp_fx_open_day($position['last_date']),
+            );
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * How a line would be written: as a gain or a loss, on which day and why
+ * that one. Plain text.
  *
- * @param int $account_id
- * @param int $created_by
+ * @param array $line  erp_fx_square_lines()
+ * @return string
+ */
+function erp_fx_square_line_day($line)
+{
+    $date = prepare_form_data_for_output($line['date'], 'date', false);
+    $loss = ((int) $line['base'] > 0);
+
+    if ($line['date'] === $line['last_date']) {
+        return lang(array(
+            'string' => $loss
+                ? 'It is written as an exchange loss dated {var:1}, the day of the last movement in {var:2}.'
+                : 'It is written as an exchange gain dated {var:1}, the day of the last movement in {var:2}.',
+            'vars' => array($date, (string) $line['currency']),
+        ));
+    }
+
+    return lang(array(
+        'string' => $loss
+            ? 'It is written as an exchange loss dated {var:1}, the first open day: the last movement in {var:2} is in the locked period.'
+            : 'It is written as an exchange gain dated {var:1}, the first open day: the last movement in {var:2} is in the locked period.',
+        'vars' => array($date, (string) $line['currency']),
+    ));
+}
+
+/**
+ * Write what the movements in a currency at zero have left on an account, on
+ * request.
+ *
+ * On the day of the last of them, the first open day when that one is locked.
+ *
+ * @param int    $account_id
+ * @param int    $created_by
+ * @param string $currency  a foreign one on an account kept in the home
+ *                          currency; empty for the account's own
  * @return array ['success' => bool, 'amount' => int (home currency), 'error' => string]
  */
-function erp_fx_square_post($account_id, $created_by = 0)
+function erp_fx_square_post($account_id, $created_by = 0, $currency = '')
 {
     $fail = function ($message) {
         return array('success' => false, 'amount' => 0, 'error' => $message);
@@ -1440,14 +1521,19 @@ function erp_fx_square_post($account_id, $created_by = 0)
     }
 
     $account = db_item("SELECT id, currency, balance_fc FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
-    $left = is_array($account) ? erp_fx_square_left($account) : null;
+    $own = is_array($account) ? strtoupper(trim((string) $account['currency'])) : '';
+    $currency = strtoupper(trim((string) $currency));
+    $currency = ($currency === '') ? $own : $currency;
+
+    // An account kept in one foreign currency is settled in that one alone.
+    $left = (is_array($account) && (($currency === $own) || ($own === erp_base_currency()))) ? erp_fx_square_left($account, $currency) : null;
 
     if ($left === null) {
         erp_tx_rollback();
         return $fail(lang('There is no exchange difference left to write on this account.'));
     }
 
-    if (!erp_fx_square_write((int) $account_id, strtoupper(trim((string) $account['currency'])), $left, $left['last_date'], (int) $created_by)
+    if (!erp_fx_square_write((int) $account_id, $currency, $left, erp_fx_open_day($left['last_date']), (int) $created_by)
         || !erp_tx_commit()) {
         $error = erp_db_error();
         erp_tx_rollback();

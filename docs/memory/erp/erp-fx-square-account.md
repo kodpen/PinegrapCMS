@@ -24,9 +24,9 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 - A `cancel` ledger row whose `doc_id` is not an invoice or a return names its row in `reverses` (`erp_account_post()`).
 
 ## What about an account that already stood at zero with a balance left?
-- Nothing is corrected by itself. Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the date the account came to zero.
+- Nothing is corrected by itself. Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the day of its last movement in that currency.
 - An allocation on such an account leaves the old balance as it is; the next time a movement brings the account to zero, all of it is written.
-- In a locked period the button is disabled with the lock's sentence under it, and the post is refused too (`erp-period-lock.md`).
+- In a locked period it is written on the first open day, and the line says so (`erp-fx-difference-date.md`).
 
 ## Which trap does the Balance card hold?
 - It stands inside the account form, and a form inside a form is dropped. Its buttons name a form printed after it (`form="erp_fx_square_form"`, `form="erp_late_fee_form"`). Before, "Late payment fee invoice" there saved the account and went to the Accounts list.

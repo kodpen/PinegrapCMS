@@ -230,6 +230,21 @@ foreach ($postings as $rows) {
 	$ok = erp_fx_square_settle() && $ok;
 }
 
+// "Write the exchange difference" on the account's screen.
+function erp_lock_date() { return $GLOBALS['case']['lock'] ?? ''; }
+function erp_db_error() { return 'db'; }
+function erp_lock_rows($table, array $ids) { return true; }
+function erp_tx_begin() { $GLOBALS['_erp_tx_moves'] = array(); $GLOBALS['_erp_tx_withdrawn'] = array(); return true; }
+function erp_tx_commit() { return erp_fx_square_settle(); }
+function erp_tx_rollback() { return true; }
+$lines = empty($case['press']) ? array() : erp_fx_square_lines(array('id' => 2, 'currency' => BASE_CURRENCY_CODE, 'balance_fc' => 777));
+$answers = array();
+
+foreach ($case['press'] ?? array() as $currency) {
+	$pressed = erp_fx_square_post(2, 1, $currency);
+	$answers[] = $pressed['success'] ? $pressed['amount'] : 'refused';
+}
+
 $written = array();
 $balance = 0;
 
@@ -241,7 +256,9 @@ foreach ($GLOBALS['ledger'] as $row) {
 	}
 }
 
-echo json_encode(array('ok' => $ok, 'written' => $written, 'balance' => $balance));
+$answer = array('ok' => $ok, 'written' => $written, 'balance' => $balance);
+
+echo json_encode(empty($case['press']) ? $answer : $answer + array('lines' => $lines, 'answers' => $answers));
 PHP
 	);
 }
@@ -329,6 +346,45 @@ function test_erp_fx_square_home_account_takes_it_back_with_the_movement()
 		array(array('GBP', -10000, 1.33, '2026-12-06')),
 		array(array('EUR', 10000, 1.16, date('Y-m-d'), 3)),
 	)), 'a cancelled EUR receipt leaves the GBP difference');
+}
+
+// Balances left while the differences were kept by hand: a line for each
+// currency at zero, none for one that is not, and one press for each.
+function test_erp_fx_square_home_account_is_written_on_request()
+{
+	$ledger = array(
+		array(array('EUR', -3000, 1.14, '2026-11-01'), array('GBP', 10000, 1.30, '2026-11-02'), array('CHF', 5000, 1.10, '2026-11-03')),
+		array(array('EUR', 3000, 1.20, '2026-11-10')),
+		array(array('GBP', -10000, 1.33, '2026-11-20'), array('USD', 700, 1, '2026-11-25')),
+	);
+	$run = erp_fx_square_home_run($ledger, array('auto' => 0, 'lock' => '2026-11-15', 'press' => array('EUR', 'EUR', 'CHF', 'USD', 'GBP', '')));
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('lines' => array(
+		array('currency' => 'EUR', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-16'),
+		array('currency' => 'GBP', 'base' => -300, 'last_date' => '2026-11-20', 'date' => '2026-11-20'),
+	), 'open' => array('CHF')), $run['lines'], 'the EUR day is locked, so its line names the first open one');
+	pg_assert_same(array(180, 'refused', 'refused', 'refused', 300, 'refused'), $run['answers'], 'a second press, an open currency and home money write nothing');
+	pg_assert_same(array('fx_square 4 -180 USD 2026-11-16', 'fx_square 5 300 USD 2026-11-20'), $run['written']);
+	pg_assert_same(5500 + 700, $run['balance'], 'what is still owed stays');
+}
+
+function test_erp_fx_square_line_says_side_and_day()
+{
+	if (!defined('DATE_FORMAT')) {
+		define('DATE_FORMAT', 'day_month');
+	}
+
+	$line = array('currency' => 'EUR', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-10');
+
+	pg_assert_contains('exchange loss', erp_fx_square_line_day($line), 'they owe it and never will');
+	pg_assert_contains('the day of the last movement in EUR', erp_fx_square_line_day($line));
+	pg_assert_contains('exchange gain', erp_fx_square_line_day(array('base' => -180) + $line));
+	pg_assert_contains('the first open day', erp_fx_square_line_day(array('date' => '2026-12-01') + $line));
 }
 
 function test_erp_fx_square_holds_an_invoice_only_while_nothing_it_counted_changed()
