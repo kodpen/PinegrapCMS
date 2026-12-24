@@ -55,12 +55,18 @@ function install_cli_variables() {
 		'PG_INSTALL_ADMIN_USERNAME' => 'username of the administrator (admin)',
 		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default)',
 		'PG_INSTALL_LANGUAGE' => 'software language: en or tr (the starter site\'s)',
-		'PG_INSTALL_COUNTRY' => 'two-letter code of the country the site is in, such as DE; the classic sample site keeps its own (the language\'s home country)',
-		'PG_INSTALL_TIMEZONE' => 'time zone of the site, such as Europe/Berlin; the classic sample site keeps its own (the country\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
 		'PG_INSTALL_PATH' => 'URL path of the site (/)',
 		'PG_INSTALL_WEB_SERVER' => 'apache, nginx or iis: which server rules file is written (found from the web root)'
 	);
+
+}
+
+// The variables that are read and not listed: they name the region of a site that starts from
+// the baseline, and the command line installs the classic sample site, which keeps its own.
+function install_cli_region_variables() {
+
+	return array('PG_INSTALL_COUNTRY', 'PG_INSTALL_TIMEZONE');
 
 }
 
@@ -387,7 +393,7 @@ function install_cli_begin($starter_sites) {
 
 	$env = array();
 
-	foreach (array_keys(install_cli_variables()) as $name) {
+	foreach (array_merge(array_keys(install_cli_variables()), install_cli_region_variables()) as $name) {
 
 		$env_value = getenv($name);
 

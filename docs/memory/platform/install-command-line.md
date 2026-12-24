@@ -7,7 +7,7 @@ description: php install/index.php install (PR #621): a starter site from PG_INS
 - `php pinegrap/install/index.php install` installs a starter site (default `english_default`) into an empty database with the installation screen's own code; `includes/install_cli.php` turns the `PG_INSTALL_*` variables (`install_cli_variables()`) into the form's fields. The Docker `install` service runs it (`docker/install.sh`, platform/docker.md).
 - Required: `PG_INSTALL_DB_HOST`, `_DB_NAME`, `_DB_USER`, `_ADMIN_EMAIL`, `_ADMIN_PASSWORD`. Database values not set come from a data/config.php that names a database. An empty variable counts as not set.
 
-- `PG_INSTALL_COUNTRY` (two letters) and `PG_INSTALL_TIMEZONE`, both optional, are checked and posted as `install_country` and `install_timezone` (#19692). The command line installs the classic sample site only, which keeps its own region: a `note:` line says so. They take effect once the command line can start from the baseline.
+- `PG_INSTALL_COUNTRY` (two letters) and `PG_INSTALL_TIMEZONE`, both optional, are checked and posted as `install_country` and `install_timezone` (#19692). The command line installs the classic sample site only, which keeps its own region: a `note:` line says so when one is set, and the help does not list them (`install_cli_region_variables()`) until the command line can start from the baseline.
 
 ## What does it refuse?
 - A site in data/config.php's database: `skipped:`, exit 0, whatever the variables say (checked first), with the automated upgrade command when the database is behind the code. It never reinstalls.

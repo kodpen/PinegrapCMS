@@ -413,5 +413,9 @@ function test_install_cli_usage_lists_every_variable()
 		pg_assert_contains('  ' . $name . ' ', $usage, $name);
 	}
 
-	pg_assert_same(14, count(install_cli_variables()), 'variables');
+	pg_assert_same(12, count(install_cli_variables()), 'variables');
+
+	foreach (install_cli_region_variables() as $name) {
+		pg_assert_true(strpos($usage, $name) === false, $name . ' changes nothing here and is not listed');
+	}
 }
