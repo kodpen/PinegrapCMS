@@ -2138,6 +2138,14 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                 )) . '</div>'
             . pg_form_item_view_form_insert_script('pg_page_form_mail_variables', array('custom_form_submitter_email_body', 'custom_form_submitter_email_subject', 'custom_form_administrator_email_body', 'custom_form_administrator_email_subject'), array('transient' => true));
 
+        // Said only while the body is an automatic list that names such a field.
+        $custom_form_sender_list_note = '';
+        if (($page_type == 'custom form') && pg_cf_sender_list_shortened($page_id, $custom_form_properties['submitter_email_body'] ?? '')) {
+            $custom_form_sender_list_note = '<div class="form-text" id="custom_form_submitter_email_body_help">'
+                . h(lang(array('string' => 'This body is an automatic list of the form\'s fields. Fields marked "{var:1}" are left out of the e-mail.', 'vars' => array(lang('Hide This Field from Submitter')))))
+                . '</div>';
+        }
+
         $output_forms_page_type_properties .=
             '<div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_contact_group_id_row_style . '" id="custom_form_contact_group_id_row">
                 <label class="form-label" for="custom_form_contact_group_id">' . lang('Add to Contact Group') . '</label>
@@ -2179,7 +2187,8 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                                         <div class="row">
                                             <div class="col-12 my-1">
                                               <label for="custom_form_submitter_email_body" class="form-label">' . lang('Body') . '</label>
-                                              <textarea class="form-control" id="custom_form_submitter_email_body" name="custom_form_submitter_email_body" rows="3">' . h(($custom_form_properties['submitter_email_body'] ?? '')) . '</textarea>
+                                              <textarea class="form-control" id="custom_form_submitter_email_body" name="custom_form_submitter_email_body" rows="3"' . ($custom_form_sender_list_note !== '' ? ' aria-describedby="custom_form_submitter_email_body_help"' : '') . '>' . h(($custom_form_properties['submitter_email_body'] ?? '')) . '</textarea>
+                                              ' . $custom_form_sender_list_note . '
                                             </div>
                                         </div>
                                     </div>

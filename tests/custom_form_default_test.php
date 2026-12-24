@@ -214,40 +214,146 @@ function test_custom_form_default_email_body_hidden_fields()
 	pg_assert_true(strpos($body, 'internal_note') === false, 'hidden field not named');
 }
 
-// The sender's copy of a form holds only the fields the visitor sees: a list
-// of the form's fields is told from a body somebody wrote.
-function test_custom_form_default_sender_list_is_recognised()
+// The fields of the lists below: two the visitor sees, two for the office.
+function _test_cf_default_list_fields()
 {
-	$fields = array(
+	return array(
 		array('name' => 'email', 'label' => 'E-mail', 'office_use_only' => '0'),
-		array('name' => 'result', 'label' => 'Result', 'office_use_only' => true),
-		array('name' => 'phone', 'label' => 'Phone', 'office_use_only' => false),
+		array('name' => 'result', 'label' => 'Result', 'office_use_only' => '1'),
+		array('name' => 'phone', 'label' => 'Phone', 'office_use_only' => '0'),
 		array('name' => 'desk', 'label' => 'Desk', 'office_use_only' => '1'),
 	);
-	$all = pg_cf_default_email_body($fields);
-
-	pg_assert_same('staff', pg_cf_sender_list_kind($all, $fields), 'every field');
-	pg_assert_same('staff', pg_cf_sender_list_kind(str_replace("\n", "\r\n", $all) . "\r\n", $fields), 'as a text box posts it');
-	pg_assert_same('staff', pg_cf_sender_list_kind("E-mail: ^^email^^\nResult: ^^result^^\nPhone: ^^phone^^", $fields), 'one staff field of two');
-	pg_assert_same('visitor', pg_cf_sender_list_kind("E-mail: ^^email^^\nPhone: ^^phone^^", $fields), 'the visitor\'s fields');
-
-	foreach (array('', "Hello\n" . $all, $all . "\nBye", "E-mail: ^^email^^\nResult: ^^result^^", "Phone: ^^phone^^\nE-mail: ^^email^^") as $written) {
-		pg_assert_same('', pg_cf_sender_list_kind($written, $fields), 'a body somebody wrote: ' . $written);
-	}
-
-	pg_assert_same('', pg_cf_sender_list_kind('', array()), 'no field, no list');
 }
 
-function test_custom_form_default_sender_list_at_save_and_sending()
+// The sender's copy of a form holds only the fields the visitor sees: a body
+// of nothing but `label: ^^field^^` lines is an automatic list.
+function test_custom_form_default_field_list_shape()
+{
+	$lists = array(
+		'one line'            => 'E-mail: ^^email^^',
+		'windows line ends'   => "E-mail: ^^email^^\r\nResult: ^^result^^\r\n",
+		'blank lines'         => "\nE-mail: ^^email^^\n\n \nResult: ^^result^^\n\n",
+		'a colon in a label'  => 'Time: from: ^^start^^',
+		'an empty label'      => ': ^^email^^',
+		'no such field'       => "E-mail: ^^email^^\nGone: ^^gone^^",
+		'a French colon'      => "R\xC3\xA9sultat\xC2\xA0: ^^result^^",
+		'a wide colon'        => "\xE7\xB5\x90\xE6\x9E\x9C\xEF\xBC\x9A^^result^^",
+		'a direction mark'    => "Result: ^^result^^\xE2\x80\x8F",
+	);
+	foreach ($lists as $case => $body) pg_assert_true(pg_cf_is_field_list($body), $case);
+
+	$texts = array(
+		'empty'               => '',
+		'blank'               => " \r\n ",
+		'a greeting'          => "Hello\nE-mail: ^^email^^",
+		'one own word'        => "E-mail: ^^email^^\nResult: ^^result^^\nThanks",
+		'words after a field' => "E-mail: ^^email^^ thanks",
+		'two fields a line'   => 'Name: ^^first^^ ^^last^^',
+		'a condition'         => '[[Result: ^^result^^ || -]]',
+		'a format'            => 'Agreed: ^^agreed^^%%Yes|No%%',
+		'no label'            => '^^email^^',
+		'no name'             => 'E-mail: ^^^^',
+	);
+	foreach ($texts as $case => $body) pg_assert_true(!pg_cf_is_field_list($body), $case);
+}
+
+function test_custom_form_default_sender_list()
+{
+	$fields = _test_cf_default_list_fields();
+	$all = pg_cf_default_email_body($fields);
+	$visitor = "E-mail: ^^email^^\nPhone: ^^phone^^";
+
+	pg_assert_same($visitor, pg_cf_sender_list($all, $fields), 'every field');
+	pg_assert_same($visitor, pg_cf_sender_list($visitor, $fields), 'none to leave out');
+	pg_assert_same("Phone: ^^phone^^\nE-mail: ^^email^^", pg_cf_sender_list("Desk: ^^desk^^\nPhone: ^^phone^^\nE-mail: ^^email^^", $fields), 'moved');
+	pg_assert_same("Address: ^^email^^", pg_cf_sender_list("Address: ^^email^^\nScore: ^^result^^", $fields), 'another label');
+	pg_assert_same("Old: ^^gone^^\nE-mail: ^^email^^", pg_cf_sender_list("Old: ^^gone^^\nE-mail: ^^email^^\nResult: ^^result^^", $fields), 'a field that is no more');
+	pg_assert_same("E-mail: ^^email^^\r\nPhone: ^^phone^^", pg_cf_sender_list(str_replace("\n", "\r\n", $all) . "\r\n", $fields), 'windows line ends');
+	pg_assert_same("E-mail: ^^email^^\n\nPhone: ^^phone^^", pg_cf_sender_list("E-mail: ^^email^^\n\nResult: ^^result^^\n\nPhone: ^^phone^^\n\nDesk: ^^desk^^", $fields), 'blank lines between');
+	pg_assert_same("Phone: ^^phone^^", pg_cf_sender_list("Result: ^^result^^\n\nPhone: ^^phone^^", $fields), 'the first line');
+	pg_assert_same('', pg_cf_sender_list("Result: ^^result^^\nDesk: ^^desk^^", $fields), 'only office fields');
+	pg_assert_same('Mine: ^^Result^^', pg_cf_sender_list('Mine: ^^Result^^', $fields), 'names are read as the e-mail reads them');
+}
+
+// The body that is sent, read with the stored one and the form's fields.
+function test_custom_form_default_sender_body_sent()
+{
+	$run = function ($body, $stored = null, $for_submitter = true, $fields = null) {
+		$input = array('body' => $body, 'stored' => $stored === null ? $body : $stored, 'for_submitter' => $for_submitter,
+			'fields' => $fields === null ? _test_cf_default_list_fields() : $fields);
+		return json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_mail_body_run.php') . ' ' . escapeshellarg(json_encode($input))), true);
+	};
+	$all = pg_cf_default_email_body(_test_cf_default_list_fields());
+
+	pg_assert_same("E-mail: ^^email^^\nPhone: ^^phone^^", $run($all), 'the list');
+	pg_assert_same($all, $run($all, null, false), 'the administrator\'s copy');
+	pg_assert_same("Thanks\n" . $all, $run("Thanks\n" . $all), 'one own word');
+	pg_assert_same("E-posta: ^^email^^", $run("E-posta: ^^email^^\nSonuc: ^^result^^", $all), 'a translation');
+	pg_assert_same("E-posta ^^email^^", $run("E-posta ^^email^^\nSonuc ^^result^^", $all), 'a translation without its colons');
+	pg_assert_same("E-mail: ^^email^^\nPhone: ^^phone^^", $run("Result: ^^result^^\nDesk: ^^desk^^"), 'only office fields named');
+	pg_assert_contains('^^reference_code^^', $run('Result: ^^result^^', null, true, array(array('name' => 'result', 'label' => 'Result', 'office_use_only' => '1'))), 'a form of office fields alone');
+}
+
+// A save writes a list anew only while it is the one it wrote before.
+function test_custom_form_default_list_is_generated()
+{
+	$fields = _test_cf_default_list_fields();
+	$all = pg_cf_default_email_body($fields);
+	$office = $gone = $fields;
+	foreach ($fields as $i => $f) {
+		$office[$i]['optional'] = !empty($f['office_use_only']);
+		$gone[$i]['optional'] = ($f['name'] === 'phone');
+	}
+
+	pg_assert_true(pg_cf_list_is_generated($all, $fields), 'every field');
+	pg_assert_true(pg_cf_list_is_generated(str_replace("\n", "\r\n", $all) . "\r\n", $fields), 'as a text box posts it');
+	pg_assert_true(pg_cf_list_is_generated("E-mail: ^^email^^\nPhone: ^^phone^^", $office), 'the visitor\'s fields');
+	pg_assert_true(pg_cf_list_is_generated("E-mail: ^^email^^\nResult: ^^result^^\nDesk: ^^desk^^", $gone), 'a field kept for its answers');
+	foreach (array('', "Hello\n" . $all, $all . "\nBye", "E-mail: ^^email^^\nResult: ^^result^^", "Phone: ^^phone^^\nE-mail: ^^email^^") as $changed) {
+		pg_assert_true(!pg_cf_list_is_generated($changed, $office), 'changed by the operator: ' . $changed);
+	}
+	pg_assert_true(!pg_cf_list_is_generated('', array()), 'no field, no list');
+}
+
+function test_custom_form_default_sender_list_at_save_and_on_the_screen()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
-	$save = substr($source, strpos($source, 'function pg_cf_write_form_settings('), 9000);
-	$send = substr($source, strpos($source, 'function pg_cf_email_body_or_default('), 2600);
-
-	pg_assert_contains("pg_cf_sender_list_kind(\$row['submitter_email_body'], \$old_fields)", $save, 'the save writes the list anew');
 	foreach (array('$old_list[] = ', '$written_list[] = ') as $list) {
 		pg_assert_contains("'office_use_only' =>", substr($source, strpos($source, $list), 160), 'the save knows the staff-only fields: ' . $list);
 	}
 	pg_assert_contains('rss_field, office_use_only"', $source, 'and reads which ones they were');
-	pg_assert_contains("SELECT submitter_email_body FROM custom_form_pages", $send, 'the stored body is read, not its translation');
+	pg_assert_contains("['gone'] = !isset(\$kept[", $source, 'and which are no longer drawn');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	pg_assert_contains("pg_cf_sender_list_shortened(\$page_id, \$custom_form_properties['submitter_email_body'] ?? '')", $screen);
+}
+
+// A field taken out of the design and kept for its answers leaves the lists
+// at one save; the next save still writes them anew.
+function test_custom_form_default_save_after_a_field_was_kept()
+{
+	$input = array(
+		'rows' => array(
+			array('id' => 1, 'name' => 'email', 'label' => 'E-mail', 'type' => 'email address', 'office_use_only' => '0', 'rss_field' => ''),
+			array('id' => 2, 'name' => 'old', 'label' => 'Old', 'type' => 'text box', 'office_use_only' => '0', 'rss_field' => ''),
+			array('id' => 3, 'name' => 'desk', 'label' => 'Desk', 'type' => 'text box', 'office_use_only' => '1', 'rss_field' => ''),
+		),
+		'answers' => array('2' => 4),
+		'fields' => array(
+			array('id' => 1, 'name' => 'email', 'label' => 'Your e-mail', 'type' => 'email address'),
+			array('id' => 3, 'name' => 'desk', 'label' => 'Desk', 'type' => 'text box', 'office_use_only' => true),
+		),
+	);
+	$written = function ($administrator, $submitter) use ($input) {
+		$input['bodies'] = array('administrator_email_body' => $administrator, 'submitter_email_body' => $submitter);
+		$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_answers_run.php') . ' ' . escapeshellarg(json_encode($input))), true);
+		return implode("\n", preg_grep('/^UPDATE custom_form_pages/', (array) ($out['writes'] ?? array())));
+	};
+
+	$sql = $written("E-mail: ^^email^^\nDesk: ^^desk^^", 'E-mail: ^^email^^');
+	pg_assert_contains("administrator_email_body = 'Your e-mail: ^^email^^ Desk: ^^desk^^'", $sql, 'the administrator\'s list');
+	pg_assert_contains("submitter_email_body = 'Your e-mail: ^^email^^'", $sql, 'the sender\'s list');
+
+	$sql = $written("Mail: ^^email^^", "Mail: ^^email^^\nDesk: ^^desk^^");
+	pg_assert_true(strpos($sql, '_email_body') === false, 'lists the operator changed are kept');
 }
