@@ -8695,7 +8695,6 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // the product's group is its category (pg_product_jsonld_category()).
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
-    $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $description = pg_product_jsonld_description($product);
 
     $data = array(
@@ -8710,12 +8709,14 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
-    // who is not signed in (get_discounted_product_prices(false)).
+    // who is not signed in (get_discounted_product_prices(false)); in a
+    // market it is the market's, in its currency.
     $offer_ends = array();
     $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
     $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
-    $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
+    $price = pg_product_jsonld_price($product_id, isset($product['price']) ? $product['price'] : 0, $offer_price,
+        isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d'));
 
     // A donation with an open amount has no price to name: no offer, rather
     // than one of 0.00.
@@ -8723,8 +8724,8 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         $data['offers'] = array(
             '@type'           => 'Offer',
             'url'             => $canonical_url,
-            'priceCurrency'   => $currency_code,
-            'price'           => sprintf('%01.2f', $price_cents / 100),
+            'priceCurrency'   => $price['currency'],
+            'price'           => sprintf('%01.2f', $price['cents'] / 100),
             'itemCondition'   => 'https://schema.org/NewCondition',
             'availability'    => pg_product_jsonld_availability(
                 isset($product['inventory']) ? $product['inventory'] : 0,
@@ -8760,8 +8761,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     return pg_product_jsonld_apply_parts($data, array(
         'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
         'category'          => pg_product_jsonld_category($product_id, $category_root),
-        'price_valid_until' => pg_product_jsonld_price_valid_until(isset($product['price']) ? $product['price'] : 0, $offer_price,
-            isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d')),
+        'price_valid_until' => $price['valid_until'],
     ));
 }
 
