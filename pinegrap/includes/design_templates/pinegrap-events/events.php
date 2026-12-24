@@ -479,8 +479,15 @@ $event_fact = function ($icon_name, $label, $class, $name, $sample, $token) use 
     ));
 };
 
+// The events still to come, today's among them: the lists and the event's
+// own page read the same rule, so an old link never offers a place at an
+// event that is over.
+$coming_events = array(
+    array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+);
+
 // The events lists: from today on, the nearest first.
-$events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $event_card) {
+$events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $event_card, $coming_events) {
     $config = array(
         'regionType'          => 'form_list_view',
         'custom_form_page_id' => '{{tab:event_new}}',
@@ -488,9 +495,7 @@ $events_list = function ($page_key, $count) use ($widget_root, $row, $loop, $eve
         'items_per_page'      => $count,
         'order_by_field'      => 'event_date',
         'order_by_direction'  => 'ASC',
-        'filters'             => array(
-            array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
-        ),
+        'filters'             => $coming_events,
         'empty_message'       => lang('No events planned right now. Subscribe to our newsletter to hear about the next ones.'),
     );
     if ($page_key === 'home') $config['max_results'] = $count;
@@ -517,14 +522,15 @@ $event_widgets = array(
             'regionType'          => 'form_item_view',
             'custom_form_page_id' => '{{tab:event_new}}',
             'access_control'      => 'public',
-            'not_found_message'   => lang('This event could not be found. It may have been moved or removed.'),
+            'filters'             => $coming_events,
+            'not_found_message'   => lang('This event could not be found. It may have passed or been moved.'),
         ),
         'tree'   => $widget_root(array(
             $container(array(
                 $el('div', 'text-center py-5', lang('Not Found'), array(
                     $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                     $heading('h1', lang('Event not found'), 'h3 fw-bold mt-3'),
-                    $para(lang('This event could not be found. It may have been moved or removed.'), 'text-body-secondary mb-4', $bind('not_found')),
+                    $para(lang('This event could not be found. It may have passed or been moved.'), 'text-body-secondary mb-4', $bind('not_found')),
                     $link(lang('All events'), '{{page:events}}', 'btn btn-primary px-4'),
                 ), $show_when('record_not_found')),
                 $el('article', '', lang('Event'), array(

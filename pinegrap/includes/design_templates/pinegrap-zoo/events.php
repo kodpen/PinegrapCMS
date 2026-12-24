@@ -281,7 +281,7 @@ $zev_fact = function ($icon_name, $label, $token, $sample, $extra = array()) use
 $event_sample_key = 'night_walk';
 $event_sample = $events[$event_sample_key];
 $event_sample_date = $event_on($event_sample['weekday'], $event_sample['weeks']);
-$event_not_found = lang('This event could not be found. It may have been moved or called off.');
+$event_not_found = lang('This event could not be found. It may have passed or been moved.');
 $event_widgets['event_detail'] = array(
     'page'   => 'event',
     'slug'   => lang('form-detail'),
@@ -289,6 +289,8 @@ $event_widgets['event_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'access_control'      => 'public',
+        // A event that is over is not found, as its list drops it.
+        'filters'             => array($zev_from_today),
         'not_found_message'   => $event_not_found,
     ),
     'tree'   => $widget_root(array(
