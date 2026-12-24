@@ -18815,6 +18815,12 @@ const StyleDesigner = (function () {
                     var _smSample = _sdShippingMethodSectionSample(_sec, doc);
                     if (_smSample) _hint = _smSample;
                 }
+                // A Shipping Address's verified addresses, likewise
+                // (_sdShippingAddressSectionSample()).
+                if (!_hasChildren && _getSystemWidgetRegionType(node) === 'shipping_address_and_arrival') {
+                    var _saSample = _sdShippingAddressSectionSample(_sec, doc);
+                    if (_saSample) _hint = _saSample;
+                }
                 if (_hint) {
                     // Canvas decoration: never part of a text edit, never
                     // read back into the node's text.
@@ -54763,6 +54769,7 @@ const StyleDesigner = (function () {
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
         if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
         if (_sdShippingMethodOpens(kind, section)) return _sdShippingMethodOpenRow();
+        if (_sdShippingAddressOpens(kind, section)) return _sdShippingAddressOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
@@ -56134,6 +56141,82 @@ const StyleDesigner = (function () {
         box.style.cssText = 'pointer-events:none';
         box.innerHTML = _sdShippingMethodItemsHtml([one].concat(SD_LIST_SAMPLE_ROWS['shipping.items'])) +
             '<div class="small text-body-secondary fst-italic mt-1">' + esc(_sdT('The site lists the items sent to the recipient; one that cannot go to the address says so, with a link that removes it.')) + '</div>';
+        return box;
+    }
+
+    // ── Shipping Address: the verified addresses box ─────────────────────
+    // The elements that take the section verified_addresses' place when it
+    // is opened (pg_sa_part()). The page's script finds each piece by its
+    // data-pg-sa-v; the words of the message, the picked address and the
+    // options are the canvas's, the site puts its own there.
+    /* @pg-site-output */
+    function _sdShippingAddressPart(section) {
+        if (section !== 'verified_addresses') return [];
+        var hook = function (name, attrs) { return [{ name: 'data-pg-sa-v', value: name }].concat(attrs || []); };
+        var list = function (part, label, name) {
+            return _sdPartEl('div', 'mb-3', name, { _attrs: hook(part + '-wrap') }, [
+                _sdPartEl('label', 'form-label', _sdT('Label'), { text: label }),
+                _sdPartEl('select', 'form-select', _sdT('Pick list'), { _attrs: hook(part) }, [
+                    _sdPartEl('option', '', _sdT('Option'), { text: _sdT('Filled by the server'), _attrs: [{ name: 'value', value: '' }] })
+                ])
+            ]);
+        };
+        return [_sdPartEl('div', 'pg-sa-verified', _sdT('Verified Addresses'), { _bindings: { eo_visible_if: 'has_verified_addresses' } }, [
+            list('country', _sdT('Select a Country:'), _sdT('Country')),
+            list('state', _sdT('Select a State:'), _sdT('State')),
+            list('address', _sdT('Select a Verified Address:'), _sdT('Address')),
+            _sdPartEl('div', 'mb-2', _sdT('Message'), { text: _sdT('The message for the visitor'),
+                _attrs: hook('message', [{ name: 'role', value: 'status' }]) }),
+            _sdPartEl('div', 'mb-3 fw-bold', _sdT('Chosen address'), { text: _sdT('The chosen address'), _attrs: hook('summary') }),
+            _sdPartEl('div', 'mb-3', _sdT('Button'), { _attrs: hook('button-wrap') }, [
+                _sdPartEl('button', 'btn btn-primary', _sdT('Use This Address'), { text: _sdT('Use This Address'),
+                    _attrs: hook('use', [{ name: 'type', value: 'button' }]) })
+            ])
+        ])];
+    }
+
+    // Whether a Shipping Address section opens into elements.
+    function _sdShippingAddressOpens(kind, section) {
+        return kind === 'shipping_address_and_arrival' && _sdShippingAddressPart(section).length > 0;
+    }
+
+    function _sdShippingAddressOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design: the three pick lists, the message, the chosen address and the button. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The Shipping Address section `node`, in place, as its part (as
+    // _sdShippingMethodSectionToTree()): the box keeps its classes and its
+    // other bindings. Returns the node, or null when it does not open.
+    function _sdShippingAddressSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var section = (p._bindings || {}).section;
+        if (!_sdShippingAddressOpens(_getSystemWidgetRegionType(node), section)) return null;
+        delete p._bindings.section;
+        if (!Object.keys(p._bindings).length) delete p._bindings;
+        node.children = _sdShippingAddressPart(section);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
+    }
+
+    // The section unopened, as a canvas box: what pg_sa_verified_box_html()
+    // shows at first, the country list alone; inert, never saved. null for
+    // any other section.
+    /* @pg-site-output */
+    function _sdShippingAddressSectionSample(section, doc) {
+        if (section !== 'verified_addresses') return null;
+        var box = doc.createElement('div');
+        box.className = 'sd-section-binding-hint sd-section-sample';
+        box.setAttribute('inert', '');
+        box.style.cssText = 'pointer-events:none';
+        box.innerHTML = '<div class="pg-sa-verified"><div class="mb-3">' +
+            '<label class="form-label">' + esc(_sdT('Select a Country:')) + '</label>' +
+            '<select class="form-select"><option>' + esc(_sdT('Filled by the server')) + '</option></select></div></div>' +
+            '<div class="small text-body-secondary fst-italic mt-1">' + esc(_sdT('The site lists the countries; the states, the addresses, the chosen address and the Use This Address button follow each choice.')) + '</div>';
         return box;
     }
 
@@ -68712,7 +68795,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode) || _sdShippingAddressSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -84391,8 +84474,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h5', text: _sdT('Shipping Address Help'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Don\'t know the exact address?'), cssClass: 'fw-semibold mb-1' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Choose from one of our verified shipping addresses.'), cssClass: 'text-muted mb-3' }),
-                            createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Verified Addresses'),
-                                _bindings: { section: 'verified_addresses' } })
+                            _sdShippingAddressPart('verified_addresses')[0]
                         ]),
                         createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Name') }, [
                             _swAcctSelect(_sdT('Salutation'), saId + '_salutation', 'salutation', 'col-sm-4'),

@@ -18,4 +18,10 @@ module: widgets_shipping_address
 ## How is a box hidden that carries a layout class?
 - For the elements the script also sets `display: none !important` inline and puts the designer's own value back: a Bootstrap class such as `d-flex` on the box beats the `hidden` attribute. The section's script is unchanged.
 
+## How does a click pick the button?
+- On its edge, by a double-click or in the Overview tree. A click on its words picks nothing, as on every button of the canvas ([[designer-canvas-controls]]).
+
+## How was it checked?
+- On a sandbox site in English, US dollars, verified addresses in Japan and the United States: the saved section and the elements gave the same choices, messages and filled fields, and the same picture at 1,440 and 390 px in light and dark (#20076). In the designer: convert, pick, style, undo, redo, Publish, reopen.
+
 Related: docs/memory/designer/shipping-address-verified-box.md, docs/memory/designer/shipping-address-widget.md, docs/memory/designer/canvas-closed-blocks-widgets.md
