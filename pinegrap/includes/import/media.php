@@ -551,6 +551,71 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
 }
 
 /**
+ * The body of an address into a file. Where a site sends to is asked as an
+ * address of its own, so it passes the same check as the first one.
+ *
+ * @param string $url
+ * @param string $temp the file written
+ * @param int    $max  bytes taken at most
+ * @return array|null pg_curl_run() of the last address, null when the file cannot be written
+ */
+function pg_import_media_get($url, $temp, $max)
+{
+    for ($hop = 0; ; $hop++) {
+        $handle = @fopen($temp, 'wb');
+
+        if ($handle === false) {
+            return null;
+        }
+
+        $answer = pg_curl_run('GET', $url, array(
+            'sink'          => $handle,
+            'cap'           => $max,
+            'timeout'       => PG_IMPORT_MEDIA_TIMEOUT,
+            'check_address' => true,
+        ));
+
+        fclose($handle);
+
+        $next = pg_import_media_redirect($answer, $hop);
+
+        if ($next === '') {
+            return $answer;
+        }
+
+        $url = $next;
+    }
+}
+
+/**
+ * The name a fetched picture is stored by, and why it is refused. What a
+ * picture is, its bytes say, not the type the other site names nor the
+ * ending of the address.
+ *
+ * @param string   $temp  the file fetched
+ * @param string   $name  its name by the address
+ * @param string[] $kinds the kinds taken, none for every picture
+ * @return string[] name, refusal ('' when it is taken)
+ */
+function pg_import_media_picture($temp, $name, $kinds = array())
+{
+    $kind = pg_import_media_kind((string) @file_get_contents($temp, false, null, 0, 4096));
+
+    if ($kind === '') {
+        return array($name, lang('The address did not answer with a picture.'));
+    }
+
+    if ($kinds && !in_array($kind, $kinds, true)) {
+        return array($name, lang(array('string' => 'A {var:1} picture is not shown by every browser.', 'vars' => array(strtoupper($kind)))));
+    }
+
+    $name = pg_import_media_kind_name($name, $kind);
+
+    // A transfer or a source that was cut shows as a broken picture.
+    return array($name, pg_picture_file_broken($temp, $name) ? lang('The picture is damaged or was cut off.') : '');
+}
+
+/**
  * One address into the file library.
  *
  * @param array  $import
@@ -569,56 +634,18 @@ function pg_import_media_download($import, $url, $options)
     $limits = pg_upload_limits();
     $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_DEFAULT_MAX;
     $temp = PG_FUNCTIONS_DIR . '/data/temp/import_' . (int) $import['id'] . '_media.tmp';
-    $asked = $url;
+    $answer = pg_import_media_get($url, $temp, $max);
 
-    // Where a site sends to is asked as an address of its own, so it passes
-    // the same check as the first one.
-    for ($hop = 0; ; $hop++) {
-        $handle = @fopen($temp, 'wb');
-
-        if ($handle === false) {
-            return $fail(lang('The server could not write a temporary file.'), true);
-        }
-
-        $answer = pg_curl_run('GET', $asked, array(
-            'sink'          => $handle,
-            'cap'           => $max,
-            'timeout'       => PG_IMPORT_MEDIA_TIMEOUT,
-            'check_address' => true,
-        ));
-
-        fclose($handle);
-
-        $next = pg_import_media_redirect($answer, $hop);
-
-        if ($next === '') {
-            break;
-        }
-
-        $asked = $next;
+    if ($answer === null) {
+        return $fail(lang('The server could not write a temporary file.'), true);
     }
 
     $refusal = pg_import_media_refusal($answer, $max, false);
     $again = ($refusal !== '') && pg_import_media_again($answer);
     $name = pg_import_media_name($url, (string) $answer['content_type']);
 
-    // What a picture is, its bytes say, not the type the other site names nor
-    // the ending of the address.
     if (($refusal === '') && !empty($options['images_only'])) {
-        $kind = pg_import_media_kind((string) @file_get_contents($temp, false, null, 0, 4096));
-
-        if ($kind === '') {
-            $refusal = lang('The address did not answer with a picture.');
-        } elseif (!empty($options['kinds']) && !in_array($kind, $options['kinds'], true)) {
-            $refusal = lang(array('string' => 'A {var:1} picture is not shown by every browser.', 'vars' => array(strtoupper($kind))));
-        }
-
-        $name = pg_import_media_kind_name($name, $kind);
-
-        // A transfer or a source that was cut shows as a broken picture.
-        if (($refusal === '') && pg_picture_file_broken($temp, $name)) {
-            $refusal = lang('The picture is damaged or was cut off.');
-        }
+        list($name, $refusal) = pg_import_media_picture($temp, $name, $options['kinds'] ?? array());
     }
 
     if ($refusal !== '') {

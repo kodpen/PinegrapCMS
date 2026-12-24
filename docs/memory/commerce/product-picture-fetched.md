@@ -7,6 +7,7 @@ module: product_picture_fetch
 ## What happens to an address on another site?
 - Architect (2026-12-24): it is fetched into Files, never linked: a picture of another site can be changed or taken away there, and a supplier's file came in without pictures.
 - Import Products (`image_name`) and the Site API (`images` of products_create and products_update) write the product first and put the address on its waiting list. `pg_import_job_tick()` of the general job fetches with `pg_import_media_fetch()`, the content import's fetcher and its guards (`import-media.md`); the import screen does a first portion of 10 seconds. There is no second fetcher here.
+- The supplier feeds fetch at once when they make a product, by the same request, redirects and rule for the kind (`pg_import_media_get()`, `pg_import_media_picture()`).
 - The variant sets call refuses an address, as before, and so does a server without curl: the import names the rows, the API answers that no such file is in Files.
 
 ## Where do the waiting addresses stand?
@@ -16,6 +17,7 @@ module: product_picture_fetch
 ## When does the product show the picture?
 - When it is stored: it takes the place the address had among the pictures. Until then, and when it fails, the product keeps the pictures it has; no page is given an address.
 - A picture changed by hand while one waits stays; the fetched one joins the gallery.
+- A product copied while a picture waits takes the waiting list with it (`pg_product_pictures_fetch_copy()`, all three ways to duplicate): the original and the copy get the one file. A deleted product's row is dropped by the next job run, whichever way it was deleted.
 - A product that holds an address of another site from an old import keeps it, also when that address is sent again.
 
 ## Which answers fail?

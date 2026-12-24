@@ -782,8 +782,8 @@ function pg_supplier_feed_draft_pictures($feed, $urls, &$notes, &$fetched)
 
 /**
  * One picture into the file library, through the address check: no address
- * inside the network, the address pinned, the cap of one upload, only an
- * answer that is a picture.
+ * inside the network, the address pinned, the cap of one upload, only a
+ * picture by its bytes.
  *
  * @param array  $feed
  * @param string $url
@@ -791,7 +791,8 @@ function pg_supplier_feed_draft_pictures($feed, $urls, &$notes, &$fetched)
  */
 function pg_supplier_feed_picture_fetch($feed, $url)
 {
-    $url = pg_import_media_normal($url);
+    // A space or a letter that is not Latin in it is encoded first.
+    $url = pg_import_media_normal(pg_product_picture_outside($url));
 
     if ($url === '') {
         return array('ok' => false, 'name' => '', 'reason' => lang('The address is not a web address.'));
@@ -802,17 +803,18 @@ function pg_supplier_feed_picture_fetch($feed, $url)
     $limits = pg_upload_limits();
     $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_DEFAULT_MAX;
     $temp = PG_FUNCTIONS_DIR . '/data/temp/supplier_feed_' . (int) $feed['id'] . '_picture.tmp';
-    $handle = @fopen($temp, 'wb');
+    $answer = pg_import_media_get($url, $temp, $max);
 
-    if ($handle === false) {
+    if ($answer === null) {
         return array('ok' => false, 'name' => '', 'reason' => lang('The server could not write a temporary file.'));
     }
 
-    $answer = pg_curl_run('GET', $url, array('sink' => $handle, 'cap' => $max, 'timeout' => PG_IMPORT_MEDIA_TIMEOUT, 'check_address' => true));
+    $refusal = pg_import_media_refusal($answer, $max, false);
+    $name = pg_import_media_name($url, (string) $answer['content_type']);
 
-    fclose($handle);
-
-    $refusal = pg_import_media_refusal($answer, $max, true);
+    if ($refusal === '') {
+        list($name, $refusal) = pg_import_media_picture($temp, $name, pg_product_picture_kinds());
+    }
 
     if ($refusal !== '') {
         @unlink($temp);
@@ -820,7 +822,7 @@ function pg_supplier_feed_picture_fetch($feed, $url)
         return array('ok' => false, 'name' => '', 'reason' => $refusal);
     }
 
-    $stored = pg_file_store_upload($temp, pg_import_media_name($url, (string) $answer['content_type']), (int) $answer['received'], array(
+    $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
         'folder'         => (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1"),
         'description'    => '',
         'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),

@@ -327,6 +327,22 @@ function pg_product_picture_fetch_queue($product_id, $slots, $user_id)
 }
 
 /**
+ * A copy waits for the pictures its original waits for: what is fetched
+ * stands in Files once, for both.
+ *
+ * @param int $product_id     the product copied
+ * @param int $new_product_id its copy, holding the same pictures
+ */
+function pg_product_pictures_fetch_copy($product_id, $new_product_id)
+{
+    $texts = pg_product_picture_fetch_texts(array((int) $product_id));
+
+    if (isset($texts[(int) $product_id])) {
+        pg_config_text_save(PG_PRODUCT_PICTURE_ROW . (int) $new_product_id, $texts[(int) $product_id]);
+    }
+}
+
+/**
  * What still waits and what failed of some products' pictures.
  *
  * @param int[] $product_ids
@@ -372,7 +388,7 @@ function pg_product_picture_fetch_one($url, $user_id)
         array('id' => 0, 'user_id' => (int) $user_id, 'mapping' => array('file_folder' => pg_default_upload_folder('product_upload_folder_id'))),
         array(0),
         $url,
-        array('images_only' => true, 'exact' => true, 'kinds' => array('jpg', 'png', 'gif', 'webp', 'avif', 'svg')));
+        array('images_only' => true, 'exact' => true, 'kinds' => pg_product_picture_kinds()));
 }
 
 /**

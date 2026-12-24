@@ -126,6 +126,30 @@ function test_import_media_kind_name()
 	pg_assert_same('file.gif', pg_import_media_kind_name('.php', 'gif'), 'nothing left');
 }
 
+// The content import, a product's picture and the supplier feed ask the one
+// rule: the bytes name the kind.
+function test_import_media_picture_by_its_bytes()
+{
+	$temp = tempnam(sys_get_temp_dir(), 'pgm');
+
+	file_put_contents($temp, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+	pg_assert_same(array('mug.svg', ''), pg_import_media_picture($temp, 'mug.jpg', pg_product_picture_kinds()), 'a drawing, as an upload takes it');
+
+	file_put_contents($temp, '<!DOCTYPE html><title>Not found</title>');
+	list(, $refusal) = pg_import_media_picture($temp, 'mug.jpg', pg_product_picture_kinds());
+	pg_assert_true($refusal !== '', 'a page named .jpg');
+
+	file_put_contents($temp, "II*\0" . str_repeat("\0", 60));
+	list(, $refusal) = pg_import_media_picture($temp, 'mug.jpg', pg_product_picture_kinds());
+	pg_assert_true($refusal !== '', 'a kind not every browser shows');
+
+	unlink($temp);
+
+	$feed = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
+	pg_assert_true(strpos($feed, 'pg_import_media_picture($temp') !== false, 'the feed asks it');
+	pg_assert_true(strpos($feed, 'pg_curl_run(') === false, 'and has no request of its own');
+}
+
 // Each address a site sends to is asked, and checked, as one of its own.
 function test_import_media_redirect()
 {
