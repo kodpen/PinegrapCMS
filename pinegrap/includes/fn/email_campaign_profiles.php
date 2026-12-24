@@ -69,7 +69,10 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
             return 0;
         }
 
-        return (int) mysqli_insert_id(db::$con);
+        $profile_id = (int) mysqli_insert_id(db::$con);
+        pg_email_campaign_profile_texts_read($profile_id, $user_id);
+
+        return $profile_id;
     }
 
     $assignments = array();
@@ -89,6 +92,8 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
         return 0;
     }
 
+    pg_email_campaign_profile_texts_read($profile_id, $user_id);
+
     // Its reminders still waiting say from now on what it says.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
     pg_campaign_present_refresh_profile($profile_id);
@@ -105,7 +110,59 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
  */
 function pg_email_campaign_profile_delete($profile_id)
 {
-    return (bool) db_q("DELETE FROM email_campaign_profiles WHERE id = ?", array((int) $profile_id));
+    if (!db_q("DELETE FROM email_campaign_profiles WHERE id = ?", array((int) $profile_id))) {
+        return false;
+    }
+
+    pg_email_campaign_profile_texts_read($profile_id);
+
+    return true;
+}
+
+/**
+ * Reads a profile's subject and plain-text body for the site translation as
+ * its write left them, so the Translations screen lists them at once and a
+ * profile that is off or deleted lists none; then opens the jobs of the
+ * languages set to translate on save. Nothing on a site of one language.
+ *
+ * @param int $profile_id
+ * @param int $user_id    who wrote it, 0 for the software
+ * @return void
+ */
+function pg_email_campaign_profile_texts_read($profile_id, $user_id = 0)
+{
+    if (((int) $profile_id <= 0) || !pg_tr_ready() || !array_diff(array_keys(pg_tr_languages()), array(pg_tr_source_language()))) {
+        return;
+    }
+
+    pg_tr_load();
+    pg_tr_extract_owner('campaign_profile', (int) $profile_id);
+    pg_tr_owner_auto_saved('campaign_profile', (int) $profile_id, (int) $user_id);
+}
+
+/**
+ * The words of an automatic e-mail in the language held for its order
+ * (pg_auto_campaign_lang()): the subject and, for a plain-text one, the body,
+ * read before any ^^field^^ is filled in. A text without a translation stays
+ * as the shop wrote it, and so does all of an e-mail about no order.
+ *
+ * @param array $profile  subject, format, body and whatever else it carries
+ * @param mixed $order_id the order the e-mail is about, empty for none
+ * @return array the profile
+ */
+function pg_auto_campaign_words_translated(array $profile, $order_id)
+{
+    if (((int) $order_id <= 0) || !pg_auto_campaign_translated()) {
+        return $profile;
+    }
+
+    $profile['subject'] = pg_tr_text($profile['subject']);
+
+    if ($profile['format'] === 'plain_text') {
+        $profile['body'] = pg_tr_text($profile['body']);
+    }
+
+    return $profile;
 }
 
 /**

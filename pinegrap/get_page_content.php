@@ -1257,19 +1257,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $output_kiosk_activity_value = 'false';
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
+            $kiosk_defaults = pg_kiosk_defaults();
+
             $output_kiosk_javascript =
                 'var software_kiosk = true;
             var software_kiosk_activity = ' . $output_kiosk_activity_value . ';
             var software_kiosk_inactivity_time = ' . escape_javascript(($_SESSION['software']['kiosk']['inactivity_time'] ?? '')) . ';
             var software_kiosk_dialog_time = ' . escape_javascript(($_SESSION['software']['kiosk']['dialog_time'] ?? '')) . ';
-            var software_kiosk_dialog_message = "' . escape_javascript(($_SESSION['software']['kiosk']['dialog_message'] ?? '')) . '";
-            var software_kiosk_continue_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['continue_button_label'] ?? '')) . '";
-            var software_kiosk_logout_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['logout_button_label'] ?? '')) . '";';
+            var software_kiosk_dialog_message = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'dialog_message', $kiosk_defaults)) . '";
+            var software_kiosk_continue_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'continue_button_label', $kiosk_defaults)) . '";
+            var software_kiosk_logout_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'logout_button_label', $kiosk_defaults)) . '";';
 
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
             $output_kiosk_javascript .= pg_kiosk_leave_script() . pg_kiosk_keep_alive_script(
                 PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
-                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], $kiosk_defaults),
                 (int) ini_get('session.gc_maxlifetime')
             );
         }
@@ -1394,6 +1396,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "product matched":"' . lang('product matched') . '",
                 "Please make a choice before the time runs out":"' . lang('Please make a choice before the time runs out') . '",
                 "seconds":"' . lang('seconds') . '",
+                "There is no connection. This page starts again as soon as it is back.":"' . escape_javascript(lang('There is no connection. This page starts again as soon as it is back.')) . '",
                 "WARNING: If you leave this page, then your content will NOT be added.":"' . lang('WARNING: If you leave this page, then your content will NOT be added.') . '",' . $output_restricted_area_translates . '
             };
             ' . $software_environment . '
@@ -1402,7 +1405,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ' . $output_jquery . '
         ' . $output_edit_region_code . '
         <script  src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/frontend.' . ENVIRONMENT_SUFFIX . '.js?v=' . @filemtime(dirname(__FILE__) . '/frontend.' . ENVIRONMENT_SUFFIX . '.js') . '"></script>
-        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '"></script>
+        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '" data-offline="' . h(lang('There is no connection. What you typed is still here; send it again when the connection is back.')) . '"></script>
         ' . $output_lightbox_includes . '
         <!-- End Pinegrap dynamic code -->';
 

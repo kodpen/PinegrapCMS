@@ -100,7 +100,7 @@ $shop_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not think about it each year?'), 'phs-display h6 mb-1'),
-                                $para(lang('Choose Home Care Plan, Renewed Yearly: your card is charged once a year and the plan carries on until you cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose Home Care Plan, Renewed Yearly: you pay once a year and the plan carries on until you cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('hs-yearly-renewal', lang('subscription, auto-renew, yearly payment, cancel'))),
                     ), '', '6'),

@@ -400,7 +400,7 @@ $hours = function ($class = 'row small mb-0') use ($el) {
 };
 
 // The footer, on a dark band: the opening hours, the links, how to reach
-// the shop; under them the payment marks and the copyright.
+// the shop; under them the copyright, centred.
 // The guest parcel lookup (track_shipment.php in the software folder):
 // the order number and the billing e-mail show an order's parcels without
 // signing in.
@@ -461,14 +461,9 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $c
                     )),
                 )),
             )),
-            $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('div', 'border-top mt-4 pt-4 text-center', lang('Footer Bottom'), array(
                 $para('© {{year}} {{site_name}}', 'small text-body-secondary mb-0'),
-                $el('p', 'd-flex align-items-center gap-3 fs-4 text-body-secondary mb-0', lang('Payment Methods'), array(
-                    $span(lang('We accept cards, PayPal and bank transfer.'), 'visually-hidden', lang('Text')),
-                    $icon('bi-credit-card-2-front'),
-                    $icon('bi-paypal'),
-                    $icon('bi-bank'),
-                )),
             )),
         )),
     ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));

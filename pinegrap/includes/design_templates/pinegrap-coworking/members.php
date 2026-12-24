@@ -74,7 +74,7 @@ foreach ($plans as $key => $p) {
 $membership_products[] = array(
     'sku'             => 'CW-OPEN-MONTHLY',
     'title'           => lang('Open Membership, Renewed Monthly'),
-    'description'     => lang('The Open Membership paid by card each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['open']['points']),
+    'description'     => lang('The Open Membership paid each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['open']['points']),
     'price'           => $plans['open']['price'],
     'shippable'       => false,
     'membership_days' => 31,
@@ -210,7 +210,7 @@ $member_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not buy every month?'), 'pcw-display h6 mb-1'),
-                                $para(lang('Choose the Open Membership, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose the Open Membership, Renewed Monthly: you pay each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('cw-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),

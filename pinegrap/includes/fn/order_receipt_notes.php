@@ -278,6 +278,12 @@ function pg_order_receipt_notes($order_id)
     $notes['no_renewal'] = pg_order_receipt_no_renewal($order_id, $lines);
     $notes['card_saved'] = pg_subscription_checkout_priced_lines($lines) ? pg_order_receipt_card_saved_text($order_id) : '';
 
+    // Membership days that wait for the payment have not been given yet.
+    $waiting = array_column(pg_order_paid_access_waiting_lines($order_id), 'order_item_id');
+    $lines = array_values(array_filter($lines, function ($line) use ($waiting) {
+        return !in_array($line['order_item_id'], $waiting);
+    }));
+
     if (pg_order_access_membership_units($lines) === 0) {
         return $notes;
     }

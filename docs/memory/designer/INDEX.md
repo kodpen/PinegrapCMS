@@ -127,10 +127,10 @@
 - code-view-empty-page-typing.md: Typing into the designer's code view on an empty page: the empty body line, the end of the <body> line as page content, and the Edit switch that never drops unapplied text (issue #11944)
 - code-view-tab-search.md: Search in all tabs of the designer's code view (page and file tabs): the bar, PgCodeEditor.findAll(), why the bar does not replace and where file tabs are replaced
 - collection-dead-reference.md: A deleted or incomplete record that others still name in a Reference field: what the feed, the head and an address filter print, the count in the delete question and its cost
-- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b)
+- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b) [decision: decisions-made-product-337.md]
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
-- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
+- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images [decision: decisions-made-product-337.md]
 - collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js [decision: here]
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
@@ -367,7 +367,7 @@
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
 - design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-campsite.md: Campsite template (pinegrap-campsite): kinds of stay, Pitches and Cabins collection, prices as words, stay requests and group enquiries, no shop, pcp- look, tests.
-- design-template-card-payment-words.md: What a shop template's page may say about paying by card: the checkout lists the ways to pay, never where card details are kept or who processes them; the shared "Ways to pay" sentence, its test
+- design-template-card-payment-words.md: What a design template's page may say about paying: no method by name or icon (footer, FAQ, product texts), the checkout lists them; nothing about where card details are kept; tests
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental-theme.md: Car Rental template 2.1.2: fonts and title weights only under its own look (modern-soft), corners, card lines and shadows from the look, the header on one row; what keeps a fixed colour

@@ -481,6 +481,7 @@
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns
 - translated-site-visit-hunt.md: Bug hunt of a whole visit in a site's second language (2026-12-22, #17905): script screens, mailed links, redirects, switcher send_to, installed texts; what read clean, what was left
 - translation-attribute-texts.md: Translating worded attributes (alt, title, placeholder, aria-label, aria-description, tooltips): one list, every path that extracts them, the pass that draws them
+- translation-automatic-mails.md: The subject and plain-text body of an automatic e-mail (an enabled campaign profile) in the site translation: which are offered, when they are read, where they are drawn
 - translation-plain-text-mails.md: Plain-text e-mails in the site translation (#19172): a form sender's copy, an order receipt's subject, header, footer; how field names and lines survive; mails left in the site's language
 - translation-rules.md: Every visible string uses lang() (designer: _sdT()), English source as the key; keys added only with tools/tr_add.php; exact keys, placeholders, duplicates, misleading keys, check_lang [decision: decisions-made-product-92.md]
 - translation-sign-in-redirects.md: Sign-in redirects and Log Out keep the language of a page in /en/: pg_tr_script_url() adds pg_lang, _pg_sw_page_base() gives LANGUAGE_PATH (#9052)

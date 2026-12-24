@@ -217,6 +217,16 @@ function pg_round_to_step($minor, $step)
 }
 
 /**
+ * The shop's own currency, '' where none is set up.
+ *
+ * @return string  ISO 4217 code
+ */
+function pg_shop_currency_code()
+{
+    return defined('BASE_CURRENCY_CODE') ? pg_order_currency_code(BASE_CURRENCY_CODE) : '';
+}
+
+/**
  * The smallest unit of the shop's own currency in stored hundredths, the
  * one a gift card or a store credit is kept in (pg_currency_minor_step()).
  *
@@ -224,7 +234,86 @@ function pg_round_to_step($minor, $step)
  */
 function pg_shop_money_step()
 {
-    return pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    return pg_currency_minor_step(pg_shop_currency_code());
+}
+
+/**
+ * Why an amount typed on the panel is refused: a fraction in a currency
+ * without decimals. '' when it is whole, the currency has decimals, or the
+ * amount is the stored one, so a figure from before the rule does not stop
+ * the rest of its form from being saved. Plain text.
+ *
+ * @param string          $label   the box's label
+ * @param int|float       $minor   what was typed, in hundredths
+ * @param string          $code    the currency it is in
+ * @param int|string|null $stored  the amount kept now, null for none
+ * @return string
+ */
+function pg_money_fraction_refusal($label, $minor, $code, $stored = null)
+{
+    if ((pg_currency_decimals($code) !== 0) || (fmod((float) $minor, 100) == 0)) {
+        return '';
+    }
+
+    if (is_numeric($stored) && ((float) $stored === (float) $minor)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1}: {var:2} has no decimals. Enter a whole amount.',
+        'vars'   => array($label, pg_currency_name_and_code(get_currency_name_from_code($code), $code)),
+    ));
+}
+
+/**
+ * A stored amount as a panel box is filled with it
+ * (pg_format_input_amount()), with the decimals it has in its currency.
+ *
+ * @param int|float|string $minor  hundredths
+ * @param string           $code
+ * @return string
+ */
+function pg_money_box($minor, $code)
+{
+    $amount = (is_numeric($minor) ? (float) $minor : 0.0) / 100;
+
+    return pg_format_input_amount($amount, pg_money_decimals($amount, $code));
+}
+
+/**
+ * pg_money_mask_attributes() for a box in a currency: one without decimals
+ * leaves them out, but still takes them typed, so "12.50" is refused by
+ * name and not read as 1250.
+ *
+ * @param string $code
+ * @return array  attribute => value
+ */
+function pg_money_box_mask($code)
+{
+    $mask = pg_money_mask_attributes();
+
+    if (pg_currency_decimals($code) === 0) {
+        $mask['data-inputmask-digitsOptional'] = 'true';
+    }
+
+    return $mask;
+}
+
+/**
+ * pg_money_box_mask() written into a tag, a space before each attribute.
+ *
+ * @param string $code
+ * @return string  HTML
+ */
+function pg_money_box_mask_html($code)
+{
+    $html = '';
+
+    foreach (pg_money_box_mask($code) as $name => $value) {
+        $html .= ' ' . $name . '="' . h($value) . '"';
+    }
+
+    return $html;
 }
 
 /**

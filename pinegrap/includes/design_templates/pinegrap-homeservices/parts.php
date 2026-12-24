@@ -302,7 +302,7 @@ $how_it_works = array(
     array('title' => lang('Tell us the job'), 'text' => lang('Book a visit or ask for an estimate online, with photos if you have them.')),
     array('title' => lang('Agree the price'), 'text' => lang('We confirm a fixed price, or an hourly rate, before any work starts.')),
     array('title' => lang('We come to you'), 'text' => lang('A technician arrives in the time window you chose, with the tools and the parts.')),
-    array('title' => lang('Pay when it is done'), 'text' => lang('You pay once you are happy with the work, by card or bank transfer.')),
+    array('title' => lang('Pay when it is done'), 'text' => lang('You pay once you are happy with the work.')),
 );
 
 // Why customers choose the company (the home and the about page).

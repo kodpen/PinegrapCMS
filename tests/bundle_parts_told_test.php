@@ -97,6 +97,7 @@ function test_bundle_parts_told_the_completion_has_no_other_gift()
 		'pg_order_complete_line_reservation'   => 'the line names the event, not the product',
 		'pg_order_complete_line_membership'    => 'membership',
 		'pg_order_complete_line_folder_access' => 'access',
+		'pg_order_paid_access_line_hold'       => 'gives nothing: membership and access wait for the payment',
 		'pg_order_line_reward_points'          => 'the bundle has points of its own',
 		'pg_order_complete_line_gift_cards'    => 'a gift card is refused by itself',
 		'pg_event_tickets_complete_line'       => 'tickets',

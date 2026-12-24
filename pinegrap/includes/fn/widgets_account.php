@@ -1185,10 +1185,11 @@ function pg_address_book_remove_url($software_path, $id, $send_to = '')
 }
 
 // The question remove_recipient.php asks on a card of its own: with scripts
-// off, and for a link the page's dialog does not know.
-function pg_address_book_remove_question($action, $label, $back_url)
+// off, and for a link the page's dialog does not know. $left: what else the
+// removal does (pg_subscription_address_book_left_text()).
+function pg_address_book_remove_question($action, $label, $back_url, $left = '')
 {
-    return '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
+    return '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label))) . $left) . '</p>'
         . '<form method="post" action="' . h($action) . '" class="d-flex flex-wrap gap-3">' . get_token_field()
         . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Remove')) . '</button>'
         . '<a href="' . h($back_url) . '" class="btn btn-outline theme-secondary">' . h(lang('Cancel')) . '</a>'
@@ -1203,7 +1204,8 @@ function pg_address_book_remove_question($action, $label, $back_url)
  * taken before the link sees it, so a layout that still asks with the
  * browser's box does not ask twice.
  *
- * @param array  $recipients address_book rows
+ * @param array  $recipients address_book rows, with subscriptions
+ *                           (pg_subscription_address_book_uses())
  * @param string $dialog_id
  * @return string
  */
@@ -1211,7 +1213,8 @@ function pg_address_book_remove_dialog($recipients, $dialog_id)
 {
     $questions = array();
     foreach ((array)$recipients as $r) {
-        $questions[(int)$r['id']] = lang(array('string' => '{var:1} will be removed.', 'vars' => array(pg_address_book_label($r))));
+        $questions[(int)$r['id']] = lang(array('string' => '{var:1} will be removed.', 'vars' => array(pg_address_book_label($r))))
+            . pg_subscription_address_book_left_text($r);
     }
     if (!$questions) return '';
 
@@ -1267,6 +1270,8 @@ function pg_address_book_remove_dialog($recipients, $dialog_id)
 // Errors and the notice: liveform 'update_address_book'.
 // cfg: address_type (bool), redirect_page_id (after saving; default: back
 // here), my_account_page_id, login_page_id, not_logged_in_message.
+// ?send_to= (a path on this site) names the page to go to after saving, before
+// redirect_page_id: a subscription's address form sends the member here.
 function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -1324,7 +1329,8 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     else          _pg_member_drop_control($tree, 'address_type');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
-    $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
+    $send_to     = _pg_member_query_path('send_to');
+    if ($send_to === '') $send_to = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
 
     _eo_apply_visibility_bindings($tree, array(
         'is_signed_in'   => true,
@@ -1400,7 +1406,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
         '__add_url'         => h($self),
         '__my_account_url'  => h($account_url),
     ) + pg_sw_page_link_values($page_links, array(), array(), array()))
-        . pg_address_book_remove_dialog($recipients, 'pg-address-book-remove-w' . $widget_id);
+        . pg_address_book_remove_dialog(pg_subscription_address_book_uses($recipients, $viewer['id']), 'pg-address-book-remove-w' . $widget_id);
 }
 
 // ============================================================================
@@ -2366,11 +2372,15 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             $out['sections']['store_credit_convert'] = pg_credit_account_convert_html($credit['convert']);
             $out['flags']['has_store_credit_cards'] = !empty($credit['cards']);
         }
-        // The actions post back to the page the member is on.
+        // The actions post back to the page the member is on; ?change_address=
+        // opens the address form of one of the member's own rows.
+        $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
         $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_customer_rows($viewer['id']),
+            pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
+                ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
+                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0),
             _pg_acct_software_path() . '/subscription_action.php',
-            pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/'),
+            $here,
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
@@ -2596,6 +2606,9 @@ function pg_acct_part($section)
                     $bound('span', 'me-2', lang('Card'), '__subscription_card', $when('__subscription_card', 'not_empty')),
                     $bound('span', '', lang('Last event'), '__subscription_event', $when('__subscription_event', 'not_empty')),
                 ))),
+            $bound('div', 'small text-break', lang('Delivery address'), '__subscription_address', $when('__subscription_address', 'not_empty')),
+            $bound('div', 'small fw-semibold', lang('Why the delivery address is not the chosen one'), '__subscription_address_note',
+                $when('__subscription_address_note', 'not_empty')),
             pg_sw_part_el('div', 'mt-2', lang('Confirm the payment'), $when('__subscription_confirm_url', 'not_empty'), array(
                 pg_sw_part_el('a', 'btn btn-sm btn-warning', lang('Confirm the payment'), array('text' => lang('Confirm the payment'), 'href' => '#',
                     '_bindings' => array('href' => '__subscription_confirm_url'), '_attrs' => array(array('name' => 'rel', 'value' => 'noopener noreferrer')))),

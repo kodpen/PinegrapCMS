@@ -349,7 +349,7 @@ $header = function () use ($el, $link, $icon, $span, $container, $row, $col, $at
 };
 
 // The footer, on a light ground: the name and the social links centred,
-// four columns of links, the ways to pay and the copyright line.
+// four columns of links and the copyright line.
 // The guest parcel lookup (track_shipment.php in the software folder):
 // the order number and the billing e-mail show an order's parcels without
 // signing in.
@@ -425,16 +425,8 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
                     )),
                 ), '4'),
             )),
-            $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-3 pt-4 text-body-secondary', lang('Payment Methods'), array(
-                $span(lang('Secure payment'), 'small', lang('Text')),
-                $icon('bi-credit-card-2-front', 'fs-4'),
-                $icon('bi-paypal', 'fs-4'),
-                $icon('bi-apple', 'fs-4'),
-                $icon('bi-google', 'fs-4'),
-                $icon('bi-bank', 'fs-4'),
-                $span(lang('Cards, PayPal, Apple Pay, Google Pay and bank transfer'), 'visually-hidden', lang('Screen Reader Text')),
-            )),
-            $el('p', 'small text-body-secondary text-center mt-3 mb-0', lang('Copyright'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('p', 'small text-body-secondary text-center pt-4 mb-0', lang('Copyright'), array(
                 $span('© {{year}} {{site_name}}', '', lang('Text')),
                 $span(' · ', '', lang('Separator')),
                 $span(lang('All rights reserved.'), '', lang('Text')),
@@ -2079,7 +2071,7 @@ $pages[] = array(
                         $el('div', 'accordion accordion-flush border-top', lang('FAQ'), array(
                             $care(11, lang('Can you engrave a piece?'), lang('Most rings and bracelets can carry up to two initials. Write to us before you order and we confirm what fits on the piece you have chosen.'), lang('engraving, initials, personalise, name'), 'bq-help-faq'),
                             $care(12, lang('Do you wrap gifts?'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you ask for one. Gift wrapping is free.'), lang('gift wrapping, present, card, ribbon'), 'bq-help-faq'),
-                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn within 30 days. Write to us from the contact page with your order number and we tell you how; the money goes back to the card you paid with.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
+                            $care(13, lang('How do I return a piece?'), lang('Send it back unworn within 30 days. Write to us from the contact page with your order number and we tell you how; the money goes back the way you paid.'), lang('return, refund, exchange, send back'), 'bq-help-faq'),
                             $care(14, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'bq-help-faq'),
                         ), array('id' => 'bq-help-faq')),
                     ), '10', '8'),
