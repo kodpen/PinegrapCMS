@@ -10151,7 +10151,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_DEFAULT_TRACKING_PROVIDER), and failing that from the number's
     // own shape (pg_sw_order_parcels(), pg_shipment_view()).
     $tracking_columns = pg_shipment_rows_ready()
-        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
+        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
         : '';
 
     $tracking_rows = db_items("SELECT shipping_tracking_numbers.number,
@@ -10207,7 +10207,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // A multi-recipient order is shipped when the first address goes out and
     // delivered when the last parcel arrives with nothing left to ship.
     $st_dates = db_items(
-        "SELECT id, ship_date, delivery_date FROM ship_tos
+        "SELECT id, first_name, last_name, ship_date, delivery_date FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
@@ -10226,12 +10226,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_parcels[(int)$_tr['ship_to_id']][] = array(
             'shipped_at'   => isset($_tr['shipped_at']) ? (int)$_tr['shipped_at'] : 0,
             'delivered_at' => isset($_tr['delivered_at']) ? (int)$_tr['delivered_at'] : 0,
+            'status'       => isset($_tr['status']) ? (string)$_tr['status'] : '',
+            'status_at'    => isset($_tr['status_at']) ? (int)$_tr['status_at'] : 0,
         );
     }
     $st_addresses = array();
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
-        $st_addresses[] = array(
+        $st_addresses[$_st_id] = array(
+            'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
@@ -10240,6 +10243,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
+    // The first recipient's own dates; $ship_to is the first of $st_addresses.
+    $_st_first = reset($st_addresses);
+    if (is_array($_st_first) && pg_shipment_parcels_returned($_st_first['parcels'])) {
+        $ship_to = pg_sw_order_returned_recipient($ship_to);
+        $arrival_date_str = '';
+    }
     // Format helper — same date logic as $order_date above, plus HH:MM
     // for events that have a real time component (cancellation, order
     // creation). Pure-date columns (ship_date, delivery_date) skip the
@@ -10290,8 +10299,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'estimate' => $shipment_steps['shipped']['estimate'],
         );
     }
+    $_ov_arrivals = array();
     if ($shipment_steps['delivered']['ts'] > 0) {
-        $timeline_events[] = array(
+        $_ov_arrivals[] = array(
             'label'    => $shipment_steps['delivered']['estimate'] ? lang('Estimated delivery') : lang('Delivered'),
             'ts'       => $_fmt_ts($shipment_steps['delivered']['ts'], false),
             'kind'     => 'delivered',
@@ -10299,6 +10309,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'note'     => pg_shipment_delivered_note($shipment_steps['delivered']),
         );
     }
+    $_ov_returns = array();
+    foreach ($shipment_steps['returned'] as $_returned) {
+        $_ov_returns[] = pg_sw_order_returned_step($_returned['name'], $_fmt_ts($_returned['ts'], false));
+    }
+    // What has come back stands before a day still to come.
+    $timeline_events = $shipment_steps['delivered']['estimate']
+        ? array_merge($timeline_events, $_ov_returns, $_ov_arrivals)
+        : array_merge($timeline_events, $_ov_arrivals, $_ov_returns);
     if ($cancelled_at_ts > 0) {
         // The reason is part of the event: a customer whose transfer order
         // was cancelled by the timer should read why without asking.
@@ -10585,6 +10603,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
+                if (pg_shipment_parcels_returned($st_parcels[(int)$_ov_st['id']] ?? array())) $_ov_st = pg_sw_order_returned_recipient($_ov_st);
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }
