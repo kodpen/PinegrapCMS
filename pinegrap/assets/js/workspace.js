@@ -8270,6 +8270,53 @@
         return next;
     }
 
+    // The chips at the end of a channel's tabs row, in their order, each
+    // only while it has something to say. state: { shared, news, pin, open,
+    // era, narrow }: how many links are open; what catchupShown() left with
+    // { messages, mentions, late } (null: nothing); whether a message is
+    // pinned; the open items; an earlier version of the conversation (only
+    // the open links are told there); the row under 576 px, where three
+    // chips stand at most and the pin is the one left to the panel. Each:
+    // { key, count, amber, mention, late }. Pure.
+    function barChips(state) {
+        var chips = [];
+
+        function chip(key, count, more) {
+            chips.push(Object.assign({ key: key, count: count, amber: false, mention: false, late: false }, more));
+        }
+
+        if (state.shared) {
+            chip('shared', 0, { amber: true });
+        }
+
+        if (!state.era) {
+            if (state.news) {
+                var late = !state.news.messages && !state.news.mentions;
+
+                chip('news', late ? state.news.late : (state.news.messages || state.news.mentions), { mention: state.news.mentions > 0, late: late });
+            }
+
+            if (state.pin) {
+                chip('pin', 1);
+            }
+
+            if ((state.open || []).length) {
+                chip('open', state.open.length, { amber: state.open.some(function (item) { return !!item.mine; }) });
+            }
+        }
+
+        return (state.narrow && (chips.length > 3)) ? chips.filter(function (item) { return item.key !== 'pin'; }) : chips;
+    }
+
+    // The parts of the panel behind the chips: every one that holds (the
+    // pin's too where its chip gave way), the pressed chip's first. Pure.
+    function barParts(state, pressed) {
+        var held = barChips(Object.assign({}, state, { narrow: false })).map(function (item) { return item.key; });
+        var order = ['news', 'open', 'pin', 'shared'].filter(function (key) { return held.indexOf(key) !== -1; });
+
+        return order.filter(function (key) { return key === pressed; }).concat(order.filter(function (key) { return key !== pressed; }));
+    }
+
     // The runs of plain application lines in a conversation, oldest first:
     // lines in a row from one application on one day (dayOf(), optional).
     // A deleted message leaves no trace and breaks nothing; any other
