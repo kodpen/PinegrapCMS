@@ -144,7 +144,7 @@ function test_order_note_is_shown_where_the_order_is()
 	pg_assert_contains('pg_order_note_print_html($order_note,', order_note_test_source('print_order.php'));
 	pg_assert_contains("pg_order_note_print_html(\$order['notes'],", order_note_test_source('print_packing_slip.php'));
 	pg_assert_contains('$output_order_note .', order_note_test_source('get_order_receipt_in_plain_text.php'));
-	pg_assert_contains('pg_order_note_print_html($order_note,', order_note_test_source('get_order_receipt.php'));
+	pg_assert_contains('pg_order_note_html($order_note)', order_note_test_source('get_order_receipt.php'));
 	pg_assert_contains("pg_order_note_mail_html(\$order_notes, json_encode(\$tree_decoded), '__order_notes')", order_note_test_source('includes/fn/widgets.php'));
 }
 

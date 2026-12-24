@@ -1577,7 +1577,8 @@ function get_order_receipt_content($properties) {
                 '. $output_billing_information . '
                 ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true)) . '
             </div>
-            ' . pg_order_note_print_html($order_note, '<div class="heading">' . h(lang('Order note')) . '</div>', 'order_note data') . '
+            ' . (($order_note !== '') ? '<div class="billing heading">' . h(lang('Order note')) . '</div>
+            <div class="billing data order_note" dir="auto" style="margin-bottom: 15px">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
             ' . $output_auto_registration;
