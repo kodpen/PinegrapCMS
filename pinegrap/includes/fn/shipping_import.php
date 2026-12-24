@@ -319,9 +319,12 @@ function pg_shipping_bulk_mark_recipient($recipient, $items, $today)
 
 /**
  * The items part of an update_order() recipient that ships every line in
- * full: each line's shipped quantity is its quantity.
+ * full: each line's shipped quantity is its quantity, less what was refunded
+ * before it was sent. A quantity counted before is never lowered.
  *
- * @param  array $items order_items rows: id, quantity
+ * @param  array $items order_items rows: id, quantity, and where known
+ *                      shipped_quantity and refunded (before sending,
+ *                      pg_pack_items_refunded())
  * @return array
  */
 function pg_shipping_full_items($items)
@@ -331,7 +334,7 @@ function pg_shipping_full_items($items)
     foreach ((array) $items as $item) {
         $out[] = array(
             'id'               => (int) $item['id'],
-            'shipped_quantity' => (int) $item['quantity'],
+            'shipped_quantity' => max((int) ($item['shipped_quantity'] ?? 0), (int) $item['quantity'] - (int) ($item['refunded'] ?? 0)),
         );
     }
 
@@ -342,8 +345,9 @@ function pg_shipping_full_items($items)
  * The items part of an update_order() recipient for a parcel somebody
  * reports (the tracking number file, POST /orders/{id}/shipment): each line
  * of the address in full, a gift card, a download and a bundle like any
- * other, less the pieces a pack closed "Short" left out of its box. A
- * quantity counted before is never lowered.
+ * other, less the pieces a pack closed "Short" left out of its box and
+ * those refunded before they were sent. A quantity counted before is never
+ * lowered.
  *
  * The rest of a short pack is counted with the second parcel recorded since
  * the pack was closed (pg_shipping_sent_boxes()). A parcel told again, or a
@@ -353,7 +357,8 @@ function pg_shipping_full_items($items)
  *
  * @param  array      $items   order_items rows: id, quantity,
  *                             shipped_quantity, product_id, components (rows:
- *                             product_id, quantity per bundle)
+ *                             product_id, quantity per bundle), refunded
+ *                             (before sending, none without it)
  * @param  array      $numbers every number the address has once the report is
  *                             written; none counts nothing
  * @param  array      $stored  the address's parcels before it: number,
@@ -379,6 +384,10 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
             $by_key[$key] = $row;
             $told += pg_order_ship_mark_told(array($row)) ? 1 : 0;
         }
+    }
+
+    foreach ((array) $items as $i => $item) {
+        $items[$i]['quantity'] = max(0, (int) $item['quantity'] - (int) ($item['refunded'] ?? 0));
     }
 
     $short_at = $pack ? (int) $pack['short_at'] : 0;
@@ -495,7 +504,8 @@ function pg_shipping_sent_left_out($items, $missing)
  *
  * @param  int $ship_to_id
  * @return array|null short (closed short and not opened again), short_at,
- *                    scanned, missing (product_id => units)
+ *                    scanned, missing (product_id => units, less what was
+ *                    refunded since)
  */
 function pg_shipping_sent_pack($ship_to_id)
 {
@@ -509,11 +519,19 @@ function pg_shipping_sent_pack($ship_to_id)
         return null;
     }
 
+    $missing = pg_pack_missing_decode($row['missing']);
+
+    if ($missing) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+        $pack = pg_pack_read(array('ship_to_id' => (int) $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
+        $missing = pg_pack_missing_now($missing, $pack['lines']);
+    }
+
     return array(
         'short'    => ((int) $row['status'] === PG_PACK_SHORT),
         'short_at' => (int) $row['short_at'],
         'scanned'  => (int) $row['scanned'],
-        'missing'  => pg_pack_missing_decode($row['missing']),
+        'missing'  => $missing,
     );
 }
 
@@ -539,6 +557,8 @@ function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "' AND order_items.order_id = '" . (int) $order_id . "'
         ORDER BY order_items.id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $items = pg_pack_items_refunded($items, $ship_to_id);
     $components = pg_pick_pack_bundle_components(array_column($items, 'id'));
 
     foreach ($items as $i => $item) {
@@ -631,15 +651,17 @@ function pg_shipping_bulk_mark_request($recipients, $items, $today)
 }
 
 /**
- * Whether any of the lines still has something to ship.
+ * Whether any of the lines still has something to ship; what was refunded
+ * before it was sent is not.
  *
- * @param  array $items order_items rows: quantity, shipped_quantity
+ * @param  array $items order_items rows: quantity, shipped_quantity, and
+ *                      where known refunded (before sending)
  * @return bool
  */
 function pg_shipping_bulk_mark_left($items)
 {
     foreach ((array) $items as $item) {
-        if ((int) $item['quantity'] > (int) $item['shipped_quantity']) {
+        if ((int) $item['quantity'] - (int) ($item['refunded'] ?? 0) > (int) $item['shipped_quantity']) {
             return true;
         }
     }

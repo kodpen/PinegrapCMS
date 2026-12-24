@@ -166,7 +166,11 @@ function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $han
  * @param array|null $ship_to_ids only these addresses (waiting advance
  *                                orders too), null for all
  * @return array rows: order_id, ship_to_id, status, paid, shipped, packed,
- *               in_wave, carrier, marketplace, location_id, ship_by, units
+ *               in_wave, carrier, marketplace, location_id, ship_by, units.
+ *               shipped: nothing is left to send; units: those to send, as
+ *               they are picked; parcel: it has a tracking number or a
+ *               shipped unit; one refunded whole before it was sent is left
+ *               out unless its id is given
  */
 function pg_pick_waiting_addresses($ship_to_ids = null)
 {
@@ -248,10 +252,29 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where . "
         ORDER BY ship_tos.id");
 
+    // A packed address, and one whose number stands for all of its lines, is
+    // left out by who asks for them all: its units are not read.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $asked = array();
+
+    foreach ($rows as $row) {
+        if (($ship_to_ids !== null) || (empty($row['packed']) && (empty($row['tracked']) || (int) $row['shipped_units'] > 0))) {
+            $asked[] = (int) $row['ship_to_id'];
+        }
+    }
+
+    $address_units = pg_pack_addresses_units($asked);
     $out = array();
 
     foreach ($rows as $row) {
         if ((int) $row['units'] <= 0) {
+            continue;
+        }
+
+        $parcel = !empty($row['tracked']) || (int) $row['shipped_units'] > 0;
+        $to_send = $address_units[(int) $row['ship_to_id']] ?? array('want' => (int) $row['units'], 'done' => $parcel);
+
+        if ($ship_to_ids === null && $to_send['want'] <= 0) {
             continue;
         }
 
@@ -269,14 +292,15 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             'ship_to_id' => (int) $row['ship_to_id'],
             'status' => (string) $row['status'],
             'paid' => $payable_from > 0,
-            'shipped' => !empty($row['tracked']) || (int) $row['shipped_units'] > 0,
+            'shipped' => $to_send['done'],
+            'parcel' => $parcel,
             'packed' => !empty($row['packed']),
             'in_wave' => !empty($row['in_wave']),
             'carrier' => (string) $row['carrier'],
             'marketplace' => ((int) $row['marketplace'] > 0) ? (string) (int) $row['marketplace'] : '',
             'location_id' => pg_pick_location_of($row['stock_location_id']),
             'ship_by' => pg_pick_waiting_ship_by($ship_date, $payable_from, (int) $row['preorder_from'], (int) $row['handle_days']),
-            'units' => (int) $row['units'],
+            'units' => $to_send['want'],
         );
     }
 
@@ -356,8 +380,11 @@ function pg_pick_wave_make(array $rule, $user_id, $ship_to_ids = null)
 }
 
 /**
- * Marks the addresses whose order was cancelled as gone from their open
- * wave (removed_at), so the wave's lists leave them out and say so.
+ * Marks the addresses whose order was cancelled, and those with nothing left
+ * to send (sent in full, or refunded before it was sent), as gone from their
+ * open wave (removed_at), so the wave's lists leave them out and say so. A
+ * wave with units refunded has its status worked out again too: the line
+ * that held it open may be gone.
  *
  * @param int $wave_id one wave, 0 for every open one
  * @return void
@@ -372,8 +399,23 @@ function pg_pick_waves_sync_leavers($wave_id = 0)
         WHERE wave_row.removed_at = 0 AND pick_waves.status <> '" . PG_WAVE_CLOSED . "'"
         . (((int) $wave_id > 0) ? " AND wave_row.wave_id = '" . (int) $wave_id . "'" : ""));
     $by_wave = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
+    $refunded = array();
+    $sent = array();
 
     foreach ($rows as $row) {
+        $of = $units[(int) $row['ship_to_id']] ?? null;
+        $row['done'] = $of && $of['done'];
+
+        if ($of && $of['refunded'] > 0) {
+            $refunded[(int) $row['wave_id']] = true;
+        }
+
+        if ($of && $of['sent_off']) {
+            $sent[(int) $row['wave_id']] = true;
+        }
+
         $by_wave[(int) $row['wave_id']][] = $row;
     }
 
@@ -383,7 +425,10 @@ function pg_pick_waves_sync_leavers($wave_id = 0)
         if ($leavers) {
             db("UPDATE pick_wave_orders SET removed_at = '" . time() . "'
                 WHERE wave_id = '" . (int) $id . "' AND removed_at = 0 AND ship_to_id IN (" . implode(',', array_map('intval', $leavers)) . ")");
-            pg_pick_wave_status_sync($id);
+        }
+
+        if ($leavers || isset($refunded[$id])) {
+            pg_pick_wave_status_sync($id, isset($sent[$id]));
         }
     }
 }
@@ -393,10 +438,12 @@ function pg_pick_waves_sync_leavers($wave_id = 0)
  * an order left it: the rest all ticked is All picked, nothing left is Open.
  * Under the lock a tick takes.
  *
- * @param int $wave_id
+ * @param int  $wave_id
+ * @param bool $sent    an address left because it was sent: a wave that has
+ *                      nothing left then was worked off and keeps its status
  * @return void
  */
-function pg_pick_wave_status_sync($wave_id)
+function pg_pick_wave_status_sync($wave_id, $sent = false)
 {
     $lock = pg_pick_waves_lock_name() . '_' . (int) $wave_id;
 
@@ -407,7 +454,8 @@ function pg_pick_wave_status_sync($wave_id)
     $wave = pg_pick_wave($wave_id);
 
     if ($wave) {
-        $status = pg_pick_wave_status_now($wave['status'], pg_pick_wave_lines($wave_id), $wave['picked']);
+        $lines = pg_pick_wave_lines($wave_id);
+        $status = ($sent && !$lines) ? $wave['status'] : pg_pick_wave_status_now($wave['status'], $lines, $wave['picked']);
 
         if ($status !== $wave['status']) {
             db("UPDATE pick_waves SET status = '" . (int) $status . "' WHERE id = '" . (int) $wave_id . "' AND status <> '" . PG_WAVE_CLOSED . "'");
@@ -426,7 +474,8 @@ function pg_pick_wave_status_sync($wave_id)
  * @param int      $before_id only waves with a lower id, 0 for no bound
  * @param int      $limit     most rows
  * @return array rows: id, name, location_id, status, single_item, created_by,
- *               created_at, created_by_name, addresses, units, packed,
+ *               created_at, created_by_name, addresses, units (those to
+ *               send; a closed wave's as they were ordered), packed,
  *               has_closed_pack (a packed or short pack: no delete)
  */
 function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
@@ -443,7 +492,7 @@ function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
         $where[] = "pick_waves.id < '" . (int) $before_id . "'";
     }
 
-    return db_items(
+    $waves = db_items(
         "SELECT
             pick_waves.id, pick_waves.name, pick_waves.location_id, pick_waves.status, pick_waves.single_item,
             pick_waves.created_by, pick_waves.created_at,
@@ -463,6 +512,33 @@ function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
         " . ($where ? "WHERE " . implode(' AND ', $where) : "") . "
         ORDER BY pick_waves.created_at DESC, pick_waves.id DESC
         LIMIT " . max(1, (int) $limit));
+    $open = array();
+
+    foreach ($waves as $wave) {
+        if ((int) $wave['status'] !== PG_WAVE_CLOSED) {
+            $open[] = (int) $wave['id'];
+        }
+    }
+
+    if (!$open) {
+        return $waves;
+    }
+
+    $members = db_items("SELECT wave_id, ship_to_id FROM pick_wave_orders WHERE removed_at = 0 AND wave_id IN (" . implode(',', $open) . ")");
+    $units = pg_pack_addresses_units(array_column($members, 'ship_to_id'));
+    $sums = array_fill_keys($open, 0);
+
+    foreach ($members as $member) {
+        $sums[(int) $member['wave_id']] += $units[(int) $member['ship_to_id']]['want'] ?? 0;
+    }
+
+    foreach ($waves as $i => $wave) {
+        if (isset($sums[(int) $wave['id']])) {
+            $waves[$i]['units'] = $sums[(int) $wave['id']];
+        }
+    }
+
+    return $waves;
 }
 
 /**
@@ -489,8 +565,8 @@ function pg_pick_wave($wave_id)
 
 /**
  * One wave as its pick list stands now: the addresses whose order was
- * cancelled since leave it first, so its lines, counts and status never
- * hold a cancelled order's units. Null when there is no such wave.
+ * cancelled since, or which have nothing left to send, leave it first, so
+ * its lines, counts and status never hold their units. Null when there is no such wave.
  *
  * @param int $wave_id
  * @return array|null as pg_pick_wave()
@@ -588,17 +664,20 @@ function pg_pick_recipients($ship_to_ids)
  *
  * @param int $wave_id
  * @return array rows: ship_to_id, order_id, order_number, recipient, ship_by,
- *               removed_at, units, pack_status (-1 none), pack_missing
- *               (order_packs.missing, null none)
+ *               removed_at, units (an open wave's: those to send),
+ *               pack_status (-1 none), pack_missing (order_packs.missing,
+ *               null none), refunded (units refunded before sending, 0 in a
+ *               closed wave), left (pg_pick_wave_left_reason())
  */
 function pg_pick_wave_addresses($wave_id)
 {
     pg_pick_waves_sync_leavers($wave_id);
 
-    return db_items(
+    $rows = db_items(
         "SELECT
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
-            COALESCE(orders.order_number, '') AS order_number,
+            COALESCE(orders.order_number, '') AS order_number, COALESCE(orders.status, '') AS order_status,
+            (SELECT status FROM pick_waves WHERE pick_waves.id = wave_row.wave_id) AS wave_status,
             " . pg_pick_recipient_sql() . " AS recipient,
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
@@ -610,6 +689,17 @@ function pg_pick_wave_addresses($wave_id)
         LEFT JOIN ship_tos ON ship_tos.id = wave_row.ship_to_id
         WHERE wave_row.wave_id = '" . (int) $wave_id . "'
         ORDER BY (wave_row.removed_at > 0), (wave_row.ship_by = 0), wave_row.ship_by, wave_row.order_id, wave_row.ship_to_id");
+    $units = pg_pack_addresses_units(array_column($rows, 'ship_to_id'));
+
+    foreach ($rows as $i => $row) {
+        $of = $units[(int) $row['ship_to_id']] ?? null;
+        $in_open = $of && ((int) $row['wave_status'] !== PG_WAVE_CLOSED) && ((int) $row['removed_at'] === 0);
+        $rows[$i]['units'] = $in_open ? $of['want'] : (int) $row['units'];
+        $rows[$i]['refunded'] = $in_open ? $of['refunded'] : 0;
+        $rows[$i]['left'] = pg_pick_wave_left_reason($row['order_status'], $of);
+    }
+
+    return $rows;
 }
 
 /**
@@ -681,12 +771,17 @@ function pg_pick_pack_bundle_components(array $item_ids)
  * product and location in shelf order, each with its shelf address, code,
  * name, variant options and picture.
  *
- * @param int $wave_id
+ * An open wave picks what is still to send; a closed one shows what was
+ * ordered.
+ *
+ * @param int   $wave_id
+ * @param array $refunded set to the products nothing is picked of any more:
+ *                        rows of name, units (refunded before sending)
  * @return array pg_pick_list_totals() lines, each with 'image' ('' none)
  *               and 'location' (its name when the list spans more than
  *               one location, else '')
  */
-function pg_pick_wave_lines($wave_id)
+function pg_pick_wave_lines($wave_id, &$refunded = null)
 {
     $items = db_items(
         "SELECT
@@ -698,6 +793,19 @@ function pg_pick_wave_lines($wave_id)
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE wave_row.wave_id = '" . (int) $wave_id . "' AND wave_row.removed_at = 0");
+    $open = (int) db_value("SELECT status FROM pick_waves WHERE id = '" . (int) $wave_id . "'") !== PG_WAVE_CLOSED;
+
+    if ($open) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $line_units = array();
+
+        foreach (pg_pack_addresses_units(array_column($items, 'ship_to_id')) as $of) {
+            $line_units += $of['lines'];
+        }
+
+        $items = pg_pack_items_with_units($items, $line_units);
+    }
+
     $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_bundle_components(array_column($items, 'item_id')));
 
     $product_ids = array();
@@ -731,6 +839,7 @@ function pg_pick_wave_lines($wave_id)
     }
 
     $images = array();
+    $titles = array();
     $rows = array();
     $default_location_id = pg_pick_location_of(0);
 
@@ -744,13 +853,15 @@ function pg_pick_wave_lines($wave_id)
             'product_id' => $product_id,
             'location_id' => $location_id,
             'ship_to_id' => (int) $item['ship_to_id'],
-            'quantity' => (int) $item['quantity'],
+            'quantity' => (int) ($item['want'] ?? $item['quantity']),
+            'refunded' => (int) ($item['refunded'] ?? 0),
             'bin' => $bin,
             'code' => ($item['catalog_id'] !== null) ? (string) $item['code'] : (string) $item['product_name'],
             'name' => ($name !== '') ? $name : (string) $item['product_name'],
             'options' => isset($options[$product_id]) ? $options[$product_id] : array(),
         );
         $images[$product_id] = (string) $item['image_name'];
+        $titles[$product_id] = ($name !== '') ? $name : (string) $item['product_name'];
     }
 
     $names = array();
@@ -761,7 +872,12 @@ function pg_pick_wave_lines($wave_id)
         }
     }
 
-    $lines = pg_pick_list_location_names(pg_pick_list_totals($rows), $names);
+    $lines = pg_pick_list_location_names(pg_pick_list_totals($rows, $gone), $names);
+    $refunded = array();
+
+    foreach ($gone as $product_id => $units) {
+        $refunded[] = array('name' => $titles[$product_id], 'units' => $units);
+    }
 
     foreach ($lines as $i => $line) {
         $lines[$i]['image'] = isset($images[$line['product_id']]) ? $images[$line['product_id']] : '';

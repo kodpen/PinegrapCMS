@@ -1,6 +1,7 @@
 ---
 name: pick-pack-refunded
 description: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
+module: pack_units
 ---
 
 ## What happens to a line refunded before it was sent?

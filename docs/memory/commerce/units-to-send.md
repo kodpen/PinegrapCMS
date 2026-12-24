@@ -7,6 +7,7 @@ module: units_to_send
 ## How many units of an order have left, how many are still to send?
 - `pg_orders_units_to_send($order_ids)` (`includes/fn/units_to_send.php`, `require_once` where needed): order id => line id => `ordered`, `refunded` (given back before sending), `sent`, `to_send`, `known`. The rule itself is the pure `pg_units_to_send($order, $lines, $now, $waiting_days)`. Lines saved for later are left out.
 - It is the one reader (architect, 2026-12-24, #19571): a new screen that asks "has this left?" calls it and works out nothing of its own. The orders' Shipped pill reads the same rule by address (#19594).
+- Callers: `includes/fn/pack_units.php` hands its answer to the pick waves, Pack, the packing slip, labels, "Mark as shipped", the tracking number file, the Site API's shipment and ShipWorks (`pick-pack-refunded.md`).
 
 ## What counts as sent?
 - Where a shipped quantity was typed (`show_shipped_quantity`), that many, a typed 0 too. Where none was: all of the line once its address has a tracking number, else none.

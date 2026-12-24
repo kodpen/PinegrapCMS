@@ -534,8 +534,8 @@ function pg_stock_locations_turned_off(array $plan, array $locations)
  * that does not track its stock, a bundle (its rows are never kept up) and
  * one in the Recycle Bin, none of which the Transfer dialog takes. An order
  * waits as the pick waves read it (pg_pick_waiting_addresses()): placed in
- * the last PG_PICK_WAITING_DAYS days, nothing keeping its payment open, no
- * shipped unit and no tracking number.
+ * the last PG_PICK_WAITING_DAYS days, nothing keeping its payment open, and
+ * units still to send.
  *
  * @param array $location_ids
  * @return array location id => products, units, orders
