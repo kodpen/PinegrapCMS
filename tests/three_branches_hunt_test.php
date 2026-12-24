@@ -57,6 +57,17 @@ function test_booking_past_midnight_stops_where_the_next_day_is_closed()
 	pg_assert_same($until_midnight, three_branches_test_starts('2027-01-08', array('hours' => $hours), $taken), 'a booking after midnight');
 }
 
+function test_booking_of_a_whole_day_starts_with_the_day()
+{
+	$hours = array_fill(1, 7, array(array('00:00', '24:00')));
+	$now = (new DateTime('2027-01-04 09:00:00', new DateTimeZone('UTC')))->getTimestamp();
+	$starts = pg_booking_slots(array('length_minutes' => 1440), array('hours' => $hours), '2027-01-08', array(), $now, array('zone' => 'UTC', 'step_minutes' => 30));
+
+	pg_assert_same(array('2027-01-08 00:00'), array_map(function ($start) {
+		return gmdate('Y-m-d H:i', $start);
+	}, $starts), 'open round the clock with a step of 30 minutes, a 24 hour service is offered once a day');
+}
+
 // The script's pure functions, run under Node; null when Node is missing,
 // what Node printed when the run failed.
 function three_branches_test_map_script($expression)

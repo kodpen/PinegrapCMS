@@ -340,7 +340,9 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
         // Hours past midnight are two ranges, one to the end of this day and
         // one from the start of the next: a service may run from the first
         // into the second. A start after midnight is the next day's own.
-        if ($range[1] === '24:00') {
+        // A whole-day service (24 hours) stays inside its day: started later it
+        // would take two.
+        if (($range[1] === '24:00') && ($length < 1440)) {
             $next = (new DateTime($day . ' 12:00:00', $zone))->modify('+1 day')->format('Y-m-d');
             $next_ranges = pg_booking_day_ranges($staff, $next, $policy);
 
