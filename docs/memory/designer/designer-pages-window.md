@@ -9,7 +9,7 @@ description: The designer's Pages window (DP20): the Pages button and Ctrl+P, Ad
 - Ctrl+P had no handler before (K9): Ctrl+Shift+P stays the command palette, Ctrl+Alt+P the preview. Caught in the editor's keydown and in the canvas frame's, not while a field is typed in. Also a command palette row and a line of the shortcuts list.
 
 ## What does it hold?
-- Head: "Pages" with the count, "Add Page" (where the strip's New Page exists and not at content level; runs `_pgTabsAddNew()`), ×.
+- Head: "Pages" with the count, "Add Page" (where the strip's New Page exists and not at content level; starts with the design's header and footer: `designer-new-page-frame.md`), ×.
 - The search "Type a name or an address…": a page's name or address (`_pgPageAddress()`: `/` + saved name, `/` for the home page) holds the words, Turkish letters folded (`_pwFold()`, the tree search's fold, to be merged at DP25).
 - The filters All, Changed (`_pgPageDirty()`: unsaved changes), Draft (only with drafts ready), Recently opened, with their counts (not Recently opened's).
 - The pages by group in strip order, "Other" last (a page of an unknown group counts as Other); a group's head folds it (window only, not stored) and lists 8 rows then "N more pages" while nothing is searched or filtered. Recently opened is one list without heads, latest first, the open page first.

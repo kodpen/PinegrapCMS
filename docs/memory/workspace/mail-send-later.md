@@ -8,7 +8,7 @@ description: Send later (IB6): a time on the New e-mail form and the reply drawe
 - A time must be at least 5 minutes ahead (`WS_MAIL_LATER_MIN`) and at most 60 days (`WS_MAIL_LATER_MAX_DAYS`); a date or an hour the zone skips is refused, never moved (`ws_mail_later_parse()`, pure).
 - The mail is written at once as any mail (conversation, card, files) but waits: badge "Sends at …" (teal, the site's date order and clock through `get_absolute_time()`) in the pane and the card, "Sends later" on the list row, listed under Not sent. Under it, for whoever may answer there: "Send now" and "Cancel sending".
 - API: `mail-api-later-blocks-signature.md`.
-- Cancel leaves it unsent (`failed`, "Cancelled before its time; not sent.") under Not sent, where Send again sends it.
+- Cancel leaves it unsent (`failed`) under Not sent, where Send again sends it; the conversation is open again (`mail-answer-left.md`).
 
 ## How is it kept and sent?
 - `send_state` `later` (`WS_MAIL_LATER_STATE`; `ws_mail_send_state()` gives `later`, never `sent`) and `ws_mail_items.send_at` (Unix time). `sent_at` keeps one meaning: the time a mail left.

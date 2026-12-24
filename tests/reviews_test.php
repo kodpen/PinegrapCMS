@@ -382,6 +382,19 @@ function test_reviews_request_targets_from_rows()
 		array('item_type' => 'product_group', 'item_id' => 12, 'name' => 'Lamp', 'address_name' => 'lamp'),
 	), $targets);
 
+	// Nobody reviews the money they gave: a donation line is not asked about,
+	// alone or in a group of options, and the goods beside it still are.
+	$gift = array('product_selection_type' => 'donation');
+	$cup = $row('7', array('name' => 'CUP-01', 'short' => 'Cup', 'address' => 'tea-cup')) + array('product_selection_type' => 'quantity');
+	pg_assert_same(array(
+		array('item_type' => 'product', 'item_id' => 7, 'name' => 'Cup', 'address_name' => 'tea-cup'),
+	), pg_review_request_targets_from_rows(array(
+		$row('31', array('name' => 'D01', 'short' => 'One-Time Donation', 'address' => 'one-time-donation')) + $gift,
+		$row('32', array('name' => 'D50', 'short' => 'Fifty', 'address' => 'fifty'), $chair) + $gift,
+		$cup,
+	)));
+	pg_assert_contains('products.selection_type AS product_selection_type', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/reviews.php'));
+
 	pg_assert_same(array(), pg_review_request_targets_from_rows(array()), 'no lines');
 	pg_assert_same(array(), pg_review_request_targets_from_rows(null), 'a failed query');
 }
@@ -527,4 +540,16 @@ function test_reviews_request_lock_name()
 	pg_assert_false($name === reviews_test_lock_name('other_shop', 'db', 42), 'another database, another lock');
 	pg_assert_same('pg_review_request_' . md5('shop@db') . '_7', reviews_test_lock_name('shop', 'db', "7' OR '1'='1"), 'the order id as a number');
 	pg_assert_true(strlen((string) reviews_test_lock_name('shop', 'db', 4294967295)) <= 64, 'within the 64 characters GET_LOCK takes');
+}
+
+// A cashier could review as a verified buyer what they rang up at the
+// counter, and the buyer of a counter sale could not.
+function test_reviews_eligibility_counter_sale_is_the_buyers()
+{
+	$function = new ReflectionFunction('pg_review_eligibility');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains('pg_order_rights_orders_sql($user_id)', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_false(strpos($source, 'orders.user_id =') !== false, 'never by user_id alone');
 }

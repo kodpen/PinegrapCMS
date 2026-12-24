@@ -4421,7 +4421,7 @@ function api_schema() {
 			'handler' => 'api_reports_visitors',
 			'returns' => 'VisitorBreakdown',
 			'summary' => 'Visits by source, campaign, landing page or place',
-			'description' => 'Visits started on the days of the window counted by one thing about them (by), largest first, with what they led to: page views, forms submitted, orders created, checked out and completed, and the completed order total in minor units. A null value is a visit without one: no referrer is a direct visit. totals covers every visit in the window, not only the rows; a single visit is never given. Defaults to the last thirty days; at most 400 days.',
+			'description' => 'Visits started on the days of the window counted by one thing about them (by), largest first, with what they led to: page views, forms submitted (the visits in which a form was sent, not the entries), orders created, checked out and completed, and the completed order total in minor units. A null value is a visit without one: no referrer is a direct visit. totals covers every visit in the window, not only the rows; a single visit is never given. Defaults to the last thirty days; at most 400 days.',
 			'details' => 'The figures are those the visitor report screen sums. search_terms is what a search engine sent; form the custom form submitted; device desktop, mobile or tablet, from the browser. channel is the first that matches: paid when the tracking code carries the pay-per-click flag of the SEO settings or utm_medium is cpc, ppc, paid or paid_social; email when utm_medium is email or newsletter; ai when an AI assistant referred it; organic when a search engine referred it; social when utm_medium is social or a social network referred it; referral for any other referring site; direct. Days the daily summary holds (yesterday and before, once summarized) are answered from it and the other days from the visits themselves: summary_days counts the summarized days of the window, summary_to is the last of them (null when none held a visit), the totals of those days stay exact, and a value outside the top 100 of its day is counted in the totals but not listed in rows.',
 			'params'  => array(
 				array('name' => 'by',    'in' => 'query', 'type' => 'enum', 'values' => array('referrer_host', 'search_engine', 'search_terms', 'channel', 'landing_page', 'tracking_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'country', 'state', 'city', 'form', 'site_search_terms', 'device'), 'required' => true, 'description' => 'What the visits are counted by. channel is paid, email, ai, organic, social, referral or direct.'),
@@ -6047,7 +6047,7 @@ function api_schema() {
 			'returns' => 'DesignPage',
 			'status'  => 201,
 			'summary' => 'Add a page to a design, as a draft',
-			'description' => 'A new page of the design, always a draft: it opens in the Visual Page Editor, where a person publishes it. It starts empty or with the layout of another page of the design (copy_from); fill it with proposals (POST /design/pages/{id}/proposals). name is its address (409 name_taken when something answers there). 409 page_has_form when the page to copy has a form. publish_at and unpublish_at schedule it; a time already come is refused.',
+			'description' => 'A new page of the design, always a draft: it opens in the Visual Page Editor, where a person publishes it. It starts empty, with the design\'s own header and footer (frame) or with the layout of another page of the design (copy_from); fill it with proposals (POST /design/pages/{id}/proposals). name is its address (409 name_taken when something answers there). 409 page_has_form when the page to copy has a form. publish_at and unpublish_at schedule it; a time already come is refused.',
 			'details' => 'The draft sits in the drafts folder with the design\'s other pages. copy_from copies the layout only, not the title, description or settings. folder_id is the folder the page is published to (GET /folders), the top folder when left out. In name, spaces and & become _; name_taken when a page, file, short link or folder already answers at it. The editor duplicates pages with a form of their own. The site\'s general job puts the draft on the site at publish_at, and unpublish_at takes it back to the drafts later; a passed time is refused, since a publish time would put the page live at once and the page is not on the site to come off it. The times can be changed later with POST /design/pages/{id}.',
 			'params'  => array(
 				array('name' => 'design_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The design (GET /design/designs).'),
@@ -6056,6 +6056,7 @@ function api_schema() {
 				array('name' => 'meta_description', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'folder_id',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The folder the page is published to.'),
 				array('name' => 'copy_from',        'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A page of the same design whose layout the new page starts with.'),
+				array('name' => 'frame',            'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Start with the design\'s own header and footer round an empty main: the shared components more than half of its pages carry. A design without them gives a blank page. Not with copy_from.'),
 				array('name' => 'publish_at',       'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'When the draft goes on the site: ISO 8601 with an offset or Z (2026-10-21T09:30:00+03:00), or a unix time. Fractions of a second are dropped. A time without an offset is refused, as the site\'s time zone is not assumed. Has to be ahead.'),
 				array('name' => 'unpublish_at',     'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'When the page comes off the site again, back to the drafts. Same forms as publish_at; after it when both are set, and ahead.')
 			)
@@ -7376,7 +7377,10 @@ function api_schema() {
 	// file by a second pair of hands - see includes/api/modules.php.
 	require_once(dirname(__FILE__) . '/modules.php');
 
-	return array_merge($routes, api_module_contributions('api_routes'));
+	// The storefront's rows are the core's, in a file of their own.
+	require_once(dirname(__FILE__) . '/storefront.php');
+
+	return array_merge($routes, api_storefront_routes(), api_module_contributions('api_routes'));
 
 }
 
@@ -7420,7 +7424,12 @@ function api_error_catalogue() {
 		'unauthorized'             => array(401, 'The key is unknown or the secret is wrong. The two are not told apart on purpose.'),
 		'token_expired'            => array(401, 'The device\'s access token has run out. Renew it with POST /auth/refresh and repeat the call.'),
 		'pairing_invalid'          => array(401, 'The pairing code is unknown, was used already or has run out. The person shows a new one on the site.'),
-		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
+		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login and POST /storefront/customer/sign-in want the code from the authenticator app, or a recovery code, in otp.'),
+
+		'sign_in_failed'           => array(401, 'The customer\'s user name or password is wrong, or the code in otp is. The first two are not told apart on purpose.'),
+		'customer_token_required'  => array(401, 'The endpoint needs a signed-in customer. Send the customer token in Pinegrap-Customer-Token.'),
+		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
+		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),

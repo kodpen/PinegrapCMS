@@ -384,3 +384,13 @@ function test_erp_quote_signed_mark()
 	pg_assert_contains('erp_quote_signed_mark(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quotes.php'), 'the list');
 	pg_assert_contains('erp_quote_signed_mark(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php'), 'the quote');
 }
+
+// Nobody of the store is there when the customer signs: the bell says it,
+// once the signature is kept.
+function test_erp_quote_link_accept_rings_the_bell()
+{
+	$source = pg_test_function_source('erp_quote_link_accept');
+
+	pg_assert_contains('erp_alert_quote_signed((int) $quote[\'id\'])', $source);
+	pg_assert_true(strpos($source, 'erp_alert_quote_signed(') > strrpos($source, 'erp_tx_commit()'), 'after the commit');
+}

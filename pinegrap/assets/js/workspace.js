@@ -307,6 +307,8 @@
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
         agent: ['M3.5 5.5h9v7.5h-9z', 'M8 2.5v3', 'M6 9v.5M10 9v.5', 'M6.5 11.25h3'],
+        // A page of text and a pen.
+        write_post: ['M9 13.5H2.5v-11h9V6', 'M5 5.5h4M5 8h3', 'M13 8l1.5 1.5l-4.25 4.25H8.75v-1.5z'],
         // A record with a spark: an assistant completes it.
         assist: ['M2.5 2.5h7v11h-7z', 'M4.5 5.5h3M4.5 8h3M4.5 10.5h2', 'M12.5 6l.6 1.4l1.4.6l-1.4.6l-.6 1.4l-.6-1.4l-1.4-.6l1.4-.6z'],
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
@@ -1622,6 +1624,20 @@
         toast((error && error.message) ? error.message : t('error_generic'), 'danger');
     }
 
+    // After the image editor wrote a picture into a channel or a note and
+    // closed: the screen's own line (said, none for a note), or why the
+    // canvas's layers were not kept with it (workspace_file_save.php: kept,
+    // why_text). That sentence is long, so it stays longer.
+    function canvasSaid(result, said) {
+        var file = (result && result.file) || {};
+
+        if ((file.kept === false) && file.why_text) {
+            toast(file.why_text, 'warning', { delay: 20000 });
+        } else if (said) {
+            toast(said, 'success');
+        }
+    }
+
     // Uploads on their way, for the guard against leaving the page. It
     // stands only while one runs: a standing listener keeps the page out of
     // the browser's back-forward cache.
@@ -2543,8 +2559,20 @@
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                if (leaving || !state || state.sent || !state.view) {
                     leaving = false;
+                    return;
+                }
+
+                // A save on its way answers first: once it is stored the
+                // window closes, refused it stays with its changes.
+                if (state.saving) {
+                    event.preventDefault();
+                    state.closing = true;
+                    return;
+                }
+
+                if (state.view.count() <= 0) {
                     return;
                 }
 
@@ -2563,6 +2591,16 @@
                 previewSheets = null;
                 previewNow = null;
                 drawPreviewHead();
+            });
+
+            // Leaving the page closes the window too.
+            window.addEventListener('beforeunload', function (event) {
+                var state = previewSheets;
+
+                if (state && !state.sent && state.view && (state.saving || state.view.count() > 0)) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
             });
         }
 
@@ -2650,7 +2688,9 @@
                     drawPreviewHead();
                 }
 
-                var state = { view: null, saving: false };
+                // sent: the changes are stored; closing: Close was pressed
+                // while they were on their way.
+                var state = { view: null, saving: false, sent: false, closing: false };
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2729,9 +2769,14 @@
 
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
+                    // Nothing is typed into a view the saved file is about
+                    // to take the place of.
+                    state.view.hold(true);
+
                     api('ws_file_office_save', request).then(function (result) {
                         var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
 
+                        state.sent = true;
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
@@ -2746,7 +2791,7 @@
                         // read again, where it was left; the next save is
                         // checked against the version just written. A copy
                         // sent goes as another message: the window closes.
-                        if (!fresh) {
+                        if (!fresh || state.closing) {
                             pgUI.dialog.hide(previewModal);
                             return;
                         }
@@ -2764,6 +2809,8 @@
                         });
                     }).catch(function (error) {
                         state.saving = false;
+                        state.closing = false;
+                        state.view.hold(false);
                         now.failed = (error && error.message) ? error.message : t('error_generic');
 
                         if (previewNow === now) {
@@ -2843,6 +2890,12 @@
                 };
                 drawPreviewHead();
             }).catch(function (error) {
+                // The file read again after a save: the old view goes, its
+                // changes are stored and the next ones could not be.
+                if (again && (previewNow === now)) {
+                    clear(body).appendChild(box);
+                }
+
                 if (box.isConnected) {
                     clear(box);
                     box.appendChild(el('div', 'ws-empty', (error && error.message) ? error.message : t('error_generic')));
@@ -7116,7 +7169,9 @@
     // The head of the card: the sender's face, name, and the message's
     // number, place and time; the chip's own words until the answer. The
     // place is the server's words (ws_message_ref_place()): a direct
-    // message's channel has no name and a mailbox carries no sign.
+    // message's channel has no name and a mailbox carries no sign. An
+    // e-mail's card under the head begins with its whole subject, so the
+    // head does not say the label again.
     function messageRefHead(chip, ref, message) {
         var head = el('div', 'ws-msgref-head');
         var who = el('div', 'ws-msgref-who');
@@ -7133,7 +7188,7 @@
         who.appendChild(el('div', 'ws-msgref-name', (message && message.sender && message.sender.name) || (ref ? ref.label : chip.textContent.trim())));
 
         if (message && ref && ref.message) {
-            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
+            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.message.mail ? '' : ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
         }
 
         head.appendChild(who);
@@ -7165,6 +7220,22 @@
         });
 
         return box;
+    }
+
+    // A file deleted for good, where its card stood: its name and what
+    // became of it, with nothing to press.
+    function goneFileCard(file) {
+        var card = el('div', 'ws-file-card');
+        var text = el('div', 'ws-grow');
+        var name = el('span', 'ws-file-name', voiceFile(file) ? t('voice_message') : file.name);
+
+        name.title = name.textContent;
+        text.appendChild(name);
+        text.appendChild(el('div', 'pg-text-meta', t('file_gone')));
+        card.appendChild(icon('bi-file-earmark-x', 'fg-secondary'));
+        card.appendChild(text);
+
+        return card;
     }
 
     function messageRefBody(node, chip, data) {
@@ -7222,6 +7293,8 @@
             line.appendChild(icon('bi-file-earmark'));
             line.appendChild(el('span', 'text-truncate', file.name));
             node.appendChild(line);
+        } else if (message.file_gone) {
+            node.appendChild(goneFileCard(message.file_gone));
         }
 
         if (message.poll) {
@@ -8041,6 +8114,29 @@
         return list;
     }
 
+    // The messages of a head's group, the head first, whose file was
+    // deleted for good (file_gone, ws_message_payload()); a message alone
+    // answers for itself. Pure.
+    function goneFileMessages(head, messages) {
+        var list = (head.file_gone && !head.deleted) ? [head] : [];
+
+        (messages || []).forEach(function (message) {
+            if (!head.deleted && (message.file_group === head.id) && (message.id !== head.id) && !message.deleted && message.file_gone) {
+                list.push(message);
+            }
+        });
+
+        return list;
+    }
+
+    // The name a message's file is told by where only a line of the message
+    // shows: also of a file deleted since; '' without one. Pure.
+    function messageFileName(message) {
+        var file = (message && (message.file || message.file_gone)) || null;
+
+        return file ? (file.name || '') : '';
+    }
+
     // A recording made with the writing box's microphone (workspace_voice.js).
     function voiceFile(file) {
         return !!(file && window.PGWsVoice && window.PGWsVoice.isVoice(file.name));
@@ -8121,7 +8217,7 @@
         if (!message || message.deleted || (message.sender_kind !== 'app') || (message.kind !== 'message') || !sender.app_id
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
-            || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
+            || message.file || message.file_gone || message.poll || message.approval || message.ack || message.status_card || message.has_list
             || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
             || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
@@ -8754,6 +8850,30 @@
             }
 
             return node;
+        },
+
+        // The last day goes along with the first, as the API moves an item
+        // (ws_api_plan_item_input()): a day moved earlier would else stretch
+        // it over every day between, one moved later end it before it starts.
+        keepDays: function (first, last) {
+            var before = first.value;
+
+            function day(value) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T00:00:00Z') : NaN;
+            }
+
+            first.addEventListener('change', function () {
+                var start = day(first.value);
+                var length = day(last.value) - day(before);
+
+                if (isNaN(start)) {
+                    return;
+                }
+
+                last.value = new Date(start + (length > 0 ? length : 0)).toISOString().slice(0, 10);
+                before = first.value;
+                dateShown(last);
+            });
         },
 
         // Two fields side by side, on every width.
@@ -10207,12 +10327,19 @@
         return box;
     }
 
-    function departmentOptions(emptyLabel) {
+    // The departments in use. stored, what the record edited holds ({ id,
+    // name }), is added when it is in the archive: a form that left it out
+    // would save another in its place.
+    function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
         ((BOOT && BOOT.departments) || []).forEach(function (item) {
             options.push([item.id, item.name]);
         });
+
+        if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
+            options.push([+stored.id, stored.name || t('department')]);
+        }
 
         return options;
     }
@@ -12386,7 +12513,7 @@
         contactBox.appendChild(el('div', 'form-text', CFG.customer ? t('cust_help') : t('customer_help')));
         general.appendChild(contactBox);
 
-        var dept = select(departmentOptions(), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
+        var dept = select(departmentOptions('', channel && channel.department), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
         dept.id = nextId('ws-ch-dept-');
         general.appendChild(formRow(t('department'), dept));
 
@@ -14093,6 +14220,8 @@
 
                 if (message.file) {
                     lines.push(t('sel_copy_file', message.file.name));
+                } else if (message.file_gone) {
+                    lines.push(t('sel_copy_file', message.file_gone.name) + ' (' + t('file_gone') + ')');
                 }
 
                 return '[' + when + '] ' + (message.sender ? message.sender.name : '') + ':\n' + lines.filter(Boolean).join('\n');
@@ -14128,7 +14257,7 @@
 
             messages.forEach(function (message) {
                 var line = el('div', 'ws-fwd-preview-line');
-                var words = self.plain(message.html) || (message.file ? message.file.name : '');
+                var words = self.plain(message.html) || messageFileName(message);
 
                 line.appendChild(el('b', 'me-1', (message.sender ? message.sender.name : '') + ':'));
                 line.appendChild(document.createTextNode(words));
@@ -16302,6 +16431,8 @@
 
                         self.leaveEnd();
                         target.scrollIntoView({ block: 'center' });
+                    } else {
+                        self.messageGone(messageId);
                     }
                 } else {
                     self.scrollToEnd();
@@ -16366,6 +16497,31 @@
 
                 self.drawEmptyCenter();
             });
+        },
+
+        // The channel was opened at a message it does not draw: an address
+        // kept in an e-mail or a note, its message deleted since. It says so
+        // and stands at the place the message had. A message that is there
+        // but drawn inside another (a file of a group) says nothing.
+        messageGone: function (messageId) {
+            var message = this.findMessage(messageId);
+
+            if (message && !message.deleted) {
+                return;
+            }
+
+            toast(t('pal_message_gone'), 'warning');
+
+            for (var i = this.messages.length - 1; i >= 0; i--) {
+                var node = (this.messages[i].id < messageId)
+                    ? this.center.querySelector('[data-ws-message="' + this.messages[i].id + '"]') : null;
+
+                if (node) {
+                    this.leaveEnd();
+                    node.scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
         },
 
         guestBar: function (channel) {
@@ -16433,7 +16589,7 @@
         shareBar: function (channel) {
             var self = this;
             var info = channel.shares;
-            var open = info ? info.guests.filter(function (guest) { return guest.open; }) : [];
+            var open = openShares(channel);
 
             if (!open.length) {
                 return null;
@@ -16906,9 +17062,11 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
+            if (mayWriteIn(channel)) {
+                var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+                addTask.addEventListener('click', function () { self.newChannelTask(); });
+                actions.appendChild(addTask);
+            }
 
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
@@ -17629,7 +17787,16 @@
             // A discussion is concluded, never archived or brought back.
             if (channel.can_manage && (channel.kind !== 'thread')) {
                 item(channel.archived ? t('unarchive') : t('archive'), 'bi-archive', function () {
-                    api('ws_channel_archive', { channel_id: channel.id, archive: channel.archived ? 0 : 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    if (channel.archived) {
+                        window.PGWsChannelBack.bring(channel).then(function (done) {
+                            if (done) {
+                                self.reloadChannels(channel.id);
+                            }
+                        }).catch(fail);
+                        return;
+                    }
+
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                 });
             }
 
@@ -19166,6 +19333,14 @@
                 main.appendChild(fileBox);
             }
 
+            // Its files deleted for good, a group's under the ones left.
+            goneFileMessages(message, self.messages).forEach(function (item) {
+                var goneBox = el('div', 'ws-msg-file');
+
+                goneBox.appendChild(goneFileCard(item.file_gone));
+                main.appendChild(goneBox);
+            });
+
             if (message.task_html) {
                 var card = el('div');
                 setHtml(card, message.task_html);
@@ -19389,7 +19564,7 @@
         // in includes/workspace/forward.php), so both say the same.
         quoteText: function (message) {
             var text = this.plain(message.html);
-            var file = message.file;
+            var file = message.file || message.file_gone;
 
             if (text) {
                 return text;
@@ -19399,7 +19574,7 @@
                 return (message.forwards || []).reduce(function (found, card) { return found || card.quote || ''; }, '');
             }
 
-            return ((file.kind === 'audio') && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
+            return ((message.file_gone || (file.kind === 'audio')) && window.PGWsVoice && window.PGWsVoice.isVoice(file.name)) ? t('voice_message') : (file.name || '');
         },
 
         findMessage: function (id) {
@@ -20827,8 +21002,8 @@
                 var options = {
                     fileName: message.file.name,
                     save: { mode: 'url', url: url, label: mine ? t('file_edit_put') : t('file_edit_send'), short: mine ? t('file_edit_put_short') : t('file_edit_send') },
-                    onSave: function () {
-                        toast(mine ? t('file_replaced') : t('file_copy_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, mine ? t('file_replaced') : t('file_copy_sent'));
                         self.sync(!mine);
                     }
                 };
@@ -20883,8 +21058,8 @@
                     fileName: presentation ? '' : t('canvas_new'),
                     save: { mode: 'url', url: CFG.urls.file_save + '?channel=' + channel.id, label: t('canvas_send'), short: t('canvas_send_short') },
                     send: self.canvasSend(channel),
-                    onSave: function () {
-                        toast(t('canvas_sent'), 'success');
+                    onSave: function (result) {
+                        canvasSaid(result, t('canvas_sent'));
 
                         if (self.channel === channel) {
                             self.sync(true);
@@ -21366,11 +21541,12 @@
                 (data.versions || []).forEach(function (version) {
                     items.push({
                         icon: 'bi-file-earmark',
-                        label: version.name + ' · ' + version.time + (version.by ? ' · ' + t('file_versions_by', version.by) : ''),
+                        // The name last: it is the same in most rows, and a
+                        // narrow menu cuts the row's end.
+                        label: [version.time, version.url ? '' : t('file_versions_gone'), version.by ? t('file_versions_by', version.by) : '', version.name].filter(Boolean).join(' · '),
+                        disabled: !version.url,
                         action: function () {
-                            if (version.url) {
-                                window.open(version.url, '_blank', 'noopener');
-                            }
+                            window.open(version.url, '_blank', 'noopener');
                         }
                     });
                 });
@@ -25105,9 +25281,13 @@
             }
 
             items.push('-');
-            items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
-                taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
-            } });
+
+            if (mayWriteIn(channel)) {
+                items.push({ icon: 'bi-check2-square', label: t('new_task'), action: function () {
+                    taskDrawer.open(0, { channel_id: channel.id, department_id: channel.department_id || 0 }, function () { self.sync(); });
+                } });
+            }
+
             items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.workspace + '?channel=' + channel.id)); } });
 
             if (mayManage || channel.joined) {
@@ -30813,11 +30993,14 @@
             });
             bar.appendChild(status);
 
-            var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
-            add.addEventListener('click', function () {
-                taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
-            });
-            bar.appendChild(add);
+            if (mayWriteIn(self.channel)) {
+                var add = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-plus-lg');
+                add.addEventListener('click', function () {
+                    taskDrawer.open(0, self.taskDefaults(), function () { self.drawCenter(); });
+                });
+                bar.appendChild(add);
+            }
+
             pane.appendChild(bar);
             self.taskListInto(pane, { status: self.taskStatus || 'open' });
         },
@@ -32122,7 +32305,7 @@
                 var line = el('div', 'ws-thread-source-line');
                 line.appendChild(el('b', '', about.sender ? about.sender.name : ''));
                 line.appendChild(el('span', 'ws-thread-source-time', about.time));
-                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || (about.file ? about.file.name : '')));
+                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || messageFileName(about)));
                 source.appendChild(line);
 
                 var fold = button('pg-icon-button pg-icon-button-sm ws-thread-source-fold', '', 'bi-chevron-down', t('th_about_toggle'));
@@ -34760,8 +34943,8 @@
                                 eventForm(null, { people: [row.person.id], start: day.date }, load);
                             } },
                             { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function () {
-                                    toast(t('plan_saved'), 'success');
+                                api('ws_event_save', { kind: 'leave', scope: 'people', people: [row.person.id], start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                                    planItemSaved(answer);
                                     load();
                                 }).catch(fail);
                             } },
@@ -35485,8 +35668,8 @@
                 { icon: 'bi-check2-square', label: t('new_task_here'), action: function () { taskDrawer.open(0, { due_date: day.date, assignees: forWhom() }, load); } },
                 { icon: 'bi-calendar-plus', label: t('add_plan_item'), action: function () { eventForm(null, { start: day.date, people: forWhom() }, load); } },
                 { icon: 'bi-airplane', label: t('mark_leave_day'), action: function () {
-                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function () {
-                        toast(t('plan_saved'), 'success');
+                    api('ws_event_save', { kind: 'leave', scope: 'people', people: forWhom(), start: day.date, end: day.date, all_day: 1 }).then(function (answer) {
+                        planItemSaved(answer);
                         load();
                     }).catch(fail);
                 } },
@@ -35837,6 +36020,20 @@
         }
     }
 
+    // The notice after a plan item is saved. A leave or a holiday over
+    // bookings already made says so, with the way to them; the server sends
+    // that only to somebody who may see them (leave_bookings.php). It stays
+    // longer than a plain notice, as nothing else says it.
+    function planItemSaved(answer) {
+        var bookings = answer && answer.bookings;
+
+        if (bookings) {
+            toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        } else {
+            toast(t('plan_saved'), 'success');
+        }
+    }
+
     // The plan item form: a meeting, a visit, leave, a holiday. Built from
     // the drawer form parts in look A, in the order and words of My
     // calendar's "New plan": Kind, Title, the days, All day, the hours, Who,
@@ -35870,6 +36067,7 @@
         var start = part.input('date', event ? event.start : (defaults.start || CFG.today));
         var end = part.input('date', event ? event.end : (defaults.start || CFG.today));
         body.appendChild(part.pair(part.field(t('first_day'), start), part.field(t('end_date'), end)));
+        part.keepDays(start, end);
 
         var allDaySwitch = part.switchRow(t('all_day'), event ? (String(event.all_day) === '1') : false);
         var allDay = allDaySwitch.input;
@@ -35914,7 +36112,8 @@
 
         // A department item needs its department: no empty choice, and a
         // lead who is no settings holder is offered the departments they lead.
-        var deptChoices = departmentOptions().slice(1).filter(function (option) {
+        // The item's own department stays in the list, archived or not.
+        var deptChoices = departmentOptions('', event ? { id: event.department_id, name: event.department ? event.department.name : '' } : null).slice(1).filter(function (option) {
             return rights.settings || rights.leads.indexOf(option[0]) !== -1
                 || (event && String(event.department_id) === String(option[0]));
         });
@@ -36090,10 +36289,10 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function () {
+                }).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
-                    toast(t('plan_saved'), 'success');
+                    planItemSaved(answer);
 
                     if (onDone) {
                         onDone();
@@ -36441,6 +36640,32 @@
         }
 
         return String(original === null || original === undefined ? '' : original) !== String(value === null || value === undefined ? '' : value);
+    }
+
+    // May the reader write in this channel, a task included? The channel
+    // opened carries the server's answer (can_post); a row of the sidebar
+    // does not, and is read by what it has. The one place that decides what
+    // a channel offers to add. Pure (tests/workspace_channel_offers_test.php).
+    function mayWriteIn(channel) {
+        if (!channel || channel.archived) {
+            return false;
+        }
+
+        if (channel.can_post !== undefined) {
+            return !!channel.can_post;
+        }
+
+        return (channel.kind === 'public') || ((channel.kind !== 'mailbox') && !!channel.joined);
+    }
+
+    // The guests who read the channel now, by an open link. An archived
+    // channel is closed to them until it is brought back. Pure.
+    function openShares(channel) {
+        if (!channel.shares || channel.archived) {
+            return [];
+        }
+
+        return channel.shares.guests.filter(function (guest) { return guest.open; });
     }
 
     // The channel a save in the drawer names and may leave its decision in: 0
@@ -37105,6 +37330,30 @@
 
         // ── the first page's extras: channels, counts, closed channels ──
 
+        // Those who decided something and have left the team since, under
+        // the team in the Person filter.
+        function drawLeftPeople(people) {
+            var group = personSelect.querySelector('optgroup');
+
+            if (group) {
+                group.remove();
+            }
+
+            if (people.length) {
+                group = el('optgroup');
+                group.label = t('tl_left_group');
+                people.forEach(function (person) {
+                    var option = el('option', '', person.name);
+
+                    option.value = person.id;
+                    group.appendChild(option);
+                });
+                personSelect.appendChild(group);
+            }
+
+            personSelect.value = String(state.person_id);
+        }
+
         function drawChannels(channels) {
             clear(channelSelect);
             channelSelect.appendChild(el('option', '', t('tl_all_channels')));
@@ -37432,6 +37681,7 @@
                     clear(list);
                     day = { key: '', list: null };
                     drawChannels(data.channels || []);
+                    drawLeftPeople(data.left_people || []);
                     drawSide(data.channels || []);
                     drawSummary(data);
                     drawHidden(data.hidden || []);
@@ -40753,6 +41003,8 @@
                         fileName: t('canvas_new'),
                         save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id, label: t('canvas_to_note') }
                     }).then(function (result) {
+                        canvasSaid(result);
+
                         if (current && (current.id === note.id) && field && result && result.file) {
                             field.rich.insertFile(result.file.name, result.file.url);
                         }
@@ -40814,6 +41066,8 @@
                     fileName: media.label,
                     save: { mode: 'url', url: CFG.urls.file_save + '?note=' + note.id + '&file=' + encodeURIComponent(media.name), label: t('file_edit_put') }
                 }).then(function (result) {
+                    canvasSaid(result);
+
                     if (current && (current.id === note.id) && field && result && result.file) {
                         field.rich.replaceFile(media.url, result.file.name, result.file.url);
                     }
@@ -42101,6 +42355,8 @@
         window.PGWsKit = {
             cfg: CFG,
             foldText: foldText,
+            // What a channel offers to add (the Board tab's "New task").
+            mayWriteIn: mayWriteIn,
             t: t,
             el: el,
             icon: icon,

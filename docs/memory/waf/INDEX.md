@@ -5,6 +5,7 @@
 - captcha-providers-hunt.md: Bug hunt of the CAPTCHA providers (Turnstile, hCaptcha) and the built-in maths question (PR #16226) - what was fixed, what read clean, what was left.
 - csp-reports-hunt.md: Bug hunt of the CSP reporter, its store and the built-in policy header (2026-12-17): what was fixed, what read clean, what was left
 - data-rows-endpoint.md: data_rows.php and the firewall: no rule of its own in waf.php, its limits by address counted in data_site.php, the log rule and offence, the dts scope kept 24 h, no address stored
+- day-of-bots-hunt.md: Bug hunt of a day bots pour junk onto a site (#19068) - comment and sign-up limits per address, mail queue lanes, the chat list, Delete Selected of Comments; what read clean, what was left
 - db-guard-hunt.md: Bug hunt of includes/db_guard.php (2026-12-19): what was fixed (log race, outage length, stuck file, cron, API and MCP answers, mysqli text on the page), what read clean, what was left [decision: decisions-made-product-292.md]
 - developer-lock-hunt.md: Bug hunt of the developer PIN lock (2026-12-09): a User role editor shut out of the locked home page, a blank PIN's dead form; what read clean, what is left
 - email-a-friend-hunt.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left

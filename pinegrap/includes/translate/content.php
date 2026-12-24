@@ -1240,6 +1240,18 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
     $values = array();
     $count = 0;
 
+    // Which of the wordings a changed text had were translated.
+    $asked = array();
+
+    foreach ($previous as $row) {
+        if ((int) $row['prev_string_id'] > 0) {
+            $asked[] = $row['string_id'];
+            $asked[] = $row['prev_string_id'];
+        }
+    }
+
+    $translated = pg_tr_translated_ids($asked);
+
     foreach ($by_owner as $owner_id => $segments) {
         foreach ($segments as $segment) {
             if (!isset($ids[$segment['hash']])) {
@@ -1248,11 +1260,7 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
 
             $string_id = $ids[$segment['hash']];
             $key = (int) $owner_id . '|' . $segment['field'];
-            $prev = 0;
-
-            if (isset($previous[$key])) {
-                $prev = ((int) $previous[$key]['string_id'] !== $string_id) ? (int) $previous[$key]['string_id'] : (int) $previous[$key]['prev_string_id'];
-            }
+            $prev = pg_tr_use_previous_id(isset($previous[$key]) ? $previous[$key] : null, $string_id, $translated);
 
             $values[] = "('$string_id', '" . e($owner_type) . "', '" . (int) $owner_id . "', '" . e($segment['node_id']) . "', '" . e($segment['field']) . "', '" . (int) $segment['position'] . "', '$prev', '$now')";
             $count++;
@@ -1360,6 +1368,25 @@ function pg_tr_catalog_seo_kinds()
 }
 
 /**
+ * The columns of a product or a product group that hold words a visitor
+ * reads, in the order the Translations screen lists them. A group has no
+ * out of stock message.
+ *
+ * @param string $owner_type product | product_group
+ * @return string[]
+ */
+function pg_tr_catalog_text_fields($owner_type)
+{
+    $fields = array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description');
+
+    if ($owner_type === 'product') {
+        $fields[] = 'out_of_stock_message';
+    }
+
+    return $fields;
+}
+
+/**
  * The segments of the enabled products, product groups or offers, or of the
  * one with $owner_id (none when it is disabled or gone).
  *
@@ -1401,7 +1428,7 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     }
 
     $table = $tables[$owner_type];
-    $fields = array_values(array_filter(array('short_description', 'full_description', 'details', 'keywords', 'title', 'meta_description'), function ($field) use ($table) {
+    $fields = array_values(array_filter(pg_tr_catalog_text_fields($owner_type), function ($field) use ($table) {
         return pg_tr_has_column($table, $field);
     }));
 
@@ -1580,9 +1607,10 @@ function pg_tr_extract_named_rows($owner_type, $owner_id = 0)
 
 /**
  * Reads one product, product group, offer, form, bookable service, shipping
- * method, mailing list or calendar event again, as its save left it, and replaces only its
- * own uses: the rest of its group is not read. A disabled or deleted one
- * keeps no uses.
+ * method, mailing list, calendar event or menu again, as its save left it,
+ * and replaces only its own uses: the rest of its group is not read. A
+ * disabled or deleted one keeps no uses. A menu no translatable page shows
+ * is not read (pg_tr_menu_shown()).
  *
  * @param string $owner_type one of pg_tr_saved_owner_types()
  * @param int    $owner_id
@@ -1598,6 +1626,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
 
     if ($owner_type === 'form') {
         return pg_tr_store_owner_type('form', pg_tr_form_owner_segments($owner_id), 'content', array(), array($owner_id));
+    }
+
+    if ($owner_type === 'menu') {
+        return pg_tr_menu_shown($owner_id) ? pg_tr_extract_menu($owner_id) : 0;
     }
 
     if ($owner_type === 'calendar_event') {

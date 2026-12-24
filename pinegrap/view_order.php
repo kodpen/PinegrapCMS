@@ -219,8 +219,10 @@ if (!$_POST) {
     // date, once it is invoiced.
     $order_on_account = !empty($row['erp_on_account']);
 
-    // The order row as read, for the head's pills: $row is reused below.
+    // The order row as read, for the head's pills: $row is reused below. With
+    // it what came in of a bank transfer that does not cover the order.
     $head_order = $row;
+    $head_order['part_payment'] = pg_order_part_payment_of($row);
 
     // A PayPal Checkout payment PayPal left pending (under review, an eCheck),
     // or a Stripe payment still processing (a bank debit), waits the same
@@ -303,7 +305,9 @@ if (!$_POST) {
             . (($order_stock_put_back_text !== null) ? pg_order_view_kv(lang('Stock put back'), h(lang($order_stock_put_back_text))) : '');
     }
     $order_refund_reference = isset($row['refund_reference']) ? (string) $row['refund_reference'] : '';
-    $order_customer_id = (int) $row['user_id'];
+    // Who may get a refund as store credit: the buyer's account. A counter
+    // sale's user_id is the operator who rang it up, and a walk-in has none.
+    $order_customer_id = pg_order_rights_user_id(array('id' => (int) $id) + $row);
     $commission = $row['commission'] / 100;
     $transaction_id = $row['transaction_id'];
     $authorization_code = $row['authorization_code'];
@@ -563,6 +567,7 @@ if (!$_POST) {
         }
 
         $output_payment_rows = ((($order_paid_at !== null) && ($order_paid_at > 0)) ? pg_order_view_kv(lang('Paid on'), get_absolute_time(array('timestamp' => $order_paid_at))) : '')
+            . pg_order_part_payment_rows($head_order, $head_order['part_payment'], pg_order_part_payment_receipt_url($head_order, $head_order['part_payment']))
             . $output_card_rows
             . pg_order_view_kv(lang('Transaction ID'), h($transaction_id))
             . pg_order_view_kv(lang('Authorization Code'), h($authorization_code))
@@ -1495,7 +1500,7 @@ if (!$_POST) {
                     $output_line_meta[] = h($product_name);
                 }
 
-                $output_image = $image_name ? '<img class="pg-line-image" src="' . PATH . h($image_name) . '" alt=""/>' : '';
+                $output_image = $image_name ? '<img class="pg-line-image" src="' . h(pg_file_page_address($image_name)) . '" alt=""/>' : '';
 
                 if ($product_id) {
                     $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-secondary">' . $output_product_name . '</a>';
@@ -1821,7 +1826,7 @@ if (!$_POST) {
                 $output_line_meta[] = h($product_name);
             }
 
-            $output_image = $image_name ? '<img class="pg-line-image" src="' . PATH . h($image_name) . '" alt=""/>' : '';
+            $output_image = $image_name ? '<img class="pg-line-image" src="' . h(pg_file_page_address($image_name)) . '" alt=""/>' : '';
 
             if ($product_id) {
                 $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-secondary">' . $output_product_name . '</a>';
@@ -2226,12 +2231,13 @@ if (!$_POST) {
     // would not post.
     $output_mark_paid_button = '';
     if ($order_awaiting_payment) {
+        $part_payment_question = pg_order_part_payment_question($head_order, $head_order['part_payment']);
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : lang('Record that the bank transfer for this order has arrived?')))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : lang('Record that the bank transfer for this order has arrived?'))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 
@@ -3261,6 +3267,7 @@ if (!$_POST) {
         // so a return of the same lines does not take their points a second
         // time.
         $refund_points_marker = '';
+        $refund_points_lines = array();
         if (is_array($refund_by_lines) && pg_schema_has('order_refunds', 'notes')) {
             $refund_points_lines = pg_credit_points_erp_quantities($order_id, $refund_source, (array) $refund_by_lines['quantities']);
             $refund_points = pg_credit_points_lines_refunded($order_id, $refund_points_lines);
@@ -3272,6 +3279,12 @@ if (!$_POST) {
 
         db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id" . (($refund_points_marker !== '') ? ', notes' : '') . ", created_at)
             VALUES ('" . e($order_id) . "', '" . e($refund_cents) . "', 'refund', '" . e($refund_result['refund_reference']) . "'" . (($refund_points_marker !== '') ? ", '" . e($refund_points_marker) . "'" : '') . ", NOW())");
+
+        // The refunded lines' event tickets become void and their places come
+        // back, as with a refunded return. After the refund row above, whose
+        // note makes the cancellation below free only the rest; an amount
+        // without lines names no line and frees nothing.
+        pg_event_tickets_return_refunded($order_id, $refund_points_lines);
 
         // A referral's reward, when what is left of the order no longer
         // counts; read after the refund row above, so it is counted.

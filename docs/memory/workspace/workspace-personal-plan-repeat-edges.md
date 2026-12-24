@@ -6,6 +6,7 @@ description: Repeating plans on My calendar: a reminder each time, clock changes
 ## How does each time remind?
 - `remind_minutes` keeps the lead; `remind_at` is the next time's reminder (`ws_personal_plan_next_remind()`). The run tells the owner, then arms the next time, skipped or ended times passed over; with none left it stays claimed.
 - The line names the time it was written for (`&day=`): the latest reminder moment not after its `created_at` (`ws_personal_plan_reminded_time()`), so "1 day before" on a daily plan names tomorrow (#9665).
+- An unread line of an earlier time is taken away before the new one is written: `ws_notify()` would fold the new one into it, with no banner (#18933).
 
 ## What does a time do on a clock change?
 - Times move by calendar days (`ws_personal_plan_time()`). A start inside the hour the clocks skip moves an hour on; when that puts it at or after its moved end, the time keeps the first time's length (02:30-03:00 becomes 03:30-04:00 that day only).

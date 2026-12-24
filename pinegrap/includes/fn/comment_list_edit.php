@@ -79,6 +79,43 @@ function pg_comment_list_columns($edit)
 }
 
 /**
+ * What a comment is written under on a page that draws many items, as a
+ * SELECT expression over `comments`: the title of a form's record (its
+ * first Title field with a value), the name of a product, a product group
+ * or a calendar event; '' for a comment on the page itself. Pure.
+ *
+ * @return string
+ */
+function pg_comment_subject_sql()
+{
+    return "(CASE comments.item_type
+                WHEN 'submitted_form' THEN (
+                    SELECT form_data.data FROM form_data
+                    INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                    WHERE (form_data.form_id = comments.item_id) AND (form_fields.rss_field = 'title') AND (form_data.data != '')
+                    ORDER BY form_fields.sort_order, form_data.id LIMIT 1)
+                WHEN 'product' THEN (SELECT IF(products.short_description != '', products.short_description, products.name) FROM products WHERE products.id = comments.item_id)
+                WHEN 'product_group' THEN (SELECT IF(product_groups.short_description != '', product_groups.short_description, product_groups.name) FROM product_groups WHERE product_groups.id = comments.item_id)
+                WHEN 'calendar_event' THEN (SELECT calendar_events.name FROM calendar_events WHERE calendar_events.id = comments.item_id)
+                ELSE '' END)";
+}
+
+/**
+ * The words a panel screen names a comment's place with: what it is written
+ * under (pg_comment_subject_sql(), the row's `subject`), else its page.
+ * Plain text. Pure.
+ *
+ * @param array $comment subject, page_name, page_id
+ * @return string
+ */
+function pg_comment_subject_label(array $comment)
+{
+    $subject = trim((string) preg_replace('/\s+/u', ' ', (string) ($comment['subject'] ?? '')));
+
+    return ($subject !== '') ? $subject : pg_comment_page_label($comment['page_name'] ?? '', $comment['page_id'] ?? 0);
+}
+
+/**
  * The list's query, without its ORDER BY.
  *
  * @param string $where           a WHERE clause, '' for none
@@ -108,6 +145,7 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
             comments.page_id,
             comments.item_id,
             comments.item_type,
+            " . pg_comment_subject_sql() . " AS subject,
             comments.name,
             comments.message,
             comments.rating,
@@ -307,6 +345,11 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         . ($kind !== 'comment' ? ' <span class="badge ' . ((($kind === 'question') && ((int) $comment['answer_count'] === 0)) ? 'theme-warning' : 'theme-secondary') . ' fw-light">' . h(pg_product_question_badge($kind, (int) $comment['answer_count'] > 0)) . '</span>' : '')
         . ($binned ? ' <span class="badge theme-secondary fw-light">' . h(lang('In the Recycle Bin')) . '</span>' : '');
 
+    // The article, product or page the comment stands under, so a letter can
+    // be judged without opening it.
+    $about = pg_comment_subject_label($comment);
+    $about = ($about === '') ? '' : '<div class="small fg-secondary">' . h(truncate($about, 30, '...')) . '</div>';
+
     $rating = pg_comment_rating_value($comment['rating'] ?? 0);
     $output_rating = ($rating > 0)
         ? '<span aria-hidden="true">' . str_repeat('★', $rating) . '</span><span class="visually-hidden">' . h(lang(array('string' => 'Rated {var:1} out of 5', 'vars' => array((string) $rating)))) . '</span>'
@@ -317,7 +360,7 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         : '';
 
     return array(
-        'name' => pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>', 'align-middle', $attributes('name')),
+        'name' => pg_list_cell_export(pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>' . $about, 'align-middle', $attributes('name')), 'text', html_entity_decode(strip_tags($name), ENT_QUOTES, 'UTF-8')),
         'published' => $check('published'),
         'featured' => $check('featured'),
         'scheduled' => pg_list_cell_export(pg_list_cell(($scheduled === '') ? '' : '<span class="badge theme-primary fw-light">' . h($scheduled) . '</span>', 'align-middle', $attributes('scheduled', array('data-pg-sort-value' => ($scheduled === '') ? '' : (string) $comment['publish_date_and_time']))), 'datetime', ($scheduled === '') ? null : (string) $comment['publish_date_and_time']),

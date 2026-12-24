@@ -112,6 +112,12 @@ function get_order_receipt_content($properties) {
         return pg_order_receipt_none_html();
     }
 
+    // What the receipt adds: the member number under a membership's line and
+    // a subscription that will not renew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    $receipt_notes = pg_order_receipt_notes($order_id);
+    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+
     // The e-mail's recurring charges name the frequency under the description:
     // six columns are wider than a phone, and no mail client loads the
     // stylesheet that stacks them on the page.
@@ -651,7 +657,7 @@ function get_order_receipt_content($properties) {
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_member_html($receipt_notes, $order_item['id']) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -726,7 +732,7 @@ function get_order_receipt_content($properties) {
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_member_html($receipt_notes, $order_item['id'])) . '</td>
                                 ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -744,9 +750,7 @@ function get_order_receipt_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$recurring_payment_period]['exists'] = true;
-                        $payment_periods[$recurring_payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$recurring_payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $recurring_payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -870,25 +874,9 @@ function get_order_receipt_content($properties) {
 
                         $shipping_description = h(lang('Shipping Method')) . ': ' . $shipping_method_name;
 
-                        // get arrival date information
-                        $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
-                        $result = db_q($query, array((string) $arrival_date_id)) or output_error('Query failed.');
-                        
-                        // if an arrival date was selected, then prepare requested arrival date content
-                        if (mysqli_num_rows($result) > 0) {
-                            $row = mysqli_fetch_assoc($result);
-                            
-                            $shipping_description .= '; ' . h(lang('Requested Arrival Date')) . ': ';
-                            
-                            // if selected arrival date had a custom field, use actual date in description
-                            if ($row['custom'] == 1) {
-                                $shipping_description .= get_absolute_time(array('timestamp' => strtotime($arrival_date), 'type' => 'date', 'size' => 'long'));
-
-                            // else selected arrival date did not have a custom field, so use arrival date name
-                            } else {
-                                $shipping_description .= h($row['name']);
-                            }
-                        }
+                        // The arrival the buyer asked for, also when the shop has
+                        // since ended or deleted that arrival date.
+                        $shipping_description .= pg_order_arrival_line($arrival_date, $arrival_date_id);
 
                         // A method without a description leaves no "; " at the end.
                         $shipping_description = pg_order_receipt_shipping_line(array($shipping_description, $shipping_method_description));
@@ -1093,6 +1081,11 @@ function get_order_receipt_content($properties) {
         // purchase is not open, or once the order is cancelled.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         $access_messages = pg_order_access_receipt_messages($order_id);
+
+        if ($no_renewal_text !== '') {
+            $output_order_receipt_messages .=
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($no_renewal_text) . '</p></fieldset>';
+        }
 
         foreach (array_filter($access_messages) as $access_message) {
             $output_order_receipt_messages .=
@@ -1590,7 +1583,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . pg_order_long_words_breakable($output) . $output_ad_event_id . '
+                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($output) . $output_ad_event_id . '
             </div>';
 
     // Otherwise this is a custom layout.
@@ -1655,7 +1648,8 @@ function get_order_receipt_content($properties) {
         // A product named here keeps its own message off the page (the loop
         // over the items below adds one only for a product not yet set).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        $order_receipt_messages = pg_order_access_receipt_messages($order_id);
+        $order_receipt_messages = pg_order_receipt_page_messages($receipt_notes, $page_id)
+            + pg_order_access_receipt_messages($order_id);
         $taxable_items = false;
         $shippable_items = false;
         $nonrecurring_items = false;
@@ -1690,22 +1684,11 @@ function get_order_receipt_content($properties) {
         $billing_form_title = '';
         $fields = array();
 
-        // If shipping is enabled and there is at least one active arrival date,
-        // then remember that there are arrival dates, so we can output
-        // arrival date info for each recipient.
-        if (
-            $shipping_shown
-            and db_value(
-                "SELECT id
-                FROM arrival_dates
-                WHERE
-                    (status = 'enabled')
-                    AND (start_date <= CURRENT_DATE())
-                    AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
-                LIMIT 1")
-        ) {
-            $arrival_dates = true;
-        }
+        // The arrival each recipient asked for, also when the shop has since
+        // ended or deleted that arrival date.
+        $recipient_arrivals = pg_order_arrival_recipients($recipients);
+        $recipients = $recipient_arrivals['recipients'];
+        $arrival_dates = $shipping_shown && $recipient_arrivals['any'];
 
         // intialize payment periods array that we will use to store data
         // about payment periods for recurring products
@@ -1948,6 +1931,9 @@ function get_order_receipt_content($properties) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
 
+                // The line under a membership, HTML.
+                $item['member_line'] = pg_order_receipt_member_html($receipt_notes, $item['id']);
+
                 $item['amount'] = $item['price'] * $item['quantity'];
 
                 $item['recurring_schedule'] = false;
@@ -2129,9 +2115,7 @@ function get_order_receipt_content($properties) {
                         $recipient['non_donations_in_recurring'] = true;
                     }
 
-                    $payment_periods[$item['recurring_payment_period']]['exists'] = true;
-                    $payment_periods[$item['recurring_payment_period']]['subtotal'] += $item['amount'];
-                    $payment_periods[$item['recurring_payment_period']]['tax'] += $item['tax'];
+                    $payment_periods = pg_order_view_period_add($payment_periods, $item['recurring_payment_period'], $item['amount'], $item['tax']);
 
                 }
 
@@ -2594,7 +2578,7 @@ function get_order_receipt_content($properties) {
 
         return
             '<div class="software_order_receipt">
-                '  . pg_order_long_words_breakable($content) . $output_ad_event_id . '
+                ' . pg_transfer_order_html($order_id) . pg_order_long_words_breakable($content) . $output_ad_event_id . '
             </div>';
 
     }

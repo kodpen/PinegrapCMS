@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
 
 /**
  * One row of an order card: the label, the value on the right.
@@ -1083,8 +1084,10 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * How far one address of an order has gone: 'delivered' when its delivery
- * date is today or before or every parcel is delivered; 'shipped' when its
+ * How far one address of an order has gone: 'returned' when the carrier is
+ * bringing back, or brought back, every parcel of it, whatever its dates say
+ * (the delivery date starts as the checkout's estimate); 'delivered' when its
+ * delivery date is today or before or every parcel is delivered; 'shipped' when its
  * ship date is today or before, it has a parcel, or every line that keeps a
  * shipped quantity has it full; 'partial' when some shipped quantity is
  * above zero; else 'none'.
@@ -1106,10 +1109,18 @@ function pg_order_view_address_shipping(array $address, $today)
 
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
+    $all_returned = $all_delivered;
     foreach ($parcels as $parcel) {
         if ((string) $parcel !== 'delivered') {
             $all_delivered = false;
         }
+        if ((string) $parcel !== 'returned') {
+            $all_returned = false;
+        }
+    }
+
+    if ($all_returned) {
+        return 'returned';
     }
 
     if ($on_or_before($address['delivery_date'] ?? '') || $all_delivered) {
@@ -1174,7 +1185,8 @@ function pg_order_status_pill($status)
  * @param array  $order     the orders row: status, total and refunded_amount
  *                          in minor units, payment_method, paid_at,
  *                          transaction_id, order_date, erp_on_account,
- *                          gift_card_short (absent: none)
+ *                          gift_card_short (absent: none),
+ *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
@@ -1189,10 +1201,16 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $payment = null;
     $total = (int) ($order['total'] ?? 0);
     $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $part = (isset($order['part_payment']) && is_array($order['part_payment'])) ? $order['part_payment'] : null;
     // The part the gift cards left unpaid comes first, with its amount, also
     // on an order the cards were to pay in full (total 0).
     if (pg_order_gift_card_short_waits($order)) {
         $payment = array(pg_order_gift_card_short_label($order), 'amber');
+    } elseif (($part !== null) && ($part['state'] !== 'marked') && empty($order['erp_on_account'])) {
+        // A part of the transfer came. A cancelled order says none of it here:
+        // the Payment card names what was received.
+        $payment = pg_order_view_part_paid_pill($part['received'], $part['received'] + $part['left'], $status === 'cancelled');
+        $payment = is_array($payment) ? array(lang($payment[0]), $payment[1]) : null;
     } elseif (($status !== 'incomplete') && ($total > 0)) {
         if (isset($order['paid_at']) && pg_order_awaiting_payment($order)) {
             if (!empty($order['erp_on_account'])) {
@@ -1221,12 +1239,13 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $words = array(
         'delivered' => array(lang('Delivered'), 'teal'),
         'shipped' => array(lang('Shipped'), 'blue'),
+        'returned' => array(lang('Returned to sender'), 'amber'),
         'partial' => array(lang('Partially shipped'), 'amber'),
         'none' => array(lang('Not shipped'), 'gray'),
     );
 
     $address_pills = array();
-    $count = array('delivered' => 0, 'shipped' => 0, 'partial' => 0, 'none' => 0);
+    $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     foreach ($addresses as $ship_to_id => $address) {
         $state = pg_order_view_address_shipping(is_array($address) ? $address : array(), $today);
         $count[$state]++;
@@ -1238,7 +1257,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
     if ($all > 0) {
         if ($count['delivered'] === $all) {
             $shipping = $words['delivered'];
-        } elseif ($count['delivered'] + $count['shipped'] === $all) {
+        } elseif ($count['returned'] === $all) {
+            $shipping = $words['returned'];
+        } elseif ($count['delivered'] + $count['shipped'] + $count['returned'] === $all) {
             $shipping = $words['shipped'];
         } elseif ($count['none'] < $all) {
             $shipping = $words['partial'];
@@ -1490,6 +1511,30 @@ function pg_order_view_kv($label, $value_html)
     }
 
     return '<div><dt>' . h((string) $label) . '</dt><dd>' . $value_html . '</dd></div>';
+}
+
+/**
+ * A recurring line's amounts added to its payment period's sums on My
+ * Account's order page. A recurring product may be saved without a payment
+ * period, and an older order may hold a name no longer offered: such a
+ * period gets its row here instead of a sum over nothing. Pure.
+ *
+ * @param array     $periods period => array(name, exists, subtotal, tax)
+ * @param string    $period  order_items.recurring_payment_period
+ * @param int|float $amount
+ * @param int|float $tax
+ * @return array the periods
+ */
+function pg_order_view_period_add(array $periods, $period, $amount, $tax)
+{
+    $period = (string) $period;
+    $row = ($periods[$period] ?? array()) + array('name' => $period, 'subtotal' => 0, 'tax' => 0);
+    $row['exists'] = true;
+    $row['subtotal'] += $amount;
+    $row['tax'] += $tax;
+    $periods[$period] = $row;
+
+    return $periods;
 }
 
 /**
@@ -1747,7 +1792,7 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => (!$cancelled && ($paid < $total)) ? array(array('string' => 'Partially paid'), 'amber') : null,
+        'pill' => pg_order_view_part_paid_pill($paid, $total, $cancelled),
         'note' => $cancelled
             ? array(
                 'string' => (count($numbers) === 1)
@@ -1757,6 +1802,20 @@ function pg_order_view_counter_payment(array $sale)
             )
             : null,
     );
+}
+
+/**
+ * The payment pill of an order whose receipts do not reach its total, for a
+ * counter sale and for a bank transfer that came in part alike.
+ *
+ * @param int  $paid      minor units received
+ * @param int  $total     minor units the order costs
+ * @param bool $cancelled a cancelled order asks for no more
+ * @return array|null [lang() argument, tone], null when it is not partly paid
+ */
+function pg_order_view_part_paid_pill($paid, $total, $cancelled)
+{
+    return (!$cancelled && ((int) $paid < (int) $total)) ? array(array('string' => 'Partially paid'), 'amber') : null;
 }
 
 /**

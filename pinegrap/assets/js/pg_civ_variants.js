@@ -33,6 +33,7 @@
  *          into the run of words the design's markup wraps (textSlot()).
  *        - Refresh the carousel: rebuild slides + thumbs from new gallery.
  *        - Update product_id hidden input on the wrapping form.
+ *        - Give the quantity box the variant's own limit.
  *        - Dispatch `pg-civ-product-change` on the form (detail.productId),
  *          which the favourite heart follows (pg_wishlist.js).
  *        - Say the product now shown in a role="status" region (its name,
@@ -70,6 +71,18 @@
         function label(key, fallback) {
             return (data.labels && data.labels[key]) ? String(data.labels[key]) : fallback;
         }
+
+        // The stock note of product `p` as its page is drawn: its own
+        // message (markup), else "Out of stock" for one that cannot be
+        // bought for want of stock.
+        function stockNote(p, message) {
+            var note = String(message || '');
+            if (note.replace(/<[^>]*>|&nbsp;|\s/g, '') !== '' || String(p.out_of_stock) !== '1') return note;
+            return label('out_of_stock', 'Out of stock').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        }
+        data.products.forEach(function (p) {
+            p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
+        });
 
         // The address the refreshes post to, carrying the language a page
         // drawn in another language says it is in (<html data-pg-lang>), as
@@ -396,6 +409,9 @@
                 if (notifyPid) notifyPid.value = String(p.id);
             }
 
+            // 3a. The quantity box lets through what this variant allows.
+            setQuantityLimit(p);
+
             // 3b. Announce the product the form now shows, for the scripts
             //     that follow it (the favourite heart, pg_wishlist.js). The
             //     event bubbles from the form; detail.productId is the id.
@@ -423,6 +439,25 @@
             // 6. The "Quantity prices" box: each variant has breaks of its
             //    own, worked out on its own price.
             refreshQuantityPrices(p.id);
+        }
+
+        /**
+         * Set the max of the form's quantity boxes to the variant's limit
+         * (quantity_max, _civ_quantity_limit() on the server), or take it
+         * away when there is none (0), and lower a typed quantity above it.
+         * Data without the key (a page cached earlier) leaves them alone.
+         */
+        function setQuantityLimit(p) {
+            if (!form || !('quantity_max' in p)) return;
+            var limit = parseInt(p.quantity_max, 10) || 0;
+            form.querySelectorAll('input[name="quantity"]').forEach(function (box) {
+                if (limit <= 0) {
+                    box.removeAttribute('max');
+                    return;
+                }
+                box.setAttribute('max', String(limit));
+                if (Number(box.value) > limit) box.value = String(limit);
+            });
         }
 
         /**
@@ -652,6 +687,7 @@
                     // whatever the stock; the element bound to it shows the
                     // notice, which is empty while the variant is in stock.
                     p.out_of_stock_message = ('out_of_stock_notice' in p) ? p.out_of_stock_notice : '';
+                    p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
                     // The price as the page draws it (__price_formatted,
                     // __price_range): the strike-through block while an
                     // offer lowers it, else the amount. price_formatted is

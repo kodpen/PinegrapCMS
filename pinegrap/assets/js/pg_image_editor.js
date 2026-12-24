@@ -3067,7 +3067,15 @@
 
         if (to) {
             this.setSaving(false);
-            this.showMessage(t('sendSent').replace('{name}', to.name));
+
+            var where = t('sendSent').replace('{name}', to.name);
+
+            // The open canvas keeps its layers; the copy there has none.
+            if ((r.kept === false) && r.why_text) {
+                this.showUnkept(where + ' ' + r.why_text);
+            } else {
+                this.showMessage(where);
+            }
 
             if (typeof this.opts.send.onSent === 'function') {
                 this.opts.send.onSent(r);

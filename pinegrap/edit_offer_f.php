@@ -333,6 +333,20 @@ function _pg_offer_product_groups()
     return $cache;
 }
 
+// The product groups as the editor lists them, each with how many products on
+// sale an offer on it reaches ('reach'): those of the group and of every group
+// under it, as the cart counts them (pg_offer_products_by_group()).
+function _pg_offer_product_groups_with_reach()
+{
+    $groups = _pg_offer_product_groups();
+    $by_group = pg_offer_products_by_group(array_column($groups, 'id'));
+    $on_sale = array_flip(array_map('intval', (array) db_values("SELECT id FROM products WHERE enabled = '1'")));
+    foreach ($groups as $index => $group) {
+        $groups[$index]['reach'] = count(array_intersect_key(array_flip($by_group[$group['id']] ?? array()), $on_sale));
+    }
+    return $groups;
+}
+
 // $full picks the path ("Shop › Chairs"), which is what the picker
 // shows; the chips and the summary sentence use the short name instead, or a
 // condition naming five groups fills the row.

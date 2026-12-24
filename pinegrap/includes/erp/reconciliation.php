@@ -134,11 +134,14 @@ function erp_reconciliation_reply_by($as_of, $reply_days, $today)
  * Positive is a debit balance (the counterparty owes the store), negative a
  * credit balance (the store owes the counterparty) - the ledger's own sign.
  * The own-currency figure counts only the movements made in the account's
- * currency, the way erp_account_refresh_balance() does.
+ * currency, the way erp_account_refresh_balance() does. other is what the
+ * movements in any other currency come to: not zero, the own-currency figure
+ * is only a part of the position. An exchange difference is left out of it,
+ * since it only evens out the rates of the account's own currency.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d, inclusive
- * @return array  ['base' => int kurus, 'fc' => int, 'currency' => string]
+ * @return array  ['base' => int kurus, 'fc' => int, 'other' => int (base kurus), 'currency' => string]
  */
 function erp_reconciliation_balance($account_id, $as_of)
 {
@@ -150,13 +153,17 @@ function erp_reconciliation_balance($account_id, $as_of)
         WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "'");
 
     $fc = $base;
+    $other = 0;
     if (($currency !== '') && ($currency !== erp_base_currency())) {
         $fc = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
             FROM erp_account_transactions
             WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency = '" . escape($currency) . "'");
+        $other = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
+            FROM erp_account_transactions
+            WHERE account_id = '" . $account_id . "' AND doc_date <= '" . escape($as_of) . "' AND currency <> '" . escape($currency) . "' AND kind <> 'fx_diff'");
     }
 
-    return array('base' => $base, 'fc' => $fc, 'currency' => $currency);
+    return array('base' => $base, 'fc' => $fc, 'other' => $other, 'currency' => $currency);
 }
 
 /**
@@ -168,15 +175,28 @@ function erp_reconciliation_balance($account_id, $as_of)
  * sentence is: a debit in our favour, a credit in your favour. The amount is
  * the money formatter's alone, which already writes the symbol or the code.
  *
+ * With money of another currency on the account the two figures are not one
+ * balance in two currencies: 1,000.00 EUR invoiced and 550.00 USD paid read
+ * "a debit balance of 550.00 USD ... that is 1,000.00 EUR". The sentence then
+ * says that it counts the movements in the account's currency alone.
+ *
  * @param int    $balance_fc    Signed, in the account's currency; positive is a debit
  * @param int    $balance_base  Signed, in the base currency
  * @param string $currency_code The account's currency
+ * @param int    $other         What the movements in other currencies come to
+ *                              (erp_reconciliation_balance())
  * @return string
  */
-function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_code)
+function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_code, $other = 0)
 {
     $balance_fc = (int) $balance_fc;
     $amount = erp_money_out_currency(abs($balance_fc), $currency_code, false);
+
+    if (((int) $other !== 0) && ($balance_fc !== 0)) {
+        return ($balance_fc > 0)
+            ? lang(array('string' => 'The movements made in the currency of your account, taken alone, show a debit balance of {var:1} in our favour.', 'vars' => $amount))
+            : lang(array('string' => 'The movements made in the currency of your account, taken alone, show a credit balance of {var:1} in your favour.', 'vars' => $amount));
+    }
 
     if (!erp_balance_fc_names_side($balance_fc, $balance_base)) {
         return lang(array('string' => 'In the currency of your account that is {var:1}.', 'vars' => $amount));
@@ -320,7 +340,7 @@ function erp_reconciliation_data($account_id, $options)
     $amount_text = erp_money_out(abs($balance['base']), false);
 
     $show_fc = erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency());
-    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency']) : '';
+    $fc_sentence = $show_fc ? erp_reconciliation_fc_sentence($balance['fc'], $balance['base'], $balance['currency'], $balance['other']) : '';
     $amount_fc_text = $show_fc ? erp_reconciliation_fc_figure($balance['fc'], $balance['base'], $balance['currency']) : '';
 
     if ($balance['base'] > 0) {

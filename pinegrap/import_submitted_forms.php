@@ -341,6 +341,8 @@ if (!$_POST) {
                                 $add_data = TRUE;
                                 $file_id = $file['id'];
                                 
+                                pg_cloudflare_note_files(array($file_id));
+
                                 // mark file as an attachment
                                 $query = "UPDATE files SET attachment = '1' WHERE id = ?";
                                 $result = db_q($query, array((string) $file_id)) or output_error('Query failed.');

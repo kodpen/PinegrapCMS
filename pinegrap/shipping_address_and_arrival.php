@@ -459,9 +459,9 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
 
                 $delivery_date = $response['delivery_date'];
 
-                // If a delivery date was found, and it is before or on the arrival date, then there
-                // is at least one valid shipping method.
-                if ($delivery_date and $delivery_date <= $arrival_date) {
+                // If a delivery date was found, and it is before or on the arrival date, and a
+                // pickup place is open that day, then there is at least one valid shipping method.
+                if ($delivery_date and $delivery_date <= $arrival_date and !pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                     $valid_shipping_methods_exist = true;
                     break;
                 }
@@ -533,9 +533,8 @@ if (USER_LOGGED_IN and !$ghost and ($liveform->check_form_errors() == false) and
 ), false, false)) {
 
     // find recipient in address book
-    $query = "SELECT id, first_name, last_name FROM address_book WHERE user = ? AND ship_to_name = ?";
-    $result = db_q($query, array((string) USER_ID, (string) $ship_to_name)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+    $row = pg_account_saved_address((int) USER_ID, (string) $ship_to_name);
 
     // $row is null when the recipient is not in the address book yet.
     $address_book_id = isset($row['id']) ? $row['id'] : '';

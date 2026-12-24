@@ -618,6 +618,24 @@ function pg_sales_watch_judge_payment($completed_norm, $carts_norm, array $compl
 }
 
 /**
+ * The condition of a site cart left at payment: the billing details are in,
+ * the order did not complete and it still holds something to pay for. A cart
+ * whose last line the checkout took off (the last piece went to another
+ * shopper) never reached the payment: counted, an article sold out within
+ * minutes read as a broken checkout.
+ *
+ * @return string an AND ... part for a query of orders
+ */
+function pg_sales_watch_payment_carts_sql()
+{
+    return "
+            AND (status = 'incomplete')
+            AND (billing_complete = '1')
+            AND (type = 'online')
+            AND EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql() . ")";
+}
+
+/**
  * The payment methods the carts left at payment chose, most chosen first.
  *
  * @param string[] $methods orders.payment_method of each cart
@@ -867,10 +885,7 @@ function pg_sales_watch_norm_read($cut)
         FROM orders
         WHERE
             (last_modified_timestamp >= '" . $norm_from . "')
-            AND (last_modified_timestamp < '" . $to . "')
-            AND (status = 'incomplete')
-            AND (billing_complete = '1')
-            AND (type = 'online')");
+            AND (last_modified_timestamp < '" . $to . "')" . pg_sales_watch_payment_carts_sql());
 
     return $data;
 }
@@ -1027,10 +1042,7 @@ function pg_sales_watch_check($now)
             "SELECT last_modified_timestamp, payment_method
             FROM orders
             WHERE
-                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')
-                AND (status = 'incomplete')
-                AND (billing_complete = '1')
-                AND (type = 'online')") as $row) {
+                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')" . pg_sales_watch_payment_carts_sql()) as $row) {
             $carts[] = (int) $row['last_modified_timestamp'];
             $methods[] = array((int) $row['last_modified_timestamp'], (string) $row['payment_method']);
         }
@@ -1472,6 +1484,28 @@ function pg_sales_watch_price_history_sql(array $ids, $start)
 }
 
 /**
+ * The products the price error shield judges, of those that sold: the ones
+ * on sale (one already off sale has nothing to stop), without the donations.
+ * A donation's price is the amount the shop suggests, not what it is sold
+ * for: a lower suggestion while an appeal brings many gifts is no price
+ * error, and must not take the donation off sale. Pure.
+ *
+ * @param array $ids product ids
+ * @return string empty with no id
+ */
+function pg_sales_watch_price_products_sql(array $ids)
+{
+    $ids = array_filter(array_map('intval', $ids));
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT id, name, short_description FROM products
+        WHERE (id IN (" . implode(', ', $ids) . ")) AND (enabled = '1') AND (selection_type <> 'donation')";
+}
+
+/**
  * Judge one product's written prices: the newest one against the usual one
  * and the cost.
  *
@@ -1547,12 +1581,9 @@ function pg_sales_watch_price_flagged($now, $share)
         return array();
     }
 
-    $ids = "'" . implode("', '", array_keys($units)) . "'";
-
-    // Only products on sale: one already off sale has nothing to stop.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE (id IN (" . $ids . ")) AND (enabled = '1')") as $row) {
+    foreach ((array) db_items(pg_sales_watch_price_products_sql(array_keys($units))) as $row) {
         $products[(int) $row['id']] = pg_sales_watch_product_label($row['name'], $row['short_description']);
     }
 

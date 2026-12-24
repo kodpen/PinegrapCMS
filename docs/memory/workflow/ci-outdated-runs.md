@@ -22,9 +22,7 @@ description: A newer push to a pull request or merge train cancels the CI runs o
 
 ## What does each reader make of a cancelled run?
 - `tools/merge_train.php`: not green, but it reads the current head only, and a cancelled run is on an older one.
-- The `channel` job of `php-checks.yml`: `!cancelled()`, so a cancelled run writes no `[ci]` line; with `always()` it wrote red. One needed job cancelled while the run goes on is still reported red.
 - `pg_github_line()` (`github_links.php`): a cancelled workflow run writes no line.
-- `agent-channel.yml` reads the label alone.
 
 ## What must not be done?
 - Do not re-run an older push's run: a re-run keeps its first event, `synchronize`, joins the group and cancels the newest push's run.

@@ -265,12 +265,12 @@ function pg_notification_visible($notification, $rights)
 	// An order sold beyond the stock (pg_stock_oversold_warn()) reaches whoever
 	// the out_stock line reaches, and so does an order whose folder access
 	// or membership found no account to go to (pg_order_access_notify()).
-	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits')) {
+	if (($action == 'new_order') || ($action == 'out_stock') || ($action == 'oversold') || ($action == 'order_return') || ($action == 'access_waits') || ($action == 'subscription_no_card')) {
 
 		// An API caller's rights also say whether its scopes hold
 		// orders:read (api_notifications_rights()); the panel's and the
 		// push sender's carry no such key.
-		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits'))
+		if ((($action == 'new_order') || ($action == 'order_return') || ($action == 'oversold') || ($action == 'access_waits') || ($action == 'subscription_no_card'))
 			&& isset($rights['orders_read']) && !$rights['orders_read']) {
 			return false;
 		}
@@ -446,6 +446,12 @@ function pg_notification_visible($notification, $rights)
 	// A product sold at a loss: for whoever may use the ERP, as only they see
 	// an order's profit.
 	if ($action == 'erp_profit_loss') {
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+	}
+
+	// A repeating invoice that ended or was not written, and a sales quote
+	// signed through its link: for whoever may use the ERP.
+	if (($action == 'erp_invoice_repeat') || ($action == 'erp_quote_signed')) {
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
@@ -947,6 +953,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']   = 'assets/images/notification-order-badge.png';
 		$display['action']  = $action;
 
+	} elseif ($action == 'subscription_no_card') {
+
+		// title is the order number (pg_order_receipt_no_renewal_notify()).
+		$number = h($notification['title']);
+		$display['title']   = lang('A subscription was sold with no card to renew it.');
+		$display['details'] = lang('Order Number') . ': #' . $number;
+		$display['short']   = lang(array('string' => 'No card #{var:1}', 'vars' => array($number)));
+		$display['brief']   = lang('The subscription will not renew');
+		$display['url']     = 'view_order.php?id=' . (int) $notification['order_id'];
+		$display['icon']    = 'assets/images/notification-order.png';
+		$display['badge']   = 'assets/images/notification-order-badge.png';
+		$display['action']  = $action;
+
 	} elseif ($action == 'form_submited') {
 
 		$display['title']   = lang('A custom form was submitted.');
@@ -1311,6 +1330,61 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = 'erp_profitability.php?' . http_build_query(array('range' => 'dates', 'from' => date('Y-m-d', strtotime('-29 days', $day)), 'to' => date('Y-m-d', $day)));
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_invoice_repeat') {
+
+		// title is what happened, form_id the repeat and order_total the date
+		// it happened at (erp_alert_invoice_repeat(), includes/erp/alerts.php).
+		// The link opens the repeat's card on the invoice it copies, where the
+		// reason stands and it is started again.
+		$repeat = db_item("SELECT r.source_invoice_id, a.title AS account_title
+			FROM erp_invoice_recurrences r
+			LEFT JOIN erp_accounts a ON a.id = r.account_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array('source_invoice_id' => 0, 'account_title' => '');
+		$vars = array(h((string) $repeat['account_title']), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)));
+
+		switch ((string) $notification['title']) {
+			case 'ended':
+				$display['title']       = lang('A repeating invoice has ended');
+				$display['description'] = lang(array('string' => '{var:1}: the last date of the repeat was {var:2}. Start it again if the agreement goes on.', 'vars' => $vars));
+				break;
+
+			case 'skipped':
+				$display['title']       = lang('A repeating invoice was left out');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => $vars));
+				break;
+
+			case 'stopped':
+				$display['title']       = lang('A repeating invoice has stopped');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice it repeats was cancelled, so the one of {var:2} was not written.', 'vars' => $vars));
+				break;
+
+			default:
+				$display['title']       = lang('A repeating invoice was not written');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} could not be written and is tried again every day. The reason is on the repeat.', 'vars' => $vars));
+		}
+
+		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_quote_signed') {
+
+		// title is the account, form_id the quote and order_total its total
+		// (erp_alert_quote_signed(), includes/erp/alerts.php).
+		$quote_id = (int) ($notification['form_id'] ?? 0);
+		$number   = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
+
+		$display['title']       = lang('A sales quote was signed');
+		$display['description'] = lang(array('string' => '{var:1} signed and accepted quote {var:2} ({var:3}) through its link.', 'vars' => array(h($notification['title']), h($number), h($notification['order_total'] ?? ''))));
+		$display['url']         = 'edit_erp_quote.php?id=' . $quote_id;
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-pen';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {
@@ -1817,7 +1891,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'booking_refused', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

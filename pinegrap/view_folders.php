@@ -2870,6 +2870,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             done && done(response || {});
+
+            // Files that stopped being public were cleared at Cloudflare, or
+            // could not be: said beside what the action itself says.
+            if (response && response.cdn_message) {
+                toast(response.cdn_message, true, null, response.cdn_cleared ? null : { tone: 'warning', sticky: true });
+            }
         }, function (xhr) {
             // A caller that works through a queue has to hear about this, otherwise the queue
             // stops half way and the screen sits there with a bar that never moves again.
@@ -6588,9 +6594,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // The text is written out for the browsers that still show it; every
     // current one ignores it and shows its own wording, but returning a string
     // is what makes the prompt appear at all.
+    // The file window with a change nobody saved asks as well: its close
+    // button does, and leaving the page closes it too.
     window.addEventListener('beforeunload', function (event) {
 
-        if (!state.progress) { return; }
+        if (!state.progress && !(fileEdit && (fileEdit.saving || fileEditDirty()))) { return; }
 
         event.preventDefault();
         event.returnValue = L.leave_during_job;
@@ -16210,6 +16218,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         function refused(message) {
+            box.removeAttribute('aria-busy');
             box.innerHTML = '<div class="text-center empty-note"><span class="bi bi-file-earmark-x file-edit-glyph d-block"></span>' + esc(message) + '</div>';
         }
 
@@ -17093,6 +17102,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             design: document.getElementById('file_edit_design').checked ? '1' : '0'
         };
 
+        // The fields as the window was opened: one nobody moved keeps what
+        // the file has now, so a colleague's rename or move stays.
+        var opened = fileEdit.baseline ? JSON.parse(fileEdit.baseline) : null;
+
+        if (opened) {
+            payload.name_was = opened.name;
+            payload.folder_id_was = parseInt(opened.folder, 10) || file.folder_id;
+            payload.description_was = opened.description;
+            payload.design_was = opened.design ? '1' : '0';
+        }
+
+        // What goes out: anything typed until the answer is not saved yet.
+        var sent = JSON.parse(fileEditSnapshot());
+
         // The Theme switch goes only where it can be changed: a system
         // theme's stays as the theme designer keeps it.
         var themeTool = fileEditTheme(file);
@@ -17120,6 +17143,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (fileEdit.office && fileEdit.office.count()) {
             payload[(fileEdit.office.kind === 'docx') ? 'paragraphs' : 'cells'] = fileEdit.office.edits();
             payload.office_version = fileEdit.office.version;
+
+            // No typing into a sheet or page the saved file is about to
+            // take the place of.
+            fileEdit.office.hold(true);
         }
 
         error.classList.add('d-none');
@@ -17130,7 +17157,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // The head's state after a refusal: "Could not save", the reason
         // as its tooltip, until the next change.
         function failed(message) {
-            if (fileEdit) { fileEdit.saving = false; fileEdit.failed = fileEditSnapshot(); }
+            if (fileEdit) {
+                fileEdit.saving = false;
+                fileEdit.failed = fileEditSnapshot();
+                if (fileEdit.office) { fileEdit.office.hold(false); }
+            }
             if (head) { head.setMain({ disabled: false }); head.setState('failed', { reason: message }); }
             error.textContent = message;
             error.classList.remove('d-none');
@@ -17214,17 +17245,19 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 // is left alone.
                 if (!fileEdit || (fileEdit.file !== file)) { return; }
 
-                if (typeof closed === 'function') {
-                    fileEdit.saving = false;
-                    fileEdit.baseline = fileEditSnapshot();
-                    closed();
+                keepFileEditorOpen(file, response.file, sent, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
+                fileEdit.saving = false;
+
+                // Typed while the server wrote: not in the file, so the
+                // window stays and says it is unsaved.
+                if (fileEditDirty()) {
+                    if (head) { head.setMain({ disabled: false }); }
+                    refreshFileEditState();
                     return;
                 }
 
-                keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
+                if (typeof closed === 'function') { closed(); return; }
 
-                fileEdit.saving = false;
-                fileEdit.baseline = fileEditSnapshot();
                 if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
             }, function () {
                 failed(L.request_failed);
@@ -17237,21 +17270,55 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // not carry (the text, whether it is on disk), as a turn keeps it. A
     // workbook or a document is read again, at the place it was left: the
     // changes are in the file now, and the next save is checked against the
-    // version just written.
-    function keepFileEditorOpen(file, saved, place) {
+    // version just written. sent: the fields as they went out
+    // (fileEditSnapshot()); one changed since keeps what was typed and stays
+    // unsaved, any other shows what the file has now.
+    function keepFileEditorOpen(file, saved, sent, place) {
 
         if (saved) {
             Object.keys(saved).forEach(function (key) { file[key] = saved[key]; });
         }
 
-        document.getElementById('file_edit_name').value = file.name;
-        if (fileEditHead) { fileEditHead.setName(file.name); fileEditHead.setMeta(file.size_label || ''); }
+        var name = document.getElementById('file_edit_name');
+        var folder = document.getElementById('file_edit_folder');
+        var description = document.getElementById('file_edit_description');
+        var design = document.getElementById('file_edit_design');
+
+        if (name.value === sent.name) {
+            name.value = sent.name = file.name;
+            if (fileEditHead) { fileEditHead.setName(file.name); }
+        }
+
+        // A folder the list lacks was made since the window opened.
+        if (folder.value === sent.folder) {
+            if (!folder.querySelector('option[value="' + Number(file.folder_id) + '"]')) {
+                folder.add(new Option(file.folder_name || '', file.folder_id));
+            }
+
+            folder.value = String(file.folder_id);
+            sent.folder = folder.value;
+        }
+
+        if (description.value === sent.description) {
+            description.value = file.description || '';
+            sent.description = description.value;
+        }
+
+        if (design.checked === sent.design) {
+            design.checked = sent.design = !!file.design;
+        }
+
+        if (fileEditHead) { fileEditHead.setMeta(file.size_label || ''); }
         renderFileEditFacts(file);
 
         if (place) {
             fileEdit.office = null;
             loadOfficePreview(document.getElementById('file_edit_office'), file.id, true, place);
         }
+
+        // The file now holds what was sent.
+        sent.office = [];
+        fileEdit.baseline = JSON.stringify(sent);
     }
 
     // An SVG drawn onto a canvas and saved beside itself as a picture.

@@ -183,7 +183,8 @@ function erp_stock_count($count_id)
 }
 
 /**
- * The counts, newest first.
+ * Every count, newest first: the screen's Summary is read from these rows,
+ * and an old count is found nowhere else.
  *
  * @return array
  */
@@ -197,8 +198,7 @@ function erp_stock_count_list()
             (SELECT COUNT(*) FROM erp_stock_count_items i WHERE i.count_id = c.id) AS line_count
         FROM erp_stock_counts c
         LEFT JOIN user u ON u.user_id = c.created_by
-        ORDER BY c.id DESC
-        LIMIT 200");
+        ORDER BY c.id DESC");
 }
 
 /**

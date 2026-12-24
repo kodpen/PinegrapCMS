@@ -122,7 +122,9 @@ $order_items = db_items(
     "SELECT
         order_items.quantity,
         order_items.shipped_quantity,
-        products.id AS product_id,
+        order_items.product_id,
+        order_items.product_name,
+        products.id AS live_product_id,
         products.name,
         products.short_description,
         ship_tos.ship_date
@@ -134,9 +136,8 @@ $order_items = db_items(
         (order_items.ship_to_id != '0')
         $sql_status_filter
         AND (orders.status IN ('complete', 'exported'))
-        AND (products.id IS NOT NULL)
         AND (ship_tos.ship_date != '0000-00-00')
-    ORDER BY products.name ASC");
+    ORDER BY COALESCE(products.name, order_items.product_name) ASC");
 
 // Create array for product data in report.
 $products = array();
@@ -157,21 +158,25 @@ if (count($order_items) > 0) {
 
     // Loop through the order items in order to prepare data for report.
     foreach ($order_items as $order_item) {
+        // A deleted product's lines are counted under the name the order kept.
+        $line_product = pg_shipping_report_line_product($order_item);
+        $product_key = $line_product['key'];
+
         // If this is the first order item for this product, then initialize array for product.
-        if (isset($products[$order_item['product_id']]) == false) {
-            $products[$order_item['product_id']] = array();
-            $products[$order_item['product_id']]['total'] = 0;
-            $products[$order_item['product_id']]['name'] = $order_item['name'];
-            $products[$order_item['product_id']]['id'] = $order_item['product_id'];
-            $products[$order_item['product_id']]['short_description'] = $order_item['short_description'];
-            $products[$order_item['product_id']]['before'] = 0;
+        if (isset($products[$product_key]) == false) {
+            $products[$product_key] = array();
+            $products[$product_key]['total'] = 0;
+            $products[$product_key]['name'] = $line_product['name'];
+            $products[$product_key]['id'] = $line_product['id'];
+            $products[$product_key]['short_description'] = $line_product['short_description'];
+            $products[$product_key]['before'] = 0;
 
             // Loop through the dates in the date range, in order to initialize values for each date.
             foreach ($dates as $date) {
-                $products[$order_item['product_id']][$date] = 0;
+                $products[$product_key][$date] = 0;
             }
 
-            $products[$order_item['product_id']]['after'] = 0;
+            $products[$product_key]['after'] = 0;
         }
 
         // Get the quantity differently based on the status.
@@ -200,22 +205,22 @@ if (count($order_items) > 0) {
 
         // If the ship date is in the before category, then add quantity to that category.
         if ($order_item['ship_date'] < $start_date) {
-            $products[$order_item['product_id']]['before'] += $quantity;
+            $products[$product_key]['before'] += $quantity;
             $totals['before'] += $quantity;
 
         // Otherwise if the ship date is in the date range, then increment value for the ship date.
         } else if (($order_item['ship_date'] >= $start_date) && ($order_item['ship_date'] <= $end_date)) {
-            $products[$order_item['product_id']][$order_item['ship_date']] += $quantity;
+            $products[$product_key][$order_item['ship_date']] += $quantity;
             $totals[$order_item['ship_date']] += $quantity;
 
         // Otherwise if the ship date is in the after category, then add quantity to that category.
         } else if ($order_item['ship_date'] > $end_date) {
-            $products[$order_item['product_id']]['after'] += $quantity;
+            $products[$product_key]['after'] += $quantity;
             $totals['after'] += $quantity;
         }
 
         // Add quantity to total for this product.
-        $products[$order_item['product_id']]['total'] += $quantity;
+        $products[$product_key]['total'] += $quantity;
 
         $totals['total'] += $quantity;
     }
@@ -317,7 +322,7 @@ if (count($products) > 0) {
 
         $output_product_rows .=
             '<tr>
-                <th scope="row" class="chart_label fw-normal">' . ($can_open_commerce ? '<a href="' . h('edit_product.php?id=' . (int) $product['id']) . '">' . $output_description . '</a>' : $output_description) . '</th>
+                <th scope="row" class="chart_label fw-normal">' . (($can_open_commerce && $product['id']) ? '<a href="' . h('edit_product.php?id=' . (int) $product['id']) . '">' . $output_description . '</a>' : $output_description) . '</th>
                 <td class="text-end">' . $output_before . '</td>
                 ' . $output_date_cells . '
                 <td class="text-end">' . $output_after . '</td>

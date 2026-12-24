@@ -120,7 +120,7 @@ function api_openapi_build() {
 
 				// A body field is described in its own schema: unlike a query
 				// parameter it has no entry of its own to carry the text.
-				$said = isset($param['description']) ? $param['description'] : api_openapi_id_description($route, $param);
+				$said = isset($param['description']) ? api_param_said($param) : api_openapi_id_description($route, $param);
 
 				if ($said !== null) {
 
@@ -169,7 +169,7 @@ function api_openapi_build() {
 
 			if (isset($param['description'])) {
 
-				$entry['description'] = $param['description'];
+				$entry['description'] = api_param_said($param);
 
 			} elseif (($generated = api_openapi_id_description($route, $param)) !== null) {
 
@@ -290,6 +290,30 @@ function api_openapi_build() {
 				'description' => 'A value of your choosing, up to 64 characters. Repeating a request with the same key returns the first answer instead of applying the change again. A repeat sent while the first request is still being carried out is answered 409 idempotency_in_progress with Retry-After; send it again then.',
 				'schema'      => array('type' => 'string', 'maxLength' => 64)
 			);
+
+			if (!empty($route['shopper_address'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Shopper-Address',
+					'in'          => 'header',
+					'required'    => false,
+					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'schema'      => array('type' => 'string', 'maxLength' => 45)
+				);
+
+			}
+
+			if (!empty($route['customer_token'])) {
+
+				$operation['parameters'][] = array(
+					'name'        => 'Pinegrap-Customer-Token',
+					'in'          => 'header',
+					'required'    => true,
+					'description' => 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.',
+					'schema'      => array('type' => 'string')
+				);
+
+			}
 
 			// Declared only where the handler stops for it. A module writes its
 			// own routes through the seam, and one that has not put the stop in
@@ -596,6 +620,7 @@ function api_openapi_tag_sentences()
         'Offers'             => 'Offers, the discounts checkout applies, and their rules.',
         'Key_codes'          => 'Key codes, which a customer enters at checkout to unlock an offer.',
         'Design'             => 'The visual designer: designs, pages, proposals, revisions, ads, auto dialogs and common regions.',
+        'Storefront'         => 'What a shop front of its own calls for a shopper: signing a customer in, up and out.',
         'Auth'               => 'A person\'s own team devices session: sign in, pair, refresh, sign out, and the devices signed in.',
         'Notifications'      => 'The caller\'s notifications and what of them was read.',
         'Push'               => 'Push notifications to the caller\'s browsers and devices.',
@@ -724,6 +749,28 @@ function api_openapi_example_body($route)
     }
 
     return empty($body) ? null : $body;
+}
+
+/**
+ * A parameter's description as a reader is shown it. A parameter may name in
+ * 'kinds' a function that gives the text for {kinds} in its description: a
+ * list that depends on the site, which is asked for only when the text is
+ * read and not when the routes are declared on every request.
+ *
+ * @param array $param a row of a route's params
+ * @return string '' when it has none
+ */
+function api_param_said($param)
+{
+    $said = isset($param['description']) ? (string)$param['description'] : '';
+
+    if (!empty($param['kinds']) && (strpos($said, '{kinds}') !== false)) {
+
+        $said = str_replace('{kinds}', (string)call_user_func($param['kinds']), $said);
+
+    }
+
+    return $said;
 }
 
 /**
@@ -1267,6 +1314,7 @@ function api_openapi_objects()
         'DesignPrototypeVerdict' => 'api_design_prototype_verdict_schema',
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',
         'AuthSession'    => 'api_auth_session_schema',
+        'StorefrontSession' => 'api_storefront_session_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',

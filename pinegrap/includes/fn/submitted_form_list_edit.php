@@ -271,6 +271,7 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_
             forms.contact_id,
             forms.complete,
             forms.reference_code,
+            forms.address_name,
             forms.form_editor_user_id,
             page.page_folder,
             custom_form_pages.form_name,
@@ -343,6 +344,12 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_
         }
 
         pg_record_revision_after($id, $revision_before, 'edit', (int) $user['id']);
+
+        // A record of a form that is no collection has no revision, which
+        // keeps the name of one taken off the site.
+        if (($field === 'status') && ($revision_before === null)) {
+            pg_record_old_address_taken_off($id, (int) $form['page_id'], (string) $form['address_name']);
+        }
 
         log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array($form['form_name'], $form['reference_code']))), $_SESSION['sessionusername'] ?? '');
     }

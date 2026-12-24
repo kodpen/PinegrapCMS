@@ -243,13 +243,13 @@ function erp_list_export_stock_plan(array $cells, array $row)
 }
 
 /**
- * An account's prices (erp_account_prices.php): the list price and the
- * account's own price in the home currency, and the discount as a percent
+ * An account's prices (erp_account_prices.php): the list price, the
+ * account's own price and the net price in the home currency, and the discount as a percent
  * (12.5 for 12.5 %). An account price or a discount the account does not have
  * shows a dash, which keeps its text.
  *
  * @param array $cells The row's cells.
- * @param array $row   The row of erp_account_price_rows().
+ * @param array $row   The row of erp_account_price_rows(), with its 'net' (kurus).
  *
  * @return array
  */
@@ -261,6 +261,7 @@ function erp_list_export_account_price(array $cells, array $row)
     return pg_list_cells_export($cells, array(
         'list_price' => array('money', (int) ($row['list_price'] ?? 0)),
         'price' => array('money', ($price > 0) ? $price : false),
+        'net' => array('money', isset($row['net']) ? (int) $row['net'] : false),
         'discount' => array('number', ($rate > 0) ? $rate : false),
     ));
 }

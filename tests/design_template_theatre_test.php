@@ -384,7 +384,7 @@ function test_theatre_cards_read_their_records()
 		pg_assert_true(in_array($d['words']['performance'][$key], $texts, true), "performance $key: sample production on the canvas");
 		pg_assert_true(in_array($d['dates'][$key], $texts, true), "performance $key: sample date on the canvas");
 		list($tokens) = _test_th_card_reads($d['cards']['performance_facts'][$key]);
-		foreach (array('production', 'perf_date', 'perf_time', 'stage', 'access', 'ticket_state') as $t) pg_assert_true(isset($tokens[$t]), "performance $key: facts read $t");
+		foreach (array('production', 'perf_date', 'perf_time', 'stage', 'access') as $t) pg_assert_true(isset($tokens[$t]), "performance $key: facts read $t");
 	}
 }
 

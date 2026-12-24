@@ -55,10 +55,11 @@ if ($user_ids) {
     $number_of_users = 0;
     $left_behind = array();
     $closed_texts = array();
+    $deleted_addresses = array();
 
     foreach ($user_ids as $user_id) {
         // get user's role so that we can determine if this logged-in user has access to delete this user
-        $query = "SELECT user_role, user_username FROM user WHERE user_id = ?";
+        $query = "SELECT user_role, user_username, user_email FROM user WHERE user_id = ?";
         $result = db_q($query, array((string) $user_id)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
 
@@ -94,6 +95,7 @@ if ($user_ids) {
                     $closed_texts[] = $closed;
                 }
 
+                $deleted_addresses[] = $row['user_email'];
                 $number_of_users++;
 
             } else {
@@ -119,6 +121,14 @@ if ($user_ids) {
 
         if ($left_behind_text !== '') {
             $liveform_view_users->add_notice(h($left_behind_text));
+        }
+
+        // The site's e-mails go on to an address typed somewhere as a
+        // recipient, whether or not its account is there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+
+        foreach (pg_mail_recipients_left_lines(pg_mail_recipients_left($deleted_addresses)) as $recipient_line) {
+            $liveform_view_users->add_warning(h($recipient_line));
         }
     }
 }

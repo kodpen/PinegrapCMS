@@ -320,12 +320,37 @@ function pg_pack_line_forms(array $lines, array $forms)
 }
 
 /**
+ * Whether an answer is an e-mail address and nothing else. A field deleted
+ * since has no type left and a text field takes an address too, so the answer
+ * itself is read. A sentence that names an address is not one. Pure.
+ *
+ * @param mixed $data form_data.data
+ * @param mixed $type form_data.type, "html" for an answer stored as markup
+ * @return bool
+ */
+function pg_pack_answer_is_email($data, $type)
+{
+    $text = (string) $data;
+
+    if ((string) $type === 'html') {
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
+    }
+
+    // Read as bytes, so an address with letters beyond ASCII or a broken one
+    // counts too; a no-break or zero-width space around it is a space.
+    $text = trim(str_replace(array("\xC2\xA0", "\xE2\x80\x8B", "\xEF\xBB\xBF"), ' ', $text));
+
+    return preg_match('/^<?[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+>?$/D', $text) === 1;
+}
+
+/**
  * The buyer's answers as a user of the Pack screen reads them. Who sees
  * orders reads all of them. The "Packing only" right alone reads the notes
- * for the parcel: the answer of an e-mail address field is emptied, which
- * leaves it out, and a file is its name as text, since get_file.php opens a
- * product answer's file to the buyer and to order staff only. A row emptied
- * stays, so a line's pieces keep their numbers. Pure.
+ * for the parcel: the answer of an e-mail address field, and any answer that
+ * is an address and nothing else, is emptied, which leaves it out, and a file
+ * is its name as text, since get_file.php opens a product answer's file to
+ * the buyer and to order staff only. A row emptied stays, so a line's pieces
+ * keep their numbers. Pure.
  *
  * @param array $rows        pg_recipient_answers_rows() or pg_recipient_line_rows()
  * @param bool  $sees_orders pg_pick_user_sees_orders()
@@ -338,7 +363,7 @@ function pg_pack_rows_shown(array $rows, $sees_orders)
     }
 
     foreach ($rows as $index => $row) {
-        if ((string) ($row['field_type'] ?? '') === 'email address') {
+        if ((string) ($row['field_type'] ?? '') === 'email address' || pg_pack_answer_is_email($row['data'] ?? '', $row['type'] ?? '')) {
             $rows[$index]['data'] = '';
         } elseif ((string) ($row['file_name'] ?? '') !== '') {
             $rows[$index]['data'] = (string) $row['file_name'];

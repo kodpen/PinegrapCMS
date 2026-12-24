@@ -25,6 +25,7 @@ function api_app_permission_areas() {
 
 	return array(
 		'store'      => array(lang('Store'),      'bi-bag',             'shop'),
+		'storefront' => array(lang('Storefront'), 'bi-shop',            'teal'),
 		'content'    => array(lang('Content'),    'bi-file-earmark-text', 'content'),
 		'design'     => array(lang('Design'),     'bi-palette',         'violet'),
 		'workspace'  => array(lang('Workspace'),  'bi-chat-square-text', 'team'),
@@ -66,6 +67,10 @@ function api_app_permission_area_keys() {
 		'commissions'        => 'store',
 		'bookings'           => 'store',
 		'queue'              => 'store',
+		'storefront_read'     => 'storefront',
+		'storefront_cart'     => 'storefront',
+		'storefront_checkout' => 'storefront',
+		'storefront_customer' => 'storefront',
 		'pages'              => 'content',
 		'comments'           => 'content',
 		'files'              => 'content',
@@ -120,7 +125,7 @@ function api_settings_group_text($key, $group = array()) {
 		'offers'    => array(lang('Offers'),     lang('Reading campaign rules; writing means switching one on or off, moving its dates or removing it, not creating it'), 'bi-file-earmark-text'),
 		'key_codes' => array(lang('Key Codes'),  lang('The codes shoppers type instead of an offer\'s own code; writing makes codes for an existing offer, changes or removes one'), 'bi-key'),
 		'gift_cards' => array(lang('Gift Cards'), lang('The cards, their codes, balances and where they were spent; writing issues a card, changes its balance or expiry, or removes it'), 'bi-gift'),
-		'commissions' => array(lang('Commissions'), lang('What the affiliate program owes each affiliate, with its status and the order it came from - read only'), 'bi-cash-coin'),
+		'commissions' => array(lang('Commissions'), lang('What the affiliate program owes each affiliate, with its status and the order it came from; writing moves a commission\'s status, not the money'), 'bi-cash-coin'),
 		'files'     => array(lang('Files'),      lang('Reading the file list; uploading new files to one folder and describing them'), 'bi-folder'),
 		'forms'     => array(lang('Forms'),      lang('Which forms the site has and what visitors filled in; writing adds, changes and deletes a submission with its answers and uploaded files'), 'bi-ui-checks'),
 		'forms_reply' => array(lang('Reply to forms'), lang('E-mails a reply to whoever sent a form, in your name, at once'), 'bi-reply'),
@@ -137,7 +142,11 @@ function api_settings_group_text($key, $group = array()) {
 		'fediverse' => array(lang('Fediverse'),  lang('The Fediverse account\'s followers and what was delivered to them - read only'), 'bi-mastodon'),
 		'campaigns' => array(lang('Campaigns'),  lang('E-mail campaigns, how far sending has got and who they go to; writing holds, releases, cancels, corrects or removes one, not putting one together'), 'bi-envelope'),
 		'contact_groups' => array(lang('Contact Groups'), lang('The lists campaigns go to and who is on them; writing makes, renames and removes empty groups, puts contacts in or takes them out and records their e-mail choice'), 'bi-people'),
-		'account'   => array(lang('Own account'), lang('Notifications, signed-in devices and push registration of the account the calls act for'), 'bi-person-badge')
+		'account'   => array(lang('Own account'), lang('Notifications, signed-in devices and push registration of the account the calls act for'), 'bi-person-badge'),
+		'storefront_read'     => array(lang('Storefront catalogue'), lang('For a shop front of your own: the public catalogue, shipping and payment methods, as a visitor sees them'), 'bi-shop-window'),
+		'storefront_cart'     => array(lang('Storefront cart'), lang('For a shop front of your own: a shopper\'s own cart, its products and its shipping choice'), 'bi-basket'),
+		'storefront_checkout' => array(lang('Storefront checkout'), lang('For a shop front of your own: placing a shopper\'s own order and paying for it'), 'bi-credit-card'),
+		'storefront_customer' => array(lang('Storefront customers'), lang('For a shop front of your own: signing customers in and up, and what each may see and change on their own account. The site\'s CAPTCHA is not asked at this sign-up: the application answers for telling people from bots'), 'bi-person-check')
 	);
 
 	if (isset($text[$key])) {

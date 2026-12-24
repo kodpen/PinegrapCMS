@@ -379,7 +379,10 @@ const StyleDesigner = (function () {
     // own stack; Bootstrap 6's Toast pauses the timer while it is hovered or
     // focused, and the element is removed once hidden. Its Close never
     // counts as a click on the toast (a note's route). Returns the element.
-    function sdToast(msg, type, duration) {
+    // A notice whose copy is still on screen renews that copy, its time
+    // started again, instead of putting a second one under it. `apart`: the
+    // caller listens on the element (a note's route), so each stays its own.
+    function sdToast(msg, type, duration, apart) {
         type = type || 'info';
         var dur = (duration !== undefined) ? duration : (type === 'error' ? 0 : 4500);
         var tones = { success: 'success', error: 'danger', warning: 'warning', info: 'info' };
@@ -391,6 +394,12 @@ const StyleDesigner = (function () {
             container.className = 'sd-toast-container';
             document.body.appendChild(container);
         }
+        var shown = apart ? null : _sdToastShown(container, (tones[type] || 'info') + '\n' + String(msg));
+        var running = shown && window.pgUI ? pgUI.toast.find(shown) : null;
+        if (running) {
+            running.show();
+            return shown;
+        }
         return window.pgToast.make({
             html: String(msg),
             variant: tones[type] || 'info',
@@ -399,6 +408,15 @@ const StyleDesigner = (function () {
             container: container,
             className: 'sd-toast'
         }).element;
+    }
+    // The toast of `container` that says the same (pgToast()'s key: its
+    // variant and its text) and is not on its way out, or null.
+    function _sdToastShown(container, key) {
+        for (var i = 0; i < container.children.length; i++) {
+            var el = container.children[i];
+            if (el.getAttribute('data-pg-toast-key') === key && el.classList.contains('show')) return el;
+        }
+        return null;
     }
     function _dismissToast(toast) {
         var t = window.pgUI ? pgUI.toast.find(toast) : null;
@@ -22790,6 +22808,42 @@ const StyleDesigner = (function () {
         _sdTrackSharedEditing();
     }
 
+    // What an Image element holds before another picture is put in: the
+    // address, its size props and the pixel size of its file (0 while the
+    // canvas has not loaded it, or could not).
+    function _sdPictureHeld(node) {
+        var p = node.props;
+        var el = _sdCanvasInnerOf(node);
+        var img = el && el.tagName !== 'IMG' ? el.querySelector('img') : el;
+        var ok = !!img && !img.hasAttribute('data-sd-img-failed');
+        return { src: p.src || '', width: p.width, height: p.height, cssClass: p.cssClass, fileW: ok ? img.naturalWidth : 0, fileH: ok ? img.naturalHeight : 0 };
+    }
+
+    // The element after its address became another picture's (`was`:
+    // _sdPictureHeld() before it). A width and height that are exactly the
+    // last file's belong to that file and go; a size the author typed stays.
+    // No size is written: the attributes would hold the height while the
+    // column narrows the width, and the page keeps the picture's place
+    // without them (pg_img_place_html()). An image left without a size gets
+    // the class img-fluid, except in a ratio box, its own or the one around
+    // it, and in a design without Bootstrap. A srcset is the last picture's and would be drawn instead of the new one.
+    function _sdPictureFit(node, was) {
+        var p = node.props;
+        if ((p.src || '') === was.src) return;
+        if (Array.isArray(p._attrs)) {
+            p._attrs = p._attrs.filter(function (a) { return !a || (a.name !== 'srcset' && a.name !== 'sizes'); });
+            if (!p._attrs.length) delete p._attrs;
+        }
+        if (was.fileW > 0 && String(p.width || '') === String(was.fileW) && String(p.height || '') === String(was.fileH)) {
+            p.width = '';
+            p.height = '';
+        }
+        if (!p.src || String(p.width || '') !== '' || String(p.height || '') !== '' || p.fluid || _sdImgInRatio(p) || !_sdUsesBootstrap()) return;
+        var classes = function (n) { return String((n && n.props && n.props.cssClass) || '').split(/\s+/).filter(Boolean); };
+        if (classes((_sdAnyParent(node) || {}).parent).indexOf('ratio') !== -1 || classes(node).indexOf('img-fluid') !== -1) return;
+        p.cssClass = classes(node).concat('img-fluid').join(' ');
+    }
+
     function setupInlineEditing(wrapper, innerEl, node) {
         // Icon double-click → open the icon picker
         if (node.type === 'content' && node.props.contentType === 'icon') {
@@ -22826,8 +22880,10 @@ const StyleDesigner = (function () {
                 if (!_sdPickerReady()) return;
                 window.pgEditorPicker.image(node.props.src || '').then(function (newSrc) {
                     if (!newSrc) return;
+                    var was = _sdPictureHeld(node);
                     saveState();
                     node.props.src = newSrc;
+                    _sdPictureFit(node, was);
                     renderProperties();
                     renderTree();
                     renderCanvas();
@@ -32700,6 +32756,11 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>' +
             '<div id="sd-tab-shared" style="display:none" class="sd-tab-pane">' +
+                '<div class="sd-search-box">' +
+                    '<span class="bi bi-search"></span>' +
+                    '<input type="text" id="sd-shared-search" placeholder="' + esc(_sdT('Search shared components')) + '" aria-label="' + esc(_sdT('Search shared components')) + '" autocomplete="off">' +
+                    '<button type="button" class="sd-search-clear bi bi-x" id="sd-shared-search-clear" aria-label="' + esc(_sdT('Clear search')) + '" style="display:none"></button>' +
+                '</div>' +
                 '<div class="sd-comp-items-scroll" id="sd-shared-list">' +
                     '<div class="sd-shared-tab-loading" id="sd-shared-tab-msg">' +
                         '<span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading...')) +
@@ -32707,6 +32768,11 @@ const StyleDesigner = (function () {
                 '</div>' +
             '</div>' +
             '<div id="sd-tab-system" style="display:none" class="sd-tab-pane">' +
+                '<div class="sd-search-box">' +
+                    '<span class="bi bi-search"></span>' +
+                    '<input type="text" id="sd-system-search" placeholder="' + esc(_sdT('Search system widgets')) + '" aria-label="' + esc(_sdT('Search system widgets')) + '" autocomplete="off">' +
+                    '<button type="button" class="sd-search-clear bi bi-x" id="sd-system-search-clear" aria-label="' + esc(_sdT('Clear search')) + '" style="display:none"></button>' +
+                '</div>' +
                 '<div class="sd-comp-items-scroll" id="sd-system-list"></div>' +
             '</div>';
 
@@ -32878,10 +32944,13 @@ const StyleDesigner = (function () {
         _sdFavWire(compList);
         _sdFavWire(blockList);
 
-        _sdWirePaletteSearch(document.getElementById('sd-search'),
-                             document.getElementById('sd-search-clear'), compList);
-        _sdWirePaletteSearch(document.getElementById('sd-blocks-search'),
-                             document.getElementById('sd-blocks-search-clear'), blockList);
+        ['components', 'blocks', 'shared', 'system'].forEach(_sdWirePaletteSearch);
+        // The first search asks for the two lists that come from the server
+        // and are not drawn yet; the Shared list's request answers for both.
+        _sdPalSearchFetch = function () {
+            if (document.getElementById('sd-shared-tab-msg')) loadSharedTab();
+            else if (!document.getElementById('sd-system-new-items')) loadSystemTab();
+        };
         _sdPalSwitchWire(compOuter);
         // My library leads the Blocks list, or the Components list in a
         // design without Bootstrap.
@@ -33220,7 +33289,7 @@ const StyleDesigner = (function () {
                             '<span class="sd-pal-group-showall">' + esc(open ? _sdT('Hide') : _sdT('Show all')) + '</span>' +
                             '</button>' +
                         '</div>' +
-                        '<div class="sd-category-items" id="' + listId + '-all"' + (open ? '' : ' style="display:none"') + '>' + body(rest) + '</div>';
+                        '<div class="sd-category-items" id="' + listId + '-all"' + (open ? '' : ' data-pal-folded style="display:none"') + '>' + body(rest) + '</div>';
             }
             return html;
         }
@@ -33231,6 +33300,8 @@ const StyleDesigner = (function () {
         function _bindPaletteGroupToggles(listEl, reload) {
             listEl.querySelectorAll('.sd-pal-group-toggle').forEach(function (h) {
                 h.addEventListener('click', function () {
+                    // A search shows the group's hits whether it is folded or not.
+                    if (listEl.classList.contains('sd-pal-searching')) return;
                     var k = this.dataset.palKind;
                     _paletteShowAll[k] = !_paletteShowAll[k];
                     _paletteToggleFocus = this.contains(document.activeElement) ? k : null;
@@ -33302,7 +33373,7 @@ const StyleDesigner = (function () {
                         var _titleText = _sharedUsageTip(_usage);
                         var _badgeCls = _cnt ? 'sd-shared-usage-badge' : 'sd-shared-usage-badge sd-shared-usage-unused';
                         html += '<div class="sd-drag-item sd-shared-drag-item" draggable="true" tabindex="0" role="button"' +
-                            ' data-type="shared_ref" data-search="' + esc(item.name || '').toLowerCase() + '"' +
+                            ' data-type="shared_ref" data-search="' + _sdPalNameSearch([item.name]) + '"' +
                             ' data-label="' + esc(item.name || '') + '" data-icon="bi-puzzle-fill"' +
                             ' data-sid="' + _sid + '"' +
                             " data-extra='" + extraStr + "'>" +
@@ -33321,6 +33392,11 @@ const StyleDesigner = (function () {
                 _bindPaletteGroupToggles(listEl, loadSharedTab);
                 _sharedListItems = items;
                 _bulkDecorate('shared', listEl);
+                if (_sdPalSearchAsked && !document.getElementById('sd-system-new-items')) {
+                    _systemTabFetched = true;
+                    loadSystemTab();
+                }
+                _sdPalSearchDrawn('shared');
 
                 // Drag + double-click
                 listEl.querySelectorAll('.sd-shared-drag-item').forEach(function (el) {
@@ -33501,7 +33577,7 @@ const StyleDesigner = (function () {
             var newItems = SW_TYPES.map(function (t) {
                 return '<div class="sd-drag-item sd-system-drag-item sd-system-new-item" draggable="true" tabindex="0" role="button"' +
                        ' data-label="' + esc(t.label) + '" data-region-type="' + esc(t.type) + '"' +
-                       ' data-search="' + esc(t.label.toLowerCase()) + '"' +
+                       ' data-search="' + _sdPalNameSearch([t.label]) + '"' +
                        ' title="' + esc(_sdT('{var} — added to this page with its ready-made layout.', t.label)) + '">' +
                        '<span class="sd-drag-icon bi ' + esc(t.icon) + '" style="color:#6366f1"></span>' +
                        '<span class="sd-drag-label">' + esc(t.label) + '</span>' +
@@ -33509,6 +33585,7 @@ const StyleDesigner = (function () {
             }).join('') +
                 '<div class="sd-drag-item sd-system-drag-item sd-system-new-item" draggable="true" tabindex="0" role="button"' +
                 ' data-label="' + esc(_sdT('Empty System Widget')) + '" data-region-type=""' +
+                ' data-search="' + _sdPalNameSearch([_sdT('Empty System Widget')]) + '"' +
                 ' title="' + esc(_sdT('An empty data-binding area; the content type is chosen in the right-hand panel.')) + '">' +
                 '<span class="sd-drag-icon bi bi-cpu" style="color:#6366f1;opacity:.7"></span>' +
                 '<span class="sd-drag-label">' + esc(_sdT('Empty System Widget')) + '</span>' +
@@ -33547,6 +33624,7 @@ const StyleDesigner = (function () {
                     html +=
                         '<div class="sd-drag-item sd-system-drag-item sd-system-existing-item" draggable="true" tabindex="0" role="button"' +
                         ' data-sid="' + sid + '"' +
+                        ' data-search="' + _sdPalNameSearch([name, kind ? kind.label : '']) + '"' +
                         ' data-label="' + esc(name) + '" title="' + esc(tip) + '"' +
                         " data-extra='" + extraStr + "'>" +
                         '<span class="sd-drag-icon bi ' + (kind ? esc(kind.icon) : 'bi-cpu') + '" style="color:#6366f1;opacity:.85"></span>' +
@@ -33562,6 +33640,7 @@ const StyleDesigner = (function () {
             listEl.innerHTML = html;
             _bindPaletteGroupToggles(listEl, loadSystemTab);
             _bulkDecorate('system', listEl);
+            _sdPalSearchDrawn('system');
 
             // Refresh button
             var refreshBtn = document.getElementById('sd-system-refresh');
@@ -33911,8 +33990,9 @@ const StyleDesigner = (function () {
                 if (act === 'delete') { _bulkDelete(kind); return; }
                 var hiddenPick = false;
                 rows.forEach(function (el) {
-                    var on = (act === 'all') ? true
-                           : (act === 'none') ? false
+                    // A row the search leaves out is not picked unseen.
+                    var on = (act === 'none' || el.style.display === 'none') ? false
+                           : (act === 'all') ? true
                            : _bulkUsageLines(parseInt(el.dataset.sid, 10)).length === 0;
                     pick(el, on);
                     if (on && el.offsetParent === null) hiddenPick = true;
@@ -48713,6 +48793,22 @@ const StyleDesigner = (function () {
                         row(_sdT('Message after submission'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="confirmation_message" value="' + esc(_cfFS.confirmation_message || '') + '" maxlength="255" placeholder="' + esc(_sdT('Thank you. Your message reached us.')) + '">'
                         ) +
+                        row(_sdT('If User has already submitted form in the past, then show'),
+                            '<select class="form-control form-control-sm sd-cf-s" data-s="return_type" aria-label="' + esc(_sdT('If User has already submitted form in the past, then show')) + '">' +
+                                [['custom_form', _sdT('Custom Form')], ['message', _sdT('Message')], ['page', _sdT('Page')]].map(function (o) {
+                                    return '<option value="' + o[0] + '"' + ((_cfFS.return_type || 'custom_form') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+                                }).join('') +
+                            '</select>' +
+                            (_cfFS.return_type === 'message'
+                                ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-s" data-s="return_message" value="' + esc(_cfFS.return_message || '') + '" maxlength="255" aria-label="' + esc(_sdT('Message')) + '" placeholder="' + esc(_sdT('Message')) + '">'
+                                : '') +
+                            (_cfFS.return_type === 'page'
+                                ? '<select class="form-control form-control-sm mt-1 sd-cf-sn" data-s="return_page_id" aria-label="' + esc(_sdT('Page')) + '">' +
+                                      _swPageOptions(_cfFS.return_page_id, _allPagesCache, { none: _sdT('— Choose a page —') }) +
+                                  '</select>'
+                                : '') +
+                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Only a signed-in visitor is recognised. The form is shown while the message is empty or no page is chosen.')) + '</div>'
+                        ) +
                         // Shows the rule's answer until it is changed; a
                         // change is a choice the save stores (1 or 0).
                         (_cfAwaitsReplyOn(_cfFS, _cfTree) === null ? '' : row(_sdT('Replies'),
@@ -51030,6 +51126,8 @@ const StyleDesigner = (function () {
             el.addEventListener('change', function () {
                 _cfPageSettings()[el.dataset.s] = ('' + el.value).slice(0, 255);
                 if (el.dataset.s === 'form_name' && el.dataset.cfShared) _cfShareFormName(el.dataset.cfShared, el.value);
+                // The choice shows the message box or the page picker under it.
+                if (el.dataset.s === 'return_type') renderProperties();
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
@@ -51040,7 +51138,7 @@ const StyleDesigner = (function () {
             el.addEventListener('change', function () {
                 // The next-page picker may name an unsaved tab (`tab:<key>`);
                 // the save turns that into the page id it hands out.
-                _cfPageSettings()[el.dataset.s] = (['confirmation_page_id', 'notify_page_id', 'confirm_page_id'].indexOf(el.dataset.s) !== -1)
+                _cfPageSettings()[el.dataset.s] = (['confirmation_page_id', 'notify_page_id', 'confirm_page_id', 'return_page_id'].indexOf(el.dataset.s) !== -1)
                     ? _swPageVal(el) : (parseInt(el.value, 10) || 0);
             });
         });
@@ -58094,6 +58192,7 @@ const StyleDesigner = (function () {
             ['has_recurring_products',      _sdT('The cart has a recurring product, charged today or later')],
             ['has_recurring_non_donations', _sdT('A recurring product is not a donation')],
             ['has_discount',                _sdT('There is a discount')],
+            ['has_shipping_charge',         _sdT('The Total holds a shipping cost')],
             ['has_special_offer_code',      _sdT('The offer code box is shown')],
             ['has_currency_code',           _sdT('A currency code is shown beside amounts')],
             ['cart_item_today',                       _sdT('Row: charged today')],
@@ -69308,30 +69407,37 @@ const StyleDesigner = (function () {
             });
         });
 
-        // ── Auto-size image: when src changes on a content 'image' node, read the
-        //    image's natural dimensions and update width / height props automatically.
-        //    Excluded: images inside components (those have type 'component', not 'content').
+        // ── Another picture in the Image element's address field (typed, picked
+        //    or edited): its size and img-fluid follow the picture
+        //    (_sdPictureFit()) in the undo step of the address. Each key starts
+        //    from what the element had before the first one, so an address
+        //    typed back leaves it as it was.
         if (selectedNode.type === 'content' && selectedNode.props.contentType === 'image') {
             var imgSrcInput = document.querySelector('#sd-properties [data-prop="src"]');
             if (imgSrcInput) {
-                imgSrcInput.addEventListener('change', function() {
-                    var src = imgSrcInput.value.trim();
-                    if (!src || !selectedNode) return;
-                    var tmp = new window.Image();
-                    tmp.onload = function() {
-                        if (!selectedNode || selectedNode.props.contentType !== 'image') return;
-                        var w = tmp.naturalWidth;
-                        var h = tmp.naturalHeight;
-                        if (w > 0 && h > 0) {
-                            saveState();
-                            selectedNode.props.width  = String(w);
-                            selectedNode.props.height = String(h);
-                            renderCanvas();
-                            renderProperties();
-                        }
-                    };
-                    tmp.src = src;
+                var imgNode = selectedNode;
+                var imgWas = null;
+                // Capturing: before the field's own handler writes the address.
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas && selectedNode === imgNode) imgWas = _sdPictureHeld(imgNode);
+                }, true);
+                imgSrcInput.addEventListener('input', function() {
+                    if (!imgWas || selectedNode !== imgNode) return;
+                    var p = imgNode.props;
+                    var had = [p.width, p.height, p.cssClass].join('|');
+                    p.width = imgWas.width;
+                    p.height = imgWas.height;
+                    p.cssClass = imgWas.cssClass;
+                    _sdPictureFit(imgNode, imgWas);
+                    if ([p.width, p.height, p.cssClass].join('|') === had) return;
+                    _sdRenderNode(imgNode, renderCanvas);
+                    // The fields are written, not drawn again: the address
+                    // keeps the focus and the caret.
+                    ['width', 'height', 'cssClass'].forEach(function(k) {
+                        document.querySelectorAll('#sd-properties [data-prop="' + k + '"]').forEach(function(el) { el.value = p[k] || ''; });
+                    });
                 });
+                imgSrcInput.addEventListener('change', function() { imgWas = null; });
             }
         }
     }
@@ -81077,8 +81183,10 @@ const StyleDesigner = (function () {
                 // Helper to build a "label + value" summary row in the
                 // sidebar — keeps the verbose row tree from drowning out the
                 // rest of the starter.
-                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss) {
-                    return createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) }, [
+                var _scSummaryRow = function (label, valueText, valueBindToken, extraValueCss, flag) {
+                    var rowProps = { tag: 'div', cssClass: 'd-flex justify-content-between mb-1', customName: _sdT('{var} Row', label) };
+                    if (flag) rowProps._bindings = { eo_visible_if: flag };
+                    return createNode('semantic', rowProps, [
                         createNode('content', { contentType: 'paragraph', text: label, cssClass: 'mb-0 text-muted small' }),
                         createNode('content', { contentType: 'paragraph', text: valueText,
                             cssClass: 'mb-0 ' + (extraValueCss || ''),
@@ -81259,16 +81367,14 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'div', cssClass: 'card card-body', customName: _sdT('Summary Card') }, [
                                     createNode('content', { contentType: 'heading', tag: 'h5',
                                         text: _sdT('Order summary'), cssClass: 'mb-3' }),
-                                    // Cart summary — kept minimal: Subtotal,
-                                    // Discount, Tax, Total. Surcharge + Shipping
-                                    // are checkout-phase concerns and aren't
-                                    // shown here. Designer can still drop
-                                    // ^^__cart_surcharge^^ / ^^__cart_shipping^^
-                                    // tokens explicitly if a hybrid layout is
-                                    // wanted.
+                                    // Cart summary: Subtotal, Discount, Tax,
+                                    // Total, and Shipping only while the Total
+                                    // holds a cost (a method was chosen before).
+                                    // The surcharge is the checkout's.
                                     _scSummaryRow(_sdT('Subtotal'), _sdMoney(0),  '__cart_subtotal', ''),
                                     _scSummaryRow(_sdT('Discount'),    _sdMoney(0),  '__cart_discount', 'text-success'),
                                     _scSummaryRow(_sdT('Tax'),      _sdMoney(0),  '__cart_tax', ''),
+                                    _scSummaryRow(_sdT('Shipping'), _sdMoney(0),  '__cart_shipping', '', 'has_shipping_charge'),
                                     createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),
                                     createNode('semantic', { tag: 'div', cssClass: 'd-flex justify-content-between mb-3', customName: _sdT('Total Row') }, [
                                         createNode('content', { contentType: 'paragraph',
@@ -86375,6 +86481,10 @@ const StyleDesigner = (function () {
         var worn = _sdThemeWornLook();
         if (doc.documentElement.getAttribute('data-pg-look') !== worn) doc.documentElement.setAttribute('data-pg-look', worn);
         var want = _sdThemeAssets();
+        // Without the bridge the inks of a dark page have a file of their own;
+        // linked whatever the mode, since the canvas can be turned dark.
+        var th = _sdThemes();
+        if (!want.length && th && th.darkText && _sdUsesBootstrap()) want.push({ id: 'pg-dark-text', url: th.darkText });
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
         var anchor = null;
         Array.prototype.forEach.call(doc.head.querySelectorAll('link[rel="stylesheet"]'), function (l) {
@@ -87309,6 +87419,11 @@ const StyleDesigner = (function () {
         // The look and the palette follow the last Bootstrap link: the
         // framework's here, or the assets panel's Bootstrap row below.
         var _pvTheme = _sdThemeHeadHtml('        ');
+        // Without them, the inks of a dark page, as on the canvas (_sdThemeApply()).
+        var _pvThemes = _sdThemes();
+        if (!_pvTheme && _pvThemes && _pvThemes.darkText && _sdUsesBootstrap()) {
+            _pvTheme = '        <link rel="stylesheet" id="pg-dark-text" href="' + _thAttr(_pvThemes.darkText) + '">';
+        }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
             (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
@@ -91528,23 +91643,23 @@ const StyleDesigner = (function () {
         _cfNotifySeeded[p.key] = true;
     }
 
-    // The design's own header (first child of a page) or footer (last
-    // child): a shared component other pages place, not a system widget.
+    // The design's own header or footer: the shared component most of its
+    // pages place before or after their content, and of equals the one
+    // nearest the content (an account bar over the header is not it).
     function _sdSketchDesignShared(kind) {
-        var hit = null;
-        _pages.forEach(function (p) {
-            var t = _pgTreeOf(p);
-            var kids = (t && t.children) || [];
-            var n = kind === 'header' ? kids[0] : kids[kids.length - 1];
-            var sid = (n && n.type === 'shared_ref' && n.props) ? (parseInt(n.props.sharedId, 10) || 0) : 0;
-            var c = sid ? _sharedCache[sid] : null;
-            if (!hit && c && !c.system_region_config && !(t.props && t.props._sketch)) hit = { id: sid, name: c.name || n.props.sharedName || '' };
-        });
-        return hit;
+        return _sdDesignParts(kind === 'header' ? 'before' : 'after')[0] || null;
     }
 
     function _sdSketchRef(sid, name) {
         return { _id: gid(), type: 'shared_ref', props: { sharedId: sid, sharedName: name }, children: [] };
+    }
+
+    // The built page's root: started from a framed empty page, its sections
+    // stand between that page's header and footer.
+    function _sdSketchRoot(meta, children) {
+        var props = { _sketch: meta };
+        if (_sdFrameMain(tree) && (tree.props || {}).cssClass) props.cssClass = tree.props.cssClass;
+        return { _id: 'root', type: 'root', props: props, children: _sdFrameAround(children) };
     }
 
     // What "Build the page" (the part 'sketchbuild') reads and writes of
@@ -91666,7 +91781,7 @@ const StyleDesigner = (function () {
                     page_noindex: 0, page_nofollow: 0, page_draft: _pgNewPageDraft(),
                     pg_comments: 0, pg_comments_label: '', pg_comments_allow_new: 1, pg_comments_rating: 0,
                     pg_comments_attachments: 0, pg_comments_select_name: 0, pg_comments_message: '', pg_comments_closed_message: '', pg_comments_watchers_managed: 0,
-                    tree: { _id: 'root', type: 'root', props: { _sketch: meta }, children: children },
+                    tree: _sdSketchRoot(meta, children),
                     undoStack: [], redoStack: [], nodeIdCounter: 0, baseline: null, treeLoadWarning: false, formSettings: {}
                 };
                 p.nodeIdCounter = reindex(p.tree);
@@ -98647,7 +98762,7 @@ const StyleDesigner = (function () {
             newRecord: function (win, group, back, done) {
                 _sdPartCall('newrecord', 'open', [win, _pgNewRecordHost(group, back, done)]).catch(_sdPartFailed);
             },
-            add: function () { _pgTabsAddNew(); },
+            add: function () { _sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); }); },
             rename: function (key, val) {
                 var p = _pgPageByKey(key);
                 if (!p) return;
@@ -98804,7 +98919,7 @@ const StyleDesigner = (function () {
                 var wrap = addNew.closest('.sd-tabs-add');
                 var btn = wrap ? wrap.querySelector('[data-bs-toggle="menu"]') : null;
                 if (btn) pgUI.menu.hide(btn);
-                _pgTabsAddNew();
+                _sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); });
             });
         }
         // The draft's Publish button opens the Publish sheet.
@@ -99021,8 +99136,9 @@ const StyleDesigner = (function () {
         _sdLivePreviewSchedule();
     }
 
-    // opts.folder: the folder the page goes to (the design chooser's link);
-    // as a click handler the argument is the event, which names none.
+    // opts.folder: the folder the page goes to (the design chooser's link),
+    // opts.frame: the tree it starts with, the design's own header and footer
+    // round an empty main (that link, or _sdDesignFrame() for the "+").
     function _pgTabsAddNew(opts) {
         _pgTabsPersistActive();
         _pgNewTabSeq++;
@@ -99035,13 +99151,15 @@ const StyleDesigner = (function () {
             page_noindex: 0, page_nofollow: 0, page_draft: _pgNewPageDraft(),
             pg_comments: 0, pg_comments_label: '', pg_comments_allow_new: 1, pg_comments_rating: 0,
             pg_comments_attachments: 0, pg_comments_select_name: 0, pg_comments_message: '', pg_comments_closed_message: '', pg_comments_watchers_managed: 0,
-            tree: createDefaultTree(), undoStack: [], redoStack: [], nodeIdCounter: 0,
+            tree: _sdFrameTree(opts && opts.frame) || createDefaultTree(), undoStack: [], redoStack: [], nodeIdCounter: 0,
             baseline: null, treeLoadWarning: false,
             formSettings: {}
         };
+        p.nodeIdCounter = reindex(p.tree);
         p.baseline = _pgBaselineOf(p);
         _pgTabsInsertAfterActive(p);
         _pgTabsSwitch(p.key);
+        _sdFrameSelectMain();
         // The name is typed on the tab itself.
         _pgTabsRename(p.key);
         sdToast(p.page_draft ? _sdT('New page added as a draft — give it a name. Save keeps it off the site; Publish puts it on.')
@@ -99126,7 +99244,7 @@ const StyleDesigner = (function () {
     function _pgStartAction(act) {
         try {
             var u = new URL(window.location.href);
-            ['new_page', 'folder', 'pick_page', 'copy_page', 'place'].forEach(function (k) { u.searchParams.delete(k); });
+            ['new_page', 'folder', 'pick_page', 'copy_page', 'place', 'frame'].forEach(function (k) { u.searchParams.delete(k); });
             history.replaceState(null, '', u.toString());
         } catch (e) {}
         var folder = parseInt(act.folder, 10) || 0;
@@ -99143,7 +99261,7 @@ const StyleDesigner = (function () {
             return;
         }
         if (act.kind === 'new_page') {
-            _pgLeaveFill(function () { _pgTabsAddNew({ folder: folder }); });
+            _pgLeaveFill(function () { _pgTabsAddNew({ folder: folder, frame: act.frame || null }); });
             if (act.place === 'form') _pgStartPlaceForm();
             return;
         }
@@ -100944,7 +101062,7 @@ const StyleDesigner = (function () {
                 '</div>' +
                 '<div class="sd-note-toast-body">' + esc(text) + '</div>' +
                 '<div class="sd-note-toast-cta">' + esc(_sdT('Show')) + '</div>' +
-            '</div>', 'info', 9000);
+            '</div>', 'info', 9000, true);
 
         if (!el) return;
         el.classList.add('sd-toast-clickable');
@@ -101699,6 +101817,30 @@ const StyleDesigner = (function () {
         }, Promise.resolve(0));
     }
 
+    // A kept photo or drawing ({url, alt}) in an image of the page. Its size
+    // is not written: a width and height hold the picture in another shape
+    // wherever a column, a maximum or a ratio gives it one of the two, and
+    // the published page keeps a picture's place without them
+    // (pg_img_place_html()). An image with no size of its own gets
+    // img-fluid, so a wide photo stays in its column there too.
+    function _sdAiPicturePut(node, res) {
+        var p = node.props;
+        // A bare <img> has its address, words and size in its attributes.
+        var bare = node.type === 'semantic';
+        if (bare) {
+            delete p.src;
+            setNodeAttr(node, 'src', res.url);
+            if (res.alt) { delete p.alt; setNodeAttr(node, 'alt', res.alt); }
+        } else {
+            p.src = res.url;
+            if (res.alt) p.alt = res.alt;
+        }
+        var sized = bare ? (getNodeAttr(node, 'width') || getNodeAttr(node, 'height')) : (String(p.width || '') + String(p.height || ''));
+        var cls = String(p.cssClass || '').split(/\s+/).filter(Boolean);
+        if (sized || !_sdUsesBootstrap() || (!bare && (p.fluid || _sdImgInRatio(p))) || cls.indexOf('img-fluid') !== -1) return;
+        p.cssClass = cls.concat('img-fluid').join(' ');
+    }
+
     // The photos and drawings of an applied Assistant proposal (places of
     // kind 'picture', pg_design_ai_photo_op()): each kept by the server as a
     // file (designer/ai_photo_keep), one after another, then put in its
@@ -101716,14 +101858,7 @@ const StyleDesigner = (function () {
                     }
                     var node = _sdAiBlockOf(it.node, page ? _pgTreeOf(page) : tree);
                     if (!node || !node.props) return missed + 1;
-                    node.props.src = res.url;
-                    if (res.alt) node.props.alt = res.alt;
-                    // Its size, so the page does not jump while it loads; a
-                    // size given already stays.
-                    if (node.type === 'content' && res.width > 0 && res.height > 0 && String(node.props.width || '') === '' && String(node.props.height || '') === '') {
-                        node.props.width = String(res.width);
-                        node.props.height = String(res.height);
-                    }
+                    _sdAiPicturePut(node, res);
                     return missed;
                 }, function () { return missed + 1; });
             });
@@ -102666,9 +102801,10 @@ const StyleDesigner = (function () {
     }
 
     // "Page from a document" (the `document` part): offered on an empty
-    // page of a design-level editor, the part handed (role and screen).
+    // page of a design-level editor, the part handed (role and screen). An
+    // empty page may hold the design's header and footer (_sdEmptyTarget()).
     function _sdDocumentReady() {
-        return !!(tree && tree.type === 'root' && !(tree.children || []).length && _sdAccess() === 'full' && _sdPartUrls('document'));
+        return !!(_sdEmptyTarget(tree) && _sdAccess() === 'full' && _sdPartUrls('document'));
     }
 
     function _sdDocumentOpen() {
@@ -102683,11 +102819,12 @@ const StyleDesigner = (function () {
             make: function (type) { return createFromPalette('component', { componentType: type }); },
             // The sketch builder (window.PGSketchBuilder) is the part 'sketchbuild''s.
             builder: function () { return window.PGSketchBuilder ? Promise.resolve() : _sdPartLoad('sketchbuild'); },
-            empty: function () { return !!(tree && !(tree.children || []).length); },
+            empty: function () { return !!_sdEmptyTarget(tree); },
             insert: function (nodes) {
                 if (!tree || !nodes.length) return;
                 saveState();
-                tree.children = (tree.children || []).concat(nodes);
+                var into = _sdEmptyTarget(tree) || tree;
+                into.children = (into.children || []).concat(nodes);
                 selectedNode = nodes[0];
                 selectedNodes = [];
                 render();
@@ -104898,7 +105035,7 @@ const StyleDesigner = (function () {
     // an item of My library may be renamed or deleted: it stays in its own
     // group.
     function _sdPalKeepable(type) {
-        return !!type && type !== 'widget_part' && type !== 'library';
+        return !!type && type !== 'widget_part' && type !== 'library' && type !== 'shared_ref';
     }
 
     // The favourites list with the row added at its end, or taken out when
@@ -105305,7 +105442,7 @@ const StyleDesigner = (function () {
     // "Other" — a block that is invisible in the palette does not exist.
     function _sdBlockPaletteGroups() {
         var groups = [
-            { title: _sdT('Page Header'),      icon: 'bi-window-sidebar',     match: ['navbar-', 'hero-', 'breadcrumbs-'] },
+            { title: _sdT('Page Header'),      icon: 'bi-window-sidebar',     match: ['navbar-', 'hero-', 'breadcrumbs-'], part: 'before' },
             { title: _sdT('Marketing'),        icon: 'bi-megaphone',          match: ['cta-', 'features-', 'stats-', 'pricing-', 'compare-', 'logos-', 'spotlight-', 'variant-'] },
             { title: _sdT('Creative'),         icon: 'bi-magic',              match: ['bento-', 'marquee-', 'showcase-', 'quote-', 'gallery-', 'scroller-'] },
             { title: _sdT('Social Proof'),     icon: 'bi-patch-check',        match: ['testimonial-', 'team-'] },
@@ -105315,7 +105452,7 @@ const StyleDesigner = (function () {
             { title: _sdT('Content Lists'),    icon: 'bi-collection',         match: ['blog-', 'faq-', 'timeline-', 'image-', 'events-'] },
             { title: _sdT('News & Magazine'),  icon: 'bi-newspaper',          match: ['news-'] },
             { title: _sdT('Forms & Access'),   icon: 'bi-envelope-paper',     match: ['contact-', 'newsletter-', 'login-'] },
-            { title: _sdT('Page Footer'),      icon: 'bi-window-dock',        match: ['footer-'] },
+            { title: _sdT('Page Footer'),      icon: 'bi-window-dock',        match: ['footer-'], part: 'after' },
             { title: _sdT('Status & Utility'), icon: 'bi-shield-exclamation', match: ['error-', 'alert-', 'notice-', 'theme-switcher-'] },
             { title: _sdT('Maintenance & Launch'), icon: 'bi-cone-striped',   match: ['maintenance-', 'coming-soon-'] },
             { title: _sdT('Legal'),            icon: 'bi-universal-access',   match: ['legal-'] }
@@ -106377,6 +106514,12 @@ const StyleDesigner = (function () {
             });
         }
         return _sdI18nRev[String(label || '')] || [];
+    }
+
+    // What a Shared or System row is found by: its names (a widget's own and
+    // its kind's), each with its English source text.
+    function _sdPalNameSearch(names) {
+        return names.map(function (n) { return n ? _sdPalSearchText({ label: n }) : ''; }).join(' ').trim();
     }
 
     // Everything a palette row is found by, folded once when it is drawn.
@@ -107942,7 +108085,7 @@ const StyleDesigner = (function () {
         cats.forEach(function (cat) {
             var items = '';
             cat.items.forEach(function (it) { items += _sdPaletteItemHTML(it); });
-            html += '<div class="sd-category"><div class="sd-category-header"><button type="button" class="sd-category-toggle" aria-expanded="true"><span class="bi bi-chevron-down"></span>' + cat.title +
+            html += '<div class="sd-category"' + (cat.part ? ' data-sd-part="' + cat.part + '"' : '') + '><div class="sd-category-header"><button type="button" class="sd-category-toggle" aria-expanded="true"><span class="bi bi-chevron-down"></span>' + cat.title +
                 '</button></div><div class="sd-category-items">' + items + '</div></div>';
         });
         return html + '<div style="height:24px"></div>';
@@ -108092,7 +108235,7 @@ const StyleDesigner = (function () {
             if (pane) pane.hidden = !on;
         });
         if (typeof _sdPalTipHide === 'function') _sdPalTipHide();
-        if (which === 'blocks') _sdLibMount();
+        if (which === 'blocks') { _sdLibMount(); _sdDesignPartsSync(); }
         if (store) {
             try { localStorage.setItem(_SD_PAL_LIST_KEY, which); } catch (e) {}
         }
@@ -108126,37 +108269,169 @@ const StyleDesigner = (function () {
         });
     }
 
-    function _sdWirePaletteSearch(input, clear, list) {
+    // ── The palette's search ──────────────────────────────────────────────
+    // Each list has its own box. Under the results a line names the other
+    // lists that hold the word, and opens one with the word carried over.
+    var _SD_PAL_SEARCH = {
+        components: { input: 'sd-search',        list: 'sd-comp-list',   tab: 'components' },
+        blocks:     { input: 'sd-blocks-search', list: 'sd-blocks-list', tab: 'components' },
+        shared:     { input: 'sd-shared-search', list: 'sd-shared-list', tab: 'shared' },
+        system:     { input: 'sd-system-search', list: 'sd-system-list', tab: 'system' }
+    };
+    var _sdPalSearchAsked = false;   // the lists not drawn at open were asked for
+    var _sdPalSearchFetch = null;    // asks for them; assigned inside initLeftPanel
+    var _sdPalSearchLines = {};      // list → its line; kept, as two lists are redrawn whole
+
+    function _sdPalQueryWords(q) {
+        return _sdFold(q).split(/\s+/).filter(Boolean);
+    }
+
+    // Every word has to match, in any order: "link a", "button group".
+    // A word of one or two letters ("a", "hr", "ul") has to start a word of
+    // the item, or "a" would match nearly every row; a longer one may sit
+    // anywhere in it.
+    function _sdPalRowHit(text, words) {
+        var hay = ' ' + (text || '');
+        return words.every(function (w) {
+            return hay.indexOf((w.length < 3 ? ' ' : '') + w) !== -1;
+        });
+    }
+
+    // How many rows of a list hold the words. The Recently used and
+    // Favourites strips repeat rows of the lists and are not counted.
+    function _sdPalSearchCount(list, words) {
+        var n = 0;
+        if (!list || !words.length) return n;
+        list.querySelectorAll('.sd-drag-item:not(.sd-recent-item)').forEach(function (item) {
+            if (_sdPalRowHit(item.dataset.search, words)) n++;
+        });
+        return n;
+    }
+
+    // A list the person can open: a design without Bootstrap has no Blocks,
+    // content mode hides the Shared and System tabs.
+    function _sdPalSearchOpens(which) {
+        var tab = document.querySelector('#sd-panel-tabs .sd-panel-tab[data-tab="' + _SD_PAL_SEARCH[which].tab + '"]');
+        return !!(tab && tab.style.display !== 'none' && document.getElementById(_SD_PAL_SEARCH[which].list));
+    }
+
+    // The line's markup: `own` results in the list itself, `others` the
+    // lists that hold the word ({ which, label, n }).
+    function _sdPalSearchLineHTML(own, others) {
+        var out = own ? '' : '<span class="sd-pal-elsewhere-none">' + esc(_sdT('No results in this list.')) + '</span>';
+        if (!others.length) return out;
+        return out + '<span class="sd-pal-elsewhere-label">' + esc(_sdT('In other lists')) + '</span>' +
+            others.map(function (o) {
+                return '<button type="button" class="sd-bulk-btn" data-pal-go="' + o.which + '">' +
+                    esc(o.label + ': ' + (o.n === 1 ? _sdT('1 result') : _sdT('{var} results', o.n))) + '</button>';
+            }).join('');
+    }
+
+    function _sdPalSearchLine(which) {
+        var at = _SD_PAL_SEARCH[which];
+        var input = document.getElementById(at.input), list = document.getElementById(at.list);
         if (!input || !list) return;
+        var line = _sdPalSearchLines[which];
+        if (!line) {
+            line = _sdPalSearchLines[which] = document.createElement('div');
+            line.className = 'sd-pal-elsewhere';
+            line.setAttribute('role', 'status');
+            line.addEventListener('click', function (e) {
+                var b = e.target.closest('[data-pal-go]');
+                if (b) _sdPalSearchGo(b.getAttribute('data-pal-go'), input.value);
+            });
+        }
+        if (line.parentNode !== list) list.appendChild(line);
+        var words = _sdPalQueryWords(input.value), html = '';
+        if (words.length) {
+            var labels = { components: _sdT('Components'), blocks: _sdT('Blocks'), shared: _sdT('Shared'), system: _sdT('System') };
+            var others = Object.keys(_SD_PAL_SEARCH).filter(function (k) { return k !== which && _sdPalSearchOpens(k); })
+                .map(function (k) {
+                    return { which: k, label: labels[k], n: _sdPalSearchCount(document.getElementById(_SD_PAL_SEARCH[k].list), words) };
+                }).filter(function (o) { return o.n > 0; });
+            html = _sdPalSearchLineHTML(_sdPalSearchCount(list, words), others);
+        }
+        // Unchanged, it is left alone: nothing is read out again and a
+        // focused button keeps the focus.
+        if (line._sdHtml !== html) { line.innerHTML = html; line._sdHtml = html; }
+        line.hidden = !html;
+    }
+
+    // Shows a list's rows by what its box holds.
+    function _sdPalSearchApply(which) {
+        var at = _SD_PAL_SEARCH[which];
+        var input = document.getElementById(at.input), list = document.getElementById(at.list);
+        if (!input || !list) return;
+        var q = input.value.trim(), words = _sdPalQueryWords(q);
+        var clear = document.getElementById(at.input + '-clear');
+        if (clear) clear.style.display = q ? 'block' : 'none';
+        _sdPalTipHide();
+        list.classList.toggle('sd-pal-searching', !!q);
+        list.querySelectorAll('.sd-drag-item').forEach(function (item) {
+            item.style.display = _sdPalRowHit(item.dataset.search, words) ? '' : 'none';
+        });
+        var shows = function (box) {
+            return Array.prototype.some.call(box.querySelectorAll('.sd-drag-item'), function (it) { return it.style.display !== 'none'; });
+        };
+        list.querySelectorAll('.sd-category').forEach(function (cat) {
+            cat.style.display = (q && !shows(cat)) ? 'none' : '';
+            if (q) {
+                cat.classList.remove('collapsed');
+                _sdPalSyncExpanded(cat);
+            }
+        });
+        // The Shared and System lists: a heading with its rows after it, the
+        // "Site-wide" one folded until asked for or searched.
+        list.querySelectorAll('.sd-category-items').forEach(function (box) {
+            var head = box.previousElementSibling;
+            if (!head || box.closest('.sd-category')) return;
+            var folded = box.hasAttribute('data-pal-folded');
+            var gone = !!q && !shows(box);
+            head.style.display = gone ? 'none' : '';
+            box.style.display = (gone || (!q && folded)) ? 'none' : '';
+            var btn = head.querySelector('.sd-category-toggle');
+            if (btn) {
+                btn.disabled = !!q;
+                btn.setAttribute('aria-expanded', (q || !folded) ? 'true' : 'false');
+            }
+        });
+        _sdPalSearchLine(which);
+    }
+
+    // A list was drawn: its own search is applied to the new rows, and a
+    // word typed in another list is counted in it.
+    function _sdPalSearchDrawn(which) {
+        _sdPalSearchApply(which);
+        Object.keys(_SD_PAL_SEARCH).forEach(function (k) {
+            var input = document.getElementById(_SD_PAL_SEARCH[k].input);
+            if (k !== which && input && input.value.trim()) _sdPalSearchLine(k);
+        });
+    }
+
+    // Opens a list with the word in its box.
+    function _sdPalSearchGo(which, q) {
+        var at = _SD_PAL_SEARCH[which];
+        var tab = document.querySelector('#sd-panel-tabs .sd-panel-tab[data-tab="' + at.tab + '"]');
+        if (tab && !tab.classList.contains('active')) tab.click();
+        if (at.tab === 'components') _sdPalSwitchShow(document.getElementById('sd-comp-outer'), which, true);
+        var input = document.getElementById(at.input);
+        if (!input) return;
+        input.value = q;
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+    }
+
+    function _sdWirePaletteSearch(which) {
+        var input = document.getElementById(_SD_PAL_SEARCH[which].input);
+        var clear = document.getElementById(_SD_PAL_SEARCH[which].input + '-clear');
+        if (!input) return;
         input.addEventListener('input', function () {
-            var q = this.value.trim();
-            // Every word has to match, in any order: "link a", "button group".
-            // A word of one or two letters ("a", "hr", "ul") has to start a
-            // word of the item, or "a" would match nearly every row; a
-            // longer one may sit anywhere in it, as before.
-            var words = _sdFold(q).split(/\s+/).filter(Boolean);
-            if (clear) clear.style.display = q ? 'block' : 'none';
-            _sdPalTipHide();
-            list.querySelectorAll('.sd-drag-item').forEach(function (item) {
-                var hay = ' ' + (item.dataset.search || '');
-                var hit = words.every(function (w) {
-                    return hay.indexOf((w.length < 3 ? ' ' : '') + w) !== -1;
-                });
-                item.style.display = hit ? '' : 'none';
-            });
-            list.querySelectorAll('.sd-category').forEach(function (cat) {
-                var hasVisible = false;
-                cat.querySelectorAll('.sd-drag-item').forEach(function (it) {
-                    if (it.style.display !== 'none') hasVisible = true;
-                });
-                if (q) {
-                    cat.style.display = hasVisible ? '' : 'none';
-                    cat.classList.remove('collapsed');
-                    _sdPalSyncExpanded(cat);
-                } else {
-                    cat.style.display = '';
-                }
-            });
+            if (!_sdPalSearchAsked && input.value.trim()) {
+                _sdPalSearchAsked = true;
+                _sdLibMount().then(function () { _sdPalSearchDrawn('blocks'); });
+                if (_sdPalSearchFetch && _sdPalSearchOpens('shared')) _sdPalSearchFetch();
+            }
+            _sdPalSearchApply(which);
         });
         if (clear) {
             clear.addEventListener('click', function () {
@@ -111007,8 +111282,8 @@ const StyleDesigner = (function () {
     }
 
     function _sdLibMount() {
-        if (!_sdLib.host) return;
-        _sdPartCall('mylibrary', 'mount', [_sdLib.host]).catch(function () { /* the next showing asks again */ });
+        if (!_sdLib.host) return Promise.resolve();
+        return _sdPartCall('mylibrary', 'mount', [_sdLib.host]).catch(function () { /* the next showing asks again */ });
     }
 
     // The copy a row of the group adds (createFromPalette()); the rows are
@@ -111187,9 +111462,242 @@ const StyleDesigner = (function () {
     // page; they go with the first element and come back when it is emptied.
     var _sdEmptyShown = false;
 
+    // The main element of a page that holds nothing yet but its design's
+    // shared parts (the header, the footer) round it; null for any other.
+    function _sdFrameMain(t) {
+        var kids = (t && t.type === 'root' && t.children) || [];
+        var main = null;
+        for (var i = 0; i < kids.length; i++) {
+            var n = kids[i];
+            if (n && n.type === 'shared_ref') continue;
+            if (main || !n || n.type !== 'semantic' || (n.props || {}).tag !== 'main' || (n.children || []).length) return null;
+            main = n;
+        }
+        return kids.length > 1 ? main : null;
+    }
+
+    // Where the first content of an empty page goes: the page itself, or the
+    // empty main of a framed one. Null for a page that has content.
+    function _sdEmptyTarget(t) {
+        if (!t || t.type !== 'root') return null;
+        return (t.children || []).length ? _sdFrameMain(t) : t;
+    }
+
+    // The tree a framed new page starts with, from the server's: its own
+    // copy with ids no other tab has. Null without a frame.
+    function _sdFrameTree(frame) {
+        if (!frame || frame.type !== 'root' || !Array.isArray(frame.children) || !frame.children.length) return null;
+        var t = _sdTreeObjects(cloneTree(frame));
+        t._id = 'root';
+        t.children.forEach(function reId(n) { n._id = gid(); (n.children || []).forEach(reId); });
+        return t;
+    }
+
+    // Selects the empty main of the open framed page, so what is added next
+    // goes between the header and the footer.
+    function _sdFrameSelectMain() {
+        var main = _sdFrameMain(tree);
+        if (!main) return;
+        selectedNode = main;
+        selectedNodes = [];
+        render();
+    }
+
+    // `nodes` with the parts of the open framed page round them: how the
+    // page "Sketch it" builds keeps the design's header and footer. A drawn
+    // header or footer that is one of those parts takes its place.
+    function _sdFrameAround(nodes) {
+        var main = _sdFrameMain(tree);
+        if (!main) return nodes;
+        var own = {};
+        var used = {};
+        nodes.forEach(function (n) { if (n && n.type === 'shared_ref') own[_sdRefId(n)] = n; });
+        var parts = tree.children.map(function (n) {
+            if (n === main) return null;
+            var sid = _sdRefId(n);
+            if (own[sid]) { used[sid] = true; return own[sid]; }
+            var copy = cloneTree(n);
+            copy._id = gid();
+            return copy;
+        });
+        var at = parts.indexOf(null);
+        return parts.slice(0, at)
+            .concat(nodes.filter(function (n) { return !(n && n.type === 'shared_ref' && used[_sdRefId(n)]); }))
+            .concat(parts.slice(at + 1));
+    }
+
+    function _sdRefId(n) { return parseInt((n && n.props && n.props.sharedId) || 0, 10) || 0; }
+
+    // The shared components the pages place at their top level before
+    // ('before') or after ('after') the main content (the main element, else
+    // the first part of the page's own), the one on most pages first and, of
+    // equals, the one nearest the content. [{id, name, n, near}]; pure.
+    function _sdTopParts(trees, side) {
+        var by = {};
+        trees.forEach(function (t) {
+            var kids = (t && t.children) || [];
+            var at = -1;
+            kids.forEach(function (n, i) {
+                if (!n || n.type === 'shared_ref') return;
+                var isMain = n.type === 'semantic' && (n.props || {}).tag === 'main';
+                if (at === -1 || (isMain && (kids[at].props || {}).tag !== 'main')) at = i;
+            });
+            if (at === -1) return;
+            var seen = {};
+            kids.forEach(function (n, i) {
+                var sid = (n && n.type === 'shared_ref') ? _sdRefId(n) : 0;
+                if (!sid || seen[sid] || (i < at) !== (side === 'before')) return;
+                seen[sid] = true;
+                var one = by[sid] = by[sid] || { id: sid, name: (n.props || {}).sharedName || '', n: 0, near: 0 };
+                one.n++;
+                one.near += Math.abs(i - at);
+            });
+        });
+        return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
+            return (b.n - a.n) || (a.near / a.n - b.near / b.n) || (a.id - b.id);
+        });
+    }
+
+    // _sdTopParts() of this design's pages: its own shared components, not
+    // the system widgets. One not read yet is left out (_sdDesignPartsSync()).
+    function _sdDesignParts(side) {
+        return _sdTopParts(_pages.map(_pgTreeOf), side).filter(function (one) {
+            var c = _sharedCache[one.id];
+            if (!c || c.system_region_config) return false;
+            one.name = c.name || one.name;
+            return true;
+        });
+    }
+
+    // The value most of `values` have, the first met on a tie; '' for none.
+    function _sdMostOf(values) {
+        var n = {};
+        var best = '';
+        values.forEach(function (v) { n['v' + v] = (n['v' + v] || 0) + 1; });
+        Object.keys(n).forEach(function (k) { if (best === '' || n[k] > n[best]) best = k; });
+        return best.slice(1);
+    }
+
+    // The frame of a design from its page trees, as a tree: the shared
+    // components more than half of them place at their top level, round an
+    // empty main. The twin of pg_design_frame_of() and pg_design_frame_tree()
+    // (includes/fn/design_frame.php) for pages not saved yet: a rule changed
+    // in one is changed in both. `names`: id => name of the components that
+    // may count. Null when none does; pure.
+    function _sdFrameOf(trees, names) {
+        var met = {};
+        var classes = [];
+        trees.forEach(function (t) {
+            var kids = (t && t.children) || [];
+            var main = -1;
+            var first = -1;
+            kids.forEach(function (n, i) {
+                if (!n || n.type === 'shared_ref') return;
+                if (first === -1) first = i;
+                if (main === -1 && n.type === 'semantic' && (n.props || {}).tag === 'main') main = i;
+            });
+            if (main === -1) main = first;
+            var seen = {};
+            kids.forEach(function (n, i) {
+                var sid = (n && n.type === 'shared_ref') ? _sdRefId(n) : 0;
+                if (!sid || seen[sid]) return;
+                seen[sid] = true;
+                if (!Object.prototype.hasOwnProperty.call(names, sid)) return;
+                var own = cloneTree(n.props);
+                delete own._notes;
+                delete own._sketchId;
+                (met[sid] = met[sid] || []).push({ side: main === -1 ? '' : (i < main ? 'before' : 'after'), at: i, props: JSON.stringify(own) });
+            });
+            var cls = (t && t.props && typeof t.props.cssClass === 'string') ? t.props.cssClass.trim() : '';
+            if (cls) classes.push(cls);
+        });
+        var sides = { before: [], after: [] };
+        Object.keys(met).forEach(function (sid) {
+            var parts = met[sid];
+            if (parts.length * 2 <= trees.length) return;
+            var side = _sdMostOf(parts.map(function (p) { return p.side; }).filter(Boolean)) || 'before';
+            var on = parts.filter(function (p) { return p.side === '' || p.side === side; });
+            var props = JSON.parse(_sdMostOf(parts.map(function (p) { return p.props; })));
+            props.sharedId = parseInt(sid, 10);
+            props.sharedName = names[sid];
+            sides[side].push({
+                at: on.reduce(function (sum, p) { return sum + p.at; }, 0) / on.length, id: props.sharedId,
+                node: { _id: gid(), type: 'shared_ref', props: props, children: [] }
+            });
+        });
+        if (!sides.before.length && !sides.after.length) return null;
+        ['before', 'after'].forEach(function (side) {
+            sides[side].sort(function (a, b) { return (a.at - b.at) || (a.id - b.id); });
+            sides[side] = sides[side].map(function (one) { return one.node; });
+        });
+        var most = _sdMostOf(classes);
+        var often = classes.filter(function (c) { return c === most; }).length * 2 > trees.length;
+        return {
+            _id: 'root', type: 'root', props: (most && often) ? { cssClass: most } : {},
+            children: sides.before.concat([{
+                _id: gid(), type: 'semantic', props: { tag: 'main', cssClass: '', customName: _sdT('Main Content') }, children: []
+            }], sides.after)
+        };
+    }
+
+    // The frame a page added with the "+" starts with, handed to `done`: of
+    // this design's pages as they stand in the editor. A new page nothing was
+    // put on yet does not count. A component not read yet is asked for first,
+    // since only its row says whether it is a system widget.
+    function _sdDesignFrame(done) {
+        var trees = _pages.filter(function (p) { return p.page_id || !_sdEmptyTarget(_pgTreeOf(p)); }).map(_pgTreeOf);
+        var ids = {};
+        trees.forEach(function (t) {
+            ((t && t.children) || []).forEach(function (n) { if (n && n.type === 'shared_ref' && _sdRefId(n)) ids[_sdRefId(n)] = true; });
+        });
+        var give = function () {
+            var names = {};
+            Object.keys(ids).forEach(function (id) {
+                var c = _sharedCache[id];
+                if (c && !c.system_region_config) names[id] = c.name || '';
+            });
+            done(_sdFrameOf(trees, names));
+        };
+        var missing = Object.keys(ids).filter(function (id) { return !_sharedCache[id]; }).map(Number);
+        if (missing.length) prefetchShared(missing, give); else give();
+    }
+
+    // The design's own shared components at the head of the Blocks list's
+    // "Page Header" and "Page Footer": drawn while that list shows, again
+    // when they change. One the open pages have not loaded is asked for once.
+    var _sdDesignPartsAsked = {};
+
+    function _sdDesignPartsSync() {
+        var pane = document.getElementById('sd-pal-blocks');
+        var list = document.getElementById('sd-blocks-list');
+        if (!pane || pane.hidden || !list) return;
+        var missing = [];
+        ['before', 'after'].forEach(function (side) {
+            var box = list.querySelector('.sd-category[data-sd-part="' + side + '"] > .sd-category-items');
+            if (!box) return;
+            _sdTopParts(_pages.map(_pgTreeOf), side).forEach(function (one) {
+                if (_sharedCache[one.id] || _sdDesignPartsAsked[one.id]) return;
+                _sdDesignPartsAsked[one.id] = true;
+                missing.push(one.id);
+            });
+            var html = _sdDesignParts(side).map(function (one) {
+                return _sdPaletteItemHTML({ type: 'shared_ref', label: esc(one.name), icon: 'bi-puzzle-fill',
+                    extra: { sharedId: one.id, sharedName: one.name.replace(/&/g, '&amp;') } }, 'sd-design-part');
+            }).join('');
+            if (box._sdPartsHtml === html || (!html && !box._sdPartsHtml)) return;
+            box._sdPartsHtml = html;
+            box.querySelectorAll('.sd-design-part').forEach(function (el) { el.remove(); });
+            box.insertAdjacentHTML('afterbegin', html);
+            _sdWirePaletteItems(box, null);
+            _sdPalSearchDrawn('blocks');
+        });
+        if (missing.length) prefetchShared(missing, _sdDesignPartsSync);
+    }
+
     function _sdEmptySync() {
         var area = document.querySelector('#sd-canvas .sd-iframe-area');
-        var empty = !!(area && tree && tree.type === 'root' && !(tree.children || []).length) &&
+        _sdDesignPartsSync();
+        var empty = !!(area && _sdEmptyTarget(tree)) &&
             _sdAccess() === 'full' && !_sdComponentOnly() && !(_sdProto && _sdProto.open) && !!_sdPartUrls('tour');
         if (!empty) {
             if (_sdEmptyShown) {
@@ -111217,7 +111725,9 @@ const StyleDesigner = (function () {
             if (typeof _sdDocumentOpen === 'function') _sdDocumentOpen();
             return;
         }
-        // "Add a section": the palette, on its "Blocks" list.
+        // "Add a section": the palette, on its "Blocks" list; what is picked
+        // there goes between the design's header and footer.
+        _sdFrameSelectMain();
         var tab = document.querySelector('#sd-panel-tabs .sd-panel-tab[data-tab="components"]');
         if (tab && !tab.classList.contains('active')) tab.click();
         _sdPalSwitchShow(document.getElementById('sd-comp-outer'), 'blocks', true);

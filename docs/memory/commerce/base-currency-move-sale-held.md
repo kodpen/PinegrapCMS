@@ -38,4 +38,4 @@ description: A base currency move holds every new sale until its `settings` part
 ## What did this replace?
 - "No pause of the checkout" (architect, 2026-12-23), written for orders in flight before the prices were part of the move. It still holds for a payment already started.
 
-Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-catalogue.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-catalogue.md

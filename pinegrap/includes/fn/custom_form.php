@@ -959,6 +959,7 @@ function pg_cf_load_page_form_settings($page_id)
         'notify_email' => '', 'notify_subject' => '', 'notify_page_id' => 0,
         'confirm_email' => 0, 'confirm_subject' => '', 'confirm_page_id' => 0,
         'confirmation_message' => '', 'confirmation_page_id' => 0, 'contact_group_id' => 0,
+        'return_type' => 'custom_form', 'return_message' => '', 'return_page_id' => 0,
         'membership' => 0, 'membership_days' => 0, 'auto_registration' => 0,
         'pretty_urls' => 0, 'double_opt_in' => 0, 'collection' => 0,
         'schema_type' => 'BlogPosting', 'schema_author' => 'contact', 'share_image_field' => '',
@@ -979,6 +980,7 @@ function pg_cf_load_page_form_settings($page_id)
                 administrator_email_format, administrator_email_page_id,
                 submitter_email, submitter_email_subject, submitter_email_format, submitter_email_page_id,
                 confirmation_type, confirmation_message, confirmation_page_id, contact_group_id,
+                return_type, return_message, return_page_id,
                 membership, membership_days, pretty_urls" . ($double_opt_in_ready ? ', double_opt_in' : '')
                 . (pg_coll_ready() ? ', collection' : '')
                 . (pg_record_schema_type_setting_ready() ? ', schema_type' : '')
@@ -1015,6 +1017,10 @@ function pg_cf_load_page_form_settings($page_id)
         // the message above is shown instead.
         'confirmation_page_id' => ((string)$row['confirmation_type'] === 'page')
                                       ? (int)$row['confirmation_page_id'] : 0,
+        // What a signed-in visitor who already sent the form gets.
+        'return_type'          => pg_cf_return_type_shown($row['return_type'], $row['return_message'], $row['return_page_id']),
+        'return_message'       => (string)$row['return_message'],
+        'return_page_id'       => (int)$row['return_page_id'],
         'contact_group_id'     => (int)$row['contact_group_id'],
         'membership'           => (int)$row['membership'] === 1 ? 1 : 0,
         'membership_days'      => (int)$row['membership_days'],
@@ -1197,7 +1203,7 @@ function pg_cf_ensure_form_page($page_id, $form_name, $share_with = array())
             'enabled'                    => '1',
             'confirmation_type'          => 'message',
             'confirmation_message'       => lang('Thank you. Your message has been received.'),
-            'return_type'                => 'message',
+            'return_type'                => 'custom_form',
             'submitter_email_format'     => 'plain_text',
             'administrator_email_format' => 'plain_text',
             'submit_button_label'        => lang('Submit'),
@@ -1371,9 +1377,141 @@ function pg_cf_registration_gate_lets_submitter($page_id)
  */
 function pg_cf_confirmation_message_or_default($message)
 {
-    $message = (string)$message;
-    $text = trim(str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($message, '<img><iframe><video>'), ENT_QUOTES, 'UTF-8')));
-    return ($text !== '') ? $message : lang('Thank you. Your message has been received.');
+    return pg_cf_message_has_content($message) ? (string)$message : lang('Thank you. Your message has been received.');
+}
+
+/**
+ * Whether a message typed in the rich text editor shows anything: an empty
+ * one is stored as <p></p> or a non-breaking space. Pure.
+ */
+function pg_cf_message_has_content($message)
+{
+    return trim(str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags((string)$message, '<img><iframe><video>'), ENT_QUOTES, 'UTF-8'))) !== '';
+}
+
+/**
+ * What a form shows in place of itself to a visitor who already sent it
+ * ("If User has already submitted form in the past, then show"): 'message',
+ * 'page', or '' for the form. The classic form page, the designed form and
+ * custom_form.php all ask here, so what is not drawn is not accepted. Pure.
+ *
+ * The setting counts only with something to show: every form the designer
+ * created up to 2026.11.0 carries 'message' with an empty text.
+ *
+ * @param  array    $form         return_type, return_message, return_page_id
+ * @param  bool     $signed_in
+ * @param  bool     $sees_form    staff from the panel, the editor
+ * @param  callable $answers      how many answers the visitor sent
+ * @param  callable $page_on_site whether the page to show is on the site
+ * @return string
+ */
+function pg_cf_answered_before($form, $signed_in, $sees_form, $answers, $page_on_site)
+{
+    if (!is_array($form) || !$signed_in || $sees_form) return '';
+    $show = pg_cf_return_type_shown($form['return_type'] ?? '', $form['return_message'] ?? '', $form['return_page_id'] ?? 0);
+    if ($show === 'custom_form') return '';
+    if ((int)$answers() <= 0) return '';
+    if ($show === 'page' && !$page_on_site()) return '';
+    return $show;
+}
+
+/**
+ * The stored return_type as it takes effect: a message without a text and a
+ * page never chosen are the form itself. Pure.
+ */
+function pg_cf_return_type_shown($type, $message, $page_id)
+{
+    if ((string)$type === 'message' && pg_cf_message_has_content($message)) return 'message';
+    if ((string)$type === 'page' && (int)$page_id > 0) return 'page';
+    return 'custom_form';
+}
+
+/**
+ * The condition of the records that count as a visitor's answers to a form.
+ * A draft saved for later is none, and neither is a record whose fee is not
+ * paid; $drafts keeps the drafts, for the classic page that leads a visitor
+ * back to one. Pure.
+ */
+function pg_cf_answers_where($page_id, $user_id, $drafts, $payment_ready)
+{
+    return "(forms.page_id = '" . (int)$page_id . "') AND (forms.user_id = '" . (int)$user_id . "')"
+        . ($drafts ? '' : " AND (forms.complete = '1')")
+        . ($payment_ready ? ' AND NOT ' . pg_form_payment_unpaid_where('forms') : '');
+}
+
+/**
+ * pg_cf_answered_before() for the signed-in visitor of this request.
+ *
+ * @param  int   $page_id            the form's page
+ * @param  array $form               its return_* columns
+ * @param  bool  $sees_form
+ * @param  bool  $drafts_open_page   the classic page: 'page' leads to a draft as well
+ * @return array show ('', 'message', 'page'), page_id and url of the page
+ */
+function pg_cf_answered_screen($page_id, $form, $sees_form, $drafts_open_page = false)
+{
+    $page_id = (int)$page_id;
+    $result = array('show' => '', 'page_id' => 0, 'url' => '');
+    if ($page_id <= 0 || !is_array($form)) return $result;
+
+    $user_id = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int)USER_ID : 0;
+    $where = pg_cf_answers_where($page_id, $user_id,
+        $drafts_open_page && (string)($form['return_type'] ?? '') === 'page', pg_form_payment_ready());
+    $target = 0;
+
+    $result['show'] = pg_cf_answered_before($form, $user_id > 0, $sees_form,
+        function () use ($where) {
+            return db_value("SELECT COUNT(*) FROM forms WHERE $where");
+        },
+        function () use ($form, $page_id, &$target) {
+            $target = pg_cf_return_target($form);
+            // The form's own page would lead to itself without end.
+            return $target !== $page_id && !pg_cf_confirmation_shows_message('page', $target);
+        });
+    if ($result['show'] !== 'page') return $result;
+
+    $result['page_id'] = $target;
+    $result['url'] = URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($target));
+    // A form item view shows the visitor's own latest record.
+    if ((string)db_value("SELECT page_type FROM page WHERE page_id = '$target'") === 'form item view'
+        || pg_sw_page_widget($target, 'form_item_view')) {
+        $result['url'] .= '?r=' . urlencode((string)db_value(
+            "SELECT forms.reference_code FROM forms WHERE $where ORDER BY forms.submitted_timestamp DESC, forms.id DESC LIMIT 1"));
+    }
+    return $result;
+}
+
+/**
+ * The page an answered form leads to: the alternative page for a visitor in
+ * its contact group while that page is on the site, else the return page.
+ */
+function pg_cf_return_target($form)
+{
+    $group = (int)($form['return_alternative_page_contact_group_id'] ?? 0);
+    $other = (int)($form['return_alternative_page_id'] ?? 0);
+    if ((int)($form['return_alternative_page'] ?? 0) === 1 && $group > 0 && $other > 0
+        && defined('USER_CONTACT_ID') && (int)USER_CONTACT_ID > 0
+        && !pg_cf_confirmation_shows_message('page', $other)
+        && db_value("SELECT COUNT(*) FROM contact_groups WHERE id = '$group'") > 0
+        && db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE (contact_id = '" . (int)USER_CONTACT_ID . "') AND (contact_group_id = '$group')") > 0) {
+        return $other;
+    }
+    return (int)($form['return_page_id'] ?? 0);
+}
+
+/** Whether the address a form was drawn on is the panel's link to it. Pure. */
+function pg_cf_answered_from_panel($address)
+{
+    if (!is_string($address)) return false;
+    $query = array();
+    parse_str((string)parse_url($address, PHP_URL_QUERY), $query);
+    return ($query['from'] ?? '') === 'control_panel';
+}
+
+/** That address without the panel's mark, where the message is shown. Pure. */
+function pg_cf_answered_address($address)
+{
+    return rtrim((string)preg_replace('/(?<=[?&])from=control_panel(?:&|$)/', '', (string)$address), '?&');
 }
 
 /**
@@ -1571,6 +1709,16 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         if ($next > 0 && !db_value("SELECT COUNT(*) FROM page WHERE page_id = '$next'")) $next = 0;
         $set['confirmation_page_id'] = $next;
         $set['confirmation_type']    = ($next > 0) ? 'page' : 'message';
+    }
+    // What a visitor who already sent the form gets. The text and the page are
+    // kept whichever is chosen; a choice with nothing to show is the form.
+    if (array_key_exists('return_type', $settings)) {
+        $return_text = trim((string)($settings['return_message'] ?? ''));
+        $return_page = (int)($settings['return_page_id'] ?? 0);
+        if ($return_page > 0 && !db_value("SELECT COUNT(*) FROM page WHERE page_id = '$return_page'")) $return_page = 0;
+        $set['return_type']    = pg_cf_return_type_shown($settings['return_type'], $return_text, $return_page);
+        $set['return_message'] = $return_text;
+        $set['return_page_id'] = $return_page;
     }
 
     // Bodies: still auto-generated → regenerate for the new field list.
@@ -7355,7 +7503,9 @@ function pg_cf_mark_article_suggest(array &$tree, $endpoint)
             $attrs = _pg_cf_node_attrs($n);
             $type = ($tag === 'input') ? strtolower(isset($attrs['type']) ? (string) $attrs['type'] : 'text') : '';
             if ($folder > 0 && empty($cf['office_use_only']) && ($tag === 'textarea' || $type === 'text' || $type === 'search' || $type === '')) {
-                $set = array('data-pg-suggest' => $endpoint . '?folder=' . $folder, 'autocomplete' => 'off');
+                // Asked in the page's language: its articles' translated
+                // texts are searched and offered.
+                $set = array('data-pg-suggest' => pg_tr_script_url($endpoint . '?folder=' . $folder), 'autocomplete' => 'off');
                 $list = (isset($n['props']['_attrs']) && is_array($n['props']['_attrs'])) ? $n['props']['_attrs'] : array();
                 foreach ($list as $i => $a) {
                     if (is_array($a) && isset($a['name']) && isset($set[strtolower((string) $a['name'])])) unset($list[$i]);

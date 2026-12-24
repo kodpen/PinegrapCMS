@@ -142,3 +142,19 @@ function test_api_time_parse_refuses_a_moment_past_the_year_9999()
 
 	pg_assert_same(null, $zoned, 'a written time past the last day of the site zone');
 }
+
+// A + written into an address as it is arrives as a space, so
+// updated_since=2026-10-20T18:21:00+03:00 was refused as no date. A space
+// before hh:mm that follows a time can only be that +.
+function test_api_time_parse_reads_a_plus_the_address_turned_into_a_space()
+{
+	$moment = gmmktime(15, 21, 0, 10, 20, 2026);
+
+	pg_assert_same($moment, api_time_parse('2026-10-20T18:21:00 03:00'), 'extended form');
+	pg_assert_same($moment, api_time_parse('2026-10-20T18:21:00.123 03:00'), 'a fraction of a second');
+	pg_assert_same($moment, api_time_parse('20261020T182100 0300'), 'basic form');
+	pg_assert_same($moment, api_time_parse_end_bound('2026-10-20 18:21 03:00'), 'an end bound');
+	pg_assert_same(null, api_time_parse('2026-10-20 03:00 99:00'), 'no zone is that far');
+	pg_assert_same(null, api_time_parse('2026-10-20T18:21:00 03'), 'two digits alone are no zone');
+	pg_assert_same(api_time_parse('2026-10-20T03:00'), api_time_parse('2026-10-20 03:00'), 'a day and a time stay that');
+}

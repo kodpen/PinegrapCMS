@@ -212,10 +212,32 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
         return array('cell' => $cell, 'problem' => '');
     }
 
+    // The name the camera or the photographer gave it: Files keeps the picture
+    // under the name the upload made of it (no spaces, no Turkish letters).
+    $uploaded = prepare_file_name($cell);
+
+    if (($uploaded !== $cell) && call_user_func($exists, $uploaded)) {
+        return array('cell' => $uploaded, 'problem' => '');
+    }
+
     $stored = trim((string) $stored);
     $keeps = ($stored !== '') && call_user_func($exists, $stored);
 
     return array('cell' => $keeps ? '' : $cell, 'problem' => 'missing');
+}
+
+// Takes a product's new main picture out of its other pictures: named in the
+// picture column it moves to the front, as on the product screen, instead of
+// showing twice in the gallery and in the feeds. Whether a row went.
+function pg_products_import_picture_leaves_gallery($product_id, $file_name)
+{
+    if (trim((string) $file_name) === '') {
+        return false;
+    }
+
+    db_q("DELETE FROM products_images_xref WHERE (product = ?) AND (file_name = ?)", array((int) $product_id, trim((string) $file_name)));
+
+    return mysqli_affected_rows(db::$con) > 0;
 }
 
 // A row with its cells of blanks alone (spaces, tabs, a no-break space) made
@@ -285,6 +307,79 @@ function pg_products_import_side_state($product_id)
     $state[] = db_items("SELECT action, form_field_id, value FROM product_submit_form_fields WHERE product_id = " . $id . " ORDER BY action, form_field_id, value");
 
     return serialize($state);
+}
+
+// Whether an update row puts a product back on sale: its enabled cell is yes
+// ($cell, '' when the row has none) and the product was off sale ($stored).
+function pg_products_import_enables($cell, $stored)
+{
+    return (trim((string) $cell) !== '') && !pg_products_import_disables($cell) && ((int) $stored === 0);
+}
+
+// Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
+// as pg_products_import_headings() lists them). Only a field whose cell holds a
+// value is written; a field without a column and an empty cell, one emptied
+// because the workbook cut it included, keep the stored value. The values of
+// another custom form go: order completion reads a product's values without
+// asking which form the field is on.
+function pg_products_import_submit_form_write($product_id, $fields, $row)
+{
+    if (!$fields) {
+        return;
+    }
+
+    $product_id = (int) $product_id;
+    $page_id = (int) db_value("SELECT submit_form_custom_form_page_id FROM products WHERE id = '" . $product_id . "'");
+
+    // Without a custom form there is no field to write to.
+    if (!$page_id) {
+        return;
+    }
+
+    db(
+        "DELETE FROM product_submit_form_fields
+        WHERE
+            (product_id = '" . $product_id . "')
+            AND (form_field_id NOT IN (SELECT id FROM form_fields WHERE page_id = '" . $page_id . "'))");
+
+    foreach ($fields as $field) {
+        $value = trim(pg_products_import_row_value($row, $field['column']));
+
+        if ($value === '') {
+            continue;
+        }
+
+        // A field of another form is not written.
+        $field_id = (int) db_value(
+            "SELECT id
+            FROM form_fields
+            WHERE
+                (name = '" . e($field['name']) . "')
+                AND (page_id = '" . $page_id . "')");
+
+        if (!$field_id) {
+            continue;
+        }
+
+        db(
+            "DELETE FROM product_submit_form_fields
+            WHERE
+                (product_id = '" . $product_id . "')
+                AND (action = '" . e($field['action']) . "')
+                AND (form_field_id = '" . $field_id . "')");
+
+        db(
+            "INSERT INTO product_submit_form_fields (
+                product_id,
+                action,
+                form_field_id,
+                value)
+            VALUES (
+                '" . $product_id . "',
+                '" . e($field['action']) . "',
+                '" . $field_id . "',
+                '" . e($value) . "')");
+    }
 }
 
 // The columns of a row whose cell is only what a spreadsheet left of the

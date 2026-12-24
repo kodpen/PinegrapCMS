@@ -172,8 +172,8 @@ function ws_flow_resume($viewer, $flow)
  * @param array $viewer
  * @param array $flow
  * @param int   $n    the version's number
- * @param array $data draft_rev (the one the draft was read at), optional
- * @return array ws_flow_save_check() with data (what ws_flow_save() is handed) and n
+ * @param array $data draft_rev (the one the draft was read at) and assistant (an assistant or a connection asks), optional
+ * @return array ws_flow_save_check() with data (what ws_flow_save() is handed), n and kept (ws_step_post_box_switch_kept())
  */
 function ws_flow_version_restore_check($viewer, $flow, $n, $data = array())
 {
@@ -192,12 +192,21 @@ function ws_flow_version_restore_check($viewer, $flow, $n, $data = array())
     }
 
     $save = array('graph' => (string) $version['graph']);
+    $kept = array();
+
+    // Brought back by an assistant or a connection, a version turns no
+    // "Publish without asking" on or off.
+    if (!empty($data['assistant'])) {
+        $held = ws_step_post_box_switch_kept($save['graph'], ws_flow_graph_of($flow));
+        $save['graph'] = $held['graph'];
+        $kept = $held['kept'];
+    }
 
     if (isset($data['draft_rev'])) {
         $save['draft_rev'] = (int) $data['draft_rev'];
     }
 
-    return ws_flow_save_check($viewer, $save, $flow) + array('data' => $save, 'n' => (int) $version['n']);
+    return ws_flow_save_check($viewer, $save, $flow) + array('data' => $save, 'n' => (int) $version['n'], 'kept' => $kept);
 }
 
 /**

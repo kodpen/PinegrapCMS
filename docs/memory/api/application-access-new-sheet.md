@@ -14,7 +14,7 @@ description: Application Access's New application sheet: a drawer in three steps
 
 ## Which starting points are there and what do they tick?
 - `api_app_templates($groups, $contract_scopes, $money_scopes, $oauth_app)` (`includes/api/app_templates.php`, pure but for `lang()`), in order:
-  - AI assistant with sign-in: kind `oauth`, nothing ticked, no secret.
+  - AI assistant with sign-in: kind `oauth`, no secret, Workspace and Tasks ticked with write: `pg_oauth_consent_base_groups()`, the list every consent preset ticks, as this application is their ceiling (`api-mcp-missing-permission.md`); nothing without the Workspace.
   - Automation platform: kind `server`, `api_app_start_choices()` of the automation contract (`application-access-automation.md`).
   - Own integration: kind `server`, nothing ticked.
   - Read-only reporting: kind `server`, the read of every row that has one, no write.

@@ -283,6 +283,76 @@ function pg_calendar_event_messages_cancel_gone($log_user)
 }
 
 /**
+ * The due messages of a reservation that no longer stands: the person had a
+ * placed order of the date, and every one of them was cancelled or refunded
+ * whole. A person without any such order (one written by hand, an order
+ * deleted since) is left as it is.
+ *
+ * @return string SELECT id, name
+ */
+function pg_calendar_event_messages_unreserved_sql()
+{
+    $line = "
+            SELECT 1
+            FROM order_items
+            INNER JOIN orders ON orders.id = order_items.order_id
+            WHERE
+                (order_items.calendar_event_id = email_campaigns.action_item_id)
+                AND (order_items.recurrence_number = email_campaigns.calendar_event_recurrence_number)
+                AND (orders.contact_id = email_recipients.contact_id)" . pg_order_item_active_sql();
+
+    return "SELECT DISTINCT email_campaigns.id, calendar_events.name
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        LEFT JOIN calendar_events ON calendar_events.id = email_campaigns.action_item_id
+        WHERE
+            (email_campaigns.status = 'ready')
+            AND (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.start_time <= NOW())
+            AND (email_recipients.contact_id > 0)
+            AND EXISTS (" . $line . "
+                AND (orders.status <> 'incomplete'))
+            AND NOT EXISTS (" . $line . "
+                AND (orders.status NOT IN ('incomplete', 'cancelled'))
+                AND (order_items.quantity > " . pg_calendar_event_returned_sql() . "))";
+}
+
+/**
+ * Cancels the messages that are due for a reservation whose order was
+ * cancelled or refunded whole: "your event is tomorrow" went to somebody who
+ * holds no place. Asked by the campaign job before it picks recipients, so
+ * an order restored before its message is due loses nothing.
+ *
+ * @param string $log_user
+ * @return int how many were cancelled
+ */
+function pg_calendar_event_messages_cancel_unreserved($log_user)
+{
+    $cancelled = 0;
+
+    foreach ((array) db_items(pg_calendar_event_messages_unreserved_sql()) as $campaign) {
+        $result = db_q(
+            "UPDATE email_campaigns
+            SET status = 'cancelled', last_modified_user_id = '', last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE (id = ?) AND (status = 'ready')",
+            array((string) (int) $campaign['id']));
+
+        if (!$result || (mysqli_affected_rows(db::$con) !== 1)) {
+            continue;
+        }
+
+        $cancelled++;
+
+        log_activity(lang(array(
+            'string' => 'A message about the event "{var:1}" cancelled: its reservation was cancelled or refunded.',
+            'vars'   => array(((string) $campaign['name'] !== '') ? (string) $campaign['name'] : lang('Deleted')),
+        )), $log_user);
+    }
+
+    return $cancelled;
+}
+
+/**
  * Whether an event counts its places on each of its dates: a repeating event
  * with separate, limited reservations. Pure.
  *

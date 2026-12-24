@@ -40,6 +40,7 @@ function workspace_task_bin_census_allowed()
 		'includes/workspace/notify.php::ws_inbox_reach_regained'         => 'a regained channel gives back the inbox lines of its binned tasks too',
 		'includes/workspace/task_fields.php::ws_task_field_held_values'  => 'a binned task\'s field values count, as a restore brings them back',
 		'includes/workspace/task_fields.php::ws_task_field_value_count'  => 'a binned task\'s field values count, as a restore brings them back',
+		'includes/workspace/task_time.php::ws_task_time_lineless_of'     => 'time whose invoice line was taken off is freed for a binned task too, as the unlink frees it',
 		'includes/workspace/task_time.php::ws_task_time_unlink'          => 'a removed invoice frees the time of every task it held, a binned one too',
 		'includes/workspace/task_work.php::ws_checklist_tasks_detach'    => 'a deleted checklist hands its items to every task made of it, a binned one too',
 		'includes/workspace/task_work.php::ws_checklist_tasks_refresh'   => 'a binned task\'s progress stays true for a restore',

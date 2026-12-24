@@ -199,6 +199,13 @@ $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
 
+// The plan is a nightly copy: with the job stopped, "5 days left" stays as it
+// was on the last night and an order would take that night's quantity.
+$stopped_on = erp_stock_plan_stopped_on($marks['planned'], $today);
+$output_stopped = (($stopped_on !== '') && $all_rows)
+    ? '<div class="alert theme-warning mt-7 mb-0" role="status">' . h(lang(array('string' => 'The plan was last worked out on {var:1}: the scheduled task that renews it every night has not run since. Days left, order-by days and quantities are of that day.', 'vars' => prepare_form_data_for_output($stopped_on, 'date', false)))) . '</div>'
+    : '';
+
 echo
 pg_page_shell([
     'title' => lang('Stock Planning'),
@@ -217,6 +224,7 @@ pg_page_shell([
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . $output_stopped . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card my-7">

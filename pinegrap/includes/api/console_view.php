@@ -77,6 +77,7 @@ function api_console_group_labels() {
 		// modules.php); without a line here they showed the bare route prefix.
 		'design'         => lang('Page Design Studio'),
 		'auth'           => lang('Sign-in'),
+		'storefront'     => lang('Storefront'),
 		'devices'        => lang('Devices'),
 		'notifications'  => lang('Notifications'),
 		'push'           => lang('Push notifications'),
@@ -311,7 +312,7 @@ function api_console_endpoints_html($try_hint = '') {
 
 				if ($default !== '') { $notes[] = lang('default') . ' ' . h($default); }
 
-				if (isset($param['description'])) { $notes[] = h($param['description']); }
+				if (isset($param['description'])) { $notes[] = h(api_param_said($param)); }
 
 				$values = isset($param['values']) ? ' data-values="' . h(json_encode(array_values($param['values']))) . '"' : '';
 

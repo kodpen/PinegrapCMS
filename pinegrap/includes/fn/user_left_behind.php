@@ -23,7 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * counts nothing.
  *
  * @param int $user_id
- * @return int[] flows, waiting, tasks, keys, notes, tables
+ * @return int[] bookings, flows, waiting, tasks, keys, notes, tables
  */
 function pg_user_left_behind($user_id)
 {
@@ -31,6 +31,8 @@ function pg_user_left_behind($user_id)
     $workspace = pg_user_ws_load();
     $id = (int) $user_id;
     $queries = array(
+        'bookings' => array('booking_staff', 'user_id', "SELECT COUNT(*) FROM bookings INNER JOIN booking_staff ON booking_staff.id = bookings.staff_id
+            WHERE booking_staff.user_id = '" . $id . "' AND bookings.status IN ('requested', 'confirmed') AND bookings.end_at > '" . time() . "'"),
         'flows'   => array('ws_flows', 'owner_id', "SELECT COUNT(*) FROM ws_flows WHERE owner_id = '" . $id . "' AND status = 'live'"),
         'waiting' => array('ws_scheduled_actions', 'flow_id', "SELECT COUNT(*) FROM ws_scheduled_actions WHERE created_by = '" . $id . "' AND status IN ('active', 'paused') AND flow_id = 0"),
         'tasks'   => array('ws_task_assignees', 'user_id', "SELECT COUNT(*) FROM ws_task_assignees a INNER JOIN ws_tasks t ON t.id = a.task_id
@@ -78,6 +80,7 @@ function pg_user_left_behind_sum($all)
 function pg_user_left_behind_text($counts)
 {
     $labels = array(
+        'bookings' => 'bookings ahead that lose their staff member: {var:1}',
         'flows'   => 'running flows that stop: {var:1}',
         'waiting' => 'scheduled messages and actions that will not run: {var:1}',
         'tasks'   => 'open tasks given to the account: {var:1}',

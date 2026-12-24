@@ -126,6 +126,8 @@ function pg_panel_actions()
         'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_leave' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_leave', 'exempt' => true, 'token' => true, 'write' => true),
+        // What the column wrote of an answer's fill of the open screen.
+        'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
@@ -347,6 +349,8 @@ function pg_panel_actions()
         // role and the token.
         'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'signature_left_list' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
+        'signature_left_run' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // Site Settings > Assistants and agents > Use by person: the figures,
         // and a person's switch saved at once; the handler checks the token,
         // then Administrators only.

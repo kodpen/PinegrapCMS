@@ -705,6 +705,7 @@ if (!$_POST) {
                     seo_analysis_current,
                     contact_group_id,
                     image_name,
+                    enabled,
                     address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
                 FROM products
                 WHERE name = ?";
@@ -1017,6 +1018,10 @@ if (!$_POST) {
                     // value than it had.
                     $row_changed = (mysqli_affected_rows(db::$con) > 0);
 
+                    if (($picture_position !== false) && pg_products_import_picture_leaves_gallery($product_id, $row[$picture_position])) {
+                        $row_changed = true;
+                    }
+
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
                         pg_stock_tracking_sync(array($product_id));
@@ -1055,81 +1060,13 @@ if (!$_POST) {
                         db("DELETE FROM tag_cloud_keywords WHERE (item_id = '" . escape($product_id) . "') AND (item_type = 'product')");
                     }
 
-                    // If a submit form field column exists, then update those fields.
-                    if ($submit_form_fields) {
-                        // Get the custom form page id in order to determine
-                        // if submit form is enabled for this product,
-                        // and so that we can verify field names are valid.
-                        $submit_form_custom_form_page_id = db_value(
-                            "SELECT submit_form_custom_form_page_id
-                            FROM products
-                            WHERE id = '$product_id'");
-
-                        // If a custom form is selected for this product,
-                        // then continue to deal with submit form fields.
-                        if ($submit_form_custom_form_page_id) {
-                            // A field whose cell the workbook cut keeps its
-                            // stored value: its row is not deleted, and its
-                            // emptied cell adds none below.
-                            $keep_sql = '';
-
-                            foreach ($submit_form_fields as $field) {
-                                if (!in_array($field['column'], $row_cut_positions, true)) {
-                                    continue;
-                                }
-
-                                $keep_field_id = (int) db_value(
-                                    "SELECT id
-                                    FROM form_fields
-                                    WHERE
-                                        (name = '" . e($field['name']) . "')
-                                        AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
-
-                                if ($keep_field_id) {
-                                    $keep_sql .= " AND NOT ((action = '" . $field['action'] . "') AND (form_field_id = '" . $keep_field_id . "'))";
-                                }
-                            }
-
-                            // Delete existing submit form fields.
-                            db(
-                                "DELETE FROM product_submit_form_fields
-                                WHERE (product_id = '$product_id')" . $keep_sql);
-
-                            // Loop through the submit form fields in order to add values to the db.
-                            foreach ($submit_form_fields as $field) {
-                                $value = $row[$field['column']];
-
-                                // If there was a value included for this field in the CSV file,
-                                // then continue to deal with this field.
-                                if ($value != '') {
-                                    // Check to make sure that the field actually exists on the custom form
-                                    // in order to make sure that user is not trying to do something funny like trying to
-                                    // set a field on a different form from the one they selected.
-                                    $field_id = db_value(
-                                        "SELECT id
-                                        FROM form_fields
-                                        WHERE
-                                            (name = '" . e($field['name']) . "')
-                                            AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
-
-                                    // If a field was found then continue to add field to database.
-                                    if ($field_id) {
-                                        db(
-                                            "INSERT INTO product_submit_form_fields (
-                                                product_id,
-                                                action,
-                                                form_field_id,
-                                                value)
-                                            VALUES (
-                                                '$product_id',
-                                                '" . $field['action'] . "',
-                                                '$field_id',
-                                                '" . e(trim($value)) . "')");
-                                    }
-                                }
-                            }
-                        }
+                    // A product the row put back on sale gets the keywords it has
+                    // after the row back in the tag cloud.
+                    if (pg_products_import_enables($enabled, $row_2['enabled'])) {
+                        pg_pb_sync_tag_cloud_keywords($product_id, db_value("SELECT keywords FROM products WHERE id = '" . (int) $product_id . "'"), true);
                     }
+
+                    pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 
                     // Only a product the row changed is stamped as edited, by
                     // whom and when: the same file every week would otherwise
@@ -1358,54 +1295,7 @@ if (!$_POST) {
                 
                 pg_audit_record('create', 'products', $product_id);
 
-                // If a submit form field column exists, then update those fields.
-                if ($submit_form_fields) {
-                    // Get the custom form page id in order to determine
-                    // if submit form is enabled for this product,
-                    // and so that we can verify field names are valid.
-                    $submit_form_custom_form_page_id = db_value(
-                        "SELECT submit_form_custom_form_page_id
-                        FROM products
-                        WHERE id = '$product_id'");
-
-                    // If a custom form is selected for this product,
-                    // then continue to deal with submit form fields.
-                    if ($submit_form_custom_form_page_id) {
-                        // Loop through the submit form fields in order to add values to the db.
-                        foreach ($submit_form_fields as $field) {
-                            $value = $row[$field['column']];
-
-                            // If there was a value included for this field in the CSV file,
-                            // then continue to deal with this field.
-                            if ($value != '') {
-                                // Check to make sure that the field actually exists on the custom form
-                                // in order to make sure that user is not trying to do something funny like trying to
-                                // set a field on a different form from the one they selected.
-                                $field_id = db_value(
-                                    "SELECT id
-                                    FROM form_fields
-                                    WHERE
-                                        (name = '" . e($field['name']) . "')
-                                        AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
-
-                                // If a field was found then continue to add field to database.
-                                if ($field_id) {
-                                    db(
-                                        "INSERT INTO product_submit_form_fields (
-                                            product_id,
-                                            action,
-                                            form_field_id,
-                                            value)
-                                        VALUES (
-                                            '$product_id',
-                                            '" . $field['action'] . "',
-                                            '$field_id',
-                                            '" . e(trim($value)) . "')");
-                                }
-                            }
-                        }
-                    }
-                }
+                pg_products_import_submit_form_write($product_id, $submit_form_fields, $row);
 
                 // If submit form, and submit form update are enabled for this product,
                 // and the where field is set to reference code, and the where value is blank or contains carets

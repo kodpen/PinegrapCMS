@@ -171,18 +171,19 @@
     // d-none throughout.
     function show(el, on) { if (el) { el.classList.toggle('d-none', !on); } }
     // One row of a section: the type on the left, its fields in grid columns,
-    // the remove button pushed right, the error under all of it.
-    function rowHtml(kind, index, type, columns, err, removeAction, removeTitle) {
+    // the remove button pushed right, a note and the error under all of it.
+    function rowHtml(kind, index, type, columns, err, removeAction, removeTitle, note) {
         return '<div class="list-group-item' + (err ? ' bg-subtle-danger' : '') + '" data-row="' + kind + '" data-index="' + index + '">' +
             '<div class="row g-3 align-items-center">' +
             '<div class="col-12 md:col-auto d-flex align-items-center gap-3">' + icon(type.icon) + '<span class="fw-medium">' + esc(type.label) + '</span></div>' +
             columns +
             '<div class="col-auto ms-auto"><button type="button" class="btn btn-sm btn-text theme-secondary" data-on="' + removeAction + '" data-index="' + index + '" title="' + esc(removeTitle) + '">' + icon('bi-x-lg') + '</button></div>' +
+            (note || '') +
             '<div class="col-12 small fg-emphasis-danger' + (err ? '' : ' d-none') + '" data-error>' + esc(err) + '</div>' +
             '</div></div>';
     }
     function tagHtml(label, action, index, id, variant) {
-        return '<span class="badge rounded-pill theme-' + variant + ' d-inline-flex align-items-center gap-1 fw-normal">' + esc(label) +
+        return '<span class="badge rounded-pill theme-' + variant + ' d-inline-flex align-items-center gap-1 fw-normal max-w-100 text-wrap text-break text-start">' + esc(label) +
             '<a href="#" class="fg-reset text-decoration-none" data-on="' + action + '" data-index="' + index + '" data-id="' + id + '" title="' + esc(L.remove) + '" aria-label="' + esc(L.remove + ': ' + label) + '"><span aria-hidden="true">&times;</span></a></span>';
     }
 
@@ -389,7 +390,8 @@
                 cols = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3">' + gs + '</div>' +
                     '<div class="col-12 xl:col small fg-secondary">' + esc(L.contactGroupHint) + '</div>';
             }
-            h += rowHtml('condition', i, t, cols, err, 'cond-remove', L.removeCondition);
+            h += rowHtml('condition', i, t, cols, err, 'cond-remove', L.removeCondition,
+                (c.type === 'product group') ? groupReachNote(c.group_ids) : '');
         });
         box.innerHTML = h;
         show($('#pg-if-conditions-all'), S.conditions.length > 1);
@@ -521,6 +523,15 @@
                 : '') +
             '</div></div>';
     }
+    // An offer on a group reaches the products of the group and of every group
+    // under it. The row says how many are on sale; with none the offer would
+    // do nothing.
+    function groupReachNote(ids) {
+        return GROUPS.filter(function (g) { return ids.indexOf(g.id) >= 0; }).map(function (g) {
+            return '<div class="col-12 small ' + (g.reach ? 'fg-secondary' : 'fg-emphasis-warning') + '">' + icon(g.reach ? 'bi-info-circle' : 'bi-exclamation-triangle') + ' ' +
+                fmt(esc(L.groupReach), [esc(g.name), g.reach]) + '</div>';
+        }).join('');
+    }
     function actionGroupPicker(a, i) {
         var h = '<div class="col-12 sm:col-7 lg:col-4 2xl:col-3"><select class="form-control form-control-sm" aria-label="' + esc(L.selectGroupPlaceholder) + '" data-on="act-group" data-index="' + i + '">';
         h += '<option value="">' + esc(GROUPS.length ? L.selectGroupPlaceholder : L.noGroups) + '</option>';
@@ -597,7 +608,8 @@
                     (tags ? '<div class="col-12 lg:col-auto d-flex flex-wrap align-items-center gap-1">' + tags + '</div>' : '') +
                     (a.shipping_method_ids.length < METHODS.length ? '<div class="col-12 sm:col-7 lg:col-3 2xl:col-2">' + sel + '</div>' : '');
             }
-            h += rowHtml('action', i, t, cols, err, 'act-remove', L.removeResult);
+            h += rowHtml('action', i, t, cols, err, 'act-remove', L.removeResult,
+                targetsGroup(a) ? groupReachNote([a.group_id]) : '');
         });
         box.innerHTML = h;
         var menu = $('#pg-if-add-action-menu');
@@ -1170,8 +1182,8 @@
         for (var p = 0; p < PRODUCTS.length; p++) {
             if (!PRODUCTS[p].recycled) { firstProduct = PRODUCTS[p].id; break; }
         }
-        // The deepest group is the most likely campaign target: the top of the
-        // tree is usually "All product groups", which discounts the catalogue.
+        // A group under another is the likelier campaign target: the top of
+        // the tree is usually "All product groups", with no product of its own.
         var firstGroup = 0;
         for (var gi = 0; gi < GROUPS.length; gi++) {
             if (GROUPS[gi].label.indexOf('\u203a') >= 0) { firstGroup = GROUPS[gi].id; break; }

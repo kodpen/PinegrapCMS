@@ -14,7 +14,7 @@ module: sheet_import
 - An empty `enabled` cell puts a new product on sale, as a file without the column does.
 
 ## Which picture does the file write?
-- `pg_products_import_picture_cell()`: a file of the site, by name or by the site's own address. An address on another site is never written; a name that is not in Files leaves a picture that works and is stored where there is none (the file may be uploaded later). Both are named in the result.
+- `pg_products_import_picture_cell()`: a file of the site, by name, by the name the upload made of it (`prepare_file_name()`) or by the site's own address. An address on another site is never written; a name that is not in Files leaves a picture that works and is stored where there is none (the file may be uploaded later). Both are named in the result.
 - Before, either was written over the shop's own picture, and every page drew a broken one.
 
 ## What about a product whose code the shop changed?
@@ -31,8 +31,7 @@ module: sheet_import
 - The ERP reads the product's stock and is not written by an import; an import announces no stock event on purpose (`api/api-webhook-stock-events.md`).
 
 ## What was left?
-- A product put back on sale by the file does not get its tag cloud keywords back, and a file with one `sfc_` or `sfu_` column removes the product's other submit form values: open issues.
 - The result does not say which products are no longer in the file; they keep their last price and stock.
 - A new product from a file with `inventory_quantity` but no `inventory` column does not follow its stock.
 
-Related: docs/memory/commerce/import-products-hunt.md, docs/memory/commerce/product-import-row-refusals.md, docs/memory/commerce/product-import-saved-numbers.md
+Related: docs/memory/commerce/import-products-hunt.md, docs/memory/commerce/product-import-row-refusals.md, docs/memory/commerce/product-import-saved-numbers.md, docs/memory/commerce/product-import-keywords-form-values.md

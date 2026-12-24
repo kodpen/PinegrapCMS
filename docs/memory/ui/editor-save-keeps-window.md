@@ -15,6 +15,7 @@ description: Save in the Word, Excel and image editors (file window, a channel's
 - Artifact Canvas (`pg_image_editor.js`): `sent()` and the SVG save go through `saved()`; replace, copy and new call `keepOpen()`: `opening` is the saved document, `savedAt` gives "Saved", a line says it. New switches to replace on the new file. Close, the discard button and a closed dialog end with the last save (`savedResult`), so the caller's promise still hears it. An unchanged replace writes nothing and stays.
 - A photo drawn on the file itself (base 0) asks `open` again after the save (`Editor.keptHooks`, versions part) and draws the next save on the version kept, else the edits would go in twice; without one the saved file opens afresh.
 - Still closing: a canvas posted to a channel or a note (`url`), one handed back (`callback`). The page loader (`data-pg-image-edit`, `#pg-image-edit=`) reloads the page after Close, not after each save.
+- While a save of a workbook or a document runs, its view is held (`view.hold(true)`): nothing is typed into a view about to be replaced. A field or text changed meanwhile in the file window stays and reads "Unsaved changes"; Save and close then keeps the window. Close pressed on a channel's preview during a save waits for the answer. Leaving the page with unsaved changes asks in both.
 
 ## What did it fix?
 - #12607: Save wrote the file and closed the window; going on with the work meant finding the file and opening it again.

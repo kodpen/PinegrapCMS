@@ -157,22 +157,18 @@ function ws_talk_picture_draw($asker, $row, $args)
         return array('error' => $made['error']);
     }
 
-    $doc = $made['doc'];
-    $png = '';
-
-    // Drawn here where this server draws every part; else a blank of its
-    // size, marked pending for a browser to draw.
-    if (!empty(pg_image_draw_can()['shapes'])) {
-        $png = pg_image_draw_document($doc, function ($src) use ($base) {
-            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
-        });
-    }
-
-    $pending = ($png === '');
+    // Drawn here where this server draws every part, a font file its words
+    // lack fetched first; else a blank of its size, marked pending for a
+    // browser to draw.
+    $drawn = pg_picture_drawing_canvas(json_decode(json_encode($made['doc'])), function ($src) use ($base) {
+        return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+    });
+    $doc = $drawn['doc'];
+    $png = $drawn['data'];
+    $pending = $drawn['pending'];
 
     if ($pending) {
-        $png = ws_canvas_blank_png($bw, $bh, $doc['artboard']['background']);
-        $doc['picture'] = 'pending';
+        $doc->picture = 'pending';
     }
 
     $name = pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'));
@@ -192,7 +188,15 @@ function ws_talk_picture_draw($asker, $row, $args)
     $file = (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'");
 
     // Kept as an agent's version: the Artifact Canvas opens it with its layers.
-    pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $asker['id'], 'agent', true);
+    $layers = pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $asker['id'], 'agent', true);
+
+    // A picture left to a browser is a blank that nothing draws without its
+    // document: it is taken away again.
+    if (!$layers && $pending) {
+        ws_upload_discard($file_id);
+
+        return array('error' => 'The picture could not be saved.');
+    }
 
     // Left to an open panel tab of the person (assistant_talk_pieces.php).
     if ($pending) {
@@ -215,7 +219,8 @@ function ws_talk_picture_draw($asker, $row, $args)
         'width'   => $bw,
         'height'  => $bh,
         'pending' => $pending,
-        'note'    => 'Shown under your answer. For a record, give ' . $file . ' in its pictures (images).',
+        'note'    => 'Shown under your answer. For a record, give ' . $file . ' in its pictures (images).'
+            . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
 

@@ -4957,24 +4957,12 @@ function validate_order_item_for_arrival_date($order_item_id)
     $shipping_method_id = $row['shipping_method_id'];
     // if the requested arrival date is not at once
     if ($arrival_date != '0000-00-00') {
-        // determine if there is a shipping cut-off for the arrival date and shipping method
-        $query = "SELECT
-
-                shipping_cutoffs.date_and_time
-
-            FROM shipping_cutoffs
-
-            LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
-
-            WHERE
-
-                (arrival_dates.arrival_date = ?)
-
-                AND (shipping_cutoffs.shipping_method_id = ?)";
-        $result = db_q($query, array((string) $arrival_date, (string) $shipping_method_id)) or output_error(lang('Query failed.'));
-        // if there is a shipping cut-off, then the order item is valid for the arrival date, because we ignore the product preparation time when there is a shipping cut-off
-        if (mysqli_num_rows($result) > 0) {
-            return true;
+        // The shipping cut-off of an offered arrival date on that day and this
+        // method: a disabled or ended arrival date's cut-off does not count.
+        $shipping_cutoff_date_and_time = pg_arrival_date_cutoff($arrival_date, $shipping_method_id);
+        // if there is a shipping cut-off, then the order item is valid until the cut-off passes, because we ignore the product preparation time when there is a shipping cut-off
+        if ($shipping_cutoff_date_and_time !== '') {
+            return $shipping_cutoff_date_and_time > date('Y-m-d H:i:s');
             // else there is not a shipping cut-off, so determine if the order item is valid for the arrival date by looking at the transit time
         } else {
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
@@ -4987,7 +4975,7 @@ function validate_order_item_for_arrival_date($order_item_id)
                 'country' => $country
             ));
             $delivery_date = $response['delivery_date'];
-            if (!$delivery_date or $delivery_date > $arrival_date) {
+            if (!$delivery_date or $delivery_date > $arrival_date or pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                 return false;
             } else {
                 return true;

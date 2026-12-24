@@ -2502,6 +2502,29 @@ function pg_designer_home_stays_note($names)
 }
 
 /**
+ * What the notice of "Put on the site" says about the drafts that stayed
+ * drafts: the reasons of the first two, then how many more there are. Pure
+ * but for lang().
+ *
+ * @param int   $held    how many stayed drafts
+ * @param array $reasons a sentence for each (pg_designer_design_set_draft())
+ * @return string '' when none did
+ */
+function pg_designer_held_note($held, $reasons)
+{
+    $parts = array_slice(array_values(array_filter(array_map('strval', (array)$reasons), 'strlen')), 0, 2);
+    $more  = (int)$held - count($parts);
+
+    if ($more === 1) {
+        $parts[] = lang('One more draft stays off the site.');
+    } elseif ($more > 1) {
+        $parts[] = str_replace('{var}', (string)$more, lang('{var} more drafts stay off the site.'));
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
  * Every page of a design taken off the site, or every draft of it put back
  * on (the designs list): the move the editor's save makes for one page
  * (pg_designer_save_page()) - into the private drafts folder with the folder
@@ -2514,13 +2537,14 @@ function pg_designer_home_stays_note($names)
  * @param bool  $on   true: off the site; false: on it
  * @param array $user
  * @return array ok, error, changed, home (pages kept on the site as the home page),
- *               home_names (their names), held (drafts a prototype link holds
- *               until they are approved)
+ *               home_names (their names), held (drafts that stayed drafts because
+ *               an experiment, a release bundle or a prototype link holds them),
+ *               reasons (why, one sentence for each of them)
  */
 function pg_designer_design_set_draft($style_id, $on, $user)
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0);
+    $out = array('ok' => false, 'error' => '', 'changed' => 0, 'home' => 0, 'home_names' => array(), 'held' => 0, 'reasons' => array());
 
     if (!pg_page_draft_ready()) {
         $out['error'] = lang('Drafts are not available on this site yet.');
@@ -2565,9 +2589,19 @@ function pg_designer_design_set_draft($style_id, $on, $user)
             log_activity(lang(array('string' => 'page ({var:1}) was taken off the site as a draft', 'vars' => array($r['page_name']))), $who);
         } else {
             if (!$draft) continue;
-            // A draft waiting for a prototype link's approval stays a draft.
+            // A draft an open experiment or release bundle holds stays a
+            // draft, as a save that would publish it is refused.
+            $hold = function_exists('pg_experiment_variant_hold_message')
+                ? pg_experiment_variant_hold_message($pid, (string)$r['page_name']) : '';
+            if ($hold !== '') { $out['held']++; $out['reasons'][] = $hold; continue; }
             $audit_before = pg_audit_fetch('page', $pid);
-            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) { $out['held']++; continue; }
+            // So does one waiting for a prototype link's approval.
+            if (!pg_page_draft_move($pid, false, (int)$r['page_folder'], $uid)) {
+                $out['held']++;
+                $out['reasons'][] = function_exists('pg_proto_approval_hold_message')
+                    ? pg_proto_approval_hold_message($pid, (string)$r['page_name']) : '';
+                continue;
+            }
             pg_audit_record('update', 'page', $pid, $audit_before);
             log_activity(lang(array('string' => 'page ({var:1}) was published', 'vars' => array($r['page_name']))), $who);
         }
@@ -3596,7 +3630,9 @@ function pg_designer_design_targets($folder_id = 0, $exclude_style_id = 0)
  * the design's pages and a new tab, or add_system_style.php for a new design;
  * move - ?pick_page=, the page as a tab that moves on publish; copy -
  * ?copy_page=, a copy of it as a new draft tab. The editor reads the
- * parameters (pg_designer_start_action()).
+ * parameters (pg_designer_start_action()). Under the chosen design a new page
+ * is asked for with the design's own header and footer or blank (&frame=1,
+ * pg_design_frame()).
  *
  * Printed once per screen; a second call returns ''.
  */
@@ -3619,6 +3655,9 @@ function pg_designer_target_modal()
         'new_text'   => lang('Start an empty design with this page.'),
         'folder'     => lang('Used by this folder'),
         'pages'      => lang('Pages'),
+        'frame_ask'  => lang('What the new page starts with'),
+        'frame'      => lang('With this design\'s header and footer'),
+        'blank'      => lang('Blank page'),
         'empty'      => lang('There is no design yet.'),
         'loading'    => lang('Loading...'),
         'failed'     => lang('The list could not be fetched.'),
@@ -3647,12 +3686,43 @@ function pg_designer_target_modal()
             var go = document.getElementById("pgDesignTargetGo");
             var opts = {};
             var esc = function (v) { var d = document.createElement("div"); d.textContent = String(v == null ? "" : v); return d.innerHTML; };
-            var row = function (value, title, sub, checked, badge) {
+            // The shared components a new page of a design starts with, by
+            // design id: asked for once, when the design is chosen.
+            var frames = {};
+            var row = function (value, title, sub, checked, badge, name) {
                 return "<label class=\"list-group-item list-group-item-action d-flex gap-3 align-items-center\">" +
-                    "<input class=\"radio flex-shrink-0 m-0\" type=\"radio\" name=\"pg_design_target\" value=\"" + esc(value) + "\"" + (checked ? " checked" : "") + ">" +
-                    "<span class=\"flex-grow-1 text-truncate\"><span class=\"fw-semibold\">" + esc(title) + "</span>" +
+                    "<input class=\"radio flex-shrink-0 m-0\" type=\"radio\" name=\"" + (name || "pg_design_target") + "\" value=\"" + esc(value) + "\"" + (checked ? " checked" : "") + ">" +
+                    "<span class=\"flex-grow-1 " + (name ? "min-w-0 text-break" : "text-truncate") + "\"><span class=\"fw-semibold\">" + esc(title) + "</span>" +
                     (badge ? " <span class=\"badge theme-primary fw-normal ms-1\">" + esc(badge) + "</span>" : "") +
                     (sub ? "<span class=\"d-block small fg-secondary\">" + esc(sub) + "</span>" : "") + "</span></label>";
+            };
+            // Under the chosen design: with its header and footer, or blank.
+            // A design whose pages share none shows no choice.
+            var choice = function () {
+                var old = document.getElementById("pgDesignTargetFrame");
+                var c = list.querySelector("input[name=pg_design_target]:checked");
+                var id = (c && c.value !== "new" && opts.mode !== "move" && opts.mode !== "copy") ? c.value : "";
+                if (old && old.getAttribute("data-design") === id) return;
+                if (old) old.remove();
+                if (!id) return;
+                if (!frames[id]) {
+                    frames[id] = window.pgTokenFetch({ action: "designer", sub_action: "design_targets", frame_style_id: id })
+                    .then(function (res) { return (res && res.status === "success" && res.parts) || []; })
+                    .catch(function () { delete frames[id]; return []; });
+                }
+                frames[id].then(function (parts) {
+                    var now = list.querySelector("input[name=pg_design_target]:checked");
+                    if (!parts.length || now !== c || document.getElementById("pgDesignTargetFrame")) return;
+                    var box = document.createElement("div");
+                    box.id = "pgDesignTargetFrame";
+                    box.className = "list-group-item ps-5";
+                    box.setAttribute("data-design", id);
+                    box.setAttribute("role", "radiogroup");
+                    box.setAttribute("aria-label", T.frame_ask);
+                    box.innerHTML = "<div class=\"list-group\">" + row("1", T.frame, parts.join(", "), true, "", "pg_design_frame") +
+                        row("", T.blank, "", false, "", "pg_design_frame") + "</div>";
+                    c.closest("label").insertAdjacentElement("afterend", box);
+                });
             };
             var target = function () {
                 var c = list.querySelector("input[name=pg_design_target]:checked");
@@ -3671,9 +3741,11 @@ function pg_designer_target_modal()
                 var url = "edit_system_style.php?id=" + encodeURIComponent(c.value);
                 if (opts.mode === "move") return url + "&pick_page=" + encodeURIComponent(opts.page) + from;
                 if (opts.mode === "copy") return url + "&copy_page=" + encodeURIComponent(opts.page) + from;
-                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from + place;
+                // The editor starts blank by itself when the design has none.
+                var f = list.querySelector("input[name=pg_design_frame]:checked");
+                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from + place + (f && !f.value ? "" : "&frame=1");
             };
-            list.addEventListener("change", function () { go.disabled = !target(); });
+            list.addEventListener("change", function () { go.disabled = !target(); choice(); });
             list.addEventListener("dblclick", function (e) { if (e.target.closest("label") && target()) go.click(); });
             go.addEventListener("click", function () {
                 var url = target();
@@ -3701,6 +3773,7 @@ function pg_designer_target_modal()
                         if (mode === "add") html += row("new", T.new_design, T.new_text, !(res.designs || []).length, "");
                         list.innerHTML = html || "<div class=\"list-group-item small fg-secondary\">" + esc(T.empty) + "</div>";
                         go.disabled = !target();
+                        choice();
                         var c = list.querySelector("input:checked");
                         if (c) c.focus();
                     })
@@ -10206,6 +10279,7 @@ function _pg_tpl_folders($tpl, $user_id)
             $parent = (int)$out[$parent_key];
             $id = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '$parent' AND folder_name = '" . e($name) . "' ORDER BY folder_id LIMIT 1");
             if ($id > 0) {
+                pg_cloudflare_note_files(array(), array($id));
                 db("UPDATE folder SET folder_access_control_type = '" . e($access) . "' WHERE folder_id = '$id'");
             } else {
                 $id = $make($name, $parent, $access);
@@ -11368,10 +11442,10 @@ function pg_design_template_install($template_id, $user, $opts = array())
 
 // The flags a template widget shows a part for, as a first-time visitor sees
 // the page: signed out, looking at a record that exists, at a list page
-// whose address names no value, at a listing that found records (the
-// preview repeats a listing's card three times). Every other flag (signed
-// in, has orders, just submitted, a list that found nothing...) is off in a
-// preview.
+// whose address names no value, at a listing that found records. Every other
+// flag (signed in, has orders, just submitted, a list that found nothing...)
+// is off in a preview, but for a flag of the sample row drawn
+// (_pg_tpl_preview_bind()).
 function _pg_tpl_preview_flag_on($flag)
 {
     return in_array((string)$flag, array('is_signed_out', 'record_found', 'no_filter_value', 'has_records'), true);
@@ -11379,11 +11453,14 @@ function _pg_tpl_preview_flag_on($flag)
 
 // A template tree made drawable without a site: every shared component the
 // tree names is put in its place, every widget is drawn from its own layout
-// with the words and pictures the canvas shows (its data bindings dropped),
-// a listing repeats its card three times (fewer when its own limit is
-// lower: a buy box lists one product), and a widget whose layout the editor
-// builds ('starter') is left out.
-function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
+// with its bindings turned into the template's samples or, where it ships
+// none, left with the words and pictures the canvas shows
+// (_pg_tpl_preview_bind()). A listing draws a card a sample, three at most
+// (fewer when its own limit is lower: a buy box lists one product), and one
+// card when it has no sample (_pg_tpl_preview_context()). A widget whose
+// layout the editor builds ('starter') is left out, but for the sign-in ones
+// (_pg_tpl_preview_starter_tree()). $context: the widget being drawn.
+function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $context = null)
 {
     if (!is_array($node) || $depth > 60) return null;
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
@@ -11395,35 +11472,35 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $rows = 3)
         if (isset($node['props']['templateWidget'])) {
             $key = (string)$node['props']['templateWidget'];
             $w = isset($tpl['widgets'][$key]) ? $tpl['widgets'][$key] : null;
-            if (!$w || !isset($w['tree']) || !is_array($w['tree'])) return null;
+            if (!$w || !isset($w['tree'])) return null;
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
+            $layout = ($w['tree'] === 'starter') ? _pg_tpl_preview_starter_tree(pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())) : $w['tree'];
+            if (!is_array($layout)) return null;
             $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
-                          'children' => isset($w['tree']['children']) ? $w['tree']['children'] : array());
-            $most = isset($w['config']['max_results']) ? (int)$w['config']['max_results'] : 0;
-            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, ($most > 0) ? min(3, $most) : 3);
+                          'children' => isset($layout['children']) ? $layout['children'] : array());
+            return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, _pg_tpl_preview_context($tpl, $w));
         }
         return null;
     }
-    if (isset($node['props']['_bindings']['eo_visible_if'])
-        && !_pg_tpl_preview_flag_on($node['props']['_bindings']['eo_visible_if'])) {
-        return null;
-    }
-    if (isset($node['props']) && is_array($node['props'])) unset($node['props']['_bindings']);
+    $node = _pg_tpl_preview_bind($node, $tpl, $context);
+    if ($node === null) return null;
     $children = array();
     foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
         if (is_array($child) && isset($child['type']) && $child['type'] === 'loop_area') {
-            // The repeated part: the sample records.
-            $inner = array();
-            foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
-                $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $rows);
-                if ($r !== null) $inner[] = $r;
-            }
-            for ($i = 0; $i < $rows; $i++) {
-                foreach ($inner as $r) $children[] = $r;
+            // The repeated part: the sample records. A list inside a record
+            // is drawn once, in that record.
+            $rows = ($context && !$context['row']) ? $context['rows'] : array(null);
+            foreach ($rows as $row) {
+                $inner = $context;
+                if ($row) $inner['row'] = $row;
+                foreach ((isset($child['children']) && is_array($child['children'])) ? $child['children'] : array() as $c) {
+                    $r = _pg_tpl_preview_tree($c, $tpl, $depth + 1, $inner);
+                    if ($r !== null) $children[] = $r;
+                }
             }
             continue;
         }
-        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $rows);
+        $r = _pg_tpl_preview_tree($child, $tpl, $depth + 1, $context);
         if ($r !== null) $children[] = $r;
     }
     $node['children'] = $children;
@@ -11600,13 +11677,13 @@ function _pg_tpl_preview_assets($tpl, $page_key)
  *
  * Returns the whole HTML document, or '' when the template or the page is
  * not one a preview can show (pg_design_template_preview_pages(),
- * pg_design_template_email_pages()).
+ * pg_design_template_visitor_pages(), pg_design_template_email_pages()).
  */
 function pg_design_template_preview_html($template_id, $page_key, $look = '', $palette = '', $link = '#')
 {
     $tpl = pg_design_template($template_id);
     if (!$tpl) return '';
-    $pages = pg_design_template_preview_pages($tpl) + pg_design_template_email_pages($tpl);
+    $pages = pg_design_template_preview_pages($tpl) + pg_design_template_visitor_pages($tpl) + pg_design_template_email_pages($tpl);
     if (!isset($pages[$page_key])) return '';
     $page = null;
     foreach ($tpl['pages'] as $p) {
@@ -11641,6 +11718,8 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     $head .= '<style>form{pointer-events:none}</style>';
     $foot = ($fw['js'] !== '') ? '<script src="' . h($fw['js']) . '"></script>' : '';
     $foot .= '<script>try{parent.postMessage({pgDesignPreview:' . json_encode((string)$page_key) . '},"*")}catch(e){}</script>';
+    $html = pg_sw_hide_empty_fields($html);
+    $foot .= _pg_tpl_preview_foot($html);
 
     $html = preg_replace('~<!--pg-active:(?:begin|end)-->~', '', $html);
     $html = preg_replace('~<html lang="[^"]*">~', '<html lang="' . h(lang(array('info' => true))) . '">', $html, 1);

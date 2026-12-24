@@ -23,7 +23,8 @@ module: ready_reports
 - Visitor Summaries: `visitors_over_time` with the card's 1, 7 or 30 days; before, the saved reports list.
 - Visitor map: `visitors_by_country` with its days; before, the overview `visitors.php?p=…`.
 - On the site now: `visitors_by_page` for today (its rows are the pages people came in on); before, the saved reports list.
-- Dashboard figures (#14886): the Visits today tile opens `visitors_over_time` for today, Online now `visitors_by_page` for today, the "since your last sign-in" visits chip `visitors_over_time` on its own 30 days (the span since a sign-in varies), the Pipeline card's Visits and Page views boxes `visitors_over_time` for the card's 1, 7 or 30 days (`pg_dashboard_v2_pipeline_visits_url()`). Before, all led to the saved reports list. Only the Get report shortcut still opens that list.
+- Dashboard figures (#14886): the Visits today tile opens `visitors_over_time` for today, Online now `visitors_by_page` for today, the "since your last sign-in" visits chip `visitors_over_time` on the days since that sign-in (`pg_dashboard_v2_chip_url()`, `start_*` and `stop_*` in place of `&p=`, #19088).
+- The Pipeline card's Visits and Page views boxes `visitors_over_time` for the card's 1, 7 or 30 days (`pg_dashboard_v2_pipeline_visits_url()`). Before, all led to the saved reports list. Only the Get report shortcut still opens that list.
 - The cards and the screen share one gate (role below 3 or `manage_visitors`), so a link never leads to Access denied.
 
 ## What does Save do?

@@ -632,6 +632,13 @@ function mp_listing_images($product_id, $image_name) {
 
 	}
 
+	// A picture deleted from Files, or in a folder visitors cannot open, leaves
+	// its name on the product. The marketplace fetches the address, finds
+	// nothing there and rejects the listing.
+	require_once(dirname(__FILE__) . '/../../fn/product_pictures.php');
+
+	$names = pg_product_pictures_keep_open($names, pg_product_pictures_open($names));
+
 	$urls = array();
 
 	foreach ($names as $name) {

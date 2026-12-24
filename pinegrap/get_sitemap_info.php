@@ -376,8 +376,16 @@ function get_sitemap_info(&$records = null) {
                         continue;
                     }
 
+                    // A filter that cannot be applied closes the list, so the sitemap
+                    // lists none of its records.
+                    $filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+
+                    if ($filters_closed) {
+                        $sql_where = " AND (0 = 1)";
+                    }
+
                     // Loop through all filters in order to prepare SQL.
-                    foreach ($filters as $filter) {
+                    foreach ($filters_closed ? array() : $filters as $filter) {
                         // get operand 1
                         $operand_1 = '';
                         
@@ -480,8 +488,8 @@ function get_sitemap_info(&$records = null) {
                                     $operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
                                 }
 
-                            // else if this custom field is a file upload field, then prepare operand so it contains file name
-                            } else if ($field_type == 'file upload') {
+                            // else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
+                            } else if (in_array($field_type, array('file upload', 'signature'), true)) {
                                 $operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 
                             // else this custom field has any other type, so prepare operand in the default way

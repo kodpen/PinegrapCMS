@@ -367,6 +367,12 @@ function pg_record_revision_before($form_id)
  */
 function pg_record_revision_after($form_id, $before, $source, $user_id)
 {
+    // Every save that changes a record's answers ends here, also for a form
+    // that keeps no revisions: its application entry follows the answers.
+    if (function_exists('pg_application_entry_recheck')) {
+        pg_application_entry_recheck($form_id);
+    }
+
     if (!is_array($before)) {
         return 0;
     }
@@ -378,6 +384,15 @@ function pg_record_revision_after($form_id, $before, $source, $user_id)
     }
 
     $form_id = (int) $after['form_id'];
+
+    // Taken off the site by this save: the name it was found under is kept
+    // (includes/fn/record_old_address.php).
+    $record_before = json_decode((string) $before['record_json'], true);
+
+    if (function_exists('pg_record_old_address_taken_off')
+        && pg_record_old_address_leaves($record_before, json_decode((string) $after['record_json'], true))) {
+        pg_record_old_address_taken_off($form_id, (int) $before['page_id'], (string) $record_before['address_name']);
+    }
 
     $latest = (string) db_value(
         "SELECT values_hash

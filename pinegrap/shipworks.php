@@ -222,6 +222,7 @@ switch ($_REQUEST['action'] ?? '') {
                 orders.billing_phone_number,
                 orders.billing_email_address,
                 orders.status,
+                (" . pg_pick_payment_ready_sql() . ") AS payment_ready,
                 contacts.member_id
             FROM orders
             LEFT JOIN contacts ON orders.contact_id = contacts.id
@@ -336,6 +337,12 @@ switch ($_REQUEST['action'] ?? '') {
 
                     $output_notes = '';
 
+                    // Pack and the waves hold an order until its money is in;
+                    // whoever ships from the feed has to be told.
+                    if (empty($order['payment_ready'])) {
+                        $output_notes .= '<Note>Payment has not been received yet.</Note>';
+                    }
+
                     // Loop through the form fields in order to output a note for each field.
                     foreach ($form_fields as $form_field) {
                         // If the label is not blank, then use it.
@@ -371,6 +378,23 @@ switch ($_REQUEST['action'] ?? '') {
                         LEFT JOIN products ON order_items.product_id = products.id
                         WHERE order_items.ship_to_id = '" . $ship_to['id'] . "'
                         ORDER BY order_items.id ASC");
+
+                    // A bundle is one item here, as it was sold; what goes into
+                    // the box for the whole line is a note, so its units and
+                    // weight are not counted twice.
+                    $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
+                    foreach ($order_items as $order_item) {
+                        $contents = array();
+
+                        foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
+                            $contents[] = $content['units'] . ' x ' . trim($content['code'] . ' ' . $content['name']);
+                        }
+
+                        if ($contents) {
+                            $output_notes .= '<Note>' . pg_product_feed_xml_text('Put in the box for ' . $order_item['quantity'] . ' x ' . $order_item['product_name'] . ': ' . implode(', ', $contents)) . '</Note>';
+                        }
+                    }
 
                     $output_items = '';
 

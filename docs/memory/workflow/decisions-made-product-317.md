@@ -9,6 +9,7 @@ description: Decisions made, product part 317 (2026-12-23), the architect's call
 ## Is a product only a pickup location holds removed from the cart before pickup can be chosen? (architect, 2026-12-23, #18853)
 - Before: with no method chosen yet the cart was counted at the main warehouse alone, so a product only a pickup location held was taken out before the buyer could choose pickup.
 - Architect (2026-12-23): while no recipient has a method, a cart the main warehouse cannot cover is counted at one enabled pickup location that covers it alone. Locations are never added up (#5042).
+- Every open pickup location that alone covers the whole cart is offered then, and the deliveries are hidden (#18853).
 - Then only the methods of the place holding the cart are offered: delivery methods are hidden while the main warehouse cannot cover it.
 - Unchanged: completing the order, the hold on stock, the count once a method is chosen; a cart no place covers is cut as before.
 - Why no new decision was needed: the pickup filter already offers a method only while its place holds the cart; this is the same rule read from the other side.

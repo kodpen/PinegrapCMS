@@ -327,6 +327,10 @@ if ($_POST) {
         if ($result['success']) {
             log_activity(lang(array('string' => 'erp document ({var:1}) was cancelled', 'vars' => $invoice['full_number'])), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The document has been cancelled.'));
+
+            foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
+                $liveform->add_warning($stock_warning);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -943,17 +947,31 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 // The delivery note for what this invoice sold: the one written, or the way
 // to write it. The usual order is invoice first, note second, so the button
 // sits here; the note opens filled in from the invoice (its order's goods and
-// address, or its own lines) and ties itself to the invoice.
+// address, or its own lines) and ties itself to the invoice. An order whose
+// goods go to several addresses has a card instead, with each one's note.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 $output_waybill_button = '';
+$output_waybill_card = '';
 if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelled && ((string) $invoice['status'] !== 'draft') && function_exists('erp_waybills_for_invoice')) {
     $invoice_waybills = erp_waybills_for_invoice($invoice_id);
-    if (!$invoice_waybills && ((int) $invoice['order_id'] > 0)) {
-        $invoice_waybills = erp_waybills_for_order((int) $invoice['order_id']);
+    $waybill_order_id = (int) $invoice['order_id'];
+    $waybill_addresses = ($waybill_order_id > 0) ? erp_waybill_addresses_read($waybill_order_id) : null;
+
+    if (($waybill_addresses !== null) && $waybill_addresses['several']) {
+        $waybill_order_open = in_array((string) db_value("SELECT status FROM orders WHERE id = '" . $waybill_order_id . "' LIMIT 1"), erp_order_billable_statuses(), true);
+        $output_waybill_card = erp_waybill_addresses_invoice_card($waybill_addresses, $invoice_id, $waybill_order_open, !$erp_readonly);
+
+        // A note tied to the invoice by hand is not one of the order's.
+        $invoice_waybills = erp_waybill_invoice_other_notes($invoice_waybills, $waybill_order_id, $waybill_order_id);
+    } elseif ($waybill_order_id > 0) {
+        $invoice_waybills = array_column(array_merge($invoice_waybills, erp_waybills_for_order($waybill_order_id)), null, 'id');
     }
 
-    if ($invoice_waybills) {
-        $output_waybill_button = '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybills[0]['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybills[0]['full_number']) . '</a>';
-    } elseif (!$erp_readonly) {
+    foreach ($invoice_waybills as $invoice_waybill) {
+        $output_waybill_button .= '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybill['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybill['full_number']) . '</a>';
+    }
+
+    if (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
     }
 }
@@ -1450,6 +1468,7 @@ $output_recurring = '';
 if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_ready() && ((string) $invoice['direction'] === 'sales') && ((string) $invoice['doc_type'] === 'invoice')) {
     $recurrence = erp_invoice_recurrence_of($invoice_id);
     $recur_refusal = erp_invoice_recurring_refusal($invoice);
+    $recur_refusal = ($recur_refusal !== '') ? $recur_refusal : erp_invoice_recurring_written_refusal($invoice_id);
     $recur_readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
     $recur_body = '';
 
@@ -1635,6 +1654,7 @@ pg_page_shell([
                 </div>
             </div>
             ' . $output_stock . '
+            ' . $output_waybill_card . '
             ' . $output_edoc . '
             ' . $output_mail . '
             ' . $output_recurring . '

@@ -395,7 +395,7 @@ function pg_booking_manage_move($row, $service, $start, $now)
     $id = (int) $row['id'];
     $staff_id = (int) $row['staff_id'];
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes']);
     $lock = pg_booking_lock_name($staff_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {

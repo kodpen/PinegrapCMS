@@ -636,6 +636,60 @@ a:hover > .card,
 
 /* ── On paper (Ctrl+P, save as PDF) ──────────────────────────────────────── */
 
+/* ── A browser without scripts ──────────────────────────────────────────── */
+
+/*
+ * What Bootstrap opens with a script is closed for good in a browser that runs
+ * none: a phone's menu, an answer, a tab, a slide. It stands open there. A
+ * picture of a page (data-pg-still, design_preview.php) runs no script either
+ * and shows the page as the others see it.
+ */
+@media (scripting: none) {
+    :root:not([data-pg-still]) .collapse:not(.show) {
+        display: block;
+    }
+
+    :root:not([data-pg-still]) :is(.navbar-toggler, .offcanvas .btn-close, .carousel-control-prev, .carousel-control-next, .carousel-indicators) {
+        display: none;
+    }
+
+    :root:not([data-pg-still]) .tab-content > .tab-pane {
+        display: block;
+        opacity: 1;
+    }
+
+    :root:not([data-pg-still]) .tab-content > .tab-pane + .tab-pane {
+        margin-top: 1.5rem;
+    }
+
+    :root:not([data-pg-still]) :is(.dropdown, .dropup, .dropend, .dropstart, .btn-group):is(:hover, :focus-within) > .dropdown-menu {
+        display: block;
+        margin-top: 0;
+    }
+
+    :root:not([data-pg-still]) .offcanvas {
+        position: static;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        visibility: visible;
+        transform: none;
+    }
+
+    /* A row of slides is moved sideways by hand. */
+    :root:not([data-pg-still]) .carousel-inner {
+        display: flex;
+        overflow-x: auto;
+    }
+
+    :root:not([data-pg-still]) .carousel-inner > .carousel-item {
+        display: block;
+        flex: 0 0 100%;
+        margin-right: 0;
+        opacity: 1;
+    }
+}
+
 /*
  * A visitor's printed page is its content: the brand and the address stay,
  * what can only be pressed goes. A dark page or section is printed in ink,
@@ -846,6 +900,7 @@ a:hover > .card,
         --pg-secondary-fg: #212529 !important;
         --pg-secondary-fg-rgb: 33, 37, 41 !important;
         --pg-danger-fg-rgb: 220, 53, 69 !important;
+        --pg-success-fg-rgb: initial !important;
     }
 
     [class*="text-bg-"],

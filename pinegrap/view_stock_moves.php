@@ -115,14 +115,25 @@ $stock_default = pg_stock_pick_default($stock_locations);
 $stock_posted_from = (string) $liveform->get_field_value('transfer_from');
 $stock_posted_to = (string) $liveform->get_field_value('transfer_to');
 
+// Until something was typed the units come from the location the history is
+// filtered by, else the default, and go to the first other one that is on.
+$stock_from_id = ($stock_posted_from !== '') ? (int) $stock_posted_from : ($stock_filters['location_id'] ? $stock_filters['location_id'] : $stock_default);
+$stock_to_id = (int) $stock_posted_to;
+
+foreach ($stock_locations as $stock_location) {
+    if ($stock_to_id === 0 && ((int) $stock_location['enabled'] === 1) && ((int) $stock_location['id'] !== $stock_from_id)) {
+        $stock_to_id = (int) $stock_location['id'];
+    }
+}
+
 foreach ($stock_locations as $stock_location) {
     $stock_id = (int) $stock_location['id'];
     $stock_name = h($stock_location['name']) . (((int) $stock_location['enabled'] === 1) ? '' : ' (' . h(lang('Off')) . ')');
     $stock_location_options .= '<option value="' . $stock_id . '"' . (($stock_filters['location_id'] === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
-    $stock_transfer_from .= '<option value="' . $stock_id . '"' . ((($stock_posted_from !== '') ? ((int) $stock_posted_from === $stock_id) : ($stock_id === $stock_default)) ? ' selected' : '') . '>' . $stock_name . '</option>';
+    $stock_transfer_from .= '<option value="' . $stock_id . '"' . (($stock_from_id === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
 
     if ((int) $stock_location['enabled'] === 1) {
-        $stock_transfer_to .= '<option value="' . $stock_id . '"' . (((int) $stock_posted_to === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
+        $stock_transfer_to .= '<option value="' . $stock_id . '"' . (($stock_to_id === $stock_id) ? ' selected' : '') . '>' . $stock_name . '</option>';
     }
 }
 
@@ -133,12 +144,25 @@ foreach (pg_stock_move_reason_labels() as $stock_reason => $stock_label) {
 }
 
 $stock_has_filter = ($stock_filters_query !== '');
-$stock_transfer_open = $liveform->check_form_errors();
-$stock_transfer_product = ($stock_transfer_open || ((string) $liveform->get_field_value('transfer_product') !== ''))
+// ?transfer=1 opens the dialog: the Stock locations card leads here from a
+// location that is being turned off with units in it.
+$stock_transfer_refused = $liveform->check_form_errors();
+$stock_transfer_open = $stock_transfer_refused || (isset($_GET['transfer']) && ($_GET['transfer'] === '1'));
+$stock_transfer_product = ($stock_transfer_refused || ((string) $liveform->get_field_value('transfer_product') !== ''))
     ? (string) $liveform->get_field_value('transfer_product')
     // The filter's own reference: a history opened by #id transfers that
     // product, not the first one carrying its SKU.
     : ($stock_product_filter ? $stock_product_text : '');
+
+// The products of the location the history is filtered by, offered in the
+// dialog's Product box.
+$stock_transfer_products = '';
+
+if ($stock_filters['location_id'] && $stock_locations) {
+    foreach (pg_stock_location_products($stock_filters['location_id']) as $stock_held_product) {
+        $stock_transfer_products .= '<option value="' . h($stock_held_product['reference']) . '">' . h(trim($stock_held_product['short_description'] . ' (' . pg_format_number($stock_held_product['quantity'], 0) . ')')) . '</option>';
+    }
+}
 
 $stock_field_error = function ($field) use ($liveform) {
     return $liveform->check_field_error($field) ? ' is-invalid' : '';
@@ -161,7 +185,7 @@ $stock_autofocus = function ($field) use ($stock_autofocus_field) {
 
 $stock_toolbar = pg_screen_toolbar(array(
     'primary' => $stock_locations
-        ? '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#stock_transfer_dialog"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Transfer') . '</button>'
+        ? '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#stock_transfer_dialog"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Stock transfer') . '</button>'
         : array('label' => lang('Add a stock location'), 'url' => pg_settings_link('commerce', 'pgset-stock-locations'), 'icon' => 'bi-plus-circle'),
     'search' => '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
                     <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
@@ -220,7 +244,7 @@ echo
 <dialog class="dialog pg-dialog-centered" id="stock_transfer_dialog" aria-labelledby="stock_transfer_dialog_label"' . ($stock_transfer_open ? ' data-pg-open-on-load' : '') . '>
     <form class="d-contents" action="view_stock_moves.php" method="post">
         <div class="dialog-header">
-            <h5 class="dialog-title" id="stock_transfer_dialog_label"><i class="bi bi-arrow-left-right me-3" aria-hidden="true"></i>' . lang('Transfer') . '</h5>
+            <h5 class="dialog-title" id="stock_transfer_dialog_label"><i class="bi bi-arrow-left-right me-3" aria-hidden="true"></i>' . lang('Stock transfer') . '</h5>
             <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
         </div>
         <div class="dialog-body">
@@ -229,15 +253,16 @@ echo
             <p class="form-text mt-0">' . lang('Moves units of one product from one location to another. The product\'s total stays the same.') . '</p>
             <div class="mb-5">
                 <label class="form-label" for="transfer_product">' . lang('Product') . '</label>
-                <input type="text" class="form-control' . $stock_field_error('transfer_product') . '" id="transfer_product" name="transfer_product"' . $stock_autofocus('transfer_product') . ' value="' . h($stock_transfer_product) . '" placeholder="' . h(lang('SKU or #id')) . '" required />
+                <input type="text" class="form-control' . $stock_field_error('transfer_product') . '" id="transfer_product" name="transfer_product"' . $stock_autofocus('transfer_product') . ' value="' . h($stock_transfer_product) . '" placeholder="' . h(lang('SKU or #id')) . '"' . (($stock_transfer_products !== '') ? ' list="stock_transfer_products"' : '') . ' required />' . (($stock_transfer_products !== '') ? '
+                <datalist id="stock_transfer_products">' . $stock_transfer_products . '</datalist>' : '') . '
             </div>
             <div class="row gx-3 mb-5">
                 <div class="col-6">
-                    <label class="form-label" for="transfer_from">' . lang('From') . '</label>
+                    <label class="form-label" for="transfer_from">' . lang('From location') . '</label>
                     <select class="form-control' . $stock_field_error('transfer_from') . '" id="transfer_from" name="transfer_from"' . $stock_autofocus('transfer_from') . '>' . $stock_transfer_from . '</select>
                 </div>
                 <div class="col-6">
-                    <label class="form-label" for="transfer_to">' . lang('To') . '</label>
+                    <label class="form-label" for="transfer_to">' . lang('To location') . '</label>
                     <select class="form-control' . $stock_field_error('transfer_to') . '" id="transfer_to" name="transfer_to"' . $stock_autofocus('transfer_to') . '>' . $stock_transfer_to . '</select>
                 </div>
             </div>
@@ -252,12 +277,13 @@ echo
         </div>
         <div class="dialog-footer">
             <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Cancel') . '</button>
-            <button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>' . lang('Transfer') . '</button>
+            <button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>' . lang('Stock transfer') . '</button>
         </div>
     </form>
 </dialog>
 <script>
-    // A refused transfer comes back with its dialog open and its fields kept.
+    // A refused transfer comes back with its dialog open and its fields
+    // kept, and the link of the Stock locations card opens it.
     // The Bootstrap module loads after this script: the dialog opens once
     // pgUI says it is ready.
     (function () {

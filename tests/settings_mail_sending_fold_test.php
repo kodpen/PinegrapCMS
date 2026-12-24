@@ -103,11 +103,11 @@ function test_settings_mail_sending_fold_test_result()
 	pg_assert_same(array('time' => $now, 'ok' => true, 'reason' => ''), $ok, 'a reason only for a failure');
 
 	$line = pg_mail_sending_fold_test($ok, $now);
-	pg_assert_same('Last test 16:20 · accepted', $line['line']);
+	pg_assert_same('Last test ' . pg_short_time_text($now, 'time') . ' · accepted', $line['line']);
 	pg_assert_same(array('Sent', 'pg-tone-teal'), $line['pill']);
 
 	$failed = pg_mail_sending_fold_test(pg_mail_test_result_decode(pg_mail_test_result_encode($now - 86400, false, 'The server refused it.')), $now);
-	pg_assert_same('Last test 20.11.2026 16:20 · not sent', $failed['line'], 'another day names the date');
+	pg_assert_same('Last test ' . pg_short_time_text(mktime(16, 20, 0, 11, 20, 2026)) . ' · not sent', $failed['line'], 'another day names the date');
 	pg_assert_same('pg-tone-rose', $failed['pill'][1]);
 	pg_assert_same('The server refused it.', $failed['result'], 'the result line says why');
 }

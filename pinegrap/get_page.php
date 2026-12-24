@@ -978,8 +978,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             ORDER BY form_field_id ASC";
 					$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
 					$filters = mysqli_fetch_items($result);
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_where = " AND (0 = 1)";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';
@@ -1077,10 +1083,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 								{
 									$operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
 								}
-								// else if this custom field is a file upload field, then prepare operand so it contains file name
+								// else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
 								
 							}
-							else if ($field_type == 'file upload')
+							else if (in_array($field_type, array('file upload', 'signature'), true))
 							{
 								$operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 								// else this custom field has any other type, so prepare operand in the default way
@@ -1391,8 +1397,14 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					}
 					// prepare SQL for filters
 					$sql_filters = '';
+					// A filter that cannot be applied closes the list: its feed has no item.
+					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
+					if ($filters_closed)
+					{
+						$sql_filters = "AND (0 = 1) ";
+					}
 					// loop through all filters in order to prepare SQL
-					foreach ($filters as $filter)
+					foreach ($filters_closed ? array() : $filters as $filter)
 					{
 						// get operand 1
 						$operand_1 = '';
@@ -2878,6 +2890,17 @@ else
 				padding: 4px !important;
 				border-radius: 3px !important;
 				margin: 2px 3px 27px 2px !important;
+			}
+			/* While a dialog of the text editor is open (its backdrop is at
+			   10000) the editing buttons of the page go under it. */
+			body.cke_dialog_open .software_pinegrap_inline_edit_button,
+			body.cke_dialog_open #software_pinegrap_button_container,
+			body.cke_dialog_open #software_seo_panel {
+				z-index: 9998 !important;
+			}
+			/* The drop-downs of the editor stand above the buttons and its dialog. */
+			.cke_panel{
+				z-index: 100000000 !important;
 			}
 			.software_pinegrap_inline_edit_button .bi {
 				position: absolute;

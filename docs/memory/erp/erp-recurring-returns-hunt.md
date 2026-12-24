@@ -15,6 +15,6 @@ description: Bug hunt of ERP repeating invoices and expenses and of return docum
 
 ## What was left?
 - A repeating expense whose first expense is cancelled went on writing; since #16008 the cancel stops it (erp-expense-recurring-source-cancelled.md).
-- A restart from an invoice the repeat wrote (not the source) is not tied to the stopped repeat: invoices carry no recurrence link.
+- A restart from an invoice the repeat wrote (not the source) is not tied to the stopped repeat: invoices carry no recurrence link. While the repeat runs, its last invoice starts none (#19308).
 
 Related: docs/memory/erp/erp-recurring-documents.md, docs/memory/erp/erp-recurring-invoice-day.md

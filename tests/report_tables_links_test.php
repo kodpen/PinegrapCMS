@@ -94,6 +94,6 @@ function test_report_tables_name_their_rows()
 	}
 
 	$source = report_tables_links_source('view_shipping_report.php');
-	pg_assert_contains("<th scope=\"row\" class=\"chart_label fw-normal\">' . (\$can_open_commerce ? '<a href=\"' . h('edit_product.php?id=", $source, 'shipping product row header');
+	pg_assert_contains("<th scope=\"row\" class=\"chart_label fw-normal\">' . ((\$can_open_commerce && \$product['id']) ? '<a href=\"' . h('edit_product.php?id=", $source, 'shipping product row header');
 	pg_assert_contains("<th scope=\"row\">' . lang('Grand Total') . '</th>", $source, 'shipping Grand Total row header');
 }

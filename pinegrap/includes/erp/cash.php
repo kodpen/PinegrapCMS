@@ -1307,6 +1307,8 @@ function erp_txn_reopened_ids(array $settlements, $returned = null)
  * Take every allocation off one ledger movement and work out again each
  * invoice it closed, inside the caller's transaction. Used when the money
  * behind the movement is withdrawn: a cancelled receipt, a bounced cheque.
+ * The difference written when it brought the account to zero goes with it, at
+ * the commit (erp_fx_square_settle()).
  *
  * @param int $ledger_id   erp_account_transactions.id
  * @param int $created_by
@@ -1322,6 +1324,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0)
     }
 
     $reopened = erp_txn_reopened_ids($settlements);
+    $GLOBALS['_erp_tx_withdrawn'][] = (int) $ledger_id;
 
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
@@ -1466,6 +1469,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'kind' => 'adjustment',
         'direction' => ((string) $ledger['direction'] === 'debit') ? 'credit' : 'debit',
         'amount_base' => (int) $ledger['amount_base'],
+        'reverses' => $ledger_id,
     ));
 
     if ($posted === false) {

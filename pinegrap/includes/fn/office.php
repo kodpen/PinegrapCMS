@@ -1365,6 +1365,7 @@ function pg_office_xlsx_cell_parts($reader)
  * @param array|null $sizes   set to the sheet's column widths, default
  *                            sizes and frozen rows (pg_office_size_note());
  *                            a row with its own height says it (h, points)
+ *                            and a hidden one that it is (hide)
  * @return array[]
  */
 function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left, &$truncated, $date1904 = false, $looks = array(), &$sizes = null)
@@ -1423,6 +1424,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
         $number = (($given !== null) && ($given !== '')) ? (int) $given : ($last_number + 1);
         $last_number = $number;
         $height = $reader->getAttribute('ht');
+        $hidden = ($sizes !== null) && pg_office_size_hidden(array('hidden' => $reader->getAttribute('hidden'), 'ht' => $height), 'ht');
         $depth = $reader->depth;
         $has_cells = !$reader->isEmptyElement;
         $row = array();
@@ -1543,6 +1545,10 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
             $entry['h'] = round((float) $height, 2);
         }
 
+        if ($hidden) {
+            $entry['hide'] = true;
+        }
+
         if (!empty($waiting)) {
             $entry['calc'] = $waiting;
         }
@@ -1587,7 +1593,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
  *
  * @param string $path
  * @param bool   $edit
- * @return array ok, error, sheets (name, hidden, rows [n, cells[, h, s, show, calc]], truncated[, sizes][, edit]), truncated, looks (style => look)[, version]
+ * @return array ok, error, sheets (name, hidden, rows [n, cells[, h, hide, s, show, calc]], truncated[, sizes][, edit]), truncated, looks (style => look)[, version]
  */
 function pg_office_xlsx_read($path, $edit = false)
 {
@@ -3372,17 +3378,21 @@ function pg_office_ods_text($cell)
  * @param bool   $truncated  set when the sheet was cut
  * @param string $error      the reader's: '' read, large past its ceilings, read or sheet
  * @param string $kind       the reader's kind (pg_sheet_kind()): ods, or xls
- * @return array[] n, cells
+ * @param array  $hidden     set to the rows (row number => true) and columns
+ *                           (0-based => true) the sheet hides, which the
+ *                           reader tells of an .xls
+ * @return array[] n, cells, and hide on a hidden row
  */
-function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $kind = 'ods')
+function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $kind = 'ods', &$hidden = null)
 {
     $rows = array();
+    $hidden = array('rows' => array(), 'columns' => array());
     $truncated = false;
     // The walk puts libxml's error handling back when it ends, which a walk
     // left early does not reach.
     $previous = libxml_use_internal_errors();
 
-    foreach (pg_sheet_rows($path, $kind, $error, $sheet) as $number => $cells) {
+    foreach (pg_sheet_rows($path, $kind, $error, $sheet, $hidden) as $number => $cells) {
         if ((count($rows) >= PG_OFFICE_MAX_ROWS) || ($cells_left <= 0)) {
             $truncated = true;
             break;
@@ -3399,7 +3409,7 @@ function pg_office_ods_rows($path, $sheet, &$cells_left, &$truncated, &$error, $
             $row[] = pg_office_ods_text($cell);
         }
 
-        $rows[] = array('n' => (int) $number, 'cells' => $row);
+        $rows[] = array('n' => (int) $number, 'cells' => $row) + (isset($hidden['rows'][$number]) ? array('hide' => true) : array());
         $cells_left -= max(1, count($row));
     }
 
@@ -3541,7 +3551,8 @@ function pg_office_xls_sheets($path, &$error)
  * every worksheet in order, the hidden ones flagged, its rows read through
  * the importers' sheet reader under the preview's row, column and cell
  * limits, each cell shown as pg_office_ods_text() shows one. A formula
- * shows the result the file stores. Only looked at: nothing here is offered
+ * shows the result the file stores; a hidden row says hide, the hidden
+ * columns are in sizes, as an .xlsx has them. Only looked at: nothing here is offered
  * for editing; a copy as .xlsx is (pg_office_xls_copy()).
  *
  * The reader parses the file again for each sheet, so sheets are read
@@ -3567,9 +3578,10 @@ function pg_office_xls_read($path)
     foreach ($sheets as $index => $sheet) {
         $rows = array();
         $cut = true;
+        $hidden = array('columns' => array());
 
         if (($cells_left > 0) && ($index < $walks)) {
-            $rows = pg_office_ods_rows($path, $index, $cells_left, $cut, $failed, 'xls');
+            $rows = pg_office_ods_rows($path, $index, $cells_left, $cut, $failed, 'xls', $hidden);
 
             if ($failed !== '') {
                 return array('ok' => false, 'error' => pg_office_refusal_error('damaged'), 'sheets' => array(), 'truncated' => false);
@@ -3581,7 +3593,13 @@ function pg_office_xls_read($path)
         }
 
         $any_cut = $any_cut || $cut;
-        $out[] = array('name' => $sheet['name'], 'hidden' => $sheet['hidden'], 'rows' => $rows, 'truncated' => $cut);
+        $entry = array('name' => $sheet['name'], 'hidden' => $sheet['hidden'], 'rows' => $rows, 'truncated' => $cut);
+
+        if (!empty($hidden['columns'])) {
+            $entry['sizes'] = array('hidden' => array_keys($hidden['columns']));
+        }
+
+        $out[] = $entry;
     }
 
     return array('ok' => true, 'error' => '', 'sheets' => $out, 'truncated' => $any_cut);
@@ -4144,6 +4162,12 @@ function pg_office_view_strings()
         'filter_off'        => lang('Remove the filter of column {1}'),
         'view_sorted_up'    => lang('Sorted by column {1}, A to Z.'),
         'view_sorted_down'  => lang('Sorted by column {1}, Z to A.'),
+        'hidden_row'        => lang('1 hidden row'),
+        'hidden_rows'       => lang('{1} hidden rows'),
+        'hidden_column'     => lang('1 hidden column'),
+        'hidden_columns'    => lang('{1} hidden columns'),
+        'hidden_show'       => lang('Show'),
+        'hidden_hide'       => lang('Hide'),
         'view_filtered'     => lang('{1} of {2} rows shown.'),
         'view_header'       => lang('Row {1} stays on top as the header.'),
         'view_clear'        => lang('Clear sort and filter'),

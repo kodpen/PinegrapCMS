@@ -12,6 +12,7 @@ module: install_region
 ## What do tr and default carry?
 - `default.php` (`english_default`'s rows): US Domestic (49 states), US Territories (13), International (205 countries, as the dump; neither US nor TR), seven methods, 14 excluded dates (Christmas 2019 and 2020).
 - `tr.php` (`turkish_default`'s rows): the same zones plus Türkiye (TR and its 81 provinces), the dump's Turkish codes (UPS-5GUN, FEDEX-BIRGECEDE, PAKET), ABC Kargo (TR-STANDART) on Türkiye, 28 dates (Christmas 2017 to 2020).
+- Not taken from the dumps: the countries' Extra Delivery Days (`transit_days` in the file) are 0 for every country, and "International" starts with "Adjust Transit for Country" off (#19179). The dumps' sample values (Germany 55, Kenya 99) told a buyer abroad that the parcel arrives in two to five months. Running sites keep their rows.
 - In Turkish the zones read ABD İçi, ABD Toprakları, Uluslararası, Türkiye: the dump had the first three in English; every name now goes through `lang()`.
 
 - Architect (2026-12-11, agent channel message 1552): the region file carries the zones, shipping methods and transit days too. Not chosen: the English rows for every language (a Turkish site would start with US zones and carriers only), no zones or methods (a template's shippable product could not be checked out).
@@ -23,7 +24,7 @@ module: install_region
 
 ## How was it checked?
 - Tests: `tests/install_region_test.php` (zones and methods of each file, method columns in the baseline's table, the statements in each language, link order).
-- Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field.
+- Sandbox (IB4b PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; zones, their countries and states, every method column, zone link and excluded date equal the installs' field by field (before the country days were set to 0).
 - The checkout's zone lookup on them: a TR İzmir address gets ABC Kargo, US TX the five domestic methods, HI Parcel Post, FR International. A full checkout needs a template's shop pages on a baseline site (`install-baseline-path.md`).
 
 Related: docs/memory/platform/install-region-files.md

@@ -469,6 +469,11 @@ if (!$_POST) {
             'address'          => validate_email_address($reply_address) ? $reply_address : '',
             'conversation_url' => pg_form_reply_conversation_url($id),
             'rows'             => pg_form_reply_rows($id),
+            'request'          => pg_form_reply_request($id, function ($channel_id) use ($user) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+                return ws_can_read_channel(ws_rights_for_id((int) $user['id']), ws_channel($channel_id));
+            }),
             'message'          => $liveform->field_in_session('reply_message') ? (string) $liveform->get_field_value('reply_message') : '',
             'error'            => (string) ($liveform->field_error_texts()['reply_message'] ?? ''),
         ));
@@ -647,9 +652,14 @@ if (!$_POST) {
         // shown and the text stays; the next press sends it.
         $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
 
-        $reply_error = ($reply_newer !== null)
-            ? lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))))
-            : pg_form_reply_send($id, (int) $user['id'], $reply_message);
+        if ($reply_newer !== null) {
+            $reply_error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
+        } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
+            // The same for an answer sent from the submission's support request.
+            $reply_error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
+        } else {
+            $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+        }
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));
@@ -864,11 +874,22 @@ if (!$_POST) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
         }
 
+        // Who the save loop below lets write an office use only field.
+        $office_use_only_access = (
+            ($user['role'] < 3)
+            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+            || ($user['id'] == $form_editor_user_id)
+        );
+
         // Before the checks: the address name's reads the slug and the title.
         foreach ($fields as $field) {
             $stored_answer = $stored_answers[(int) $field['id']] ?? array();
 
             if (!$stored_answer || ($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
+                continue;
+            }
+
+            if (($field['office_use_only'] != 0) && !$office_use_only_access) {
                 continue;
             }
 
@@ -968,15 +989,10 @@ if (!$_POST) {
         // written (includes/fn/collection_rows.php); a record saved
         // incomplete asks no row field to be filled. An office use only
         // rows field is written by whoever the save loop below lets write it.
-        $rows_office_access = (
-            ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
-            || ($user['id'] == $form_editor_user_id)
-        );
-        pg_coll_rows_screen_keep($liveform, $page_id, $id, $rows_office_access);
+        pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $rows_office_access);
+            $office_use_only_access);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -985,7 +1001,13 @@ if (!$_POST) {
             && (!empty($_POST['form_item_view_page_id']))
             && ($hook_code != '')
         ) {
+            $values_before_hook = array_map(array($liveform, 'get_field_value'), $untouched_answers);
+
             eval(prepare_for_eval($hook_code));
+
+            // A value the hook code changed is written, also in a field this
+            // save would have left as it is stored.
+            $untouched_answers = pg_submitted_form_untouched_by_hook($liveform, $untouched_answers, $values_before_hook);
         }
         
         // A draft of an application programme is finished until the
@@ -1043,12 +1065,7 @@ if (!$_POST) {
                 }
 
                 // if this is not an office use only field or the user has access to edit office use only fields, then update field
-                if (
-                    ($field['office_use_only'] == 0)
-                    || ($user['role'] < 3)
-                    || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
-                    || ($user['id'] == $form_editor_user_id)
-                ) {
+                if (($field['office_use_only'] == 0) || $office_use_only_access) {
                     // If field is a file upload type then save data in a certain way.
                     if ($field['type'] == 'file upload') {
                         // If this field appeared on the form, then determine if we need to save data for it.
@@ -1138,7 +1155,7 @@ if (!$_POST) {
 
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
-            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $rows_office_access));
+            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access));
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 

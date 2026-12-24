@@ -167,6 +167,35 @@ function erp_api_account_select()
     return "SELECT a.*, a.updated_at AS _sort FROM erp_accounts a";
 }
 
+/**
+ * What an account owes in its own currency. The stored balance_fc counts only
+ * the movements made in that currency; for an account kept in the home
+ * currency the ledger's balance is that figure, whatever its money came in.
+ * Pure.
+ *
+ * @param array  $row   erp_accounts row (currency, balance, balance_fc)
+ * @param string $base  erp_base_currency()
+ * @return int  Kurus, signed
+ */
+function erp_api_account_balance_fc($row, $base)
+{
+    $currency = strtoupper(trim((string) $row['currency']));
+
+    return (int) ((($currency === '') || ($currency === $base)) ? $row['balance'] : $row['balance_fc']);
+}
+
+/**
+ * The accounts with_balance asks for: a balance, or for one kept in another
+ * currency an own-currency figure beside a zero balance. Pure.
+ *
+ * @param string $base  erp_base_currency()
+ * @return string
+ */
+function erp_api_accounts_with_balance_sql($base)
+{
+    return "(a.balance <> 0 OR (a.balance_fc <> 0 AND a.currency NOT IN ('', '" . escape($base) . "')))";
+}
+
 function erp_api_account_present($row)
 {
     return array(
@@ -188,7 +217,7 @@ function erp_api_account_present($row)
         ),
         'currency' => (string) $row['currency'],
         'balance' => api_money($row['balance']),
-        'balance_fc' => api_money($row['balance_fc']),
+        'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'contact_id' => (int) $row['contact_id'],
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
@@ -242,7 +271,7 @@ function erp_api_accounts_list($params)
 
     if (isset($params['search']) && ($params['search'] !== '')) {
         $search = escape(escape_like($params['search']));
-        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%')";
+        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
     }
 
     if (isset($params['kind'])) {
@@ -264,7 +293,7 @@ function erp_api_accounts_list($params)
     }
 
     if (!empty($params['with_balance'])) {
-        $where[] = "(a.balance <> 0 OR a.balance_fc <> 0)";
+        $where[] = erp_api_accounts_with_balance_sql(erp_base_currency());
     }
 
     if (isset($params['updated_since'])) {
@@ -824,6 +853,19 @@ function erp_api_invoice_lines($invoice_ids)
     return $lines;
 }
 
+/**
+ * The purchase order line's key a stored line carries. A line of the
+ * workspace's hours names its task in the same column: that is no order's
+ * key, and a draft sent back with it would be refused.
+ *
+ * @param string $source_line
+ * @return string '' for none
+ */
+function erp_api_invoice_line_order_key($source_line)
+{
+    return (erp_source_line_task($source_line) > 0) ? '' : (string) $source_line;
+}
+
 function erp_api_invoice_line_present($row)
 {
     return array(
@@ -850,7 +892,7 @@ function erp_api_invoice_line_present($row)
         'line_total' => api_money($row['line_total']),
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
-        'purchase_order_line' => (string) ($row['source_line'] ?? ''),
+        'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
     );
 }
 

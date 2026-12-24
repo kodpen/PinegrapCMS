@@ -1,0 +1,210 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * An order whose bank transfer came only in part: receipts recorded on its
+ * ERP invoice (pg_order_erp_received()) that do not reach what the order
+ * costs. View Order's pill, Payment card and Payment Received question and
+ * My Account's order page all read it here. orders.paid_at stays 0 until the
+ * whole payment is recorded, so it does not tell this.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * What came in of an Offline Payment order and what did not, null when no
+ * receipt was recorded on it or the receipts cover it. Pure.
+ *
+ * Goods that went back on a return invoice are not paid for: the invoice asks
+ * for that much less. A refund of the same goods is counted once.
+ *
+ * @param array $order    status, payment_method, paid_at, total,
+ *                        refunded_amount, gift_card_short and returned, minor
+ *                        units (pg_order_erp_returned()) (absent: 0)
+ * @param int   $received pg_order_erp_received(), minor units of the order's
+ *                        currency
+ * @return array|null 'state' waiting (the rest is still to be paid), marked
+ *                    (Payment Received was pressed: the rest is only open on
+ *                    the invoice) or cancelled; 'received' and 'left', minor
+ *                    units (left is 0 on a cancelled order)
+ */
+function pg_order_part_payment(array $order, $received)
+{
+    $received = (int) $received;
+    $status = (string) ($order['status'] ?? '');
+
+    if (($received <= 0) || ((string) ($order['payment_method'] ?? '') !== 'Offline Payment')) {
+        return null;
+    }
+
+    $marked = ((int) ($order['paid_at'] ?? 0) > 0);
+
+    if ($status === 'cancelled') {
+        return $marked ? null : array('state' => 'cancelled', 'received' => $received, 'left' => 0);
+    }
+
+    if (!in_array($status, array('complete', 'exported'), true)) {
+        return null;
+    }
+
+    $left = $marked
+        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
+        : pg_order_cod_remainder(array('received' => $received) + $order);
+
+    return ($left > 0) ? array('state' => $marked ? 'marked' : 'waiting', 'received' => $received, 'left' => $left) : null;
+}
+
+/**
+ * pg_order_part_payment() of an orders row, its receipts and returns read. Only an
+ * Offline Payment order asks the database.
+ *
+ * @param array $order the orders row, with its id
+ * @return array|null
+ */
+function pg_order_part_payment_of(array $order)
+{
+    if ((string) ($order['payment_method'] ?? '') !== 'Offline Payment') {
+        return null;
+    }
+
+    $received = pg_order_erp_received((int) ($order['id'] ?? 0));
+
+    if ($received <= 0) {
+        return null;
+    }
+
+    return pg_order_part_payment(array('returned' => pg_order_erp_returned((int) ($order['id'] ?? 0))) + $order, $received);
+}
+
+/**
+ * The Payment card's rows of View Order: what came in, and what is still to
+ * be paid or, once the payment was marked, open on the invoice, with the way
+ * to record the receipt of the rest for a viewer who may.
+ *
+ * @param array      $order       the orders row (its currency)
+ * @param array|null $part        pg_order_part_payment()
+ * @param string     $receipt_url pg_order_part_payment_receipt_url()
+ * @return string HTML, '' for null
+ */
+function pg_order_part_payment_rows(array $order, $part, $receipt_url = '')
+{
+    if (!is_array($part)) {
+        return '';
+    }
+
+    $amount = function ($minor) use ($order) {
+        return '<span class="pg-tabular">' . h(pg_order_money($order, $minor)) . '</span>';
+    };
+
+    return pg_order_view_kv(lang('Received so far'), $amount($part['received']))
+        . (($part['left'] > 0)
+            ? pg_order_view_kv(($part['state'] === 'marked') ? lang('Open on the invoice') : lang('Still to be paid'), $amount($part['left'])
+                . (($receipt_url !== '') ? '<br><a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : ''))
+            : '');
+}
+
+/**
+ * Record a Receipt for the rest of a partly paid order's invoice, back to the
+ * order once saved. A receipt that closes the invoice of an order already
+ * marked paid leaves its paid date alone (pg_order_mark_paid()).
+ *
+ * @param array      $order   the orders row, with id and erp_invoice_id
+ * @param array|null $part    pg_order_part_payment()
+ * @param bool|null  $can_record given right; null reads the viewer's
+ *                            (erp_can_record_receipt())
+ * @return string '' when nothing is open or the viewer may not record it
+ */
+function pg_order_part_payment_receipt_url(array $order, $part, $can_record = null)
+{
+    if (!is_array($part) || ($part['left'] <= 0) || ((int) ($order['erp_invoice_id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    if ($can_record === null) {
+        if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+            return '';
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        $can_record = erp_can_record_receipt();
+    }
+
+    return $can_record
+        ? 'add_erp_receipt.php?direction=collection&invoice_id=' . (int) $order['erp_invoice_id'] . '&back_order=' . (int) ($order['id'] ?? 0)
+        : '';
+}
+
+/**
+ * The question Payment Received asks of an order that is partly paid, or
+ * paid on delivery: that one names the amount to collect, as the carrier's
+ * list does, and no bank transfer. Plain text.
+ *
+ * @param array      $order  the orders row (its currency)
+ * @param array|null $part   pg_order_part_payment()
+ * @param bool|null  $cod_on pg_cod_event_on(), read when null
+ * @return string '' when the order is neither
+ */
+function pg_order_part_payment_question(array $order, $part, $cod_on = null)
+{
+    if ($part === null) {
+        $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+        if (!pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $cod_on)) {
+            return '';
+        }
+
+        if (!isset($order['returned']) && ((int) ($order['erp_invoice_id'] ?? 0) > 0)) {
+            $order['returned'] = pg_order_erp_returned((int) ($order['id'] ?? 0));
+        }
+
+        return lang(array(
+            'string' => 'Record that the {var:1} collected on delivery for this order has arrived?',
+            'vars' => array(pg_order_money($order, pg_order_cod_remainder($order))),
+        ));
+    }
+
+    if (!is_array($part) || ($part['state'] !== 'waiting')) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Only {var:1} came in and {var:2} is still to be paid. Mark this order paid all the same? Its invoice stays open for the rest until a receipt is recorded.',
+        'vars' => array(pg_order_money($order, $part['received']), pg_order_money($order, $part['left'])),
+    ));
+}
+
+/**
+ * The notice of a partly paid order at the top of My Account's order page.
+ * Drawn by the page and not by its layout, so that a custom layout saved
+ * earlier carries it (pg_order_page_state_html()). Nothing once the store
+ * marked the order paid: the rest is then between it and its books.
+ *
+ * @param array|null    $part  pg_order_part_payment()
+ * @param callable|null $money minor units to HTML; null prints as the page's
+ *                             totals do
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_order_part_payment_notice($part, $money = null)
+{
+    if (!is_array($part) || ($part['state'] !== 'waiting')) {
+        return '';
+    }
+
+    if ($money === null) {
+        $money = function ($minor) {
+            return prepare_price_for_output($minor, false, '', 'html');
+        };
+    }
+
+    return '<div class="order_state order_part_payment alert alert-warning" role="status" style="margin-bottom: 15px">' /* @pg-site-output */
+        . '<strong>' . h(lang('Partially paid')) . '</strong><br />'
+        . h(lang('Received so far')) . ': ' . $money($part['received']) . '<br />'
+        . h(lang('Still to be paid')) . ': ' . $money($part['left']) . '</div>';
+}

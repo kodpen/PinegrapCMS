@@ -51,46 +51,15 @@ function api_auth_login($params) {
 
 	$username = trim((string)$params['username']);
 
-	// Trimmed, the way the sign-in screen's form trims it (liveform) - which
-	// is also how every password set through the panel was trimmed before it
-	// was hashed. Taken as sent, a space pasted at the end would fail here and
-	// pass on the website.
-	$password = trim(api_account_raw_input('password'));
+	$door = api_auth_password_door($username, isset($params['otp']) ? $params['otp'] : '', array(
+		'guard'        => 'pg_login_throttle_guard',
+		'failed'       => 'pg_login_record_failure',
+		'code_blocked' => 'pg_mfa_attempt_blocked'
+	));
 
-	if ($password === '') {
+	$user_id = $door['user_id'];
 
-		api_fail_validation(lang(array('string' => '{var:1} is required.', 'vars' => 'password')), 'password');
-
-	}
-
-	// The sign-in screen's own limits, counted in the same buckets: a password
-	// list is not cheaper to try here than there. Locked out, the throttle
-	// answers 429 itself (pg_login_throttle_deny()).
-	pg_login_throttle_guard($username);
-
-	// From a few failures on this account, the sign-in screen asks a question
-	// before it looks at the password. A device cannot be asked one, and
-	// letting it skip the question would make this the weaker of the two
-	// doors, so the attempt waits instead - or the person signs in once on the
-	// site, which answers the question and clears the account's count.
-	if (api_auth_question_owed($username)) {
-
-		$limits = pg_login_throttle_limits();
-
-		api_extra_headers('Retry-After', (string)(int)$limits['window']);
-
-		api_fail(429, 'rate_limited', lang(array(
-			'string' => 'Too many failed sign-in attempts. Please wait {var:1} minutes, or sign in on the website once, and try again.',
-			'vars'   => (int)($limits['window'] / 60)
-		)));
-
-	}
-
-	$user_id = validate_login($username, $password);
-
-	if ($user_id === false) {
-
-		pg_login_record_failure($username);
+	if ($door['refusal'] === 'password') {
 
 		log_activity(lang(array(
 			'string' => 'access denied from a device (email or username: {var:1})',
@@ -103,47 +72,21 @@ function api_auth_login($params) {
 
 	}
 
-	pg_login_throttle_pass($username);
+	if ($door['refusal'] === 'code_missing') {
 
-	// An account with an authenticator key gives the code from its app (or a
-	// recovery code) in otp. The password was right, so a missing
-	// or wrong code is not counted as a failed password; codes have their
-	// own allowance (pg_mfa_attempt_blocked(), shared with mfa.php).
-	$second_step = pg_mfa_device_step(
-		pg_mfa_enabled((int)$user_id),
-		pg_mfa_has_passkey((int)$user_id),
-		pg_mfa_required_for_user((int)$user_id)
-	);
+		api_fail(401, 'mfa_required', lang('This account uses two-step verification. Send the code from the authenticator app in otp.'));
 
-	if ($second_step === 'otp') {
+	}
 
-		$otp = isset($params['otp']) ? trim((string)$params['otp']) : '';
+	if ($door['refusal'] === 'code') {
 
-		if ($otp === '') {
+		log_activity(lang('access denied from a device (two-step code invalid)'), $username);
 
-			api_fail(401, 'mfa_required', lang('This account uses two-step verification. Send the code from the authenticator app in otp.'));
+		api_fail(401, 'unauthorized', lang('The verification code is not correct.'));
 
-		}
+	}
 
-		if (pg_mfa_attempt_blocked((int)$user_id)) {
-
-			api_extra_headers('Retry-After', '600');
-
-			api_fail(429, 'rate_limited', lang('Too many verification attempts. Please wait ten minutes.'));
-
-		}
-
-		if (pg_mfa_verify_code((int)$user_id, $otp) === false) {
-
-			log_activity(lang('access denied from a device (two-step code invalid)'), $username);
-
-			api_fail(401, 'unauthorized', lang('The verification code is not correct.'));
-
-		}
-
-		pg_mfa_attempt_clear((int)$user_id);
-
-	} elseif ($second_step === 'unsupported') {
+	if ($door['refusal'] === 'unsupported') {
 
 		// The account's only second step is a passkey, which a device cannot
 		// present here. Signing in with the password alone would skip it, so
@@ -153,7 +96,9 @@ function api_auth_login($params) {
 
 		api_fail(403, 'mfa_unsupported', lang('This account\'s two-step verification uses a passkey, which cannot be used from a device. Add an authenticator app on the website, or use Pair a device there.'));
 
-	} elseif ($second_step === 'setup') {
+	}
+
+	if ($door['refusal'] === 'setup') {
 
 		// The site requires a second step for this role and the account has
 		// none yet. On the website the person is held at the setup screen
@@ -193,6 +138,123 @@ function api_auth_login($params) {
 		WHERE api_devices.id = '" . (int)$issued['device_id'] . "' LIMIT 1");
 
 	api_ok(api_auth_session_present($issued, $row, $owner), 201);
+
+}
+
+// The website's door for a password that arrives over the API: a staff
+// member's device (POST /auth/login) and a shopper (POST
+// /storefront/customer/sign-in) pass the same checks in the same order. The
+// password is read from the body as sent.
+//
+// $limits are the caller's counters, as function names:
+//   guard         given the user name; answers and exits when it is closed
+//   failed        given the user name; counts a wrong password
+//   code_blocked  given the account; counts a try at a code, true when the
+//                 account has none left
+//
+// Answers array('user_id', 'refusal'); refusal is '' for a person who may be
+// signed in, or password, code_missing, code, unsupported (a passkey only) or
+// setup (a second step is owed), which the caller words. A limit that is
+// used up is answered here, 429 with Retry-After.
+function api_auth_password_door($username, $otp, $limits) {
+
+	// Trimmed, the way the sign-in screen's form trims it (liveform) - which
+	// is also how every password set through the panel was trimmed before it
+	// was hashed. Taken as sent, a space pasted at the end would fail here and
+	// pass on the website.
+	$password = trim(api_account_raw_input('password'));
+
+	if ($password === '') {
+
+		api_fail_validation(lang(array('string' => '{var:1} is required.', 'vars' => 'password')), 'password');
+
+	}
+
+	// The sign-in screen's own limits: a password list is not cheaper to try
+	// here than there. Locked out, the guard answers 429 itself.
+	call_user_func($limits['guard'], $username);
+
+	// From a few failures on this account, the sign-in screen asks a question
+	// before it looks at the password. A caller of the API cannot be asked
+	// one, and letting it skip the question would make this the weaker of the
+	// two doors, so the attempt waits instead - or the person signs in once on
+	// the site, which answers the question and clears the account's count.
+	if (api_auth_question_owed($username)) {
+
+		$throttle = pg_login_throttle_limits();
+
+		api_extra_headers('Retry-After', (string)(int)$throttle['window']);
+
+		api_fail(429, 'rate_limited', lang(array(
+			'string' => 'Too many failed sign-in attempts. Please wait {var:1} minutes, or sign in on the website once, and try again.',
+			'vars'   => (int)($throttle['window'] / 60)
+		)));
+
+	}
+
+	$user_id = validate_login($username, $password);
+
+	if ($user_id === false) {
+
+		call_user_func($limits['failed'], $username);
+
+		return array('user_id' => 0, 'refusal' => 'password');
+
+	}
+
+	pg_login_throttle_pass($username);
+
+	$answer = array('user_id' => (int)$user_id, 'refusal' => '');
+
+	// An account with an authenticator key gives the code from its app (or a
+	// recovery code) in otp. The password was right, so a missing or wrong
+	// code is not counted as a failed password; codes have their own
+	// allowance.
+	$second_step = pg_mfa_device_step(
+		pg_mfa_enabled((int)$user_id),
+		pg_mfa_has_passkey((int)$user_id),
+		pg_mfa_required_for_user((int)$user_id)
+	);
+
+	if (($second_step === 'unsupported') || ($second_step === 'setup')) {
+
+		$answer['refusal'] = $second_step;
+
+	}
+
+	if ($second_step === 'otp') {
+
+		$otp = trim((string)$otp);
+
+		if ($otp === '') {
+
+			$answer['refusal'] = 'code_missing';
+
+			return $answer;
+
+		}
+
+		if (call_user_func($limits['code_blocked'], (int)$user_id)) {
+
+			api_extra_headers('Retry-After', '600');
+
+			api_fail(429, 'rate_limited', lang('Too many verification attempts. Please wait ten minutes.'));
+
+		}
+
+		if (pg_mfa_verify_code((int)$user_id, $otp) === false) {
+
+			$answer['refusal'] = 'code';
+
+			return $answer;
+
+		}
+
+		pg_mfa_attempt_clear((int)$user_id);
+
+	}
+
+	return $answer;
 
 }
 
@@ -848,11 +910,13 @@ function api_notification_subjects() {
 		'out_stock'     => array('product', 'product_id'),
 		'oversold'      => array('order', 'order_id'),
 		'access_waits'  => array('order', 'order_id'),
+		'subscription_no_card' => array('order', 'order_id'),
 		'form_submited' => array('form_submission', 'form_id'),
 		'new_comment'   => array('comment', 'comment_id'),
 		'erp_money'     => array('erp_receipt', 'form_id'),
 		'erp_low_stock' => array('product', 'product_id'),
 		'erp_profit_loss' => array('product', 'product_id'),
+		'erp_quote_signed' => array('erp_quote', 'form_id'),
 		'workspace'     => array('workspace_inbox', 'reference_id')
 	);
 

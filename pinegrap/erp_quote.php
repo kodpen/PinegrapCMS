@@ -105,16 +105,26 @@ if ($state === 'open') {
         return h(erp_money_out_currency((int) $minor, (string) $quote['currency']));
     };
     $rows = '';
+    $taxes = erp_quote_tax_split($quote);
+    $has_tax2 = ($taxes['tax2'] !== 0);
+    // The column heads, and on a phone the name before each figure of a line.
+    $labels = array(
+        'quantity' => lang('Quantity'),
+        'price' => lang('Unit price'),
+        'discount' => lang('Discount'),
+        'tax' => $has_tax2 ? erp_line_tax_label('tax', true) : erp_tax_label('percent'),
+        'total' => lang('Line total'),
+    );
 
     foreach (erp_quote_lines($quote) as $line) {
         // The same figures the panel's quote prints for the line.
         $amounts = erp_quote_line_amounts($line);
         $rows .= '<tr><td>' . h((string) $line['description']) . '</td>'
-            . '<td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>'
-            . '<td class="text-end">' . $money($line['unit_price']) . '</td>'
-            . '<td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'
-            . '<td class="text-end">' . h(erp_percent_text($amounts['tax_rate'])) . '</td>'
-            . '<td class="text-end">' . $money($amounts['total']) . '</td></tr>';
+            . '<td class="text-end" data-label="' . h($labels['quantity']) . '">' . h(erp_quantity_text($line['quantity'])) . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['price']) . '">' . $money($line['unit_price']) . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['discount']) . '">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['tax']) . '">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['total']) . '">' . $money($amounts['total']) . '</td></tr>';
     }
 
     $total = function ($label, $value) {
@@ -124,14 +134,15 @@ if ($state === 'open') {
     $card .= '<h1 class="pg-cart-quote-title">' . h(lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']))) . '</h1>'
         . '<p class="pg-cart-quote-meta">' . h((string) $quote['account_title']) . ' · '
         . h(lang(array('string' => 'Valid until {var:1}', 'vars' => prepare_form_data_for_output((string) $quote['valid_until'], 'date', false)))) . '</p>'
-        . '<div class="table-responsive"><table class="table pg-cart-quote-lines"><thead><tr><th scope="col" style="min-width:10rem">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity'))
-        . '</th><th scope="col" class="text-end">' . h(lang('Unit price')) . '</th><th scope="col" class="text-end">' . h(lang('Discount'))
-        . '</th><th scope="col" class="text-end">' . h(erp_tax_label('percent')) . '</th><th scope="col" class="text-end">' . h(lang('Line total')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
-        . '<p class="pg-cart-quote-fine mt-0 mb-3">' . h(lang('Line totals are after the discount and include VAT.')) . '</p>'
+        . '<div class="table-responsive"><table class="table pg-cart-quote-lines pg-cart-quote-stack"><thead><tr><th scope="col" style="min-width:10rem">' . h(lang('Description')) . '</th><th scope="col" class="text-end">' . h($labels['quantity'])
+        . '</th><th scope="col" class="text-end">' . h($labels['price']) . '</th><th scope="col" class="text-end">' . h($labels['discount'])
+        . '</th><th scope="col" class="text-end">' . h($labels['tax']) . '</th><th scope="col" class="text-end">' . h($labels['total']) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
+        . '<p class="pg-cart-quote-fine mt-0 mb-3">' . h($has_tax2 ? lang('Line totals are after the discount and include the taxes.') : lang('Line totals are after the discount and include VAT.')) . '</p>'
         . '<div class="mb-5">'
         . $total(lang('Subtotal'), $money($quote['subtotal']))
         . (((int) $quote['discount_total'] !== 0) ? $total(lang('Discount'), '&minus;' . $money($quote['discount_total'])) : '')
-        . $total(erp_tax_label('tax'), $money($quote['tax_total']))
+        . $total(erp_tax_label('tax'), $money($taxes['tax']))
+        . ($has_tax2 ? $total((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax'), $money($taxes['tax2'])) : '')
         . (((int) $quote['withholding_total'] !== 0) ? $total(lang('VAT withholding'), '&minus;' . $money($quote['withholding_total'])) : '')
         . '<div class="d-flex justify-content-between py-3 border-top h5 mb-0"><span>' . h(lang('Total')) . '</span><b>' . $money($quote['grand_total']) . '</b></div>'
         . '</div>'

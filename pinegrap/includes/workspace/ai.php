@@ -1775,7 +1775,18 @@ function ws_ai_step($row)
             return 'step';
         }
 
-        return ws_ai_finish_answer($row, $state, $text, $steps, $content);
+        // An answer in plain words says no more steps follow; a leave given
+        // for its job applies its changes all the same.
+        ws_talk_job_settle($row);
+        $done = ws_ai_finish_answer($row, $state, $text, $steps, $content);
+
+        if ($done === 'done') {
+            ws_talk_job_answered($row, false);
+        } else {
+            ws_talk_job_settled($row);
+        }
+
+        return $done;
     }
 
     // What goes back into the conversation is well-formed whatever the model
@@ -1891,6 +1902,8 @@ function ws_ai_step($row)
                 continue;
             }
 
+            // Shown once its changes are applied where a leave stands.
+            ws_talk_job_settle($row);
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id']);
 
             // Asked in the person's talk: whether more steps follow is kept
@@ -1898,6 +1911,8 @@ function ws_ai_step($row)
             // answer's changes as they come (assistant_talk_leave.php).
             if (($done === 'done') && function_exists('ws_talk_job_answered')) {
                 ws_talk_job_answered($row, !empty($call['args']['more']));
+            } else {
+                ws_talk_job_settled($row);
             }
 
             if (($done === 'done') && ($emoji !== '')) {
@@ -2427,7 +2442,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
         && ws_ai_claims_done($text) && ($steps < WS_AI_MAX_STEPS - 2)) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -2809,6 +2824,9 @@ function ws_ai_clean($text)
     // The asker's "@ai" repeated at the start of the answer.
     $text = preg_replace('/^\s*@ai\b[\s,:!]*/iu', '', trim((string) $text));
 
+    // A message named by the mark of a data block reads as its tag.
+    $text = ws_message_ref_marks_as_tags($text);
+
     return trim(str_replace("\r\n", "\n", $text));
 }
 
@@ -3143,7 +3161,7 @@ function ws_ai_deliver($row, $text, $proposals)
         return ws_digest_ai_deliver($row, (string) $text);
     }
 
-    $text = ws_ai_clean((string) $text);
+    $text = ws_answer_tags_said(ws_ai_clean((string) $text), (int) $row['requested_by'], (int) $row['channel_id']);
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
@@ -5838,6 +5856,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'look_at_screen') {
         return ws_ai_screen_tool_run($row, $asker, $state);
+    }
+
+    // The open form's fields, written by the column (ai_screen_fill.php).
+    if ($name === 'fill_screen') {
+        return ws_ai_fill_tool_run($row, $asker, (array) $args, $state);
     }
 
     if ($name === 'read_my_plans') {

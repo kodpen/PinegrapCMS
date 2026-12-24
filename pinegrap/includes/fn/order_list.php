@@ -1179,6 +1179,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * reads them; a parcel without a number is not one, and a parcel status
  * that is not known reads as created.
  *
+ * An address whose every parcel came back is not delivered, whatever its
+ * dates say: its order stays under Shipped, and the code 'returned', which no
+ * quick filter offers, keeps the orders whose pill reads Returned to sender.
+ *
  * An unpaid cash-on-delivery order is both awaiting payment, as its badge
  * says, and to ship (pg_order_payment_waits_sql()).
  *
@@ -1214,7 +1218,10 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     $date_due = function ($column) use ($today) {
         return "EXISTS (SELECT 1 FROM ship_tos AS s WHERE s.id = a.ship_to_id AND s." . $column . " > '0000-00-00' AND s." . $column . " <= '" . $today . "')";
     };
-    $delivered = "(" . $date_due('delivery_date')
+    $returned = $status_ready
+        ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> 'returned'))"
+        : '(1 = 0)';
+    $delivered = "((" . $date_due('delivery_date') . " AND NOT " . $returned . ")"
         . ($status_ready ? " OR (EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> 'delivered'))" : '')
         . ")";
     $counted = "FROM order_items AS l WHERE l.order_id = orders.id AND l.ship_to_id = a.ship_to_id AND l.show_shipped_quantity <> 0";
@@ -1241,6 +1248,9 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
 
         case 'delivered':
             return "(" . $has_address . " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $delivered . "))";
+
+        case 'returned':
+            return "(" . $has_address . " AND NOT EXISTS (SELECT 1 " . $address . " AND NOT " . $returned . "))";
     }
 
     return '';
@@ -1492,14 +1502,17 @@ function pg_order_list_product_id($value)
 /**
  * The product filter's condition ("AND (…)", '' for none): the orders that
  * hold a line of the product, the same lines the Performance card counts.
- * A subquery, so neither the list nor its exports repeat an order. Pure.
+ * A subquery, so neither the list nor its exports repeat an order. With
+ * $bundles the orders of a bundle the product was sold in as well
+ * (order_item_components), which the card does not count. Pure.
  *
  * @param int    $product_id pg_order_list_product_id()
  * @param string $active     pg_order_item_active_sql('order_items'): only the
  *                           lines in the cart, not the saved ones
+ * @param bool   $bundles    the bundles too
  * @return string
  */
-function pg_order_list_product_sql($product_id, $active)
+function pg_order_list_product_sql($product_id, $active, $bundles = false)
 {
     $product_id = (int) $product_id;
 
@@ -1507,20 +1520,49 @@ function pg_order_list_product_sql($product_id, $active)
         return '';
     }
 
-    return " AND (orders.id IN (SELECT order_items.order_id FROM order_items WHERE order_items.product_id = '" . $product_id . "'" . (string) $active . "))";
+    $own = "(orders.id IN (SELECT order_items.order_id FROM order_items WHERE order_items.product_id = '" . $product_id . "'" . (string) $active . "))";
+
+    if (!$bundles) {
+        return ' AND ' . $own;
+    }
+
+    return ' AND (' . $own . " OR (orders.id IN (SELECT order_item_components.order_id FROM order_item_components WHERE order_item_components.product_id = '" . $product_id . "')))";
+}
+
+/**
+ * The Product Name search's part for bundles (" OR (…)", '' before the
+ * bundles exist): the lines of a bundle that held a product whose SKU or name
+ * matches. Pure.
+ *
+ * @param string $pattern the quoted LIKE pattern
+ * @param bool   $ready   order_item_components exists
+ * @return string
+ */
+function pg_order_list_bundle_name_sql($pattern, $ready)
+{
+    if (!$ready) {
+        return '';
+    }
+
+    return ' OR (order_items.id IN (SELECT order_item_components.order_item_id FROM order_item_components'
+        . ' INNER JOIN products ON products.id = order_item_components.product_id'
+        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')))';
 }
 
 /**
  * The line above the Orders table while the product filter is set: which
- * product it is and a link that takes the filter off. '' for none. Pure.
+ * product it is, a link that takes the orders of its bundles in or out when
+ * it was sold in one, and a link that takes the filter off. '' for none. Pure.
  *
  * @param int    $product_id
  * @param string $name products.short_description ('' when none or deleted)
  * @param string $sku  products.name ('' when deleted)
  * @param string $list_tab the page's key (pg_list_tab_keep())
+ * @param bool|null $bundles the orders of its bundles are in the list; null
+ *                           when it was never sold in one
  * @return string HTML
  */
-function pg_order_list_product_note_html($product_id, $name, $sku, $list_tab = '')
+function pg_order_list_product_note_html($product_id, $name, $sku, $list_tab = '', $bundles = null)
 {
     $product_id = (int) $product_id;
 
@@ -1533,7 +1575,11 @@ function pg_order_list_product_note_html($product_id, $name, $sku, $list_tab = '
     $label = ($name !== '') ? $name . (($sku !== '') ? ' (' . $sku . ')' : '') : (($sku !== '') ? $sku : '#' . $product_id);
 
     return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> '
-        . h(lang(array('string' => 'Orders of the product {var:1}', 'vars' => array($label))))
+        . h($bundles
+            ? lang(array('string' => 'Orders of the product {var:1} and of the bundles it was sold in', 'vars' => array($label)))
+            : lang(array('string' => 'Orders of the product {var:1}', 'vars' => array($label))))
+        . (($bundles === null) ? '' : ' <a class="pg-link-secondary" href="view_orders.php?product_bundles=' . ($bundles ? '' : '1') . pg_order_list_tab_query($list_tab) . '">'
+            . h($bundles ? lang('Leave the bundles out') : lang('Show the orders of its bundles too')) . '</a>')
         . ' <a class="pg-link-secondary" href="view_orders.php?product_id=' . pg_order_list_tab_query($list_tab) . '">' . h(lang('Show every product')) . '</a></p>';
 }
 

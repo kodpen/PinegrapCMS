@@ -633,6 +633,72 @@ function pg_shipment_label_customs_columns()
 }
 
 /**
+ * A label's lines at the unit price paid for them: the order discount is
+ * shared over the whole order's lines by their amounts
+ * (pg_order_discount_shares()), so a parcel to one of several recipients
+ * takes its own part only. A line the discount leaves nothing of keeps its
+ * price: goods nobody paid for still have a value to declare. Pure.
+ *
+ * @param array $items    order_items rows: id, price, quantity (in the parcel)
+ * @param int   $discount orders.discount, minor units
+ * @param array $lines    the order's lines: id => amount, quantity, donation
+ * @return array the rows, their price changed
+ */
+function pg_shipment_label_paid_items($items, $discount, $lines)
+{
+    $shares = pg_order_discount_shares($discount, $lines);
+
+    foreach ($items as $index => $item) {
+        $id = (int) ($item['id'] ?? 0);
+
+        if (empty($shares[$id])) {
+            continue;
+        }
+
+        $paid = (int) round(((int) $lines[$id]['amount'] - $shares[$id]) / max(1, (int) $lines[$id]['quantity']));
+
+        if ($paid > 0) {
+            $items[$index]['price'] = $paid;
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * pg_shipment_label_paid_items() with the order's discount and lines read.
+ *
+ * @param array $items    order_items rows: id, price, quantity
+ * @param int   $order_id
+ * @return array the rows, their price changed
+ */
+function pg_shipment_label_items_as_paid($items, $order_id)
+{
+    $discount = (int) db_value("SELECT discount FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if ($discount <= 0) {
+        return $items;
+    }
+
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.price, order_items.quantity, products.selection_type
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $row) {
+        $lines[(int) $row['id']] = array(
+            'amount'   => (int) $row['price'] * max(1, (int) $row['quantity']),
+            'quantity' => max(1, (int) $row['quantity']),
+            'donation' => ($row['selection_type'] === 'donation'),
+        );
+    }
+
+    return pg_shipment_label_paid_items($items, $discount, pg_order_discount_order_lines($lines, (int) $order_id));
+}
+
+/**
  * The shipment_labels row of a label create() opened. Pure.
  *
  * @param int    $order_id
@@ -1093,6 +1159,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
 
     $items = db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             order_items.quantity,
             order_items.price,
@@ -1105,10 +1172,12 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.ship_to_id = '" . (int) $ship_to['id'] . "')" . pg_order_item_active_sql());
+    $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
+    $ship_to['total'] = 0;
 
-    $ship_to['total'] = (int) db_value(
-        "SELECT SUM(order_items.price * order_items.quantity) FROM order_items
-        WHERE (order_items.ship_to_id = '" . (int) $ship_to['id'] . "')" . pg_order_item_active_sql());
+    foreach ($items as $item) {
+        $ship_to['total'] += (int) $item['price'] * (int) $item['quantity'];
+    }
 
     $state_code = '';
 
@@ -1401,6 +1470,7 @@ function pg_shipment_label_return_open($return, $user_id)
     // The request's lines, each with the quantity coming back.
     $items = db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             order_return_items.quantity,
             order_items.price,
@@ -1414,6 +1484,7 @@ function pg_shipment_label_return_open($return, $user_id)
         LEFT JOIN order_items ON order_items.id = order_return_items.order_item_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_return_items.return_id = '" . (int) $return['id'] . "'");
+    $items = pg_shipment_label_items_as_paid($items, (int) $order['id']);
 
     $ship_to['total'] = 0;
 

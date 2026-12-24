@@ -205,7 +205,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // sent is checked and placed, the kept one stays when none comes.
     $_pg_form_saved = 0;
     $_pg_form_re = '/^order_item_(\d+)_quantity_number_(\d+)_form_field_(\d+)$/';
-    $_pg_form_seen = array();   // track item_id, qty, field_id we touched
+    $_pg_form_seen = array();   // item id => piece => field id => true, what was posted
     // Combine POST + FILES so file-upload fields are detected too. POST
     // keys take precedence on overlap (file fields would be in $_FILES).
     $_pg_form_keys = array();
@@ -233,13 +233,16 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         );
         if (!$owns) continue;
 
+        // A piece the line does not hold takes no answer: the page drawn
+        // before a lowered quantity still posts its boxes.
+        if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        $_pg_form_seen[$iid][$qn][$fid] = true;
+
         // Resolve field type for proper storage of date / datetime / time.
         $f_meta = db_item("SELECT id, name, type, label, multiple, upload_folder_id, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . " FROM form_fields WHERE id = '" . (int)$fid . "' LIMIT 1");
         $f_type = is_array($f_meta) ? (string)$f_meta['type'] : 'text box';
 
         if ($f_type === 'file upload') {
-            // A unit the line does not hold takes no file.
-            if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
             $f_refusal = pg_pfu_cart_save($oid, $iid, $qn, $f_meta, isset($_FILES[$key]) ? $_FILES[$key] : null,
                 !empty($_POST[pg_pfu_remove_name($key)]));
             if ($f_refusal !== '') {
@@ -269,27 +272,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             continue;
         }
 
-        if (is_array($raw)) {
-            $raw = implode(', ', $raw);
-        }
-        $raw = trim((string)$raw);
-
-        // Store-time conversion for date/time types — INPUT[type=date]
-        // returns "YYYY-MM-DD"; we keep as unix-ts in form_data for
-        // round-trip with the legacy display logic.
-        $store_val = $raw;
-        $store_type = 'standard';
-        if ($raw !== '') {
-            if ($f_type === 'date') {
-                $ts = strtotime($raw . ' 00:00:00');
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date'; }
-            } elseif ($f_type === 'date and time') {
-                $ts = strtotime(str_replace('T', ' ', $raw));
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'date and time'; }
-            } elseif ($f_type === 'time') {
-                $ts = strtotime(date('Y-m-d') . ' ' . $raw);
-                if ($ts !== false) { $store_val = (string)$ts; $store_type = 'time'; }
-            }
+        // Stored as the classic cart and the express order store it: a date
+        // or a time in the shape the order screen, the prints and the e-mails
+        // read, and a field with several choices as one row a choice.
+        $store_type = in_array($f_type, array('date', 'date and time', 'time'), true) ? $f_type : 'standard';
+        $store_vals = array();
+        foreach ((is_array($raw) && $raw) ? $raw : array(is_array($raw) ? '' : $raw) as $_pv) {
+            $store_vals[] = (string)prepare_form_data_for_input(trim((string)$_pv), $f_type);
         }
 
         // Upsert: DELETE then INSERT so we never end up with multiple rows
@@ -304,15 +293,31 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         db("DELETE FROM form_data WHERE " . $_pg_answer_where);
         // The row carries the field's name, as the classic cart writes it:
         // View Order, the CSV export and order completion read the label there.
-        $_pg_row = pg_product_form_answer_row(
-            is_array($f_meta) ? $f_meta : array('id' => $fid),
-            $oid, $iid, $qn, $store_val, $store_type
-        );
-        db_q("INSERT INTO form_data
-                (form_id, form_field_id, data, file_id, order_id, order_item_id,
-                 quantity_number, name, type, ship_to_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        foreach ($store_vals as $store_val) {
+            $_pg_row = pg_product_form_answer_row(
+                is_array($f_meta) ? $f_meta : array('id' => $fid),
+                $oid, $iid, $qn, $store_val, $store_type
+            );
+            db_q("INSERT INTO form_data
+                    (form_id, form_field_id, data, file_id, order_id, order_item_id,
+                     quantity_number, name, type, ship_to_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+        }
         $_pg_form_saved++;
+    }
+
+    // Check boxes and a list with every choice taken off post nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    pg_product_form_clear_unposted($_pg_form_seen);
+
+    // The step by step checkout asks for no product form again, so a required
+    // field left empty holds the shopper here; an express order asks itself.
+    if ($checkout && !pg_product_form_asked_at_checkout(isset($_POST['checkout_to']) ? (string)$_POST['checkout_to'] : '')) {
+        foreach (pg_product_form_cart_missing($oid) as $_pg_missing) {
+            if (!$lf->check_field_error($_pg_missing['name'])) {
+                $lf->mark_error($_pg_missing['name'], lang(array('string' => '{var:1} is required.', 'vars' => h($_pg_missing['label']))));
+            }
+        }
     }
 
     // ── Per-item gift-card data save ───────────────────────────────────
@@ -542,6 +547,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 // the same way; an untouched box changes nothing.
 $stored_code = ($oid > 0) ? (string)db_value("SELECT special_offer_code FROM orders WHERE id = '$oid'") : '';
 $code = pg_cart_posted_offer_code($_POST, $stored_code);
+$offer_code_taken = '';
 if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
     || ((isset($_POST['submit_update_cart']) || $checkout) && !pg_offer_codes_same($code, trim($stored_code))))) {
     if ($code === '') {
@@ -558,13 +564,7 @@ if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])
                           ? get_offer_code_for_special_offer_code($code) : '';
         if ($offer_code && pg_special_offer_code_running($code)) {
             db("UPDATE orders SET special_offer_code = '" . e($code) . "' WHERE id = '$oid'");
-            // A notice would hold the visitor on the cart on the way to checkout.
-            if (!$checkout) {
-                $lf->add_notice(lang(array(
-                    'string' => 'Coupon "{var:1}" applied.',
-                    'vars'   => array(h($code))
-                )));
-            }
+            $offer_code_taken = $code;
             $did_mutate = true;
         } else {
             $lf->mark_error('special_offer_code', lang(array(
@@ -777,6 +777,24 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
 if ($did_mutate) {
     update_order_item_prices();
     apply_offers_to_cart();
+}
+
+// ── Say what the code that was taken does ───────────────────────────────
+// Known only now that the offers are worked out. A code whose conditions are
+// not met stays on the order and starts to count once they are; the notice
+// also holds a visitor on the way to checkout, once, as the classic cart does.
+if ($offer_code_taken !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_offer_code.php');
+    $offer_code_not_met = pg_cart_offer_code_not_met($oid, $offer_code_taken);
+    if ($offer_code_not_met !== '') {
+        $lf->add_notice($offer_code_not_met);
+    } elseif (!$checkout) {
+        // This notice would hold the visitor on the cart for nothing.
+        $lf->add_notice(lang(array(
+            'string' => 'Coupon "{var:1}" applied.',
+            'vars'   => array(h($offer_code_taken))
+        )));
+    }
 }
 
 // ── Check the cart once more on the way to checkout ─────────────────────
