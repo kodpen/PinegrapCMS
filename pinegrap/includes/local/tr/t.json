@@ -3989,6 +3989,8 @@
     "The cooks here talk about the quiet months with real affection. There is time to try a new recipe, time to sit with the regulars, time to let a sauce simmer as long as it wants.": "Buradaki aşçılar sakin aylardan gerçek bir sevgiyle söz ediyor. Yeni bir tarifi denemeye, müdavimlerle oturmaya, bir sosu istediği kadar kaynatmaya zaman var.",
     "The cooks start at seven with what the parents' gardens brought in: beans, greens and maize flour, weighed and written down.": "Aşçılar saat yedide velilerin bahçelerinden gelenlerle başlar: fasulye, yeşillik ve mısır unu, tartılıp kaydedilir.",
     "The coordinator approves the hours before they count.": "Saatler, koordinatör onayladıktan sonra sayılır.",
+    "The copies at Cloudflare could not be cleared, and it may go on giving them out for up to a week: {var:1}": "Cloudflare'deki kopyalar temizlenemedi, Cloudflare bunları bir haftaya kadar vermeyi sürdürebilir: {var:1}",
+    "The copies at Cloudflare were cleared.": "Cloudflare'deki kopyalar temizlendi.",
     "The copy could not be written.": "Kopya yazılamadı.",
     "The copy is disabled and sends nothing until you enable it.": "Kopya devre dışıdır ve siz etkinleştirene kadar hiçbir şey göndermez.",
     "The copy of the page could not be made.": "Sayfanın kopyası oluşturulamadı.",

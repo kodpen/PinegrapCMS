@@ -367,5 +367,5 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
 
     $built = pg_design_file_list_cells($row, $quick_edit, false);
 
-    return pg_design_file_quick_saved($built['cells'], $field);
+    return pg_cloudflare_files_quick_answer(pg_design_file_quick_saved($built['cells'], $field));
 }
