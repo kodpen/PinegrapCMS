@@ -3002,6 +3002,7 @@
     "A product with the name {var:1} already exists (id {var:2}).": "{var:1} adında bir ürün zaten var (kimlik {var:2}).",
     "A product's picture, name, price and a button to its page, written in by hand.": "Bir ürünün resmi, adı, fiyatı ve sayfasına giden bir düğme; elle yazılır.",
     "A product's stock changes": "Bir ürünün stoğu değişir",
+    "A product's stock is the sum of its locations open to sale; the first location added becomes the default and holds the current stock.": "Bir ürünün stoku, satışa açık konumlarının toplamıdır; eklenen ilk konum varsayılan olur ve mevcut stoku tutar.",
     "A product's stock is the sum of its locations; the first location added becomes the default and holds the current stock.": "Bir ürünün stoku konumlarının toplamıdır; eklenen ilk konum varsayılan olur ve mevcut stoku tutar.",
     "A production at the theatre: its run, its stage, who made it and the dates of its performances.": "Tiyatrodaki bir oyun: gösterim dönemi, sahnesi, hazırlayanlar ve temsil tarihleri.",
     "A profile became a flow": "Bir profil akışa dönüştü",

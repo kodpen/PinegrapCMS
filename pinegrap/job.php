@@ -221,6 +221,29 @@ pg_stock_notify_send_waiting();
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('stock_closed_announce');
+try {
+// The products of a stock location closed to sale, or opened, that the
+// request had no time to announce (includes/fn/stock_locations_closed.php).
+if (ECOMMERCE && pg_stock_closed_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations_closed.php');
+    pg_stock_closed_announce_waiting(pg_cron_time_left(20));
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('bundle_stock');
+try {
+// With stock locations: the bundles are counted again when the places the
+// shop sells from are others than last time (includes/fn/bundles.php).
+if (ECOMMERCE) {
+    pg_bundle_refresh_due();
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('stock_hold_sweep');
 try {
 // Stock holds that ran out a day ago (includes/fn/stock_holds.php): they

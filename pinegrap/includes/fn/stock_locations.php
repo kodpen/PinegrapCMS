@@ -8,10 +8,17 @@
  * stock_locations are the places units are kept, product_stock one row per
  * product and location, stock_moves one row per change. The contract is the
  * sum rule: once a product has rows, products.inventory_quantity is the sum
- * of them and is written only by pg_stock_change() / pg_stock_set(), which
- * change one row, record the move and recompute the total in one
- * transaction. Every reader of the total (catalogue, cart, completion,
- * marketplaces, ERP) keeps reading products.inventory_quantity unchanged.
+ * of those at locations open to sale and is written only by
+ * pg_stock_change() / pg_stock_set(), which change one row, record the move
+ * and recompute the total in one transaction (pg_stock_sum_sql(), the one
+ * place the sum is worded). Every reader of the total (catalogue, cart,
+ * completion, marketplaces, ERP) keeps reading products.inventory_quantity.
+ *
+ * A location closed to sale (stock_locations.closed_to_sale: damaged goods,
+ * a repair shelf) keeps its units in the books and out of the total, so no
+ * reader can offer them. What sells takes nothing there; a transfer to an
+ * open location puts the units back on sale. Closing and opening one is
+ * includes/fn/stock_locations_closed.php.
  *
  * A site with no location row behaves as before: pg_stock_has_locations()
  * is one cached read, and the writer then changes the total itself. The
@@ -52,6 +59,118 @@ function pg_stock_ready()
         && pg_schema_has('stock_locations')
         && pg_schema_has('product_stock')
         && pg_schema_has('stock_moves');
+}
+
+/**
+ * Whether the upgrade has added the mark of a location closed to sale.
+ * Before it every location is open and no screen draws the switch.
+ *
+ * @return bool
+ */
+function pg_stock_closed_ready()
+{
+    return pg_stock_ready() && pg_schema_has('stock_locations', 'closed_to_sale');
+}
+
+/**
+ * Whether a location is closed to sale. Pure.
+ *
+ * @param array $location a row of pg_stock_locations()
+ * @return bool
+ */
+function pg_stock_location_is_closed(array $location)
+{
+    return isset($location['closed_to_sale']) && ((int) $location['closed_to_sale'] === 1);
+}
+
+/**
+ * Whether units may be sold from a location: it is on and open to sale. Pure.
+ *
+ * @param array $location a row of pg_stock_locations()
+ * @return bool
+ */
+function pg_stock_location_sells(array $location)
+{
+    return (!isset($location['enabled']) || ((int) $location['enabled'] === 1)) && !pg_stock_location_is_closed($location);
+}
+
+/**
+ * The ids of the locations closed to sale. Pure.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return int[]
+ */
+function pg_stock_closed_ids(array $locations)
+{
+    $ids = array();
+
+    foreach ($locations as $location) {
+        if (pg_stock_location_is_closed($location)) {
+            $ids[] = (int) $location['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * A location's name in a list the panel offers, with what sets it apart:
+ * turned off, closed to sale. Plain text.
+ *
+ * @param array $location a row of pg_stock_locations()
+ * @return string
+ */
+function pg_stock_location_label(array $location)
+{
+    return (string) $location['name']
+        . ((isset($location['enabled']) && ((int) $location['enabled'] !== 1)) ? ' (' . lang('Off') . ')' : '')
+        . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
+}
+
+/**
+ * The closed locations as they are now, kept from changing until the
+ * caller's transaction ends: the writer sums by them, and closing one
+ * (pg_stock_location_set_closed()) waits for the writers under way. Taken
+ * before any row of product_stock or products is locked, in every
+ * transaction, or a writer and a closing location could wait for each other.
+ *
+ * @return int[]|null null when the read failed
+ */
+function pg_stock_closed_hold()
+{
+    if (!pg_stock_closed_ready()) {
+        return array();
+    }
+
+    // Every row is read, not only the closed ones: a location about to be
+    // closed is one of the others.
+    $result = db_q("SELECT id, closed_to_sale FROM stock_locations ORDER BY id LOCK IN SHARE MODE");
+
+    if (!$result) {
+        return null;
+    }
+
+    $rows = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = $row;
+    }
+
+    return pg_stock_closed_ids($rows);
+}
+
+/**
+ * Whether a change of this reason may lower the units at a location closed
+ * to sale: a person correcting the shelf, a count, an import or a transfer.
+ * Whatever sells or scans goods out, and a program over the API, may not.
+ * Units may be added there for any reason. Pure.
+ *
+ * @param string $reason a key of pg_stock_reasons()
+ * @return bool
+ */
+function pg_stock_reason_lowers_closed($reason)
+{
+    return in_array((string) $reason, array('panel', 'bulk_edit', 'import', 'count', 'transfer'), true);
 }
 
 /**
@@ -189,7 +308,8 @@ function pg_stock_resolve_location(array $locations, $location_id)
 
 /**
  * The default location's id among the rows: the one marked default, else
- * the first enabled one, else the first; 0 when there are none.
+ * the first enabled one, else the first; 0 when there are none. One closed
+ * to sale is passed over: it is never the default.
  *
  * @param array $locations
  * @return int
@@ -197,13 +317,13 @@ function pg_stock_resolve_location(array $locations, $location_id)
 function pg_stock_pick_default(array $locations)
 {
     foreach ($locations as $location) {
-        if ((int) $location['is_default'] === 1) {
+        if (((int) $location['is_default'] === 1) && !pg_stock_location_is_closed($location)) {
             return (int) $location['id'];
         }
     }
 
     foreach ($locations as $location) {
-        if (!isset($location['enabled']) || ((int) $location['enabled'] === 1)) {
+        if (pg_stock_location_sells($location)) {
             return (int) $location['id'];
         }
     }
@@ -220,20 +340,22 @@ function pg_stock_pick_default(array $locations)
  * $rows is location id => quantity. A location with no row counts as 0.
  * A change that would leave the location below 0 is refused (nothing is
  * taken from another location); one that would pass PG_STOCK_QUANTITY_MAX
- * is refused too.
+ * is refused too. The totals leave out the locations closed to sale.
  *
  * @param array $rows
  * @param int   $location_id
  * @param int   $delta
+ * @param int[] $closed      ids of the locations closed to sale
  * @return array ok, error ('' | 'delta' | 'not_enough' | 'too_many'),
  *               rows, before / after (at the location), total_before, total
  */
-function pg_stock_plan(array $rows, $location_id, $delta)
+function pg_stock_plan(array $rows, $location_id, $delta, array $closed = array())
 {
     $location_id = (int) $location_id;
     $delta = pg_stock_clean_delta($delta);
 
-    $total_before = (int) array_sum($rows);
+    $total_before = (int) array_sum(array_diff_key($rows, array_flip($closed)));
+    $counts = !in_array($location_id, $closed, true);
     $before = isset($rows[$location_id]) ? (int) $rows[$location_id] : 0;
 
     $result = array(
@@ -258,7 +380,7 @@ function pg_stock_plan(array $rows, $location_id, $delta)
         return $result;
     }
 
-    if (($after > PG_STOCK_QUANTITY_MAX) || ($total_before + $delta > PG_STOCK_QUANTITY_MAX)) {
+    if (($after > PG_STOCK_QUANTITY_MAX) || ($counts && ($total_before + $delta > PG_STOCK_QUANTITY_MAX))) {
         $result['error'] = 'too_many';
         return $result;
     }
@@ -268,7 +390,7 @@ function pg_stock_plan(array $rows, $location_id, $delta)
     $result['ok'] = true;
     $result['rows'] = $rows;
     $result['after'] = $after;
-    $result['total'] = $total_before + $delta;
+    $result['total'] = $total_before + ($counts ? $delta : 0);
 
     return $result;
 }
@@ -302,19 +424,25 @@ function pg_stock_change_sql($product_id, $location_id, $delta, $now)
 }
 
 /**
- * The statement that writes the sum of a product's rows into its total.
+ * The statement that writes the sum of a product's rows at the locations
+ * open to sale into its total; for a list, each product's own sum.
  *
- * @param int $product_id
+ * @param int|int[] $product_ids
  * @return string
  */
-function pg_stock_sum_sql($product_id)
+function pg_stock_sum_sql($product_ids)
 {
-    $product_id = (int) $product_id;
+    $open = pg_stock_closed_ready()
+        ? " AND (location_id NOT IN (SELECT id FROM stock_locations WHERE closed_to_sale = '1'))"
+        : '';
+
+    $ids = array_map('intval', (array) $product_ids);
+    $id = is_array($product_ids) ? 'products.id' : "'" . (int) $product_ids . "'";
 
     return "UPDATE products
         SET inventory_quantity = (
-            SELECT COALESCE(SUM(quantity), 0) FROM product_stock WHERE product_id = '" . $product_id . "')
-        WHERE id = '" . $product_id . "'";
+            SELECT COALESCE(SUM(quantity), 0) FROM product_stock WHERE product_id = " . $id . $open . ")
+        WHERE id " . (is_array($product_ids) ? 'IN (' . ($ids ? implode(',', $ids) : '0') . ')' : '= ' . $id);
 }
 
 /**
@@ -342,10 +470,12 @@ function pg_stock_total_sql($product_id, $delta)
 }
 
 /**
- * The locations, default first, then in their order.
+ * The locations, default first, then in their order. One closed to sale is
+ * among them: pg_stock_location_sells() says where units may be sold from.
  *
  * @param bool $enabled_only
- * @return array rows with id, name, address, enabled, is_default, sort_order
+ * @return array rows with id, name, address, enabled, is_default,
+ *               sort_order, closed_to_sale (0 before its column exists)
  */
 function pg_stock_locations($enabled_only = false)
 {
@@ -354,7 +484,8 @@ function pg_stock_locations($enabled_only = false)
     }
 
     return db_items(
-        "SELECT id, name, address, enabled, is_default, sort_order
+        "SELECT id, name, address, enabled, is_default, sort_order, "
+            . (pg_stock_closed_ready() ? 'closed_to_sale' : '0 AS closed_to_sale') . "
         FROM stock_locations
         " . ($enabled_only ? "WHERE enabled = '1'" : "") . "
         ORDER BY is_default DESC, sort_order, id");
@@ -476,7 +607,9 @@ function pg_stock_seed_product($product_id, $default_id)
  * have switched it: a product that does not track stock has no rows (they
  * are deleted, no move: the total is unchanged), a tracked product with no
  * row gets its default row from its total, as the first location seeds
- * every product. Rerunnable; nothing without locations.
+ * every product. Rerunnable; nothing without locations. Units at a location
+ * closed to sale are not in the total that stays, so they are kept nowhere
+ * any more: the screen says so (pg_stock_closed_forgotten_text()).
  *
  * @param int[] $product_ids
  * @return void
@@ -497,6 +630,16 @@ function pg_stock_tracking_sync(array $product_ids)
 
     $list = "'" . implode("', '", $ids) . "'";
 
+    foreach (pg_stock_closed_ready() ? db_items("SELECT stock_locations.name, SUM(product_stock.quantity) AS units
+        FROM product_stock
+        INNER JOIN products ON products.id = product_stock.product_id
+        INNER JOIN stock_locations ON stock_locations.id = product_stock.location_id
+        WHERE (product_stock.product_id IN (" . $list . ")) AND (products.inventory <> '1')
+            AND (stock_locations.closed_to_sale = '1') AND (product_stock.quantity > 0)
+        GROUP BY stock_locations.id, stock_locations.name") : array() as $row) {
+        pg_stock_closed_forgotten($row['name'], $row['units']);
+    }
+
     db("DELETE product_stock FROM product_stock
         INNER JOIN products ON products.id = product_stock.product_id
         WHERE (product_stock.product_id IN (" . $list . ")) AND (products.inventory <> '1')");
@@ -507,13 +650,59 @@ function pg_stock_tracking_sync(array $product_ids)
 }
 
 /**
+ * The units at locations closed to sale that this request stopped keeping,
+ * since their products no longer track stock. With a name they are added,
+ * without one what was kept is answered and cleared.
+ *
+ * @param string|null $name
+ * @param int         $units
+ * @return array location name => units
+ */
+function pg_stock_closed_forgotten($name = null, $units = 0)
+{
+    static $kept = array();
+
+    if ($name !== null) {
+        $kept[(string) $name] = ($kept[(string) $name] ?? 0) + (int) $units;
+
+        return $kept;
+    }
+
+    $answer = $kept;
+    $kept = array();
+
+    return $answer;
+}
+
+/**
+ * The one sentence a save says about them, for all its products. Plain text.
+ *
+ * @return string '' when there are none
+ */
+function pg_stock_closed_forgotten_text()
+{
+    $places = array();
+
+    foreach (pg_stock_closed_forgotten() as $name => $units) {
+        $places[] = $name . ' (' . pg_format_number($units, 0) . ')';
+    }
+
+    if (!$places) {
+        return '';
+    }
+
+    return lang(array('string' => 'Stock tracking was switched off, so the units at locations closed to sale are no longer kept: {var:1}.', 'vars' => array(implode(', ', $places))));
+}
+
+/**
  * Change a product's stock at one location by $delta: the guarded row
  * update, the move, then the sum into products.inventory_quantity, in one
  * transaction. Without locations the product's total is changed by the
  * same guarded shape and no move is written.
  *
  * Options: user_id (default USER_ID), note, transaction (false when the
- * caller holds one, as a transfer's two changes do).
+ * caller holds one, as a transfer's two changes do), sells (the units go to
+ * an order whatever the reason: none from a location closed to sale).
  *
  * @param int    $product_id
  * @param int    $location_id 0 = the default location
@@ -522,11 +711,14 @@ function pg_stock_tracking_sync(array $product_ids)
  * @param string $ref    what caused it (an order number, an API key id)
  * @param array  $options
  * A product that does not track inventory has no rows and is refused
- * ('untracked') while the site has locations.
+ * ('untracked') while the site has locations. Units are not taken from a
+ * location closed to sale by what sells them ('closed',
+ * pg_stock_reason_lowers_closed()).
  *
  * @return array ok, error ('' | 'reason' | 'delta' | 'location' | 'product'
- *               | 'untracked' | 'not_enough' | 'too_many' | 'write'), location_id, before,
- *               after (at the location), total_before, total
+ *               | 'untracked' | 'closed' | 'not_enough' | 'too_many' | 'write'), location_id, before,
+ *               after (at the location), total_before, total (both of the
+ *               locations open to sale)
  */
 function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', array $options = array())
 {
@@ -574,6 +766,18 @@ function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', 
         db("START TRANSACTION");
     }
 
+    // Read again under the lock: a location closed since the list above was
+    // read counts as closed.
+    $closed = pg_stock_closed_hold();
+
+    if (($closed === null) || (($delta < 0) && in_array($location_id, $closed, true) && (!empty($options['sells']) || !pg_stock_reason_lowers_closed($reason)))) {
+        if ($own_transaction) {
+            db("ROLLBACK");
+        }
+
+        return $refuse(($closed === null) ? 'write' : 'closed', $location_id);
+    }
+
     pg_stock_seed_product($product_id, pg_stock_pick_default($locations));
 
     $rows = array();
@@ -584,7 +788,7 @@ function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', 
         $rows[(int) $row['location_id']] = (int) $row['quantity'];
     }
 
-    $plan = pg_stock_plan($rows, $location_id, $delta);
+    $plan = pg_stock_plan($rows, $location_id, $delta, $closed);
 
     if (!$plan['ok']) {
         if ($own_transaction) {
@@ -756,4 +960,75 @@ function pg_stock_change_total($product_id, $before, $delta)
     $result['total'] = $after;
 
     return $result;
+}
+
+/**
+ * The locations an order of the web shop can take its units from: the
+ * default, and every one a shipping method the public can choose names, a
+ * delivery as well as a pickup. Only those that are on and open to sale. An
+ * order uses one of them, so what the shop offers is the most one holds,
+ * never a sum. Pure.
+ *
+ * @param array $locations pg_stock_locations()
+ * @param array $named     location ids the public's shipping methods name
+ * @return array rows of $locations, the default first; never empty while the
+ *               site has locations
+ */
+function pg_stock_web_places_of(array $locations, array $named)
+{
+    $places = array();
+    $default_id = pg_stock_pick_default($locations);
+    $named = array_map('intval', $named);
+
+    foreach ($locations as $location) {
+        if ((int) $location['id'] === $default_id) {
+            array_unshift($places, $location);
+        } elseif (pg_stock_location_sells($location) && in_array((int) $location['id'], $named, true)) {
+            $places[] = $location;
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * pg_stock_web_places_of() as the site stands. The public's methods count,
+ * whoever asks: on, not protected and within their dates. The weekday and
+ * the cut-off time are not asked, or a figure built from the places would
+ * change every day. A site where one location sells asks no methods.
+ *
+ * @param array|null $locations pg_stock_locations(), when the caller has them
+ * @return array empty without locations
+ */
+function pg_stock_web_places($locations = null)
+{
+    if (!pg_stock_has_locations()) {
+        return array();
+    }
+
+    $locations = ($locations === null) ? pg_stock_locations() : $locations;
+    $named = (count(array_filter($locations, 'pg_stock_location_sells')) < 2) ? array() : db_values(
+        "SELECT DISTINCT stock_location_id
+        FROM shipping_methods
+        WHERE (stock_location_id > 0)
+            AND (status = 'enabled')
+            AND (protected = '0')
+            AND (start_time <= NOW())
+            AND (end_time >= NOW())");
+
+    return pg_stock_web_places_of($locations, (array) $named);
+}
+
+/**
+ * The places may be others than before: a stock location or a shipping
+ * method was written. Works out again what is stored by them, the stock of
+ * the bundles. Nothing without locations.
+ *
+ * @return void
+ */
+function pg_stock_web_places_changed()
+{
+    if (pg_stock_has_locations()) {
+        pg_bundle_refresh_all();
+    }
 }

@@ -2577,6 +2577,7 @@
     "Order #{var:1} has no card for its subscription, so the subscription will not renew.": "#{var:1} numaralı siparişin aboneliği için kart yok, bu yüzden abonelik yenilenmeyecek.",
     "Order #{var:1} not invoiced": "Sipariş #{var:1} faturalanmadı",
     "Order #{var:1} restored: {var:2} affiliate commission(s) got their status back, {var:3} recurring commission profile(s) enabled again.": "#{var:1} numaralı sipariş geri alındı: {var:2} ortaklık komisyonu eski durumuna döndü, {var:3} yinelenen komisyon profili yeniden etkinleştirildi.",
+    "Order #{var:1} restored: {var:2} units stay at {var:3}, which is closed to sale, and were not taken for the order.": "#{var:1} numaralı sipariş geri alındı: {var:2} adet, satışa kapalı olan {var:3} konumunda kaldı ve sipariş için alınmadı.",
     "Order #{var:1} restored: {var:2} units taken from the stock again.": "Sipariş #{var:1} geri alındı: stoktan yeniden {var:2} adet düşüldü.",
     "Order #{var:1} restored: {var:2} units taken from the stock again; {var:3} units were not in stock.": "Sipariş #{var:1} geri alındı: stoktan yeniden {var:2} adet düşüldü; {var:3} adet stokta yoktu.",
     "Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.": "#{var:1} numaralı sipariş, sonucu mağazaya ulaşmamış olan {var:2} ödemesiyle zaten ödenmişti: yeniden ücret alınmadı.",
