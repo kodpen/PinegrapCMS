@@ -75,7 +75,7 @@ if ($preview_template !== null) {
 if (!empty($_GET['html'])) {
     header('Content-Type: text/html; charset=utf-8');
     header('X-Robots-Tag: noindex');
-    echo $html;
+    echo !empty($_GET['print']) ? erp_document_print_page($html) : $html;
     exit();
 }
 

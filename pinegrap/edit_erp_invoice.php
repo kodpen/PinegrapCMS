@@ -1481,6 +1481,8 @@ if (((string) $invoice['direction'] === 'sales')
 // has; a purchase invoice's is the supplier's, reached from the e-document
 // block above where there is one.
 $has_own_pdf = erp_archive_keeps_rendering((string) $invoice['direction']);
+$pdf_letters = $has_own_pdf ? erp_pdf_letters_of('invoice', $invoice_id) : array();
+$pdf_letters_url = 'get_erp_invoice_pdf.php?id=' . $invoice_id;
 
 // E-mail: the form to send the invoice to the customer, and every e-mail it
 // already went out in.
@@ -1556,6 +1558,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     <label class="form-label" for="mail_message">' . lang('Message') . '</label>
                     <textarea class="form-control" id="mail_message" name="mail_message" rows="3" maxlength="5000">' . h((string) $mail_defaults['message']) . '</textarea>
                     <div class="form-text"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h($mail_note) . '</div>
+                    ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
                     <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
@@ -1736,6 +1739,7 @@ pg_page_shell([
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . (($output_mail === '') ? $output_mail_result : '') . '
+            ' . erp_pdf_letters_notice($pdf_letters, (string) $invoice['full_number'], $pdf_letters_url) . '
 
             ' . $output_toolbar . '
         </div>

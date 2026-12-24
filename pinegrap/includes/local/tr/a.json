@@ -10061,6 +10061,7 @@
     "a new workspace approval link was sent to {var:1} ({var:2}): {var:3}": "{var:1} ({var:2}) adlı kişiye yeni bir Çalışma Alanı onay bağlantısı gönderildi: {var:3}",
     "a night": "gecelik",
     "a note": "bir not",
+    "a number or a name on the document": "belgedeki bir numara veya ad",
     "a page": "bir sayfa",
     "a person": "kişi başı",
     "a picture carries no fonts": "resim yazı tipi taşımaz",

@@ -375,7 +375,9 @@ function erp_drawer_invoice($invoice_id)
         ' . ($can_record_receipt && !$is_draft && ($open > 0) && ((int) $invoice['account_id'] > 0)
             ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
             : '') . '
-    </div>';
+    </div>' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction']))
+        ? erp_pdf_letters_notice(erp_pdf_letters_of('invoice', $invoice_id), (string) $invoice['full_number'], 'get_erp_invoice_pdf.php?id=' . $invoice_id, 'mb-7')
+        : '');
 
     return array(
         'title' => $is_draft ? lang('Draft') : (string) $invoice['full_number'],
@@ -444,7 +446,7 @@ function erp_drawer_waybill($waybill_id)
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
         <a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>
-    </div>';
+    </div>' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id, 'mb-7');
 
     return array(
         'title' => (string) $waybill['full_number'],
