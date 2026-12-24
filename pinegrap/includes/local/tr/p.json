@@ -3991,6 +3991,7 @@
     "Puts what the site prints here as elements you design, a list repeating its row for each one in the visitor's cart. The site prints the same until you change them.": "Sitenin burada yazdırdığını tasarladığınız öğeler olarak koyar: ziyaretçinin sepetindeki her biri için satırını yineleyen bir liste. Siz değiştirene dek site aynısını yazdırır.",
     "Puts what the site prints here as elements you design, a list repeating its row for each one in the visitor's order. The site prints the same until you change them.": "Sitenin burada yazdırdığını tasarladığınız öğeler olarak koyar: ziyaretçinin siparişindeki her biri için satırını yineleyen bir liste. Siz değiştirene dek site aynısını yazdırır.",
     "Puts what the site prints here as elements you design. The site keeps hiding them when their setting is off.": "Sitenin burada yazdırdığını tasarlayacağınız öğeler olarak koyar. Ayarı kapalıyken site onları yine gizler.",
+    "Puts what the site prints here as elements you design: the three pick lists, the message, the chosen address and the button. The site prints the same until you change them.": "Sitenin burada yazdığını tasarladığınız öğeler olarak koyar: üç açılır liste, mesaj, seçilen adres ve düğme. Siz değiştirene kadar site aynısını yazar.",
     "Puzzle feeders keep them busy": "Bulmacalı yemlikler onları meşgul eder",
     "Pygmy Goat": "Cüce Keçi",
     "Pınar Acar": "Pınar Acar",
