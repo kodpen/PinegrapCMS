@@ -1642,6 +1642,7 @@
     "had {var:1}page style changed to {var:2}": "{var:1}Seitenstil auf {var:2} geändert",
     "hair, haircut, hairdresser, colour, dye, blow-dry": "Haare, Haarschnitt, Friseur, Farbe, Färben, Föhnen",
     "hammam, turkish bath, sauna, wellness, opening hours": "Hamam, türkisches Bad, Sauna, Wellness, Öffnungszeiten",
+    "hand_over gives tasks from one person to another: from is who has them (the filter's person when left out), value who takes them.": "hand_over gibt Aufgaben von einer Person an eine andere: from ist, wer sie hat (die Person des Filters, wenn weggelassen), value, wer sie übernimmt.",
     "handed to GİB": "an GİB übergeben",
     "happy customers": "zufriedene Kunden",
     "harbors, seafood, home cooking": "Häfen, Meeresfrüchte, Hausmannskost",
