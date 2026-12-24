@@ -625,6 +625,9 @@ function ws_agent_change_undo($viewer, $change_id)
         return $fail($done['error']);
     }
 
+    // Changes that still wait for the record taken away here.
+    ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
+
     // The contact made here is gone; the others with its address stay.
     if (($opt_in_plan !== null) && ($reverse['action'] === 'delete')) {
         ws_contact_opt_in_others_back($opt_in_plan);
