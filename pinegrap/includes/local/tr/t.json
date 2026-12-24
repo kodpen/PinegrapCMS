@@ -9396,6 +9396,7 @@
     "The start page": "Başlangıç sayfası",
     "The start page does not exist.": "Başlangıç sayfası bulunamadı.",
     "The start page must be a draft of this design.": "Başlangıç sayfası bu tasarımın bir taslağı olmalıdır.",
+    "The start page {var:1} is for members and this user has no membership that runs, so signing in passes it over until the membership runs.": "{var:1} başlangıç sayfası üyelere özel ve bu kullanıcının süren bir üyeliği yok; üyeliği sürene kadar oturum açıldığında bu sayfa atlanır.",
     "The start page {var:1} is in a private folder this user cannot view, so signing in passes it over. Give access to its folder or choose another start page.": "{var:1} başlangıç sayfası bu kullanıcının görüntüleyemediği özel bir klasörde; bu yüzden oturum açınca bu sayfa atlanır. Klasörüne erişim verin ya da başka bir başlangıç sayfası seçin.",
     "The start text comes with the Workspace: switch it on to give an agent a channel.": "Başlangıç metni Çalışma Alanı ile gelir: bir ajana kanal vermek için onu açın.",
     "The start value of a number needs to be a number, such as 0 or 12.5.": "Bir sayının başlangıç değeri 0 ya da 12.5 gibi bir sayı olmalı.",
