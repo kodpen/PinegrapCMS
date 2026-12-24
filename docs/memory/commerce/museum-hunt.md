@@ -16,7 +16,6 @@ module: widgets_order_told, event_check_in, calendar_event_changed
 - A designed checkout, order page and receipt e-mail wrote "Adult × 2" and no day or hour (#19348). They name event, day and hour above the order when the layout has no `__item_calendar_event`, `__item_event_name` or `__item_event_date` (`pg_order_reserved_event_lines()`, `pg_checkout_reserved_events_html()` in `includes/fn/widgets_order_told.php`). A cancelled order and a date off the calendar are not named.
 - Edit Event warned that those who reserved must be written to and refunded after a series was only made longer: `pg_calendar_event_moved()`.
 - The buyer's PO Number stood on the order and never on the ERP invoice (`erp/erp-invoice-document-pdf.md`).
-- Beside the story: a new site with a design template could not be installed (`countries` read in a database that was still empty): `pg_design_template_for_store()`.
 
 ## What read clean?
 - 41 places asked of 40; two buyers paying the last two at once, one on the English page: one order, the other is told. The full page and its waiting line in both languages.
