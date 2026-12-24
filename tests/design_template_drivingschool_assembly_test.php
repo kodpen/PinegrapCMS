@@ -190,7 +190,7 @@ function test_drivingschool_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-drivingschool');
 	_tpl_threads_check_no_fixed_block('pinegrap-drivingschool', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'enrolment_messages' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'enrolment_messages' => 'comments',
 		'lesson_messages' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enrolment_view' => lang('Message'), 'lesson_request_view' => lang('Message'),
@@ -208,7 +208,8 @@ function test_drivingschool_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the learner\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-drivingschool', 'email_comment', 'email_reply',
-		array('blog_post', 'enrolment_view', 'lesson_request_view', 'conversation'));
+		array('enrolment_view', 'lesson_request_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-drivingschool', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The sample courses and stories are parts.php's $courses and $stories;

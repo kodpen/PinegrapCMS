@@ -172,7 +172,7 @@ function test_gallery_standard_contact_newsletter_and_threads()
 	// reply e-mail of the requests part (defined there, not here).
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page_key => $widget) {
 		$p = $d['pages'][$page_key];
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
+		pg_assert_same(($page_key === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page_key places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page_key, $w[$widget]['page']);
