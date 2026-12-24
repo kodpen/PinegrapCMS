@@ -9297,6 +9297,7 @@
     "The square root": "Karekök",
     "The square root of the number.": "Sayının karekökü.",
     "The staff check the request and write to you when the card is ready to collect at the branch you chose; bring the same document with you.": "Personel talebi inceler ve kart seçtiğiniz şubede teslime hazır olduğunda size yazar; aynı belgeyi yanınızda getirin.",
+    "The staff could not be told of booking {var:1}: {var:2}": "{var:1} numaralı randevu ekibe bildirilemedi: {var:2}",
     "The staff picks of the month": "Ayın ekip seçimleri",
     "The staff suggest three books each season and the members vote for the order.": "Ekip her mevsim üç kitap önerir, sırasına üyeler oyla karar verir.",
     "The stage": "Sahne",
