@@ -123,6 +123,76 @@ function test_refund_elsewhere_counts_in_the_currency_received()
 	pg_assert_same(array(5000, 'EUR'), array($mixed['amount'], $mixed['currency']));
 }
 
+// The same receipt with the allocation's own row, as the reader gives it.
+function refund_elsewhere_test_allocated($currency, $amount, $amount_base, array $others)
+{
+	return array('currency' => $currency, 'amount' => $amount, 'amount_base' => $amount_base, 'own' => 0, 'foreign' => false, 'others' => array_map(function ($other) {
+		return array('settlement' => $other[0], 'id' => $other[1], 'full_number' => $other[2], 'amount' => $other[3]);
+	}, $others));
+}
+
+function test_refund_elsewhere_names_the_allocations_it_comes_off()
+{
+	$receipts = array(refund_elsewhere_test_allocated('USD', 10000, 10000, array(array(31, 9, 'INV-9', 1500), array(30, 7, 'INV-7', 2500))));
+	$all = pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000), array(), refund_elsewhere_test_refund(10000));
+
+	pg_assert_same(array(
+		array('settlement' => 31, 'id' => 9, 'full_number' => 'INV-9', 'amount' => 1500, 'currency' => 'USD'),
+		array('settlement' => 30, 'id' => 7, 'full_number' => 'INV-7', 'amount' => 2500, 'currency' => 'USD'),
+	), $all['takes']);
+
+	// 80.00 of 100.00: only 20.00 of what stands elsewhere goes back.
+	$part = pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000), array(), refund_elsewhere_test_refund(8000));
+	pg_assert_same(array(31 => 1500, 30 => 500), array_column($part['takes'], 'amount', 'settlement'), 'the newest first, no more than the refund takes');
+	pg_assert_same(array(), pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000), array(), refund_elsewhere_test_refund(6000))['takes']);
+}
+
+function test_refund_elsewhere_takes_in_the_receipts_currency()
+{
+	// 80.00 GBP paid with 100.00 EUR; 40.00 EUR pays INV-7.
+	$order = array('currency' => 'GBP', 'rate' => 1.25, 'total' => 8000, 'refunded' => 0);
+	$euro = refund_elsewhere_test_allocated('EUR', 10000, 11000, array(array(30, 7, 'INV-7', 4000)));
+	$found = pg_refund_elsewhere_count(array($euro), $order, array(), array('amount' => 8000, 'currency' => 'GBP', 'amount_base' => 0, 'payout' => false));
+	pg_assert_same(array('EUR', 4000, 'EUR', 4000), array($found['currency'], $found['amount'], $found['takes'][0]['currency'], $found['takes'][0]['amount']));
+
+	// Paid in two currencies: the question is in the order's, what comes off
+	// the invoice in the receipt's.
+	$pound = refund_elsewhere_test_allocated('GBP', 4000, 5000, array());
+	$half = refund_elsewhere_test_allocated('EUR', 5000, 5000, array(array(30, 7, 'INV-7', 5000)));
+	$mixed = pg_refund_elsewhere_count(array($pound, $half), $order, array(), array('amount' => 6000, 'currency' => 'GBP', 'amount_base' => 0, 'payout' => false));
+	pg_assert_same(array('GBP', 2000), array($mixed['currency'], $mixed['amount']));
+	pg_assert_same(array(array('settlement' => 30, 'id' => 7, 'full_number' => 'INV-7', 'amount' => 2500, 'currency' => 'EUR')), $mixed['takes']);
+
+	// Yen is held in hundredths too; no part of a yen comes off.
+	$yen = refund_elsewhere_test_allocated('JPY', 1000000, 6700, array(array(30, 7, 'INV-7', 400000)));
+	$dollars = array('currency' => 'USD', 'rate' => 1.0, 'total' => 6700, 'refunded' => 0);
+	$part = pg_refund_elsewhere_count(array($yen), $dollars, array(), array('amount' => 5000, 'currency' => 'USD', 'amount_base' => 0, 'payout' => false));
+	pg_assert_same(0, $part['takes'][0]['amount'] % 100, 'whole yen');
+	pg_assert_same('JPY', $part['takes'][0]['currency']);
+}
+
+// What a refund that went through without the question left behind.
+function test_refund_elsewhere_gone_is_what_went_back_and_still_pays()
+{
+	$receipts = array(refund_elsewhere_test_allocated('USD', 10000, 10000, array(array(30, 7, 'INV-7', 4000))));
+	$gone = array('gone' => true) + refund_elsewhere_test_refund(0);
+
+	pg_assert_same(4000, pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000, 10000), array(), $gone)['amount']);
+	pg_assert_same(1000, pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000, 7000), array(), $gone)['takes'][0]['amount']);
+	pg_assert_same(0, pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000, 6000), array(), $gone)['amount'], 'the 60.00 that was there');
+	pg_assert_same(4000, pg_refund_elsewhere_count($receipts, refund_elsewhere_test_order(10000), array(), array('all' => true) + $gone)['amount'], 'a cancel that waits for its refund');
+
+	$free = array(refund_elsewhere_test_allocated('USD', 10000, 10000, array()));
+	pg_assert_same(0, pg_refund_elsewhere_count($free, refund_elsewhere_test_order(10000, 10000), array(), $gone)['amount'], 'taken off: nothing is left to say');
+}
+
+function test_refund_elsewhere_the_choice_a_form_carries()
+{
+	pg_assert_same(true, pg_refund_elsewhere_chosen(array('confirm_money_elsewhere' => '4000')), 'taken off unless the switch was turned off');
+	pg_assert_same(false, pg_refund_elsewhere_chosen(array('money_elsewhere_stays' => '1')));
+	pg_assert_same(true, pg_refund_elsewhere_chosen(array('money_elsewhere_stays' => '0')));
+}
+
 function test_refund_elsewhere_when_it_is_asked()
 {
 	$found = array('amount' => 4000, 'currency' => 'USD', 'invoices' => array());
@@ -195,15 +265,26 @@ function test_refund_elsewhere_names_the_currency()
 	$run = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function erp_money_out_currency($amount, $code) { return ($code === 'CHF') ? number_format($amount / 100, 2) . ' CHF' : '$' . number_format($amount / 100, 2); }
 require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
 $found = array('amount' => 1000, 'currency' => 'CAD', 'invoices' => array(array('id' => 7, 'full_number' => 'B-2', 'amount' => 4000)));
-echo json_encode(array('text' => pg_refund_elsewhere_text($found), 'franc' => pg_refund_elsewhere_money(1000, 'CHF')));
+$found['takes'] = array(array('settlement' => 3, 'id' => 7, 'full_number' => 'B-2', 'amount' => 1000, 'currency' => 'CAD'));
+$kept = array('screen' => 'view_return.php', 'id' => 5, 'amount' => 1000, 'post' => array(), 'title' => 'T', 'button' => 'B', 'question' => pg_refund_elsewhere_text($found, true), 'stays' => pg_refund_elsewhere_text($found, false));
+echo json_encode(array('text' => pg_refund_elsewhere_text($found, true), 'stays' => pg_refund_elsewhere_text($found, false), 'franc' => pg_refund_elsewhere_money(1000, 'CHF'),
+	'label' => pg_refund_elsewhere_label($found), 'markup' => pg_refund_elsewhere_markup($kept + array('label' => pg_refund_elsewhere_label($found)), ''),
+	'plain' => pg_refund_elsewhere_markup($kept + array('label' => ''), '')));
 PHP
 	);
 
 	pg_assert_contains('$10.00 CAD of the money to be given back already pays another invoice: B-2 ($40.00 CAD).', $run['text'] ?? json_encode($run));
 	pg_assert_same('10.00 CHF', $run['franc'] ?? '', 'a code is not said twice');
+	pg_assert_contains('it asks for that much again', $run['text'] ?? '');
+	pg_assert_contains('still counts it as paid', $run['stays'] ?? '');
+	pg_assert_same('Take $10.00 CAD off B-2', $run['label'] ?? '');
+	pg_assert_contains('"on":true', $run['markup'] ?? '', 'the switch is set from the start');
+	pg_assert_contains('name="money_elsewhere_stays"', $run['markup'] ?? '');
+	pg_assert_true(strpos((string) ($run['plain'] ?? ''), '"check"') === false, 'nobody who may not change an allocation is offered it');
 }
 
 // The yes opens nothing a refund itself is closed to: an app connected by
@@ -225,4 +306,91 @@ function test_refund_elsewhere_yes_keeps_the_money_gates()
 		$asked = strpos($source, "\$params['confirm_money_elsewhere']");
 		pg_assert_true(($asked !== false) && (strpos($source, $gate) !== false) && (strpos($source, $gate) < $asked), $file . ': the gate first');
 	}
+}
+
+// The refund is one right, changing an allocation another: over the API the
+// key's own scope for the till, in the panel the cash right.
+function test_refund_elsewhere_who_may_take_it_off()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('ERP_ENABLED', true);
+define('PG_ERP_BOOTSTRAPPED', true);
+$GLOBALS['app'] = array('id' => 4);
+$GLOBALS['scopes'] = array('orders:write');
+function api_current_app() { return $GLOBALS['app']; }
+function api_current_scopes() { return $GLOBALS['scopes']; }
+function api_has_scope($granted, $needed) { return in_array($needed, $granted, true); }
+require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
+$answers = array(pg_refund_elsewhere_may_free());
+$GLOBALS['scopes'][] = 'erp_cash:write';
+$answers[] = pg_refund_elsewhere_may_free();
+echo json_encode($answers);
+PHP
+	);
+
+	pg_assert_same(array(false, true), $run);
+}
+
+// An allocation of a closed month stays: nothing is offered for it, and the
+// question says why.
+function test_refund_elsewhere_in_a_closed_period()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function erp_money_out_currency($amount, $code) { return number_format($amount / 100, 2) . ' ' . $code; }
+require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
+$answers = array();
+foreach (array(array('Closed.', 'Closed.'), array('', 'Closed.'), array('', '')) as $locks) {
+	$found = array('amount' => 4000, 'currency' => 'EUR', 'invoices' => array(array('id' => 7, 'full_number' => 'INV-7', 'amount' => 4000)), 'takes' => array());
+	foreach ($locks as $i => $locked) {
+		$found['takes'][] = array('settlement' => $i + 1, 'id' => 7, 'full_number' => 'INV-7', 'amount' => 2000, 'currency' => 'EUR', 'locked' => $locked);
+	}
+	$answers[] = array(array_column(pg_refund_elsewhere_open($found), 'settlement'), pg_refund_elsewhere_locked($found), pg_refund_elsewhere_text($found, true));
+}
+echo json_encode($answers);
+PHP
+	);
+	list($closed, $part, $open) = $run + array(array(array(), '', json_encode($run)), array(array(), '', ''), array(array(), '', ''));
+
+	pg_assert_same(array(array(), array(1), array(1, 2)), array($closed[0], $part[0], $open[0]));
+	pg_assert_same(array('Closed.', 'Closed.', ''), array($closed[1], $part[1], $open[1]));
+	pg_assert_contains('still counts it as paid', $closed[2]);
+	pg_assert_contains('Closed.', $closed[2]);
+	pg_assert_contains('only what is dated in the open period', $part[2]);
+	pg_assert_true(strpos($open[2], 'Closed.') === false);
+	pg_assert_contains('it is taken off that invoice', $open[2]);
+}
+
+// The order's step counts what went back although it pays another invoice;
+// the service's own refund says where the payment out is recorded.
+function test_refund_elsewhere_the_step_and_the_notice()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+define('BASE_CURRENCY_CODE', 'USD');
+function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
+require $pg_dir . '/includes/erp/fx.php';
+require $pg_dir . '/includes/erp/order_flow.php';
+$row = function ($amount, $date) { return array('currency' => 'EUR', 'exchange_rate' => 1.1, 'amount' => $amount, 'amount_base' => (int) round($amount * 1.1), 'doc_date' => $date); };
+$rate = function () { return 1.1; };
+$out = array($row(10000, '2026-12-10'));
+echo json_encode(array(
+	erp_order_flow_money_count(array($row(6000, '2026-10-02')), array(), 0, 0, 'EUR', $rate),
+	erp_order_flow_money_count(array($row(6000, '2026-10-02'), $row(4000, '2026-10-02')), array(), 0, 0, 'EUR', $rate),
+	erp_order_flow_money_count(array($row(6000, '2026-10-02'), $row(4000, '2026-10-02')), $out, 0, 0, 'EUR', $rate),
+));
+PHP
+	);
+	pg_assert_same(array(6000, 10000, 0), array_column($run, 'owed'), json_encode($run));
+
+	$flow = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/order_flow.php');
+	pg_assert_contains('pg_refund_elsewhere_gone($order_id, true)', $flow);
+
+	$notice = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/payments/callback.php');
+	pg_assert_contains('pg_refund_elsewhere_text($elsewhere, false)', $notice);
+	pg_assert_contains('The payment to the customer has to be recorded on the order', $notice);
 }

@@ -733,7 +733,10 @@ function pg_payment_notify_elsewhere($outcome, $answer, $order)
 
     if ($elsewhere['amount'] > 0) {
         $said = ' ' . pg_staff_lang(function () use ($elsewhere) {
-            return pg_refund_elsewhere_text($elsewhere);
+            // Nothing is taken off by itself. The note with its button stands
+            // on the invoice once the ERP knows that the money went out.
+            return pg_refund_elsewhere_text($elsewhere, false) . ' '
+                . lang('The payment to the customer has to be recorded on the order\'s "Invoice and delivery documents" card; the invoice and the account then show a note about this money.');
         });
         $outcome['alert'] .= $said;
 
