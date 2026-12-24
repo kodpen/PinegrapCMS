@@ -97,8 +97,14 @@ function pg_booking_link_again_send($id, $now)
         return 'closed';
     }
 
-    if (!db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', pg_booking_manage_token($id, (int) $row['end_at'], $key)), $id))) {
-        return 'failed';
+    // The link the customer has goes on working; only a booking without one is
+    // given one here (made while the site had no key).
+    if (strlen((string) $row['manage_token']) !== 64) {
+        if (pg_booking_manage_give($id) === '') {
+            return 'failed';
+        }
+
+        $row = pg_booking_message_row($id);
     }
 
     $last = function () use ($id) {

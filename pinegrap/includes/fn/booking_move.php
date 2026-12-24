@@ -211,8 +211,8 @@ function pg_booking_move_lock_order($from, $to)
 /**
  * Writes the move under the locks of both staff members: the overlap check
  * without the booking's own row, then one UPDATE that names the status, the
- * start and the member it was read with. The manage link's hash follows the
- * new end.
+ * start and the member it was read with. The customer's link is not touched:
+ * it opens the booking until its new end.
  *
  * @param array $booking  the bookings row read before
  * @param array $service  its booking_services row
@@ -250,12 +250,10 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     }
 
     if ($answer === '') {
-        $token = pg_booking_manage_token($id, $end, pg_booking_key());
-
         $result = db_q(
-            "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, manage_token = ?, updated_at = ?
+            "UPDATE bookings SET staff_id = ?, start_at = ?, end_at = ?, slot_at = ?, updated_at = ?
             WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?",
-            array($staff_id, $start, $end, $start, ($token !== '') ? hash('sha256', $token) : '', (int) $now,
+            array($staff_id, $start, $end, $start, (int) $now,
                 $id, (string) $booking['status'], (int) $booking['start_at'], (int) $booking['staff_id']));
 
         $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));

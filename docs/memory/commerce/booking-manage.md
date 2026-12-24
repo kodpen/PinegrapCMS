@@ -5,7 +5,7 @@ module: booking_manage
 ---
 
 ## How does the manage page find the booking?
-- `booking_manage.php?b=<id>&t=<token>` (root, no account): `pg_booking_manage_find()` reads `pg_booking_message_row()` and checks `pg_booking_manage_token_valid()` (hash, until `end_at`); a hold, a wrong token and an unknown id are the same 404 card. Rate limited as `pg_booking_throttled()` read (GET) and hold (POST). `no-store`, `noindex`, `Referrer-Policy: no-referrer`.
+- `booking_manage.php?b=<id>&t=<token>` (root, no account): `pg_booking_manage_find()` reads `pg_booking_message_row()` and checks `pg_booking_manage_token_valid()` ([[booking-link-lasts]], until `end_at`); a hold, a wrong token and an unknown id are the same 404 card. Rate limited as `pg_booking_throttled()` read (GET) and hold (POST). `no-store`, `noindex`, `Referrer-Policy: no-referrer`.
 - The right token of an ended booking opens nothing either, but its card says the time has passed (`pg_booking_manage_ended()`).
 - Opening it changes nothing; cancel and move are POSTs with the form token (`validate_token_field()`) and the link token. `&ics=1` sends `pg_booking_ics()` as an attachment. Drawn with `output_header_secure()` + `pg_secure_card()` like `confirm_subscription.php`. On paper the calendar button, the move and the cancel are left out whole (`.pg-print-none`).
 
@@ -17,7 +17,7 @@ module: booking_manage
 - No script: month links (`&m=`, this month to the horizon's, `pg_booking_manage_months()`), the free days (`pg_booking_manage_days()` → `pg_booking_month_days()`), then the day's times (`&d=`, `pg_booking_manage_times()` → `pg_booking_slots()`) as submit buttons. The visitor's policy applies (lead, horizon, step); the booking's own range is taken out of the busy times (`pg_booking_manage_busy()`: the first range equal to its times; bookings come first in `pg_booking_busy_between()`).
 - Its own start is never offered (`pg_booking_manage_other_starts()`), and its day only with another time: a move to it moved nothing yet sent the rescheduled mail and text (#10399).
 - The facts carry Time zone and the times "Times are in {zone}.", as the rule names the zone with every time (#10399).
-- The POST checks the start is still offered, then `pg_booking_manage_move()`: under the staff lock (`pg_booking_lock_name()`) the overlap check without the own row, one UPDATE of start, end, slot and the new link hash `WHERE id AND status AND start_at` (read values); 1062 is "just taken", 0 rows "changed meanwhile". Then `pg_booking_changed($id, 'rescheduled')` and a redirect to the new link (the token follows `end_at`).
+- The POST checks the start is still offered, then `pg_booking_manage_move()`: under the staff lock (`pg_booking_lock_name()`) the overlap check without the own row, one UPDATE of start, end and slot `WHERE id AND status AND start_at` (read values); 1062 is "just taken", 0 rows "changed meanwhile". Then `pg_booking_changed($id, 'rescheduled')` and back to the same link. Each form carries the start it showed (`at`): one drawn before a move answers "changed meanwhile".
 - Cancel: `pg_booking_manage_cancel()`, one UPDATE (`status = 'cancelled', slot_at = NULL`) from the status read, then `pg_booking_changed($id, 'cancelled')`. The old link keeps opening the cancelled booking until its end.
 
 ## What does the account show?

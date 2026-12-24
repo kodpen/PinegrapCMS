@@ -327,7 +327,7 @@ function test_booking_manage_link_is_of_an_open_booking()
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/bookings.php";'
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/booking_messages.php";'
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/widgets_booking.php";'
-		. '$token = pg_booking_manage_token(5, 900, "k"); $good = array("status" => "confirmed", "end_at" => "900", "manage_token" => hash("sha256", $token)); $out = array();'
+		. '$good = array("status" => "confirmed", "end_at" => "900", "manage_token" => str_repeat("a", 64)); $token = pg_booking_manage_token(5, $good["manage_token"], "k"); $out = array();'
 		. 'foreach (array($good, array("status" => "requested") + $good, array("status" => "held") + $good, array("status" => "cancelled") + $good, array("manage_token" => "") + $good, array("end_at" => "100") + $good, null) as $row) { $out[] = pg_booking_widget_manage(5, 500); }'
 		. 'echo json_encode(array($out, $token));';
 	$file = tempnam(sys_get_temp_dir(), 'pgbk');

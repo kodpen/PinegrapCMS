@@ -182,15 +182,16 @@ function pg_booking_place()
 
 /**
  * The manage link of a booking, drawn again from its row: the same link
- * every mail of the booking carries until it is moved. '' without a key.
+ * every message of the booking carries, moved or not. '' without a key or for
+ * a booking that has no link.
  *
- * @param int $id
- * @param int $end_at
+ * @param int    $id
+ * @param string $stored bookings.manage_token
  * @return string
  */
-function pg_booking_manage_url($id, $end_at)
+function pg_booking_manage_url($id, $stored)
 {
-    $token = pg_booking_manage_token($id, $end_at, pg_booking_key());
+    $token = pg_booking_manage_token($id, $stored, pg_booking_key());
 
     if ($token === '') {
         return '';
@@ -506,7 +507,7 @@ function pg_booking_message_context($row)
         'date_code'  => $date_code,
         'time_code'  => pg_time_format_code(),
         'place'      => pg_booking_place(),
-        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '',
+        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (string) ($row['manage_token'] ?? '')) : '',
         'meeting_url' => pg_booking_message_meeting_url($row),
     );
 }

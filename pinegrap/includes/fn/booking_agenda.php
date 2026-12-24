@@ -1124,7 +1124,9 @@ function pg_booking_agenda_status_sets($from, $to)
  * UPDATE (slot_at NULL); a confirmed request takes it again
  * (pg_booking_agenda_status_sets()), refused with 1062 when another booking
  * sits on the start. A hold becoming a request or a confirmed booking goes
- * through pg_booking_confirm() instead, which stores the manage token.
+ * through pg_booking_confirm() instead, which stores the manage token. A
+ * booking handed to another customer (pg_booking_customer_replaced()) gets a
+ * link of its own in the same UPDATE and leaves the account of the one before.
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -1134,13 +1136,34 @@ function pg_booking_agenda_status_sets($from, $to)
  */
 function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 {
+    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
+    $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
+
+    $replaced = pg_booking_customer_replaced($booking, $customer);
+
+    if ($replaced) {
+        $sets .= ', user_id = 0';
+
+        if ((string) ($booking['manage_token'] ?? '') !== '') {
+            $sets .= ', manage_token = ?';
+            $values[] = pg_booking_manage_stored($customer + $booking, pg_booking_key());
+        }
+    }
+
     $result = db_q(
         "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . pg_booking_agenda_status_sets((string) $booking['status'], (string) $status) . "
+        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
         WHERE id = ? AND status = ?",
-        array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking['id'], (string) $booking['status']));
+        array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
+    $written = $result && (mysqli_affected_rows(db::$con) === 1);
 
-    return $result && (mysqli_affected_rows(db::$con) === 1);
+    // What still waits is addressed to the customer before, and would be
+    // written again from the booking as it is now.
+    if ($written && $replaced) {
+        pg_booking_messages_withdraw((int) $booking['id'], 'cancelled');
+    }
+
+    return $written;
 }
 
 /**

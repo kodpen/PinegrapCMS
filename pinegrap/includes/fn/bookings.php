@@ -23,9 +23,10 @@
  * taken" answer. A slot of another length that only overlaps is refused
  * under a per-staff lock before the INSERT.
  *
- * The manage link's token is an HMAC of the booking and its end under the
- * site's ENCRYPTION_KEY, so a later mail draws the same link from the row;
- * only its sha256 is stored in bookings.manage_token.
+ * The manage link's token is an HMAC of the booking and bookings.manage_token
+ * under the site's ENCRYPTION_KEY, so every mail draws the same link from the
+ * row and a move, which leaves that column alone, stops none. The column is a
+ * hash of the booking's customer: it changes when the booking goes to another.
  *
  * Every reader asks pg_booking_ready() first: files land before the upgrade
  * creates the tables.
@@ -618,62 +619,163 @@ function pg_booking_insert_answer($result, $errno)
 }
 
 /**
- * The raw token of a booking's manage link: an HMAC of the booking and its
- * end under the site's key, so it can be drawn again from the row and a
- * moved booking gets a new link.
+ * The secret a booking's link starts from (pure): an HMAC of the booking and
+ * its customer under the site's key. Its sha256 is bookings.manage_token; it
+ * is never sent. Drawn twice for the same customer it is the same, so
+ * a reset of the key that runs twice stops no link.
  *
- * @param int    $booking_id
- * @param int    $end_at     bookings.end_at
- * @param string $key        the site's ENCRYPTION_KEY
+ * @param array  $row id, created_at, name, email, phone
+ * @param string $key the site's ENCRYPTION_KEY
  * @return string 64 hex characters, '' without a booking or a key
  */
-function pg_booking_manage_token($booking_id, $end_at, $key)
+function pg_booking_manage_origin($row, $key)
 {
-    $booking_id = (int) $booking_id;
+    $id = (int) ($row['id'] ?? 0);
     $key = (string) $key;
 
-    if (($booking_id <= 0) || ($key === '')) {
+    if (($id <= 0) || ($key === '')) {
         return '';
     }
 
-    return hash_hmac('sha256', 'booking-manage:' . $booking_id . ':' . (int) $end_at, $key);
+    return hash_hmac('sha256', implode("\n", array('booking-link', $id, (int) ($row['created_at'] ?? 0),
+        (string) ($row['name'] ?? ''), (string) ($row['email'] ?? ''), (string) ($row['phone'] ?? ''))), $key);
 }
 
 /**
- * Whether a manage link's token matches the stored hash and the booking has
- * not ended yet.
+ * What bookings.manage_token holds for a booking's customer (pure).
  *
- * @param string $token  from the link
- * @param string $stored bookings.manage_token (sha256 of the token)
- * @param int    $end_at bookings.end_at
+ * @param array  $row as in pg_booking_manage_origin()
+ * @param string $key
+ * @return string sha256, '' without a booking or a key
+ */
+function pg_booking_manage_stored($row, $key)
+{
+    $origin = pg_booking_manage_origin($row, $key);
+
+    return ($origin !== '') ? hash('sha256', $origin) : '';
+}
+
+/**
+ * The raw token of a booking's manage link (pure): an HMAC of the booking and
+ * its stored hash under the site's key, drawn again whenever a message needs
+ * the link. Its times and its staff member are no part of it, so a move
+ * leaves every link sent before working. It changes when the stored hash
+ * does: the booking went to another customer, or the key was reset.
+ *
+ * @param int    $booking_id
+ * @param string $stored bookings.manage_token
+ * @param string $key    the site's ENCRYPTION_KEY
+ * @return string 64 hex characters, '' without a booking, a stored hash or a key
+ */
+function pg_booking_manage_token($booking_id, $stored, $key)
+{
+    $booking_id = (int) $booking_id;
+    $stored = (string) $stored;
+    $key = (string) $key;
+
+    if (($booking_id <= 0) || (strlen($stored) !== 64) || ($key === '')) {
+        return '';
+    }
+
+    return hash_hmac('sha256', 'booking-manage:' . $booking_id . ':' . $stored, $key);
+}
+
+/**
+ * Whether a manage link's token is the booking's and the booking has not
+ * ended yet (pure). The links of older mails carry the token whose sha256 is
+ * the stored hash; they open the booking as well.
+ *
+ * @param string $token from the link
+ * @param array  $row   id, manage_token, end_at
+ * @param string $key   the site's ENCRYPTION_KEY
  * @param int    $now
  * @return bool
  */
-function pg_booking_manage_token_valid($token, $stored, $end_at, $now)
+function pg_booking_manage_token_valid($token, $row, $key, $now)
 {
     $token = (string) $token;
-    $stored = (string) $stored;
+    $stored = (string) ($row['manage_token'] ?? '');
 
-    if ((preg_match('/^[0-9a-f]{64}$/', $token) !== 1) || (strlen($stored) !== 64)) {
+    if ((preg_match('/^[0-9a-f]{64}$/D', $token) !== 1) || (strlen($stored) !== 64)) {
         return false;
     }
 
-    return hash_equals($stored, hash('sha256', $token)) && ((int) $now <= (int) $end_at);
+    $drawn = pg_booking_manage_token((int) ($row['id'] ?? 0), $stored, $key);
+    $own = (($drawn !== '') && hash_equals($drawn, $token)) || hash_equals($stored, hash('sha256', $token));
+
+    return $own && ((int) $now <= (int) ($row['end_at'] ?? 0));
 }
 
 /**
  * Whether a manage link's token is the booking's own and the booking has
  * ended since: the link opens nothing any more, but its holder is told why.
  *
- * @param string $token  from the link
- * @param string $stored bookings.manage_token (sha256 of the token)
- * @param int    $end_at bookings.end_at
+ * @param string $token from the link
+ * @param array  $row   id, manage_token, end_at
+ * @param string $key   the site's ENCRYPTION_KEY
  * @param int    $now
  * @return bool
  */
-function pg_booking_manage_token_ended($token, $stored, $end_at, $now)
+function pg_booking_manage_token_ended($token, $row, $key, $now)
 {
-    return ((int) $now > (int) $end_at) && pg_booking_manage_token_valid($token, $stored, $end_at, $end_at);
+    $end = (int) ($row['end_at'] ?? 0);
+
+    return ((int) $now > $end) && pg_booking_manage_token_valid($token, $row, $key, $end);
+}
+
+/**
+ * Gives a stored booking its link: the hash of its customer is written, once
+ * the row holds who that is.
+ *
+ * @param int $id
+ * @return string the raw token, '' without a key or when the write failed
+ */
+function pg_booking_manage_give($id)
+{
+    $row = db_item("SELECT id, created_at, name, email, phone FROM bookings WHERE id = '" . (int) $id . "' LIMIT 1");
+    $key = pg_booking_key();
+    $stored = is_array($row) ? pg_booking_manage_stored($row, $key) : '';
+
+    if (($stored === '') || !db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array($stored, (int) $id))) {
+        return '';
+    }
+
+    return pg_booking_manage_token((int) $id, $stored, $key);
+}
+
+/**
+ * Whether a change of a booking's details hands it to another customer
+ * (pure), so the link sent to the one before must open nothing any more. The
+ * same person with a corrected name, a new address or a new number is no
+ * other customer: the address the link went to is kept, or the name is theirs
+ * (pg_booking_names_differ()). Where no name tells, a kept number does.
+ *
+ * @param array $before name, email, phone
+ * @param array $after  name, email, phone
+ * @return bool
+ */
+function pg_booking_customer_replaced($before, $after)
+{
+    $email = function ($row) {
+        return mb_strtolower(trim((string) ($row['email'] ?? '')), 'UTF-8');
+    };
+    $kept_phone = (pg_phone_search_national($before['phone'] ?? '') !== '')
+        && (pg_phone_search_national($before['phone'] ?? '') === pg_phone_search_national($after['phone'] ?? ''));
+
+    if (($email($before) !== '') && ($email($before) === $email($after))) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    if (pg_person_name_words($before['name'] ?? '') && pg_person_name_words($after['name'] ?? '')) {
+        // A number is a household's as well: it says the customer is the same
+        // only where the link could have gone to no address.
+        return pg_booking_names_differ($before['name'], $after['name']) && (($email($before) !== '') || !$kept_phone);
+    }
+
+    // Nobody was reached before: there is no link to stop.
+    return !$kept_phone && (($email($before) !== '') || (trim((string) ($before['phone'] ?? '')) !== ''));
 }
 
 /**
@@ -897,12 +999,7 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
     }
 
-    $end = (int) db_value("SELECT end_at FROM bookings WHERE id = '" . e($id) . "'");
-    $token = pg_booking_manage_token($id, $end, pg_booking_key());
-
-    if ($token !== '') {
-        db_q("UPDATE bookings SET manage_token = ? WHERE id = ?", array(hash('sha256', $token), $id));
-    }
+    $token = pg_booking_manage_give($id);
 
     // booking.created (and booking.confirmed with its mail and text when it
     // is confirmed at once), after the row is complete.

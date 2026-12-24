@@ -45,7 +45,7 @@ $bm_title = lang('Your booking');
 if ($bm_row === null) {
     $bm_refusal = (pg_booking_ready() && pg_booking_manage_ended($bm_input['b'] ?? '', $bm_input['t'] ?? '', $bm_now))
         ? lang('The time of this booking has passed, so it can no longer be viewed or changed here.')
-        : lang('This link cannot be used. It may have expired, or the booking was moved and a newer e-mail carries its link.');
+        : lang('This link cannot be used. It may be incomplete, or a newer e-mail about the booking carries its link.');
 
     set_response_code(404);
     print output_header_secure(array('title' => $bm_title))
@@ -78,7 +78,13 @@ $bm_error = '';
 if ($bm_post) {
     $bm_action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
 
-    if (($bm_action === 'cancel') && $bm_rights['refund']) {
+    if (isset($_POST['at']) && ((string) (is_scalar($_POST['at']) ? $_POST['at'] : '') !== (string) (int) $bm_row['start_at'])) {
+
+        // The link outlives a move: a page opened before one shows the time
+        // the booking had, so what it posts is not meant for the new one.
+        $bm_error = lang('The booking was changed meanwhile. Please check it and try again.');
+
+    } elseif (($bm_action === 'cancel') && $bm_rights['refund']) {
 
         // The deposit awaits a refund: the staff end the request, not the
         // customer, so the owed refund stays on the agenda.
@@ -98,13 +104,13 @@ if ($bm_post) {
         $bm_day = ($bm_start > 0) ? (new DateTime('@' . $bm_start))->setTimezone(new DateTimeZone($bm_policy['zone']))->format('Y-m-d') : '';
         $bm_moved = (($bm_start > 0) && in_array($bm_start, pg_booking_manage_times($bm_row, $bm_engine, $bm_day, $bm_now), true))
             ? pg_booking_manage_move($bm_row, $bm_engine[0], $bm_start, $bm_now)
-            : array('answer' => 'taken', 'token' => '');
+            : 'taken';
 
-        if (($bm_moved['answer'] === 'ok') && ($bm_moved['token'] !== '')) {
-            go($bm_page . '?b=' . $bm_id . '&t=' . $bm_moved['token'] . '&done=moved');
+        if ($bm_moved === 'ok') {
+            go($bm_link . '&done=moved');
         }
 
-        $bm_error = ($bm_moved['answer'] === 'taken') ? pg_booking_widget_taken_text()
+        $bm_error = ($bm_moved === 'taken') ? pg_booking_widget_taken_text()
             : lang('The booking was changed meanwhile. Please check it and try again.');
 
     } else {
@@ -162,6 +168,7 @@ if ($bm_status !== 'cancelled') {
 
 $bm_hidden = get_token_field()
     . '<input type="hidden" name="b" value="' . $bm_id . '">'
+    . '<input type="hidden" name="at" value="' . (int) $bm_row['start_at'] . '">'
     . '<input type="hidden" name="t" value="' . h($bm_token) . '">';
 
 // A move: the free days of a month, then the times of the chosen day.
