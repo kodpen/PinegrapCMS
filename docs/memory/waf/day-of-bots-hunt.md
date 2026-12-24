@@ -22,7 +22,7 @@ module: visitor_write_limit, comment_delete
 - Submitted Forms' Delete Selected takes the bell lines and the unread count.
 
 ## What was left?
-- #19138: the limit per e-mail address refuses a customer whose address a script typed. #19139: deleted junk leaves contacts, accounts, list members and queued e-mails. #19140: an empty cart counts as left without ordering. #19141: chats are deleted one at a time.
+- #19138: the limit per e-mail address refuses a customer whose address a script typed. #19139: deleted junk leaves contacts, accounts, list members and queued e-mails. #19140: an empty cart counts as left without ordering. Chats are cleared together since #19558 (`ui/chat-select-many.md`).
 - Not tried: StopForumSpam's own answer, a real mail server, device push, payments, flows started by junk forms, bookings by script (read in the code).
 
 ## Tests?

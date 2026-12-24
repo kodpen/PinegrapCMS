@@ -417,6 +417,68 @@ function pg_messages_campaign_list(array $filters, array $user, array $levels, $
 }
 
 /**
+ * The channels the listed campaigns use, read from their row ids.
+ *
+ * @param array $rows printed rows, each with an id of pg_messages_campaign_row_id()
+ * @return array of email, sms
+ */
+function pg_messages_campaign_listed_channels(array $rows)
+{
+    $ids = pg_messages_campaign_split_ids(array_column($rows, 'id'));
+
+    return array_keys(array_filter($ids));
+}
+
+/**
+ * Whether the site cannot send its campaigns by e-mail: the finding of the
+ * Sends tab, the newest message the mail queue tried failed because PHP
+ * mail() cannot send, read with the way campaigns leave.
+ *
+ * @return bool
+ */
+function pg_messages_campaign_mail_stopped()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
+
+    if (!pg_mail_queue_ready()) {
+        return false;
+    }
+
+    return pg_mail_transport_warning_shown(db_item(
+        "SELECT status, last_error
+        FROM mail_outbox
+        WHERE (status = 'sent') OR (attempts > 0)
+        ORDER BY id DESC
+        LIMIT 1"), pg_mail_way_read('campaign')['way']);
+}
+
+/**
+ * The notes above the list: one for each channel the listed campaigns use
+ * and the site cannot send through.
+ *
+ * @param array $channels     pg_messages_campaign_listed_channels()
+ * @param bool  $mail_stopped the site cannot send e-mail
+ * @param bool  $sms_missing  no SMS provider is set up
+ * @param bool  $settings     whether the user may open the settings
+ * @return string HTML
+ */
+function pg_messages_campaign_warnings(array $channels, $mail_stopped, $sms_missing, $settings)
+{
+    $html = '';
+    $manager = $settings ? '' : ' ' . lang('A manager can fix this.');
+
+    if ($mail_stopped && in_array('email', $channels, true)) {
+        $html .= pg_messages_note(pg_mail_transport_failure_sentence() . $manager, $settings ? lang('Open E-mail sending') : '', pg_settings_link('mail_sending', 'pgset-mail-system'), 'amber', 'alert');
+    }
+
+    if ($sms_missing && in_array('sms', $channels, true)) {
+        $html .= pg_messages_note(lang('SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.') . $manager, $settings ? lang('Set up SMS') : '', pg_settings_link('contact', 'pgset-sms'));
+    }
+
+    return $html;
+}
+
+/**
  * A status list for an IN (...) clause, each value quoted and escaped.
  *
  * @param array $statuses

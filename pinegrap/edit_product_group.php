@@ -92,12 +92,14 @@ if (!$_POST) {
     $group_values = pg_product_group_form_redraw_values($row, $posted);
     $redraw_members = pg_product_group_form_redraw_members($posted);
 
-    // The picker takes raw names and escapes them itself.
-    $group_values['images'] = array();
+    // What the fields open with, for the save to tell what was changed here
+    // from what was changed elsewhere meanwhile.
+    $stored_values = pg_product_group_form_stored($id);
 
-    if ($row['image_name'] !== '') {
-        $group_values['images'][] = $row['image_name'];
-    }
+    // The picker takes raw names and escapes them itself, cover first.
+    $group_values['images'] = $posted
+        ? pg_pb_selected_images($posted['selected_images'] ?? array())
+        : $stored_values['selected_images'];
 
     // seo_checked_at as well: pg_seo_row_scored() asks it first, and without
     // it the panel reads "not calculated yet" after every save.
@@ -108,7 +110,10 @@ if (!$_POST) {
         'seo_analysis' => $row['seo_analysis'],
         'seo_analysis_current' => $row['seo_analysis_current'],
     );
-    $enable_attributes = $row['attributes'];
+    $enable_attributes = ($posted && isset($posted['enable_attributes_exists']))
+        ? (int) !empty($posted['enable_attributes'])
+        : $row['attributes'];
+    $attributes = array();
     
     $items = array();
     $selected_products = array();
@@ -237,15 +242,6 @@ if (!$_POST) {
 
     $initial_unselected_count = count($initial_unselected);
 
-    // The rest of this record's images, appended after the cover so the picker
-    // draws them in the order they are stored.
-    $query = "SELECT product_group,file_name FROM product_groups_images_xref WHERE product_group = ?";
-    $result = db_q($query, array((string) $id)) or output_error('Query failed');
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $group_values['images'][] = $row['file_name'];
-    }
-
     $output_attributes = '';
     $output_enable_attributes_checked = '';
 
@@ -255,8 +251,6 @@ if (!$_POST) {
         if ($enable_attributes == 1) {
             $output_enable_attributes_checked = ' checked="checked"';
         }
-
-        $attributes = array();
 
         // If this product group contains at least one product, then continue
         // to get attributes for those products.
@@ -375,6 +369,7 @@ if (!$_POST) {
                 }
 
                 sort($attributes);
+                $attributes = pg_product_group_form_redraw_attributes($attributes, $posted);
             }
         }
 
@@ -478,6 +473,12 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'product_group', $id, (string) db_value("SELECT name FROM product_groups WHERE id = '" . $id . "'"), 'btn btn-sm btn-text theme-secondary');
     }
 
+    // A form drawn again after a refused save keeps the opened values the
+    // save gave it.
+    $opened_values = is_string($posted['opened_values'] ?? null)
+        ? $posted['opened_values']
+        : pg_product_group_form_opened_values($stored_values, pg_product_group_form_drawn_attributes($attributes));
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('product_group', $id);
@@ -515,6 +516,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="listed_product_ids" value="' . h(implode(',', array_map('intval', $selected_products))) . '" />
+                    <input type="hidden" name="opened_values" value="' . h($opened_values) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
 
                     <input type="hidden" id="submitted_button_field" name="submitted_button_field" value="submit" />
@@ -709,9 +711,25 @@ if (!$_POST) {
         }
     // else product group was not selected for delete
     } else {
+        // What nobody changed on this screen is saved as it is stored now, not
+        // as it was when the screen opened. A refused save draws the form from
+        // $_REQUEST (add_fields_to_session()), so it gets the same values.
+        $kept = pg_product_group_form_keep_unmoved($_POST, pg_product_group_form_stored($id));
+        $_POST = $kept['post'];
+        $_REQUEST = array_merge($_REQUEST, $_POST);
+
+        // Moved here and, to another place, elsewhere: the save stops once and
+        // says where the group is now. The next save moves it.
+        if ($kept['parent_moved']) {
+            $parent_now = (string) db_value("SELECT name FROM product_groups WHERE id = '" . (int) $parent_id . "'");
+            $liveform->mark_error('parent_id', lang(array(
+                'string' => 'This product group was moved under {var:1} while the screen was open. Nothing was saved: save again to move it under the parent selected here, or select {var:1} to leave it there.',
+                'vars' => array(h(($parent_now !== '') ? $parent_now : lang('Top Level'))))));
+        }
+
         // A blank name, an over-long name or short description or a sort order
         // that is no whole number sends the user back to the form.
-        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.')) {
+        if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.') || $kept['parent_moved']) {
             
             $liveform->add_fields_to_session();
             header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);

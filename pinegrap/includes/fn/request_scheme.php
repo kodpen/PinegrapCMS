@@ -36,7 +36,8 @@
  * waf.php for the address matching and the Cloudflare ranges, when it is
  * asked and the firewall is not loaded yet (a script that loads functions.php
  * without init.php); that file is guarded and only defines. The parser needs
- * nothing.
+ * nothing. The session's own cookie and mark (session_install.php) come along
+ * with this file: every one of these entry points asks for the session.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -47,6 +48,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php');
 
 /**
  * Whether a proxy in front says the visitor's connection is HTTPS. One
@@ -542,7 +545,7 @@ function pg_session_store_keeps()
     $memory = isset($_SESSION) ? $_SESSION : array();
     $open = (session_status() === PHP_SESSION_ACTIVE);
 
-    if (!$open && !@session_start()) {
+    if (!$open && !@pg_session_install_open()) {
         $_SESSION = $memory;
         return false;
     }
@@ -554,7 +557,7 @@ function pg_session_store_keeps()
     @session_write_close();
     $_SESSION = array();
 
-    $started = @session_start();
+    $started = @pg_session_install_open();
     $kept = $started && isset($_SESSION['pg_store_mark']) && ($_SESSION['pg_store_mark'] === $mark);
 
     // The mark leaves the stored session again.

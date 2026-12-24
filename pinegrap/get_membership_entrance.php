@@ -109,7 +109,6 @@ function get_membership_entrance($properties = array()) {
     if ($layout_type == 'system' || !$layout_type) {
         
         $output_forgot_password_link = '';
-        $output_password_hint_field = '';
 
         $output_login_remember_me_checkbox = '';
         $output_register_remember_me_checkbox = '';
@@ -141,32 +140,6 @@ function get_membership_entrance($properties = array()) {
             $output_forgot_password_link = '<a class="forgot_button" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php' . $output_send_to_query_string . '">' . lang('Forgot password?') . '</a><br />' . "\n";
         }
         
-        $output_strong_password_requirement_row = '';
-        
-        // if strong password is enabled, then display password requirements
-        if (STRONG_PASSWORD == true) {
-            $output_strong_password_requirement_row =
-                '<tr>
-                    <td colspan="2">
-                        ' . get_strong_password_requirements() . '
-                    </td>
-                </tr>';
-        }
-        
-        // If Password_hint is enabled in the settings, then display the password hint field
-        if (PASSWORD_HINT == true) {
-            $output_password_hint_field = 
-                '<tr>
-                    <td>' . lang('Password Hint') . ':</td>
-                    <td>' . $form->output_field(array('type'=>'text', 'name'=>'password_hint', 'maxlength'=>'100', 'class'=>'software_input_text')) . '</td>
-                </tr>';
-        }
-
-        // A visitor Google has already verified may leave the password empty
-        // (pg_member_activate() only asks for it on a typed sign-up), so the
-        // browser must not demand it either.
-        $password_required = $google_signup ? '' : 'true';
-
         $output = '';
 
         // No membership entrance page: the default screen, two cards in
@@ -178,7 +151,6 @@ function get_membership_entrance($properties = array()) {
                 'form' => $form,
                 'action_url' => $action_url,
                 'send_to' => (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '',
-                'password_required' => $password_required,
                 'forgot_password_link' => (FORGOT_PASSWORD_LINK == true),
                 'signin_buttons' => $signin_buttons));
 
@@ -240,16 +212,6 @@ function get_membership_entrance($properties = array()) {
                                 <td>' . lang('Email') . '*:</td>
                                 <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                             </tr>
-                            ' . $output_strong_password_requirement_row . '
-                            <tr>
-                                <td>' . lang('Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                            </tr>
-                            <tr>
-                                <td>' . lang('Confirm Password') . '*:</td>
-                                <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                            </tr>
-                            ' . $output_password_hint_field . '
                             ' . $output_register_remember_me_checkbox . '
 
                             <tr>
@@ -328,16 +290,6 @@ function get_membership_entrance($properties = array()) {
                                     <td>' . lang('Email') . '*:</td>
                                     <td>' . $form->output_field(array('type'=>'email', 'name'=>'email_address', 'autocomplete'=>'email', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                                 </tr>
-                                ' . $output_strong_password_requirement_row . '
-                                <tr>
-                                    <td>' . lang('Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                                </tr>
-                                <tr>
-                                    <td>' . lang('Confirm Password') . '*:</td>
-                                    <td>' . $form->output_field(array('type'=>'password', 'name'=>'password_verify', 'autocomplete'=>'new-password', 'class'=>'software_input_password', 'required' => $password_required)) . '</td>
-                                </tr>
-                                ' . $output_password_hint_field . '
                                 ' . $output_register_remember_me_checkbox . '
 
                                 <tr>
@@ -406,28 +358,10 @@ function get_membership_entrance($properties = array()) {
         $form->set('last_name', 'autocomplete', 'family-name');
         $form->set('username', 'autocomplete', 'username');
         $form->set('email_address', 'autocomplete', 'email');
-        $form->set('password', 'autocomplete', 'new-password');
-        $form->set('password_verify', 'autocomplete', 'new-password');
-
-        // A password is required for a typed sign-up, but not when Google has
-        // already proved who this is (see the pending record below). The
-        // fields stay on the screen either way, so no layout has to change:
-        // filling them in simply adds a second way to sign in.
-        if (!$google_signup) {
-            $form->set('password', 'required', true);
-            $form->set('password_verify', 'required', true);
-        }
-        
-        // If strong password is enabled, then display password requirements.
-        if (STRONG_PASSWORD) {
-            $strong_password_help = get_strong_password_requirements();
-        } else {
-            $strong_password_help = '';
-        }
-
-        if (PASSWORD_HINT) {
-            $form->set('password_hint', 'maxlength', 100);
-        }
+        // The password is chosen after the link of the e-mail
+        // (confirm_membership.php): the boxes a site's own layout still draws
+        // are taken out below, with the rules above them.
+        $strong_password_help = '';
 
         $register_system =
             get_token_field() . '
@@ -453,7 +387,8 @@ function get_membership_entrance($properties = array()) {
             'register_system' => $register_system,
             'google_signin' => $signin_buttons));
 
-        $output = $form->prepare($output);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+        $output = pg_membership_activation_form_html($form->prepare($output));
         
     }
 

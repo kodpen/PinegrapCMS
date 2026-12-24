@@ -35,7 +35,7 @@ function test_settings_accounting_ease_posts_the_same_fields()
 {
 	pg_assert_same(array(
 		'enable_parasut', 'erp_auto_invoice_marketplace', 'erp_auto_invoice_min_total', 'erp_auto_invoice_on',
-		'erp_auto_invoice_tax_number_only', 'erp_credit_limit_mode', 'erp_default_due_days', 'erp_default_series',
+		'erp_auto_invoice_tax_number_only', 'erp_books_start_date', 'erp_credit_limit_mode', 'erp_default_due_days', 'erp_default_series',
 		'erp_edoc_autosend', 'erp_enabled', 'erp_fx_auto_diff', 'erp_fx_enabled', 'erp_invoice_mail_auto',
 		'erp_invoice_mail_message', 'erp_notify_collection_min', 'erp_notify_collections', 'erp_notify_low_stock',
 		'erp_notify_quote_expiry', 'erp_notify_quote_expiry_days', 'erp_number_style', 'erp_open_account_payment',
@@ -44,7 +44,7 @@ function test_settings_accounting_ease_posts_the_same_fields()
 		'erp_overdue_notify_recipients', 'erp_quote_expiry_followup', 'erp_shipping_tax', 'erp_stock_documents',
 		'erp_storefront_account_prices', 'erp_tax2_name', 'erp_tax_name', 'erp_walkin_account_id', 'erp_web_address',
 		'local_sale_prices', 'parasut_default_product_id', 'parasut_default_warehouse_id', 'parasut_tc_in_field',
-	), settings_accounting_ease_test_names(), 'the pane posts the same 41 field names');
+	), settings_accounting_ease_test_names(), 'the pane posts the same 42 field names');
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
@@ -92,8 +92,8 @@ function test_settings_accounting_ease_every_kept_line_is_one_line()
 
 	// 22 calls; the tax number's has two whole texts, by the store's country,
 	// and is not read by the pattern.
-	pg_assert_same(22, substr_count($source, 'pg_accounting_help($accounting_guide, '), 'the long help texts go through pg_accounting_help()');
-	pg_assert_same(21, count($match), 'the calls read by the pattern');
+	pg_assert_same(23, substr_count($source, 'pg_accounting_help($accounting_guide, '), 'the long help texts go through pg_accounting_help()');
+	pg_assert_same(22, count($match), 'the calls read by the pattern');
 
 	foreach ($match as $call) {
 		$line = stripslashes($call[2]);

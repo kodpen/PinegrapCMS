@@ -20,6 +20,9 @@ description: E-mailing an issued ERP invoice (4.97): the attachment, erp_documen
 - `erp_mail_auto_target()` decides: without e-documents at the issue; with e-documents in use (`erp_edoc_in_use()`) only once GİB accepted it, so the customer gets the official copy. Not when the account's `invoice_mail` is off, not without a valid address, never twice (an automatic row or any sent row exists).
 - The row is written inside the writer's transaction; `erp_mail_defer()` sends after the response (`register_shutdown_function()`, `fastcgi_finish_request()` where present), when what was committed can be read back. A row whose invoice rolled back is dropped as not sent. The queue empties as it runs, so an invoice written during shutdown still gets its e-mail (erp-auto-invoice.md).
 
+## Who hears of an automatic e-mail that did not leave?
+- The bell, as `erp-mail-failed-bell.md` says; an e-mail sent by hand answers on the screen.
+
 ## How is it tested on dev?
 - `email()` works, but the owner's dev machine has no mail server (docs/memory/workflow/sandbox-and-environment.md): check the screen, the PDF attachment and the address checks, not the delivery. On a live site no real e-mail is sent without the owner's permission.
 - Repeating invoices in issue mode trigger it too (erp-recurring-documents.md).

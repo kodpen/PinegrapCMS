@@ -159,8 +159,9 @@ function pg_picker_product_items($rows)
  * The product rows the typed text finds in the ID / SKU (name) or in the
  * name the Product screen shows (short_description), folded as the picker
  * folds, the SKU also without its dashes and slashes
- * (pg_list_search_code()); a row where either starts with it first, each
- * group in the order read. Pure.
+ * (pg_list_search_code()), and those the shared search found ('found') by
+ * another code or, last, by its words ('found_rank' 3); a row where either starts
+ * with it first, each group in the order read. Pure.
  *
  * @param array $rows
  * @param mixed $query
@@ -177,6 +178,7 @@ function pg_picker_product_matches($rows, $query)
     $code = pg_list_search_code($query);
     $first = array();
     $rest = array();
+    $by_words = array();
 
     foreach ((array) $rows as $row) {
         $at = ($code === '') ? false : mb_strpos(pg_list_search_code((string) ($row['name'] ?? '')), $code, 0, 'UTF-8');
@@ -192,12 +194,14 @@ function pg_picker_product_matches($rows, $query)
 
         if ($at === 0) {
             $first[] = $row;
-        } elseif ($at !== false) {
+        } elseif (($at !== false) || (!empty($row['found']) && ((int) ($row['found_rank'] ?? 2) < 3))) {
             $rest[] = $row;
+        } elseif (!empty($row['found'])) {
+            $by_words[] = $row;
         }
     }
 
-    return array_merge($first, $rest);
+    return array_merge($first, $rest, $by_words);
 }
 
 /** The products columns an item is made from. */
@@ -208,7 +212,7 @@ function pg_picker_product_columns()
 
 /**
  * The answer to a request of the product kind: search (the folded match on
- * the SKU or the product name, binned products left out), list (every product by name, paged),
+ * the SKU or the product name, or a code, binned products left out), list (every product by name, paged),
  * tree (no folders; the count of products), resolve (pg_picker_product_resolve_answer()).
  *
  * @param array $request pg_picker_request()
@@ -228,12 +232,11 @@ function pg_picker_product_answer($request, $user)
             }
 
             $term = pg_picker_like_term($query);
-            $code = pg_list_search_code($query);
-            $code_sql = ($code === '') ? '' : " OR (" . pg_list_search_code_sql('products.name', pg_list_search_connection_charset()) . " LIKE '" . e(pg_list_like_pattern($code)) . "')";
+            $found = pg_product_search_sql($query);
             $rows = db_items(
-                "SELECT " . pg_picker_product_columns() . " FROM products
-                WHERE " . $live . " AND ((LOWER(name) LIKE '%" . e($term) . "%') OR (LOWER(short_description) LIKE '%" . e($term) . "%')" . $code_sql . ")
-                " . pg_picker_search_order('name', $term) . "
+                "SELECT " . pg_picker_product_columns() . ", " . $found . " AS found, " . pg_product_search_rank_sql($query) . " AS found_rank FROM products
+                WHERE " . $live . " AND ((LOWER(name) LIKE '%" . e($term) . "%') OR (LOWER(short_description) LIKE '%" . e($term) . "%') OR " . $found . ")
+                " . str_replace('ORDER BY ', 'ORDER BY ' . pg_product_search_order_sql($query), pg_picker_search_order('name', $term)) . "
                 LIMIT " . pg_picker_scan_limit());
             $rows = array_slice(pg_picker_product_matches(is_array($rows) ? $rows : array(), $query), pg_picker_offset($request['page'], $request['per_page']), $request['per_page'] + 1);
             $slice = pg_picker_page_slice($rows, $request['per_page']);

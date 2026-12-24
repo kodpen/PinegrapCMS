@@ -1173,22 +1173,14 @@ if (count($administrator_email_addresses) > 0) {
 
 }
 
-// if comment is published, and if this is a form item view, and if there is a page to send
-// then send e-mail to submitter letting them know a comment has been added
-// (not when the one writing is the submitter: nobody needs an e-mail about
-// their own reply; a guest is known by the form sent in this session)
-$writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
-    && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
-if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0') && !$writer_is_guest_submitter
-    && !(USER_LOGGED_IN && isset($submitted_form['submitter_user_id']) && ((int)$submitted_form['submitter_user_id'] > 0)
-         && ((int)USER_ID === (int)$submitted_form['submitter_user_id']))) {
-    send_comment_email_to_custom_form_submitter($comment_id);
-}
-
-// if comment is published, and if there is a page to send
-// then send e-mail to watchers letting them know a comment has been added
-if (($published == '1') && ($comments_watcher_email_page_id != '0')) {
-    send_comment_email_to_watchers($comment_id);
+// A published comment is announced to the topic's author and to its followers,
+// once (includes/fn/comment_announce.php). Nobody is mailed about their own
+// reply: an author with an account is known by it, a guest by the form sent
+// in this session.
+if ($published == '1') {
+    $writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
+        && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+    pg_comment_announce($comment_id, array('skip_submitter' => $writer_is_guest_submitter));
 }
 
 // if comment watching is enabled and the user is logged in and the user selected to be added as a watcher,

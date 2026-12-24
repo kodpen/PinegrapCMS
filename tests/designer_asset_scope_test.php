@@ -148,3 +148,34 @@ function test_designer_asset_scope_one_icons_sheet()
 	pg_assert_true(pg_design_is_icons_url('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css'), 'a design\'s own icons sheet');
 	pg_assert_false(pg_design_is_icons_url('https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css'), 'the framework sheet');
 }
+
+// An experiment answers the live page's address with its variant's body, and
+// the files come with the body: every question about a row's pages names the
+// page drawn, never the one of the address.
+function test_designer_asset_scope_follows_the_body_drawn()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	preg_match_all('/pg_design_asset_on_page\(\$\w+, (\$\w+)\)/', $source, $asked);
+	pg_assert_same(array('$page_body_id'), array_values(array_unique($asked[1])), 'stylesheets and scripts');
+	pg_assert_same(3, count($asked[1]), 'the icon sheets, the stylesheets, the scripts');
+	pg_assert_same(1, preg_match('/pg_legacy_design_classic_theme\([^;]*\$page_body_id\);/', $source), 'the classic theme reads the same rows');
+	pg_assert_true(strpos($source, '$page_body_id = ') < strpos($source, 'pg_design_asset_on_page('), 'known before it is asked');
+}
+
+// The live page's own files reach its copy because the copy is named beside
+// the page; a file added for one of the two later stays with it.
+function test_designer_asset_scope_of_a_variant()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+
+	$rows = json_decode(pg_page_copy_file_pages(json_encode(array(array('name' => 'map.css', 'pages' => array('12')))), 12, 40), true);
+	$rows[] = array('name' => 'variant.css', 'pages' => array('40'));
+	$rows[] = array('name' => 'live.css', 'pages' => array('12'));
+	$loads = function ($page_id) use ($rows) {
+		return array_column(array_filter($rows, function ($row) use ($page_id) { return pg_design_asset_on_page($row, $page_id); }), 'name');
+	};
+
+	pg_assert_same(array('map.css', 'variant.css'), $loads(40), 'the variant');
+	pg_assert_same(array('map.css', 'live.css'), $loads(12), 'the live page');
+}

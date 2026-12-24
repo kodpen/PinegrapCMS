@@ -17,7 +17,8 @@
  * talk that carries the mark, for an asker on the team. It reads through
  * personal_plans.php and its gate, only the asker's own plans: one another
  * person opened to them is left out, as in the Site API. Nothing is
- * written.
+ * written here: a plan is added or changed by a proposal the person applies
+ * (kind own_plan, ai_plan_kinds.php).
  *
  * What was read stays in the talk: from the request that read a plan until
  * New conversation, no request of the talk may propose something a channel's
@@ -243,7 +244,7 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
         return array();
     }
 
-    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note. A repeating plan is listed once: start and end are its first time, times the days it falls on (more_times: how many more there are; read fewer days for them). Only their own; one a colleague opened to them is not here. It reads: a plan is never added, changed or deleted with it.', array(
+    return array($tool('read_my_plans', 'Read the person\'s own plans on My calendar, while they have "Read my plans" on: those that touch the days from..to, or one plan by its id with its whole note and its steps (the roadmap). A repeating plan is listed once: start and end are its first time, times the days it falls on (more_times: how many more there are; read fewer days for them). Only their own; one a colleague opened to them is not here. It only reads: a new plan or a change is proposed with propose_change, type own_plan; read the plan by its id before changing its steps.', array(
         'from' => array('type' => 'string', 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
         'to'   => array('type' => 'string', 'description' => 'The last day, YYYY-MM-DD; 30 days after from when left out; at most a year.'),
         'id'   => array('type' => 'integer', 'description' => 'One plan by its id, in place of the days.'),
@@ -258,7 +259,7 @@ function ws_ai_own_plans_tools($tool, $row, $asker)
  */
 function ws_ai_own_plans_rule()
 {
-    return 'A person\'s own plans (My calendar) are read only in their own talk with Pinegrap AI, while they have turned on "Read my plans" in its head menu; asked for them anywhere else, say so. What a plan says stays in that talk.';
+    return 'A person\'s own plans (My calendar) are read only in their own talk with Pinegrap AI, while they have turned on "Read my plans" in its head menu; asked for them anywhere else, say so. What a plan says stays in that talk. There a plan is added or changed with propose_change (type own_plan); a delete is the person\'s own, on My calendar.';
 }
 
 /**
@@ -350,15 +351,32 @@ function ws_ai_own_plans_fit($lines)
 }
 
 /**
+ * What the model is told of a plan's steps. Pure.
+ *
+ * @param array[] $state ws_personal_plan_steps_state()
+ * @return array[] id, title, day, done, and task: the number of the task a
+ *                 step follows
+ */
+function ws_ai_own_plans_steps($state)
+{
+    return array_map(function ($step) {
+        $line = array('id' => (int) $step['id'], 'title' => (string) $step['title'], 'day' => (string) $step['day'], 'done' => (bool) $step['done']);
+
+        return ((int) ($step['task_id'] ?? 0) > 0) ? $line + array('task' => (string) ($step['task_number'] ?? $step['task_id'])) : $line;
+    }, array_values((array) $state));
+}
+
+/**
  * Runs the tool: the asker's own plans as a data block, or why they cannot
  * be read. A request that got one keeps the mark own_plans_read.
  *
  * @param array      $row
  * @param array|null $asker
  * @param array      $args from, to, id
+ * @param array|null $state the run's, where a plan read is marked as seen
  * @return array what the model is told
  */
-function ws_ai_own_plans_tool_run($row, $asker, $args)
+function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
 {
     if (!ws_ai_own_plans_offered($row, $asker)) {
         return array('error' => 'The plans cannot be read here. ' . ws_ai_own_plans_rule() . ' Only the person turns it on.');
@@ -385,7 +403,9 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
             $told['days'] = $days;
         }
 
-        $lines[] = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), $times, true);
+        $line = ws_ai_own_plans_line(ws_personal_plan_for_reader($me, $plan), $times, true);
+        $steps = ws_ai_own_plans_steps((array) (ws_personal_plan_roadmap($asker, $id)['steps'] ?? array()));
+        $lines[] = $steps ? $line + array('steps' => $steps) : $line;
     } else {
         $day = function ($value) {
             return is_string($value) ? trim($value) : null;
@@ -429,6 +449,13 @@ function ws_ai_own_plans_tool_run($row, $asker, $args)
 
     foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $row['channel_id'] . "' AND requested_by = '" . $me . "' AND id > '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
         ws_ai_own_plans_mark_read((int) $waiting);
+    }
+
+    // A change may name only a plan read here.
+    if (is_array($state)) {
+        foreach ($lines as $line) {
+            ws_ai_seen_record($state, 'own_plan', (int) $line['id']);
+        }
     }
 
     $told['plans'] = pg_ai_data_block('my_plans', (string) json_encode($lines, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));

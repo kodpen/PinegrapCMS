@@ -447,7 +447,7 @@ function pg_tr_render_lang_mark($props, $states, $language, $source)
  */
 function pg_tr_render_rules()
 {
-    return '2026.11.0-4';
+    return '2026.11.0-5';
 }
 
 /**

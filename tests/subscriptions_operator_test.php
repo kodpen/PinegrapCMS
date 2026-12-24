@@ -215,10 +215,10 @@ function test_subscription_operator_screen_gate_and_token()
 
 function test_subscription_operator_filter_reads_the_request()
 {
-	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => ''), pg_subscription_operator_filter(array()));
-	pg_assert_same(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => 'Ayşe'),
+	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array()), pg_subscription_operator_filter(array()));
+	pg_assert_same(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => 'Ayşe', 'renews' => array()),
 		pg_subscription_operator_filter(array('status' => 'past_due', 'next_from' => '2027-03-01', 'next_to' => '2027-03-31', 'q' => '  Ayşe ')));
-	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => ''),
+	pg_assert_same(array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array()),
 		pg_subscription_operator_filter(array('status' => 'deleted', 'next_from' => '2027-02-30', 'next_to' => 'x', 'q' => array('a'))), 'unknown values are dropped');
 	pg_assert_same(100, mb_strlen(pg_subscription_operator_filter(array('q' => str_repeat('a', 300)))['q']));
 }

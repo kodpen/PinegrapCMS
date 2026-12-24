@@ -8,7 +8,7 @@ description: Bug hunt of a small sports studio's two months: weekly classes with
 - Read from the visitor's phone, the trainer's limited account and the owner's panel, with the mails that went out.
 
 ## What was fixed (PR #19328)?
-- Unremove put a date back and said only that: those told by e-mail that it would not take place stayed away. It now warns how many places are reserved on it (`pg_calendar_event_returned_text()`, `ui/calendar-event-exception-endpoint.md`).
+- Unremove put a date back and said only that: those told by e-mail that it would not take place stayed away. It names those who had reserved it (`pg_calendar_event_returned_text()`) and, since #19598, can tell them by e-mail (`commerce/event-date-back-notice.md`).
 - Edit Event opened from the event's page on the site (`send_to`) went back there without the words about those who reserved (told, waiting, could not be told). With such words it goes to the Calendars screen, which shows them (`pg_calendar_event_saved_return()`).
 - The dashboard's Calendars card linked a published event for a user who may not publish; Edit Event refuses them. The card shows the event without a link.
 - A user who may not publish events read only "created successfully" for an event that is not on the site. The notice says who has to publish it, after a duplicate too (`pg_calendar_event_draft_text()`).
@@ -19,6 +19,5 @@ description: Bug hunt of a small sports studio's two months: weekly classes with
 ## What was left?
 - The order page and the receipt of a designed site do not name the reserved event, its day and hour: issue #19348.
 - What the product does not have: a counted pass of ten classes; a list in the panel of who reserved an event (the order screens and check-in name them); attendance read after a date is over (check-in's list drops it a day later); income by class when classes share one product.
-- Nobody is mailed when a date is put back, and nobody who may publish hears of a new unpublished event.
 
 Tests: `tests/calendar_event_told_test.php`, `tests/dashboard_calendars_card_test.php`.

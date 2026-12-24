@@ -15,7 +15,7 @@ description: Bug hunt of a person who leaves the team (2026-12-22): what is let 
 ## What else was fixed?
 - A check-in does not wait for one (`ws_status_cards_map()`), a direct message with one is read only (`ws_direct_reachable()`), and their Send later mail is held as a draft (`mail-send-later.md`).
 - A walk-in desk left open or paused by a deleted or disabled account reads Closed, can be opened by the next staff member and removed (`pg_waiting_desk_left()`, `pg_waiting_desk_release_left()`); a number still at it stays for whoever opens it, and holds the removal.
-- Edit User's Delete question and the Users list's notice after Delete name what is left behind (`includes/fn/user_left_behind.php`): bookings ahead, open tasks, application keys, notes and tables nobody else opens; the question also the running flows and scheduled messages, which the deletion closes (`gone-person-flows.md`).
+- Edit User's Delete question and the Users list's notice after Delete name what is left behind (`includes/fn/user_left_behind.php`): bookings ahead, open tasks, application keys, notes and tables nobody else opens; the question also the running flows and scheduled messages, which the deletion closes (`gone-person-flows.md`). What the person still has with the shop, and the question before disabling: `core/user-delete-question.md`.
 
 ## What read clean?
 - Flows, scheduled messages, repeating tasks, the calendar address and its sync, connected accounts, shared mailboxes (site accounts, not a person's), prototype links (they stay open: owner), push, API keys of a disabled owner, booking staff, reviewers of applications, mail rules and the away stand-in.

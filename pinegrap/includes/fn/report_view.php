@@ -550,9 +550,10 @@ function pg_report_view_steps($totals)
  * @param string $label  the level's label ("Billing Country")
  * @param string $symbol the base currency's stored symbol
  * @param array  $codes  map: each group's country code, same keys
+ * @param int|null $whole the total the shares are of, null for the groups' sum
  * @return array|null null when there is nothing to draw
  */
-function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = array())
+function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = array(), $whole = null)
 {
     return pg_report_view_chart_by($kind, $groups, $names, lang(array('string' => 'Total by {var:1}', 'vars' => $label)), array(
         'series' => lang('Total'),
@@ -571,6 +572,7 @@ function pg_report_view_chart($kind, $groups, $names, $label, $symbol, $codes = 
         'tip' => function ($name, $group) use ($symbol) {
             return pg_report_view_tip($name, $group, $symbol);
         },
+        'whole' => $whole,
     ), $codes);
 }
 
@@ -647,8 +649,9 @@ function pg_report_view_chart_by($kind, $groups, $names, $title, $measure, $code
         $totals[$key] = $measure['raw']($group);
     }
 
-    // A row's share is of every group, not of the rows listed.
-    $sum = array_sum($totals);
+    // A row's share is of every group, not of the rows listed; of 'whole'
+    // when a record can stand in several groups, as the table's shares are.
+    $sum = $measure['whole'] ?? array_sum($totals);
     arsort($totals);
     $chart['rows'] = array();
 

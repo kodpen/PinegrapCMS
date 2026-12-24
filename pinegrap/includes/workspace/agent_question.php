@@ -7,7 +7,8 @@
  * by the request. It is asked of the people its question mentions, else of
  * the channel's owners: only they answer, the others read, a guest never.
  * It takes no anonymous vote and no closing time; the first answer settles
- * it and closes it without an outcome line. The answer wakes the asking
+ * it and closes it, with a system line telling the answer
+ * (agent_question_stack.php) and no decision. The answer wakes the asking
  * agent with one request whose brief carries the question and the answer,
  * and the channel's memory index reads it as a decision.
  *
@@ -285,15 +286,53 @@ function ws_agent_question_brief_lines($question)
  * The people an agent question is asked of: those its question mentions,
  * else the owners of the channel (ws_question_asked_ids()).
  *
- * @param array $poll ws_polls row
+ * @param array $poll ws_polls row, with the question's body when it is known
+ *                    (ws_agent_questions_hold())
+ * @param array $held see ws_question_asked_ids()
  * @return int[]
  */
-function ws_agent_question_asked($poll)
+function ws_agent_question_asked($poll, &$held = array())
 {
-    $channel = ws_channel($poll['channel_id']);
-    $body = (string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'");
+    $channel = ws_question_place((int) $poll['channel_id'], $held);
+    $body = (string) ($poll['body'] ?? db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'"));
 
-    return $channel ? ws_question_asked_ids($channel, ws_tokens($body)) : array();
+    return $channel ? ws_question_asked_ids($channel, ws_tokens($body), $held) : array();
+}
+
+/**
+ * Several polls' agent questions with what each would read on its own: the
+ * question's body and the asking application on the row, their conversations
+ * and departments in $held. A person's poll is left as it is.
+ *
+ * @param array[] $polls ws_polls rows
+ * @param array   $held  see ws_question_asked_ids()
+ * @return array[]
+ */
+function ws_agent_questions_hold($polls, &$held)
+{
+    $questions = array_filter((array) $polls, 'ws_agent_question_is');
+
+    if (empty($questions)) {
+        return $polls;
+    }
+
+    $messages = array();
+
+    foreach ((array) db_items("SELECT id, body, sender_kind, sender_id FROM ws_messages
+        WHERE id IN (" . implode(',', array_map(function ($poll) { return (int) $poll['message_id']; }, $questions)) . ")") as $row) {
+        $messages[(int) $row['id']] = $row;
+    }
+
+    foreach ($questions as $index => $poll) {
+        $message = $messages[(int) $poll['message_id']] ?? null;
+        $polls[$index]['body'] = (string) ($message['body'] ?? '');
+        $polls[$index]['asker_app'] = ((string) ($message['sender_kind'] ?? '') === 'app') ? (int) $message['sender_id'] : 0;
+    }
+
+    $held['places'] = ws_channels_by_ids(array_map(function ($poll) { return (int) $poll['channel_id']; }, $questions)) + ($held['places'] ?? array());
+    ws_question_departments_hold(array_intersect_key($polls, $questions), $held);
+
+    return $polls;
 }
 
 /**
@@ -532,9 +571,10 @@ function ws_agent_question_decision_messages($channel_id, $limit, $after = 0)
  *
  * @param array $poll   ws_polls row
  * @param array $viewer
+ * @param array $held   see ws_question_asked_ids()
  * @return array agent_question, asked, can_answer, answered_by, answered_at, answer, away_line
  */
-function ws_agent_question_map_fields($poll, $viewer)
+function ws_agent_question_map_fields($poll, $viewer, &$held = array())
 {
     $out = array('agent_question' => false, 'asked' => array(), 'can_answer' => false, 'answered_by' => null, 'answered_at' => 0, 'answer' => '', 'away_line' => '');
 
@@ -542,7 +582,7 @@ function ws_agent_question_map_fields($poll, $viewer)
         return $out;
     }
 
-    $asked = ws_agent_question_asked($poll);
+    $asked = ws_agent_question_asked($poll, $held);
     $people = ws_people($asked);
     $out['agent_question'] = true;
 
@@ -551,14 +591,25 @@ function ws_agent_question_map_fields($poll, $viewer)
     }
 
     $guest = (int) ($viewer['guest_id'] ?? 0) > 0;
-    $channel = ws_channel($poll['channel_id']);
-    $out['can_answer'] = ws_agent_question_answerable($poll, ws_poll_in_past($poll), $channel && ws_can_post_channel($viewer, $channel))
+    $channel_id = (int) $poll['channel_id'];
+
+    if (!isset($held['can_post'][$channel_id])) {
+        $held['can_post'][$channel_id] = ws_can_post_channel($viewer, ws_question_place($channel_id, $held));
+    }
+
+    $out['can_answer'] = ws_agent_question_answerable($poll, ws_poll_in_past($poll), $held['can_post'][$channel_id])
         && (ws_agent_question_answer_refusal((int) $viewer['id'], $guest, $asked) === '');
 
     // Everyone asked is away or in quiet hours: when an answer can be
     // expected, while the question is open (person_status_brief.php).
     if (((int) $poll['closed_at'] === 0) && !ws_poll_withdrawn($poll) && function_exists('ws_agent_question_away_for')) {
-        $out['away_line'] = ws_agent_question_away_for($asked, $viewer, time());
+        $key = implode(',', $asked);
+
+        if (!isset($held['away'][$key])) {
+            $held['away'][$key] = ws_agent_question_away_for($asked, $viewer, time());
+        }
+
+        $out['away_line'] = $held['away'][$key];
     }
 
     if ((int) $poll['closed_at'] > 0) {
@@ -588,11 +639,11 @@ function ws_agent_question_waits_for($poll, $asked, $viewer_id)
 }
 
 /**
- * The rows a reader keeps from the open questions, read page by page, newest
- * first: each page is read below the last id of the one before, until
+ * The rows a reader keeps from the open questions, read page by page in the
+ * order $fetch gives them: each page is read past the last id of the one before, until
  * $limit rows are kept or a page comes back short. A person's question past
  * the site's newest page is still found. Pure: $fetch($before_id, $page)
- * gives a page of rows (id descending; $before_id 0 for the first),
+ * gives a page of rows past $before_id (0 for the first),
  * $keep($row) says whether the reader keeps it.
  *
  * @param callable $fetch
