@@ -204,3 +204,14 @@ function test_product_group_form_member_stays_keeps_its_row()
 	pg_assert_contains("implode(',', \$member_changes['remove'])", $source, 'only the unticked rows are deleted');
 	pg_assert_contains("UPDATE products_groups_xref SET sort_order = ? WHERE product_group = ? AND product = ?", $source, 'a member that stays gets its place');
 }
+
+// A refused save opens the form again with the address it goes back to, so
+// Save and Cancel still lead to the list the group was opened from.
+function test_product_group_form_refusal_keeps_the_way_back()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+
+	pg_assert_contains("\$form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . \$id", $source, 'the form address carries send_to');
+	pg_assert_same(5, substr_count($source, "header('Location: ' . URL_SCHEME . HOSTNAME . \$form_url);"), 'every refusal uses it');
+	pg_assert_same(0, substr_count($source, "HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . \$id);"), 'none leaves it out');
+}

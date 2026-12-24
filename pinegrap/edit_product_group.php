@@ -593,12 +593,16 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // Where a refused save opens the form again, with the address it goes
+    // back to.
+    $form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id
+        . ((is_scalar($_POST['send_to'] ?? null) && ((string) $_POST['send_to'] !== '')) ? '&send_to=' . urlencode((string) $_POST['send_to']) : '');
+
     // Neither saved nor deleted while in the bin (see $group_binned above); a
     // form opened before the group went there lands back on the screen that
     // says so.
     if ($group_binned) {
-        go(PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id
-            . ((is_scalar($_POST['send_to'] ?? null) && ((string) $_POST['send_to'] !== '')) ? '&send_to=' . urlencode((string) $_POST['send_to']) : ''));
+        go($form_url);
     }
     
 
@@ -700,7 +704,7 @@ if (!$_POST) {
             $liveform->mark_error('', lang('This product group could not be deleted because it is the root product group.'));
             
             // forward user to view product groups page
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
     // else product group was not selected for delete
@@ -710,7 +714,7 @@ if (!$_POST) {
         if (pg_product_group_form_mark_problems($liveform, pg_product_group_form_post_problems($_POST), lang(array('string'=>'{var:1} is required','vars'=>array(lang('Product Group Name')))) . '.')) {
             
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
         
@@ -722,7 +726,7 @@ if (!$_POST) {
             if ($available_parent_options !== '') {
                 $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
                 $liveform->add_fields_to_session();
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+                header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
                 exit();
             }
             $_POST['parent_id'] = 0;
@@ -738,7 +742,7 @@ if (!$_POST) {
         if (!pg_product_group_form_parent_ok(pg_catalog_group_map(), $id, $_POST['parent_id'], (int) $parent_id)) {
             $liveform->mark_error('parent_id', lang('A product group cannot be moved into itself.'));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
         
@@ -762,7 +766,7 @@ if (!$_POST) {
         if ($variant_set_refusal !== '') {
             $liveform->mark_error('display_type', h($variant_set_refusal));
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id);
+            header('Location: ' . URL_SCHEME . HOSTNAME . $form_url);
             exit();
         }
 
