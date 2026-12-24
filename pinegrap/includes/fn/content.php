@@ -3897,6 +3897,7 @@ function get_catalog_item_from_url($forget = false)
     $item_full_description = '';
     $item_address_name = '';
     $item_price = '';
+    $item_selection_type = '';
     $item_brand = '';
     $item_meta_description = '';
     $item_mpn = '';
@@ -3947,6 +3948,7 @@ function get_catalog_item_from_url($forget = false)
                 full_description,
                 address_name,
                 products.price as price,
+                products.selection_type as selection_type,
                 products.brand as brand,
                 products.meta_description as meta_description,
                 products.mpn as mpn,
@@ -3970,6 +3972,7 @@ function get_catalog_item_from_url($forget = false)
             $item_full_description = $row['full_description'];
             $item_address_name = $row['address_name'];
             $item_price = $row['price'];
+            $item_selection_type = $row['selection_type'];
             $item_brand = $row['brand'];
             $item_meta_description = $row['meta_description'];
             $item_mpn = $row['mpn'];
@@ -3996,6 +3999,7 @@ function get_catalog_item_from_url($forget = false)
         'full_description' => $item_full_description,
         'address_name' => $item_address_name,
         'price' => $item_price,
+        'selection_type' => $item_selection_type,
         'brand' => $item_brand,
         'meta_description' => $item_meta_description,
         'mpn' => $item_mpn,
@@ -4424,6 +4428,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
 
                 form_data.data,
 
+                form_data.type as data_type,
+
                 count(*) as number_of_values,
 
                 form_fields.name,
@@ -4456,6 +4462,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
         $reference_kinds = pg_submitted_form_reference_kinds(array_column($fields, 'form_field_id'));
         $reference_values = array();
+        // Field id => how its answer is stored, 'html' for a rich text.
+        $data_types = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4494,6 +4502,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
+            $data_types[(int) $field['form_field_id']] = (string) ($field['data_type'] ?? '');
             if (isset($reference_kinds[(int) $field['form_field_id']])) {
                 $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
             }
@@ -4653,6 +4662,15 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                         // go to a visitor or to staff.
                         if (isset($reference_values[(int) $field_id])) {
                             $data = pg_form_reference_titles($reference_kinds[(int) $field_id], $reference_values[(int) $field_id]);
+                        }
+                        // A plain text has no tags: a rich text answer goes in
+                        // as text. A "<" typed into a plain field stays.
+                        if (!$prepare_for_html && ($field_type == 'text area')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+                            if (pg_form_answer_is_rich($data, $data_types[(int) $field_id] ?? '', $field_wysiwyg == 1)) {
+                                $data = pg_form_rich_answer_text($data);
+                            }
                         }
                         // if this field is a WYSIWYG field, then do not prepare for HTML
                         if ($field_wysiwyg == 1) {

@@ -2528,6 +2528,19 @@ function pg_mail_last_sent_mime($set = null)
     return $mime;
 }
 
+/**
+ * A subject as the one line a mail header takes: a line break, with the
+ * blanks around it, is one space. PHPMailer takes the break out alone and
+ * leaves the words on both sides joined. Pure.
+ *
+ * @param mixed $subject
+ * @return string
+ */
+function pg_mail_subject_line($subject)
+{
+    return trim((string) preg_replace('/[ \t]*[\r\n][ \t\r\n]*/', ' ', (string) $subject));
+}
+
 function email($properties)
 {
     $to = isset($properties['to']) ? $properties['to'] : '';
@@ -2538,7 +2551,7 @@ function email($properties)
     $from_name = isset($properties['from_name']) ? $properties['from_name'] : '';
     $from_email_address = isset($properties['from_email_address']) ? $properties['from_email_address'] : '';
     $reply_to = isset($properties['reply_to']) ? $properties['reply_to'] : '';
-    $subject = isset($properties['subject']) ? $properties['subject'] : '';
+    $subject = pg_mail_subject_line($properties['subject'] ?? '');
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
     $body = isset($properties['body']) ? $properties['body'] : '';
     $type = isset($properties['type']) ? $properties['type'] : 'system';

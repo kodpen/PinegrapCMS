@@ -812,7 +812,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                             // If submitter security is enabled for the form item view,
                             // then check if the viewer is authorized to view the
                             // submitted form that this comment belongs to.
-                            if ($form_item_view['submitter_security'] == 1) {
+                            if (is_array($form_item_view) && ($form_item_view['submitter_security'] == 1)) {
                                 // If this visitor is logged in, then continue to check if visitor has view access.
                                 if (USER_LOGGED_IN == true) {
                                     // Get various info for the submitted form.
@@ -825,6 +825,12 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                         FROM forms
                                         LEFT JOIN page ON forms.page_id = page.page_id
                                         WHERE forms.id = '" . $comment['item_id'] . "'");
+
+                                    // The record the comment stood on may be gone: it is
+                                    // read as one nobody sent.
+                                    if (!is_array($submitted_form)) {
+                                        $submitted_form = array('id' => 0, 'form_editor_user_id' => null, 'submitter_user_id' => null, 'custom_form_folder_id' => null);
+                                    }
 
                                     // If this user has edit access to the custom form,
                                     // or is the form editor for this submitted form,
@@ -1394,6 +1400,33 @@ if (($erp_document === false) && ($workspace_file === false) && ($file['attachme
         $image_negotiation_mode);
 }
 
+// A photo sent through a form's image field has the copies a picture of the
+// File Manager has (?w=, ?f=). It is let through here, after the attachment
+// check above opened the original to this visitor, and nowhere else: a copy
+// has no check and no address of its own. It is never negotiated, so its own
+// address keeps answering with the bytes the sender gave.
+$form_photo = false;
+
+if (
+    ($file['attachment'] == 1)
+    && (isset($_GET['w']) || isset($_GET['f']))
+    && ($erp_document === false)
+    && ($workspace_file === false)
+    && ($chat_attachment === false)
+    && ($product_form_upload === false)
+    && ($volunteer_document === false)
+) {
+    if (!defined('PG_GET_FILE')) {
+        define('PG_GET_FILE', true);
+    }
+
+    require_once(dirname(__FILE__) . '/includes/record_files.php');
+    require_once(dirname(__FILE__) . '/includes/image_negotiation.php');
+
+    $form_photo = (pg_record_file_photo_ids(array($file['id'])) !== array());
+    $image_original_asked = pg_image_original_asked($_GET);
+}
+
 if ((isset($_GET['w']) || isset($_GET['f']) || ($image_negotiation['format'] !== '')) && !$image_original_asked && isset(db::$con) && db::$con) {
     $image_delivery_result = @mysqli_query(db::$con,
         "SELECT
@@ -1494,8 +1527,10 @@ $file['download_name'] = $file['name'];
 // WebP / AVIF, asked for as ?w=960&f=webp (includes/image_engine.php). It is
 // made on the first request and kept under data/cache/img. Whether this
 // visitor may have the file was decided above for the original and holds for
-// its derivatives. ERP documents and form or comment attachments are personal
-// data and get no copies in the cache. A workspace file gets one: its 320 px
+// its derivatives. ERP documents and attachments are personal data and get no
+// copies in the cache; a photo of a form's image field ($form_photo) does,
+// sent private as its original is and deleted with it
+// (pg_image_derivative_forget()). A workspace file gets one: its 320 px
 // copy in its own format, whatever else ?w= or ?f= ask, for a tile of the
 // channel's Files tab (ws_file_thumb_url()). It is the copy the API's
 // preview of the same picture already keeps (ws_file_preview()), sent only
@@ -1534,7 +1569,7 @@ if ($video_frame_request !== null) {
     && !$image_original_asked
     && ($erp_document === false)
     && (($workspace_file === false) || isset($_GET['w']))
-    && ($file['attachment'] != 1)
+    && (($file['attachment'] != 1) || $form_photo)
 ) {
     if (!defined('PG_GET_FILE')) {
         define('PG_GET_FILE', true);
@@ -1556,8 +1591,19 @@ if ($video_frame_request !== null) {
     }
 
     if ($derivative_request !== null) {
-        $derivative = pg_image_derivative($file['id'], $file['path'], $derivative_request, pg_image_derivative_directory(), pg_image_delivery_settings($image_delivery_row));
+        // Nothing makes a form photo's copies ahead of its visitors, so a
+        // list of new photos waits for an encode slot for a moment instead
+        // of being sent every original.
+        $derivative = $form_photo
+            ? pg_image_derivative_waited($file['id'], $file['path'], $derivative_request, pg_image_derivative_directory(), pg_image_delivery_settings($image_delivery_row))
+            : pg_image_derivative($file['id'], $file['path'], $derivative_request, pg_image_derivative_directory(), pg_image_delivery_settings($image_delivery_row));
         $derivative_status = $derivative['status'];
+
+        // Deleted by another request while its copy was made.
+        if (!is_file($derivative['path'])) {
+            header('Cache-Control: no-store');
+            output_error(get_file_text('Sorry, the file that you requested does not exist. It might have recently been deleted or the address might be incorrect.'), 404);
+        }
 
         if ($derivative_status === 'derivative') {
             $file['path'] = $derivative['path'];
@@ -1931,10 +1977,12 @@ function db($query) {
 }
 
 // Create function that can be used to query for a single value (e.g. SELECT COUNT(*) FROM page).
+// No row answers null, as db_value() of includes/fn/core.php does: a warning
+// here would go out ahead of the file's bytes where errors are shown.
 function db_value($query) {
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     $row = mysqli_fetch_row($result);
-    return $row[0];
+    return isset($row[0]) ? $row[0] : null;
 }
 
 // Create function that can be used to get an array of values for a single item (e.g. the properties for a single page)

@@ -125,6 +125,7 @@ function test_api_orders_create_parts()
 		'read as the counter reads its split; a form body sends the amount as digits'
 	);
 	pg_assert_same(array('parts' => array(), 'bad' => 0), api_local_sale_parts(null));
+	pg_assert_same(1, api_local_sale_parts(array(array('method' => 'cash', 'till_id' => '3-cash', 'amount' => 500)))['bad'], 'a till is an id: "3-cash" is no till 3');
 	pg_assert_same(
 		array('method' => 'card', 'till' => 4, 'amount' => 0),
 		api_local_sale_parts(array(

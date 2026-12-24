@@ -1544,7 +1544,9 @@ function pg_og_image_share_copy($image)
  * not run it. The lookup is by the indexed name column. A name that is not an
  * image type returns nothing - a PDF can be a product attachment but not a
  * share picture. The URL is still built when the files row is missing, because
- * product images resolve through the same public path either way.
+ * product images resolve through the same public path either way. A picture on
+ * another site is shared by its own address, which often names no kind of file
+ * (photo-1523?w=800); nothing is fetched, so it has no width or height.
  */
 function pg_og_image_from_file_name($file_name)
 {
@@ -1554,10 +1556,16 @@ function pg_og_image_from_file_name($file_name)
         return null;
     }
 
-    $extension = mb_strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+    $outside = pg_product_picture_outside($file_name);
+    $path = ($outside !== '') ? (string) parse_url($outside, PHP_URL_PATH) : $file_name;
+    $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
-    if (!in_array($extension, pg_og_image_extensions())) {
+    if (!in_array($extension, pg_og_image_extensions()) && (($outside === '') || ($extension !== ''))) {
         return null;
+    }
+
+    if ($outside !== '') {
+        return array('url' => $outside, 'width' => 0, 'height' => 0, 'alt' => '');
     }
 
     $file = db_item("SELECT * FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
@@ -3790,7 +3798,8 @@ function pg_product_jsonld_description($product)
 /**
  * The image of a Product: its picture, then its gallery, each address once,
  * only files every visitor can open. $public_names lists those file names
- * (null: no check). One address as a string, several as a list, '' for none.
+ * (null: no check); a picture on another site is in no folder here and goes
+ * in by its own address. One address as a string, several as a list, '' for none.
  * Pure.
  *
  * @param array      $file_names   the picture first, then the gallery
@@ -3805,14 +3814,17 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
     foreach ((array) $file_names as $file_name) {
         $file_name = trim((string) $file_name);
+        $url = pg_product_picture_outside($file_name);
 
-        if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
-            continue;
+        if ($url === '') {
+            if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
+                continue;
+            }
+
+            $url = pg_normalize_url_slashes(pg_product_picture_url($file_name, $base_url));
         }
 
-        $url = pg_normalize_url_slashes((string) $base_url . encode_url_path($file_name));
-
-        if (!in_array($url, $urls, true)) {
+        if (($url !== '') && !in_array($url, $urls, true)) {
             $urls[] = $url;
         }
     }

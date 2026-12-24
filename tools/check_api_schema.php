@@ -86,6 +86,7 @@ $presenters = array(
 	'api_cart_quote_schema'    => 'api_cart_quote_present',
 	'api_cart_quote_line_schema' => 'api_cart_quote_line_present',
 	'api_customer_schema'      => 'api_customer_present',
+	'api_customer_affiliate_schema' => 'api_customer_affiliate_present',
 	'api_page_schema'          => 'api_page_present',
 	'api_folder_schema'        => 'api_folder_present',
 	'api_menu_schema'          => 'api_menu_present',

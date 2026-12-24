@@ -412,9 +412,9 @@ function pg_booking_move_step_html($view)
     } else {
         $items = '';
 
-        foreach ($view['starts'] as $start) {
+        foreach (pg_booking_agenda_slot_labels($view['starts'], $view['minutes']) as $start => $label) {
             $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
-                . h(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time(pg_booking_end_at($start, $view['minutes']))) . '</label>';
+                . h($label) . '</label>';
         }
 
         $times = '

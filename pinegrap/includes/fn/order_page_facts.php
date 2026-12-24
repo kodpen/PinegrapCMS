@@ -244,7 +244,7 @@ function pg_order_receipt_plain_parts(array $parts)
  * is no parcel. The custom layout loops over the same list.
  *
  * @param array  $rows    rows of pg_shipment_rows()
- * @param string $method  ship_tos.shipping_method_code
+ * @param string $method  the address's method (pg_shipment_methods())
  * @param string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array list of pg_shipment_view() rows (number, carrier_name, url)
  */

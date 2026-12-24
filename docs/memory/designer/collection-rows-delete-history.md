@@ -1,6 +1,6 @@
 ---
 name: collection-rows-delete-history
-description: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations name the count, a loaded revision keeps only rows that exist
+description: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations count them, a loaded revision keeps only rows that exist
 module: collection_rows
 ---
 
@@ -22,4 +22,4 @@ module: collection_rows
 - Saving the loaded revision is the editor's normal save: that order is written and the rows the revision did not list are deleted, their History with them. The notice says how many before the save ("rows added after this revision…", `pg_coll_rows_revision_notes()`, #18482).
 - The API's restore (`pg_record_revision_restore_values()`) does the same without the form (`pg_coll_rows_revision_restore()`): the kept list is set from the list stored before, the rows no longer listed are deleted.
 
-Tests: `tests/collections_rows_delete_test.php`.
+Tests: `tests/collections_rows_delete_test.php`. The other records that name the deleted one: [[collection-dead-reference]].

@@ -24,9 +24,9 @@ module: subscription_renewal
 - The profile form offers it as a commerce action beside the other three (#3520): `action_item_id` 0, the fields row lists all eight fields.
 
 ## Where is it shown?
-- `pg_subscription_price_pending()`: the next change to be charged, not the last one told. My Account: "New amount from <date>: <amount>"; operator row page: fact "New amount"; both event lists label `price_notice` "Price change notice".
+- `pg_subscription_price_pending()`: the next change to be charged, not the last one told; none when the last of a fixed number of payments comes before its date. API and webhooks: `new_amount`, `new_amount_date`. My Account: "New amount from <date>: <amount>"; operator row page: fact "New amount"; both event lists label `price_notice` "Price change notice".
 
 ## Tested?
-- `tests/subscriptions_renewal_test.php` (amount, 14 days, one period later, decrease, once, applied on/after the date, line figures, mail action and fields), `tests/subscription_mails_test.php` (step twice on an in-memory schema, label, the form offers the action and lists its eight fields, saved with `action_item_id` 0). `tests/monthly_box_year_test.php`: the payments left.
+- `tests/subscriptions_renewal_test.php`, `tests/subscription_mails_test.php`. `tests/monthly_box_year_test.php`: the payments left.
 
 Related: commerce/subscriptions-renewal.md, commerce/subscriptions-mails.md, commerce/subscriptions-decisions.md

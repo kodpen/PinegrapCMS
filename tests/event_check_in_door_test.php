@@ -190,26 +190,30 @@ JS
 	pg_assert_same(array('BBBB-BBBB-BBBB'), $edge, 'a code outside the square the helper sees is left alone');
 }
 
-// A family name many guests share stopped at thirty rows without a word, as
-// if the guest looked for had no ticket.
-function test_event_door_search_says_when_there_are_more()
+// A concert's guests come a page at a time: a page that starts after a
+// ticket already drawn (it was read again, or its order was deleted) draws
+// nobody twice.
+function test_event_door_list_has_pages()
 {
 	$run = event_door_test_run(<<<'JS'
-let more = true;
-door.server(function (v) { return (v.request === 'search') ? { ok: true, more: more, results: [{ id: 5, name: 'Ali', of: '1 of 1', order: '#1', state: 'valid' }] } : { ok: true }; });
-door.el('search').value = 'Yılmaz';
-door.el('search').fire('input');
-await door.wait(500);
-const first = door.el('results').textContent;
-more = false;
-door.el('search').fire('input');
-await door.wait(500);
-return [first.slice(-4), door.el('results').textContent.indexOf('more')];
+door.server(function (v) {
+    if (v.request !== 'list') { return { ok: true }; }
+    return (v.after === '0')
+        ? { ok: true, more: true, next: 6, rows: [door.row(5, 'Ali', 'valid'), door.row(6, 'Ece', 'valid')], notes: ['2 waiting'] }
+        : { ok: true, more: false, next: 7, rows: [door.row(6, 'Ece', 'valid'), door.row(7, 'Zoe', 'valid')], notes: [] };
+});
+door.el('reload').fire('click');
+await door.wait(100);
+const first = [door.rows().length, door.el('more').classList.contains('d-none')];
+door.el('more').fire('click');
+await door.wait(100);
+return [first, door.rows().map(function (row) { return row.split(' ')[0]; }), door.el('more').classList.contains('d-none'),
+    door.asked('list').map(function (v) { return v.after; }).slice(-1), door.el('notes').textContent.trim()];
 JS
 	);
 
 	if ($run !== null) {
-		pg_assert_same(array('more', -1), $run, 'said under the rows, and only then');
+		pg_assert_same(array(array(2, false), array('Ali', 'Ece', 'Zoe'), true, array('6'), '2 waiting'), $run, 'the page after the last ticket is added, nobody twice, the notes kept');
 	}
 }
 
@@ -242,31 +246,30 @@ JS
 	}
 }
 
-// A wrong check-in could be undone only while its answer was the last one:
-// after the next guest its row in the search said "Checked in" with no way
-// back, and the right guest was refused.
-function test_event_door_wrong_check_in_is_undone_from_the_search()
+// The front desk had no list of who reserved: a guest is checked in from
+// their row, which says so where it stands, in every filter, and is taken
+// back there. The second tap of a double tap does not undo the first.
+function test_event_door_row_checks_in_and_undoes_where_it_stands()
 {
 	$scenario = <<<'JS'
-let state = 'used';
+const row = function (id, state, came) { return door.row(id, id === 5 ? 'Ali Kaya' : 'Ece Kaya', state, { line: 9, came: came + ' of 2' }); };
 door.server(function (v) {
-    if (v.request === 'search') { return { ok: true, results: [{ id: 5, name: 'Ali Kaya', of: '1 of 2', order: '#1', state: state }] }; }
-    if (v.request === 'undo') { state = 'valid'; return { ok: true, undone: true, message: 'undone now' }; }
-    return (v.request === 'scan') ? door.valid(1) : { ok: true };
+    if (v.request === 'list') { return { ok: true, more: false, next: 6, rows: [row(5, 'valid', 0), row(6, 'valid', 0)] }; }
+    if (v.request === 'check_in') { return { ok: true, answer: 'valid', text: { title: 'Valid' }, ticket: { id: 5, state: 'used' }, row: row(5, 'used', 1), counts: { text: '1 of 2' } }; }
+    if (v.request === 'undo') { return { ok: true, undone: true, message: 'undone now', row: row(5, 'valid', 0), counts: { text: '0 of 2' } }; }
+    return { ok: true };
 });
-door.el('code').value = 'AAAA-AAAA-AAAA';
-door.el('code_form').fire('submit');
+door.el('show_not_in').fire('click');
 await door.wait(100);
-door.el('search').value = 'Ali';
-door.el('search').fire('input');
-await door.wait(500);
-const find = function (el) { return (el.tag === 'button') ? el : el.children.map(find).filter(Boolean)[0]; };
-const button = find(door.el('results'));
-const label = button && button.textContent;
-if (button) { button.fire('click'); }
-await door.wait(200);
-const undone = door.sent.filter(function (v) { return v.request === 'undo'; }).map(function (v) { return v.ticket_id; });
-return [label, undone, door.says(), door.el('answer_detail').textContent, find(door.el('results')).textContent];
+door.button(0).fire('click');
+await door.wait(50);
+if (door.button(0)) { door.button(0).fire('click'); }
+await door.wait(50);
+const came = [door.rows(), door.says(), door.el('counts').textContent, door.asked('undo').length, door.asked('list').slice(-1)[0].show];
+await door.wait(2000);
+if (door.button(0)) { door.button(0).fire('click'); }
+await door.wait(50);
+return came.concat([door.asked('undo').map(function (v) { return v.ticket_id; }), door.rows()]);
 JS;
 	$run = event_door_test_run($scenario);
 
@@ -274,10 +277,120 @@ JS;
 		return;
 	}
 
-	pg_assert_same(array('undo', array('5'), 'undone now', 'Ali Kaya · 1 of 2', 'check_in'), $run, 'the row\'s own ticket is undone, named, and can be checked in again');
+	pg_assert_same(array(
+		array('Ali Kaya In ticket 1 of 1 1 of 2 undo', 'Ece Kaya ticket 1 of 1 1 of 2 check_in'), '', '1 of 2', 0, 'not_in',
+		array('5'),
+		array('Ali Kaya ticket 1 of 1 0 of 2 check_in', 'Ece Kaya ticket 1 of 1 0 of 2 check_in'),
+	), $run, 'the row, its reservation\'s other row, the counts, and back');
 
-	$staff = event_door_test_run('door.noUndo();' . substr($scenario, 0, strpos($scenario, 'if (button)')) . 'return button === undefined;');
-	pg_assert_same(true, $staff, 'no undo in the row for a user who may not undo');
+	$staff = event_door_test_run('door.noUndo();' . $scenario);
+	pg_assert_same(array('Ali Kaya In ticket 1 of 1 1 of 2', 'Ece Kaya ticket 1 of 1 1 of 2 check_in'), $staff[0], 'no undo in the row for a user who may not undo');
+	pg_assert_same(array(), $staff[5], 'and none sent');
+}
+
+// Two doors: the guest let in at the other one is said to be in, by whom
+// and when; a press that got no answer says so in the row and can be made
+// again.
+function test_event_door_row_says_who_let_the_guest_in()
+{
+	$run = event_door_test_run(<<<'JS'
+let line = false;
+door.server(function (v) {
+    if (v.request === 'list') { return { ok: true, more: false, next: 5, rows: [door.row(5, 'Ali', 'valid')] }; }
+    if (v.request === 'check_in') { return line ? { ok: true, answer: 'used', text: { title: 'Used' }, ticket: { id: 5, state: 'used' }, row: door.row(5, 'Ali', 'used', { pill: 'Already', tone: 'amber', note: 'checked in 19:02 by Dana' }) } : null; }
+    return { ok: true };
+});
+door.el('reload').fire('click');
+await door.wait(100);
+door.button(0).fire('click');
+await door.wait(11000);
+const lost = [door.rows()[0], door.el('said').textContent];
+await door.wait(2000);
+line = true;
+door.button(0).fire('click');
+await door.wait(100);
+return [lost, door.rows()[0], door.el('said').textContent];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array('Ali ! ticket 1 of 1 failed check_in', 'Ali, failed'), 'Ali Already ticket 1 of 1 checked in 19:02 by Dana undo', 'Ali, Already, checked in 19:02 by Dana'), $run, 'said in the row');
+	}
+}
+
+// A scan, and the undo in its answer card, move the ticket's row too.
+function test_event_door_row_follows_a_scan_and_its_undo()
+{
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) {
+    if (v.request === 'list') { return { ok: true, more: false, next: 5, rows: [door.row(5, 'Ali', 'valid')] }; }
+    if (v.request === 'scan') { return Object.assign(door.valid(5), { row: door.row(5, 'Ali', 'used') }); }
+    if (v.request === 'undo') { return { ok: true, undone: true, message: 'undone now', row: door.row(5, 'Ali', 'valid') }; }
+    return { ok: true };
+});
+door.el('reload').fire('click');
+await door.wait(100);
+door.el('code').value = 'AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(100);
+const scanned = door.rows()[0];
+door.el('undo').fire('click');
+await door.wait(100);
+return [scanned, door.rows()[0], door.says()];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('Ali In ticket 1 of 1 undo', 'Ali ticket 1 of 1 check_in', 'undone now'), $run, 'without reading the list again');
+	}
+}
+
+// A slow answer to the last filter or search does not fill the list of the
+// new one, and the files' addresses ask for what is on the screen.
+function test_event_door_late_list_is_dropped()
+{
+	$run = event_door_test_run(<<<'JS'
+let give;
+const slow = new Promise(function (resolve) { give = resolve; });
+door.server(function (v) {
+    if (v.request !== 'list') { return { ok: true }; }
+    if (v.show === 'in') { return slow; }
+    return { ok: true, more: false, next: 5, rows: v.q ? [] : [door.row(5, 'Ali', 'valid')], empty: 'nobody' };
+});
+door.el('show_in').fire('click');
+door.el('show_not_in').fire('click');
+await door.wait(100);
+give({ ok: true, more: true, next: 9, rows: [door.row(9, 'Late', 'used')] });
+await door.wait(100);
+const drawn = door.rows();
+door.el('search').value = 'Zoë & co';
+door.el('search').fire('input');
+await door.wait(500);
+return [drawn, door.rows(), door.el('list_note').textContent, door.el('csv').getAttribute('href'), door.el('show_in').getAttribute('aria-pressed'), door.el('show_not_in').getAttribute('aria-pressed')];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array('Ali ticket 1 of 1 check_in'), array(), 'nobody',
+			'/event_check_in.php?pick=e-12-4&show=not_in&q=Zo%C3%AB%20%26%20co&csv=1', 'false', 'true'), $run, 'the last question\'s answer only');
+	}
+}
+
+// A date taken off the calendar shows who had reserved it, and nothing to
+// press but taking a check-in back.
+function test_event_door_closed_date_has_no_check_in()
+{
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'list') ? { ok: true, closed: true, more: false, next: 6, rows: [door.row(5, 'Ali', 'valid'), door.row(6, 'Ece', 'used'), door.row(7, 'Void', 'void')] } : { ok: true }; });
+door.el('reload').fire('click');
+await door.wait(100);
+return [0, 1, 2].map(function (index) { const button = door.button(index); return button ? button.textContent : ''; });
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('', 'undo', ''), $run, 'no check-in');
+	}
 }
 
 // "N of M checked in" moved only with the telephone's own scans: the helper

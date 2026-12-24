@@ -30,7 +30,8 @@
 //     membership system and looked up by it. A machine assigning one would be
 //     writing somebody a key.
 //   affiliate fields                They carry a commission rate and a code
-//     that must stay unique; an affiliate is approved by a person.
+//     that must stay unique; an affiliate is approved by a person. They are
+//     read only: the affiliate part of the answer and the list's filter.
 //   the ERP columns                 They belong to the module that owns them.
 //
 // Nothing here de-duplicates by e-mail either: the contacts table does not, the
@@ -69,8 +70,78 @@ function api_customer_present($row) {
 		'lead_source' => $row['lead_source'],
 		'email_suppressed' => !empty($row['email_suppressed']),
 		'interest_score' => isset($row['lead_interest']) ? (int)$row['lead_interest'] : null,
-		'topics' => api_customer_topics(isset($row['lead_topics']) ? $row['lead_topics'] : null)
+		'topics' => api_customer_topics(isset($row['lead_topics']) ? $row['lead_topics'] : null),
+		'affiliate' => api_customer_affiliate_present(
+			$row,
+			defined('AFFILIATE_PROGRAM') && (AFFILIATE_PROGRAM == true),
+			defined('AFFILIATE_DEFAULT_COMMISSION_RATE') ? AFFILIATE_DEFAULT_COMMISSION_RATE : 0
+		)
 	);
+
+}
+
+// The affiliate part of a contact, as the contact screen shows it: null while
+// the affiliate program is off, and for a contact that is not approved and has
+// no affiliate name, code or rate ("Not an affiliate" there). The fields carry
+// the names and the rate rule of the Affiliate object the approval answers.
+// Pure.
+function api_customer_affiliate_present($row, $program_on, $default_rate = 0) {
+
+	$approved = (int)($row['affiliate_approved'] ?? 0) === 1;
+
+	$name = trim((string)($row['affiliate_name'] ?? ''));
+
+	$code = trim((string)($row['affiliate_code'] ?? ''));
+
+	$rate = (float)($row['affiliate_commission_rate'] ?? 0);
+
+	if (!$program_on || (!$approved && ($name === '') && ($code === '') && ($rate == 0))) {
+
+		return null;
+
+	}
+
+	return array(
+		'approved'        => $approved,
+		'affiliate_name'  => ($name !== '') ? $name : null,
+		'affiliate_code'  => ($code !== '') ? $code : null,
+		'commission_rate' => api_affiliate_rate($rate, $default_rate)
+	);
+
+}
+
+function api_customer_affiliate_schema() {
+
+	return array(
+		'approved'        => 'boolean',
+		'affiliate_name'  => 'string?',
+		'affiliate_code'  => 'string?',
+		'commission_rate' => 'number'
+	);
+
+}
+
+// The ?affiliate= condition, '' for no filter: the approved ones, or those
+// whose affiliate part says approved false (api_customer_affiliate_present()).
+// Pure.
+function api_customer_affiliate_sql($affiliate) {
+
+	if ($affiliate === 'approved') {
+
+		return "contacts.affiliate_approved = '1'";
+
+	}
+
+	if ($affiliate === 'not_approved') {
+
+		return "((contacts.affiliate_approved != '1')
+			AND ((TRIM(COALESCE(contacts.affiliate_name, '')) != '')
+				OR (TRIM(COALESCE(contacts.affiliate_code, '')) != '')
+				OR (contacts.affiliate_commission_rate > 0)))";
+
+	}
+
+	return '';
 
 }
 
@@ -218,6 +289,7 @@ function api_customer_select() {
 			contacts.business_address_1, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
 			contacts.lead_source,
+			contacts.affiliate_approved, contacts.affiliate_name, contacts.affiliate_code, contacts.affiliate_commission_rate,
 			" . api_customer_suppressed_sql(pg_mail_bounces_ready(), pg_mail_bounce_idn_aliases()) . " AS email_suppressed,
 			" . api_customer_score_sql(api_customer_scores_ready());
 
@@ -280,6 +352,22 @@ function api_customers_list($params) {
 	if ($search !== '') {
 
 		$where[] = $search;
+
+	}
+
+	$affiliate = api_customer_affiliate_sql(isset($params['affiliate']) ? $params['affiliate'] : '');
+
+	if ($affiliate !== '') {
+
+		// The contact screens show no affiliate part then, and an empty list
+		// would read as "nobody applied".
+		if (!defined('AFFILIATE_PROGRAM') || AFFILIATE_PROGRAM != true) {
+
+			api_fail(409, 'affiliate_program_off', lang('The affiliate program is switched off.'));
+
+		}
+
+		$where[] = $affiliate;
 
 	}
 
@@ -643,7 +731,7 @@ function api_customers_subscriptions($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (pg_subscription_rows_price_pending($rows) as $row) {
 
 		$out[] = api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes()));
 
@@ -697,11 +785,15 @@ function api_subscription_order_data_shown($scopes) {
 
 }
 
+// $row: a row of api_customer_subscriptions_select_sql() with price_pending
+// (pg_subscription_rows_price_pending()).
 // $order_data: api_subscription_order_data_shown() for the calling key; false
 // leaves the buyer's name, e-mail and card digits out.
 function api_subscription_present($row, $order_data = false) {
 
 	$order_data = ($order_data === true);
+
+	$told = pg_subscription_price_pending_fields($row);
 
 	return array(
 		'id'             => (int)$row['id'],
@@ -720,6 +812,9 @@ function api_subscription_present($row, $order_data = false) {
 		// The stored date outlives the last charge: an ended row, and one
 		// cancelled with a payment due, is never charged on it.
 		'next_charge_at' => api_time(pg_subscription_operator_next_charge($row)),
+		// A price change told but not charged yet, named as the webhooks do.
+		'new_amount'     => $told['new_amount'],
+		'new_amount_date' => $told['new_amount_date'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
@@ -747,6 +842,8 @@ function api_subscription_schema() {
 		'amount'         => 'integer',
 		'currency'       => 'string',
 		'next_charge_at' => 'datetime?',
+		'new_amount'     => 'integer?',
+		'new_amount_date' => 'date?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',
@@ -847,7 +944,9 @@ function api_customer_subscription_move($row, $action) {
 
 	}
 
-	api_ok(api_subscription_present(api_row(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"), api_subscription_order_data_shown(api_current_scopes())));
+	$rows = pg_subscription_rows_price_pending(api_rows(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"));
+
+	api_ok(api_subscription_present($rows[0], api_subscription_order_data_shown(api_current_scopes())));
 
 }
 
@@ -877,7 +976,8 @@ function api_customer_schema() {
 		'lead_source' => 'string?',
 		'email_suppressed' => 'boolean',
 		'interest_score' => 'integer?',
-		'topics' => 'string[]'
+		'topics' => 'string[]',
+		'affiliate' => 'CustomerAffiliate?'
 	);
 
 }

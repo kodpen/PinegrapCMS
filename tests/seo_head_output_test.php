@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // The page title goes into the head's <title>; a drawing's <title> in the
 // body (an icon's accessible name) is left as it is.
 function test_head_title_replace_leaves_svg_titles_alone()
@@ -116,6 +118,23 @@ function test_both_product_builders_use_the_offer_helpers()
 	}
 
 	pg_assert_true(strpos($page, 'https://schema.org/PreOrder') === false, 'no PreOrder for a back order');
+}
+
+// A donation whose amount the visitor types has no price to name: neither
+// builder writes an offer for it.
+function test_both_product_builders_leave_out_the_offer_of_an_open_amount()
+{
+	$page = pg_test_read_source(__DIR__ . '/../pinegrap/get_page_content.php');
+	$start = strpos($page, "if (!pg_catalog_product_open_amount(\$item)) {\n");
+	pg_assert_true($start !== false, 'the classic page asks');
+	$end = strpos($page, "\n                            }\n", $start);
+	pg_assert_same(2, substr_count($page, "\$jsonld['offers']"), 'the offer and its merchant facts');
+	pg_assert_same(2, substr_count(substr($page, $start, $end - $start), "\$jsonld['offers']"), 'both inside the condition');
+
+	// The condition reads the type from the page's own item.
+	$item = pg_test_function_source('get_catalog_item_from_url');
+	pg_assert_contains('products.selection_type as selection_type', $item, 'read');
+	pg_assert_contains("'selection_type' => \$item_selection_type", $item, 'and handed on');
 }
 
 // og:locale follows the language the pages are written in, not the panel's.

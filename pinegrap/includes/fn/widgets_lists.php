@@ -330,6 +330,9 @@ function pg_sw_list_span($node, $indent = 0, $depth = 0)
         return $m[0];
     }, $template);
     if ($out === null) return '';
+    // A row of a box the widget adds by itself is a copy of that box.
+    $box = pg_sw_box_of_list($spec['source']);
+    if ($box !== '') $out = pg_sw_box_mark($box, $out);
 
     // The links whose address takes a value of this list's row
     // (pg_sw_page_link_bindings()).

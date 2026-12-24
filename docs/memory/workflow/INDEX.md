@@ -78,6 +78,7 @@
 - decisions-made-panel-25.md: Decisions list, panel part 25 (2026-12-21): the bell's drawer and the Settings window build no blur over the page behind them; the page is only dimmed by the look's scrim
 - decisions-made-panel-26.md: Decisions list, panel part 26 (2026-12-21): the panel stays fluent on a device that draws without a graphics card; a stutter is a fault with a figure
 - decisions-made-panel-27.md: Decisions list, panel part 27 (2026-12-21): on a phone the top bar shows "Ask the assistant", in the room won by a smaller gap between the account menu and the site link
+- decisions-made-panel-28.md: Decisions list, panel part 28 (2026-12-24): the owner's yes to Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)
@@ -508,6 +509,8 @@
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
 - decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): the three level columns of order_reports gain the value offer, so a saved order report holds the grouping by offer
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
+- decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column
+- decisions-made-schema-97.md: Decisions made, schema part 97 (2026-12-24): six approvals for columns and an index of 2026.11.0 (polls 434, 438, 439, 453, 456, 466), added before their readers
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.

@@ -24,7 +24,6 @@ module: cart_ended_notices
 - Read: `pg_offer_is_running()` and the SQL beside it, key codes, the API's offer, key code and gift card filters, `priceValidUntil`, the lists of offers, key codes, gift cards and shipping methods, cart and sales quotes, short links, private folder and membership end days, the membership warning, pre-orders, application keys, volunteer cut-offs.
 
 ## What was left?
-- A programme's form is drawn outside its period and refuses at sending, as Set-up says ("Text outside the period").
 - The order preview page of the step by step checkout does not run `check_quantity()`: there an ended offer or card is told at the submit.
 - Stored pages wait for the page cache's lifetime (`platform/page-cache-invalidation.md`).
 

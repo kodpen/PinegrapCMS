@@ -677,6 +677,7 @@ if ($ship_to_exists == true) {
     // Read once for every recipient's card.
     $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
     $shipping_default_carrier = pg_shipping_default_carrier();
+    $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
     
     // loop through all ship tos
     foreach ($ship_tos as $key => $recipient) {
@@ -758,7 +759,7 @@ if ($ship_to_exists == true) {
                 $parcels = array();
 
                 foreach (pg_shipment_rows($ship_tos[$key]['ship_to_id']) as $shipment_row) {
-                    $parcels[] = pg_shipment_view($shipment_row, $recipient['shipping_method_code'], $shipping_default_carrier);
+                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier);
                 }
 
                 $output_shipping_tracking_numbers = pg_print_order_tracking_text($parcels);
@@ -918,7 +919,7 @@ if ($ship_to_exists == true) {
                 $output_product_name = h($product_name);
                 // if a product image_name found, output
                 if ($image_name) {
-                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
                 } 
             }
             
@@ -1295,7 +1296,7 @@ if ($ship_to_exists == true) {
             $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  PATH . h($image_name) . '" alt=""/></a>';
+                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_product_picture_url($image_name, PATH)) . '" alt=""/></a>';
             } 
         
         // else a product was not found, so do not include a link to product   
@@ -1303,7 +1304,7 @@ if ($ship_to_exists == true) {
             $output_product_name = h($product_name);
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
             } 
         }
         

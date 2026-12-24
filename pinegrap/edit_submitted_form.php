@@ -172,8 +172,8 @@ if (!$_POST) {
     // Opening a submission reads its bell row for whoever manages it, so the
     // main menu's Forms count falls where the work is done.
     if ($submitted_forms_manager) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
-        pg_form_unread_mark_read($id, (int) $user['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_record_opened('form_id', $id, $user);
     }
 
     // get form information
@@ -443,11 +443,17 @@ if (!$_POST) {
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
         if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
-            $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('Record that the payment for this order has arrived?')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
+            // The payment asked about, which the press records or nothing: the
+            // part the gift cards left unpaid comes before the order's own.
+            $payment_question = pg_order_gift_card_short_waits($payment_order)
+                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'"), $payment_order['gift_card_short']))))
+                : lang('Record that the payment for this order has arrived?');
+            $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
             $output_payment_form = '
                     <form id="pg_record_offline_payment" action="edit_submitted_form.php?id=' . $id . '" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
+                        <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($payment_order)) . '" autocomplete="off" />
                     </form>';
         }
     }
@@ -595,7 +601,7 @@ if (!$_POST) {
                                 . pg_submitted_form_status_row(lang('IP Address'), h($output_ip_address)) . '
                                         </dl>'),
                             pg_save_bar_return_button() . '
-                                        <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count((array) pg_coll_rows_held_ids(array($id))), false)) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
+                                        <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count($rows_held = (array) pg_coll_rows_held_ids(array($id))), false, pg_coll_reference_named_count(array_merge(array($id), $rows_held)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
                         ) . '
                     </form>' . $output_payment_form . $output_reply['form'] . $output_application['form'] . '
                     ' . ($history_enabled ? pg_record_revision_history_markup($id, $page_id, (is_scalar($_GET['compare'] ?? null) ? (int) $_GET['compare'] : 0), $send_to) : '') . '
@@ -623,12 +629,14 @@ if (!$_POST) {
 
         if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
+        } elseif (($payment_refusal = pg_order_payment_shown_refusal($payment_order, is_string($_POST['payment_part'] ?? null) ? $_POST['payment_part'] : '')) !== '') {
+            $liveform->mark_error('_error', h($payment_refusal));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
 
-            pg_order_record_payment($payment_order['id'], (int) $user['id']);
-
-            pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
+            if (pg_order_record_payment($payment_order['id'], (int) $user['id'], pg_order_record_payment_plan($payment_order))) {
+                pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
+            }
 
             $liveform->add_notice(lang('Payment recorded.'));
         }
@@ -1019,11 +1027,12 @@ if (!$_POST) {
             $untouched_answers = pg_submitted_form_untouched_by_hook($liveform, $untouched_answers, $values_before_hook);
         }
         
-        // A draft of an application programme is finished until the
-        // programme closes (includes/fn/application_programs.php); the forms'
-        // managers may still complete it.
+        // Completing a draft of an application programme's form is refused
+        // outside the programme's period, as a new entry is
+        // (includes/fn/application_programs.php); the forms' managers may
+        // always complete it.
         if (!$submitted_forms_manager && !$complete && $liveform->field_in_session('complete_button')) {
-            $application_refusal = pg_application_submit_refusal($custom_form_page_id, true);
+            $application_refusal = pg_application_submit_refusal($custom_form_page_id);
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));

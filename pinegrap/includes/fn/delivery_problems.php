@@ -527,7 +527,6 @@ function _pg_delivery_problems_select()
             ship_tos.last_name AS ship_to_last_name,
             ship_tos.state,
             ship_tos.city,
-            ship_tos.shipping_method_code,
             ship_tos.delivery_date,
             user.user_username AS assignee
         FROM shipment_problems
@@ -927,7 +926,12 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
     $closed = ((int) $problem['closed_at'] > 0);
     $parcel = ($problem['parcel_id'] !== null) ? $problem : null;
     $number = ($parcel !== null) ? (string) $problem['number'] : lang('Parcel removed');
-    $view = ($parcel !== null) ? pg_shipment_view($problem, (string) ($problem['shipping_method_code'] ?? ''), pg_shipping_default_carrier()) : array('carrier_name' => '', 'url' => '');
+    $view = array('carrier_name' => '', 'url' => '');
+
+    if ($parcel !== null) {
+        $ship_to_id = (int) $problem['ship_to_id'];
+        $view = pg_shipment_view($problem, pg_shipment_methods(array($ship_to_id))[$ship_to_id] ?? '', pg_shipping_default_carrier());
+    }
     $date = function ($at) {
         return ((int) $at > 0) ? h(get_absolute_time(array('timestamp' => (int) $at, 'type' => 'date', 'format' => 'plain_text'))) : '–';
     };

@@ -700,6 +700,7 @@ function pg_look_examples_patterns($prefix = 'light')
     // The Workspace's screens: the bar with "Filter" and the empty screen.
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
+    $patterns[] = pg_look_examples_channel_bar_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
@@ -1409,6 +1410,55 @@ function pg_look_examples_timeline_pattern()
             . '<button type="button" class="ws-ctl-card-go">' . h(lang('Open the message')) . '</button></div>'
             . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From the Workspace: at the end of a channel\'s tabs, a day a column, a run of messages one bar, a writer a colour; pointing at a bar shows the card of its message, whose rows open what it carries.')) . '</p>',
+    );
+}
+
+/**
+ * A Workspace channel's bar, still: the tabs with the four status chips at
+ * the row's end, and the one panel the chips open, the catch-up chip pressed
+ * (drawBar() in workspace.js).
+ *
+ * @return array{id: string, title: string, classes: string[], html: string}
+ */
+function pg_look_examples_channel_bar_pattern()
+{
+    $icon = function ($name) {
+        return '<i class="bi ' . $name . '" aria-hidden="true"></i>';
+    };
+    $chip = function ($name, $sentence, $inner, $classes = '', $open = false) use ($icon) {
+        return '<button type="button" class="ws-chbar-chip' . $classes . '" aria-haspopup="dialog" aria-expanded="' . ($open ? 'true' : 'false') . '" title="' . h($sentence) . '" aria-label="' . h($sentence) . '">' . $icon($name) . $inner . '</button>';
+    };
+    $button = function ($name, $label, $rank = 'quiet') use ($icon) {
+        return '<button type="button" class="pg-button pg-button-sm pg-button-' . $rank . '">' . (($name !== '') ? $icon($name) : '') . h($label) . '</button>';
+    };
+    $part = function ($name, $tone, $title, $line, $rest) use ($icon) {
+        return '<section class="ws-chbar-part ' . $tone . '"><span class="pg-icon-tile" aria-hidden="true">' . $icon($name) . '</span><div class="ws-chbar-part-body">'
+            . '<h6 class="ws-chbar-part-title">' . h($title) . '</h6><div class="ws-chbar-part-line">' . $line . '</div>' . $rest . '</div></section>';
+    };
+    $news = lang(array('string' => '{var:1} new messages', 'vars' => 14));
+    $shared = lang(array('string' => 'This channel is shared outside the team: {var:1}. They read everything written in the conversation.', 'vars' => 'Deniz Kaya'));
+    $open = lang(array('string' => '{var:1} open items', 'vars' => 2)) . ' · ' . lang('one waits for you');
+
+    return array(
+        'id'      => 'pattern-channel-bar',
+        'title'   => lang('Channel bar'),
+        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.ws-chbar-chips', '.ws-chbar-chip', '.ws-chbar-amber', '.ws-chbar-count', '.ws-chbar-word', '.ws-chbar-at', '.ws-chbar-panel', '.ws-chbar-part', '.ws-chbar-part-body', '.ws-chbar-part-title', '.ws-chbar-part-line', '.ws-chbar-acts', '.ws-chbar-items', '.ws-chbar-item', '.ws-chbar-item-text', '.ws-chbar-item-words'),
+        'html'    => '<div class="pg-look-stack"><div class="ws-channel-card pg-round m-0">'
+            . '<div class="ws-tabs pg-seg"><span class="pg-seg-item active" aria-current="true">' . h(lang('Messages')) . '</span><span class="pg-seg-item">' . h(lang('Files')) . '</span></div>'
+            . '<div class="ws-chbar-chips">'
+            . $chip('bi-eye', $shared, '<span class="ws-chbar-word">' . h(lang('Shared outside')) . '</span>', ' ws-chbar-amber')
+            . $chip('bi-clock', lang('While you were away') . ': ' . $news, '<b class="ws-chbar-count">14</b><span class="ws-chbar-at">@</span>', '', true)
+            . $chip('bi-pin-angle', lang('Pinned message'), '<b class="ws-chbar-count">1</b>')
+            . $chip('bi-list-check', lang('Waiting for you') . ': ' . $open, '<b class="ws-chbar-count">1</b>', ' ws-chbar-amber')
+            . '</div>'
+            . '<div class="ws-chbar-panel ws-chbar-parts pg-look-chbar-panel">'
+            . $part('bi-clock', 'pg-tone-gray', lang('While you were away'), h($news . ' · ' . lang('a mention')),
+                '<div class="ws-chbar-acts">' . $button('bi-stars', lang('Sum up what I missed'), 'fill') . $button('bi-at', lang('Go to where you were mentioned')) . $button('bi-check2', lang('Done')) . '</div>')
+            . $part('bi-list-check', 'pg-tone-amber', lang('Waiting for you'), h($open),
+                '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b>' . h(lang('Poll')) . ':</b> ' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
+            . $part('bi-eye', 'pg-tone-amber', lang('Shared outside'), h($shared), '<div class="ws-chbar-acts">' . $button('bi-gear', lang('Manage')) . '</div>')
+            . '</div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . '</p></div>',
     );
 }
 
@@ -2381,7 +2431,7 @@ function pg_look_examples_assist_record_pattern()
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
     $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
-    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
+    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
 

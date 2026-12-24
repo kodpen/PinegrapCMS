@@ -23,7 +23,7 @@ description: News template publishing: who may submit, the three-row live rule, 
 - Search noise: the index takes each page's whole text with its widgets, so a headline in the strip or most read matches every page that showed it (follow-up: index no list output).
 
 ## What do the structured data and the feeds reveal?
-- BlogPosting `author` is the byline (`schema_author = field:byline`; empty: the account's name); `datePublished` is the desk-arrival time. The desk note says so (#4584).
+- BlogPosting `author` is the byline (`schema_author = field:byline`; empty: the account's name); `datePublished` is the moment the piece went live ([[article-published-date]]); the desk note says so.
 - RSS feeds date and order a piece by the moment it went live ([[form-feed-item-dates]]).
 
 ## What can an author's rich HTML still do?

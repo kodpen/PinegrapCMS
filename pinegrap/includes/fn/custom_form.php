@@ -1336,7 +1336,8 @@ function pg_cf_email_body_fallback($body, $fields, $for_submitter = false)
 
 /**
  * pg_cf_email_body_fallback() for a form page; the fields are read only when
- * the body is empty. $for_submitter: the e-mail goes to the submitter.
+ * the body is empty. $for_submitter: the e-mail goes to the submitter, and
+ * the fields' labels read in their language, as on the form.
  */
 function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
 {
@@ -1350,6 +1351,12 @@ function pg_cf_email_body_or_default($page_id, $body, $for_submitter = false)
              WHERE page_id = '$page_id' AND form_type = 'custom'
                  AND name != '' AND type != 'information'
              ORDER BY sort_order ASC, id ASC");
+    }
+    if ($for_submitter && is_array($fields) && function_exists('pg_tr_text')) {
+        foreach ($fields as $i => $field) {
+            $label = (string)$field['label'];
+            $fields[$i]['label'] = (string)pg_tr_text($label, (strpos($label, '<') === false) ? 'text' : 'inline');
+        }
     }
     return pg_cf_email_body_fallback($body, is_array($fields) ? $fields : array(), $for_submitter);
 }
