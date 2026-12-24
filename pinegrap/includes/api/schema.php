@@ -2546,7 +2546,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Make a plain-text campaign, kept as a draft',
 			'description' => 'Builds a manual campaign as the create screen does: the addresses of contact_group_ids (opted-in contacts only when commercial), less those of excluded_contact_group_ids, plus email_address, each once. It is kept paused and nothing is sent: POST /campaigns/{id}/schedule releases it. Plain text only. 422 for a group that does not exist or was not given to a user-role account, and for groups holding no address it may go to.',
-			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact, for an account above the user role, as on the screen.',
+			'details' => 'An HTML campaign is made from a page on the create screen. An entered address nobody has yet becomes a contact that is not opted in, for an account above the user role, as on the screen.',
 			'params'  => array(
 				array('name' => 'subject',                    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true),
 				array('name' => 'body',                       'in' => 'body', 'type' => 'string', 'max_length' => 200000, 'required' => true, 'description' => 'The text of the message.'),
