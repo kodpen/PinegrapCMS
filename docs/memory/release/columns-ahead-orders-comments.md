@@ -1,6 +1,6 @@
 ---
 name: columns-ahead-orders-comments
-description: Columns of 2026.11.0 on orders, order reports, stock locations and returns and the table form_old_file, there before the code that needs them: poll, reader, PR, a dropped job
+description: Columns of 2026.11.0 on orders, order reports, form list views, stock and returns, and the table form_old_file, there before the code that needs them: poll, reader, PR, a dropped job
 ---
 
 ## Which columns and which table are there before the code that reads them?
@@ -11,6 +11,7 @@ description: Columns of 2026.11.0 on orders, order reports, stock locations and 
 | `orders.notes` | 464 | the buyer's note on View Order, in print, e-mail, export and API, at most 1,000 letters. The checkout, the order view widget, the API's write and the Workspace use the column already |
 | `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the level `offer` (PR #19038); `payment_driver` is offered once the columns can keep it |
 | `stock_locations.closed_to_sale`, `order_return_items.fit_quantity` and `fit_location_id` | 454 | a location for damaged goods, and how much of a return came back fit for sale |
+| `form_list_view_pages.order_by_1_standard_field` to `_3`, `form_list_view_filters.standard_field` as VARCHAR(40) | 468 | the order by stars; the check stands already (`ui/form-list-view-field-columns.md`) |
 
 ## What do the jobs have to do?
 - They read the column behind `pg_schema_has()` and leave the migration file and `baseline.sql` alone.

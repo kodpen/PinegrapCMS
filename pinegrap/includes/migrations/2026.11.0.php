@@ -350,6 +350,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_old_file();          // 11.0.371
 	upgrade_2026_11_0_order_report_levels();    // 11.0.372
 	upgrade_2026_11_0_damaged_stock();          // 11.0.373
+	upgrade_2026_11_0_form_list_view_fields();  // 11.0.374
 
 }
 
@@ -5554,6 +5555,15 @@ function upgrade_2026_11_0_form_list_view_address() {
 		$info = install_column_info($table, $name);
 
 		if (!$info) {
+
+			continue;
+
+		}
+
+		// 11.0.374 made the column plain text, which takes every value.
+		if (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $name)));
 
 			continue;
 
@@ -12451,5 +12461,48 @@ function upgrade_2026_11_0_damaged_stock() {
 	install_add_column('order_return_items', 'fit_location_id', "INT(10) UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note(lang('A stock location can be marked as not for sale, and a return can record how many units came back fit for sale. The locations and returns already there are not changed.'));
+
+}
+
+// 11.0.374 - The standard fields a form list view sorts and filters by as
+// plain text: form_list_view_pages.order_by_1_standard_field to _3 and
+// form_list_view_filters.standard_field were ENUMs, which 11.0.164 had to
+// widen for one new field. pg_form_list_view_field_values() (includes/fn/
+// forms.php) decides now what is offered, saved and read. An ENUM becomes
+// VARCHAR(40), which holds every value of the lists (29 characters at most)
+// as it is; a column that is no ENUM any more is left alone, so the step runs
+// twice without a change.
+function upgrade_2026_11_0_form_list_view_fields() {
+
+	$columns = array(
+		array('form_list_view_pages', 'order_by_1_standard_field'),
+		array('form_list_view_pages', 'order_by_2_standard_field'),
+		array('form_list_view_pages', 'order_by_3_standard_field'),
+		array('form_list_view_filters', 'standard_field'),
+	);
+
+	foreach ($columns as $target) {
+
+		list($table, $column) = $target;
+
+		$info = install_column_info($table, $column);
+
+		if (!is_array($info)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+		} elseif (stripos(trim((string) $info['Type']), 'enum(') !== 0) {
+
+			install_skipped(lang(array('string' => '{var:1} is plain text already', 'vars' => $table . '.' . $column)));
+
+		} else {
+
+			install_modify_column($table, $column, "VARCHAR(40) NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'));
 
 }

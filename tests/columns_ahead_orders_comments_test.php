@@ -4,7 +4,8 @@
  *
  * Tests for the steps of 2026.11.0 that add comments.announced_timestamp,
  * orders.erp_invoiced_outside, orders.payment_driver, orders.notes, the
- * table form_old_file and the columns for damaged stock, and turn the levels of Order Reports into plain text: each is called once under a label of its own and goes
+ * table form_old_file and the columns for damaged stock, and turn the levels of Order Reports and the
+ * standard fields of a form list view into plain text: each is called once under a label of its own and goes
  * through the guarded helpers, a column's step pauses before a copy, and the
  * installation baseline carries the same columns and table.
  *
@@ -37,7 +38,7 @@ function test_columns_ahead_oc_each_step_is_called_once_under_a_label_of_its_own
 {
 	$source = columns_ahead_oc_test_source('includes/migrations/2026.11.0.php');
 
-	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver', 'order_notes', 'form_old_file', 'order_report_levels', 'damaged_stock') as $name) {
+	foreach (array('comment_announced', 'order_invoiced_outside', 'order_payment_driver', 'order_notes', 'form_old_file', 'order_report_levels', 'damaged_stock', 'form_list_view_fields') as $name) {
 		pg_assert_same(1, preg_match_all('/^\tupgrade_2026_11_0_' . $name . '\(\); +\/\/ (11\.0\.\d+)$/m', $source, $call), $name . ' is called once under a label');
 
 		$label = isset($call[1][0]) ? $call[1][0] : 'none';
@@ -92,6 +93,8 @@ function test_columns_ahead_oc_the_baseline_has_the_columns()
 		'comments' => array('`announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,'),
 		'orders' => array('`erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,', "`payment_driver` varchar(32) NOT NULL DEFAULT '',", '`notes` text DEFAULT NULL,'),
 		'order_reports' => array("`summarize_by_1` varchar(32) NOT NULL DEFAULT '',", "`summarize_by_2` varchar(32) NOT NULL DEFAULT '',", "`summarize_by_3` varchar(32) NOT NULL DEFAULT '',"),
+		'form_list_view_pages' => array("`order_by_1_standard_field` varchar(40) NOT NULL DEFAULT '',", "`order_by_2_standard_field` varchar(40) NOT NULL DEFAULT '',", "`order_by_3_standard_field` varchar(40) NOT NULL DEFAULT '',"),
+		'form_list_view_filters' => array("`standard_field` varchar(40) NOT NULL DEFAULT '',"),
 		'stock_locations' => array('`closed_to_sale` tinyint(3) unsigned NOT NULL DEFAULT 0,'),
 		'order_return_items' => array('`fit_quantity` int(10) unsigned DEFAULT NULL,', '`fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,'),
 		'order_report_filters' => array("`field` varchar(32) NOT NULL DEFAULT '',"),
@@ -118,19 +121,25 @@ function test_columns_ahead_oc_the_table_of_earlier_file_names()
 	pg_assert_contains("CREATE TABLE `form_old_file` (\n", columns_ahead_oc_test_source('includes/install/baseline.sql'), 'a new site starts with it');
 }
 
-function test_columns_ahead_oc_the_report_levels_become_plain_text_once()
+function test_columns_ahead_oc_the_fixed_lists_become_plain_text_once()
 {
-	$step = columns_ahead_oc_test_step('order_report_levels');
+	foreach (array(
+		'order_report_levels' => array('VARCHAR(32)', "'order_reports', 'summarize_by_1'", "'order_reports', 'summarize_by_2'", "'order_reports', 'summarize_by_3'", "'order_report_filters', 'field'"),
+		'form_list_view_fields' => array('VARCHAR(40)', "'form_list_view_pages', 'order_by_1_standard_field'", "'form_list_view_pages', 'order_by_2_standard_field'", "'form_list_view_pages', 'order_by_3_standard_field'", "'form_list_view_filters', 'standard_field'"),
+	) as $name => $columns) {
+		$step = columns_ahead_oc_test_step($name);
+		$type = array_shift($columns);
 
-	foreach (array("'order_reports', 'summarize_by_1'", "'order_reports', 'summarize_by_2'", "'order_reports', 'summarize_by_3'", "'order_report_filters', 'field'") as $column) {
-		pg_assert_contains('array(' . $column . '),', $step, $column);
+		foreach ($columns as $column) {
+			pg_assert_contains('array(' . $column . '),', $step, $column);
+		}
+
+		$read = strpos($step, '$info = install_column_info($table, $column);');
+		$guard = strpos($step, "stripos(trim((string) \$info['Type']), 'enum(') !== 0");
+		$modify = strpos($step, "install_modify_column(\$table, \$column, \"" . $type . " NOT NULL DEFAULT ''\");");
+
+		pg_assert_true(($read !== false) && ($guard !== false) && ($modify !== false) && ($read < $guard) && ($guard < $modify), $name . ': the type is read, and only an ENUM is changed');
 	}
-
-	$read = strpos($step, '$info = install_column_info($table, $column);');
-	$guard = strpos($step, "stripos(trim((string) \$info['Type']), 'enum(') !== 0");
-	$modify = strpos($step, "install_modify_column(\$table, \$column, \"VARCHAR(32) NOT NULL DEFAULT ''\");");
-
-	pg_assert_true(($read !== false) && ($guard !== false) && ($modify !== false) && ($read < $guard) && ($guard < $modify), 'the type is read, and only an ENUM is changed');
 }
 
 function test_columns_ahead_oc_the_columns_for_damaged_stock()
@@ -143,4 +152,15 @@ function test_columns_ahead_oc_the_columns_for_damaged_stock()
 	pg_assert_same(3, substr_count($step, 'install_add_column('), 'three columns, no other');
 	pg_assert_true((stripos($step, 'ALTER TABLE') === false) && (strpos($step, 'db(') === false), 'no statement of its own');
 	pg_assert_true(preg_match("/install_note\(lang\('[^']+'\)\);\s*\$/", $step) === 1, 'ends with a note for the operator');
+}
+
+// A rerun, a cut run and a new site from the baseline meet the older step
+// with the columns already plain text: it must not write an ENUM back.
+function test_columns_ahead_oc_the_older_step_leaves_plain_text_alone()
+{
+	$step = columns_ahead_oc_test_step('form_list_view_address');
+	$guard = strpos($step, "if (stripos(trim((string) \$info['Type']), 'enum(') !== 0) {");
+	$modify = strpos($step, 'install_modify_column(');
+
+	pg_assert_true(($guard !== false) && ($modify !== false) && ($guard < $modify), 'only an ENUM is widened');
 }

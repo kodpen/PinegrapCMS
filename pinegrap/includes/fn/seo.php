@@ -3087,6 +3087,13 @@ function pg_record_list_classic_settings($page_ids)
 
         $field = (string) $row['standard_field'];
 
+        // A word that is no field a view filters by closes the list, as a
+        // field that left the form does; it is never read as a form field's
+        // name.
+        if (($field !== '') && !in_array($field, pg_form_list_view_field_values(), true)) {
+            $field = '#0';
+        }
+
         if (($field === '') && ((int) $row['form_field_id'] > 0)) {
             $field = ((string) $row['name'] !== '') ? (string) $row['name'] : '#' . (int) $row['form_field_id'];
         }
