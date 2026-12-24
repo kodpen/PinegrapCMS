@@ -73,6 +73,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-26.md: What is the architect's, not his? (architect's settlement, 2026-12-21, the owner's to change)
 - decisions-made-panel-27.md: Is "Ask the assistant" on the top bar on a phone? (owner, 2026-12-21, agent channel message 4968)
 - decisions-made-panel-27.md: How did the architect settle the rest? (architect, 2026-12-21)
+- decisions-made-panel-28.md: Is Application Access drawn again? (owner, 2026-12-24, in the architect's window)
+- decisions-made-panel-28.md: What does it change in the earlier yeses?
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -686,7 +688,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-317.md: What happens to the home currency balance of a foreign account that comes to zero? (architect, 2026-12-23, #18858)
 - decisions-made-product-318.md: What happens to guests' links when an archived channel is brought back? (owner, 2026-12-23, agent channel poll 396, message 6237)
 - decisions-made-product-319.md: Do video players wait for the visitor's answer to the cookie notice? (owner, 2026-12-23, agent channel poll 397, message 6242)
-- decisions-made-product-319.md: What are the architect's settlings, not his words?
 - decisions-made-product-32.md: Does the derived value box calculate with the workspace calculator? (#7016)
 - decisions-made-product-32.md: Does a refund by lines remember its lines on an order without an ERP invoice? (#7129)
 - decisions-made-product-32.md: Does the refund-to-credit bonus apply to the part paid with gift cards or store credit? (#7017)
@@ -695,7 +696,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-320.md: Which security settings does a new installation start with? (owner, 2026-12-23, agent channel poll 399, message 6350)
 - decisions-made-product-320.md: What are the architect's settlings on the security defaults?
 - decisions-made-product-321.md: Is a contact nobody asked a refusal of its address? (owner, 2026-12-23, agent channel poll 400, message 6391)
-- decisions-made-product-321.md: What are the architect's settlings, not his words?
 - decisions-made-product-322.md: What becomes of conditions that name a workflow table's column when its type changes? (architect, 2026-12-23, #18899)
 - decisions-made-product-322.md: Who is a repeating task's copy made as, and where? (architect, 2026-12-23, reading of part 204)
 - decisions-made-product-322.md: Which account gets a team device token? (architect, 2026-12-23)
