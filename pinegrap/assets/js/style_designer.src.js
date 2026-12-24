@@ -101899,20 +101899,14 @@ const StyleDesigner = (function () {
     // 'site', pg_design_ai_site_op()): each opened by the server the way a
     // template opens (designer/ai_site_add) and added as draft tabs after
     // the design's, one after another so a folder is made once and a part
-    // another one needs is not added twice. A page is
-    // framed in the shared components the open page starts and ends with
-    // (its header and footer); an e-mail page keeps its mail frame.
+    // another one needs is not added twice. A page starts with the design's
+    // frame, as one the "+" adds does (_sdDesignFrame()), whichever page is
+    // open; an e-mail page keeps its mail frame.
     // Answers how many could not be added.
     function _sdAiSiteAll(items) {
         if (!items.length) return Promise.resolve(0);
-        var active = _pgActivePage();
-        var top = (active && tree && Array.isArray(tree.children)) ? tree.children : [];
-        var isRef = function (n) { return !!(n && n.type === 'shared_ref' && n.props && n.props.sharedId); };
-        var head = [];
-        var foot = [];
-        for (var i = 0; i < top.length && isRef(top[i]); i++) head.push(top[i]);
-        for (var j = top.length - 1; j >= head.length && isRef(top[j]); j--) foot.unshift(top[j]);
-        var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
+        var frame = null;
+        var read = new Promise(function (done) { _sdDesignFrame(done); }).then(function (f) { frame = f; return 0; });
         return items.reduce(function (chain, it) {
             return chain.then(function (missed) {
                 // The kit pages the design has open already: not added
@@ -101933,14 +101927,38 @@ const StyleDesigner = (function () {
                     });
                     var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
                     _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
-                        if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
-                        pt.children = head.map(ref).concat(pt.children, foot.map(ref));
-                        return pt;
+                        return mail.indexOf(sp.key) !== -1 ? pt : _sdFramePut(frame, pt);
                     } });
                     return missed;
                 }, function () { return missed + 1; });
             });
-        }, Promise.resolve(0));
+        }, read);
+    }
+
+    // The page tree `pt` with the frame's shared components before and after
+    // its content, copies with ids of their own; one the page places already
+    // is not placed a second time. The twin of pg_design_frame_around()
+    // (includes/fn/design_frame.php) for a page that has its main element.
+    // No frame, no change.
+    function _sdFramePut(frame, pt) {
+        var parts = _sdFrameTree(frame);
+        if (!parts || !pt || !Array.isArray(pt.children)) return pt;
+        var placed = {};
+        pt.children.forEach(function walk(n) {
+            if (!n) return;
+            if (n.type === 'shared_ref') placed[_sdRefId(n)] = true;
+            (n.children || []).forEach(walk);
+        });
+        var head = [];
+        var foot = [];
+        var side = head;
+        parts.children.forEach(function (n) {
+            if (n.type !== 'shared_ref') side = foot;
+            else if (!placed[_sdRefId(n)]) side.push(n);
+        });
+        pt.children = head.concat(pt.children, foot);
+        if (parts.props.cssClass && !(pt.props || {}).cssClass) pt.props = Object.assign({}, pt.props, { cssClass: parts.props.cssClass });
+        return pt;
     }
 
     // A kept photo or drawing ({url, alt}) in an image of the page. Its size

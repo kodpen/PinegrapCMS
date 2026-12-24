@@ -1162,7 +1162,7 @@ function pg_design_ai_site_add_tools()
             'name'    => array('type' => 'string', 'description' => 'The folder\'s name, such as members.'),
             'access'  => $access,
         ), array('name', 'access')),
-        $tool('add_form', 'Add a page with a form and its fields; what is sent is kept as the form\'s records (a collection). Use it for a contact form of its own, an application, an order request, a recipe members send.', array(
+        $tool('add_form', 'Add a page with a form and its fields; what is sent is kept as the form\'s records (a collection). It starts with the header and footer most of the design\'s pages carry, where they carry any: add neither. Use it for a contact form of its own, an application, an order request, a recipe members send.', array(
             'page_id'      => $page,
             'title'        => array('type' => 'string', 'description' => 'The form\'s and the page\'s title.'),
             'address'      => array('type' => 'string', 'description' => 'The page\'s address, such as send-a-recipe; empty makes one of the title.'),
@@ -1176,7 +1176,7 @@ function pg_design_ai_site_add_tools()
             'submit'       => array('type' => 'string', 'description' => 'The button\'s words.'),
             'confirmation' => array('type' => 'string', 'description' => 'What the sender reads once it is sent.'),
         ), array('title', 'fields')),
-        $tool('add_page', 'Add a new page: type standard is a plain page with its title; another type is that one page of the site kit alone (such as login, search, blog, cart), with its widgets.', array(
+        $tool('add_page', 'Add a new page: type standard is a plain page with its title; another type is that one page of the site kit alone (such as login, search, blog, cart), with its widgets. It starts with the header and footer most of the design\'s pages carry, where they carry any: add neither.', array(
             'page_id' => $page,
             'type'    => array('type' => 'string', 'enum' => array_keys($types)),
             'title'   => array('type' => 'string'),
