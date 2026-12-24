@@ -3394,6 +3394,9 @@ if (!$_POST) {
         } elseif (!is_numeric($typed_refund_amount)) {
             $liveform->mark_error('refund_amount', lang('Please enter a valid amount.'));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        } elseif (($refund_refusal = pg_order_refund_amount_refusal($order_row, $refund_cents, array($remaining_cents))) !== '') {
+            $liveform->mark_error('refund_amount', $refund_refusal);
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
         if ($refund_cents <= 0) {
