@@ -678,16 +678,18 @@ function pg_preorder_line_day_sql($parts = null)
  * whose product is not out yet, so there is nothing to pick or to put a
  * carrier label on. An address with one line that ships now does not wait.
  *
- * @param  string $today  YYYY-MM-DD in the site's time zone.
- * @param  string $active pg_order_item_active_sql() or ''.
+ * @param  string    $today   YYYY-MM-DD in the site's time zone.
+ * @param  string    $active  pg_order_item_active_sql() or ''.
+ * @param  string    $address the address's id in the query, trusted SQL
+ * @param  bool|null $parts   as pg_preorder_line_waits_sql()
  * @return string
  */
-function pg_preorder_address_waits_sql($today, $active)
+function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id', $parts = null)
 {
     $lines = "SELECT 1 FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
-            WHERE order_items.ship_to_id = ship_tos.id" . $active;
-    $waits = pg_preorder_line_waits_sql($today);
+            WHERE order_items.ship_to_id = " . $address . $active;
+    $waits = pg_preorder_line_waits_sql($today, $parts);
 
     return "(EXISTS (" . $lines . " AND " . $waits . ")
             AND NOT EXISTS (" . $lines . " AND NOT " . $waits . "))";
@@ -703,17 +705,45 @@ function pg_preorder_address_waits_sql($today, $active)
  * @param  string $today  YYYY-MM-DD in the site's time zone.
  * @param  int    $now
  * @param  string $active pg_order_item_active_sql() or ''.
+ * @param  string $address the address's id in the query, trusted SQL
  * @return string
  */
-function pg_preorder_address_from_sql($today, $now, $active)
+function pg_preorder_address_from_sql($today, $now, $active, $address = 'ship_tos.id')
 {
     return "(SELECT IFNULL(MAX(LEAST(UNIX_TIMESTAMP(" . pg_preorder_line_day_sql() . "), " . (int) $now . ")), 0)
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
-            WHERE order_items.ship_to_id = ship_tos.id
+            WHERE order_items.ship_to_id = " . $address . "
                 AND order_items.preorder_date IS NOT NULL
                 AND order_items.shipped_quantity < order_items.quantity
                 AND NOT " . pg_preorder_line_waits_sql($today) . $active . ")";
+}
+
+/**
+ * The moment an order began to wait for its parcel, as an SQL expression over
+ * orders: the day it was placed or, for an advance order, the day its first
+ * address could be sent from. An address that still waits for its product is
+ * not asked. The plain date while no product came out in the last $days.
+ *
+ * @param  int $days how far back the reader looks
+ * @param  int $now
+ * @return string
+ */
+function pg_preorder_order_waiting_since_sql($days, $now)
+{
+    if (!pg_preorder_address_ready()
+        || !db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e(date('Y-m-d', (int) $now - ((int) $days * 86400))) . "' LIMIT 1")
+    ) {
+        return 'orders.order_date';
+    }
+
+    $today = date('Y-m-d', (int) $now);
+    $active = pg_order_item_active_sql('order_items');
+
+    return "GREATEST(orders.order_date, IFNULL((SELECT MIN(" . pg_preorder_address_from_sql($today, $now, $active, 'unsent.ship_to_id') . ")
+            FROM order_items AS unsent
+            WHERE unsent.order_id = orders.id AND unsent.ship_to_id > 0 AND unsent.shipped_quantity < unsent.quantity
+                AND NOT " . pg_preorder_address_waits_sql($today, $active, 'unsent.ship_to_id') . "), 0))";
 }
 
 /**
