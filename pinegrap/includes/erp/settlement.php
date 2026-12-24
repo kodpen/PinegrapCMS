@@ -807,7 +807,7 @@ function erp_order_money_rows($invoice, $order_id)
     if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
         // Less what of them has gone to other invoices: money a return left
         // here and somebody put on a later invoice is not owed back again.
-        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.currency, c.exchange_rate,
+        $receipts = array_merge($receipts, erp_cash_rounding_exact_rows((array) db_items("SELECT c.id, c.doc_date, c.currency, c.exchange_rate,
                 c.amount - COALESCE(a.amount, 0) AS amount, c.amount_base - COALESCE(a.amount_base, 0) AS amount_base
             FROM erp_cash_transactions c
             LEFT JOIN (SELECT t.doc_id, SUM(s.amount) AS amount, SUM(s.amount_base) AS amount_base
@@ -819,11 +819,12 @@ function erp_order_money_rows($invoice, $order_id)
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
               AND NOT EXISTS (SELECT 1 FROM erp_settlements s
                   INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)"));
+                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)")));
 
         $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
             ORDER BY c.doc_date ASC, c.id ASC");
+        $refunds = erp_cash_rounding_exact_rows($refunds);
     }
 
     foreach ($receipts as $key => $receipt) {
@@ -1513,6 +1514,12 @@ function erp_txn_unallocated($account_txn_id)
     $amount = (int) db_value("SELECT amount FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' LIMIT 1");
     $allocated = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements WHERE account_txn_id = '" . $account_txn_id . "'");
 
+    // What cash was rounded up by is in the till and on no account.
+    if ($amount > $allocated) {
+        $cash_id = (int) db_value("SELECT doc_id FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' AND doc_type IN ('collection', 'payment') LIMIT 1");
+        $amount += ($cash_id > 0) ? min(0, pg_cash_rounding_of(array($cash_id))[$cash_id]['amount'] ?? 0) : 0;
+    }
+
     return max(0, $amount - $allocated);
 }
 
@@ -1566,7 +1573,7 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return array('success' => false, 'invoice_id' => 0, 'error' => $message);
     };
 
-    $settlement = db_item("SELECT s.*, t.doc_type AS source_type, i.currency, i.status
+    $settlement = db_item("SELECT s.*, t.doc_type AS source_type, t.doc_id AS source_id, i.currency, i.status
         FROM erp_settlements s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         LEFT JOIN erp_invoices i ON s.invoice_id = i.id
@@ -1605,8 +1612,15 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return $fail(erp_tx_error());
     }
 
-    // The invoice before its allocation, as every other step takes them.
-    if (!erp_lock_rows('erp_invoices', array($invoice_id)) || !erp_unsettle($settlement_id)) {
+    // The invoice before its allocation, as every other step takes them. The
+    // cash rounding that closed this invoice goes with its receipt, or alone:
+    // its entry is no money that could wait on the account.
+    $is_rounding = ((string) $settlement['source_type'] === 'cash_rounding');
+    $with_rounding = $is_rounding || in_array((string) $settlement['source_type'], array('collection', 'payment'), true);
+
+    if (!erp_lock_rows('erp_invoices', array($invoice_id))
+        || ($with_rounding && !erp_cash_rounding_take_back((int) $settlement['source_id'], $created_by, $invoice_id))
+        || (!$is_rounding && !erp_unsettle($settlement_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail(($error !== '') ? $error : lang('The allocation could not be removed.'));

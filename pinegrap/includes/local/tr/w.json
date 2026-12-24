@@ -1369,6 +1369,7 @@
     "What can be freed on this invoice is {var:1}.": "Bu faturada serbest bırakılabilecek tutar {var:1}.",
     "What can be taken off this invoice has changed since the page was opened. Look at the amount again.": "Bu faturadan düşülebilecek tutar sayfa açıldığından beri değişti. Tutara yeniden bakın.",
     "What candidates accept now": "Adaylar bugün neyi kabul ediyor",
+    "What cash payments gained or lost by being rounded to the smallest coin; the invoices keep their amount.": "Nakit ödemelerin en küçük madeni paraya yuvarlanmasından doğan kazanç ya da kayıp; faturaların tutarı değişmez.",
     "What changed": "Neler değişti",
     "What changed in each version, and why.": "Her sürümde neler değişti ve neden.",
     "What changed in the big updates": "Büyük güncellemelerde neyin değiştiği",

@@ -355,6 +355,8 @@
     "Paid by the bank": "Banka tarafından ödendi",
     "Paid for by listeners first": "Önce dinleyicilerin desteğiyle",
     "Paid from": "Ödendiği hesap",
+    "Paid in cash": "Nakit ödenen",
+    "Paid in cash: {var:1} (rounded)": "Nakit ödenen: {var:1} (yuvarlandı)",
     "Paid in instalments": "Taksitle ödendi",
     "Paid is a card, PayPal or iyzico payment at checkout, a bank transfer recorded with Payment Received, or an order put on the customer's account.": "Ödenmiş sayılan: ödeme adımında kart, PayPal ya da iyzico ödemesi, Ödeme Alındı ile kaydedilen havale veya müşterinin cari hesabına yazılan sipariş.",
     "Paid now": "Şimdi ödendi",

@@ -3485,6 +3485,7 @@
     "{var:1}: {var:2} × {var:3} days for one account": "{var:1}: tek hesap için {var:2} × {var:3} gün",
     "{var:1}: {var:2} × {var:3} days of membership for one account": "{var:1}: tek hesap için {var:2} × {var:3} gün üyelik",
     "{var:1}; Kodpen asked to wait until {var:2}": "{var:1}; Kodpen {var:2} saatine kadar beklenmesini istedi",
+    "{var:1}; it stands for {var:2}": "{var:1}; {var:2} yerine geçer",
     "{var:1}; next on {var:2}, {var:3}.": "{var:1}; sıradaki {var:2}, {var:3}.",
     "{var:1}; the last report was refused (HTTP {var:2})": "{var:1}; son rapor reddedildi (HTTP {var:2})",
     "{var:1}; the last try did not get through, tried again tomorrow": "{var:1}; son deneme ulaşmadı, yarın yeniden denenecek",
