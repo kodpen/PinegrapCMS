@@ -176,7 +176,7 @@ if (!defined('PG_INIT_LOADED')) {
 					<label for="product_<?=$product['id']?>" class="visible-xs-inline-block">
 					<?=h(lang('Qty'))?>
 					</label>
-					<input type="number" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" aria-label="<?=h(lang('Quantity'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 5em">
+					<input type="text" inputmode="numeric" autocomplete="off" name="product_<?=$product['id']?>" id="product_<?=$product['id']?>" aria-label="<?=h(lang('Quantity'))?>: <?=h($product['short_description'])?>" class="form-control" style="min-width: 5em">
 				</div>
 				<?php endif ?>
 				<?php endif ?>
@@ -210,7 +210,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($quantity): ?>
 	<div class="form-group">
 		<label for="quantity"><?=h(lang('Qty'))?></label>
-		<input type="number" name="quantity" id="quantity" value="1" min="1" class="form-control">
+		<input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" class="form-control">
 	</div>
 	<?php endif ?>
 	<?php

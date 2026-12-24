@@ -963,7 +963,7 @@ function get_express_order_content($properties) {
                     $output_quantity_row =
                         '<tr id="quick_add_quantity_row" style="' . $quick_add_quantity_row_style . '">
                             <td><strong>' . h(lang('Qty')) . ':</strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'id'=>'quick_add_quantity', 'name'=>'quick_add_quantity', 'value'=>'1', 'size'=>'3', 'maxlength'=>'9', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 
@@ -1316,7 +1316,7 @@ function get_express_order_content($properties) {
                     // else order item is a normal order item
                     } else {
                         // output quantity field
-                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
+                        $output_quantity = '<input name="quantity[' . $order_item_id . ']" type="text" inputmode="numeric" autocomplete="off" size="2" maxlength="9" value="' . $quantity . '" aria-label="' . h(pg_sw_quantity_label((trim((string)$short_description) !== '') ? $short_description : $name)) . '" />';
                     }
                     
                     // if order item is a donation, do not display price

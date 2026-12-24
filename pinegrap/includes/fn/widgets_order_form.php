@@ -374,7 +374,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
         '__image_alt'            => h(pg_product_store_name($p['short_description'], $p['name'])),
         '__out_of_stock_message' => $out_of_stock,
     ));
-    $html = pg_sw_name_quantity_boxes(pg_sw_sweep_tokens($html), '/^product_(\d+)$/', function () use ($pid, $p) {
+    $html = pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(pg_sw_sweep_tokens($html), '/^product_\d+$/'), '/^product_(\d+)$/', function () use ($pid, $p) {
         return array($pid => pg_product_store_name($p['short_description'], $p['name']));
     });
     return pg_sw_uniquify_row_ids($html, $widget_id, $pid);
@@ -525,7 +525,8 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
             ), $prefill, $schedule, $widget_id);
         }
     }
-    $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
+    $static = pg_sw_quantity_boxes_as_text(trim(_render_tree_node($split['static_tree'], 0, 0)), '/^quantity$/');
+    $rendered = str_replace('<!--pg-loop-slot-->', $rows, $static) . _pg_qty_stepper_inline_js();
     $lf->remove();
 
     $tokens = pg_of_tokens($add_label, $skip_label, defined('VISITOR_CURRENCY_SYMBOL') ? (string)VISITOR_CURRENCY_SYMBOL : '', $cart_url, $currency_code);

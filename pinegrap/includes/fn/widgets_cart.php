@@ -4356,6 +4356,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 // same ids and a collapse in one opens another's panel. The
                 // three ids this widget's own script looks up (card_number,
                 // agree_terms, the form) all live outside the loop.
+                if ($_eo_lf_rows) $row_html = _eo_refused_qty_box($row_html, 'quantity[' . $_eo_iid . ']', $_eo_lf_rows);
                 $row_html  = pg_sw_uniquify_row_ids($row_html, $widget_id, isset($_it['item_id']) ? (int)$_it['item_id'] : 0);
                 $loop_html .= $row_html;
                 foreach ($eo_extra_tpl as $_k => $_tpl) {
@@ -4364,6 +4365,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                         $_x = _pg_cart_retarget_qty_box($_x, 'quantity[' . $_eo_iid . ']', $_eo_iid,
                             $_eo_don ? pg_format_input_amount(pg_visitor_amount((int)$_it['price'] * max(1, (int)$_it['quantity']) / 100)) : null);
                     }
+                    if ($_eo_lf_rows) $_x = _eo_refused_qty_box($_x, 'quantity[' . $_eo_iid . ']', $_eo_lf_rows);
                     $eo_extra_rows[$_k] .= pg_sw_uniquify_row_ids($_x, $widget_id, ($_k + 1) * 100000 + $_eo_iid);
                 }
             }
@@ -4680,7 +4682,7 @@ function _pg_cart_retarget_qty_box($html, $qty_name, $item_id, $donation)
  *
  * @param string               $html One rendered row
  * @param string               $name The box's name, e.g. quantities[12]
- * @param pg_liveform_snapshot $lf   Copy of the cart's liveform
+ * @param pg_liveform_snapshot|liveform $lf The page's liveform, or its copy
  * @return string
  */
 function pg_cart_refused_qty_box($html, $name, $lf)
@@ -5886,7 +5888,7 @@ HTML;
 // from the input). The handler:
 //   1. Respects min / max / step on the input (default step=1; a text box is
 //      a whole count: never below 0, "1.250" and "1,250" both read as 1250).
-//      The arrow keys step the cart's text box, as a number box does itself
+//      The arrow keys step a quantity's text box, as a number box does itself
 //   2. Dispatches a synthetic `input` + `change` event so framework listeners
 //      (and the legacy submit-update flow's dirty-state tracking) see the bump
 //   3. Idempotent: re-running registers ONCE per page via window.__pgQtyStep
@@ -5946,9 +5948,11 @@ function _pg_qty_stepper_inline_js()
     });
     document.addEventListener('keydown', function(e){
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-        if (!e.target || !e.target.matches || !e.target.matches('input[type="text"][name^="quantities["]')) return;
+        var box = e.target;
+        // The cart, the express order, the product page, the order form's rows.
+        if (!box || box.type !== 'text' || !/^(?:quantity|quantity\[\d+\]|quantities\[\d+\]|product_\d+)$/.test(box.name || '')) return;
         e.preventDefault();
-        step(e.target, e.key === 'ArrowUp' ? 1 : -1);
+        step(box, e.key === 'ArrowUp' ? 1 : -1);
     });
 })();
 </script>

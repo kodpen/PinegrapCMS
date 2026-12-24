@@ -80012,9 +80012,9 @@ const StyleDesigner = (function () {
                                                             tag: 'input',
                                                             cssClass: 'form-control form-control-sm text-center',
                                                             _attrs: [
-                                                                { name: 'type',  value: 'number' },
-                                                                { name: 'min',   value: '0' },
-                                                                { name: 'step',  value: '1' },
+                                                                { name: 'type',  value: 'text' },
+                                                                { name: 'inputmode', value: 'numeric' },
+                                                                { name: 'autocomplete', value: 'off' },
                                                                 { name: 'name',  value: 'quantity[^^__item_id^^]' },
                                                                 { name: 'value', value: '^^__item_qty^^' },
                                                                 { name: 'form',  value: '^^__form_id^^' }
@@ -84270,8 +84270,8 @@ const StyleDesigner = (function () {
                                 createNode('semantic', { tag: 'label', cssClass: 'visually-hidden', text: _sdT('Qty'), customName: _sdT('Label'),
                                     _attrs: [{ name: 'for', value: ofId + '_qty' }] }),
                                 createNode('semantic', { tag: 'input', cssClass: 'form-control form-control-sm text-center', id: ofId + '_qty',
-                                    _attrs: [{ name: 'type', value: 'number' }, { name: 'name', value: 'product' }, { name: 'min', value: '0' },
-                                             { name: 'max', value: '999999999' }, { name: 'style', value: 'width: 5rem' }] })
+                                    _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: 'product' }, { name: 'inputmode', value: 'numeric' },
+                                             { name: 'autocomplete', value: 'off' }, { name: 'style', value: 'width: 5rem' }] })
                             ]),
                             createNode('semantic', { tag: 'div', cssClass: 'input-group input-group-sm', customName: _sdT('Donation'),
                                 _bindings: { eo_visible_if: 'order_form_donation' } }, [
@@ -84284,8 +84284,8 @@ const StyleDesigner = (function () {
                         ])
                     ])
                 ]);
-                var ofQty = _swAcctField(_sdT('Qty'), ofId + '_quantity', 'number', 'quantity',
-                    { attrs: [{ name: 'min', value: '1' }, { name: 'max', value: '999999999' }, { name: 'value', value: '1' }], colCss: 'col-sm-3' });
+                var ofQty = _swAcctField(_sdT('Qty'), ofId + '_quantity', 'text', 'quantity',
+                    { attrs: [{ name: 'inputmode', value: 'numeric' }, { name: 'autocomplete', value: 'off' }, { name: 'value', value: '1' }], colCss: 'col-sm-3' });
                 ofQty.props._bindings = { eo_visible_if: 'has_quantity' };
                 return _swAcctPage(_sdT('Order Form Card'), '10', '8', [
                     createNode('content', { contentType: 'heading', tag: 'h4', text: _sdT('Order Form'), cssClass: 'card-title mb-3' }),

@@ -1662,8 +1662,8 @@ function _eo_control_fallback_name($name)
 // The style a cart row's quantity box gets beside its own declarations $own:
 // '' when they already hold its width. Bootstrap lets a box between two
 // buttons shrink to nothing, and a narrow column then hides the number at a
-// large text size. The floor holds three digits beside the browser's own
-// arrows and is in em, so it grows with the text. A width in percent is a
+// large text size. The floor holds three digits and is in em, so it grows
+// with the text. A width in percent is a
 // share of the cell and shrinks with it.
 function _eo_quantity_box_floor($own = '')
 {
@@ -1682,6 +1682,22 @@ function _eo_quantity_box_keep_room(&$props)
         return;
     }
     $props['_attrs'][] = array('name' => 'style', 'value' => $floor);
+}
+
+// pg_cart_refused_qty_box() for a row of the express order: its box is so
+// narrow between the two buttons that Bootstrap's error icon hides the
+// number, so the red frame marks it alone.
+function _eo_refused_qty_box($html, $name, $lf)
+{
+    if (!$lf->check_field_error($name)) return $html;
+    $re = '~<input\b[^>]*\bname="' . preg_quote($name, '~') . '"[^>]*>~';
+    return preg_replace_callback($re, function ($m) {
+        $plain = 'background-image:none;padding-right:.5rem';
+        $tag = preg_replace_callback('~\sstyle="([^"]*)"~', function ($s) use ($plain) {
+            return ' style="' . rtrim($s[1], '; ') . ';' . $plain . '"';
+        }, $m[0], 1, $count);
+        return $count ? $tag : substr($tag, 0, 6) . ' style="' . $plain . '"' . substr($tag, 6);
+    }, pg_cart_refused_qty_box($html, $name, $lf));
 }
 
 // Gives the quantity boxes room for their number, and gives the controls
@@ -2504,9 +2520,9 @@ function _eo_default_designer_tree()
                                                                 'tag' => 'input',
                                                                 'cssClass' => 'form-control form-control-sm text-center',
                                                                 '_attrs' => array(
-                                                                    array('name' => 'type',  'value' => 'number'),
-                                                                    array('name' => 'min',   'value' => '0'),
-                                                                    array('name' => 'step',  'value' => '1'),
+                                                                    array('name' => 'type',  'value' => 'text'),
+                                                                    array('name' => 'inputmode', 'value' => 'numeric'),
+                                                                    array('name' => 'autocomplete', 'value' => 'off'),
                                                                     array('name' => 'name',  'value' => 'quantity[^^__item_id^^]'),
                                                                     array('name' => 'value', 'value' => '^^__item_qty^^'),
                                                                     array('name' => 'form',  'value' => '^^__form_id^^'),
@@ -3056,7 +3072,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
 
         // Qty cell — input-group with - / + buttons attached. The JS handler
         // (emitted once per page via _pg_qty_stepper_inline_js()) wires the
-        // buttons to the closest input[type=number] within the same .input-group
+        // buttons to the closest quantity box within the same .input-group
         // and dispatches a synthetic `input` event so any framework / aria
         // listeners see the change. The buttons do NOT auto-submit; the visitor
         // confirms the new quantities by clicking the Update button (designer-
@@ -3072,7 +3088,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .     '<div class="input-group input-group-sm flex-nowrap pg-qty-stepper ms-0 ms-lg-auto" style="max-width:9rem;display:inline-flex">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="dec"'
           .              ' aria-label="' . h(lang('Decrease')) . '" tabindex="-1">&minus;</button>'
-          .       '<input type="number" min="0" step="1" class="form-control form-control-sm text-center" style="' . _eo_quantity_box_floor() . '"'
+          .       '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-center" style="' . _eo_quantity_box_floor() . '"'
           .             ' name="quantity[' . $iid . ']" value="' . $qty . '" form="' . h($form_id) . '" aria-label="' . h(pg_sw_quantity_label($title)) . '">'
           .       '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="inc"'
           .              ' aria-label="' . h(lang('Increase')) . '" tabindex="-1">+</button>'
