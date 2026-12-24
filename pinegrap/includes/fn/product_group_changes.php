@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What follows a change of a product group's place or products made in the
- * panel (Catalog Manager, Edit Product Group): the marketplaces that price
- * by category.
+ * What follows a change of a product group made in the panel (Catalog
+ * Manager, Edit Product Group): the integrations that keep the groups, and
+ * the marketplaces that price by category.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -52,6 +52,28 @@ function pg_product_group_tree_ids($group_ids, $parents)
     }
 
     return array_keys($found);
+}
+
+/**
+ * Marks groups as changed now, for the Site API's updated_since, and
+ * announces product_group.updated for each, after the write.
+ *
+ * @param int[] $group_ids
+ * @param int   $user_id
+ */
+function pg_product_groups_changed($group_ids, $user_id)
+{
+    $ids = array_filter(array_unique(array_map('intval', (array) $group_ids)));
+
+    if (!$ids) {
+        return;
+    }
+
+    db("UPDATE product_groups SET user = '" . (int) $user_id . "', timestamp = UNIX_TIMESTAMP() WHERE id IN (" . implode(',', $ids) . ")");
+
+    foreach ((array) db_items("SELECT id, name FROM product_groups WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+        pg_announce('product_group.updated', array('id' => (int) $row['id'], 'name' => (string) $row['name']));
+    }
 }
 
 /**

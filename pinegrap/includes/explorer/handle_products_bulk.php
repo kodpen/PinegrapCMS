@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
+
 // Every live group, in tree order with a depth, so the two group pickers read
 // as the tree the operator is standing in rather than as a flat alphabetical
 // list. A group whose parent is not in the map is left out; fifty levels is
@@ -649,6 +651,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     $barcodes_assigned = 0;
     $notes = array();
 
+    // The groups whose products this edit changes, and the search pages that
+    // cover them, read before a listing goes and rebuilt after.
+    $changed_groups = array();
+    $tag_cloud_pages = (($bulk_add_group > 0) || ($bulk_remove_group > 0))
+        ? pg_catalog_search_pages_for_groups(array($bulk_add_group, $bulk_remove_group))
+        : array();
+
     foreach ($product_ids as $product_id => $product_row) {
 
         $sql_parts = array();
@@ -818,6 +827,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                 pg_variant_set_form_joined($bulk_add_group, array($product_id));
 
                 $group_changed = true;
+                $changed_groups[$bulk_add_group] = true;
             }
         }
 
@@ -826,7 +836,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                 "DELETE FROM products_groups_xref
                 WHERE (product = '" . e($product_id) . "') AND (product_group = '" . e($bulk_remove_group) . "')");
 
-            $group_changed = $group_changed || (mysqli_affected_rows(db::$con) > 0);
+            if (mysqli_affected_rows(db::$con) > 0) {
+                $group_changed = true;
+                $changed_groups[$bulk_remove_group] = true;
+            }
         }
 
         if ($bulk_barcodes) {
@@ -930,6 +943,11 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     // A product skipped because its price would have gone to zero or
     // below kept its price and gets no history row.
     pg_price_history_flush();
+
+    if ($changed_groups) {
+        pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+        pg_product_groups_changed(array_keys($changed_groups), $user['id']);
+    }
 
     // What was actually done, in the operator's words rather than a
     // bare count: a run that changed the price and the stock of eleven

@@ -939,6 +939,7 @@ if (!$_POST) {
             pg_product_groups_moved_prices(array($id));
         }
 
+        pg_product_groups_changed(array($id), $user['id']);
         pg_marketplace_products_changed(array_merge(array_diff($members_after, $members_before), array_diff($members_before, $members_after)));
         
         // get all product groups currently in this product group

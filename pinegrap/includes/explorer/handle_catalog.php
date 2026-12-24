@@ -507,6 +507,12 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
 
         db("UPDATE product_groups SET name = '" . e($name) . "', " . $sql_short_description . $sql_address_name . " timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
 
+        $old_name = (string) $group_row['name'];
+
+        if ($name !== $old_name) {
+            pg_product_groups_changed(array($item_id), $user['id']);
+        }
+
     } elseif ($item_kind == 'product') {
 
         // The same rule for a product: a binned one is restored before it
@@ -534,9 +540,15 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
         db("UPDATE products SET name = '" . e($name) . "', timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
         pg_audit_record('update', 'products', $item_id, $audit_before);
 
+        $old_name = (string) $product_row['name'];
+
     } else {
 
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    if ($name !== $old_name) {
+        log_activity(lang(array('string' => '{var:1} was renamed to {var:2}', 'vars' => array($old_name, $name))), $_SESSION['sessionusername']);
     }
 
     respond(array(
@@ -579,6 +591,7 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
 
         // A category's price rule may no longer reach the product.
         pg_marketplace_products_changed(array($product_id));
+        pg_product_groups_changed(array($group_id), $user['id']);
     }
 
     $remaining = (int) db_value(
@@ -852,6 +865,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     $moved_groups = array();
     $moved_products = array();
 
+    // The groups whose listed products changed.
+    $listing_groups = array();
+
     foreach ($items as $item) {
         if ((isset($item['kind']) ? (string) $item['kind'] : '') === 'product') {
             $pasted_products[] = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -891,6 +907,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
 
                 $moved_groups[] = $item_id;
+
+                log_activity(lang(array('string' => 'The product group, {var:1}, was moved into the product group, {var:2}.', 'vars' => array($map[$item_id]['name'], $map[$target_id]['name']))), $_SESSION['sessionusername']);
+
                 $moved++;
 
             } else {
@@ -942,6 +961,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
+
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $listing_groups[$source_id] = $source_id;
+                }
             }
 
             $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
@@ -967,6 +990,8 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($target_id, array($item_id));
+
+                $listing_groups[$target_id] = $target_id;
             }
 
             $moved_products[] = $item_id;
@@ -980,6 +1005,14 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
         pg_product_groups_moved_prices($moved_groups);
         pg_marketplace_products_changed($moved_products);
+
+        foreach ($listing_groups as $group_id) {
+            if (isset($map[$group_id])) {
+                log_activity(lang(array('string' => 'The products of the product group, {var:1}, were changed.', 'vars' => $map[$group_id]['name'])), $_SESSION['sessionusername']);
+            }
+        }
+
+        pg_product_groups_changed(array_merge($moved_groups, $listing_groups), $user['id']);
     }
 
     $message = ($moved > 0)

@@ -58,3 +58,37 @@ function test_catalog_moves_reach_the_marketplaces()
 	pg_assert_contains('pg_product_groups_moved_prices(array($id))', $edit, 'Edit Product Group, another parent');
 	pg_assert_contains('pg_marketplace_products_changed(array_merge(array_diff($members_after, $members_before), array_diff($members_before, $members_after)))', $edit, 'and its products');
 }
+
+// A move, a rename or a change of products made in the panel moves the
+// group's timestamp (GET /product-groups?updated_since) and is announced.
+function test_catalog_group_changes_are_told()
+{
+	$paste = pg_test_group_changes_body('/includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_paste');
+	pg_assert_contains("lang(array('string' => 'The product group, {var:1}, was moved into the product group, {var:2}.'", $paste, 'the Site Log names the move');
+	pg_assert_contains("lang(array('string' => 'The products of the product group, {var:1}, were changed.'", $paste, 'and whose products changed');
+	pg_assert_contains("pg_product_groups_changed(array_merge(\$moved_groups, \$listing_groups), \$user['id']);", $paste, 'the groups are announced');
+
+	$rename = pg_test_group_changes_body('/includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_rename');
+	pg_assert_contains("lang(array('string' => '{var:1} was renamed to {var:2}'", $rename, 'the Site Log names the rename');
+	pg_assert_contains("pg_product_groups_changed(array(\$item_id), \$user['id']);", $rename, 'a renamed group');
+
+	$remove = pg_test_group_changes_body('/includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_membership_remove');
+	pg_assert_contains("pg_product_groups_changed(array(\$group_id), \$user['id']);", $remove, 'a product taken out');
+
+	$bulk = pg_test_group_changes_body('/includes/explorer/handle_products_bulk.php', 'pg_explorer_handle_products_bulk_edit');
+	pg_assert_contains("pg_product_groups_changed(array_keys(\$changed_groups), \$user['id']);", $bulk, 'a bulk change of group');
+
+	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+	pg_assert_contains("pg_product_groups_changed(array(\$id), \$user['id']);", $edit, 'Edit Product Group');
+}
+
+// A bulk change of group rebuilds the search pages that cover the groups, as
+// a paste does: they offer the keywords of the products under them.
+function test_bulk_group_change_rebuilds_search_pages()
+{
+	$bulk = pg_test_group_changes_body('/includes/explorer/handle_products_bulk.php', 'pg_explorer_handle_products_bulk_edit');
+	$read = strpos($bulk, 'pg_catalog_search_pages_for_groups(array($bulk_add_group, $bulk_remove_group))');
+
+	pg_assert_true($read !== false, 'the pages are read');
+	pg_assert_contains("if (\$changed_groups) {\n        pg_catalog_rebuild_search_tag_clouds(\$tag_cloud_pages);", $bulk, 'and rebuilt when a listing changed');
+}
