@@ -10,6 +10,7 @@ module: product_form_uploads
 
 ## What is printed?
 - The file's current name (`files.name` through `form_data.file_id`, `pg_pfu_order_file_name_sql()`), escaped, as a link to the site address get_file.php serves; get_file.php decides who opens it (`commerce/product-form-upload-field.md`).
+- The panel order view alone names the customer's own file under the link, and offers all files in one zip (`order-files-download.md`).
 - The panel order view (interface `backend`) adds an 80 px thumbnail for an image; Print order passes `print` and gets the link alone.
 - A file deleted from Files since, or an answer with `file_id = 0`: the answer's own text, as before.
 

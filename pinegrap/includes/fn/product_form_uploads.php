@@ -328,6 +328,31 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
 }
 
 /**
+ * The name the shopper's file had, kept in the file's description when the
+ * stored name no longer says it (files.name holds Latin letters only): ''
+ * when the two differ in capitals, spaces or underscores alone. Pure.
+ *
+ * @param string $sent   the name it was sent with
+ * @param string $stored files.name
+ * @return string at most 255 characters
+ */
+function pg_pfu_name_given($sent, $stored)
+{
+    $given = preg_replace('/[\x00-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]+/u', '', (string) $sent);
+
+    if (!is_string($given)) {
+        return '';
+    }
+
+    $given = trim(mb_substr($given, 0, 255));
+    $fold = function ($name) {
+        return preg_replace('/[\s_]+/u', '_', mb_strtolower($name));
+    };
+
+    return ($fold($given) === $fold((string) $stored)) ? '' : $given;
+}
+
+/**
  * Places a shopper's checked file: a unique name from the name it was sent
  * with, copied into the file directory, and a files row marked as an
  * attachment in the field's folder. Nothing is left behind when the copy
@@ -358,9 +383,9 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
     $size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $name);
 
     $result = db_q(
-        "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
-        VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) pg_cf_upload_folder($folder_id), mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id));
+        "INSERT INTO files (name, folder, type, size, user, description, design, attachment, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
+        array($name, (string) pg_cf_upload_folder($folder_id), mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id, pg_pfu_name_given($sent, $name)));
 
     if ($result === false) {
         @unlink(FILE_DIRECTORY_PATH . '/' . $name);
@@ -1280,9 +1305,11 @@ function pg_pfu_order_file_html($file_name, $base_path, $mode = 'link')
  *
  * @param string|null $file_name files.name of form_data.file_id (pg_pfu_order_file_name_sql())
  * @param string      $interface backend (panel order view), print or frontend
+ * @param string|null $given     the name the customer's file had (pg_pfu_order_file_given_sql()),
+ *                               shown in the panel order view alone
  * @return string HTML, '' when the answer holds no file
  */
-function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
+function pg_pfu_order_answer_html($file_name, $interface = 'frontend', $given = '')
 {
     if (($file_name === null) || ((string) $file_name === '')) {
         return '';
@@ -1290,7 +1317,9 @@ function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
 
     $audience = function_exists('pg_order_receipt_audience') ? pg_order_receipt_audience() : 'screen';
 
-    return pg_pfu_order_file_html($file_name, PATH, pg_pfu_order_file_mode($audience, $interface));
+    $mode = pg_pfu_order_file_mode($audience, $interface);
+
+    return pg_pfu_order_file_html($file_name, PATH, $mode) . (($mode === 'thumbnail') ? pg_pfu_name_given_html($given) : '');
 }
 
 /**
@@ -1315,6 +1344,29 @@ function pg_pfu_answer_order_sql()
 function pg_pfu_order_file_name_sql()
 {
     return "(SELECT files.name FROM files WHERE (files.id = form_data.file_id) AND (form_data.file_id > 0) LIMIT 1)";
+}
+
+/**
+ * An order reader's SQL column for the name the customer's file had
+ * (pg_pfu_name_given()): '' for a file whose stored name says it, NULL for
+ * no file.
+ *
+ * @return string
+ */
+function pg_pfu_order_file_given_sql()
+{
+    return "(SELECT files.description FROM files WHERE (files.id = form_data.file_id) AND (form_data.file_id > 0) AND (files.attachment = '1') LIMIT 1)";
+}
+
+/**
+ * That name in grey under the file's link. Pure.
+ *
+ * @param string|null $given
+ * @return string HTML, '' for none
+ */
+function pg_pfu_name_given_html($given)
+{
+    return (trim((string) $given) === '') ? '' : '<div class="pg-text-meta">' . h(lang(array('string' => 'The customer\'s file: {var:1}', 'vars' => array($given)))) . '</div>';
 }
 
 /**

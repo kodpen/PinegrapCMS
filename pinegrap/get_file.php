@@ -526,6 +526,10 @@ if (!$file['local'] && !$file['stored']) {
 // a cart line.
 $product_form_upload = false;
 
+// The name it is saved under once the order is placed: the order's number
+// and the field's name (includes/fn/order_files.php).
+$product_form_name = '';
+
 if (($erp_document === false) && ($workspace_file === false) && ($chat_attachment === false) && ($file['attachment'] == 1)) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
@@ -554,6 +558,9 @@ if (($erp_document === false) && ($workspace_file === false) && ($chat_attachmen
             log_activity(pg_log_lang(array('string' => 'access denied to private file ({var:1})', 'vars' => array($file['name']))), $_SESSION['sessionusername']);
             output_error(get_file_text('Sorry, you do not have access to view this file.'), 403);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
+        $product_form_name = pg_order_file_download_name((int) $file['id'], $pfu_lines);
     }
 }
 
@@ -1516,7 +1523,7 @@ if ($file['stored'] && !$file['local']) {
             300,
             array(
                 'content_type' => $file_store_type,
-                'disposition'  => pg_file_serve_disposition($file['name'], $file_store_type !== 'application/octet-stream'),
+                'disposition'  => pg_file_serve_disposition(($product_form_name !== '') ? $product_form_name : $file['name'], $file_store_type !== 'application/octet-stream'),
             ));
     }
 
@@ -1549,7 +1556,7 @@ if ($file_store_answer === 'redirect') {
 }
 
 $file['path'] = ($file_store_answer === 'copy') ? $file_store_copy : FILE_DIRECTORY_PATH . '/' . $file['name'];
-$file['download_name'] = $file['name'];
+$file['download_name'] = ($product_form_name !== '') ? $product_form_name : $file['name'];
 
 // A responsive derivative: the picture at one of a few fixed widths, or as
 // WebP / AVIF, asked for as ?w=960&f=webp (includes/image_engine.php). It is

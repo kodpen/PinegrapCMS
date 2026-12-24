@@ -19,7 +19,7 @@ module: product_form_uploads
 - Tried: a proof through Submit Form on the product: the order opens a form record with a copy of the artwork, the shop and the customer write comments with files there, each is mailed, a guest cannot open the attachment.
 
 ## What was left?
-- A name in Japanese or Arabic letters becomes `file.pdf`: `pg_ascii_file_name()` knows no table for them.
+- A name in Japanese or Arabic letters is stored as `file.pdf` (`pg_ascii_file_name()` knows no table for them); it downloads under the order's number and the field's name (`order-files-download.md`).
 - Reorder brings today's price and no answer or file, as `order-history-reorder.md` says; nothing tells the customer to send the artwork again.
 - No approval of a proof on an order: the comment "Approved" is text, the order screen does not name the form record, nothing holds the order or reminds the customer.
 - The cart does not say the largest size or the types before the upload.

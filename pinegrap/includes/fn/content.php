@@ -2151,6 +2151,8 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             " . pg_pfu_order_file_name_sql() . " AS file_name,
 
+            " . pg_pfu_order_file_given_sql() . " AS file_given,
+
             " . pg_form_data_name_sql() . " AS name,
 
             type,
@@ -2207,7 +2209,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
         }
         // A File Upload answer (one value) prints its file: a link, a panel
         // thumbnail for an image, or its name in an e-mail.
-        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface);
+        $file_html = ($form_data_item['number_of_values'] > 1) ? '' : pg_pfu_order_answer_html($form_data_item['file_name'], (string) $interface, $form_data_item['file_given']);
         // A file prints as drawn; if form data item type is html, then don't prepare output for html, because data is already html
         if ($file_html !== '') {
             $output_data = $file_html;
