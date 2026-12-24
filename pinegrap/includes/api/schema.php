@@ -28,10 +28,11 @@
 // 'moves_money' => true marks a route that moves money or makes a cost: a
 // refund, a carrier label, a sale with its payment, a gift card or store
 // credit, a till or bank movement, a commission marked paid, a subscription
-// charged again. The MCP server offers no marked route to an app connected
-// by sign-in (pg_mcp_money_open()), and a test keeps every marked route out
-// of the scopes an assistant plugin is offered (api_plugin_scopes()). Mark a
-// new route of that kind the same way.
+// charged again, an SMS campaign released. The MCP server offers no marked
+// route to an app connected by sign-in (pg_mcp_money_open()), and a test keeps
+// marked routes out of the scopes an assistant plugin is offered
+// (api_plugin_scopes()).
+// Mark a new route of that kind the same way.
 //
 // 'moves_money_path' => true marks a route that moves money on one path only
 // (an ERP expense paid as it is recorded, or a paid one cancelled; an order
@@ -2897,6 +2898,66 @@ function api_schema() {
 				array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('draft', 'ready', 'paused', 'queued', 'cancelled')),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.create',
+			'method'  => 'POST',
+			'path'    => '/campaigns/sms',
+			'scope'   => 'campaigns:write',
+			'handler' => 'api_campaigns_sms_create',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'status'  => 201,
+			'summary' => 'Make an SMS campaign, kept as a draft',
+			'description' => 'Keeps a text and its contact groups as Create SMS Campaign does. Nothing is sent: POST /campaigns/sms/{id}/schedule releases it. The sender identity and type label are added when it is sent (422 body names the room left). A dry run answers in detail.sending what sending it now would do: numbers written to, refused and the reasons with counts, reach (how many go before the messages expire), the message with its encoding (gsm, or ucs2 with fewer characters a part) and parts, total_parts.',
+			'details' => 'A number is written to when a contact with it agreed to marketing by SMS and none refused; a refusal recorded by IYS, the register of Turkey, stops a Turkish mobile number only. 422 for a group that does not exist or was not given to a user-role account.',
+			'params'  => array(
+				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'For the list; recipients do not see it.'),
+				array('name' => 'body', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'required' => true, 'description' => 'The text of the message.'),
+				array('name' => 'contact_group_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'The groups it goes to: contacts who opted in, with a mobile number.'),
+				array('name' => 'excluded_contact_group_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'Groups whose numbers are left out.')
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/campaigns/sms/{id}',
+			'scope'   => 'campaigns:write',
+			'handler' => 'api_campaigns_sms_update',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'summary' => 'Change, hold or cancel an SMS campaign',
+			'description' => 'Changes only what is sent, never releases it. status draft holds a scheduled campaign; cancelled, sent alone, cancels a scheduled or paused one and stops one being sent (what is with the provider stays sent). Text and groups of a scheduled one: 409 campaign_scheduled unless status draft comes too; its name may change. Any change makes a paused one a draft. A dry run answers detail.sending as POST /campaigns/sms does, or detail.waiting for a cancel. Use POST, not PATCH, on IIS.',
+			'details' => '409 campaign_not_open for one queued or cancelled (or, for a cancel, still a draft), 409 campaign_sent when no message waits to be stopped, 409 campaign_changed when it was queued, cancelled or deleted while the call ran. contact_group_ids and excluded_contact_group_ids each replace the whole list. An account with the user role reaches only the campaigns it created.',
+			'params'  => array(
+				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('draft', 'cancelled')),
+				array('name' => 'name',   'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'body',   'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The text of the message.'),
+				array('name' => 'contact_group_ids',          'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'The groups it goes to: contacts who opted in, with a mobile number.'),
+				array('name' => 'excluded_contact_group_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 200, 'description' => 'Groups whose numbers are left out.')
+			)
+		),
+
+		array(
+			'id'      => 'campaigns.sms.schedule',
+			'method'  => 'POST',
+			'path'    => '/campaigns/sms/{id}/schedule',
+			'scope'   => 'campaigns:sms',
+			'moves_money' => true,
+			'handler' => 'api_campaigns_sms_schedule',
+			'dry_run' => true,
+			'returns' => 'SmsCampaign',
+			'summary' => 'Release an SMS campaign for sending',
+			'description' => 'Schedules a draft, gives a scheduled one another time or releases a paused one. The SMS provider bills every part of every message: make a dry run first, whose detail.sending says how many numbers are written to, how many are refused and why, and the parts. The scheduled job queues the messages at send_at, or with its next run when it is left out or empty. 422 without a text or a group, or for a time that has passed; 409 campaign_not_open when queued or cancelled.',
+			'details' => 'Messages still waiting 6 hours after they were queued expire unsent (reach in the dry run). 422 for a group the account may not use, 409 campaign_changed when the campaign moved on while the call ran, 409 sms_not_set_up (its message says which) without a sender identity or an SMS provider. An account with the user role reaches only the campaigns it created.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'send_at', 'in' => 'body', 'type' => 'datetime', 'nullable' => true)
 			)
 		),
 

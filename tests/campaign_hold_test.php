@@ -134,7 +134,9 @@ function test_campaign_hold_sms_asked_before_due_ones_are_read()
 	$held = strpos($source, 'pg_sms_campaigns_hold_late($now');
 
 	pg_assert_true(($held !== false) && ($held < strpos($source, 'SELECT')), 'held before the due campaigns are read');
-	pg_assert_contains("status IN ('draft', 'ready', 'paused')", pg_test_function_source('pg_sms_campaign_save'), 'a held one is edited');
+	$save = pg_test_function_source('pg_sms_campaign_save');
+	pg_assert_contains("array('draft', 'ready', 'paused')", $save, 'a held one is edited');
+	pg_assert_contains("implode(\"', '\", \$from)", $save, 'by an UPDATE that names the statuses');
 }
 
 // Scheduled again with its old time: the screen asks for a new one.
