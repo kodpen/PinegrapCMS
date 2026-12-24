@@ -907,8 +907,14 @@ function get_sitemap_info(&$records = null) {
                     $detail_page_name = $indexable_pages[$detail_page_id]['page_name'];
                     $pretty = pg_sw_record_named_on_page($detail_page_id, $form_page_id);
 
+                    // A post planned ahead changed for its readers when it
+                    // went live, not when it was last saved before that.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+                    $view_filters = pg_sw_record_view_filters($record_view['cfg']);
+                    $live_field_id = pg_record_published_field_id($form_page_id, $view_filters);
+
                     foreach ((array) db_items(
-                        "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp
+                        "SELECT forms.id, forms.reference_code, forms.address_name, forms.submitted_timestamp, forms.last_modified_timestamp" . (($live_field_id > 0) ? pg_sw_form_feed_live_select($live_field_id) : '') . "
                         FROM forms
                         $filter_join
                         WHERE
@@ -916,7 +922,9 @@ function get_sitemap_info(&$records = null) {
                             AND (forms.complete = 1)
                             " . $filter_sql['where'] . "
                         ORDER BY forms.last_modified_timestamp DESC") as $record) {
-                        $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), $record['last_modified_timestamp']);
+                        $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), ($live_field_id > 0)
+                            ? pg_record_modified_after($record['last_modified_timestamp'], pg_record_published($record['submitted_timestamp'], (string) $record['pg_feed_live_value'], $view_filters))
+                            : $record['last_modified_timestamp']);
 
                         if (!isset($records[(int) $record['id']])) {
                             $records[(int) $record['id']] = array(
