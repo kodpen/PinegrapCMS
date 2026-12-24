@@ -10,7 +10,18 @@ description: Order profit: a donation line without a cost adds no cost row and d
 ## What if a cost is known for a donation?
 - It is kept: a costed stock move, a kept row, an average cost or a supplier feed's buy price is costed as on any other line.
 
+- An invoiced order with a donation is costed line by line, because the donation's own sale move holds no cost. Kept so on purpose: one `invoice:<id>` row would be spread by Profitability over all the lines, and the donation would carry a part of the goods' cost.
+
 ## What if the product was changed or deleted after the sale?
 - `order_items` does not keep the selection type, so the product as it is today is asked. A deleted product tells nothing: its line stays goods of unknown cost.
+- Goods turned into a donation later keep the cost their past orders were given (the kept row); only a line that never had a cost loses the mark.
+
+## How do orders already worked out get right?
+- By themselves, in the pass's rolling recheck: `erp_order_profit_basis()` takes "holds a donation" (`has_donation`) as one more figure, so such an order's basis differs from the stored one and it is computed again once. An order without a donation keeps its basis byte for byte and is not touched.
+- `erp_order_profit_with_donations()` asks once per batch of 100 orders, on both reads of the pass: an order saved without the answer would be computed again on every run. A new read of orders in the pass goes through it too.
+- The recheck comes round to every order in one hourly run while the 60 s budget lasts, else goes on a minute later. On a sandbox 20,000 old orders, 2,000 with a donation, took 3.4 s.
+
+## What of other products without a cost by nature?
+- A gift card, a membership, a service, a deposit's product still make their order Incomplete (#19318 changed the donation only).
 
 Related: docs/memory/erp/erp-order-profit-record.md, docs/memory/erp/erp-order-profit-screens.md
