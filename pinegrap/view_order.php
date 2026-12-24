@@ -3704,6 +3704,12 @@ if (!$_POST) {
         if ($restored_subscriptions !== '') {
             $liveform->add_notice(h($restored_subscriptions));
         }
+
+        // The restore stands without the e-mail to the customer; staff tell
+        // them another way.
+        if (pg_order_state_restored_unsent($order_id)) {
+            $liveform->add_warning(h(lang('The e-mail that tells the customer that the order stands could not be sent. Tell the customer yourself.')));
+        }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // "Mark as shipped" on a shipment card: that one address gets what "Mark
