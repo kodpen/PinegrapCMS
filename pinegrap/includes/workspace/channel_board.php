@@ -887,9 +887,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
         // Its labels as chips (labels.php), the team's first.
         'labels'          => array_values((array) ($brief['labels'] ?? array())),
-        // The channel's fields marked "On the card", the Board's alone
-        // (ws_task_field_card_parts()).
-        'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
+        // Its channel's fields marked "On the card" (ws_task_field_lines()).
+        'field_line'      => array_values((array) ($brief['field_line'] ?? array())),
         // The task whose checklist item it was made of (subtasks.php).
         'parent'          => isset($brief['parent']['id']) ? $brief['parent'] : null,
     );
@@ -1079,9 +1078,6 @@ function ws_channel_board_cards($channel, $briefs)
     $today = date('Y-m-d');
     $out = array();
 
-    // The quiet line of the fields marked "On the card" (task_fields.php).
-    $field_lines = ws_task_field_board_lines($channel, $briefs);
-
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
         $out[] = ws_channel_board_task_card($brief, $today, $priorities, array(
@@ -1089,7 +1085,6 @@ function ws_channel_board_cards($channel, $briefs)
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
             'board_position' => (int) ($row['board_position'] ?? 0),
-            'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
 
