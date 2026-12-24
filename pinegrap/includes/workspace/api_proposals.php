@@ -268,6 +268,10 @@ function ws_api_proposal_scopes($changes)
     if ($closed >= 0) {
         $closed_type = (string) (array_values((array) $changes)[$closed]['type'] ?? '');
 
+        if ($closed_type === 'own_plan') {
+            api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
+        }
+
         if (in_array($closed_type, array('own_status', 'own_quiet_hours'), true)) {
             api_fail(403, 'forbidden', 'changes[' . $closed . ']: ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
         }

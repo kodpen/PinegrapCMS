@@ -341,6 +341,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
+	upgrade_2026_11_0_session_install();        // 11.0.355
 
 }
 
@@ -12135,5 +12136,24 @@ function upgrade_2026_11_0_contact_unasked() {
 	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
 
 	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
+
+}
+
+// 11.0.355 - When an install in a subfolder got a session of its own
+// (includes/fn/session_install.php): the config_text row
+// session_install_since, a UNIX time. For a day after it, a payment started
+// before the update is taken over when the visitor comes back from the
+// payment service (includes/fn/session_payment_bridge.php). The first time
+// stays, so a rerun does not begin the day again. No schema: config_text is
+// 11.0.48's.
+function upgrade_2026_11_0_session_install() {
+
+	if (!install_table_exists('config_text')) {
+		return;
+	}
+
+	db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('session_install_since', ?)", array((string) time()));
+
+	install_note(lang('A site in a subfolder now keeps a session of its own: people sign in there once more. A site at the root of its address is not affected.'));
 
 }

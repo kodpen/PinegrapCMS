@@ -1330,6 +1330,16 @@ function pg_chat_poll($conversation_id, $since_id, $mark_read, $typing = false)
         WHERE id = '" . e((int) $conversation['id']) . "'
             AND ('" . e($now) . "' - " . $my_seen_column . ") > 30");
 
+    // When this session last had the talk open, so that a colleague in the
+    // same site chat can be told from the viewer (pg_chat_in_use()).
+    if (($now - (int) ($_SESSION['software']['chat_open_at'][(int) $conversation['id']] ?? 0)) > 20) {
+        $open_at = array_filter((array) ($_SESSION['software']['chat_open_at'] ?? array()), function ($at) use ($now) {
+            return ($now - (int) $at) < 300;
+        });
+        $open_at[(int) $conversation['id']] = $now;
+        $_SESSION['software']['chat_open_at'] = $open_at;
+    }
+
     // The client requests mark_read when the window is open and focused;
     // the cursor only moves forward.
     if ($mark_read) {
@@ -1544,6 +1554,9 @@ function pg_chat_conversation_list()
                 ? ((int) USER_ROLE <= 2)
                 : ((int) USER_ROLE === 0 || ((int) USER_ROLE <= 2 && $row['peer_role'] !== null && (int) USER_ROLE <= (int) $row['peer_role']))),
             'preview' => $row['last_message_preview'],
+            // The last line the list shows: a picked conversation with a
+            // later one is left out (pg_chat_left_out()).
+            'last_message_id' => (int) $row['last_message_id'],
             'last_message_at' => (int) $row['last_message_at'],
             'unread' => ((int) $row['last_message_id'] > (int) $my_read)
         );
@@ -1554,14 +1567,178 @@ function pg_chat_conversation_list()
 
 // ── Closing / deleting ───────────────────────────────────────────────────
 
+// How many conversations one request takes (the list's own limit), and how
+// long it works before it hands the rest back: under any server's time
+// limit, so the browser asks again instead of losing the answer.
+if (!defined('PG_CHAT_MANY_LIMIT')) {
+    define('PG_CHAT_MANY_LIMIT', 500);
+}
+
+if (!defined('PG_CHAT_MANY_SECONDS')) {
+    define('PG_CHAT_MANY_SECONDS', 10);
+}
+
+/**
+ * Whether somebody other than the viewer is in the conversation now: the
+ * other side had it open in the last minute (the window's poll writes it at
+ * most every 30 seconds), either side is typing, or, in a site chat several
+ * administrators can answer, a colleague had it open. The staff side has one
+ * cursor, so a colleague shows only as an opening later than the viewer's
+ * own. Pure.
+ *
+ * @param array  $conversation chat_conversations row
+ * @param string $side         the viewer's side, pg_chat_side()
+ * @param int    $now
+ * @param int    $mine         when the viewer last had it open, 0 for never
+ * @return bool
+ */
+function pg_chat_in_use($conversation, $side, $now, $mine = 0)
+{
+    $my = ($side === 'initiator') ? 'initiator' : 'target';
+    $other = ($side === 'initiator') ? 'target' : 'initiator';
+
+    if (((int) ($conversation['initiator_typing_until'] ?? 0) > $now) || ((int) ($conversation['target_typing_until'] ?? 0) > $now)) {
+        return true;
+    }
+
+    if (($now - (int) ($conversation[$other . '_last_seen'] ?? 0)) <= 60) {
+        return true;
+    }
+
+    if (($conversation['channel'] !== 'site') || ($my !== 'target')) {
+        return false;
+    }
+
+    $seen = (int) ($conversation['target_last_seen'] ?? 0);
+
+    // The viewer's own mark is up to 20 seconds older than the row's.
+    return (($now - $seen) <= 60) && (($seen - (int) $mine) > 25);
+}
+
+/**
+ * Why a conversation picked in a list is left alone: 'new' when somebody
+ * wrote after the line the list showed, 'present' when somebody is in it
+ * now, '' when it may go. Asked inside the transaction that holds its row;
+ * the lines are read with a lock too, so none is added until it ends.
+ *
+ * @param array  $conversation chat_conversations row, locked
+ * @param string $side
+ * @param int    $seen_id      the last line's id when the list was drawn
+ * @return string
+ */
+function pg_chat_left_out($conversation, $side, $seen_id)
+{
+    $new_id = (int) db_value("
+        SELECT id FROM chat_messages
+        WHERE conversation_id = '" . e((int) $conversation['id']) . "'
+            AND id > '" . e((int) $seen_id) . "'
+            AND sender_kind <> 'system'
+        ORDER BY id
+        LIMIT 1
+        FOR UPDATE");
+
+    if ($new_id > 0) {
+        return 'new';
+    }
+
+    $mine = (int) ($_SESSION['software']['chat_open_at'][(int) $conversation['id']] ?? 0);
+
+    return pg_chat_in_use($conversation, $side, time(), $mine) ? 'present' : '';
+}
+
+// The conversation's row, held until the transaction ends. Null when it is
+// gone.
+function pg_chat_conversation_locked($conversation_id)
+{
+    $conversation = db_item("SELECT * FROM chat_conversations WHERE id = '" . e((int) $conversation_id) . "' FOR UPDATE");
+
+    return $conversation ? $conversation : null;
+}
+
+// The answer for a conversation left as it was, its transaction ended.
+function pg_chat_left_answer($code)
+{
+    db("ROLLBACK");
+
+    return array('status' => 'error', 'code' => $code, 'message' => ($code === 'gone')
+        ? lang('Conversation not found.')
+        : (($code === 'new') ? lang('A new message came in.') : lang('Somebody is in the conversation now.')));
+}
+
+/**
+ * Closes or deletes the conversations picked in the list, each through
+ * pg_chat_close() / pg_chat_delete(): its own rights, its own transaction.
+ * One that cannot take it never ends the run. When the time is up the rest
+ * is handed back, so a long list ends on a slow server too; a run cut short
+ * goes on when it is asked again.
+ *
+ * @param string $kind  'close' | 'delete'
+ * @param mixed  $items [[id, seen], …]: seen is the last line's id the list
+ *                      showed
+ * @return array data: done ids; left ids by reason (present, new, denied,
+ *               closed, gone); rest ids not reached
+ */
+function pg_chat_many($kind, $items)
+{
+    $picked = array();
+
+    foreach ((is_array($items) ? $items : array()) as $item) {
+        $id = is_array($item) ? (int) ($item['id'] ?? 0) : 0;
+
+        if ($id > 0) {
+            $picked[$id] = (int) ($item['seen'] ?? 0);
+        }
+    }
+
+    if (!$picked) {
+        return array('status' => 'error', 'message' => lang('Please select at least one item.'));
+    }
+
+    if (count($picked) > PG_CHAT_MANY_LIMIT) {
+        return array('status' => 'error', 'message' => lang(array('string' => 'At most {var:1} conversations can be picked at once.', 'vars' => array(PG_CHAT_MANY_LIMIT))));
+    }
+
+    // The run reads the session and writes nothing to it: the open talk and
+    // the other panels need not wait for its end.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    $until = microtime(true) + PG_CHAT_MANY_SECONDS;
+    $done = array();
+    $left = array('present' => array(), 'new' => array(), 'denied' => array(), 'closed' => array(), 'gone' => array());
+    $rest = array();
+
+    foreach ($picked as $id => $seen) {
+        // The first one is always taken, so asking again always gets on.
+        if (($done || array_filter($left)) && (microtime(true) >= $until)) {
+            $rest[] = $id;
+            continue;
+        }
+
+        $answer = ($kind === 'delete') ? pg_chat_delete($id, $seen) : pg_chat_close($id, $seen);
+
+        if ($answer['status'] !== 'success') {
+            $left[isset($answer['code'], $left[$answer['code']]) ? $answer['code'] : 'denied'][] = $id;
+        } elseif (!empty($answer['data']['already'])) {
+            $left['closed'][] = $id;
+        } else {
+            $done[] = $id;
+        }
+    }
+
+    return array('status' => 'success', 'data' => array('done' => $done, 'left' => $left, 'rest' => $rest));
+}
+
 // Closing: the staff side of the conversation (role <= 2). Role 3 cannot
-// close.
-function pg_chat_close($conversation_id)
+// close. $seen_id comes with a conversation picked in the list: the last
+// line it showed (pg_chat_left_out()); null for the talk that is open.
+function pg_chat_close($conversation_id, $seen_id = null)
 {
     $conversation = pg_chat_conversation($conversation_id);
 
     if (!$conversation) {
-        return array('status' => 'error', 'message' => lang('Conversation not found.'));
+        return array('status' => 'error', 'code' => 'gone', 'message' => lang('Conversation not found.'));
     }
 
     $me = (int) USER_ID;
@@ -1569,14 +1746,30 @@ function pg_chat_close($conversation_id)
 
     // Hierarchy: closing authority belongs to the higher (or equal) role.
     if (!$side || !pg_chat_can_manage($conversation)) {
-        return array('status' => 'error', 'message' => lang('Access denied'));
+        return array('status' => 'error', 'code' => 'denied', 'message' => lang('Access denied'));
     }
 
     if ($conversation['status'] == 'closed') {
-        return array('status' => 'success', 'data' => array('closed' => true));
+        return array('status' => 'success', 'data' => array('closed' => true, 'already' => true));
     }
 
     $now = time();
+
+    // The status, the closing line and the cursors change together, on the
+    // row as it is once held.
+    db("START TRANSACTION");
+
+    $conversation = pg_chat_conversation_locked($conversation['id']);
+
+    if (!$conversation) {
+        return pg_chat_left_answer('gone');
+    }
+
+    $left_out = (($seen_id !== null) && ($conversation['status'] == 'open')) ? pg_chat_left_out($conversation, $side, $seen_id) : '';
+
+    if ($left_out !== '') {
+        return pg_chat_left_answer($left_out);
+    }
 
     // The status flips only while the row is still open, so of two staff
     // closing the same chat at once only one writes the closing line; the
@@ -1589,7 +1782,9 @@ function pg_chat_close($conversation_id)
             AND status = 'open'");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
-        return array('status' => 'success', 'data' => array('closed' => true));
+        db("ROLLBACK");
+
+        return array('status' => 'success', 'data' => array('closed' => true, 'already' => true));
     }
 
     // The closure is also written as a system message so it stays visible
@@ -1613,6 +1808,8 @@ function pg_chat_close($conversation_id)
             last_message_preview = '" . e(lang('Conversation closed.')) . "'
         WHERE id = '" . e((int) $conversation['id']) . "'");
 
+    db("COMMIT");
+
     log_activity(pg_log_lang(array('string' => 'chat conversation closed')) . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
     return array('status' => 'success', 'data' => array('closed' => true));
@@ -1620,13 +1817,14 @@ function pg_chat_close($conversation_id)
 
 // Immediate deletion: permanent cleanup without waiting for the retention
 // period (privacy/GDPR button). Role 0 can delete any conversation; staff
-// (role <= 2) only conversations they are a side of.
-function pg_chat_delete($conversation_id)
+// (role <= 2) only conversations they are a side of. $seen_id as in
+// pg_chat_close().
+function pg_chat_delete($conversation_id, $seen_id = null)
 {
     $conversation = pg_chat_conversation($conversation_id);
 
     if (!$conversation) {
-        return array('status' => 'error', 'message' => lang('Conversation not found.'));
+        return array('status' => 'error', 'code' => 'gone', 'message' => lang('Conversation not found.'));
     }
 
     $me = (int) USER_ID;
@@ -1636,8 +1834,25 @@ function pg_chat_delete($conversation_id)
     // role 0 can delete any conversation (top administrator).
     if ((int) USER_ROLE !== 0) {
         if (!$side || !pg_chat_can_manage($conversation)) {
-            return array('status' => 'error', 'message' => lang('Access denied'));
+            return array('status' => 'error', 'code' => 'denied', 'message' => lang('Access denied'));
         }
+    }
+
+    // Rows, files and the bell line go in one transaction. A run cut in the
+    // middle leaves the conversation in the list, and deleting it again
+    // finishes the work.
+    db("START TRANSACTION");
+
+    $conversation = pg_chat_conversation_locked($conversation['id']);
+
+    if (!$conversation) {
+        return pg_chat_left_answer('gone');
+    }
+
+    $left_out = ($seen_id !== null) ? pg_chat_left_out($conversation, $side, $seen_id) : '';
+
+    if ($left_out !== '') {
+        return pg_chat_left_answer($left_out);
     }
 
     // Linked attachments are cleaned up too: attachment files from the
@@ -1675,6 +1890,8 @@ function pg_chat_delete($conversation_id)
         require_once(dirname(__FILE__) . '/includes/notifications.php');
         pg_notification_delete($bell_ids);
     }
+
+    db("COMMIT");
 
     log_activity(lang('chat conversation deleted') . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
@@ -1766,6 +1983,12 @@ function pg_chat_handle_backend_action($action, $request)
 
         case 'chat_delete':
             return pg_chat_delete($conversation_id);
+
+        case 'chat_close_many':
+            return pg_chat_many('close', $request['items'] ?? null);
+
+        case 'chat_delete_many':
+            return pg_chat_many('delete', $request['items'] ?? null);
 
         case 'chat_request_boxes':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/chat_requests.php');
@@ -1931,6 +2154,40 @@ function pg_chat_panel_strings()
 }
 
 /**
+ * The texts of the list's "Select" mode. %n is a number, %m a second one,
+ * %s names; worded so that each holds for one conversation and for many.
+ *
+ * @return array
+ */
+function pg_chat_pick_strings()
+{
+    return array(
+        'pick' => lang('Select conversations'),
+        'pick_done' => lang('Done'),
+        'pick_all' => lang('Select all shown'),
+        'pick_count' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),
+        'pick_denied' => lang('You do not have the right to close or delete this conversation.'),
+        'pick_close' => lang('Close the selected conversations'),
+        'pick_delete' => lang('Delete the selected conversations'),
+        'pick_close_confirm' => lang('The selected conversations will be closed and cannot be reopened.'),
+        'pick_delete_confirm' => lang('The selected conversations will be permanently deleted with their messages and files. This cannot be undone.'),
+        'pick_left_rule' => lang('A conversation somebody is in now, or one with a new message, is left out and named.'),
+        'pick_accounts' => lang(array('string' => 'With people who have an account: {var:1}', 'vars' => array('%n'))),
+        'pick_question' => lang(array('string' => 'Conversations selected: {var:1}', 'vars' => array('%n'))),
+        'pick_working' => lang(array('string' => 'Working: {var:1} of {var:2}', 'vars' => array('%n', '%m'))),
+        'pick_closed' => lang(array('string' => 'Conversations closed: {var:1}', 'vars' => array('%n'))),
+        'pick_deleted' => lang(array('string' => 'Conversations deleted: {var:1}', 'vars' => array('%n'))),
+        'pick_left_present' => lang(array('string' => 'Left out, somebody is there now: {var:1}', 'vars' => array('%s'))),
+        'pick_left_new' => lang(array('string' => 'Left out, a new message came in: {var:1}', 'vars' => array('%s'))),
+        'pick_left_denied' => lang(array('string' => 'Left out, you do not have the right: {var:1}', 'vars' => array('%s'))),
+        'pick_left_closed' => lang(array('string' => 'Already closed: {var:1}', 'vars' => array('%n'))),
+        'pick_left_gone' => lang(array('string' => 'No longer there: {var:1}', 'vars' => array('%n'))),
+        'pick_more' => lang(array('string' => 'and {var:1} more', 'vars' => array('%n'))),
+        'pick_cut' => lang('The answer did not arrive, so some of them may be done already. Press the button again to go on with the rest.')
+    );
+}
+
+/**
  * The chat script's settings: the API, the person, AI Chat for staff, the
  * attachments, the clock and every text. Every string is translated here
  * with lang() and handed to JS as JSON; chat_backend.src.js contains no
@@ -2012,7 +2269,7 @@ function pg_chat_page_config()
             'zone' => (pg_time_uses_user_zone(array()) ? pg_timezone_canonical(USER_TIMEZONE) : date_default_timezone_get())
         ),
         // "Convert to text" under a voice message (pg_voice_text.js).
-        'strings' => pg_chat_panel_strings() + pg_voice_text_strings()
+        'strings' => pg_chat_panel_strings() + pg_chat_pick_strings() + pg_voice_text_strings()
     );
 
     return $config;
@@ -2258,6 +2515,9 @@ function pg_chat_page_styles()
             #pg-chat-backend-file { position: fixed !important; left: -9999px !important; top: 0 !important; width: 1px !important; height: 1px !important; opacity: 0 !important; z-index: -1 !important; pointer-events: none !important; }
             #pg-chat-root .pg-chat-compose .btn { border-radius: 10px; }
             #pg-chat-root .pg-chat-row-unread { font-weight: 600; }
+            /* The "Select" mode of the list: the bar over the rows; the rows are
+               placed in backend.src.css (.pg-chat-pick-*), the side list needs them too. */
+            #pg-chat-root .pg-chat-pick { padding: 0 var(--ws-space-3) var(--ws-space-2); }
             /* The support request strip under the header: placement only,
                its field and buttons are the look recipes. */
             #pg-chat-root .pg-chat-request { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid var(--pg-border-color); }
