@@ -432,6 +432,7 @@ echo
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
+            ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
             ' . $output_content . '

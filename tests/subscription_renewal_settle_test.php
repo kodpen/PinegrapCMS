@@ -524,6 +524,7 @@ function test_renewal_settle_the_screen_asks_for_the_token_first()
 
 	pg_assert_true(($token !== false) && ($token < strpos($source, 'pg_subscription_settle_action(')));
 	pg_assert_true(strpos($source, 'validate_ecommerce_access($user);') < $token);
+	pg_assert_contains('$liveform->get_warnings()', $source, 'a check without a clear answer is said on the page');
 }
 
 // -- the drivers -------------------------------------------------------------------
