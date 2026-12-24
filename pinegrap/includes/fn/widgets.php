@@ -10558,14 +10558,16 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 // script the legacy entrance page posts to; pg_member_activate() does the
 // rest for both. Controls by name: member_id, first_name, last_name,
 // username (optional), email / email_verify (the legacy names
-// email_address / email_address_verify work too), password, password_verify,
-// password_hint, opt_in, register_remember_me. Any other control whose
+// email_address / email_address_verify work too), opt_in,
+// register_remember_me. The password is chosen after the link of the e-mail
+// (confirm_membership.php), so password controls and their rules are not
+// drawn. Any other control whose
 // `_cf.contact_field` names an address-book column is written to the
 // member's contact (see pg_member_widget_register_opts()).
 //
 // A Google sign-in that matched no account lands here with a pending record:
 // the identity is verified, the membership number is what is missing. The
-// form is prefilled from Google and a password is no longer required.
+// form is prefilled from Google.
 //
 // Tokens: ^^__site_name^^, ^^__member_id_label^^, ^^__login_url^^,
 // ^^__google_signup_url^^, ^^__password_rules^^, ^^__opt_in_label^^.
@@ -10623,8 +10625,8 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
                   '__opt_in_label' => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '')), $link_form);
     }
 
-    // Back from Google with no account: say what is left to do, prefill what
-    // Google told us, and stop requiring a password.
+    // Back from Google with no account: say what is left to do and prefill
+    // what Google told us.
     $google_pending = $_SESSION['software']['google_membership_pending'] ?? null;
     $google_signup  = ($mode !== 'edit' && is_array($google_pending)
         && ((time() - ((int) ($google_pending['time'] ?? 0))) <= 900));
@@ -10650,14 +10652,11 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     }
     if ($google_signup) {
         $lf->add_notice(pg_signin_membership_notice($google_pending));
-        foreach (array('password', 'password_verify') as $n) {
-            _pg_member_edit_control($tree, $n, function (&$node) { _pg_member_set_attr($node, 'required', null); });
-        }
     }
 
     _pg_member_sms_box($tree, $mode);
-    if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
-        _pg_member_drop_control($tree, 'password_hint');
+    foreach (array('password', 'password_verify', 'password_hint') as $n) {
+        _pg_member_drop_control($tree, $n);
     }
     $remember_ok = defined('REMEMBER_ME') && REMEMBER_ME
                 && !(isset($cfg['show_remember_me']) && ($cfg['show_remember_me'] === false || $cfg['show_remember_me'] === 0 || $cfg['show_remember_me'] === '0'));
@@ -10669,15 +10668,12 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     // its own) is shown under this flag.
     _eo_apply_visibility_bindings($tree, array('shows_remember_me' => $remember_ok));
 
-    $rules_html  = (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
-        ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
     $google_url  = (!$google_signup && function_exists('pg_google_signin_url')) ? pg_google_signin_url($send_to, 'membership') : '';
     $google_html = (!$google_signup && function_exists('pg_signin_buttons')) ? pg_signin_buttons($send_to, 'membership') : '';
     $opt_label   = defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '';
 
-    pg_member_keep_designed_rules($tree, $rules_html);
     pg_cf_apply_section_bindings($tree, array(
-        'password_rules' => $rules_html,
+        'password_rules' => '',
         'google_signup'  => $google_html,
         'login_link'     => '<a href="' . h($login_url) . '" class="pg-member-link pg-login-link">' . h(lang('Already a member? Sign in')) . '</a>',
     ));
@@ -10703,7 +10699,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
         '__member_id_label'   => h($id_label),
         '__login_url'         => h($login_url),
         '__google_signup_url' => h($google_url),
-        '__password_rules'    => $rules_html,
+        '__password_rules'    => '',
         '__opt_in_label'      => h($opt_label),
     ));
 }

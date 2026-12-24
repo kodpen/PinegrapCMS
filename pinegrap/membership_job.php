@@ -255,6 +255,10 @@ if (mysqli_num_rows($result) > 0) {
     }
 }
 
+// Membership activations whose links are too old go.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+pg_membership_activation_sweep();
+
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('membership_job');
 

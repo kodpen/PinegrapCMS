@@ -8956,6 +8956,7 @@ function get_tables() {
 		'markets',
 		'market_prices',
 		'marketplace_sync_queue',
+		'membership_activations',
 		'menu_items',
 		'menus',
 		'messages',

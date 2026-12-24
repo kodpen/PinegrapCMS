@@ -95,6 +95,8 @@ function test_bell_row_module_of_every_known_action()
 		'bundle_held'      => 'content',
 		'campaign_held'    => 'system',
 		'connection_stopped' => 'system',
+		'membership_waits' => 'system',
+		'membership_refused' => 'system',
 		'transfer_cancel_wait' => 'shop',
 		'transfer_cancel_old' => 'shop',
 	);
