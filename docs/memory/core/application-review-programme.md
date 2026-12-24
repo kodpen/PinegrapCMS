@@ -18,8 +18,8 @@ module: application_programs
 
 ## When does the form refuse an entry?
 - Status 0 (draft): never, the form works as before. Status 1: before `opens_at` and from `closes_at` on. Status 2 (closed): always (`pg_application_period_state()`).
-- `custom_form.php` refuses a new entry or a new draft with the programme's `texts.outside`.
-- A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it until the close, a forms manager always.
+- `custom_form.php` refuses with the programme's `texts.outside`, shown in place of the form (`application-closed-form-and-incomplete-record.md`).
+- A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it from the opening time until the close, a forms manager always.
 
 - The status pill says "Planned" before the opening time and "Closed" past the closing time (`pg_application_program_status_pill()`); the stored status stays 1.
 
@@ -34,7 +34,7 @@ module: application_programs
 ## How does a programme open and close?
 - "Open for entries" refuses while `pg_application_program_missing()` lists `period` (no closing time) or `criteria` (no round, or weights not 100), or another programme of the same form is open. A passed closing time is refused, and an open programme's save without both (`application-programs-hunt.md`).
 - "Add programme" opens a drawer on the list (name and form; a refused add reopens it with `?add=1`); the programme starts as a draft.
-- A press of "Open for entries" or "Close" on a page drawn before the status changed ends with an error. Before 2026-11-26 it fell through to the Set-up save, wiping the rounds.
+- A press of "Open for entries" or "Close" on a page drawn before the status changed ends with an error.
 - "Close" sets status 2. Delete is in the list row's "more" menu, last and danger with a confirm, only for a draft with no entries. Each create, save, status change and delete is an `audit_log` line on `application_program`.
 
 Related: docs/memory/core/application-review-rules.md, docs/memory/core/application-review-store.md, docs/memory/core/application-review.md

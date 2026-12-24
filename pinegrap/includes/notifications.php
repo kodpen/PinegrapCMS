@@ -83,8 +83,8 @@ function pg_notification_data_kinds()
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
 // given to one (mail_assigned), its customer wrote again to its holder
-// (mail_customer), an e-mail one wrote could not be sent (mail_unsent), a
-// conversation set aside with Remind me later came back (mail_remind), no
+// (mail_customer) or wrote in one nobody holds (mail_unheld), an e-mail one
+// wrote could not be sent (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
@@ -95,7 +95,7 @@ function pg_notification_data_kinds()
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
+	return array('mail_assigned', 'mail_customer', 'mail_unheld', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
 		'stand_in_named', 'stand_in_moved', 'stand_in_released');
 }
 
@@ -1559,11 +1559,26 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'profile_flows') {
 
-		// title holds how many flows were made. The report is on the
-		// Automatic sends tab always; the E-mail Campaign Profiles screen
-		// leaves once no profile is left there.
-		$display['title']       = h(lang('E-mail campaign profiles were turned into flows'));
-		$display['description'] = h(lang(array('string' => 'Flows made: {var:1}. The report is on the Automatic sends tab.', 'vars' => (int) ($notification['title'] ?? 0))));
+		// title holds how many flows were made, 0 when no profile could be
+		// turned into one. The report is on the Automatic sends tab always;
+		// the E-mail Campaign Profiles screen leaves once no profile is left
+		// there. A phone cuts the sentence, so the drawer shows short words.
+		$flows_made = (int) ($notification['title'] ?? 0);
+
+		if ($flows_made <= 0) {
+			$display['title']       = h(lang('No e-mail campaign profile was turned into a flow'));
+			$display['short']       = h(lang('No profile became a flow'));
+			$display['description'] = h(lang('The report on the Automatic sends tab says why.'));
+		} elseif ($flows_made === 1) {
+			$display['title']       = h(lang('An e-mail campaign profile was turned into a flow'));
+			$display['short']       = h(lang('A profile became a flow'));
+			$display['description'] = h(lang('1 flow was made. The report is on the Automatic sends tab.'));
+		} else {
+			$display['title']       = h(lang('E-mail campaign profiles were turned into flows'));
+			$display['short']       = h(lang('Profiles became flows'));
+			$display['description'] = h(lang(array('string' => 'Flows made: {var:1}. The report is on the Automatic sends tab.', 'vars' => $flows_made)));
+		}
+
 		$display['url']         = 'messages_automatic.php#profile-flows';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
@@ -2226,7 +2241,7 @@ function pg_notification_button($action, $kind = '', $join = '')
 		return 'approve';
 	}
 
-	if (in_array($kind, array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer'), true)) {
+	if (in_array($kind, array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer', 'mail_unheld'), true)) {
 		return 'reply';
 	}
 

@@ -296,7 +296,9 @@ function ws_flow_records_live_rules($filters, $field)
  * the current date ('Y-m-d') a date passes "at most" from its midnight,
  * while a date and time, or any value "less than", passes only from the
  * next midnight; against the current date and time the value's own moment.
- * False for a value that is no date. Pure.
+ * False for a value that is not stored as a date is ('Y-m-d', with or
+ * without a time): as text it passes at once or never, so strtotime()'s
+ * reading of a bare time or of 01/05/2027 is not when it is shown. Pure.
  *
  * @param string $live    the live field's value
  * @param string $operator
@@ -306,7 +308,8 @@ function ws_flow_records_live_rules($filters, $field)
 function ws_flow_records_live_shown($live, $operator, $dynamic)
 {
     $live = trim((string) $live);
-    $at = ($live !== '') ? strtotime($live) : false;
+    $stored = (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?!\d)/', $live, $day) === 1) && checkdate((int) $day[2], (int) $day[3], (int) $day[1]);
+    $at = $stored ? strtotime($live) : false;
 
     if (($at === false) || ((string) $dynamic !== 'current date')) {
         return $at;

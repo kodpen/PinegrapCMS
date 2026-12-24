@@ -18,8 +18,9 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list_edit.php');
@@ -48,33 +49,13 @@ pg_base_move_settle('gift_cards');
 
 $liveform = new liveform('view_gift_cards');
 
-// What an operator can change on the list without opening the gift card.
-$quick_edit = pg_gift_card_edit_columns();
-
 $current_date = date('Y-m-d');
-
-// The page asked for, a whole number of 1 or more (pg_list_page_number()).
-$screen = pg_list_page_number($_REQUEST['screen'] ?? '');
-
-
 
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
-$sort_columns = array(
-    'code'            => lang('Code'),
-    'balance'         => lang('Balance'),
-    'original_amount' => lang('Original Amt'),
-    'expiration_date' => lang('Expiration Date'),
-    'notes'           => lang('Notes'),
-    'from'            => lang('From'),
-    'recipient'       => lang('Recipient'),
-    'delivery_date'   => lang('Delivery Date'),
-    'created'         => lang('Created'),
-    'last_modified'   => lang('Last Modified'),
-);
-
-$sort_default = array('sort' => 'last_modified', 'order' => 'desc');
+$sort_columns = pg_gift_card_list_sort_columns();
+$sort_default = pg_gift_card_list_sort_default();
 
 $list_state = pg_list_state('view_gift_cards', $sort_columns, $sort_default);
 $sort_levels = $list_state['sorts'];
@@ -124,9 +105,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
         '"last_modified",' .
         '"last_modified_username"' . "\n";
 
-    // Get all gift cards.
-    $gift_cards = db_items(
-        "SELECT
+    // Every card as it was at one moment, though the rows are read a portion
+    // at a time.
+    db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+    $gift_cards = pg_export_rows(pg_export_ids("SELECT gift_cards.id FROM gift_cards $where ORDER BY $order_by, gift_cards.id"), function ($ids) {
+        return db_items("SELECT
+            gift_cards.id,
             gift_cards.code,
             gift_cards.balance,
             gift_cards.amount,
@@ -145,8 +130,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
         LEFT JOIN orders ON gift_cards.order_id = orders.id
         LEFT JOIN user AS created_user ON gift_cards.created_user_id = created_user.user_id
         LEFT JOIN user AS last_modified_user ON gift_cards.last_modified_user_id = last_modified_user.user_id
-        $where
-        ORDER BY $order_by");
+        WHERE gift_cards.id IN (" . implode(',', $ids) . ")", 'id');
+    });
 
     // Loop through the gift cards in order to output CSV data.
     foreach ($gift_cards as $gift_card) {
@@ -189,80 +174,31 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
             '"' . csv_cell($gift_card['last_modified_username']) . '"' . "\n";
     }
 
+    db('COMMIT');
     pg_export_hold_send(pg_csv_download_headers('gift_cards.csv'));
 
     exit;
 
 // Otherwise the user did not select to export gift cards, so just list gift cards.
 } else {
-    $all_gift_cards = 0;
+    // The list table driver prints the first rows; the next ones come from
+    // its list_table_rows action (includes/panel/lists.php) as the list
+    // scrolls.
+    $list_source = pg_gift_card_list_source($user, array());
+    $list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
 
-    // get the total number of gift cards
-    $query = "SELECT COUNT(*) FROM gift_cards";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $all_gift_cards = $row[0];
-
-    // Every gift card is printed: the list table driver sorts and searches
-    // them in the browser (browser mode).
-    $gift_cards = db_items(pg_gift_card_list_sql() . "
-        $where
-        ORDER BY $order_by");
-
-    $list_rows = array();
-
-    foreach ($gift_cards as $gift_card) {
-        $list_rows[] = array(
-            'id' => (int) $gift_card['id'],
-            'cells' => pg_gift_card_list_row_cells($gift_card, $current_date, $quick_edit),
-        );
+    if ($list_page === false) {
+        output_error(lang('Query failed.'));
     }
 
-    $list = pg_list_table_printed(array(
-        'list' => 'view_gift_cards',
-        'columns' => pg_commerce_list_specs(pg_gift_card_list_columns(), $sort_columns, $quick_edit),
-        'levels' => $sort_levels,
-        'rows' => $list_rows,
-        'edit' => array('url' => 'view_gift_cards.php', 'columns' => $quick_edit),
-    ));
-
-    // Get active balance.
-
-    if ($where == '')  {
-        $sql_active_filter = "WHERE ";
-    } else {
-        $sql_active_filter = "AND ";
-    }
-
-    $sql_active_filter .= "((gift_cards.expiration_date = '0000-00-00') OR (gift_cards.expiration_date >= '" . $current_date . "'))";
-
-    $active_balance = db_value(
-        "SELECT SUM(gift_cards.balance)
-        FROM gift_cards
-        LEFT JOIN orders ON gift_cards.order_id = orders.id
-        LEFT JOIN user AS created_user ON gift_cards.created_user_id = created_user.user_id
-        LEFT JOIN user AS last_modified_user ON gift_cards.last_modified_user_id = last_modified_user.user_id
-        $where
-        $sql_active_filter");
-
-    // Get expired balance.
-
-    if ($where == '')  {
-        $sql_expired_filter = "WHERE ";
-    } else {
-        $sql_expired_filter = "AND ";
-    }
-
-    $sql_expired_filter .= "((gift_cards.expiration_date != '0000-00-00') AND (gift_cards.expiration_date < '" . $current_date . "'))";
-
-    $expired_balance = db_value(
-        "SELECT SUM(gift_cards.balance)
-        FROM gift_cards
-        LEFT JOIN orders ON gift_cards.order_id = orders.id
-        LEFT JOIN user AS created_user ON gift_cards.created_user_id = created_user.user_id
-        LEFT JOIN user AS last_modified_user ON gift_cards.last_modified_user_id = last_modified_user.user_id
-        $where
-        $sql_expired_filter");
+    // The balance of the cards that can still be spent, and of the expired.
+    $balances = db_item(
+        "SELECT
+            SUM(IF((expiration_date = '0000-00-00') OR (expiration_date >= '" . $current_date . "'), balance, 0)) AS active,
+            SUM(IF((expiration_date <> '0000-00-00') AND (expiration_date < '" . $current_date . "'), balance, 0)) AS expired
+        FROM gift_cards");
+    $active_balance = $balances['active'] ?? 0;
+    $expired_balance = $balances['expired'] ?? 0;
 
     // Get total balance.
     $total_balance = $active_balance + $expired_balance;
@@ -293,7 +229,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
                     <div><span class="fg-secondary">' . lang('Expired Balance') . '</span> <strong>' . pg_format_money($expired_balance / 100, BASE_CURRENCY_SYMBOL) . '</strong></div>
                     <div><span class="fg-secondary">' . lang('Total Balance') . '</span> <strong>' . pg_format_money($total_balance / 100, BASE_CURRENCY_SYMBOL) . '</strong></div>
                 </div>
-                ' . pg_list_table_html($list['source'], $list['page'], lang('All Gift Cards')) . '
+                ' . pg_list_table_html($list_source, $list_page, lang('All Gift Cards')) . '
             </div>
         </div>
     

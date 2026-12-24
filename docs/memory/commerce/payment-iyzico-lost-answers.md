@@ -9,7 +9,7 @@ module: payments
 - `paymentStatus` SUCCESS and the payment is this one: the order completes as usual. FAILURE: an ordinary refusal, the shopper may try again.
 - Anything else (no answer again, not found, INIT_THREEDS, CALLBACK_THREEDS, another payment): `unclear`, "No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.", and a Site Log line with the order, the payment id, the conversation id and what to look for.
 - A request that never left the server (`pg_payment_iyzico_curl_unsent_codes()`) stays a plain refusal.
-- Before: "Please try again.", and the next try charged a second time.
+- The next try asks about it first (`payment-iyzico-earlier-payment.md`).
 
 ## When is a payment read back taken for this one?
 - It is asked for by our own conversation id only. Direct payment: the paid price and the basket id must match too, as the id is nine random digits and the basket id is only the page's.

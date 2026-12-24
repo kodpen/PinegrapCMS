@@ -2459,7 +2459,7 @@ function pg_chat_page_styles()
             #pg-chat-root .pg-chat-dot-offline { background: #a1a1a1; }
             #pg-chat-root .pg-chat-dot { border-color: var(--pg-bg-body); }
             /* The text of a line under the name, as in a Workspace channel (.ws-msg). */
-            #pg-chat-root .pg-chat-text { white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.8125rem; }
+            #pg-chat-root .pg-chat-text { white-space: pre-wrap; unicode-bidi: plaintext; overflow-wrap: break-word; font-size: 0.8125rem; }
             #pg-chat-root .pg-chat-tick { display: inline-block; margin-left: 7px; font-size: 0.6875rem; line-height: 1; color: var(--pg-fg-2); letter-spacing: -2px; white-space: nowrap; vertical-align: baseline; }
             #pg-chat-root .pg-chat-tick-seen { color: var(--pg-primary-fg-emphasis); }
             /* Composer: one framed box holding the text area with the tool
@@ -3639,7 +3639,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site ::-webkit-scrollbar-thumb { background: var(--pinegrap-chat-border) !important; border: 0 !important; border-radius: 4px !important; }
 #pg-chat-site ::-webkit-scrollbar-corner { background: transparent !important; }
 
-#pg-chat-site { position: fixed !important; z-index: 2147483000 !important; right: 20px !important; bottom: 20px !important; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; font-size: max(14px, .875rem) !important; line-height: 1.4 !important; font-weight: 400 !important; font-style: normal !important; text-align: left !important; scrollbar-width: thin !important;
+#pg-chat-site { position: fixed !important; z-index: 2147483000 !important; right: 20px !important; bottom: 20px !important; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif !important; font-size: max(14px, .875rem) !important; line-height: 1.4 !important; font-weight: 400 !important; font-style: normal !important; text-align: start !important; scrollbar-width: thin !important;
   --pinegrap-chat-bg: #ffffff; --pinegrap-chat-text: #1f2329; --pinegrap-chat-muted: #6b7280; --pinegrap-chat-border: #e5e7eb; --pinegrap-chat-peer-bubble: #f0f2f5; }
 #pg-chat-site[data-theme="dark"] { --pinegrap-chat-bg: #1f2329; --pinegrap-chat-text: #e5e7eb; --pinegrap-chat-muted: #9ca3af; --pinegrap-chat-border: #374151; --pinegrap-chat-peer-bubble: #2b3138; }
 #pg-chat-site .pinegrap-chat-bubble { width: 56px !important; height: 56px !important; border: 0 !important; border-radius: 50% !important; cursor: pointer !important; color: #fff !important; background: var(--pinegrap-chat-accent) !important; box-shadow: 0 6px 20px rgba(0,0,0,.28) !important; display: flex !important; align-items: center !important; justify-content: center !important; position: relative !important; }
@@ -3647,7 +3647,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-window { position: absolute !important; right: 0 !important; bottom: 70px !important; width: max(340px, 21.25rem) !important; max-width: calc(100vw - 32px) !important; height: max(480px, 30rem) !important; max-height: calc(100vh - 110px) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border: 1px solid var(--pinegrap-chat-border) !important; border-radius: 14px !important; box-shadow: 0 12px 40px rgba(0,0,0,.25) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; overscroll-behavior: contain !important; }
 #pg-chat-site.pinegrap-chat-open .pinegrap-chat-window { display: flex !important; }
 #pg-chat-site .pinegrap-chat-header { background: var(--pinegrap-chat-accent) !important; color: #fff !important; padding: 12px 44px 12px 14px !important; position: relative !important; flex: 0 0 auto !important; }
-#pg-chat-site .pinegrap-chat-close { position: absolute !important; right: 8px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; font-size: max(17px, 1.0625rem) !important; line-height: 1 !important; cursor: pointer !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-close { position: absolute !important; inset-inline-end: 8px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; font-size: max(17px, 1.0625rem) !important; line-height: 1 !important; cursor: pointer !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-close:hover { opacity: 1 !important; }
 #pg-chat-site .pinegrap-chat-header strong { display: block !important; font-size: max(15px, .9375rem) !important; font-weight: 700 !important; color: #fff !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
 #pg-chat-site .pinegrap-chat-status { font-size: max(12px, .75rem) !important; opacity: .9 !important; color: #fff !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
@@ -3655,13 +3655,13 @@ function pg_chat_render_site_widget()
 #pg-chat-site[data-theme="dark"] .pinegrap-chat-offline-note { background: #4a3f12 !important; color: #ffe69c !important; }
 #pg-chat-site .pinegrap-chat-messages { flex: 1 1 auto !important; overflow-y: auto !important; padding: 10px 12px !important; overscroll-behavior: contain !important; }
 #pg-chat-site .pinegrap-chat-row { display: flex !important; margin-bottom: 6px !important; }
-#pg-chat-site .pinegrap-chat-msg { max-width: 82% !important; padding: 7px 11px !important; border-radius: 14px !important; white-space: pre-wrap !important; overflow-wrap: break-word !important; font-size: max(13px, .8125rem) !important; }
-#pg-chat-site .pinegrap-chat-mine { margin-left: auto !important; background: var(--pinegrap-chat-accent) !important; color: #fff !important; border-bottom-right-radius: 4px !important; }
-#pg-chat-site .pinegrap-chat-tick { display: inline-block !important; margin-left: 7px !important; font-size: max(11px, .6875rem) !important; line-height: 1 !important; color: rgba(255,255,255,.65) !important; letter-spacing: -2px !important; white-space: nowrap !important; vertical-align: baseline !important; }
+#pg-chat-site .pinegrap-chat-msg { max-width: 82% !important; padding: 7px 11px !important; border-radius: 14px !important; white-space: pre-wrap !important; unicode-bidi: plaintext !important; overflow-wrap: break-word !important; font-size: max(13px, .8125rem) !important; }
+#pg-chat-site .pinegrap-chat-mine { margin-inline-start: auto !important; background: var(--pinegrap-chat-accent) !important; color: #fff !important; border-end-end-radius: 4px !important; }
+#pg-chat-site .pinegrap-chat-tick { display: inline-block !important; margin-inline-start: 7px !important; font-size: max(11px, .6875rem) !important; line-height: 1 !important; color: rgba(255,255,255,.65) !important; letter-spacing: -2px !important; white-space: nowrap !important; vertical-align: baseline !important; }
 #pg-chat-site .pinegrap-chat-tick-seen { color: #9ff3ff !important; }
 #pg-chat-site .pinegrap-chat-newchat { display: block !important; margin: 2px auto 6px !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-accent) !important; border-radius: 999px !important; padding: 5px 14px !important; font-size: max(12px, .75rem) !important; font-weight: 600 !important; cursor: pointer !important; }
 #pg-chat-site .pinegrap-chat-newchat:hover { border-color: var(--pinegrap-chat-accent) !important; }
-#pg-chat-site .pinegrap-chat-peer { margin-right: auto !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-text) !important; border-bottom-left-radius: 4px !important; }
+#pg-chat-site .pinegrap-chat-peer { margin-inline-end: auto !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-text) !important; border-end-start-radius: 4px !important; }
 #pg-chat-site .pinegrap-chat-system { margin: 0 auto !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(12px, .75rem) !important; text-align: center !important; }
 #pg-chat-site .pinegrap-chat-typing { font-size: max(12px, .75rem) !important; color: var(--pinegrap-chat-muted) !important; padding: 0 14px 4px !important; display: none !important; flex: 0 0 auto !important; }
 /* The name and e-mail are asked for AFTER the first message, and then only
@@ -3669,12 +3669,12 @@ function pg_chat_render_site_widget()
    asked of somebody who has not said anything yet. */
 #pg-chat-site .pinegrap-chat-identity { display: none !important; flex-direction: column !important; gap: 6px !important; padding: 8px 12px !important; border-top: 1px solid var(--pinegrap-chat-border) !important; flex: 0 0 auto !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-on { display: flex !important; }
-#pg-chat-site .pinegrap-chat-identity-invite { border: 0 !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(11.5px, .71875rem) !important; line-height: 1.35 !important; text-align: left !important; cursor: pointer !important; padding: 0 !important; text-transform: none !important; }
+#pg-chat-site .pinegrap-chat-identity-invite { border: 0 !important; background: transparent !important; color: var(--pinegrap-chat-muted) !important; font-size: max(11.5px, .71875rem) !important; line-height: 1.35 !important; text-align: start !important; cursor: pointer !important; padding: 0 !important; text-transform: none !important; }
 #pg-chat-site .pinegrap-chat-identity-invite:hover { color: var(--pinegrap-chat-accent) !important; }
 #pg-chat-site .pinegrap-chat-identity-fields { display: none !important; flex-direction: column !important; gap: 6px !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-expanded .pinegrap-chat-identity-fields { display: flex !important; }
 #pg-chat-site .pinegrap-chat-identity.pinegrap-chat-expanded .pinegrap-chat-identity-invite { display: none !important; }
-#pg-chat-site .pinegrap-chat-identity input { width: 100% !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border-radius: 8px !important; padding: 6px 9px !important; font-size: max(12px, .75rem) !important; line-height: 1.4 !important; height: auto !important; min-height: 0 !important; box-shadow: none !important; outline: 0 !important; text-align: left !important; vertical-align: middle !important; -webkit-appearance: none !important; appearance: none !important; }
+#pg-chat-site .pinegrap-chat-identity input { width: 100% !important; border: 1px solid var(--pinegrap-chat-border) !important; background: var(--pinegrap-chat-bg) !important; color: var(--pinegrap-chat-text) !important; border-radius: 8px !important; padding: 6px 9px !important; font-size: max(12px, .75rem) !important; line-height: 1.4 !important; height: auto !important; min-height: 0 !important; box-shadow: none !important; outline: 0 !important; text-align: start !important; vertical-align: middle !important; -webkit-appearance: none !important; appearance: none !important; }
 #pg-chat-site .pinegrap-chat-identity input.pinegrap-chat-required { border-color: #dc3545 !important; }
 #pg-chat-site .pinegrap-chat-msg img { max-width: 100% !important; width: auto !important; height: auto !important; border-radius: 10px !important; display: block !important; cursor: pointer !important; }
 #pg-chat-site .pinegrap-chat-msg audio { display: block !important; width: 210px !important; max-width: 100% !important; height: 34px !important; margin-top: 3px !important; }
@@ -3692,7 +3692,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-compose { padding: 10px 12px !important; border-top: 1px solid var(--pinegrap-chat-border) !important; flex: 0 0 auto !important; background: var(--pinegrap-chat-bg) !important; }
 #pg-chat-site .pinegrap-chat-composer { border: 1px solid var(--pinegrap-chat-border) !important; border-radius: 14px !important; background: var(--pinegrap-chat-bg) !important; padding: 7px 8px 6px !important; transition: border-color .15s ease !important; box-shadow: none !important; }
 #pg-chat-site .pinegrap-chat-composer.pinegrap-chat-focus { border-color: var(--pinegrap-chat-accent) !important; }
-#pg-chat-site .pinegrap-chat-composer textarea { display: block !important; width: 100% !important; resize: none !important; border: 0 none !important; outline: 0 !important; background: transparent none !important; color: var(--pinegrap-chat-text) !important; font-family: inherit !important; font-size: max(13px, .8125rem) !important; font-weight: 400 !important; font-style: normal !important; line-height: 1.45 !important; letter-spacing: normal !important; text-transform: none !important; text-align: left !important; text-indent: 0 !important; height: auto !important; min-height: max(25px, 1.5625rem) !important; max-height: max(96px, 6rem) !important; padding: 1px 4px 5px !important; margin: 0 !important; overflow-y: hidden !important; box-shadow: none !important; border-radius: 0 !important; vertical-align: top !important; -webkit-appearance: none !important; appearance: none !important; }
+#pg-chat-site .pinegrap-chat-composer textarea { display: block !important; width: 100% !important; resize: none !important; border: 0 none !important; outline: 0 !important; background: transparent none !important; color: var(--pinegrap-chat-text) !important; font-family: inherit !important; font-size: max(13px, .8125rem) !important; font-weight: 400 !important; font-style: normal !important; line-height: 1.45 !important; letter-spacing: normal !important; text-transform: none !important; text-align: start !important; text-indent: 0 !important; height: auto !important; min-height: max(25px, 1.5625rem) !important; max-height: max(96px, 6rem) !important; padding: 1px 4px 5px !important; margin: 0 !important; overflow-y: hidden !important; box-shadow: none !important; border-radius: 0 !important; vertical-align: top !important; -webkit-appearance: none !important; appearance: none !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::-webkit-input-placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
 #pg-chat-site .pinegrap-chat-composer textarea::-moz-placeholder { color: var(--pinegrap-chat-muted) !important; opacity: 1 !important; font-size: max(13px, .8125rem) !important; text-transform: none !important; letter-spacing: normal !important; }
@@ -3736,9 +3736,9 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-error { color: #dc3545 !important; font-size: max(12px, .75rem) !important; margin-top: 6px !important; display: none !important; }
 
 /* ── Member mode: list view ────────────────────────────────────────────── */
-#pg-chat-site .pinegrap-chat-back { position: absolute !important; left: 6px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-back { position: absolute !important; inset-inline-start: 6px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-back:hover { opacity: 1 !important; }
-#pg-chat-site .pinegrap-chat-head-action { position: absolute !important; right: 40px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
+#pg-chat-site .pinegrap-chat-head-action { position: absolute !important; inset-inline-end: 40px !important; top: 10px !important; width: 30px !important; height: 30px !important; border: 0 !important; background: transparent !important; color: #fff !important; cursor: pointer !important; display: none !important; align-items: center !important; justify-content: center !important; opacity: .85 !important; }
 #pg-chat-site .pinegrap-chat-head-action:hover { opacity: 1 !important; }
 #pg-chat-site .pinegrap-chat-list { flex: 1 1 auto !important; overflow-y: auto !important; overscroll-behavior: contain !important; display: none !important; }
 #pg-chat-site .pinegrap-chat-tabs { display: flex !important; gap: 4px !important; padding: 8px 8px 2px !important; }
@@ -3749,7 +3749,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site .pinegrap-chat-ava-wrap { position: relative !important; flex-shrink: 0 !important; }
 #pg-chat-site .pinegrap-chat-ava { width: max(34px, 2.125rem) !important; height: max(34px, 2.125rem) !important; border-radius: 50% !important; object-fit: cover !important; display: block !important; }
 #pg-chat-site .pinegrap-chat-ava-letter { width: max(34px, 2.125rem) !important; height: max(34px, 2.125rem) !important; border-radius: 50% !important; display: flex !important; align-items: center !important; justify-content: center !important; background: var(--pinegrap-chat-peer-bubble) !important; color: var(--pinegrap-chat-muted) !important; font-size: max(14px, .875rem) !important; font-weight: 700 !important; }
-#pg-chat-site .pinegrap-chat-dot { position: absolute !important; right: -1px !important; bottom: -1px !important; width: 11px !important; height: 11px !important; border-radius: 50% !important; border: 2px solid var(--pinegrap-chat-bg) !important; }
+#pg-chat-site .pinegrap-chat-dot { position: absolute !important; inset-inline-end: -1px !important; bottom: -1px !important; width: 11px !important; height: 11px !important; border-radius: 50% !important; border: 2px solid var(--pinegrap-chat-bg) !important; }
 #pg-chat-site .pinegrap-chat-dot-online { background: #10b981 !important; }
 #pg-chat-site .pinegrap-chat-dot-away { background: #f59e0b !important; }
 #pg-chat-site .pinegrap-chat-dot-offline { background: #a1a1a1 !important; }
@@ -3767,7 +3767,7 @@ function pg_chat_render_site_widget()
 #pg-chat-site.pinegrap-chat-view-list .pinegrap-chat-compose { display: none !important; }
 #pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-back,
 #pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-head-action.pinegrap-chat-shown { display: flex !important; }
-#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header { padding-left: 42px !important; }
+#pg-chat-site.pinegrap-chat-view-conv .pinegrap-chat-header { padding-inline-start: 42px !important; }
 @media (max-width: 575.98px) {
   /* Full-screen window on phones: the header stays FIXED at the top, only
      the message area scrolls. A fixed element is anchored to the LAYOUT

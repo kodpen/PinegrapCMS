@@ -7,7 +7,7 @@ module: payment_provider, payments
 ## Which provider does a refund or a cancel ask?
 - The one that took the payment: `orders.payment_driver`, the driver's key (`includes/fn/payment_provider.php`). Before, a card order was credited to the Payment Gateway of now, so a shop that changed it could not refund the old orders.
 - `pg_payment_provider_decide()`: the column; else a method of one driver (PayPal Checkout, PayTR); else a card payment id `pi_` / `ch_` is Stripe's; else the gateway of now, as before the column. The last one is a guess: it is asked, but never named.
-- Decision: the schema decisions, part 95 (#19643). Empty for the frozen gateways, PayPal Express, bank transfers and older orders.
+- Decision: the schema decisions, part 98 (#19643). Empty for the frozen gateways, PayPal Express, bank transfers and older orders.
 - Never told from an id of digits only: it may be a frozen gateway's.
 
 ## When is the column missing?
@@ -35,4 +35,5 @@ module: payment_provider, payments
 ## Tested?
 - `tests/payment_provider_test.php`, `tests/payment_unanswered_test.php`; a sandbox with stand-ins for Stripe, iyzico and PayPal, with and without the column. No real service.
 
+Paid again after a change: commerce/payment-iyzico-earlier-payment.md
 Related: commerce/payment-refunds.md, commerce/payment-provider-changed-hunt.md, commerce/payment-return-belongs-to-order.md

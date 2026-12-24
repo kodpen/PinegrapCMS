@@ -796,10 +796,11 @@ function api_product_groups_create($params) {
 
 }
 
-// The variant rows of POST /product-groups/variant-sets, checked against the
-// shop: each SKU unused and sent once, each text within its column (the
-// session is not strict and would cut it in silence), each option pair one
-// that belongs together. Shaped as pg_pb_decode_variants() shapes the
+// The variant rows of POST /product-groups/variant-sets: each SKU sent once,
+// each text within its column (the session is not strict and would cut it in
+// silence), its options by id or by word (pg_variant_whole_pairs()). Whether
+// the SKUs are free and the options the shop's is asked with the whole set
+// (pg_variant_whole_plan(), pg_variant_whole_row_problem()). Shaped as pg_pb_decode_variants() shapes the
 // screen's rows; a row sent without a price is priced by the rules.
 function api_product_group_variant_rows($raw) {
 
@@ -819,7 +820,8 @@ function api_product_group_variant_rows($raw) {
 		$texts = array(
 			'name'              => array($sku, 100),
 			'short_description' => array(isset($entry['short_description']) ? trim((string)$entry['short_description']) : '', 100),
-			'gtin'              => array(isset($entry['gtin']) ? trim((string)$entry['gtin']) : '', 50)
+			'gtin'              => array(isset($entry['gtin']) ? trim((string)$entry['gtin']) : '', 50),
+			'barcode'           => array(isset($entry['barcode']) ? trim((string)$entry['barcode']) : '', 100)
 		);
 
 		foreach ($texts as $field => $text) {
@@ -848,24 +850,21 @@ function api_product_group_variant_rows($raw) {
 
 			$skus[] = mb_strtolower($sku);
 
-			$taken = api_value("SELECT id FROM products WHERE name = '" . escape($sku) . "' LIMIT 1");
+		}
 
-			if ($taken) {
+		$attributes = pg_variant_whole_pairs(isset($entry['attributes']) ? $entry['attributes'] : null);
 
-				api_fail(409, 'name_taken', lang(array(
-					'string' => 'A product with the name {var:1} already exists (id {var:2}).',
-					'vars'   => array($sku, (int)$taken)
-				)), 'variants');
+		if ($attributes === null) {
 
-			}
+			api_fail_validation($sku . ': ' . lang('Each variant needs the option pairs that make it that variant.'), 'variants');
 
 		}
 
-		$attributes = api_products_create_attributes(array('attributes' => isset($entry['attributes']) ? (array)$entry['attributes'] : array()));
+		$compare_at = isset($entry['compare_at_price']) ? $entry['compare_at_price'] : 0;
 
-		if (!$attributes) {
+		if (!pg_catalog_variant_set_minor_units($compare_at)) {
 
-			api_fail_validation(lang('Each variant needs the option pairs that make it that variant.'), 'variants');
+			api_fail_validation($sku . ': ' . lang('A price is a whole number of minor units, from 0 to 2147483647.'), 'variants');
 
 		}
 
@@ -898,32 +897,13 @@ function api_product_group_variant_rows($raw) {
 			'price_manual'       => array_key_exists('price', $entry),
 			'inventory'          => !empty($entry['inventory']) ? '1' : '0',
 			'inventory_quantity' => $quantity,
-			'images'             => array(),
+			'images'             => empty($entry['images']) ? array() : api_product_group_variant_images($sku, (array)$entry['images']),
 			'attributes'         => $attributes,
 			'recurring'          => array(),
 			'gtin'               => $texts['gtin'][0],
-			'barcode'            => ''
+			'barcode'            => $texts['barcode'][0],
+			'compare_at_price'   => $compare_at ? api_products_compare_at_price_param($compare_at) : null
 		);
-
-	}
-
-	$problem = api_product_group_variant_rows_problem($rows);
-
-	if ($problem !== null && $problem['kind'] === 'missing') {
-
-		api_fail_validation(lang(array(
-			'string' => 'The variant {var:1} leaves out attribute {var:2}: every variant names one option of each attribute the set varies on.',
-			'vars'   => array($problem['sku'], $problem['attribute_id'])
-		)), 'variants');
-
-	}
-
-	if ($problem !== null) {
-
-		api_fail_validation(lang(array(
-			'string' => 'The variants {var:1} and {var:2} have the same options: the shop could not tell them apart.',
-			'vars'   => array($problem['other'], $problem['sku'])
-		)), 'variants');
 
 	}
 
@@ -931,65 +911,57 @@ function api_product_group_variant_rows($raw) {
 
 }
 
-// The variant rows held against each other, as the product screen's matrix
-// gives them and its member check (pg_pb_variant_set_clash()) keeps them:
-// every row names one option of each attribute any row names, and no two rows
-// hold the same combination. The storefront picker asks for one option of
-// every attribute, so a row short of one can never be picked, and of two rows
-// with one combination only the first is ever bought. Answers null, or the
-// first problem: array('kind' => missing|clash, 'sku' => the row, 'other' =>
-// the earlier row of the same combination, 'attribute_id' => the one left out).
-function api_product_group_variant_rows_problem($rows) {
+// The pictures of one variant's own, each a picture of the Files library, as
+// api_products_images() reads the set's; a refusal names the variant.
+function api_product_group_variant_images($sku, $raw) {
 
-	$axes = array();
+	static $types = array();
 
-	foreach ($rows as $row) {
+	$base = URL_SCHEME . HOSTNAME_SETTING . PATH;
+	$names = array();
 
-		foreach ($row['attributes'] as $pair) {
+	if (count($raw) > 50) {
 
-			$axes[(int)$pair['attribute_id']] = true;
-
-		}
+		api_fail_validation($sku . ': ' . lang(array('string' => 'A list holds at most {var:1} items.', 'vars' => array(50))), 'variants');
 
 	}
 
-	$seen = array();
+	foreach ($raw as $name) {
 
-	foreach ($rows as $row) {
+		$name = is_scalar($name) ? trim((string)$name) : '';
 
-		$combination = array();
+		if (strpos($name, $base) === 0) {
 
-		foreach ($row['attributes'] as $pair) {
-
-			$combination[(int)$pair['attribute_id']] = (int)$pair['option_id'];
+			$name = rawurldecode(substr($name, strlen($base)));
 
 		}
 
-		foreach (array_keys($axes) as $attribute_id) {
+		if (($name === '') || in_array($name, $names, true)) {
 
-			if (!isset($combination[$attribute_id])) {
-
-				return array('kind' => 'missing', 'sku' => (string)$row['name'], 'other' => '', 'attribute_id' => $attribute_id);
-
-			}
+			continue;
 
 		}
 
-		ksort($combination);
+		if (!isset($types[$name])) {
 
-		$key = json_encode($combination);
-
-		if (isset($seen[$key])) {
-
-			return array('kind' => 'clash', 'sku' => (string)$row['name'], 'other' => $seen[$key], 'attribute_id' => 0);
+			$types[$name] = strtolower((string)api_value("SELECT type FROM files WHERE name = '" . escape($name) . "' LIMIT 1"));
 
 		}
 
-		$seen[$key] = (string)$row['name'];
+		if (!in_array($types[$name], array('jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'svg'), true)) {
+
+			api_fail_validation($sku . ': ' . lang(array(
+				'string' => ($types[$name] === '') ? 'There is no file named {var:1} in the Files library.' : 'The file {var:1} is not an image.',
+				'vars'   => array($name)
+			)), 'variants');
+
+		}
+
+		$names[] = $name;
 
 	}
 
-	return null;
+	return $names;
 
 }
 
@@ -1001,7 +973,8 @@ function api_product_group_variant_rows_problem($rows) {
 // (pg_catalog_variant_set_check()) and, before them, the ones only a request
 // from outside needs: names unused (the screen renames a taken one to
 // NAME[1] in silence), the parent there, the images in the Files library, the
-// option pairs and price rules this shop's.
+// words and ids of its options and price rules read against this shop. What
+// it names and the shop has not is made with it (pg_variant_whole_write()).
 function api_product_groups_variant_sets_create($params) {
 
 	$app = api_current_app();
@@ -1027,21 +1000,36 @@ function api_product_groups_variant_sets_create($params) {
 
 	}
 
-	$parent_id = api_product_group_parent_or_fail($params);
+	// A category given by name is found with the rest of the set.
+	$parent_id = (empty($params['parent_id']) && isset($params['parent_name']) && (trim((string)$params['parent_name']) !== '')) ? 0 : api_product_group_parent_or_fail($params);
 
 	$images = api_products_images($params);
 
-	$rules = null;
+	$rules = array();
 
 	if (!empty($params['price_rules'])) {
 
 		api_product_group_price_rule_amounts_or_fail($params['price_rules']);
 
-		$rules = pg_variant_price_rules_normalize(array('attributes' => $params['price_rules']));
+		$rules = pg_variant_whole_rules($params['price_rules']);
 
-		if (!$rules || !pg_variant_price_rules_owned($rules)) {
+		if ($rules === null) {
 
 			api_fail_validation(lang('The price rules do not describe this shop\'s options: at most one attribute sets the price, and every option belongs to its attribute.'), 'price_rules');
+
+		}
+
+	}
+
+	$axes = array();
+
+	if (!empty($params['axes'])) {
+
+		$axes = pg_variant_whole_axes($params['axes']);
+
+		if ($axes === null) {
+
+			api_fail_validation(lang(array('string' => '{var:1} is a list of {name, options}: each attribute once, each of its options once.', 'vars' => 'axes')), 'axes');
 
 		}
 
@@ -1055,11 +1043,42 @@ function api_product_groups_variant_sets_create($params) {
 
 			if (!$variant['price_manual']) {
 
-				api_fail_validation(lang('A variant without a price needs price rules to be priced by.'), 'variants');
+				api_fail_validation($variant['name'] . ': ' . lang('A variant without a price needs price rules to be priced by.'), 'variants');
 
 			}
 
 		}
+
+	}
+
+	$set = array(
+		'name'        => $name,
+		'parent_id'   => $parent_id,
+		'parent_name' => isset($params['parent_name']) ? (string)$params['parent_name'] : '',
+		'axes'        => $axes,
+		'price_rules' => $rules,
+		'variants'    => $variants
+	);
+
+	$plan = pg_variant_whole_plan($set);
+
+	if ($plan['error'] !== '') {
+
+		api_fail_validation($plan['error'], $plan['field']);
+
+	}
+
+	$problem = pg_variant_whole_row_problem($variants);
+
+	if ($problem !== null) {
+
+		if ($problem['code'] === 409) {
+
+			api_fail(409, 'name_taken', $problem['message'], 'variants');
+
+		}
+
+		api_fail_validation($problem['message'], 'variants');
 
 	}
 
@@ -1077,29 +1096,44 @@ function api_product_groups_variant_sets_create($params) {
 	$common['brand']     = isset($params['brand']) ? (string)$params['brand'] : '';
 	$common['taxable']   = (!array_key_exists('taxable', $params) || $params['taxable']) ? '1' : '0';
 	$common['shippable'] = (!array_key_exists('shippable', $params) || $params['shippable']) ? '1' : '0';
-	$common['tax_rate']  = null;
+	$common['tax_rate']  = isset($params['tax_rate']) ? (float)$params['tax_rate'] : null;
+	$common['free_shipping'] = !empty($params['free_shipping']) ? '1' : '0';
+
+	foreach (array('mpn', 'notes', 'google_product_category', 'weight', 'length', 'width', 'height') as $column) {
+
+		if (isset($params[$column])) {
+
+			$common[$column] = $params[$column];
+
+		}
+
+	}
+
+	if (!empty($params['compare_at_price'])) {
+
+		$common['compare_at_price'] = api_products_compare_at_price_param($params['compare_at_price']);
+
+	}
 
 	$data = array(
 		'name'              => trim((string)$params['name']),
 		'short_description' => $short,
 		'full_description'  => isset($params['description']) ? (string)$params['description'] : '',
-		'details'           => '',
+		'details'           => isset($params['details']) ? (string)$params['details'] : '',
 		'parent_id'         => $parent_id,
 		'enabled'           => !empty($params['enabled']),
 		'keywords'          => $common['keywords'],
 		'images'            => ($images === null) ? array() : $images,
 		'title'             => isset($params['title']) ? (string)$params['title'] : '',
 		'meta_description'  => isset($params['meta_description']) ? (string)$params['meta_description'] : '',
-		'attribute_meta'    => api_product_group_variant_axes($variants),
 		'common'            => $common,
 		// Every zone, as the product screen's builder ticks them.
 		'zone_ids'          => pg_pb_new_product_zone_ids(),
 		'price_base'        => array_key_exists('price', $params) ? $params['price'] : 0,
-		'price_rules'       => $rules,
 		'variants'          => $variants
 	);
 
-	$errors = pg_catalog_variant_set_check($data);
+	$errors = pg_catalog_variant_set_check(pg_variant_whole_lay($data, $plan));
 
 	if ($errors) {
 
@@ -1107,13 +1141,20 @@ function api_product_groups_variant_sets_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'variant_set', array('name' => $name, 'parent_id' => $parent_id, 'variants' => count($variants)));
+	api_dry_run_stop('created', 'variant_set', array('name' => $name, 'parent_id' => $plan['parent_id'], 'variants' => count($variants), 'new' => pg_variant_whole_new_lines($plan)));
 
-	$created = pg_catalog_variant_set_create($data, $app['owner'], array(
+	$created = pg_variant_whole_write($set, $data, $app['owner'], array(
 		'submit_form'  => array(),
 		'barcode_auto' => false,
 		'price_source' => 'api'
 	));
+
+	// Another request took a name, or made one of two names, meanwhile.
+	if ($created['errors']) {
+
+		api_fail(409, 'conflict', $created['errors'][0]['message'], $created['errors'][0]['field']);
+
+	}
 
 	if ($created['group_id'] <= 0) {
 
@@ -1184,7 +1225,7 @@ function api_product_group_price_rule_amounts_or_fail($rules) {
 }
 
 // Whether the normalizer would drop an option of the rules without a word:
-// one with no option_id, or a value its mode cannot use (a factor of 0, a
+// one with no option_id or option, or a value its mode cannot use (a factor of 0, a
 // negative base, a percent below -100, an amount past the column).
 // pg_variant_price_rules_normalize() leaves such an option out and the
 // variant is priced as if it had no rule, answered 201. A rule of an unknown
@@ -1203,7 +1244,7 @@ function api_product_group_price_rule_dropped($rules) {
 
 		foreach ($rule['options'] as $option) {
 
-			if (!is_array($option) || empty($option['option_id']) || ((int)$option['option_id'] <= 0)) {
+			if (!is_array($option) || (empty($option['option']) && (empty($option['option_id']) || ((int)api_products_bundle_whole($option['option_id']) <= 0)))) {
 
 				return true;
 
@@ -1223,30 +1264,6 @@ function api_product_group_price_rule_dropped($rules) {
 
 }
 
-// The attributes a set varies on, in the order the variants first name them,
-// as the screen's attributes_meta_json lists them: the product page offers
-// them in this order and preselects nothing.
-function api_product_group_variant_axes($variants) {
-
-	$axes = array();
-
-	foreach ($variants as $variant) {
-
-		foreach ($variant['attributes'] as $pair) {
-
-			if (!isset($axes[$pair['attribute_id']])) {
-
-				$axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);
-
-			}
-
-		}
-
-	}
-
-	return array_values($axes);
-
-}
 
 // Putting products into a group and taking them out.
 //

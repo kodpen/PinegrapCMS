@@ -19,6 +19,6 @@ module: order_view
 - The printed order, the packing slip, View Return; All Orders is drawn on its own (`commerce/orders-list-columns.md`).
 
 ## How is a redrawn order screen checked?
-- A screenshot round on the sandbox (`ui/panel-screenshots.md`) at 1440 and 390 px in both themes against the board; the pictures as a private page, never committed.
+- A screenshot round on the sandbox (`ui/panel-screenshots.md`) at 1440 and 390 px in both themes against the board; what was seen is told in the PR's "Screen check", the pictures never linked or committed.
 - Orders looked at, where the sandbox can make them: one address, paid; two addresses with a line that does not ship; awaiting payment; cancelled; incomplete; one with a refund; a gift card line, a product form answer, Accounting on.
 - Save tried: a ship date, a tracking number, a carrier and a shipped quantity are written as before. Every new control is reached and worked from the keyboard.

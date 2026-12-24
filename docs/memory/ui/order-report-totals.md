@@ -7,6 +7,7 @@ module: order_report
 ## Why do the order report's columns add up to Total?
 - `orders.total` is subtotal - discount + tax + shipping - gift card + card surcharge + installment charge (`submit_order.php`, `pg_payment_checkout_totals()`). Each row, group and the Grand Total print Subtotal, Discount, Tax, Shipping, then Gift card, Card surcharge and Installment Charge, then Total.
 - A charge column is printed only when its Grand Total is not zero (`pg_order_report_charge_columns()`), so a shop without them sees the old six figures.
+- After Total % stand Gift cards sold and Net sales, only when cards were sold; they are no part of the sum (`commerce/gift-card-sales-apart.md`).
 
 ## Where do a row's figures come from?
 - `pg_order_report_order()` (`includes/fn/order_report.php`) builds every order's figures; `pg_order_report_bucket()` and `pg_order_report_add()` sum them into each group and the grand total, the same way with no summarize-by and with one to three.

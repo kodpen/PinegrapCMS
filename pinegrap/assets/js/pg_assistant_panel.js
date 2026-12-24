@@ -31,7 +31,8 @@
  * (includes/workspace/ai_screen_outside.php): window.pgAssistantScreen hangs
  * on the bell's look (check_unread_notifications(), backend.src.js), which
  * then goes every 10 s. Only the tab in front asks: not a hidden one, and of
- * two windows side by side the one last used.
+ * two windows side by side the one last used. Under "Watching this screen"
+ * one line says which connection looked at this screen last, and when.
  *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
@@ -89,6 +90,57 @@
     }
 
     window.pgAssistantListParts = listParts;
+
+    function part(tag, className, text) {
+        var node = document.createElement(tag);
+
+        node.className = className;
+        node.textContent = text || "";
+
+        return node;
+    }
+
+    // "Watching this screen" with Stop. words: on, stop, picture_on; shot:
+    // the tab goes as a picture too; onStop: the press.
+    function watchingRow(words, shot, onStop) {
+        var row = part("div", "pg-assistant-watching");
+        var stop = part("button", "pg-button pg-button-quiet pg-button-sm no-popover", words.stop);
+
+        stop.type = "button";
+        stop.addEventListener("click", onStop);
+        row.appendChild(part("span", "pg-pill pg-tone-teal", words.on));
+        if (shot) {
+            row.appendChild(part("span", "pg-pill pg-tone-teal", words.picture_on));
+        }
+        row.appendChild(stop);
+
+        return row;
+    }
+
+    // The line of the last look put into its place, null for none. Its place
+    // stands empty while the switch is on, so nothing below it moves. A long
+    // name is cut, the time never: the whole is in the title.
+    function lookedInto(line, looked) {
+        line.textContent = "";
+        line.title = looked ? looked.said : "";
+        if (looked) {
+            line.appendChild(part("span", "", looked.before));
+            line.appendChild(part("bdi", "pg-assistant-looked-name", looked.name));
+            line.appendChild(part("span", "", looked.after));
+        }
+
+        return line;
+    }
+
+    // The two rows as the column draws them, for the Design examples screen.
+    window.pgAssistantWatching = function (words, looked, onStop) {
+        var rows = document.createDocumentFragment();
+
+        rows.appendChild(watchingRow(words, false, onStop));
+        rows.appendChild(lookedInto(part("div", "pg-text-meta pg-assistant-looked"), looked));
+
+        return rows;
+    };
 
     function init() {
         var column = document.getElementById("assistant_panel");
@@ -222,6 +274,61 @@
         var outside = (me && outsideBox) ? pgAssistantFill.outside(outsideBox, column, pgAssistantTalk.send) : null;
         var nextLook = 0;
         var looking = false;
+        // Who looked last: its line, what it shows, and the place that
+        // speaks it. The line is put back with each drawing of the talk, so
+        // it is not the live one.
+        var SPOKEN = "pg_assistant_looked";
+        var lookedLine = part("div", "pg-text-meta pg-assistant-looked");
+        var lookedNow = null;
+        var lookedSaid = part("div", "visually-hidden");
+        var lookedQuiet = 0;
+
+        lookedSaid.setAttribute("role", "status");
+        column.appendChild(lookedSaid);
+
+        // The screen this is, for the server to compare: its file and its
+        // record, or its address where it names no record. Another record of
+        // the same file is another screen.
+        function where() {
+            var kind = toggle ? toggle.getAttribute("data-pg-assistant-kind") : "";
+            var id = toggle ? toggle.getAttribute("data-pg-assistant-id") : "";
+
+            return (column.getAttribute("data-pg-assistant-screen") || "") + "|" + ((kind && id) ? kind + ":" + id : window.location.search);
+        }
+
+        // Each look is spoken once in this browser: not with every poll, nor
+        // when its screen is opened again.
+        function speakLooked(looked) {
+            try {
+                if (window.localStorage.getItem(SPOKEN) === looked.id) {
+                    return;
+                }
+                window.localStorage.setItem(SPOKEN, looked.id);
+            } catch (e) {
+                if (lookedNow && lookedNow.id === looked.id) {
+                    return;
+                }
+            }
+            lookedSaid.textContent = looked.said;
+            // Spoken, it is not met a second time beside the line.
+            window.clearTimeout(lookedQuiet);
+            lookedQuiet = window.setTimeout(function () {
+                lookedSaid.textContent = "";
+            }, 10000);
+        }
+
+        function setLooked(looked) {
+            if ((lookedNow ? lookedNow.id + lookedNow.said : "") === (looked ? looked.id + looked.said : "")) {
+                return;
+            }
+            if (looked) {
+                speakLooked(looked);
+            } else {
+                lookedSaid.textContent = "";
+            }
+            lookedNow = looked;
+            lookedInto(lookedLine, looked);
+        }
 
         function reachable() {
             return !!outside && watching && isOpen() && !document.hidden;
@@ -282,7 +389,7 @@
         window.pgAssistantScreen = {
             // What the bell's look says of this tab; null for nothing.
             asks: function () {
-                return (reachable() && inFront()) ? {page: me} : null;
+                return (reachable() && inFront()) ? {page: me, where: where()} : null;
             },
             // What it brought: a look wants the screen, a fill waits here.
             // Null when the look did not ask, or the session says no.
@@ -292,9 +399,10 @@
                     return;
                 }
                 outside.set(got.fill || null);
+                setLooked(got.looked || null);
                 if (got.look && !looking) {
                     looking = true;
-                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: screenText(), form: screenForm(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || ""}).always(function () {
+                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: screenText(), form: screenForm(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || "", where: where()}).always(function () {
                         looking = false;
                     });
                 }
@@ -314,6 +422,7 @@
             }
             if (!watching && outside) {
                 outside.drop();
+                setLooked(null);
                 leaveFront();
             }
             if (watchButton) {
@@ -333,35 +442,19 @@
                 if (pill) {
                     pill.remove();
                 }
+                lookedLine.remove();
                 return;
             }
             if (pill) {
                 return;
             }
 
-            pill = document.createElement("div");
-            pill.className = "pg-assistant-watching";
-            var tag = document.createElement("span");
-            tag.className = "pg-pill pg-tone-teal";
-            tag.textContent = watchWords.on || "";
-            var stop = document.createElement("button");
-            stop.type = "button";
-            stop.className = "pg-button pg-button-quiet pg-button-sm no-popover";
-            stop.textContent = watchWords.stop || "";
-            stop.addEventListener("click", function () {
+            pill = watchingRow(watchWords, !!picture && picture.on(), function () {
                 watch(false);
                 if (watchButton) {
                     watchButton.focus();
                 }
             });
-            pill.appendChild(tag);
-            if (picture && picture.on()) {
-                var shot = document.createElement("span");
-                shot.className = "pg-pill pg-tone-teal";
-                shot.textContent = watchWords.picture_on || "";
-                pill.appendChild(shot);
-            }
-            pill.appendChild(stop);
             if (pictureNote) {
                 var note = document.createElement("span");
                 note.className = "pg-text-meta";
@@ -370,6 +463,7 @@
                 pill.appendChild(note);
             }
             row.insertBefore(pill, row.firstChild);
+            row.insertBefore(lookedLine, pill.nextSibling);
             row.hidden = false;
         }
 

@@ -5,11 +5,11 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## What is it?
 - Owner (2026-12-24): a paid order's money goes into a till by payment method, by itself; off until somebody turns it on. Issue #19218.
-- Built: the setting. Not yet: the receipt when an order is paid, and taking it back on a refund or cancel.
+- The receipt itself: [[erp-auto-receipt-on-payment]]. Taking it back on a refund or cancel is not built ([[erp-auto-receipts-writer]]).
 
-## Where is the card, and why does nobody see it yet?
-- "Automatic receipts" on ERP Settings, for a role 3 user with that right (`erp-settings-cards.md`). Everybody else needs a row in Site Settings › Accounting, not built yet ([[erp-auto-receipts-writer]]): it calls the same `erp_auto_receipts_fields()`, `_refusals()`, `_save()` and `_guide()`.
-- It is drawn and saved only while the constant `ERP_AUTO_RECEIPTS_WRITER` is defined (`erp_auto_receipts_ready()`). The file that writes the receipts defines it, so no shop can switch on something that does nothing.
+## Where is the card?
+- Site Settings › Accounting, the "Automatic receipts" row (`#pgset-auto-receipts`), and ERP Settings for a role 3 user with that right (`erp-settings-cards.md`). Both call the same `erp_auto_receipts_fields()`, `_refusals()`, `_save()` and `_guide()`; `erp_auto_receipts_settings_url()` names the one the user may open.
+- The row asks for attention while the switch is on with no till named, or with one that cannot be used any more.
 
 ## Where is it kept?
 - Two `config_text` rows: `erp_auto_receipts` ('1' is on; missing or anything else is off) and `erp_auto_receipt_tills`, one JSON row: payment method, then currency code, to till id.
@@ -40,4 +40,4 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 Tests: `tests/erp_auto_receipts_test.php`.
 
-Related: docs/memory/erp/erp-auto-receipts-writer.md, docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md
+Related: docs/memory/erp/erp-auto-receipt-on-payment.md, docs/memory/erp/erp-auto-receipts-writer.md, docs/memory/erp/erp-settings-cards.md, docs/memory/erp/erp-awaiting-transfer-orders.md, docs/memory/erp/erp-till-inactive-payments.md

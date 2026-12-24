@@ -14,7 +14,7 @@ module: pasted_address
 - Also ones with long dashes, direction marks and zero-width characters, and `90 0532…`. `pg_sms_number_sql()` strips the same list (`pg_sms_number_separators()`) from a column.
 
 ## How does a panel search find a phone?
-- `pg_phone_search_digits()` (`includes/fn/sms.php`): seven digits or more, without +90 / 0090 / 0. `pg_phone_search_column()` puts it in a list's search columns.
+- `pg_phone_search_digits()` (`includes/fn/sms.php`): seven digits or more, without +90 / 0090 / 0. `pg_phone_search_national()` also drops any other country's code; `pg_phone_search_column()` and `pg_phone_search_or_sql()` look for that part. The order list's phone boxes and the order report still ask by the digits alone.
 - Used by the Contacts search and its three phone filters. Fewer digits are looked for as typed.
 
 ## What does `?email=` of the API accept?

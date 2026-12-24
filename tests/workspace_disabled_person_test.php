@@ -158,7 +158,7 @@ function test_workspace_disabled_person_conversation_is_asked_at_each_mail()
 		$back = strpos($source, '$conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now)');
 
 		pg_assert_true($back !== false, $name . '() asks whether the holder is gone');
-		pg_assert_true($back < strpos($source, "'mail_customer'"), $name . '() asks before it tells the holder');
+		pg_assert_true($back < strpos($source, 'ws_mail_notice_tell('), $name . '() asks before it tells the holder');
 	}
 
 	pg_assert_true(strpos(pg_test_function_source('ws_mail_ingest'), 'ws_gone_mail_take_back(') < strpos(pg_test_function_source('ws_mail_ingest'), 'ws_mail_away_reply('), 'and before the away text');

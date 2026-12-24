@@ -92,7 +92,7 @@ function pg_maintenance_scan_fix_map()
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
         'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
-        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Card Orders', 'Session Storage', 'Shop Prices',
+        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Card Orders', 'Automatic E-mails', 'Session Storage', 'Shop Prices',
     ) as $key) {
         $check[$key] = $none;
     }
@@ -803,8 +803,8 @@ function pg_maintenance_scan_due(array $state, $now)
  * comes and goes at every release, Operations Alerts is only the record of
  * alerts already sent, and the rest are facts with an operations alert of
  * their own (backup_stale, cron_stalled, storage_unreachable, integrity,
- * cert_expiring, webhook_failing). They stay on the list and in its counts.
- * Pure.
+ * cert_expiring, webhook_failing) or a bell line (Automatic E-mails). They
+ * stay on the list and in its counts. Pure.
  *
  * @return string[]
  */
@@ -819,6 +819,7 @@ function pg_maintenance_scan_untold_ids()
         'check:Directory File Integrity',
         'check:SSL Status',
         'check:Webhooks',
+        'check:Automatic E-mails',
     );
 }
 

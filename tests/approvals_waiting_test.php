@@ -193,7 +193,8 @@ function ws_rights_for_id($id) { return array("id" => $id); }
 function ws_can_post_channel($viewer, $channel) { return true; }
 function ws_notify($user_id, $kind, $about) { $GLOBALS["notified"][] = $about["message_id"]; }
 $soon = array("channel_id" => 3, "created_by" => 2, "closes_at" => time() + 3600);
-$answers = array(array(), array($soon + array("id" => 1, "message_id" => 60), $soon + array("id" => 2, "message_id" => 61)));
+// The reads in turn: past their deadline, left open by an earlier clear, near their deadline.
+$answers = array(array(), array(), array($soon + array("id" => 1, "message_id" => 60), $soon + array("id" => 2, "message_id" => 61)));
 $source = file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/approvals.php");
 $start = strpos($source, "function ws_approvals_run(");
 $body = substr($source, $start, strpos($source, "\n}", $start) - $start + 2);

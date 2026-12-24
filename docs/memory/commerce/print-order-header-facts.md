@@ -4,7 +4,7 @@ description: The printed order (print_order.php) carries the order screen's tax 
 ---
 
 ## Which order screen facts does the printed order carry?
-- Billing column: `VKN / TCKN` and `Tax Office` from the contact (`contacts.tax_number`, `tax_office`), each only with a value.
+- Billing column: the tax number (`VKN / TCKN` on a Turkish store) and `Tax Office` from the contact (`contacts.tax_number`, `tax_office`), each only with a value.
 - Payment: an order with `erp_on_account = 1` reads "Put on account" (stored as `Offline Payment`) in the header and in the payment card.
 - Status line: "(Awaiting bank transfer)", "(On account)" or "(Payment pending on PayPal)" while unpaid, through `pg_order_awaiting_payment()` / `pg_order_payment_pending()`, only when the row has `paid_at`; a cancelled order adds its reason and time. These are read right after the first fetch, before `$row` is reused.
 - Header payment block (`$output_print_payment`): method, special offer code, reference code and currency print even without a payment method (a free order's offer code); currency only with multi-currency on and a stored code.

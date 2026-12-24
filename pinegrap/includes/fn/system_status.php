@@ -2383,6 +2383,7 @@ function get_system_status_checks()
     //   globe     → CORS preflight         hdd-network → unlisted proxy
     //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
+    //   mailbox   → automatic e-mails
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2448,6 +2449,7 @@ function get_system_status_checks()
         'Payment Mode'             => 'Payments',
         'Unpaid Transfers'         => 'Transfers',
         'Card Orders'              => 'Card orders',
+        'Automatic E-mails'        => 'Auto E-mails',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2492,6 +2494,7 @@ function get_system_status_checks()
         'Payment Mode',
         'Unpaid Transfers',
         'Card Orders',
+        'Automatic E-mails',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5209,6 +5212,26 @@ function get_system_status_checks()
                 OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $card_orders_bare['orders'][0]['id']
             );
         }
+    }
+
+    // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
+    //
+    // A tile only while a profile of automatic e-mails is on and the campaign
+    // job is off or has not run for a day. Scheduled Tasks passes over a job
+    // its own setting stops. Reported, not scored, like Product Feeds.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+    $automatic_mail = pg_automatic_mail_status(time());
+
+    if ($automatic_mail !== null) {
+        $output .= $makeIcon(
+            'bi-mailbox',
+            'fg-warning',
+            'Automatic E-mails',
+            pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
+            lang('Not sent'),
+            pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
     }
 
     // The fallback carrier, when the site names one.

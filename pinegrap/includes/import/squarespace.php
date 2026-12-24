@@ -683,7 +683,7 @@ function pg_import_squarespace_address($row)
 
 /**
  * The contact item of a customers row. No column says the person agreed to
- * marketing mail, so opt_in is false. Pure.
+ * marketing mail or was asked, so opt_in is null. Pure.
  *
  * @param array $row
  * @param int   $line
@@ -709,7 +709,7 @@ function pg_import_squarespace_customer($row, $line)
         'mobile_phone'       => '',
         'description'        => '',
     ), pg_import_squarespace_address($row), array(
-        'opt_in' => false,
+        'opt_in' => null,
         'tags'   => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
     ));
 

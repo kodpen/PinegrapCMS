@@ -82,52 +82,18 @@ function pg_order_paid_mail_body(array $data)
 }
 
 /**
- * Whether the mail links to the order: only an order that belongs to an
- * account that still exists can be opened, by signing in to it. The user of
- * a counter sale is the member of staff who rang it up. Pure.
+ * The address the mail's link opens, '' for no link: only an order of an
+ * account that still exists can be opened, by signing in to it. The receipt
+ * mail's rule for its order button.
  *
- * @param array $order   orders row: user_id, type
- * @param bool  $account whether the order's account exists
- * @return bool
- */
-function pg_order_paid_mail_linked(array $order, $account)
-{
-    return $account && ((int) ($order['user_id'] ?? 0) > 0) && ((string) ($order['type'] ?? '') !== 'local');
-}
-
-/**
- * Whether the account an order belongs to exists: the rule of the receipt
- * mail's order button (pg_order_mail_button_drawn()) where it is installed.
- *
- * @param array $order orders row: id, user_id
- * @return bool
- */
-function pg_order_paid_mail_account(array $order)
-{
-    $button = PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php';
-
-    if (is_file($button)) {
-        require_once($button);
-    }
-
-    if (function_exists('pg_order_mail_button_drawn')) {
-        return (bool) pg_order_mail_button_drawn((int) $order['id']);
-    }
-
-    $user_id = (int) ($order['user_id'] ?? 0);
-
-    return ($user_id > 0) && ((int) db_value("SELECT user_id FROM user WHERE user_id = '" . $user_id . "'") > 0);
-}
-
-/**
- * The address the mail's link opens, '' for no link.
- *
- * @param array $order orders row: id, user_id, type
+ * @param array $order orders row: id
  * @return string
  */
 function pg_order_paid_mail_url(array $order)
 {
-    if (!pg_order_paid_mail_linked($order, pg_order_paid_mail_account($order))) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+
+    if (!pg_order_mail_button_drawn((int) $order['id'])) {
         return '';
     }
 

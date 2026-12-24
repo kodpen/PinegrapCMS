@@ -1967,7 +1967,7 @@ function ws_refs_resolve($viewer, $tokens)
     $date_out = function ($value) {
         $time = is_numeric($value) ? (int) $value : strtotime((string) $value);
 
-        return ($time > 0) ? date('d.m.Y', $time) : '';
+        return ($time > 0) ? pg_short_time_text($time, 'date') : '';
     };
 
     if (!empty($ids['user'])) {
@@ -2399,7 +2399,7 @@ function ws_refs_resolve($viewer, $tokens)
 
             if ($open) {
                 $time = strtotime((string) $row['start_time']);
-                $when = ($time > 0) ? date(((int) $row['all_day'] === 1) ? 'd.m.Y' : 'd.m.Y H:i', $time) : '';
+                $when = ($time > 0) ? pg_short_time_text($time, ((int) $row['all_day'] === 1) ? 'date' : 'date_and_time') : '';
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
                     trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
@@ -2458,8 +2458,8 @@ function ws_refs_resolve($viewer, $tokens)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {
-                $from = date('d.m.Y', (int) $row['starts_at']);
-                $to = date('d.m.Y', (int) $row['ends_at']);
+                $from = pg_short_time_text((int) $row['starts_at'], 'date');
+                $to = pg_short_time_text((int) $row['ends_at'], 'date');
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
                     trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
@@ -2825,7 +2825,8 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             } elseif ($query === '') {
                 $where = "1 = 1";
             } else {
-                $where = ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'));
+                $where = '(' . ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'))
+                    . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
             }
 
             $found = pg_cart_quotes_ready()
@@ -2837,7 +2838,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%')
+                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $query) . ")
                 ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
             break;
 
@@ -2864,11 +2865,14 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             break;
 
         case 'erp_quote':
-            $found = ws_erp_quotes_readable()
-                ? db_values("SELECT q.id FROM erp_quotes q LEFT JOIN erp_accounts a ON a.id = q.account_id
-                    WHERE " . ws_ref_search_like_sql($query, array('a.title'), array('q.full_number')) . "
-                    ORDER BY q.id DESC LIMIT " . $limit)
-                : array();
+            // Found by what the list of quotes finds them by.
+            if (ws_erp_quotes_readable()) {
+                $where = erp_quote_search_sql($query, pg_list_search_connection_charset());
+
+                $found = db_values("SELECT q.id FROM erp_quotes q
+                    WHERE " . (($where !== '') ? $where : '1 = 1') . "
+                    ORDER BY q.id DESC LIMIT " . $limit);
+            }
             break;
 
         case 'calendar_event':
@@ -3064,7 +3068,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
         $tasks = (array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $task_ids) . ") AND " . ws_task_live_sql() . " ORDER BY (status IN ('done', 'cancelled')), due_date IS NULL, due_date, id DESC");
         $assignees = ws_task_assignees_map(array_keys($task_ids));
 
-        foreach (ws_tasks_with_field_lines($tasks) as $task) {
+        foreach (ws_tasks_with_parts($tasks) as $task) {
             $task_id = (int) $task['id'];
 
             if (!ws_can_see_task($viewer, $task, $assignees[$task_id] ?? array())) {

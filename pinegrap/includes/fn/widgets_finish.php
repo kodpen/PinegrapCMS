@@ -628,6 +628,144 @@ function _pg_sw_finish_tag_add_classes($open, $classes)
     return preg_replace('#(\sclass="[^"]*)"#', '$1 ' . $classes . '"', $open, 1);
 }
 
+// ── A box the widget adds by itself ────────────────────────────────────────
+// A renderer prints some boxes on its own while the design shows them
+// nowhere (the applied offers of a cart). What the design shows is known
+// only here: a condition, an empty list or a display class may hide the copy
+// it holds. So the renderer marks every copy the design draws
+// (pg_sw_box_mark(), and pg_sw_list_span() each row of a list of the same
+// things), writes its own beside them (pg_sw_box_auto()), and
+// pg_sw_box_settle() keeps that one for the screen sizes no copy stands at.
+
+// The box a list's rows show, or ''.
+function pg_sw_box_of_list($source)
+{
+    $boxes = array('cart.offers' => 'offers', 'checkout.offers' => 'offers', 'checkout.suggestions' => 'suggestions');
+    return isset($boxes[$source]) ? $boxes[$source] : '';
+}
+
+// $html marked as a copy of the box $key; an empty one is no copy.
+function pg_sw_box_mark($key, $html)
+{
+    if (trim((string)$html) === '') return (string)$html;
+    $id = pg_sw_marker_nonce() . ':' . $key . '-->';
+    return '<!--pg-box:' . $id . $html . '<!--/pg-box:' . $id;
+}
+
+// $html marked as the copy of the box $key the widget adds by itself.
+function pg_sw_box_auto($key, $html)
+{
+    if (trim((string)$html) === '') return '';
+    $id = pg_sw_marker_nonce() . ':' . $key . '-->';
+    return '<!--pg-auto:' . $id . $html . '<!--/pg-auto:' . $id;
+}
+
+// The screen sizes an element's display classes hide it at, one bool for
+// each of Bootstrap's six sizes, smallest first.
+function pg_sw_box_class_hidden($class)
+{
+    $sizes  = array('', 'sm', 'md', 'lg', 'xl', 'xxl');
+    $at     = array();
+    if (preg_match_all('/(?<!\S)d-(?:(sm|md|lg|xl|xxl)-)?(none|block|flex|grid|table|table-row|table-cell|inline|inline-block|inline-flex|inline-grid)(?!\S)/', (string)$class, $m, PREG_SET_ORDER)) {
+        // d-none is written after the others, so it wins at its size.
+        foreach ($m as $one) $at[$one[1]] = !empty($at[$one[1]]) || $one[2] === 'none';
+    }
+    $out    = array();
+    $hidden = false;
+    foreach ($sizes as $size) {
+        if (isset($at[$size])) $hidden = $at[$size];
+        $out[] = $hidden;
+    }
+    return $out;
+}
+
+// The sizes what stands at offset $at of $html is hidden at by the display
+// classes of the elements around it.
+function pg_sw_box_hidden_at($html, $at)
+{
+    $none   = array_fill(0, 6, false);
+    $before = substr($html, 0, $at);
+    if (!preg_match('/\bd-(?:[a-z]+-)?none\b/', $before)) return $none;
+    $tags = '~<!--.*?-->|<(script|style|textarea)\b[^>]*>.*?</\1\s*>|<(/?)([a-z][a-z0-9-]*+)((?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+)>~is';
+    if (!preg_match_all($tags, $before, $m, PREG_SET_ORDER)) return $none;
+    $void = array_flip(array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'));
+    $open = array();
+    foreach ($m as $tag) {
+        if (!isset($tag[3])) continue;
+        $name = strtolower($tag[3]);
+        if ($tag[2] === '/') {
+            // An end tag closes what was left open inside its element.
+            for ($i = count($open) - 1; $i >= 0 && $open[$i][0] !== $name; $i--);
+            if ($i >= 0) array_splice($open, $i);
+        } elseif (!isset($void[$name])) {
+            $open[] = array($name, preg_match('/\sclass\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $tag[4], $c) ? end($c) : '');
+        }
+    }
+    foreach ($open as $element) {
+        foreach (pg_sw_box_class_hidden($element[1]) as $i => $hidden) $none[$i] = $none[$i] || $hidden;
+    }
+    return $none;
+}
+
+// The display classes that show an element at the sizes set in $show and
+// hide it at the others ('' when it shows at all of them).
+function pg_sw_box_show_class($show)
+{
+    $out   = array();
+    $shown = true;
+    foreach (array('', 'sm-', 'md-', 'lg-', 'xl-', 'xxl-') as $i => $size) {
+        if ((bool)$show[$i] === $shown) continue;
+        $shown = (bool)$show[$i];
+        $out[] = 'd-' . $size . ($shown ? 'block' : 'none');
+    }
+    return implode(' ', $out);
+}
+
+// Each box the widget added by itself (pg_sw_box_auto()) kept where no copy
+// the design draws stands: everywhere without one, nowhere beside one seen
+// at every size, else at the sizes it is hidden at. A copy left without
+// content stands nowhere. The markers are taken out.
+function pg_sw_box_settle($html, $nonce)
+{
+    if (!is_string($html) || strpos($html, $nonce) === false) return $html;
+    $open = '<!--pg-auto:' . $nonce . ':';
+    $pos  = 0;
+    while (($at = strpos($html, $open, $pos)) !== false) {
+        $head  = strpos($html, '-->', $at);
+        $key   = substr($html, $at + strlen($open), $head - $at - strlen($open));
+        $close = '<!--/pg-auto:' . $nonce . ':' . $key . '-->';
+        $end   = strpos($html, $close, $head);
+        if ($end === false) break;
+
+        $missing = array_fill(0, 6, true);
+        $mark    = '<!--pg-box:' . $nonce . ':' . $key . '-->';
+        $from    = 0;
+        while (($c = strpos($html, $mark, $from)) !== false) {
+            $from = $c + strlen($mark);
+            $stop = strpos($html, '<!--/pg-box:' . $nonce . ':' . $key . '-->', $from);
+            $body = substr($html, $from, ($stop === false ? strlen($html) : $stop) - $from);
+            if (!pg_sw_has_content($body)) continue;
+            // Judged where its first words stand, so the classes of its own
+            // element count.
+            $words = preg_match('/^(?:\s|<!--.*?-->|<[^>]*>)*/s', $body, $w) ? strlen($w[0]) : 0;
+            foreach (pg_sw_box_hidden_at($html, $from + ($words < strlen($body) ? $words : 0)) as $i => $hidden) {
+                $missing[$i] = $missing[$i] && $hidden;
+            }
+        }
+
+        $box = '';
+        if (in_array(true, $missing, true)) {
+            $box   = substr($html, $head + 3, $end - $head - 3);
+            $class = pg_sw_box_show_class($missing);
+            if ($class !== '') $box = '<div class="' . $class . '">' . $box . '</div>';
+        }
+        $html = substr($html, 0, $at) . $box . substr($html, $end + strlen($close));
+        $pos  = $at + strlen($box);
+    }
+    $out = preg_replace('/<!--\/?pg-(?:box|auto):' . preg_quote($nonce, '/') . ':[a-z]+-->/', '', $html);
+    return ($out === null) ? $html : $out;
+}
+
 // The finish pass of one widget's markup. What the renderer published for
 // its lists is taken first, so nothing outlives the pass. Its stages, in
 // order:
@@ -648,7 +786,9 @@ function _pg_sw_finish_tag_add_classes($open, $classes)
 //      (pg_sw_finish_hide_empty());
 //   5. every marker, carrier and cut point of this request still standing
 //      taken out;
-//   6. each record's edit pencil put in the first element the record kept
+//   6. a box the widget adds by itself kept where the design shows none
+//      (pg_sw_box_settle());
+//   7. each record's edit pencil put in the first element the record kept
 //      (pg_sw_finish_place_chips()), then any pencil marker left taken out.
 // Markup that holds neither a marker of this request nor a position token
 // comes back as it was, but for stage 4 outside the judged kinds; markup
@@ -685,6 +825,7 @@ function pg_sw_finish_widget_html($html, $scope)
     $html = str_replace(array(pg_sw_finish_cut_shell($nonce), pg_sw_finish_cut_mark($nonce)), '', $html);
     $out  = preg_replace('/<!--\/?pg-(?:if|cv):' . preg_quote($nonce, '/') . ':[^>]*?-->/', '', $html);
     if ($out !== null) $html = $out;
+    $html = pg_sw_box_settle($html, $nonce);
 
     $html = pg_sw_finish_place_chips($html, $nonce);
     $out  = preg_replace('/<!--\/?pg-chip:' . preg_quote($nonce, '/') . ':[^>]*?-->/', '', $html);

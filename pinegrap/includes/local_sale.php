@@ -331,7 +331,7 @@ function local_sale_line_rate($item)
  */
 function local_sale_line_tax($item)
 {
-    return pg_tax_apply_rate((int) $item['price'] * (int) $item['quantity'], local_sale_line_rate($item));
+    return pg_local_order_round(pg_tax_apply_rate(pg_local_order_round($item['price']) * (int) $item['quantity'], local_sale_line_rate($item)));
 }
 
 /**
@@ -369,11 +369,11 @@ function local_sale_lines($order_id, $account_id = 0)
     $lines = pg_local_order_lines((array) $rows);
 
     foreach ($lines as $index => $line) {
-        $list = (int) $line['list_price'];
+        $list = pg_local_order_round($line['list_price']);
 
         $lines[$index]['agreed'] = in_array((int) $line['id'], $agreed, true);
         $lines[$index]['unit_list'] = $list;
-        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : ($list + pg_tax_apply_rate($list, $line['rate']));
+        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : pg_local_order_unit_gross($list, $line['rate']);
     }
 
     return $lines;
@@ -1213,7 +1213,9 @@ function local_sale_methods()
 /**
  * The parts of a split payment as the screen sent them: two at most, each a
  * way of paying, a till and an amount in kurus. What is left of the total
- * stays on the account.
+ * stays on the account. In a currency without decimals each part counts as
+ * whole units; parts that only their rounding takes past the total are held
+ * to it.
  *
  * @param mixed $raw    JSON text or an array
  * @param int   $total  The sale's total, kurus
@@ -1225,9 +1227,16 @@ function local_sale_split_parts($raw, $total)
     $allowed = array('cash', 'card', 'transfer', 'cheque', 'other');
     $parts = array();
     $sum = 0;
+    $sent = 0;
 
     foreach (is_array($decoded) ? array_slice($decoded, 0, 2) : array() as $part) {
-        $amount = (int) ($part['amount'] ?? 0);
+        $given = (int) ($part['amount'] ?? 0);
+        $sent += max(0, $given);
+        $amount = pg_local_order_round($given);
+
+        if ((pg_local_order_round($sent) <= (int) $total) && ($sum + $amount > (int) $total)) {
+            $amount = (int) $total - $sum;
+        }
 
         if ($amount <= 0) {
             continue;
@@ -1486,8 +1495,10 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $label = local_sale_product_label($line);
 
         // A picture deleted in the File Manager leaves image_name behind; the
-        // row then keeps the placeholder instead of an empty grey box.
-        $image = ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name'])))
+        // row then keeps the placeholder instead of an empty grey box. One on
+        // another site has no file here and is drawn by its own address.
+        $image = ((pg_product_picture_outside($line['image_name']) !== '')
+            || ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name']))))
             ? '<img class="pg-sale-thumb" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image_name']))) . '" alt="" loading="lazy" width="40" height="40">'
             : '<span class="pg-sale-thumb" aria-hidden="true"><i class="bi bi-box-seam"></i></span>';
 

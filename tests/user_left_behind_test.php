@@ -93,6 +93,41 @@ function test_user_disable_question()
 	);
 }
 
+// The save that disabled the account: one text, '' when nothing is left.
+function test_user_disabled_text()
+{
+	pg_assert_same('', pg_user_disabled_text(array('tasks' => 3, 'notes' => 1, 'tables' => 1, 'flows' => 0), array()), 'the plain notice');
+	pg_assert_same(
+		'What stops while it is disabled: running flows: 1; the person\'s applications (Site API): 4. They go on when it is enabled again.'
+		. ' Bookings ahead with this person, which stay as they are: 1,200.'
+		. ' "can@agency.test" is still a recipient of the site\'s e-mails in: Alert recipients, Order Receipt BCC (13). Change it where it should stop.',
+		pg_user_disabled_text(
+			array('flows' => 1, 'keys' => 4, 'bookings' => 1200),
+			array('can@agency.test' => array('Alert recipients' => 0, 'Order Receipt BCC' => 13))
+		),
+		'what stops, the bookings and the recipients, each place counted'
+	);
+	pg_assert_same(
+		'"can@agency.test" is still a recipient of the site\'s e-mails in: Alert recipients. Change it where it should stop.',
+		pg_user_disabled_text(array(), array('can@agency.test' => array('Alert recipients' => 0)))
+	);
+}
+
+function test_user_disabled_text_and_recipients_on_edit_user()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+
+	$was = strpos($edit, '$was_disabled = pg_user_id_is_disabled($audit_user_id);');
+	$save = strpos($edit, 'pg_user_update($audit_user_id');
+	$told = strpos($edit, 'if (!$was_disabled && pg_user_id_is_disabled($audit_user_id))');
+
+	pg_assert_true(($was !== false) && ($told !== false) && ($was < $save) && ($save < $told), 'only the save that disabled it tells, once it is stored');
+	pg_assert_contains("lang('The user has been saved.') . ((\$disabled_text !== '') ? ' ' . h(\$disabled_text) : '')", $edit, 'in the one notice, escaped');
+
+	pg_assert_contains("pg_mail_recipients_left(array(\$row['user_email'] ?? ''))", $edit, 'the Delete question names the recipients');
+	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has)', $edit);
+}
+
 function test_user_questions_are_wired()
 {
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');

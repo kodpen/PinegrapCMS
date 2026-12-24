@@ -123,7 +123,14 @@
         return (response.status === 503) ? Promise.resolve(null) : response.json();
     }
 
-    var rules = { HOLD_MS: HOLD_MS, counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard };
+    // Whether one of the page's error boxes tells of a refused save. A box a
+    // screen keeps for a later fault, empty or put away, tells nothing.
+    //   text: what it says; away: it or what holds it is .d-none or [hidden]
+    function tellsError(text, away) {
+        return !away && (String(text).trim() !== '');
+    }
+
+    var rules = { HOLD_MS: HOLD_MS, tellsError: tellsError, counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = rules;
@@ -536,6 +543,14 @@
         }
     }
 
+    // A page that says its form was stored ([data-pg-form-saved], the sheet
+    // with an application's new key) reports a fault beside the save, not of it.
+    function showsError() {
+        return !doc.querySelector('[data-pg-form-saved]') && Array.prototype.some.call(doc.querySelectorAll('.software_error, .alert.theme-danger, .invalid-feedback.d-block'), function (box) {
+            return tellsError(box.textContent, !!box.closest('.d-none, [hidden]'));
+        });
+    }
+
     function start() {
         var host = doc.getElementById('pg-preloader');
         var list = forms();
@@ -553,7 +568,7 @@
         try {
             var here = root.sessionStorage.getItem(REFUSED) === root.location.pathname;
 
-            if (here && list.length && (cameBack() || doc.querySelector('.software_error, .alert.theme-danger, .invalid-feedback.d-block'))) {
+            if (here && list.length && (cameBack() || showsError())) {
                 list.forEach(function (form) {
                     record(form).refused = true;
                 });
