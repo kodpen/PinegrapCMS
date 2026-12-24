@@ -5041,6 +5041,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $part_note = pg_bundle_part_note($product_id);
     $part_note = ($part_note !== '') ? '<div class="alert theme-warning" role="alert">' . $part_note . '</div>' : '';
 
+    $price_gaps = pg_bundle_price_gaps_note($product_id);
+
     $pricing     = (isset($values['bundle_pricing']) && ($values['bundle_pricing'] === 'sum')) ? 'sum' : 'fixed';
     $discount_bp = isset($values['bundle_discount_bp']) ? (int) $values['bundle_discount_bp'] : 0;
     $discount    = ($discount_bp > 0) ? str_replace('.', pg_number_separators()['decimal'], rtrim(rtrim(number_format($discount_bp / 100, 2, '.', ''), '0'), '.')) : '';
@@ -5080,6 +5082,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                     </div>
                                                     <div class="col-12 my-3">
                                                         ' . $refused . $waits . '
+                                                        <div class="alert theme-info" role="status" id="pg_pb_bundle_price_gaps"' . ((($pricing === 'sum') && ($price_gaps !== '')) ? '' : ' hidden') . '>' . $price_gaps . '</div>
                                                         <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
                                                         <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
                                                             <thead><tr><th>' . lang('Product') . '</th><th>' . lang('Quantity') . '</th><th></th></tr></thead>

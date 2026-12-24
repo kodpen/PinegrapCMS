@@ -213,6 +213,24 @@ function test_bundle_parts_told_preorder_in_the_mail()
 	pg_assert_same('', pg_preorder_order_line_label(array('preorder' => '0') + $row, '2026-12-24', true, 'customer'), 'from stock');
 }
 
+function test_bundle_parts_told_price_gaps()
+{
+	pg_assert_same('', pg_bundle_price_gaps_html(array('markets' => array(), 'accounts' => array()), true));
+
+	$html = pg_bundle_price_gaps_html(array('markets' => array('Germany', 'A&B', 'C', 'D', 'E', 'F', 'G'), 'accounts' => array('Dealer <1>')), true);
+	pg_assert_contains('Germany, A&amp;B, C, D, E and 2 more', $html);
+	pg_assert_contains('Dealer &lt;1&gt;', $html);
+	pg_assert_contains('converted', $html, 'what the bundle costs there');
+
+	$counted = pg_bundle_price_gaps_html(array('markets' => array(), 'accounts' => array('Dealer', 'Other')), false);
+	pg_assert_false(strpos($counted, 'Dealer') !== false, 'no account name without the right to the accounts');
+	pg_assert_contains('(accounts: 2)', $counted);
+	pg_assert_false(strpos($counted, 'markets') !== false);
+
+	$card = pg_market_prices_card_html(array(3 => array('name' => 'DE', 'currency_code' => 'EUR', 'enabled' => 1)), array(), array(), '<p>N</p>');
+	pg_assert_contains('role="status"><p>N</p>', $card);
+}
+
 // Page, HTML mail and plain text take it from the receipt's notes; a layout
 // of the page's own without the place gets it above the order.
 // The order's screen tells staff what to hand over.

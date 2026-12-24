@@ -604,6 +604,18 @@ function pg_bundle_price_is_summed($row)
 }
 
 /**
+ * pg_bundle_price_is_summed() of a stored product.
+ *
+ * @param int $product_id
+ * @return bool
+ */
+function pg_bundle_summed($product_id)
+{
+    return ((int) $product_id > 0) && pg_bundles_ready()
+        && pg_bundle_price_is_summed(db_item("SELECT bundle, bundle_pricing FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1"));
+}
+
+/**
  * Refresh every bundle: after a product import, which writes stock and
  * prices without the per-product hooks.
  *

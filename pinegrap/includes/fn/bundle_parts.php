@@ -303,6 +303,104 @@ function pg_bundle_order_gift_lines($order_id)
 }
 
 /**
+ * The markets and the accounts in which a product of a bundle has a price of
+ * its own and the bundle has none. There a bundle priced as the sum of its
+ * products still costs the sum of their unit prices. An account that buys at
+ * another account's prices is left out: its own rows are not read.
+ *
+ * @param int $bundle_id
+ * @return array markets, accounts: names in order
+ */
+function pg_bundle_price_gaps($bundle_id)
+{
+    $bundle_id = (int) $bundle_id;
+    $gaps = array('markets' => array(), 'accounts' => array());
+
+    if (($bundle_id <= 0) || !pg_bundles_ready()) {
+        return $gaps;
+    }
+
+    if (pg_market_prices_ready()) {
+        $gaps['markets'] = (array) db_values(
+            "SELECT DISTINCT markets.name
+            FROM product_bundle_items
+            INNER JOIN market_prices ON market_prices.product_id = product_bundle_items.product_id
+            INNER JOIN markets ON markets.id = market_prices.market_id
+            WHERE (product_bundle_items.bundle_id = '" . $bundle_id . "')
+                AND NOT EXISTS (SELECT 1 FROM market_prices AS own
+                    WHERE own.product_id = '" . $bundle_id . "' AND own.market_id = market_prices.market_id)
+            ORDER BY markets.name");
+    }
+
+    if (defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_account_prices', 'discount_rate')) {
+        $gaps['accounts'] = (array) db_values(
+            "SELECT erp_accounts.title
+            FROM product_bundle_items
+            INNER JOIN erp_account_prices ON erp_account_prices.product_id = product_bundle_items.product_id
+            INNER JOIN erp_accounts ON erp_accounts.id = erp_account_prices.account_id
+            WHERE (product_bundle_items.bundle_id = '" . $bundle_id . "')
+                AND ((erp_account_prices.price > 0) OR (erp_account_prices.discount_rate > 0))"
+                . (pg_schema_has('erp_accounts', 'price_account_id') ? "
+                AND (erp_accounts.price_account_id IN (0, erp_accounts.id))" : '') . "
+                AND NOT EXISTS (SELECT 1 FROM erp_account_prices AS own
+                    WHERE own.product_id = '" . $bundle_id . "' AND own.account_id = erp_account_prices.account_id
+                        AND ((own.price > 0) OR (own.discount_rate > 0)))
+            GROUP BY erp_accounts.id, erp_accounts.title
+            ORDER BY erp_accounts.title, erp_accounts.id");
+    }
+
+    return $gaps;
+}
+
+/**
+ * pg_bundle_price_gaps() in words: where the bundle has no price of its own
+ * and what it costs there. HTML paragraphs, '' for no gap. Pure but for the
+ * language.
+ *
+ * @param array $gaps     pg_bundle_price_gaps()
+ * @param bool  $accounts whether the reader may see the names of accounts;
+ *                        without it they are counted
+ * @return string
+ */
+function pg_bundle_price_gaps_html($gaps, $accounts)
+{
+    $said = array();
+
+    if (!empty($gaps['markets'])) {
+        $said[] = lang(array(
+            'string' => 'A product in this bundle has a fixed price in these markets and the bundle has none: {var:1}. There the bundle costs the sum of the products\' unit prices less the discount, converted. Type a price for the bundle if it should cost something else.',
+            'vars'   => array(pg_bundle_names_cut(array_map('h', $gaps['markets'])))));
+    }
+
+    if (!empty($gaps['accounts'])) {
+        $said[] = $accounts
+            ? lang(array(
+                'string' => 'A product in this bundle has a price of its own for these accounts and the bundle has none: {var:1}. For them the bundle is priced from the sum of the products\' unit prices less the discount. Add the bundle to their prices if it should cost something else.',
+                'vars'   => array(pg_bundle_names_cut(array_map('h', $gaps['accounts'])))))
+            : lang(array(
+                'string' => 'A product in this bundle has a price of its own for some accounts and the bundle has none (accounts: {var:1}). For them the bundle is priced from the sum of the products\' unit prices less the discount.',
+                'vars'   => array(count($gaps['accounts']))));
+    }
+
+    return implode('', array_map(function ($sentence) {
+        return '<p class="mb-1">' . $sentence . '</p>';
+    }, $said));
+}
+
+/**
+ * pg_bundle_price_gaps_html() of a stored bundle, for the signed-in reader.
+ *
+ * @param int $bundle_id
+ * @return string
+ */
+function pg_bundle_price_gaps_note($bundle_id)
+{
+    $user = isset($GLOBALS['user']) ? $GLOBALS['user'] : null;
+
+    return pg_bundle_price_gaps_html(pg_bundle_price_gaps($bundle_id), pg_return_erp_hand_off($user));
+}
+
+/**
  * Tells the channels of the bundles that hold a product that they ship on
  * another day, after a save that moved the product's own: their stock and
  * price did not change, so nothing else queues them.
