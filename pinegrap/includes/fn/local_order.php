@@ -838,7 +838,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // 6. Tell whoever is subscribed, the same event a web order raises.
     if (function_exists('pg_announce')) {
-        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number));
+        // The till takes no note.
+        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number, 'notes' => ''));
     }
 
     // The purchase for the ad services with "Send counter sales" on: only

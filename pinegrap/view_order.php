@@ -395,6 +395,7 @@ if (!$_POST) {
     $custom_field_1 = $row['custom_field_1'] ?? '';
     $custom_field_2 = $row['custom_field_2'] ?? '';
     $po_number = $row['po_number'] ?? '';
+    $order_note = $row['notes'] ?? '';
     $payment_method = $row['payment_method'];
     $ip_address = $row['ip_address'];
     $parasut_invoice_id  = $row['parasut_invoice_id']  ?? '';
@@ -2963,6 +2964,19 @@ if (!$_POST) {
         }
     }
 
+    // The buyer's note, the card the Pack screen shows a parcel's note in: it
+    // stands above the shipments, to be read before anything is packed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    $output_note_text = pg_order_note_html($order_note);
+    $output_note_card = ($output_note_text === '') ? '' :
+        '<section class="pg-kind-card pg-tone-amber" id="order_note" aria-labelledby="order_note_title">
+            <div class="pg-kind-head">
+                <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pencil"></span></span>
+                <h2 class="pg-kind-label mb-0" id="order_note_title">' . h(lang('Buyer\'s note')) . '</h2>
+            </div>
+            <div class="pg-kind-body text-break" dir="auto">' . $output_note_text . '</div>
+        </section>';
+
     // The Payment card (board O1, mark 4): its title carries the payment
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
@@ -3128,6 +3142,7 @@ if (!$_POST) {
                              room), the ERP documents, then the later cards. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="d-flex flex-column gap-7">
+                                ' . $output_note_card . '
                                 ' . (($output_shipping_details !== '') ? '<div class="pg-order-shipments">' . $output_shipping_details . '</div>' : '') . '
                                 ' . $output_payment_card . '
                                 ' . pg_order_view_card_flush($output_erp_card) . '

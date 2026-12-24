@@ -1515,6 +1515,11 @@ function _eo_apply_field_bindings(&$tree, $lf, $ship_rid = 0, &$renamed = null)
             $tree['props']['cssClass'] = 'form-control';
         }
 
+        if ($field === 'notes') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+            pg_order_note_box_limit($tree);
+        }
+
         // Pre-fill value from liveform session. Skip for type=submit/button
         // (those are action triggers, not data fields).
         if ($lf && $tag_lc !== 'button') {

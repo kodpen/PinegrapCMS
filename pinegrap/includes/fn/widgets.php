@@ -9536,7 +9536,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__order_surcharge^^       formatted (card surcharge)
 //   ^^__order_item_count^^      # of distinct line items
 //   ^^__order_unit_count^^      total units across all items
-//   ^^__order_notes^^           visitor's notes (nl2br'd)
+//   ^^__order_notes^^           the buyer's note (nl2br'd)
 //
 //   ^^__payment_method^^        raw key (Credit/Debit Card / PayPal Express / Offline)
 //   ^^__payment_method_pretty^^ localised label
@@ -9751,12 +9751,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Security: verify the order belongs to the current logged-in user
     // (orders.user_id is the FK to users — initialize_order() maintains it).
     //
-    // Note on optional columns: `notes` is NOT in the legacy DB schema (only
-    // added in some upgrade installs); `member_id` lives on `contacts` not
-    // `orders`. Both are queried defensively via a separate query that
-    // tolerates missing columns / no contact row — so the order view widget
-    // never fatals on a vanilla install. The base SELECT below contains
-    // ONLY columns guaranteed by the legacy schema (data/backups/*/sql.sql).
+    // `notes` (pg_order_note()) and `member_id`, which lives on `contacts`,
+    // are read on their own, so the widget also draws while an update has yet
+    // to run its steps, and without a contact row. The base SELECT below
+    // contains ONLY columns guaranteed by the legacy schema
+    // (data/backups/*/sql.sql).
     // The visitor's own orders only: the sample account of a Preview (id 0)
     // owns none.
     $current_user_id = pg_preview_as_viewer()['id'];
@@ -9805,20 +9804,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $member_id = (string)db_value("SELECT member_id FROM contacts WHERE id = '" . (int)$order['contact_id'] . "' LIMIT 1");
     }
 
-    // Resolve order notes — the column doesn't exist on every install.
-    // No migration creates orders.notes (or orders.tracking_company) yet;
-    // they exist only where they were added by hand. Both are reserved
-    // for the ERP module, which will add them through its own migration;
-    // once that ships this probe becomes unnecessary. Until then, probe
-    // with pg_schema_has() so the SELECT never hard-fails.
-    static $_order_view_has_notes_col = null;
-    if ($_order_view_has_notes_col === null) {
-        $_order_view_has_notes_col = pg_schema_has('orders', 'notes');
-    }
-    $order_notes = '';
-    if ($_order_view_has_notes_col) {
-        $order_notes = (string)db_value("SELECT notes FROM orders WHERE id = '$oid_esc' LIMIT 1");
-    }
+    // The buyer's note.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    $order_notes = pg_order_note($order['id']);
 
     // Money formatter — reused everywhere so currency symbol + locale are consistent.
     // VISITOR_CURRENCY_SYMBOL is sometimes stored as an HTML entity (e.g. "&#8378;"
@@ -10516,7 +10504,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     foreach ($items as $_ov_key => $_ov_item) {
         $items[$_ov_key]['contents'] = pg_bundle_contents_line($_ov_told['contents'], $_ov_item['id']);
     }
-    pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
+    $_ov_tree_told = pg_order_view_told_html($_ov_told, json_encode($tree_decoded));
+    // The order e-mail, whose copy the shop reads, always carries the note.
+    if (!empty($sw_ctx['email'])) {
+        $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes');
+    }
+    pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10728,7 +10721,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             ? $fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment']))
             : ''),
         // Notes/member_id resolved separately (legacy schema may lack them).
-        '__order_notes'           => nl2br(h($order_notes)),
+        '__order_notes'           => pg_order_note_html($order_notes),
         '__member_id'             => h($member_id),
 
         // ── Billing — individual fields + pre-built composite ─────────

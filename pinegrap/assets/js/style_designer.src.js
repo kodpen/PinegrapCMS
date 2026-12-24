@@ -47773,8 +47773,9 @@ const StyleDesigner = (function () {
                     _biField(1) + _biField(2) +
                     row(_sdT('PO number'), _biSwitch('po_number') + _biHint(_sdT('While on, the purchase order number (name: <code>po_number</code>) is drawn.'))) +
                     row(_sdT('Controls'),
-                        _biHint(_sdT('The form reads its controls by name: {var}.', '<code>billing_salutation, billing_first_name, billing_last_name, billing_company, billing_address_1, billing_address_2, billing_city, billing_state, billing_zip_code, billing_country, billing_phone_number, billing_fax_number, billing_email_address, custom_field_1, custom_field_2, po_number, referral_source, tax_number, tax_office, tax_exempt, opt_in, opt_in_sms, update_contact</code>')) +
-                            _biHint(_sdT('The SMS box (name: <code>opt_in_sms</code>) is drawn only while SMS is on and the buyer has not said yes.')))
+                        _biHint(_sdT('The form reads its controls by name: {var}.', '<code>billing_salutation, billing_first_name, billing_last_name, billing_company, billing_address_1, billing_address_2, billing_city, billing_state, billing_zip_code, billing_country, billing_phone_number, billing_fax_number, billing_email_address, custom_field_1, custom_field_2, po_number, referral_source, tax_number, tax_office, tax_exempt, opt_in, opt_in_sms, update_contact, notes</code>')) +
+                            _biHint(_sdT('The SMS box (name: <code>opt_in_sms</code>) is drawn only while SMS is on and the buyer has not said yes.')) +
+                            _biHint(esc(_sdT('The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.'))))
                 );
             }
 
@@ -54523,8 +54524,8 @@ const StyleDesigner = (function () {
             ['po_number',       _sdT('PO number (corporate)')],
             ['identitynumber',  _sdT('National ID number (Iyzipay)')],
             ['referral_source', _sdT('Referral source')],
-            // Order note — optional textarea. submit_order.php saves it to
-            // orders.notes when that column exists (defensive column check).
+            // Order note — optional textarea. submit_order.php keeps it in
+            // orders.notes (pg_order_note_save()).
             ['notes',           _sdT('Order note (textarea)')]
         ]}
     ];
@@ -60254,6 +60255,7 @@ const StyleDesigner = (function () {
                                     ' value="' + esc(_eoFieldIsCustom ? _eoCurField : '') + '"' +
                                     (_eoFieldIsCustom ? '' : ' style="display:none"') + '>' +
                                 '<div style="font-size:.66rem;color:#888;margin-top:3px">' + _sdT('The server uses this binding to write the <code>name</code> and <code>id</code> attributes and fills the value from the session. The binding survives even when you change the element type (input → select).') + '</div>' +
+                                '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.')) + '</div>' +
                             '</div>' +
                         '</div>';
                 }
