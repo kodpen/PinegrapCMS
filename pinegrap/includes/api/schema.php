@@ -130,7 +130,7 @@ function api_schema() {
 			'handler' => 'api_products_list',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, null for none.',
+			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
 				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
@@ -142,7 +142,7 @@ function api_schema() {
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.'),
-				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: weight in pounds; site: in the unit the site\'s screens show (Units of measure). weight_unit and dimension_unit name the one answered.')
+				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
 		),
 
@@ -154,10 +154,10 @@ function api_schema() {
 			'handler' => 'api_products_get',
 			'returns' => 'Product',
 			'summary' => 'One product',
-			'description' => 'weight is in weight_unit, null for none.',
+			'description' => 'weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: weight in pounds; site: in the unit the site\'s screens show (Units of measure). weight_unit and dimension_unit name the one answered.')
+				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
 		),
 
