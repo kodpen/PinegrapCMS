@@ -15,7 +15,8 @@ module: notification_records
 | `order_id` | View Order |
 | `return` (no kind of the list: `order_return` rows by their return, `form_id`) | the return's screen |
 | `form_id` | Edit Submitted Form, for who manages submissions |
-| `comment_id`, `product_id`, `booking` | their edit screens |
+| `comment_id`, `product_id`, `booking`, `calendar_event` | their edit screens |
+| `membership` | the contact's edit screen |
 | `bundle` | Bundles with the bundle open, not its list |
 | `page` (`content_change`) | Content changes: every page on the list |
 | `connection` | Connections, when the Needs attention block names the account |

@@ -117,6 +117,8 @@ function test_bell_opened_every_screen_calls_it()
 		'bundle'          => array('page_bundles.php', 'validate_area_access($user, \'designer\');'),
 		'page'            => array('content_changes.php', 'pg_content_proposals_order('),
 		'connection'      => array('connections.php', 'validate_area_access($user, \'manager\');'),
+		'membership'      => array('edit_contact.php', 'if (validate_contact_access($user, $id) == false) {'),
+		'calendar_event'  => array('edit_calendar_event.php', 'if ($row[\'published\'] == \'1\') {'),
 		'launch_line'     => array('includes/panel/dashboard.php', 'Only an administrator can change the set-up.'),
 	);
 
@@ -129,6 +131,8 @@ function test_bell_opened_every_screen_calls_it()
 	}
 
 	$kinds = array_diff(array_keys($screens), array('return'));
+	$missing = array_diff(array_keys(pg_notification_record_kinds()), $kinds, array('prototype_comment', 'prototype_verdict'));
+	pg_assert_same(array(), array_values($missing), 'every kind has its screen');
 	pg_assert_same(array(), array_values(array_diff($kinds, array_keys(pg_notification_record_kinds()))), 'kinds the list knows');
 	pg_assert_contains("case 'proto_comments_seen':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'the Comments tab');
 	pg_assert_contains("_pgApiPost('proto_comments_seen'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js'), 'the tab in sight says so');

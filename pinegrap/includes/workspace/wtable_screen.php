@@ -179,6 +179,11 @@ function ws_wtable_screen_error_text($code)
         case 'flows_carried':
         case 'run_values_left':
             return lang('Nothing was changed yet: flows use this column. Look at them under the column, then go on.');
+        // Data widgets that filter by the column (wtable_retype_widgets.php).
+        case 'filters_not_converted':
+            return lang('Nothing was changed: the Filter of a Data widget on the site does not fit the new type.');
+        case 'filters_carried':
+            return lang('Nothing was changed yet: pages of the site filter by this column. Look at them under the column, then go on.');
         case 'no_conversion':
             return lang('This value has no form in the new type.');
         case 'list_many':

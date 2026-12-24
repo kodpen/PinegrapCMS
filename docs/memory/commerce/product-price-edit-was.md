@@ -38,7 +38,8 @@ the Workspace change card have writers of their own and send none.
 
 ## Which columns are not guarded?
 
-The rest of the form, texts and switches included, and the Bundle card: its
+The rest of the form, texts and switches included (the groups and the
+pictures are, `product-group-opened-earlier.md`), and the Bundle card: its
 contents, Bundle Price and discount are written together as the screen shows
 them. A price summed from the contents is worked out again on every save.
 

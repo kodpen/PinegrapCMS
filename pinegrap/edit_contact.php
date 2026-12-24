@@ -29,6 +29,19 @@ validate_contacts_access($user);
 $requested_contact_id = $_POST ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '');
 $id = is_scalar($requested_contact_id) ? (int) $requested_contact_id : 0;
 if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM contacts WHERE id = '" . $id . "'") < 1)) {
+    // A saved link to a contact merged into another opens the one that
+    // stayed, for whoever may open that one; for anybody else it is a link
+    // to a contact that is not there.
+    if (!$_POST && ($id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+        $stayed_id = pg_contact_merged_into($id);
+
+        if (($stayed_id > 0) && validate_contact_access($user, $stayed_id)) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?' . http_build_query(array('id' => $stayed_id) + $_GET));
+            exit;
+        }
+    }
+
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
@@ -42,6 +55,26 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_records.php');
 if (validate_contact_access($user, $id) == false) {
     log_activity(lang('access denied to edit contact because user does not have access to a contact group that the contact is in'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
+}
+
+// Opening the contact reads its membership's bell rows for the person who
+// opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('membership', $id, $user);
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+// The answer to an account that waits for this contact's membership comes
+// from a form of its own.
+if (isset($_POST['membership_account'])) {
+    validate_token_field();
+
+    if (in_array($_POST['membership_account'], array('confirm', 'refuse'), true)) {
+        (new liveform('edit_contact'))->add_notice(h(pg_membership_activation_staff($id, $_POST['membership_account'] === 'confirm')));
+    }
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id);
+    exit();
 }
 
 if (!$_POST) {
@@ -84,7 +117,7 @@ if (!$_POST) {
     $output_orders_button = pg_screen_toolbar(array(
         'secondary' => $output_bar_links,
         'overflow'  => $output_bar_overflow,
-    ));
+    )) . pg_membership_activation_card($id);
 
     $query =
         "SELECT

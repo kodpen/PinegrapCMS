@@ -47,7 +47,7 @@ $shell = function () use (&$heading, &$crumbs) {
         'extra classes' => 'page pg-measure-edit',
         'icon' => 'page',
         'heading' => $heading,
-        'heading_description' => lang('Prepare several pages as drafts, look at them together and publish them at one moment. A bundle holds new pages and copies of pages on the site; the site stays as it is until the bundle is published.'),
+        'heading_description' => lang('Prepare several pages as drafts, look at them together and publish them at one moment. A bundle holds new pages and copies of pages on the site. Their layouts wait until the bundle is published; a change to a design\'s styles goes on the site as soon as it is saved.'),
         'help' => 'visual-page-editor#editor',
         'breadcrumb' => $crumbs,
     ));
@@ -199,7 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'add_copy') {
         $done = pg_page_bundle_add_copy($bundle, (int) $posted('live_page_id'), $user);
-        $notice = lang('A copy of the page was made in Drafts and added to the bundle. Edit the copy; the page on the site stays as it is.');
+        $notice = lang('A copy of the page was made in Drafts and added to the bundle. Edit the copy: its layout waits for the bundle, but a change to the design\'s styles goes on the site as soon as it is saved.');
     } elseif ($action === 'add_draft') {
         $done = pg_page_bundle_add_draft($bundle, (int) $posted('draft_page_id'), $user);
         $notice = !empty($done['time_cleared'])

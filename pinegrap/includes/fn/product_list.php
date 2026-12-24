@@ -109,8 +109,17 @@ function pg_product_list_filters()
 
     $filters['no_picture_products'] = array(
         'label' => lang('On Sale Without a Picture'),
-        'description' => lang('Products on sale that have no picture of their own, or only a placeholder.'),
+        'description' => lang('Products on sale that have no picture of their own, or only a placeholder.') . ' ' . lang('A picture whose file was deleted counts as none.'),
         'where' => pg_product_on_sale_no_picture_where());
+
+    if (pg_bundles_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+        $filters['off_sale_part_bundles'] = array(
+            'label' => lang('Bundles With a Product Off Sale'),
+            'description' => lang('Bundles on sale that hold a product switched off. They go on selling it.'),
+            'where' => pg_product_off_sale_part_bundles_where());
+    }
 
     // Offered only while the site runs a low-stock line: with none, nothing
     // runs low (the dashboard's "Running low" reads the same condition).
@@ -218,7 +227,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // A custom field with no label has no column.
@@ -662,7 +671,8 @@ function pg_product_list_amount_term($term)
 }
 
 /**
- * The search box's columns: the text the view's row shows.
+ * The search box's columns: the product's codes and name
+ * (pg_product_search_columns()) and the text the view's row shows.
  *
  * @param array $view pg_product_list_view()'s answer
  * @return array array('columns', 'labels') for pg_list_search_where()
@@ -670,7 +680,7 @@ function pg_product_list_amount_term($term)
 function pg_product_list_search_columns($view)
 {
     $amount = 'pg_product_list_amount_term';
-    $columns = array('products.name', 'products.short_description', 'user.user_username', array('expr' => 'products.price', 'term' => $amount));
+    $columns = array_merge(pg_product_search_columns(), array('user.user_username', array('expr' => 'products.price', 'term' => $amount)));
     $labels = array();
 
     foreach ($view['columns'] as $code) {
@@ -851,6 +861,8 @@ function pg_product_list_rows($view, $products, $choices = null)
         'quick_edit' => pg_pb_quick_edit_columns($choices),
         'fields' => pg_pb_quick_edit_fields($choices),
         'more_images' => ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array(),
+        // Read in the one view that is about it: it goes through the gallery.
+        'picture_missing' => ($ids && ($view['filter'] === 'no_picture_products')) ? pg_products_picture_missing($ids) : array(),
         'zones' => array_intersect(array('allowed_zones', 'disallowed_zones'), $view['columns']) ? pg_product_list_zones($ids) : array(),
     );
 
@@ -891,6 +903,7 @@ function pg_product_list_days($days)
  *                       'fields' => pg_pb_quick_edit_fields() (the ones
  *                       without choices when left out),
  *                       'more_images' => pg_product_more_images(),
+ *                       'picture_missing' => pg_products_picture_missing(),
  *                       'zones' => pg_product_list_zones())
  * @return array array('id', 'class', 'cells' => column key => pg_list_cell(),
  *               'ref' => pg_list_table_ref())
@@ -929,17 +942,22 @@ function pg_product_list_row($product, $view, $context)
     // Print Barcode and "Ask the assistant" (the row's tag, below).
     $buttons .= ' ' . pg_list_row_ask_menu($menu);
 
+    // Told in the view of products without a picture alone. The deleted
+    // file's address would draw a broken picture.
+    $picture_gone = (($context['picture_missing'][$id] ?? '') === 'gone');
+
     // The name opens the product, from a click or a double-click or Enter
     // on the row (data-pg-open); the SEO column's bar opens the analysis.
     $cells = array(
         'id' => pg_list_cell(
-            '<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="edit_product.php?id=' . $id . '">' . h($product['name']) . '</a>',
+            '<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="edit_product.php?id=' . $id . '">' . h($product['name']) . '</a>'
+                . ($picture_gone ? '<div class="small fg-danger">' . h(lang('The picture\'s file was deleted')) . '</div>' : ''),
             $list_cells['name']['class'],
             array('data-pg-cell' => 'name')),
     );
 
     if ($view['show_image']) {
-        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
+        $cells['image'] = pg_list_cell(pg_product_image_cell_content('product-' . $id, $picture_gone ? '' : $product['image_name'], $product['name'], $product['short_description'], $context['more_images'][$id] ?? array()), 'align-middle');
     }
 
     $cells['seo'] = pg_list_table_seo_cell('product', $id, $product);

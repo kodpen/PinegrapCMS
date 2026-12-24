@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function test_form_feed_guid_detail_page_is_permalink()
 {
@@ -386,4 +387,56 @@ function test_feed_alternate_links_once_each()
 		(bool) preg_match('~pg_regex_replacement\(pg_feed_alternate_links_html\(\$rss_feeds\)\) \. \'</head>\', \$content, 1\)~', $source),
 		'spliced once, before the head\'s end'
 	);
+}
+
+// RSS asks for a title or a description. An item without a title leaves the
+// element out beside a description, else it takes the page's name; no
+// sentence for the site's owner reaches a reader.
+function test_form_feed_item_without_a_title()
+{
+	$item = array('title' => '', 'page_title' => 'Notes & more', 'link' => 'https://example.com/a', 'guid' => '', 'description' => 'Text',
+		'pubDate' => '', 'categories' => '', 'enclosure' => '');
+
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, false), '<title>') === false, 'left out beside a description');
+	pg_assert_contains('<title>Notes &amp; more</title>', pg_sw_feed_item_xml(array('description' => ' ') + $item, false), 'nothing else to show');
+	pg_assert_contains('<title>Notes &amp; more</title>', pg_sw_feed_item_xml($item, true), 'a teaser prints no description');
+	pg_assert_contains('<title>A &lt; B</title>', pg_sw_feed_item_xml(array('title' => 'A < B') + $item, false), 'its own title');
+
+	foreach (array('/get_page.php', '/includes/fn/widgets.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+		foreach (array('There is not an RSS', 'There is not a Calendar Event View Page') as $sentence) {
+			pg_assert_true(strpos($source, $sentence) === false, $file . ': ' . $sentence);
+		}
+	}
+}
+
+// The first names of a feed's records, one query for all: the oldest row of
+// each. Without a record or the table nothing is asked.
+function test_form_feed_guid_reads_the_first_names_once()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$GLOBALS['asked'] = array();
+function pg_schema_has($table, $column = null) { return true; }
+function db_items($sql) {
+	$GLOBALS['asked'][] = trim(preg_replace('/\s+/', ' ', $sql));
+	return array(array('form_id' => '5', 'address_name' => 'second'), array('form_id' => '7', 'address_name' => 'only'), array('form_id' => '5', 'address_name' => 'first'));
+}
+require $pg_dir . '/includes/fn/record_old_address.php';
+echo json_encode(array('none' => pg_record_first_address_names(array('', 0)), 'names' => pg_record_first_address_names(array('5', '7', '9')), 'asked' => $GLOBALS['asked']));
+PHP
+	);
+	if ($run === null) {
+		return;
+	}
+	pg_assert_same(array(), $run['none'] ?? $run);
+	pg_assert_same(array(5 => 'first', 7 => 'only'), $run['names']);
+	pg_assert_same(1, count($run['asked']), 'one query for the feed');
+	pg_assert_contains('kept.form_id IN (5,7,9)', $run['asked'][0]);
+	pg_assert_contains('live.id != kept.form_id AND live.complete = 1', $run['asked'][0], 'not a name another record has now');
+	pg_assert_contains('later.form_id != kept.form_id AND later.id > kept.id', $run['asked'][0], 'nor one another record had later');
+
+	$widgets = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains('$detail_pretty ? pg_record_first_address_names(', $widgets, 'the designed list\'s feed');
+	pg_assert_contains('pg_record_first_address_names(array_column($submitted_forms, \'id\'))', pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php'), 'the classic list\'s feed');
 }

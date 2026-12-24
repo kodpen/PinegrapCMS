@@ -645,6 +645,8 @@
     "Goes to the addresses above; the campaign is saved first. A test is never counted in the campaign.": "Va aux adresses ci-dessus ; la campagne est d’abord enregistrée. Un test n’est jamais compté dans la campagne.",
     "Goes to the e-mail address above. Switch it off for a customer who asked not to be written to.": "Va à l’adresse e-mail ci-dessus. Désactivez-le pour un client qui a demandé à ne pas être contacté.",
     "Goes to you ({var:1}) and the addresses above; the campaign is saved first. A test is never counted in the campaign.": "Va à vous ({var:1}) et aux adresses ci-dessus ; la campagne est d’abord enregistrée. Un test n’est jamais compté dans la campagne.",
+    "Goes to {var:1}.": "Envoyé à {var:1}.",
+    "Goes to {var:1}. A refund of all that is left cancels the order, and the cancellation e-mail goes instead.": "Envoyé à {var:1}. Rembourser tout le montant restant annule la commande ; l’e-mail d’annulation part alors à la place.",
     "Going live": "Mise en ligne",
     "Going on the site": "Mise sur le site",
     "Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.": "Poursuivre l’installation le remplace : ses pages, son contenu, ses utilisateurs et ses paramètres sont supprimés. Pour conserver le site, retournez au panneau d’administration.",

@@ -86,3 +86,36 @@ function test_messages_campaign_start_time_reads_no_time_as_zero()
 	pg_assert_same(0, pg_messages_campaign_start_time('not a date'), 'unreadable');
 	pg_assert_same(strtotime('2026-11-14 09:30:00'), pg_messages_campaign_start_time('2026-11-14 09:30:00'), 'a real time');
 }
+
+function test_messages_campaigns_listed_channels()
+{
+	$email = array('id' => pg_messages_campaign_row_id('email', 7));
+	$sms = array('id' => pg_messages_campaign_row_id('sms', 7));
+	pg_assert_same(array(), pg_messages_campaign_listed_channels(array()), 'an empty list uses no channel');
+	pg_assert_same(array('email'), pg_messages_campaign_listed_channels(array($email, $email)), 'e-mail campaigns only');
+	pg_assert_same(array('sms'), pg_messages_campaign_listed_channels(array($sms)), 'SMS campaigns only');
+	pg_assert_same(array('email', 'sms'), pg_messages_campaign_listed_channels(array($sms, $email)), 'both');
+}
+
+function test_messages_campaigns_warnings_name_the_listed_channels()
+{
+	$mail_text = h(pg_mail_transport_failure_sentence());
+	pg_assert_same('', pg_messages_campaign_warnings(array(), true, true, true), 'nothing listed, nothing to warn about');
+	pg_assert_same('', pg_messages_campaign_warnings(array('email', 'sms'), false, false, true), 'both channels can send');
+
+	$email_only = pg_messages_campaign_warnings(array('email'), true, true, true);
+	pg_assert_contains($mail_text, $email_only, 'the sentence of Sends');
+	pg_assert_contains('href="' . h(pg_settings_link('mail_sending', 'pgset-mail-system')) . '"', $email_only, 'leads to how e-mail leaves');
+	pg_assert_same(1, substr_count($email_only, 'pg-messages-note'), 'no word about SMS without an SMS campaign');
+
+	$sms_only = pg_messages_campaign_warnings(array('sms'), true, true, true);
+	pg_assert_contains('pgset-sms', $sms_only, 'the SMS settings');
+	pg_assert_same(1, substr_count($sms_only, 'pg-messages-note'), 'no word about e-mail without an e-mail campaign');
+
+	$both = pg_messages_campaign_warnings(array('email', 'sms'), true, true, true);
+	pg_assert_same(2, substr_count($both, 'pg-messages-note'), 'one note a channel');
+
+	$member = pg_messages_campaign_warnings(array('email', 'sms'), true, true, false);
+	pg_assert_same(0, substr_count($member, '<a '), 'no door to settings the user may not open');
+	pg_assert_same(2, substr_count($member, h(lang('A manager can fix this.'))), 'who can fix it');
+}

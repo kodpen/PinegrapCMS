@@ -156,8 +156,8 @@ function test_campaign_ease_tab_goes_from_the_body_kind_to_the_body()
 
 function test_campaign_ease_send_time_says_it_waits_on_new_campaign()
 {
-	$wait = lang('Nothing goes out before Status is set to Ready to Send on the next screen.');
-	pg_assert_contains($wait, pg_email_campaign_schedule_card('', false, true, null, true), 'New Campaign says the time waits for Ready to Send');
+	$wait = lang('Nothing goes out before Status is set to Scheduled on the next screen.');
+	pg_assert_contains($wait, pg_email_campaign_schedule_card('', false, true, null, true), 'New Campaign says the time waits for Status');
 	pg_assert_contains('aria-describedby="start_time_help"', pg_email_campaign_schedule_card('', false, true), 'the help line describes the field');
 	pg_assert_false(strpos(pg_email_campaign_schedule_card('', false, true), $wait) !== false, 'Edit Campaign does not say it');
 	pg_assert_same('', pg_email_campaign_schedule_card('', false, false, null, true), 'no card while the campaign job is off');

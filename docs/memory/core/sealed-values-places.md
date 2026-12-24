@@ -32,7 +32,7 @@ description: Every file that seals or opens a value with the site's encryption k
 
 ## Where is the card form kept?
 - `submit_order.php` writes `orders.card_number`; `liveform.class.php` seals the typed number in the PHP session.
-- Opened for the order screens: `view_order.php`, `view_orders.php`, `view_order_report.php`, `print_order.php`, `get_order_receipt.php`, `get_order_receipt_in_plain_text.php`, `get_view_order_screen_content.php`.
+- Opened for the order screens: `view_order.php`, `includes/fn/order_export.php`, `view_order_report.php`, `print_order.php`, `get_order_receipt.php`, `get_order_receipt_in_plain_text.php`, `get_view_order_screen_content.php`.
 
 ## Where is the ical form kept?
 - `includes/workspace/personal_ical.php`: `ws_holiday_feeds.url`, sealed with the site's key in its own code.

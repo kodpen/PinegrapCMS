@@ -545,6 +545,9 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if ($type === 'signature' && $data !== '') {
             $data    = pg_sw_signature_output($data, pg_sw_token_wants_text($template, $whole_string));
             $filters = null;
+        } elseif ($type === 'video player') {
+            $data    = pg_sw_player_output($custom[$name], $custom, pg_sw_token_wants_text($template, $whole_string));
+            $filters = null;
         } else {
             $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
         }
@@ -733,7 +736,8 @@ function pg_sw_default_date_format($type)
 // elements that hold $mark are judged, and one that goes leaves $mark in
 // its place, so the element around it is judged in turn.
 // With $wait (a product page whose variant picker redraws the values bound
-// to data-pg-bind, and the "Quantity prices" box, data-pg-civ-qty-prices),
+// to data-pg-bind, and the "Quantity prices" and attribute boxes,
+// data-pg-civ-qty-prices and data-pg-civ-attributes),
 // an empty element holding such a value, or that box, stays, marked hidden
 // and data-pg-empty-wait, for the picker to show when it fills it; an
 // element already so marked is left as it is.
@@ -770,7 +774,7 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
         // A player is judged with its own address, which its opening tag holds.
         $judged = pg_sw_is_player_tag($tag) ? $open . $inner . '</' . $tag . '>' : pg_sw_field_value($inner);
         if (pg_sw_has_content($judged)) continue;
-        if ($wait && ((strpos($open . $inner, 'data-pg-bind=') !== false) || (strpos($open, 'data-pg-civ-qty-prices') !== false))) {
+        if ($wait && ((strpos($open . $inner, 'data-pg-bind=') !== false) || (strpos($open, 'data-pg-civ-qty-prices') !== false) || (strpos($open, 'data-pg-civ-attributes') !== false))) {
             $html = substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open));
             continue;
         }
@@ -1128,6 +1132,9 @@ function pg_sw_sweep_tokens($html)
 // the same identifiers with pg_sw_file_name_suffix() added (cv__file_name),
 // unless the form has a field of that very name.
 //
+// A video field's value is the address as written; its player stands beside
+// it with pg_sw_player_suffix() added (video__player, record_video_update.php).
+//
 // A signature is a file too, but it is there to be seen: its value is the
 // file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
 // Two signatures under one label are joined like other values; a signature
@@ -1136,6 +1143,8 @@ function pg_sw_index_form_data($data_rows)
 {
     $index = array();
     $file_names = array();
+    $players = array();
+    $titles = array();
     if (!is_array($data_rows)) return $index;
 
     foreach ($data_rows as $data_row) {
@@ -1174,8 +1183,15 @@ function pg_sw_index_form_data($data_rows)
         // the data row's copy of it are usually the same word, and without
         // this the value was appended to itself ("Başlık, Başlık").
         $keys = array_unique(array_map(function ($k) { return mb_strtolower(trim($k), 'UTF-8'); }, $keys));
+        if (isset($data_row['field_rss']) && $data_row['field_rss'] === 'title' && !isset($titles[$form_id])) $titles[$form_id] = (string)reset($keys);
+        $is_video = !empty($data_row['field_rules'])
+            && pg_cf_field_kind(array('type' => $type, 'rules' => $data_row['field_rules']))['is'] === 'video';
         foreach ($keys as $key) {
             if ($key === '') continue;
+            if ($is_video) {
+                $players[$form_id][$key . pg_sw_player_suffix()] = array('data' => $value, 'type' => 'video player', 'wysiwyg' => 0, 'translate' => 0,
+                    'form_id' => $form_id, 'label' => isset($data_row['field_label']) ? (string)$data_row['field_label'] : '');
+            }
             if ($file_name !== '') $file_names[$form_id][$key . pg_sw_file_name_suffix()][] = $file_name;
             if (isset($index[$form_id][$key]) && $index[$form_id][$key]['data'] !== '') {
                 $signed = ($type === 'signature') + ($index[$form_id][$key]['type'] === 'signature');
@@ -1199,6 +1215,13 @@ function pg_sw_index_form_data($data_rows)
         foreach ($names as $key => $list) {
             if (isset($index[$form_id][$key])) continue;
             $index[$form_id][$key] = array('data' => implode(', ', $list), 'type' => '', 'wysiwyg' => 0, 'translate' => 0);
+        }
+    }
+
+    foreach ($players as $form_id => $entries) {
+        foreach ($entries as $key => $entry) {
+            if (isset($index[$form_id][$key])) continue;
+            $index[$form_id][$key] = $entry + array('title_key' => isset($titles[$form_id]) ? $titles[$form_id] : '');
         }
     }
 
@@ -2727,7 +2750,9 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.label   AS field_label,
             form_fields.type    AS field_type,
             form_fields.wysiwyg AS field_wysiwyg,
-            form_fields.office_use_only AS field_office_use,"
+            form_fields.office_use_only AS field_office_use,
+            form_fields.rss_field AS field_rss,"
+            . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
             files.name          AS file_name
          FROM form_data
@@ -2735,6 +2760,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
          LEFT JOIN files       ON form_data.file_id       = files.id
          WHERE form_data.form_id IN ($form_ids_str)"
     );
+    // An update time that does not count reads as empty.
+    $data_rows = pg_record_update_rows((array)$data_rows);
     // The rows of the lists inside each record (a field's values, the
     // attachments), drawn by the finish pass for the records shown here.
     pg_sw_list_publish('form_record', $data_rows, array('translate' => !empty($cfg['translate_records'])));
@@ -4401,6 +4428,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
                 form_fields.contact_field AS field_contact,"
+                . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                 files.name          AS file_name
              FROM form_data
@@ -4408,6 +4436,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
              LEFT JOIN files       ON form_data.file_id       = files.id
              WHERE form_data.form_id = '" . (int)$form_row['id'] . "'"
         );
+        // An update time that does not count reads as empty.
+        $data_rows = pg_record_update_rows((array)$data_rows);
         // A real customer's e-mail, phone and address are masked in a
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {
@@ -4859,6 +4889,12 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     if ($logged_in && $viewer['id'] > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         pg_acct_place_bought_access($tree_decoded, pg_acct_bought_access_html(pg_order_access_bought($viewer['id'], date('Y-m-d'))));
+        // Only on an account page, as the bought access: not in a greeting
+        // of a page header.
+        $account_page = $tree_decoded;
+        if (pg_acct_place_bought_access($account_page, '-')) {
+            _pg_inject_html_after_messages($tree_decoded, pg_membership_account_note($viewer['id']));
+        }
     }
     pg_cf_apply_section_bindings($tree_decoded, $extras['sections']);
     _eo_apply_visibility_bindings($tree_decoded, $extras['flags']);
@@ -5735,6 +5771,12 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
     $order_return = pg_order_sign_in_return(_pg_member_query_path('send_to'));
     if ($order_return !== '') $send_to = $order_return;
+    // Whether that is the site's own choice or what the visitor asked for:
+    // only the first is passed over while it is closed to the account.
+    if ($mode !== 'edit' && !pg_preview_as_viewer()['preview']) {
+        $asked = _pg_member_query_path('send_to');
+        pg_sign_in_site_page_note(($send_to !== '') ? ($cfg['redirect_page_id'] ?? 0) : 0, $send_to, ($asked !== '') ? $asked : _pg_member_query_path('redirect'));
+    }
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');
 
@@ -6474,7 +6516,9 @@ function pg_sw_feed_reference_label($spec, $code)
 }
 
 // The <guid> of a form feed item. A record with its own address
-// ($permalink, the detail page) keeps it as a permalink guid; a list
+// ($permalink, the detail page, under the first name the record had there:
+// readers take another guid for another item, and the first address leads on
+// to the one of today) keeps it as a permalink guid; a list
 // without a detail page links every item to the page, so the guid is the
 // page address $page_url with the record's reference code, marked as not
 // a permalink: readers de-duplicate by guid, and a shared one would fold
@@ -6845,20 +6889,35 @@ function pg_sw_feed_page_access($page_id)
 
 // One <item> of a form feed. $item holds title, link and description as
 // text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
-// optionally creator as text (the record's author). A teaser leaves out the
+// optionally creator as text (the record's author) and page_title, the name
+// an item without a title and a description takes. A teaser leaves out the
 // description, the enclosure and the author; an empty description leaves its
 // element out, which RSS allows beside a title. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
+    $described = !$teaser && trim((string)$item['description']) !== '';
     return '
         <item>
-            <title>' . h((string)$item['title']) . '</title>
+            ' . pg_sw_feed_title_xml((string)$item['title'], $described, isset($item['page_title']) ? (string)$item['page_title'] : '') . '
             <link>' . h((string)$item['link']) . '</link>
             ' . $item['guid'] . '
-            ' . (($teaser || trim((string)$item['description']) === '') ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
+            ' . ($described ? '<description>' . h((string)$item['description']) . '</description>' : '') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
             ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
+}
+
+// The <title> of a feed item. RSS asks for a title or a description: one
+// without a title leaves the element out beside a description ($described),
+// else it takes the page's name $page_title. Pure.
+function pg_sw_feed_title_xml($title, $described, $page_title)
+{
+    $title = trim((string)$title);
+    if ($title === '') {
+        if ($described) return '';
+        $title = trim((string)$page_title);
+    }
+    return '<title>' . h($title) . '</title>';
 }
 
 // The <dc:creator> of a form feed item: the name the record's JSON-LD
@@ -7172,6 +7231,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     $media_rss         = pg_feed_structured_data_on();
     $content_field_id  = pg_feed_content_field_id($form_page_id);
 
+    // The name each record was first on the site under, for its guid.
+    $first_names = $detail_pretty ? pg_record_first_address_names(array_column((array)$records, 'id')) : array();
+    $item_name   = trim((string)$page_title) !== '' ? (string)$page_title : (string)$page_name;
+
     $items = '';
     foreach ((array)$records as $record) {
         $form_id = (int)$record['id'];
@@ -7180,7 +7243,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $detail_pretty, $base_path)
             : '';
         $link    = ($permalink !== '') ? $permalink : $site . $base_path . encode_url_path($page_name);
-        $guid    = pg_sw_feed_guid_xml($permalink, $link, $record['reference_code']);
+        $first   = ($permalink !== '' && isset($first_names[$form_id]))
+            ? $site . pg_sw_record_url($detail_page_name, $record['reference_code'], $first_names[$form_id], true, $base_path)
+            : $permalink;
+        $guid    = pg_sw_feed_guid_xml($first, $link, $record['reference_code']);
 
         $categories = '';
         if ($category_field_id > 0) {
@@ -7194,7 +7260,8 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             : '';
 
         $items .= pg_sw_feed_item_xml(array(
-            'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),
+            'title'       => $text['title'],
+            'page_title'  => $item_name,
             'link'        => $link,
             'guid'        => $guid,
             'description' => $text['description'],
@@ -10529,14 +10596,16 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 // script the legacy entrance page posts to; pg_member_activate() does the
 // rest for both. Controls by name: member_id, first_name, last_name,
 // username (optional), email / email_verify (the legacy names
-// email_address / email_address_verify work too), password, password_verify,
-// password_hint, opt_in, register_remember_me. Any other control whose
+// email_address / email_address_verify work too), opt_in,
+// register_remember_me. The password is chosen after the link of the e-mail
+// (confirm_membership.php), so password controls and their rules are not
+// drawn. Any other control whose
 // `_cf.contact_field` names an address-book column is written to the
 // member's contact (see pg_member_widget_register_opts()).
 //
 // A Google sign-in that matched no account lands here with a pending record:
 // the identity is verified, the membership number is what is missing. The
-// form is prefilled from Google and a password is no longer required.
+// form is prefilled from Google.
 //
 // Tokens: ^^__site_name^^, ^^__member_id_label^^, ^^__login_url^^,
 // ^^__google_signup_url^^, ^^__password_rules^^, ^^__opt_in_label^^.
@@ -10594,8 +10663,8 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
                   '__opt_in_label' => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '')), $link_form);
     }
 
-    // Back from Google with no account: say what is left to do, prefill what
-    // Google told us, and stop requiring a password.
+    // Back from Google with no account: say what is left to do and prefill
+    // what Google told us.
     $google_pending = $_SESSION['software']['google_membership_pending'] ?? null;
     $google_signup  = ($mode !== 'edit' && is_array($google_pending)
         && ((time() - ((int) ($google_pending['time'] ?? 0))) <= 900));
@@ -10621,14 +10690,11 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     }
     if ($google_signup) {
         $lf->add_notice(pg_signin_membership_notice($google_pending));
-        foreach (array('password', 'password_verify') as $n) {
-            _pg_member_edit_control($tree, $n, function (&$node) { _pg_member_set_attr($node, 'required', null); });
-        }
     }
 
     _pg_member_sms_box($tree, $mode);
-    if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
-        _pg_member_drop_control($tree, 'password_hint');
+    foreach (array('password', 'password_verify', 'password_hint') as $n) {
+        _pg_member_drop_control($tree, $n);
     }
     $remember_ok = defined('REMEMBER_ME') && REMEMBER_ME
                 && !(isset($cfg['show_remember_me']) && ($cfg['show_remember_me'] === false || $cfg['show_remember_me'] === 0 || $cfg['show_remember_me'] === '0'));
@@ -10640,15 +10706,12 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     // its own) is shown under this flag.
     _eo_apply_visibility_bindings($tree, array('shows_remember_me' => $remember_ok));
 
-    $rules_html  = (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
-        ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
     $google_url  = (!$google_signup && function_exists('pg_google_signin_url')) ? pg_google_signin_url($send_to, 'membership') : '';
     $google_html = (!$google_signup && function_exists('pg_signin_buttons')) ? pg_signin_buttons($send_to, 'membership') : '';
     $opt_label   = defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : '';
 
-    pg_member_keep_designed_rules($tree, $rules_html);
     pg_cf_apply_section_bindings($tree, array(
-        'password_rules' => $rules_html,
+        'password_rules' => '',
         'google_signup'  => $google_html,
         'login_link'     => '<a href="' . h($login_url) . '" class="pg-member-link pg-login-link">' . h(lang('Already a member? Sign in')) . '</a>',
     ));
@@ -10674,7 +10737,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
         '__member_id_label'   => h($id_label),
         '__login_url'         => h($login_url),
         '__google_signup_url' => h($google_url),
-        '__password_rules'    => $rules_html,
+        '__password_rules'    => '',
         '__opt_in_label'      => h($opt_label),
     ));
 }

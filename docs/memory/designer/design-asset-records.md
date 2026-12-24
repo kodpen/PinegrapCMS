@@ -14,6 +14,7 @@ description: The design's CSS/JS asset rows (style_custom_css / style_custom_js 
 
 ## Which pages load a row?
 - `pages` lists the pages a CSS/JS row is limited to: page ids, `tab:<key>` for a tab not saved yet, `key:<template page key>` inside a template made from a design. Absent or empty = every page of the design.
+- The page asked about is the one whose body is drawn: an experiment's variant loads the files of its draft (`$page_body_id` in `get_page_content.php`), not those of the live page whose address it answers (#19197). A copy is named beside its page (`pg_page_copy_design_files()`), so a file kept to the live page still loads on its variant.
 - Filters: server `pg_design_asset_on_page($entry, $page_id)`, editor `_sdAssetsInPlay()` / `_sdAssetOnPage()`.
 - A path that creates or changes page ids rewrites the references with `pg_designer_resolve_asset_page_refs($json, $prefix, $ids)`: the editor's save (`tab:`), a design installed from a template (`key:`), a duplicated design (old id → copy's id). In the editor the same through `window.sdAssetsRemapPages()`. A reference that matches nothing stays as it is.
 - The importer marks a file only some pages use with `page_names`: the in-editor import turns them into `tab:<key>` (`_pgImportApplyPages()`), the File Manager ZIP → design path into ids (`pg_di_asset_pages_by_id()`).
