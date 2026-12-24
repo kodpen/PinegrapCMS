@@ -20963,12 +20963,15 @@ const StyleDesigner = (function () {
         if (cfg.group === 'count') cfg.values = [];
         cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w) {
             var c = w ? byId[String(w.column)] : null;
+            // Empty and not empty on a checkbox: the column has another type
+            // by now and its list here is old; dropped, every row would show.
+            if (c && c.type === 'checkbox' && (w.op === 'empty' || w.op === 'not_empty')) return true;
             return c && (c.ops || []).some(function (o) { return o[0] === w.op; });
         }).slice(0, 3).map(function (w) {
             var v = (w.value == null) ? '' : String(w.value);
             // A checkbox as the site reads it (ws_wtable_where_value()):
             // ticked is 1, anything else an unticked box.
-            if (byId[String(w.column)].type === 'checkbox') v = (['1', 'true'].indexOf(v.trim().toLowerCase()) !== -1) ? '1' : '0';
+            if (byId[String(w.column)].type === 'checkbox' && w.op !== 'empty' && w.op !== 'not_empty') v = (['1', 'true'].indexOf(v.trim().toLowerCase()) !== -1) ? '1' : '0';
             return { column: parseInt(w.column, 10), op: w.op, value: v };
         });
         cfg.colours = (Array.isArray(cfg.colours) ? cfg.colours : []).filter(function (c) {

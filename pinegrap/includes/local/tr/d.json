@@ -119,6 +119,7 @@
     "Data threads": "Veri ipleri",
     "Data view": "Veri görünümü",
     "Data view (filled from the chosen Data table)": "Veri görünümü (seçilen Veri tablosundan doldurulur)",
+    "Data widget ({var:1}): its Filter on the column {var:2} of the table {var:3} was converted to the column's new type": "Veri bileşeni ({var:1}): {var:3} tablosunun {var:2} sütunundaki Filtresi sütunun yeni türüne dönüştürüldü",
     "Data {var:1}": "Veri {var:1}",
     "Database": "Veritabanı",
     "Database Answer Time": "Veritabanı Yanıt Süresi",
