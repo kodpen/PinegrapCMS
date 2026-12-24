@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype') as $ws_wtable_year_file) {
+foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows') as $ws_wtable_year_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ws_wtable_year_file . '.php');
 }
 
@@ -100,10 +100,13 @@ function db($sql)
 
 function db_item($sql) { return null; }
 function db_value($sql) { return null; }
+// No flow names the table, and no condition holds a value of a run.
+function ws_flows_ready() { return false; }
+function ws_step_row_value_in($value) { return false; }
 
 require $pg_dir . '/includes/fn/data_tables.php';
 
-foreach (array('calc', 'wtables', 'wtable_rows', 'wtable_bin', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype') as $name) {
+foreach (array('calc', 'wtables', 'wtable_rows', 'wtable_bin', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows') as $name) {
 	require_once $pg_dir . '/includes/workspace/' . $name . '.php';
 }
 
