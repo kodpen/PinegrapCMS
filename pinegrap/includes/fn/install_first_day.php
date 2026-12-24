@@ -38,7 +38,7 @@ function pg_install_classic_starter($available)
 // chosen language: a new site ($starter_language is the posted starter
 // folder's, '' for a backup) with a design template or "later". The classic
 // sample site ('standard') and a post without the Design step's answer (the
-// command line) load their starter folder. Pure.
+// command line without PG_INSTALL_DESIGN) load their starter folder. Pure.
 function pg_install_from_baseline($starter_language, $design, $baseline_exists)
 {
     if (((string) $starter_language === '') || !$baseline_exists) {
