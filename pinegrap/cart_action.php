@@ -49,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 if (pg_post_body_discarded()) {
     $lf = new liveform('shopping_cart');
     $limits = pg_upload_limits();
-    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'])));
+    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])));
     session_write_close();
     go(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
 }
