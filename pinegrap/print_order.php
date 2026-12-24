@@ -677,6 +677,7 @@ if ($ship_to_exists == true) {
     // Read once for every recipient's card.
     $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
     $shipping_default_carrier = pg_shipping_default_carrier();
+    $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
     
     // loop through all ship tos
     foreach ($ship_tos as $key => $recipient) {
@@ -758,7 +759,7 @@ if ($ship_to_exists == true) {
                 $parcels = array();
 
                 foreach (pg_shipment_rows($ship_tos[$key]['ship_to_id']) as $shipment_row) {
-                    $parcels[] = pg_shipment_view($shipment_row, $recipient['shipping_method_code'], $shipping_default_carrier);
+                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier);
                 }
 
                 $output_shipping_tracking_numbers = pg_print_order_tracking_text($parcels);

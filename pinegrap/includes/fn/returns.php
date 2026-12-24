@@ -1147,6 +1147,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         ORDER BY id");
 
     $method_code = (string) $ship_to['shipping_method_code'];
+    $method = pg_shipment_methods(array($ship_to_id))[$ship_to_id];
     $default_carrier = function_exists('pg_shipping_default_carrier') ? pg_shipping_default_carrier() : '';
     $parcels = array();
     $arrivals = array();
@@ -1155,7 +1156,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         $carrier = $rich ? strtolower(trim((string) $row['carrier'])) : '';
 
         if (($carrier === '') || !function_exists('pg_shipping_carrier_exists') || !pg_shipping_carrier_exists($carrier)) {
-            $carrier = function_exists('pg_shipping_carrier') ? pg_shipping_carrier((string) $row['number'], $method_code, $default_carrier) : '';
+            $carrier = function_exists('pg_shipping_carrier') ? pg_shipping_carrier((string) $row['number'], $method, $default_carrier) : '';
         }
 
         $delivered = ($rich && ((int) $row['delivered_at'] > 0)) ? date('Y-m-d', (int) $row['delivered_at']) : '';

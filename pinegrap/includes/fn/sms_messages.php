@@ -731,7 +731,7 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
-    $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
     $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
     $first = null;
