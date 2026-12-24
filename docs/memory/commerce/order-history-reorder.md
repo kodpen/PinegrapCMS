@@ -15,15 +15,15 @@ module: order_reorder, order_reorder_forms
 - Architect (2026-12-24): yes, against the form as it is today, each file as a copy of its own, so erasing personal data and the 30-day sweep stay as they are. Before, neither came and nobody told the buyer.
 - `pg_order_reorder_forms_copy()` (`includes/fn/order_reorder_forms.php`) runs once every line is in the cart, texts first: a copy that fails or is cut off costs no line.
 - A field is found by id, else by name (`pg_product_form_answers_matched()`). Left behind: a field that is gone, another kind of field, a choice no longer offered (of several, only that one), a text over today's maximum length, a piece the form no longer asks for. The cart asks for a required one.
-- Pieces go one by one; two recipients that became one line follow each other. An answer left empty stays empty, so the field's default value is not offered again.
+- Pieces go one by one; two recipients that became one line follow each other. An answer left empty stays empty.
 - A set's parts: once `form_data.part_product_id` exists ([[product-bundle-parts-told]]), their answers stay with the part, times its pieces in the set.
 
 ## What about the files?
 - Checked as an upload (`pg_pfu_file_refusal()`, room on the disk), at most `PG_ORDER_REORDER_FILE_RATE` an hour per address and `PG_ORDER_REORDER_FILE_SECONDS` a press; the rest is named as not copied.
-- Erased, swept or in the Recycle Bin: named as no longer stored. So is a file renamed since the order: its id may be another person's file by now (`pg_order_reorder_file_other()`).
+- Erased, swept or in the Recycle Bin: named as no longer stored. So is one of another name that is newer than the order: a deleted file's id can be given again (`pg_order_reorder_file_other()`).
 
 ## What does the buyer read?
-- One notice: "The details and files of order … were copied into your cart. Please check them before you order.", and that some details were left out; one line for files no longer stored, one for files not copied. It stands where the page's other notices stand (`order-history-next-page-notice.md`).
+- One notice: "The details and files of order … were copied into your cart. Please check them before you order.", and that some details were left out; one line for files no longer stored, one for files not copied.
 
 ## What if something cannot be bought any more?
 - A product that is gone, switched off or sold out (`pg_order_reorder_line_sold()`), a donation of unknown rate and a refused gift card line are left out and named in the notice: "These products cannot be ordered now and were left out: …". A name the order holds for several products (variants of a set) is followed by the line's code.
