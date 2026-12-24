@@ -3,7 +3,7 @@
  *
  * Ticket check-in screen (event_check_in.php): the pick, the camera read
  * through the browser's own barcode reader (BarcodeDetector), the typed
- * code, the name search and the undo. Every action is a POST to the same
+ * code, the guest list with its filter and search, and the undo. Every action is a POST to the same
  * page, answered in JSON; texts come from the page (data-texts) and are
  * written with textContent only.
  *
@@ -41,6 +41,18 @@
     var undoButton = document.getElementById('check_in_undo');
     var search = document.getElementById('check_in_search');
     var results = document.getElementById('check_in_results');
+    var notes = document.getElementById('check_in_notes');
+    var said = document.getElementById('check_in_said');
+    var listNote = document.getElementById('check_in_list_note');
+    var moreButton = document.getElementById('check_in_more');
+    var reloadButton = document.getElementById('check_in_reload');
+    var csvLink = document.getElementById('check_in_csv');
+    var excelLink = document.getElementById('check_in_excel');
+    var filters = {};
+
+    ['all', 'not_in', 'in'].forEach(function (value) {
+        filters[value] = document.getElementById('check_in_show_' + value);
+    });
 
     var stream = null;
     var detector = null;
@@ -52,6 +64,18 @@
     var lastTicketId = 0;
     var searchTimer = 0;
     var countsDrawn = 0;
+    var show = 'all';
+
+    // The rows on the screen by ticket id, the ticket the next page starts
+    // after, and the number of the last list asked for.
+    var rows = {};
+    var listNext = 0;
+    var listAsked = 0;
+    var listClosed = false;
+
+    // A button that takes the place of the one just pressed waits this long:
+    // the second tap of a double tap would undo the check-in of the first.
+    var PRESS_GAP = 1200;
 
     // How long a request may go without an answer: a dropped connection
     // leaves it hanging for minutes, and the queue at the door with it.
@@ -207,15 +231,7 @@
         }
 
         showCounts(data);
-        refreshSearch();
-    }
-
-    // An open name search is read again, so its rows follow a check-in or
-    // an undo made beside it.
-    function refreshSearch() {
-        if (search && (search.value.trim().length >= 2)) {
-            runSearch();
-        }
+        followRow(data);
     }
 
     // Resolves true once the ticket was sent and answered, false when another
@@ -387,15 +403,21 @@
     }
 
     // Takes a check-in back; the button that asked waits for the answer.
-    function undo(ticketId, whose, button) {
+    function undo(ticketId, button) {
+        var asked = pick.value;
+
         button.disabled = true;
         post('undo', { ticket_id: String(ticketId) }).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
             // The pill said "Checked in" or "Used" over "Check-in undone.".
-            drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, whose, 'gray');
+            drawCard((data && data.undone) ? texts.undone : '!', data.message || texts.failed, '', 'gray');
             undoButton.classList.add('d-none');
             lastTicketId = 0;
             showCounts(data);
-            refreshSearch();
+            followRow(data);
         }, function () {
             showHint(texts.failed);
         }).then(function () {
@@ -403,107 +425,240 @@
         });
     }
 
-    function drawResults(list, more) {
-        results.textContent = '';
+    function make(tag, classes, text) {
+        var el = document.createElement(tag);
 
-        if (!list.length) {
-            var none = document.createElement('p');
+        el.className = classes;
+        el.textContent = text || '';
 
-            none.className = 'pg-text-2 mb-0';
-            none.textContent = texts.none;
-            results.appendChild(none);
+        return el;
+    }
 
-            return;
+    // A row of the list, drawn again in its place whenever its ticket
+    // changes. `problem` is said in the row when a press did not go through.
+    function drawRow(row, problem) {
+        var drawn = rows[row.id];
+        var head = make('div', 'pg-list-row-head pg-list-row-head-wrap');
+        var main = make('div', 'pg-list-row-main');
+
+        drawn.row = row;
+        drawn.button = null;
+        head.appendChild(make('span', 'pg-list-row-title', row.name));
+
+        if (problem) {
+            head.appendChild(make('span', 'pg-pill pg-tone-rose', '!'));
+        } else if (row.pill) {
+            head.appendChild(make('span', 'pg-pill pg-tone-' + row.tone, row.pill));
         }
 
-        list.forEach(function (ticket) {
-            var row = document.createElement('div');
-            var main = document.createElement('div');
-            var head = document.createElement('div');
-            var name = document.createElement('span');
-            var meta = document.createElement('div');
+        main.appendChild(head);
 
-            row.className = 'pg-list-row';
-            main.className = 'pg-list-row-main';
-            head.className = 'pg-list-row-head pg-list-row-head-wrap';
-            name.className = 'pg-list-row-title';
-            meta.className = 'pg-list-row-text';
-            name.textContent = ticket.name;
-            meta.textContent = ticket.of + ' · ' + ticket.order;
-            head.appendChild(name);
-
-            if (ticket.state === 'used') {
-                var pill = document.createElement('span');
-
-                pill.className = 'pg-pill pg-tone-amber';
-                pill.textContent = texts.checked_in;
-                head.appendChild(pill);
-
-                // A wrong check-in is found out later, when the right guest
-                // comes: its row takes it back too.
-                if (undoButton) {
-                    var back = document.createElement('button');
-
-                    back.type = 'button';
-                    back.className = 'pg-button pg-button-ghost pg-button-sm';
-                    back.textContent = texts.undo;
-                    back.addEventListener('click', function () {
-                        undo(ticket.id, ticket.name + ' · ' + ticket.of, back);
-                    });
-                    head.appendChild(back);
-                }
-            } else {
-                var button = document.createElement('button');
-
-                button.type = 'button';
-                button.className = 'pg-button pg-button-quiet pg-button-sm';
-                button.textContent = texts.check_in;
-                button.addEventListener('click', function () {
-                    button.disabled = true;
-                    check('check_in', { ticket_id: String(ticket.id) }).then(function () {
-                        button.disabled = false;
-                    });
-                });
-                head.appendChild(button);
+        // Whole lines, not .pg-list-row-text: that one cuts the text off after
+        // two lines, and on a phone the name of who let the guest in went
+        // with the rest.
+        [row.of, row.came, row.note, problem].forEach(function (text) {
+            if (text) {
+                main.appendChild(make('div', 'pg-text-2 text-break', text));
             }
-
-            main.appendChild(head);
-            main.appendChild(meta);
-            row.appendChild(main);
-            results.appendChild(row);
         });
 
-        if (more) {
-            var rest = document.createElement('p');
+        drawn.el.textContent = '';
+        drawn.el.appendChild(main);
 
-            rest.className = 'pg-text-2 mt-3 mb-0';
-            rest.textContent = texts.more;
-            results.appendChild(rest);
+        // A void ticket has nothing to press, and a wrong check-in is taken
+        // back by whoever may undo.
+        if (((row.state === 'valid') && !listClosed) || ((row.state === 'used') && undoButton)) {
+            var used = row.state === 'used';
+            var button = make('button', 'pg-button flex-shrink-0 h-auto py-5 align-self-start d-print-none ' + (used ? 'pg-button-ghost' : 'pg-button-quiet'), used ? texts.undo : texts.check_in);
+
+            button.type = 'button';
+            button.setAttribute('aria-label', button.textContent + ': ' + row.name + ', ' + row.of);
+            button.addEventListener('click', function () {
+                press(row.id);
+            });
+            drawn.el.appendChild(button);
+            drawn.button = button;
         }
     }
 
-    function runSearch() {
-        var q = search.value.trim();
+    // The answer to a scan, a press or an undo moves the ticket's row where
+    // it stands, and "2 of 4 checked in" on the other rows of its
+    // reservation. The row stays under a filter it no longer fits, so that
+    // the helper sees what the press did and can take it back.
+    function followRow(data, problem) {
+        var row = data && data.row;
 
-        if (q.length < 2) {
-            results.textContent = '';
-
+        if (!row) {
             return;
         }
 
+        Object.keys(rows).forEach(function (id) {
+            var other = rows[id].row;
+
+            if ((other.id !== row.id) && (other.line === row.line) && (other.came !== row.came)) {
+                other.came = row.came;
+                drawRow(other);
+            }
+        });
+
+        if (rows[row.id]) {
+            drawRow(row, problem);
+        }
+    }
+
+    // A row's button checks its guest in or takes the check-in back. It has
+    // its own wait: the camera goes on, and the page is not moved from under
+    // the thumb.
+    function press(id) {
+        var drawn = rows[id];
+        var undoes = drawn.row.state === 'used';
         var asked = pick.value;
 
-        post('search', { q: q }).then(function (data) {
+        if (drawn.waiting || (Date.now() < (drawn.pressAfter || 0))) {
+            return;
+        }
+
+        drawn.waiting = true;
+        drawn.button.textContent = texts.checking;
+
+        post(undoes ? 'undo' : 'check_in', { ticket_id: String(id) }).catch(function () {
+            return { message: texts.failed };
+        }).then(function (data) {
+            data = data || {};
+            drawn.waiting = false;
+
             if (pick.value !== asked) {
                 return;
             }
 
-            if (data && data.ok) {
-                drawResults(data.results || [], data.more === true);
+            // The list was loaded again meanwhile and may have left it out.
+            var now = rows[id];
+            var text = data.text || {};
+            var went = undoes ? (data.undone === true) : (data.answer === 'valid');
+            var clear = went || (data.answer === 'used');
+            var problem = clear ? '' : (data.message || [text.title, text.detail].filter(Boolean).join(' '));
+            var focused = drawn.button && (document.activeElement === drawn.button);
+
+            showCounts(data);
+
+            if (data.row) {
+                followRow(data, problem);
+            } else if (now) {
+                drawRow(now.row, problem || texts.failed);
             }
-        }, function () {
-            showHint(texts.failed);
+
+            if (now) {
+                now.pressAfter = Date.now() + PRESS_GAP;
+
+                if (focused && now.button) {
+                    now.button.focus();
+                }
+
+                said.textContent = [now.row.name, problem || now.row.pill || texts.undone, problem ? '' : now.row.note].filter(Boolean).join(', ');
+            }
+
+            // The card above still offered to undo what the row took back.
+            if (went && undoes && (lastTicketId === id)) {
+                lastTicketId = 0;
+                answer.classList.add('d-none');
+                undoButton.classList.add('d-none');
+            }
+
+            if (!undoes && navigator.vibrate) {
+                navigator.vibrate(went ? 120 : [80, 60, 80]);
+            }
         });
+    }
+
+    function showListNote(text) {
+        listNote.textContent = text || '';
+        listNote.classList.toggle('d-none', !text);
+    }
+
+    // The list's own address: kept in the bar, and what the files hold.
+    function followAddress() {
+        var address = window.location.pathname + '?pick=' + encodeURIComponent(pick.value) + '&show=' + show;
+        var file = address + '&q=' + encodeURIComponent(search.value.trim()) + '&csv=1';
+        var excel = excelLink.querySelector('a');
+
+        csvLink.setAttribute('href', file);
+
+        if (excel) {
+            excel.setAttribute('href', file + '&excel=1');
+        }
+
+        try {
+            window.history.replaceState(null, '', address);
+        } catch (e) {
+            // The address keeps its old pick.
+        }
+    }
+
+    // Reads the list: from the start, or the page after the last row. An
+    // answer overtaken by a later question or a new pick is dropped.
+    function loadList(more) {
+        var asked = pick.value;
+        var number = ++listAsked;
+
+        window.clearTimeout(searchTimer);
+        followAddress();
+        moreButton.disabled = true;
+        showListNote(texts.loading);
+
+        post('list', { show: show, q: search.value.trim(), after: String(more ? listNext : 0) }).then(function (data) {
+            if ((pick.value !== asked) || (number !== listAsked)) {
+                return;
+            }
+
+            moreButton.disabled = false;
+
+            if (!data || !data.ok) {
+                showListNote((data && data.message) || texts.list_failed);
+
+                return;
+            }
+
+            if (!more) {
+                rows = {};
+                results.textContent = '';
+                notes.textContent = '';
+                (data.notes || []).forEach(function (text) {
+                    notes.appendChild(make('p', 'mb-3', text));
+                });
+            }
+
+            listClosed = data.closed === true;
+            listNext = data.next || listNext;
+
+            (data.rows || []).forEach(function (row) {
+                if (rows[row.id]) {
+                    return;
+                }
+
+                rows[row.id] = { el: make('div', 'pg-list-row') };
+                results.appendChild(rows[row.id].el);
+                drawRow(row);
+            });
+
+            moreButton.classList.toggle('d-none', data.more !== true);
+            showListNote(Object.keys(rows).length ? '' : data.empty);
+        }, function () {
+            if ((pick.value === asked) && (number === listAsked)) {
+                moreButton.disabled = false;
+                showListNote(texts.list_failed);
+            }
+        });
+    }
+
+    // Rows of another question are not left under the new one while it is
+    // answered.
+    function clearList() {
+        rows = {};
+        listNext = 0;
+        results.textContent = '';
+        notes.textContent = '';
+        said.textContent = '';
+        moreButton.classList.add('d-none');
     }
 
     function choose() {
@@ -514,7 +669,8 @@
         lastTicketId = 0;
         work.classList.toggle('d-none', !chosen);
         answer.classList.add('d-none');
-        results.textContent = '';
+        clearList();
+        listAsked++;
         search.value = '';
         counts.textContent = '';
 
@@ -524,13 +680,8 @@
             return;
         }
 
-        try {
-            window.history.replaceState(null, '', window.location.pathname + '?pick=' + encodeURIComponent(pick.value));
-        } catch (e) {
-            // The address keeps its old pick.
-        }
-
         readCounts();
+        loadList(false);
     }
 
     pick.addEventListener('change', choose);
@@ -570,13 +721,41 @@
                 return;
             }
 
-            undo(lastTicketId, '', undoButton);
+            undo(lastTicketId, undoButton);
         });
     }
 
     search.addEventListener('input', function () {
         window.clearTimeout(searchTimer);
-        searchTimer = window.setTimeout(runSearch, 300);
+        searchTimer = window.setTimeout(function () {
+            clearList();
+            loadList(false);
+        }, 300);
+    });
+
+    Object.keys(filters).forEach(function (value) {
+        if (filters[value].getAttribute('aria-pressed') === 'true') {
+            show = value;
+        }
+
+        filters[value].addEventListener('click', function () {
+            show = value;
+            Object.keys(filters).forEach(function (other) {
+                filters[other].setAttribute('aria-pressed', (other === value) ? 'true' : 'false');
+            });
+            clearList();
+            loadList(false);
+        });
+    });
+
+    moreButton.addEventListener('click', function () {
+        loadList(true);
+    });
+
+    // What the other doors did meanwhile.
+    reloadButton.addEventListener('click', function () {
+        readCounts();
+        loadList(false);
     });
 
     document.addEventListener('visibilitychange', function () {
