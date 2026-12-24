@@ -6,7 +6,7 @@ description: Plan canvas-3d-drawings: what an assistant reads, calls and is told
 ## What did the trial show? (2026-12-24)
 - The model behind Pinegrap AI answered seven requests in Turkish, one run each, on the drawing service itself, given the guide, the list of things and the recipes of the two nearest examples; nothing was mended by hand: a wide cover (title left), a dark cover (title right), a tall story, a square sale picture with a tag for the discount, a cut-out of two tools (twice), an armchair to be turned.
 - All seven ended in a drawing: 32 to 60 seconds, one to three drafts before the full size, 2,300 to 4,300 tokens written, at most 2,400 in one reply.
-- Owner, who saw every one: "gayet yeterli" (`workflow/decisions-made-product-334.md`).
+- Owner, who saw every one: "gayet yeterli" (`workflow/decisions-made-product-336.md`).
 - Five recipes were refused, each time for a mark of the list (`~`, `*`) taken for a part of the thing's name. The list now has the marks behind the size.
 - A thing built from shapes came out weak without the guide's part `shapes`, well with it.
 - Once it said that both sides were empty where the answer's `free` said 5 %.

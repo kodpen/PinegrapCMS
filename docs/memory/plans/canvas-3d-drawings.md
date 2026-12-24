@@ -5,7 +5,7 @@ priority: 6
 ---
 
 ## What is asked?
-- Owner (2026-12-24, `workflow/decisions-made-product-334.md`): pictures of things with the look of a 3D render, made where a design is made, by Pinegrap AI, the connected assistant or a person, and changed later.
+- Owner (2026-12-24, `workflow/decisions-made-product-336.md`): pictures of things with the look of a 3D render, made where a design is made, by Pinegrap AI, the connected assistant or a person, and changed later.
 - The software draws none itself. It sends a recipe, a small JSON text that names things, places and colours, to the Kodpen API and gets a picture back in seconds.
 - Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`, what an assistant is given `-assistant.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`, which TH1 moves to `tests/fixtures/drawing_3d/`.
 
@@ -37,4 +37,4 @@ priority: 6
 
 What each changes: `-steps.md` (TH1-TH3), `-steps-2.md` (TH4, TH5), `-steps-3.md` (TH6-TH8), `-steps-4.md` (TH9-TH11), `-steps-5.md` (TH12-TH14, what is left out, what is open).
 
-Related: docs/memory/workflow/decisions-made-product-334.md, docs/memory/workspace/assistant-canvas-photos.md, docs/memory/ui/image-editor-overview.md
+Related: docs/memory/workflow/decisions-made-product-336.md, docs/memory/workspace/assistant-canvas-photos.md, docs/memory/ui/image-editor-overview.md

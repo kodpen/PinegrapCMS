@@ -1,10 +1,10 @@
 ---
-name: decisions-made-product-334
-description: Decisions made, product part 334 (2026-12-24): the owner on 3D drawings for the Artifact Canvas: a recipe out, a picture back, no drawing code inside, no words in a drawing, turning by a switch
+name: decisions-made-product-336
+description: Decisions made, product part 336 (2026-12-24): the owner on 3D drawings for the Artifact Canvas: a recipe out, a picture back, no drawing code inside, no words in a drawing, turning by a switch
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-333.md`.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before is part 335, on notes pinned on the canvas for the assistant.
 
 ## Does the Artifact Canvas get pictures with the look of a 3D render? (owner, 2026-12-24)
 - Asked by the owner over a cover with a 3D scene: can the canvas make such a picture, and can it be changed later?
