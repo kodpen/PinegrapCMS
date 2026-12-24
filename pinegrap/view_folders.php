@@ -975,7 +975,7 @@ $explorer_lang = array(
     'erp_order' => lang('Order'),
     'erp_invoice' => lang('Invoice'),
     'erp_carrier' => lang('Carrier'),
-    'erp_plate' => lang('Plate'),
+    'erp_plate' => (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')),
     'erp_sent_to' => lang('Sent to'),
     'erp_source' => lang('Source'),
     'erp_source_kept' => lang('Kept copy'),

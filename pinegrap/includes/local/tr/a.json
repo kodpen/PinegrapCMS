@@ -7032,7 +7032,7 @@
     "Allow User to view and edit pages, files, and custom forms within selected folders": "Kullanıcının seçili klasörlerdeki sayfaları, dosyaları ve özel formları görüntülemesine ve düzenlemesine izin ver",
     "Allow User to view pages, files, and submit custom forms within selected private folders.": "Kullanıcının seçili özel klasörlerdeki sayfaları, dosyaları görüntülemesine ve özel formlar göndermesine izin verin.",
     "Allow User to view, edit, import, and export all contacts within any selected contact groups": "Kullanıcının seçilen rehber gruplarındaki tüm kişileri görüntülemesine, düzenlemesine, içe ve dışa aktarmasına izin ver",
-    "Allow Visitor to browse data": "Ziyaretçinin verilere taramasına izin ver",
+    "Allow Visitor to browse data": "Ziyaretçinin verilere göz atmasına izin ver",
     "Allow Visitor to search data": "Ziyaretçinin veri aramasına izin ver",
     "Allow a crawler": "İzin verilecek bot ekle",
     "Allow a ship date for a recipient to be adjusted for a particular zip code prefix and shipping method.": "Belirli bir posta kodu öneki ve nakliye yöntemi için alıcının gönderim tarihinin ayarlanmasına izin verin.",

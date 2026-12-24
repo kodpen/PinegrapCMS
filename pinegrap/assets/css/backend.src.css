@@ -46355,11 +46355,21 @@ textarea.pg-campaign-text {
    ========================================================================== */
 @layer custom {
 
+/* Tabs too long for the column scroll inside their track. */
+.pg-seg-tall {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pg-seg-tall::-webkit-scrollbar {
+  display: none;
+}
 /* Tabs with a state: 34 px items, the label strong, a state pill after it.
    Under 576 px the pill is its dot; the word stays for screen readers and
    in the pill's title. */
 .pg-seg-tall .pg-seg-item {
   height: 34px;
+  flex: none;
   padding: 0 14px;
   gap: 9px;
   font-size: var(--pg-text-base);
@@ -49123,6 +49133,31 @@ button.pg-var-chip:focus-visible {
 }
 .pg-doc-head-host > .pg-doc-head {
   border-bottom: 0;
+}
+/* The card is narrower than a window, so the row's phone shape does not come:
+   where its parts and their words do not fit beside the name at its smallest,
+   they go onto a further line instead of past the card. A window's own head
+   keeps its one row. */
+@media (min-width: 640px) {
+  .pg-doc-head-host > .pg-doc-head {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  .pg-doc-head-host .pg-doc-head-ident {
+    flex: 1000 1 11rem;
+    max-width: max-content;
+  }
+  .pg-doc-head-host .pg-doc-head-history,
+  .pg-doc-head-host .pg-doc-head-slot,
+  .pg-doc-head-host .pg-doc-head-slot-items {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+  .pg-doc-head-host .pg-doc-head-acts {
+    margin-left: auto;
+  }
 }
 
 /* A phone: Back in place of Close, the name, the state's dot alone, the

@@ -5,6 +5,7 @@ description: Short keys read in the wrong sense (SEO, Created, Given, Return, au
 
 ## Which shared keys were wrong, and how were they fixed (#3608)?
 - `SEO` read "Ar.Mot.Opt."; it is "SEO" in Turkish too. Value only: every SEO label uses the key.
+- Item, Items, Plate, Complete, Body, Browse: [[item-word-product-or-list]].
 - `Given` is "Verildi", a state: the cheque status (`includes/erp/cheques.php`) and the privacy export's consent (`privacy_export.php`). The cheque direction on `erp_cheques.php` (row label and filter, beside `Received` "Alınan") uses its own key `Given out` = "Verilen".
 - `Created` is "Oluşturulma", a column header used by about 30 lists. The audit trail's `create` action label (`pg_audit_view_labels()`, `includes/fn/audit_view.php`) uses its own key `Record created` = "Oluşturuldu" (#3712).
 - The audit trail's other names (`pg_audit_view_labels()`): the `order_return` type read `Return` "İade Faturası" (the ERP return invoice) and uses `Return request` = "İade talebi"; the actions `cancel`, `refund`, `export`, `merge` read the state keys `Cancelled`, `Refunded`, `Exported`, `Merged` and use `Record cancelled` "İptal edildi", `Record refunded` "İade edildi", `Record exported` "Dışa aktarıldı", `Records merged` "Birleştirildi".
