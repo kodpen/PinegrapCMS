@@ -6454,10 +6454,15 @@ function ws_handle_action($action, $request)
             ));
 
         case 'ws_task_time_stop':
-            $result = ws_task_time_stop($viewer, (int) ($request['task_id'] ?? 0));
+            // A page that can ask sends ask, and the typed answer with it.
+            $result = ws_task_time_stop($viewer, (int) ($request['task_id'] ?? 0), !empty($request['ask']) ? (string) ($request['text'] ?? '') : null);
 
             if (!$result['ok']) {
-                return ws_action_error($result['error']);
+                return ws_action_error($result['error'], $result['field']);
+            }
+
+            if ($result['ask'] !== null) {
+                return ws_action_ok(array('ask' => $result['ask']));
             }
 
             $task = ws_task((int) ($request['task_id'] ?? 0) ?: $result['task_id']);

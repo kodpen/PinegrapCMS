@@ -382,6 +382,8 @@ function ws_ai_parity_writes()
             'erp.invoices.issue'            => 'owed:an invoice issued, cancelled or returned',
             'erp.invoices.cancel'           => 'owed:an invoice issued, cancelled or returned',
             'erp.invoices.return'           => 'owed:an invoice issued, cancelled or returned',
+            'erp.invoices.close_remainder'  => 'owed:a small remainder of an invoice closed or taken back',
+            'erp.invoices.reopen_remainder' => 'owed:a small remainder of an invoice closed or taken back',
             'erp.invoices.email'            => 'owed:an invoice sent by e-mail',
             'erp.orders.invoice'            => 'owed:the invoice of a store order issued',
             'erp.invoices.recurrence'       => 'owed:an invoice repeated, or the repeating stopped',

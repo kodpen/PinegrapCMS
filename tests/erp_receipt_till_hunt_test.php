@@ -72,7 +72,7 @@ function test_erp_receipt_till_hunt_transfer_rate()
 	pg_assert_same(0.0, erp_transfer_rate_pick(false, 0), 'no rate at all is 0, never one to one');
 	pg_assert_same(0.0, erp_transfer_rate_pick(null, null), 'nothing sent is 0');
 
-	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_post_transfer');
+	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_transfer_money');
 	pg_assert_true(strpos($body, 'erp_transfer_rate_pick(') !== false, 'the transfer picks its rate with it');
 	pg_assert_true(strpos($body, "(float) (\$data['exchange_rate'] ?? 1)") === false, 'no fallback to a rate of 1 is left');
 }
@@ -99,13 +99,17 @@ function test_erp_receipt_till_hunt_rate_refusal_names_its_box()
 
 function test_erp_receipt_till_hunt_transfer_rate_is_bounded()
 {
+	foreach (array('erp_transfer_money', 'erp_transfer_sides') as $function) {
+		pg_assert_contains('erp_receipt_rate_refusal(', erp_receipt_till_hunt_test_body('includes/erp/cash.php', $function), $function . '() bounds the rate');
+	}
+
 	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_post_transfer');
-	$asked = strpos($body, 'erp_receipt_rate_refusal(');
+	$asked = strpos($body, 'erp_transfer_money(');
 	$begin = strpos($body, 'erp_tx_begin()');
 	pg_assert_true(($asked !== false) && ($begin !== false) && ($asked < $begin), 'a transfer bounds its rate before the transaction');
 
 	$api = erp_receipt_till_hunt_test_body('includes/erp/api_cash.php', 'erp_api_cash_transfers_create');
-	$asked = strpos($api, 'erp_receipt_rate_refusal(');
+	$asked = strpos($api, 'erp_transfer_money(');
 	$dry = strpos($api, 'api_dry_run_stop(');
 	pg_assert_true(($asked !== false) && ($dry !== false) && ($asked < $dry), 'the API transfer bounds its rate before the dry run');
 }

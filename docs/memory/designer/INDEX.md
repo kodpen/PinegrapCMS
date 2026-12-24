@@ -1589,6 +1589,7 @@
 - site-run-new-design-tab.md: A "Describe it" site in the New design window: the blank start tab gives way to the plan's pages, their order, and the design named after the brief (#17154)
 - site-run.md: The run of "Describe it" (SB5): the part siterun makes the plan page by page as draft tabs, header and footer once, the line with Stop, a refusal, "Go on", the sketch parts' hooks
 - site-search-classic-limit.md: How many products the classic Search Results page (get_search_results.php) prints: the best 100 and a sentence that says so, as for the pages found (#19370)
+- site-search-document-text.md: Which files the site search holds (linked or listed by a folder view page), a document's row after a move or rename, how Word, Excel and PowerPoint text is read, its ceilings
 - site-search-hunt.md: Bug hunt of the site's own search for visitors (2026-12-11): promoted and section results listed twice, the legacy page's untranslated prompt; what read clean and what was left
 - site-search-index-text.md: What text the site search index stores for a drawn page: main content only, no cookie window, shared header/menu/footer or link addresses (#4096)
 - site-search-query-and-freshness.md: Site search: the query text in MATCH, the binned and archived page filter (advanced and simple), record and file labels, the index made due after a template install (#3550, #3551, #3552)

@@ -14,6 +14,7 @@ module: auth
 ## Which receipt links are gated?
 - `erp_receipt.php` and `add_erp_receipt.php` are cash-gated (`validate_erp_access($user, 'cash')`: role 3 needs `manage_erp_cash`), while accounts, the drawer and the audit trail admit any ERP clerk and the read-only accountant.
 - `erp_can_open_receipt($can_open)` (`includes/erp/waybills.php`) answers `USER_MANAGE_ERP_CASH` (CLI default: no). `erp_receipt_link_html($id, $label, $class, $can_open)` asks it and links `erp_receipt.php` only then, else prints the label with `h()`. It draws the drawer's account statement, the account screen's statement and the audit trail's `receipt` lines. The invoice screen's allocation rows leave the receipt icon out without it (#4109).
+- It also draws the receipts in an open invoice's note about the money the account holds (`erp/erp-open-deposit-note.md`).
 - Every Record button (drawer: account and invoice; invoice screen's Settlement card) is drawn behind `$can_record_receipt = erp_can_record_receipt();` (`USER_MANAGE_ERP_CASH && !USER_ERP_READONLY`), worded by `erp_record_receipt_label($direction)`: "Record a Payment" on a purchase invoice, "Record a Receipt" otherwise. The invoice screen lacked the check and always said "Record a Receipt" until #4109. The server gates of both receipt screens are unchanged.
 
 ## Which links of the "Connected records" card are gated?

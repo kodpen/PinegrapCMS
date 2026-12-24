@@ -4981,6 +4981,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel));
     $body = $decision['body'];
 
+    // What the writer has to say beside the change itself, such as where a
+    // cancelled order's units went.
+    if ((string) ($done['notice'] ?? '') !== '') {
+        $body .= "\n" . $done['notice'];
+    }
+
     if (function_exists('ws_ai_voice')) {
         $body = ws_ai_voice($body, $change);
     }
@@ -5969,6 +5975,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
     }
 
     $status = $values['status'] ?? null;
+    $notice = '';
     $move = ($status === null) ? 'none' : pg_order_status_move((string) $record['status'], (string) $status);
 
     if ($move === 'refuse') {
@@ -5993,6 +6000,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
         if (!in_array($outcome['status'], array('ok', 'success', 'cancelled', 'already'), true)) {
             return array('ok' => false, 'error' => (string) ($outcome['message'] ?? lang('The order could not be cancelled.')), 'id' => 0);
+        }
+
+        // Units back at a stock location where they are not for sale.
+        if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+            $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
         }
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
@@ -6065,7 +6078,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['order_number'])));
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => $notice);
 }
 
 /**
