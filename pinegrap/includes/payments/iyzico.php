@@ -84,6 +84,16 @@ function pg_payment_iyzico_update_card($subscription)
     return pg_payment_iyzico_update_card_with($subscription, pg_payment_iyzico_settings());
 }
 
+function pg_payment_iyzico_new_card($subscription)
+{
+    return pg_payment_iyzico_new_card_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_new_card_result($subscription, $page)
+{
+    return pg_payment_iyzico_new_card_result_with($subscription, $page, pg_payment_iyzico_settings());
+}
+
 function pg_payment_iyzico_subscription_cancel($subscription)
 {
     return pg_payment_iyzico_subscription_cancel_with($subscription, pg_payment_iyzico_settings());
@@ -3532,6 +3542,20 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         return pg_payment_failure(lang('The subscription has no stored card.'));
     }
 
+    return pg_payment_iyzico_card_page($subscription, $card[0], $settings);
+}
+
+/**
+ * Asks iyzico for its card management page.
+ *
+ * @param array  $subscription pg_subscription_driver_row(), order, return_url
+ * @param string $user_key     the customer's cardUserKey; '' for one iyzico
+ *                             does not know, who gets a wallet by the page
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_card_page($subscription, $user_key, $settings)
+{
     $return_url = (string) ($subscription['return_url'] ?? '');
 
     if (($return_url === '') && defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) {
@@ -3546,12 +3570,16 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'conversationId'    => (string) pg_payment_iyzico_conversation_id(),
         'externalId'        => 'subscription-' . (int) ($subscription['id'] ?? 0),
         'email'             => (string) pg_payment_iyzico_order_value($subscription['order'] ?? array(), 'billing_email_address'),
-        'cardUserKey'       => $card[0],
+        'cardUserKey'       => $user_key,
         'callbackUrl'       => $return_url,
         'addNewCardEnabled' => true,
         'validateNewCard'   => true,
         'debitCardAllowed'  => true,
     );
+
+    if ($user_key === '') {
+        unset($fields['cardUserKey']);
+    }
 
     $request = new class($fields) extends \Iyzipay\Request {
         private $fields;
@@ -3594,7 +3622,117 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'success'      => true,
         'status'       => 'redirect',
         'redirect_url' => (string) ($data['cardPageUrl'] ?? ''),
+        'state'        => array('page' => (isset($data['token']) && is_scalar($data['token'])) ? (string) $data['token'] : ''),
     );
+}
+
+/**
+ * iyzico's card management page for a subscription another service charged
+ * until now. No cardUserKey is sent: the customer gets a wallet of their own
+ * for it, in which the card entered there stands alone. validateNewCard has
+ * the bank confirm the card while the customer is there.
+ *
+ * @param array $subscription pg_subscription_driver_row(), order, return_url
+ * @param array $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_new_card_with($subscription, $settings)
+{
+    $answer = pg_payment_iyzico_card_page(is_array($subscription) ? $subscription : array(), '', $settings);
+
+    // Without the page's token nobody could ask what was entered there.
+    if (!empty($answer['success']) && (preg_match('/^[A-Za-z0-9_-]{1,100}$/', $answer['state']['page']) !== 1)) {
+        return pg_payment_failure(lang('The payment service gave no answer.'));
+    }
+
+    return $answer;
+}
+
+/**
+ * What was entered on the page pg_payment_iyzico_new_card_with() opened: the
+ * cards of the wallet the page stands for, read by its token.
+ *
+ * iyzico's documentation signs a request by its path and the body sent, and
+ * a GET sends none; iyzico's own Java library signs the request's fields as
+ * well. A request refused for its signature is asked once more the second way.
+ *
+ * @param array  $subscription pg_subscription_driver_row(); cards_elsewhere:
+ *                             the card_refs of the customer's other
+ *                             subscriptions here, '' for one that cannot be read
+ * @param string $page         the page's token
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: saved with card_ref, none, or a failure when
+ *               iyzico did not say
+ */
+function pg_payment_iyzico_new_card_result_with($subscription, $page, $settings)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+
+    if (preg_match('/^[A-Za-z0-9_-]{1,100}$/', (string) $page) !== 1) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    pg_payment_iyzico_sdk();
+
+    $path = '/v1/card-management/pages/' . $page . '/cards';
+    $fields = array('locale' => $settings['locale'], 'conversationId' => (string) pg_payment_iyzico_conversation_id());
+    $body = array();
+
+    foreach (array('', (string) json_encode(array('pageToken' => (string) $page) + $fields)) as $signed) {
+        $random = uniqid();
+        $raw = (string) \Iyzipay\ApiResource::httpClient()->getV2($settings['base_url'] . $path . '?' . http_build_query($fields, '', '&'), array(
+            'Accept: application/json',
+            'Content-type: application/json',
+            'Authorization: IYZWSv2 ' . \Iyzipay\IyziAuthV2Generator::generateAuthContent($path . $signed, $settings['api_key'], $settings['secret_key'], $random),
+            'x-iyzi-rnd: ' . $random,
+            'x-iyzi-client-version: iyzipay-php-2.0.59',
+        ));
+        $body = json_decode($raw, true);
+        $body = is_array($body) ? $body : array();
+
+        if ((($body['status'] ?? '') === 'success') || (pg_payment_iyzico_keys_raw($body['errorCode'] ?? '') === array())) {
+            break;
+        }
+    }
+
+    $refusal = pg_payment_iyzico_refusal((string) ($body['status'] ?? ''), (string) ($body['errorCode'] ?? ''), (string) ($body['errorMessage'] ?? ''));
+
+    if ($refusal !== null) {
+        // Only asked: never unclear.
+        unset($refusal['unclear']);
+
+        return $refusal;
+    }
+
+    $data = (isset($body['data']) && is_array($body['data'])) ? $body['data'] : $body;
+    $user_key = (string) ($data['cardUserKey'] ?? '');
+    $elsewhere = (array) ($subscription['cards_elsewhere'] ?? array());
+    $known = in_array('', $elsewhere, true);
+    $cards = array();
+
+    foreach ($elsewhere as $other) {
+        $known = $known || ((string) strstr((string) $other, '|', true) === $user_key);
+    }
+
+    foreach ((array) ($data['cardDetails'] ?? array()) as $detail) {
+        $card_ref = pg_payment_iyzico_card_ref($user_key, is_array($detail) ? ($detail['cardToken'] ?? '') : '');
+
+        if (($card_ref !== '') && !in_array($card_ref, $elsewhere, true)) {
+            $cards[] = array('card_ref' => $card_ref, 'card_last4' => (string) ($detail['lastFourDigits'] ?? ''));
+        }
+    }
+
+    $external_id = (string) ($data['externalId'] ?? '');
+
+    // In a wallet made by this page every card was entered for this
+    // subscription. In one another subscription is charged from, a card that is
+    // one of several is not guessed.
+    if (!$cards || ($known && (count($cards) > 1))
+        || (($external_id !== '') && ($external_id !== 'subscription-' . (int) ($subscription['id'] ?? 0)))) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    return array('success' => true, 'status' => 'saved') + end($cards);
 }
 
 /**

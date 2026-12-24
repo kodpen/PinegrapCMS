@@ -539,6 +539,7 @@ function pg_subscription_operator_event_label($kind)
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'card_moved'      => lang('Moved to another payment service'),
     );
 
     if (isset($labels[(string) $kind])) {
@@ -577,6 +578,12 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
         };
+    }
+
+    $move = pg_subscription_card_move_detail($kind, $detail);
+
+    if ($move !== null) {
+        return $move;
     }
 
     $notice = ((string) $kind === 'price_notice') ? pg_subscription_notice_parts($detail) : array('date' => '', 'reason' => '');

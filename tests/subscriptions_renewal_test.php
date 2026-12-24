@@ -1285,7 +1285,7 @@ function test_subscription_renewal_tells_the_driver_of_a_changed_card()
 		pg_assert_same(array('u|other', ''), $charge['cards_elsewhere'], 'an unreadable card is handed in too');
 	}
 
-	pg_assert_contains("'card_update_opened'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link writes the event as My Account does');
+	pg_assert_contains('pg_subscription_card_open(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/subscription_card.php'), 'the page of the mail link opens the card page as My Account does, its event with it');
 }
 
 // Which of the others go to the new card with this one.

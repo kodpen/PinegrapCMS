@@ -1391,6 +1391,7 @@
     "{var:1} did not arrive whole. Please choose it again.": "{var:1} tam olarak gelmedi. Lütfen yeniden seçin.",
     "{var:1} did not conclude the discussion: {var:2}": "{var:1} tartışmayı sonuçlandırmadı: {var:2}",
     "{var:1} did not connect the account: {var:2}": "{var:1} hesabı bağlamadı: {var:2}",
+    "{var:1} did not forget the card subscription {var:2} is not charged to any more.": "{var:2} numaralı aboneliğin artık kullanmadığı kart {var:1} tarafında silinemedi.",
     "{var:1} did not register the status webhook: {var:2}. Statuses are still checked every hour; the card shows the address to add in its panel.": "{var:1} durum webhook'unu kaydetmedi: {var:2}. Durumlar yine her saat kontrol edilir; kendi paneline eklenecek adres kartta gösterilir.",
     "{var:1} did not say whether the earlier payment {var:2} of order #{var:3} was taken. Look for it on {var:1}'s own screen before the customer pays again. {var:4}": "{var:1}, #{var:3} numaralı siparişin önceki {var:2} ödemesinin alınıp alınmadığını bildirmedi. Müşteri yeniden ödemeden önce ödemeyi {var:1} ekranında arayın. {var:4}",
     "{var:1} did not say whether the label was created. Check the shipment there before trying again.": "{var:1} etiketin oluşturulup oluşturulmadığını bildirmedi. Yeniden denemeden önce gönderiyi orada kontrol edin.",

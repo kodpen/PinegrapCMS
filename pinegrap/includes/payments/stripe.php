@@ -260,6 +260,16 @@ function pg_payment_stripe_update_card($subscription)
     return pg_payment_stripe_update_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request', time());
 }
 
+function pg_payment_stripe_new_card($subscription)
+{
+    return pg_payment_stripe_new_card_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
+function pg_payment_stripe_new_card_result($subscription, $page)
+{
+    return pg_payment_stripe_new_card_result_with($subscription, $page, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
+}
+
 function pg_payment_stripe_subscription_cancel($subscription)
 {
     return pg_payment_stripe_subscription_cancel_with($subscription, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
@@ -2866,6 +2876,121 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
 }
 
 /**
+ * Stripe's page where the customer enters a card for a subscription another
+ * service charged until now: a Customer is made, and Checkout in setup mode
+ * keeps the card for it. The SetupIntent of that mode is for off-session use,
+ * so the bank confirms the card now and Stripe shows the customer that later
+ * payments are taken without them.
+ *
+ * @param array    $subscription pg_subscription_driver_row(), order, return_url
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: redirect to Stripe's page, state.page its session
+ */
+function pg_payment_stripe_new_card_with($subscription, $settings, $http)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+    $id = (int) ($subscription['id'] ?? 0);
+
+    if (($settings['secret_key'] === '') || ($id <= 0)) {
+        return pg_payment_failure(lang('This payment method is not available.'));
+    }
+
+    $order = (isset($subscription['order']) && is_array($subscription['order'])) ? $subscription['order'] : array();
+    $failed = function ($call) {
+        // Asking for a page charges nothing: never unclear.
+        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']) + pg_payment_stripe_keys_raw($call));
+    };
+    $customer = array('metadata' => array('subscription_id' => (string) $id));
+    $user_id = (int) ($subscription['user_id'] ?? 0);
+
+    if ($user_id > 0) {
+        $customer['metadata']['user_id'] = (string) $user_id;
+    }
+
+    $email = pg_payment_stripe_order_value($order, 'billing_email_address');
+    $name = trim(pg_payment_stripe_order_value($order, 'billing_first_name') . ' ' . pg_payment_stripe_order_value($order, 'billing_last_name'));
+
+    if ($email !== '') {
+        $customer['email'] = $email;
+    }
+
+    if ($name !== '') {
+        $customer['name'] = $name;
+    }
+
+    // No idempotency key: each opening is a page of its own, as one that was
+    // used cannot be opened again.
+    $made = pg_payment_stripe_call($http, $settings, 'POST', '/v1/customers', $customer);
+    $customer_id = (isset($made['body']['id']) && is_string($made['body']['id'])) ? $made['body']['id'] : '';
+
+    if (!$made['ok'] || (preg_match('/^cus_[A-Za-z0-9]{1,100}$/', $customer_id) !== 1)) {
+        return $failed($made);
+    }
+
+    $return_url = pg_payment_stripe_subscription_return_url($subscription);
+    $metadata = array('subscription_id' => (string) $id, 'new_card' => '1');
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/checkout/sessions', array(
+        'mode'                 => 'setup',
+        'customer'             => $customer_id,
+        'payment_method_types' => pg_payment_stripe_method_types((string) ($subscription['currency'] ?? ''), $settings, true),
+        'success_url'          => $return_url,
+        'cancel_url'           => $return_url,
+        'locale'               => pg_payment_stripe_checkout_locale($settings['locale']),
+        'metadata'             => $metadata,
+        'setup_intent_data'    => array('metadata' => $metadata),
+    ));
+    $url = (isset($call['body']['url']) && is_string($call['body']['url'])) ? $call['body']['url'] : '';
+    $page = (isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
+
+    if (!$call['ok'] || (preg_match('#^https://[^\s/]+#i', $url) !== 1) || (preg_match('/^cs_[A-Za-z0-9_]{1,97}$/', $page) !== 1)) {
+        return $failed($call);
+    }
+
+    return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url, 'state' => array('page' => $page));
+}
+
+/**
+ * What became of the page pg_payment_stripe_new_card_with() opened, read from
+ * Stripe: the session must be this subscription's and its SetupIntent must
+ * have kept a card for off-session charges.
+ *
+ * @param array    $subscription
+ * @param string   $page     the session's id
+ * @param array    $settings
+ * @param callable $http
+ * @return array an answer: saved with card_ref, none, or a failure when
+ *               Stripe did not say
+ */
+function pg_payment_stripe_new_card_result_with($subscription, $page, $settings, $http)
+{
+    if (preg_match('/^cs_[A-Za-z0-9_]{1,97}$/', (string) $page) !== 1) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/checkout/sessions/' . $page, array('expand' => array('setup_intent.payment_method')));
+
+    if (!$call['ok']) {
+        // A session these keys do not know keeps no card for them.
+        return ($call['code'] === 'resource_missing')
+            ? array('success' => true, 'status' => 'none')
+            : pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']));
+    }
+
+    $session = $call['body'];
+    $intent = (isset($session['setup_intent']) && is_array($session['setup_intent'])) ? $session['setup_intent'] : array();
+    $card_ref = pg_payment_stripe_setup_card_ref($intent);
+
+    if (($card_ref === '') || ((string) ($session['metadata']['subscription_id'] ?? '') !== (string) (int) ($subscription['id'] ?? 0))) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $last4 = $intent['payment_method']['card']['last4'] ?? '';
+
+    return array('success' => true, 'status' => 'saved', 'card_ref' => $card_ref, 'card_last4' => is_string($last4) ? $last4 : '');
+}
+
+/**
  * The site's language as a locale Stripe Checkout takes. Checkout refuses the
  * whole session for a value outside its list, and the list writes a region
  * in capitals (pt-BR): a region it does not have falls back to the language,
@@ -3199,6 +3324,22 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
             );
 
         case 'setup_intent.succeeded':
+            $subscription_id = (isset($object['metadata']['subscription_id']) && is_scalar($object['metadata']['subscription_id'])) ? trim((string) $object['metadata']['subscription_id']) : '';
+
+            // A card entered to bring a subscription over from another
+            // service (pg_payment_stripe_new_card_with()): the store reads
+            // the page itself before it moves anything.
+            if (!empty($object['metadata']['new_card']) && (preg_match('/^[1-9][0-9]{0,9}$/', $subscription_id) === 1) && (pg_payment_stripe_setup_card_ref($object) !== '')) {
+                return array(
+                    'success'         => true,
+                    'status'          => 'saved',
+                    'transaction_id'  => $text('id'),
+                    'order_reference' => 'subscription-' . $subscription_id,
+                    'card_ref'        => pg_payment_stripe_setup_card_ref($object),
+                    'raw'             => $raw + array('new_card' => (int) $subscription_id),
+                );
+            }
+
             $metadata = array('order_id' => '', 'reference_code' => '', 'currency' => '');
 
             foreach ($metadata as $name => $value) {

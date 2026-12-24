@@ -761,7 +761,7 @@ function api_customers_subscriptions($params) {
 // the same columns (includes/api/resources/subscriptions.php).
 function api_customer_subscriptions_select_sql() {
 
-	return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.status, s.period, s.amount, s.currency,
+	return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
 			COALESCE(oi.product_name, p.name, '') AS product_name,
 			COALESCE(u.user_contact, 0) AS customer_id,
@@ -821,6 +821,9 @@ function api_subscription_present($row, $order_data = false) {
 		'period'         => (string)$row['period'],
 		'amount'         => (int)$row['amount'],
 		'currency'       => (string)$row['currency'],
+		// The service that charges it: another one once the customer's new
+		// card was saved with the service the store uses now.
+		'payment_service' => (string)($row['driver'] ?? ''),
 		// The stored date outlives the last charge: an ended row, and one
 		// cancelled with a payment due, is never charged on it.
 		'next_charge_at' => api_time(pg_subscription_operator_next_charge($row)),
@@ -854,6 +857,7 @@ function api_subscription_schema() {
 		'period'         => 'string',
 		'amount'         => 'integer',
 		'currency'       => 'string',
+		'payment_service' => 'string',
 		'next_charge_at' => 'datetime?',
 		'new_amount'     => 'integer?',
 		'new_amount_date' => 'date?',

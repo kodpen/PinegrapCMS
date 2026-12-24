@@ -22,7 +22,7 @@ module: subscription_renewal
 - Waiting rows stay the oldest due ones. The batch query starts after the last row's `next_charge_at` and id, and they do not count towards the run's 200, else 25 of them would keep every row behind them from being charged. The walk goes past the 200 only to count them.
 
 ## What does not work until the key is back?
-- "Update card" in My Account and from the signed mail link needs the opened `card_ref` (the service's customer id), so a customer cannot replace such a card and is asked to contact the shop.
+- "Update card" in My Account and from the signed mail link needs the opened `card_ref` (the service's customer id), so a customer cannot replace such a card and is asked to contact the shop, unless it moves to another service (`subscriptions-card-moves-service.md`).
 
 Tests: `tests/subscription_unreadable_card_test.php`.
 Related: docs/memory/commerce/subscriptions-provider-keys.md, docs/memory/commerce/subscriptions-renewal.md, docs/memory/core/sealed-values-census.md, docs/memory/platform/ops-alerts.md

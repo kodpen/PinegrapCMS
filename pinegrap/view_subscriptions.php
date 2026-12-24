@@ -107,6 +107,8 @@ if ($subscription_id > 0) {
     $actions = pg_subscription_operator_actions($row);
     $next_label = (($status === 'cancelled') && ((int) $row['retry_count'] === 0)) ? lang('Runs until') : (($status === 'paused') ? lang('Next charge if resumed') : lang('Next charge'));
 
+    $moved = pg_subscription_card_moved_from($row, $record['events']);
+
     $facts = array(
         array(lang('Customer'), $output_customer($row)),
         array(lang('Product'), pg_subscription_operator_product_html($row)),
@@ -116,7 +118,11 @@ if ($subscription_id > 0) {
             . (((int) $row['retry_count'] > 0) ? ' <span class="small fg-secondary">' . h(lang(array('string' => 'Failed payment attempts: {var:1}', 'vars' => array((int) $row['retry_count'])))) . '</span>' : '')),
         array($next_label, $output_date(pg_subscription_operator_next_charge($row))),
         array(lang('Card'), ((string) $row['card_last4'] !== '') ? h(lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])))) : $output_date(0)),
-        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))),
+        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))
+            . (($moved === null) ? '' : ' <span class="small fg-secondary">' . h(lang(array('string' => 'moved from {var:1} on {var:2}', 'vars' => array(
+                pg_subscription_driver_name($moved['from']),
+                get_absolute_time(array('timestamp' => $moved['at'], 'type' => 'date', 'format' => 'plain_text')),
+            )))) . '</span>')),
         // Plain text once the order is gone, as in the history.
         array(lang('First order'), ((int) $row['order_id'] > 0)
             ? pg_subscription_operator_order_cell($row['order_id'], $row['order_number'], (int) $row['order_row'] > 0)

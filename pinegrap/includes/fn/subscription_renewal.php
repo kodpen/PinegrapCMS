@@ -971,10 +971,14 @@ function pg_subscription_renewal_io()
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
         'card_page_opened' => function ($id) {
             return (string) db_value("SELECT kind FROM subscription_events
-                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened'))
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind IN ('renewed', 'card_update_opened', 'card_moved'))
                 ORDER BY id DESC LIMIT 1") === 'card_update_opened';
         },
         'cards_elsewhere' => 'pg_subscription_cards_elsewhere',
+        'came_from' => function ($id, $driver) {
+            return (int) db_value("SELECT COUNT(*) FROM subscription_events
+                WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'card_moved') AND (detail LIKE '" . e($driver . ' > ') . "%')") > 0;
+        },
         'card_follow' => 'pg_subscription_renewal_card_follow',
         'open' => 'pg_subscription_card_ref_open',
         'first_order' => 'pg_subscription_renewal_first_order',
@@ -1681,7 +1685,9 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
         // customer confirmed afterwards. The cron's own paid charge is held
         // by its order, written before this lock was let go.
         $transaction_id = (string) ($answer['transaction_id'] ?? '');
-        $unrecorded = is_array($row) && ((string) ($row['driver'] ?? '') === (string) $driver)
+        // The same for one of the service it moved away from meanwhile.
+        $unrecorded = is_array($row)
+            && (((string) ($row['driver'] ?? '') === (string) $driver) || (isset($io['came_from']) && call_user_func($io['came_from'], $id, (string) $driver)))
             && ($transaction_id !== '') && isset($io['recorded'])
             && !call_user_func($io['recorded'], $id, $transaction_id);
         call_user_func($io['unlock'], $id);
@@ -2027,6 +2033,7 @@ function pg_subscription_renewals_run($now, $limit = 200)
 
     $io = pg_subscription_renewal_io();
     pg_subscription_vat_daily($now, $io);
+    pg_subscription_card_moves_run($now);
     $counts = pg_subscription_renewals_charge_due($now, $limit, $io);
 
     foreach ($counts['waits'] as $driver => $reasons) {
@@ -2433,6 +2440,7 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
         'order_id'        => ((int) $order_id > 0) ? (int) $order_id : null,
         'amount'          => (int) ($row['amount'] ?? 0),
         'currency'        => (string) ($row['currency'] ?? ''),
+        'payment_service' => (string) ($row['driver'] ?? ''),
         'next_charge_at'  => ($next > 0) ? gmdate('Y-m-d\TH:i:s\Z', $next) : null,
         'retry_count'     => (int) ($row['retry_count'] ?? 0),
         'product_name'    => (string) ($row['product_name'] ?? ''),
@@ -2483,7 +2491,7 @@ function pg_subscription_announce($id, $event, $status_before, $status_after, $o
     }
 
     try {
-        $row = db_item("SELECT s.id, s.product_id, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
+        $row = db_item("SELECT s.id, s.product_id, s.driver, s.status, s.amount, s.currency, s.next_charge_at, s.retry_count,
                 COALESCE(u.user_contact, 0) AS contact_id, COALESCE(p.name, '') AS product_name
             FROM subscriptions AS s
             LEFT JOIN user AS u ON u.user_id = s.user_id

@@ -98,6 +98,22 @@
  *                                               forget the stored card at the
  *                                               service; the subscription itself
  *                                               ends store-side
+ *   pg_payment_<key>_new_card($subscription)    the service's hosted page where the
+ *                                               customer enters a card for a
+ *                                               subscription another service charged
+ *                                               until now (card_ref is ''; order: the
+ *                                               first order; return_url). The card is
+ *                                               kept for charges without the customer,
+ *                                               nothing is charged. Answers redirect
+ *                                               with state.page, the name
+ *                                               new_card_result() asks by (at most 100
+ *                                               characters)
+ *   pg_payment_<key>_new_card_result($subscription, $page)
+ *                                               what became of that page, asked of the
+ *                                               service: saved with card_ref (and
+ *                                               card_last4), none while no card was
+ *                                               saved there, or a failure when the
+ *                                               service did not say
  *
  * One more operation of the store mode belongs to the checkout: an order that
  * charges nothing today but has a subscription to renew
@@ -230,6 +246,8 @@ function pg_payment_operations()
         'update_card'         => 1,
         'subscription_cancel' => 1,
         'save_card'           => 2,
+        'new_card'            => 1,
+        'new_card_result'     => 2,
     );
 }
 
@@ -270,7 +288,8 @@ function pg_payment_capability_names()
  *   cancelled  cancel() voided the payment
  *   saved      nothing was charged; the card is kept for renewals (card_ref)
  *   none       earlier() found nothing left of an order's earlier payment, or
- *              renewal_result() of a renewal's: a new one may start
+ *              renewal_result() of a renewal's: a new one may start;
+ *              new_card_result(): no card was saved
  *
  * @return array
  */
@@ -301,6 +320,12 @@ function pg_payment_operation_statuses($operation)
 
         case 'save_card':
             return array('saved', 'redirect');
+
+        case 'new_card':
+            return array('redirect');
+
+        case 'new_card_result':
+            return array('saved', 'none');
 
         case 'capture':
             return array('paid');

@@ -70,6 +70,10 @@ switch ($subscription_result['result']) {
         $subscription_notices->add_error(h(lang('The payment service\'s card page could not be opened. Please try again later.')));
         break;
 
+    case 'busy':
+        $subscription_notices->add_error(h(pg_subscription_card_busy_text()));
+        break;
+
     case 'shop':
         $subscription_notices->add_error(h(lang('The card of this subscription cannot be changed online at the moment. Please contact us.')));
         break;

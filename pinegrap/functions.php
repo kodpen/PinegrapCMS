@@ -275,6 +275,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_filters.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address.php');
