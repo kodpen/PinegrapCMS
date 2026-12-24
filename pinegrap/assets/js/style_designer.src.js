@@ -54383,6 +54383,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Promotion / Preferences'), tokens: [
             ['special_offer_code',  _sdT('Special offer code')],
+            ['gift_card_code',      _sdT('Gift card code')],
             ['tax_exempt',          _sdT('Tax exemption (checkbox)')],
             ['opt_in',              _sdT('Newsletter subscription (checkbox)')],
             ['opt_in_sms',          _sdT('SMS campaign consent (checkbox)')]
@@ -79866,6 +79867,34 @@ const StyleDesigner = (function () {
                             _sdT('Enter your discount code and click "Apply" — the totals are recalculated.'))
                     ]),
 
+                    // CARD: Gift card code, twin of pg_eo_gift_card_box(). Drawn
+                    // while the store accepts gift cards.
+                    sem('div', 'card mb-3', [
+                        sem('div', 'card-header', [
+                            sem('h2', 'h6 mb-0 fw-semibold', _sdT('Gift card code'))
+                        ]),
+                        sem('div', 'card-body', [
+                            sem('div', 'input-group', [
+                                input('gift_card_code', 'text', _sdT('Enter your code if you have one'), false, false, [
+                                    { name: 'maxlength',    value: '50' },
+                                    { name: 'autocomplete', value: 'off' }
+                                ]),
+                                sem('button', 'btn btn-outline-primary', _sdT('Apply'),
+                                    { bindings: { action: 'eo_submit_update' } })
+                            ]),
+                            sem('ul', 'list-unstyled small mb-0', [
+                                createNode('loop_area', { source: 'checkout.gift_cards' }, [
+                                    sem('li', 'd-flex justify-content-between gap-2 mt-2', [
+                                        sem('span', '', '************1234', { bindings: { text: '__gift_card_code' } }),
+                                        sem('a', '', _sdT('Remove'), {
+                                            attrs: [{ name: 'href', value: '#' }],
+                                            bindings: { href: '__gift_card_remove_url' }
+                                        })
+                                    ])
+                                ])
+                            ])
+                        ])
+                    ], { bindings: { eo_visible_if: 'has_gift_card_code' } }),
 
                     // CARD: Payment Method + Card Fields + Installments + Bottom Submit
                     // CC fields use ccRequired (data-pg-cc-required) instead

@@ -8948,6 +8948,7 @@
     "The shipping method has been deleted.": "Nakliye yöntemi silindi.",
     "The shipping method has been saved.": "Nakliye yöntemi kaydedildi.",
     "The shipping method you chose cannot be used with {var:1}. Please choose the shipping again.": "Seçtiğiniz kargo yöntemi {var:1} için kullanılamıyor. Lütfen kargoyu yeniden seçin.",
+    "The shipping methods cannot be read now. They will be asked for again when there is a connection.": "Nakliye yöntemleri şu anda okunamıyor. Bağlantı kurulduğunda yeniden istenecek.",
     "The shipping rate must be an amount, 0 for free shipping, or empty.": "Kargo ücreti bir tutar, ücretsiz kargo için 0 ya da boş olmalı.",
     "The shipping shown is that of the chosen method; it is finalised at checkout.": "Gösterilen kargo seçilen yöntemin ücretidir; ödeme adımında kesinleşir.",
     "The shipping shown is that of the chosen method; tax and shipping are finalised at checkout.": "Gösterilen kargo seçilen yöntemin ücretidir; vergi ve kargo ödeme adımında kesinleşir.",
