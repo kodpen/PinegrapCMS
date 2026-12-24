@@ -26,4 +26,4 @@ description: Shift hand-over in the Workspace: who is told a task was taken over
 - Quiet hours, and the Workspace has no shift of its own (`shift-hand-over-hunt.md`).
 
 ## Tests
-- tests/workspace_plan_night_test.php, workspace_task_taken_test.php, workspace_acks_test.php.
+- tests/workspace_plan_night_test.php, workspace_task_taken_test.php, workspace_acks_test.php, approvals_waiting_test.php.
