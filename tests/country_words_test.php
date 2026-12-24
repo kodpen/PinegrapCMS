@@ -110,6 +110,8 @@ function test_country_words_template_with_empty_database()
 
 			try {
 				$out = pg_design_template_for_store($tpl);
+				pg_assert_same('', pg_address_default_country(), $name . ': the country');
+				pg_assert_same(lang('VAT'), pg_store_tax_word(), $name . ': the tax word');
 			} catch (Throwable $error) {
 				$out = 'a query was sent: ' . $error->getMessage();
 			}
