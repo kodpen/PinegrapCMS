@@ -13,7 +13,7 @@ module: classic_catalog, widgets_booking, widgets_error, widgets_referral, place
 - A page's picture (`design_preview.php`) runs no script either: it carries `data-pg-still` on `<html>` and stays as before.
 - The booking widget says that JavaScript is needed and shows the services only (`pg_booking_widget_no_script_html()`).
 - The options of a classic product page are posted as `attribute_<id>`; `catalog_detail.php` finds the product from them when `product_id` is empty (`pg_catalog_posted_options_product_id()`). Before, every choice was refused as incomplete.
-- The options of a designed product page are posted the same way (`_civ_expand_variant_attr_markers()`), and the option seen chosen decides which product goes into the cart (#19180). Before, the variant drawn first went in, at its price.
+- The options of a designed product page are posted too, and the option seen chosen decides what goes into the cart (#19520, [[designed-options-posted]]). Before, the variant drawn first went in, at its price.
 
 ## Where does "Go back" lead after a refused form?
 - A designed error page's `^^__back_url^^` link goes back in the browser's history (`pg_sw_error_back_links()`). Its address opened the form afresh, empty; history gives it back with the text and a new token. The address is for a window of its own and for no scripts.

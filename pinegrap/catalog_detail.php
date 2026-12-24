@@ -43,6 +43,24 @@ if ((string) $liveform->get_field_value('product_id') === '') {
     if ($chosen_product_id > 0) {
         $liveform->assign_field_value('product_id', $chosen_product_id);
     }
+
+// A designed product page, which posts no page_id as the classic page does: its product_id is the
+// variant drawn first until a script changes it, so the options seen chosen decide.
+} elseif ((string) $liveform->get_field_value('page_id') === '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
+    list($chosen_product_id, $chosen_error) = pg_catalog_designed_options_product($_POST, (int) $liveform->get_field_value('product_id'), (string) $liveform->get_field_value('current_url'));
+
+    if ($chosen_error !== '') {
+        $liveform->mark_error('product_id', ($chosen_error === 'none')
+            ? lang('No products match this selection.')
+            : lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.'));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        exit();
+    }
+
+    if ($chosen_product_id !== (int) $liveform->get_field_value('product_id')) {
+        $liveform->assign_field_value('product_id', $chosen_product_id);
+    }
 }
 
 // get information about product
