@@ -11832,6 +11832,7 @@
     "This invoice cannot be opened here. Please ask the seller for a new copy.": "Bu fatura buradan açılamıyor. Lütfen satıcıdan yeni bir kopya isteyin.",
     "This invoice has a public PDF address, sent to the marketplace as the order's invoice link.": "Bu faturanın, pazaryerine siparişin fatura bağlantısı olarak gönderilen herkese açık bir PDF adresi var.",
     "This invoice has no lines.": "Bu faturada kalem yok.",
+    "This invoice was written by the repeat of invoice {var:1}, which is still running. Stop that repeat first, or each period is billed twice.": "Bu faturayı, {var:1} numaralı faturanın hâlâ süren tekrarı oluşturdu. Önce o tekrarı durdurun, yoksa her dönem iki kez faturalanır.",
     "This is a \"now\" page: a snapshot of what I am focused on, updated whenever my life changes a little.": "Bu bir \"şimdi\" sayfası: odaklandığım şeylerin bir anlık görüntüsü; hayatım biraz değiştikçe güncellenir.",
     "This is a HEIC photo: it is kept as a file to download, but most browsers cannot show it and no gallery lists it. Upload it as a JPEG to show it.": "Bu bir HEIC fotoğrafı: indirilecek bir dosya olarak saklanır, ama çoğu tarayıcı onu gösteremez ve hiçbir galeri listelemez. Göstermek için JPEG olarak yükleyin.",
     "This is a demonstration site": "Bu bir tanıtım sitesi",

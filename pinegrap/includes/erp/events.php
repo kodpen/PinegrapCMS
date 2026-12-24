@@ -299,7 +299,8 @@ function erp_event_expense($expense_id, $event)
 /**
  * Announce a quote: written, decided, signed, opened again or invoiced. A quote moves
  * no money, so it feeds the webhook queue and the audit trail only; the
- * alerts (includes/erp/alerts.php) do not answer to it.
+ * alerts (includes/erp/alerts.php) do not answer to it. A signature through
+ * the guest link rings the bell itself (erp_alert_quote_signed()).
  *
  * @param int    $quote_id
  * @param string $event  'erp.quote.created' | 'erp.quote.accepted' | 'erp.quote.rejected'
