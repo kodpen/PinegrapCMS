@@ -47,7 +47,8 @@ function el(tag, className, text) {
 		setAttribute: function (name, value) { this.attrs[name] = value; },
 		querySelector: function (tag) { return this.kids.filter(function (kid) { return kid.tag === tag; })[0] || null; } };
 }
-var window = { PGWsKit: {
+var document = { addEventListener: function () {} };
+var window = { addEventListener: function () {}, PGWsKit: {
 	el: el,
 	icon: function (name, className) { return el('i', name + ' ' + (className || '')); },
 	avatar: function (person, size) { var face = el('span', 'avatar'); face.person = person; face.size = size; if (person.avatar) { face.appendChild(el('img')); } return face; },

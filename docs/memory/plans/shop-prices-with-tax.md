@@ -8,14 +8,14 @@ priority: 7
 - A price is stored without tax and the checkout adds the tax: a shop shows 129.00 and asks 153.51. Where a consumer price is stated with its tax the shop window is wrong, and since `install-asks-country` a new shop in Germany, Spain or France starts with a tax zone.
 
 ## What is decided?
-- Owner (2026-12-23 and 24): `workflow/decisions-made-product-332.md`; the two columns: `workflow/decisions-made-schema-100.md`. No other schema change: a step that seems to need one stops and asks.
+- Owner (2026-12-23 and 24): `workflow/decisions-made-product-332.md`; the order's column and the setting's row: `workflow/decisions-made-schema-100.md`. No other schema change: a step that seems to need one stops and asks.
 - The arithmetic, who pays what and what a placed order keeps: `shop-prices-with-tax-rules.md`. Every step keeps it.
 - A running site changes nothing until its owner turns the setting on. No step before PT7 offers the setting: tests set the value themselves.
 
 ## Which steps are there? (claim as `[plan:shop-prices-with-tax] PT1 — …`)
 The plan's holder marks lines `free`; a line without the word waits. Red tests first; each PR writes a file `commerce/prices-with-tax-<part>.md`.
 
-- PT1 (M) `free` The rule and the columns. The schema step of part 100, in `baseline.sql` too, rerun twice on a dev database.
+- PT1 (M) `free` The rule and the column. The schema step of part 100, in `baseline.sql` too, rerun twice on a dev database; the setting is a `config_text` row, not a column.
   - A new module `includes/fn/tax_inside.php` with the pure functions of the rules file, and one table test: the same cart under both rules, a taxed and an untaxed buyer, two rates, an order discount, a currency without decimals.
 - PT2 (M) after PT1: the cart. `update_order_item_taxes()` and `update_order_item_prices()` follow the rule; the checkout, the one-page checkout, the express order and its live totals; `submit_order()` writes the order's mark.
   - Offers, minimum orders and free-shipping thresholds compare with the lines as the order holds them.
@@ -30,7 +30,7 @@ The plan's holder marks lines `free`; a line without the word waits. Red tests f
 - PT8 (S) after all, by the architect: `commerce/tax-automatic-rules.md` and `subscriptions-renewal-tax-rate.md` corrected, an overview file, this plan deleted.
 
 ## What is not in the plan?
-- Tax on the shipping fee, a surcharge or a form fee: none is charged today. A setting a market, a contact group or a product. A price shown with tax while it is stored without.
-- A second figure beside the price ("without tax") in the shop window.
+- Tax on the shipping fee, a surcharge or a form fee: none is charged today. A setting a market, a contact group or a product.
+- A second figure, "without tax", in the shop window.
 
 Related: docs/memory/plans/shop-prices-with-tax-rules.md, docs/memory/plans/install-asks-country.md, docs/memory/commerce/tax-automatic-rules.md

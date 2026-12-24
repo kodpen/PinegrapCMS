@@ -7,7 +7,7 @@ module: booking_agenda
 ## How is a booking a Workspace record (#6629)?
 - Kind `booking` in `ws_record_kinds()` (prefixes `randevu`, `rezervasyon`, `booking`, `appointment`): every member may tag one (right '', there is no booking permission column), but `ws_refs_resolve()` opens it only through the agenda's rule, `pg_booking_agenda_user_scope()` + `pg_booking_agenda_scope_allows()` (pure): roles 0-2 every booking, a role-3 staff member their own `booking_staff` row's, anyone else none. As `edit_booking.php` and the API (`pg_booking_agenda_scope_sql()`).
 - Chip: "service · customer", the start (`pg_booking_agenda_time()`), the status label, `edit_booking.php?id=N`. `ws_ref_search()` matches name, e-mail, phone, service or the id, never a hold. Neither reads anything before `pg_booking_ready()`.
-- Tag-only: no `ws_change_types()` kind, so no drawer, bulk or audit line; a booking moves on the agenda, where `pg_booking_changed()` mails the customer. No customer kind.
+- Tag-only: no drawer and no bulk change. The change kind `booking` has no tag; its cards make, confirm, cancel and move a booking (`pinegrap-ai-agenda-writes.md`, `assistant-booking-move.md`). No customer kind.
 - Scope `bookings:read` in `ws_api_search_record_scopes()` and `ws_ai_type_scope()`; listed in the task routes' `refs` and the MCP record resource. `edit_booking.php` draws the Workspace button.
 
 ## Which events start a scheduled action?

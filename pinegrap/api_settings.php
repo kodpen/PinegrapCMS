@@ -44,6 +44,7 @@ require_once(dirname(__FILE__) . '/includes/api/schema.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/api/resources/webhooks.php');
 require_once(dirname(__FILE__) . '/includes/fn/automation_contract.php');
+require_once(dirname(__FILE__) . '/includes/fn/api_app_reach.php');
 require_once(dirname(__FILE__) . '/includes/api/devices.php');
 require_once(dirname(__FILE__) . '/includes/api/cors.php');
 require_once(dirname(__FILE__) . '/includes/oauth/server.php');
@@ -1081,25 +1082,6 @@ $oauth_served_id = api_app_oauth_served_id($apps, time());
    Presentation helpers
    --------------------------------------------------------------------------- */
 
-// Which of the three positions a stored scope set puts a resource in.
-function api_settings_group_choice($granted, $group) {
-
-	if ($group['write'] !== '' && in_array($group['write'], $granted, true)) {
-
-		return 'write';
-
-	}
-
-	if ($group['read'] !== '' && in_array($group['read'], $granted, true)) {
-
-		return 'read';
-
-	}
-
-	return '';
-
-}
-
 // Who is signed in through each team devices application, for the drawer's
 // Devices tab. One query for the screen, grouped in PHP, like the log above.
 $device_rows = array();
@@ -1364,6 +1346,12 @@ $app_rows = '';
 
 $app_data = array();
 
+// The rows of the permission picker and the scopes that move money, once for
+// every application of the list.
+$scope_groups = api_scope_groups();
+
+$money_scopes = api_app_permission_money_scopes();
+
 // The mails each application allowed to send has sent today by itself.
 $mail_sent_today = api_app_mail_send_box_list() ? api_app_mail_send_sent_today(array_map(function ($app) { return $app['id']; },
 	array_filter($apps, function ($app) { return isset($app['mail_send_boxes']) && ((string)$app['mail_send_boxes'] !== ''); }))) : array();
@@ -1392,23 +1380,23 @@ foreach ($apps as $app) {
 
 	if (!is_array($granted)) { $granted = array(); }
 
-	$chips = '';
+	// The names of the granted rows are not drawn, the search still finds an
+	// application by them.
+	$scope_choices = array();
 
-	foreach (api_scope_groups() as $group_key => $group) {
+	$scope_names = array();
 
-		$choice = api_settings_group_choice($granted, $group);
+	foreach ($scope_groups as $group_key => $group) {
 
-		if ($choice === '') { continue; }
+		$scope_choices[$group_key] = api_app_reach_choice($granted, $group);
 
-		$label = api_settings_group_text($group_key, $group);
+		if ($scope_choices[$group_key] !== '') {
 
-		$chips .= '<span class="api-chip' . ($choice === 'write' ? ' w' : '') . '">' . h($label[0]) . '</span>';
+			$scope_text = api_settings_group_text($group_key, $group);
 
-	}
+			$scope_names[] = $scope_text[0];
 
-	if ($chips === '') {
-
-		$chips = '<span class="api-chip muted">' . lang('No permission') . '</span>';
+		}
 
 	}
 
@@ -1434,12 +1422,16 @@ foreach ($apps as $app) {
 
 	$signed_in_number = isset($device_rows[(int)$app['id']]) ? count($device_rows[(int)$app['id']]) : 0;
 
+	$app_kind = $is_oauth ? 'oauth' : ($is_device ? 'device' : 'server');
+
+	// The name is the row's button; a click elsewhere on the row opens the
+	// same drawer (the script below).
 	$app_rows .= '
-	<div class="api-row" data-app="' . (int)$app['id'] . '" role="button" tabindex="0">
+	<div class="api-row" data-app="' . (int)$app['id'] . '" data-find="' . h(implode(' ', $scope_names)) . '">
 		<div class="api-name">
-			<i class="bi ' . ($is_oauth ? 'bi-plug' : ($is_device ? 'bi-phone' : 'bi-key')) . '"></i>
+			<span class="pg-icon-tile ' . ($is_oauth ? 'pg-tone-violet' : ($is_device ? 'pg-tone-rose' : 'pg-tone-blue')) . '" aria-hidden="true"><i class="bi ' . ($is_oauth ? 'bi-plug' : ($is_device ? 'bi-phone' : 'bi-key')) . '"></i></span>
 			<div>
-				<b>' . h($app['name']) . '</b>
+				<button type="button" class="api-open">' . h($app['name']) . '</button>
 				' . ($is_oauth
 					? '<code>' . lang('Connected apps (OAuth)') . ' &middot; ' . ($oauth_unused
 						? lang('Not in use: the oldest OAuth app applies')
@@ -1447,28 +1439,21 @@ foreach ($apps as $app) {
 					: ($is_device
 					? '<code>' . lang('Team devices') . ' &middot; ' . lang(array('string' => '{var:1} device{suffix:1}', 'vars' => pg_format_number($signed_in_number, 0), 'suffix' => ($signed_in_number == 1) ? '' : 's')) . '</code>'
 					: '<code>' . h(substr($app['api_key'], 0, 16)) . '&hellip;</code>')) . '
+				' . (($app_kind !== 'server') ? '<small>' . h(lang('Acts as: the person who signs in')) . '</small>' : '') . '
 			</div>
 		</div>
-		<div class="api-chips">' . $chips . '</div>
-		<div><span class="api-status ' . $status_class . '">' . h($status_label) . '</span></div>
-		<div class="api-meta">' . h(api_settings_ago($app['last_used_timestamp'])) . '
+		<div class="api-reach">' . api_app_reach_html(api_app_reach($granted, $scope_groups, $money_scopes), $app_kind) . '</div>
+		<div class="api-state"><span class="api-status ' . $status_class . '">' . h($status_label) . '</span></div>
+		<div class="api-meta api-used">' . h(api_settings_ago($app['last_used_timestamp'])) . '
 			<small>' . ($app['last_used_ip'] !== '' ? h($app['last_used_ip']) : '&mdash;') . '</small></div>
-		<div class="api-meta">' . ($stats['requests'] > 0 ? lang(array('string' => '{var:1} request{suffix:1}', 'vars' => pg_format_number($stats['requests'], 0), 'suffix' => ($stats['requests'] == 1) ? '' : 's')) : '&mdash;') . '
+		<div class="api-meta api-day">' . ($stats['requests'] > 0 ? lang(array('string' => '{var:1} request{suffix:1}', 'vars' => pg_format_number($stats['requests'], 0), 'suffix' => ($stats['requests'] == 1) ? '' : 's')) : '&mdash;') . '
 			<small' . ($stats['failures'] > 0 ? ' class="bad"' : '') . '>'
 			. ($stats['failures'] > 0 ? lang(array('string' => '{var:1} error{suffix:1}', 'vars' => pg_format_number($stats['failures'], 0), 'suffix' => ($stats['failures'] == 1) ? '' : 's')) : '&mdash;') . '</small></div>
-		<div class="text-end"><i class="bi bi-chevron-right"></i></div>
+		<div class="api-go" aria-hidden="true"><i class="bi bi-chevron-right"></i></div>
 	</div>';
 
 	// Everything the drawer needs, and nothing more. No secret is in here: the
 	// stored value is a hash and could not be shown even if this wanted to.
-	$scope_choices = array();
-
-	foreach (api_scope_groups() as $group_key => $group) {
-
-		$scope_choices[$group_key] = api_settings_group_choice($granted, $group);
-
-	}
-
 	// Send e-mail without approval: the mailboxes that still exist.
 	$mail_boxes = pg_app_mail_send_boxes(pg_app_mail_send_keep(isset($app['mail_send_boxes']) ? $app['mail_send_boxes'] : '', array_keys(api_app_mail_send_box_list())));
 
@@ -1486,7 +1471,7 @@ foreach ($apps as $app) {
 		'rate'        => (int)$app['rate_limit_per_min'],
 		'scopes'      => $scope_choices,
 		'has_secret'  => ($app['api_secret_hash'] !== ''),
-		'kind'        => $is_oauth ? 'oauth' : ($is_device ? 'device' : 'server'),
+		'kind'        => $app_kind,
 		'locked'      => api_app_row_locked($app['owner_role'], $user['role']),
 		'devices'     => isset($device_rows[(int)$app['id']]) ? $device_rows[(int)$app['id']] : array(),
 		'mail_boxes'  => $mail_boxes,
@@ -2107,32 +2092,37 @@ echo pg_page_shell(array(
 
 <style>
 /* The list reads as rows rather than a table: a table cell cannot hold the
-   two-line name-and-key pair without the row heights fighting each other. */
-/* The list scrolls sideways rather than squeezing.
-   Six columns of real content do not fit a phone, and letting them try is what
-   put the permission chips on top of the application name. A minimum width
-   keeps the proportions the columns were designed with and hands the operator a
-   scrollbar instead - which is also what a spreadsheet does with the same
-   problem. Stacking each row into a block was the other option and was rejected
-   here: five applications would become thirty lines, and the whole point of
-   this screen is scanning them side by side. 45rem (720px at the default text
-   size) is what the list column beside the status column holds on a 1280px
-   screen without a scrollbar; in rem the threshold grows with the text. The
-   last column holds only the chevron icon and stays px. */
-.api-scroll { overflow-x: auto; overflow-y: hidden; }
-.api-head, .api-row { display: grid; grid-template-columns: 1.9fr 1.5fr .85fr 1.15fr .9fr 34px;
-	gap: 14px; align-items: center; min-width: 45rem; }
+   two-line name-and-key pair without the row heights fighting each other.
+   Where the list is narrower than its five columns need (a phone, a turned
+   tablet beside the menu) a row is a card: the name and the state on top, the
+   area tiles under them, then when it was last used and its 24 hours. */
+.api-list { container-type: inline-size; }
+.api-head, .api-row { display: grid; align-items: center; gap: 12px;
+	grid-template-columns: minmax(0, 1.5fr) minmax(14.5rem, 1.7fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, .8fr) 14px; }
 .api-head { padding: 0 16px 8px; font-size: var(--pg-text-meta); font-weight: var(--pg-weight-strong); color: var(--pg-fg-2); }
 .api-row { padding: 13px 16px; border-top: 1px solid var(--pg-border-color); cursor: pointer; }
-.api-row:hover, .api-row:focus-visible { background: var(--pg-bg-1); }
-/* Inset: .api-scroll clips a ring drawn outside the row. */
-.api-row:focus-visible { outline: 2px solid var(--pg-primary-ink); outline-offset: -2px; }
+.api-row:hover, .api-row:has(.api-open:focus-visible) { background: var(--pg-bg-1); }
+/* The name is the row\'s button, so its ring is drawn round the row. */
+.api-row:has(.api-open:focus-visible) { outline: 2px solid var(--pg-primary-ink); outline-offset: -2px; }
 .api-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.api-name i { opacity: .7; }
-.api-name b { font-size: var(--pg-text-2); display: block; }
+.api-name > div { min-width: 0; }
+.api-open { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start;
+	font-size: var(--pg-text-2); font-weight: var(--pg-weight-strong); overflow-wrap: anywhere; }
+.api-open:focus-visible { outline: 0; }
 /* Secondary text colour rather than opacity: faded chips and codes read
    under 3:1 on the light card. */
-.api-name code { font-size: var(--pg-text-count); color: var(--pg-fg-2); }
+.api-name code, .api-name small { display: block; font-size: var(--pg-text-count); color: var(--pg-fg-2); overflow-wrap: anywhere; }
+[dir="rtl"] .api-go { transform: scaleX(-1); }
+@container (max-width: 42rem) {
+	.api-head { display: none; }
+	.api-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
+	.api-name { grid-area: 1 / 1; }
+	.api-state { grid-area: 1 / 2; align-self: start; }
+	.api-reach { grid-area: 2 / 1 / auto / -1; }
+	.api-used { grid-area: 3 / 1; }
+	.api-day { grid-area: 3 / 2; text-align: end; }
+	.api-go { display: none; }
+}
 .api-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .api-chip { font-size: var(--pg-text-count); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--pg-border-color); }
 .api-chip.w { border-color: var(--pg-primary); color: var(--pg-primary-fg-emphasis); }
@@ -2278,15 +2268,16 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 	<div class="card">
 		<h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Applications') . '</h2>
 		<div class="card-body px-3 py-5">
-			<div class="api-scroll">
+			<div class="api-list">
 			<div class="api-head">
-				<span>' . lang('Application') . '</span><span>' . lang('Permissions') . '</span>
+				<span>' . lang('Application') . '</span><span>' . lang('Access') . '</span>
 				<span>' . lang('Status') . '</span><span>' . lang('Last used') . '</span>
 				<span>' . lang('24 hours') . '</span><span></span>
 			</div>
 			<div id="api_rows">' . $app_rows . '</div>
 			<div class="api-empty d-none" id="api_filter_empty">' . h(lang('Nothing found.')) . '</div>
 			</div>
+			' . ($apps ? api_app_reach_legend_html() : '') . '
 		</div>
 	</div>
 
@@ -2827,9 +2818,36 @@ echo '
 	});
 
 	document.querySelectorAll(".api-row").forEach(function (row) {
-		row.addEventListener("click", function () { openApp(row.dataset.app); });
-		row.addEventListener("keydown", function (e) {
-			if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openApp(row.dataset.app); }
+		// The name takes the focus, so it comes back there when the drawer closes.
+		row.addEventListener("click", function () {
+			row.querySelector(".api-open").focus();
+			openApp(row.dataset.app);
+		});
+	});
+
+	// The details over the area tiles: opened by the pointer and by the focus,
+	// closed with Escape. A finger or a key on the tiles opens them; a mouse
+	// already sees them and its click opens the row.
+	pgUI.ready(function () {
+		document.querySelectorAll(".pg-area-tiles").forEach(function (tiles) {
+			var byMouse = false;
+			pgUI.popover.get(tiles, {
+				trigger: "hover focus",
+				html: true,
+				placement: "auto",
+				container: "body",
+				customClass: "pg-area-popover",
+				content: tiles.nextElementSibling.innerHTML
+			});
+			tiles.addEventListener("pointerdown", function (e) { byMouse = (e.pointerType === "mouse"); });
+			tiles.addEventListener("click", function (e) {
+				if (byMouse && e.detail > 0) { pgUI.popover.hide(tiles); return; }
+				e.stopPropagation();
+				pgUI.popover.show(tiles);
+			});
+			tiles.addEventListener("keydown", function (e) {
+				if (e.key === "Escape") { pgUI.popover.hide(tiles); }
+			});
 		});
 	});
 
@@ -2869,7 +2887,7 @@ echo '
 		var rows = document.querySelectorAll(".api-row");
 		var shown = 0;
 		rows.forEach(function (row) {
-			var match = fold(row.textContent).indexOf(needle) > -1;
+			var match = fold(row.textContent + " " + row.dataset.find).indexOf(needle) > -1;
 			row.style.display = match ? "" : "none";
 			if (match) { shown++; }
 		});
