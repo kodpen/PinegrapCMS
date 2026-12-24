@@ -1396,6 +1396,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "product matched":"' . lang('product matched') . '",
                 "Please make a choice before the time runs out":"' . lang('Please make a choice before the time runs out') . '",
                 "seconds":"' . lang('seconds') . '",
+                "There is no connection. This page starts again as soon as it is back.":"' . escape_javascript(lang('There is no connection. This page starts again as soon as it is back.')) . '",
                 "WARNING: If you leave this page, then your content will NOT be added.":"' . lang('WARNING: If you leave this page, then your content will NOT be added.') . '",' . $output_restricted_area_translates . '
             };
             ' . $software_environment . '
