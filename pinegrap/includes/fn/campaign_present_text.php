@@ -150,19 +150,19 @@ function pg_campaign_present_body_language($format, $body)
 /**
  * The language a waiting campaign was written in, when the site still
  * serves it beside its own; '' for the site's own language. A plain booking
- * text may show it only by the service's translated name; an access that
- * ends is told of in the language of the order that sold it.
+ * text may show it only by the service's translated name.
  *
  * @param array $row pg_campaign_present_rows() row
  * @return string
  */
 function pg_campaign_present_language(array $row)
 {
+    $code = pg_tr_request_language(pg_campaign_present_body_language($row['format'], $row['body']));
+
+    // The order that sold the access names the language, whatever the body shows.
     if ($row['action'] === 'access_ending') {
         return pg_access_ending_language(db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $row['order_id'] . "'"));
     }
-
-    $code = pg_tr_request_language(pg_campaign_present_body_language($row['format'], $row['body']));
 
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
