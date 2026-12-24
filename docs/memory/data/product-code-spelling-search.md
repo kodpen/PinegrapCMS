@@ -15,7 +15,9 @@ module: list_paging
 
 ## Which searches have it?
 - The site search (classic page and widget), the shop's search box, the Products list, Stock Moves, the panel search (Ctrl+K), the Workspace's # list, the product picker (`pg_picker_product_matches()`).
-- Not yet, as they write their own `LIKE`: Create Order, the ERP product lookup, `GET /products?search=` (#19411).
+
+## Which function must a new product search ask?
+- One shared condition in `includes/fn/list_paging.php`, which knows the code columns (ID / SKU, MPN, GTIN, Search Keywords), the barcodes and who may search each; a search writes no `LIKE` of its own (#19411, #19412).
 
 ## What did a person see before?
 - A part "AB-1200/3" was found by exactly that spelling only: "AB1200/3", "ab1200 3" and "AB12003" found nothing on the site or in the panel.
