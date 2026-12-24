@@ -4419,9 +4419,13 @@ function get_fake_captcha_answer($real_answer)
  * and expires after an hour; the store holds at most twenty pending
  * questions and drops the oldest first.
  *
+ * The entry names the form it was drawn for ($form, "name/index"): a form
+ * emptied right after it was drawn (the comment and the sign-up form) then
+ * still reads as one nobody sent (pg_page_cache_session_captcha_drawn()).
+ *
  * Returns the key to put in the hidden field.
  */
-function pg_form_captcha_issue($answer)
+function pg_form_captcha_issue($answer, $form = '')
 {
     $pending = array();
 
@@ -4445,9 +4449,16 @@ function pg_form_captcha_issue($answer)
 
     $key = bin2hex(random_bytes(16));
 
-    $pending[$key] = array('answer' => (int) $answer, 'issued' => $now);
+    $pending[$key] = array('answer' => (int) $answer, 'issued' => $now, 'form' => (string) $form);
 
     $_SESSION['software']['form_captcha'] = $pending;
+
+    // The question is this visitor's: the page that prints it is never kept,
+    // though the session that holds it stays anonymous until a form is sent
+    // (pg_page_cache_session_captcha_drawn()).
+    if (function_exists('pg_page_cache_personal')) {
+        pg_page_cache_personal('captcha');
+    }
 
     return $key;
 }
@@ -4458,6 +4469,10 @@ function pg_form_captcha_issue($answer)
  */
 function pg_form_captcha_check($key, $answer)
 {
+    // Somebody sent a form: from here on the session is a person's for the
+    // page cache, whatever is left in it (pg_page_cache_session_anonymous()).
+    $_SESSION['software']['form_sent'] = 1;
+
     // A key or an answer posted as a list (captcha_submitted_answer[]=) is no
     // key or answer: the string casts logged "Array to string conversion".
     $key = is_scalar($key) ? (string) $key : '';
@@ -4541,7 +4556,7 @@ function get_captcha_fields($liveform)
         $first_number = rand(0, 9);
         $second_number = rand(0, 9);
         // The hidden field carries only the key the session stores the answer under.
-        $liveform->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number));
+        $liveform->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $liveform->form . '/' . $liveform->index));
         // store incorrect, fake answer in hidden form field
         $liveform->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
         // set the value for the submitted answer field to blank
@@ -4619,7 +4634,7 @@ function get_captcha_info($form)
     $first_number = rand(0, 9);
     $second_number = rand(0, 9);
     // The hidden field carries only the key the session stores the answer under.
-    $form->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number));
+    $form->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $form->form . '/' . $form->index));
     // store incorrect, fake answer in hidden form field
     $form->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
     $question = lang(array('string' => 'What is {var:1} + {var:2} ?', 'vars' => array($first_number, $second_number)));
@@ -4647,6 +4662,10 @@ function validate_captcha_answer($liveform)
 {
     // Everyone but staff must answer the question (pg_user_has_panel_access()).
     if (!pg_user_has_panel_access()) {
+        // A form was sent, also when its answer is empty and never compared
+        // (pg_form_captcha_check()): the session is a person's from here on.
+        $_SESSION['software']['form_sent'] = 1;
+
         // If the honeypot field was filled out, then that means the submitter is a bot,
         // because the field is hidden with CSS, so add error.
         if ($liveform->get_field_value('body') != '') {

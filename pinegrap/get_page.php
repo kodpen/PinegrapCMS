@@ -3320,6 +3320,8 @@ if (function_exists('pg_page_cache_apply')) {
 		'toolbar' => $toolbar,
 		'access_control_type' => $access_control_type,
 		'page_id' => $page_id,
+		'page_name' => $pg_page_stored_name,
+		'page_type' => (string) $page_type,
 	));
 }
 

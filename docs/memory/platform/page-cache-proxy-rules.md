@@ -7,7 +7,7 @@ description: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudf
 - Cache only GET/HEAD, never `/<SOFTWARE_DIRECTORY>/` (panel, endpoints, `get_file.php` has its own headers).
 - Pass (never serve from cache) a request carrying a `pg_nc` or `software[auth]` cookie (`software%5Bauth%5D` when encoded).
 - Take the lifetime from the origin: `s-maxage` for the proxy, `max-age=0` for the browser. Never ignore `Cache-Control` or `Set-Cookie`: a non-cacheable answer is `no-store` and may set a session cookie.
-- Never strip the request's cookies: the gate decides per request at the origin, so a miss must reach it with them (`pg_language`, the session, visit counters, the form's session). The cache key stays host + path.
+- Never strip the request's cookies: the gate decides per request at the origin, so a miss must reach it with them (`pg_language`, the session, visit counters, the form's session). The cache key is host + path; a query is never public, and a record's `?r=` page says `private` (`page-cache-record-address.md`).
 - Check with `curl -sI`: `X-Pinegrap-Cache: cacheable` or `bypass` (the reason only for staff, `page-cache-gate.md`).
 
 ## Cloudflare?

@@ -21,7 +21,7 @@ description: How a visit answered from the page file cache is still counted (PR 
 ## What cannot it count?
 - Visitors without JavaScript on a cached page (bots were never counted).
 - A replayed payload counts like a reload; the signature only stops counting pages of one's choice.
-- `utm_*`, `t` and `a` query codes: an address with a query is never served from the cache, so they are always counted by a drawn page.
+- `utm_*`, `t` and `a` query codes: an address with a query (a record's `?r=` alone aside) is never served from the cache, so they are always counted by a drawn page.
 - A CDN copy taken from a drawn answer has no beacon; one taken from a file-cache hit has it.
 
 ## Is a new visitor counted twice?
