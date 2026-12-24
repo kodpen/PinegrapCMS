@@ -3206,6 +3206,8 @@
     "{var:1} {var:2} already held what the file says and were left as they are.": "{var:1} {var:2} zaten dosyada yazdığı gibiydi, olduğu gibi bırakıldı.",
     "{var:1} {var:2} have been imported.": "{var:1} {var:2} içe aktarıldı.",
     "{var:1} {var:2} have been updated.": "{var:1} {var:2} güncellendi.",
+    "{var:1} {var:2} in most of the country": "ülkenin büyük bölümünde {var:1} {var:2}",
+    "{var:1} {var:2} in part of the country": "ülkenin bir bölümünde {var:1} {var:2}",
     "{var:1} {var:2} is not a working day.": "{var:1} {var:2} mesai günü değil.",
     "{var:1} {var:2} of {var:3}": "{var:1} {var:2}/{var:3}",
     "{var:1} {var:2} were skipped because they belong to another user.": "{var:1} {var:2} başka bir kullanıcıya ait olduğu için atlandı.",

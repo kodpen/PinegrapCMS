@@ -158,8 +158,6 @@ function pg_install_region_build($country)
 
     list($code, $timezone) = $countries['countries'][$country];
     $currency = $countries['currencies'][$code];
-    // Where the tax is not VAT, documents start with the country's word for it.
-    $tax_name = pg_country_tax_name($country);
 
     return pg_install_region_filled(array(
         'country' => $country,
@@ -180,8 +178,22 @@ function pg_install_region_build($country)
             'organization_zip_code' => '',
             'organization_country' => $names[$country],
             'ecommerce_tax_exempt' => 0,
-        ) + (($tax_name !== '') ? array('erp_tax_name' => array('string' => $tax_name)) : array()),
+        ),
     ));
+}
+
+// A region with the word its documents name the tax by, where the country's tax
+// is not VAT, whether the region has a file or was built. A word the file holds
+// itself stays.
+function pg_install_region_tax_named($data)
+{
+    $name = isset($data['country'], $data['config']) ? pg_country_tax_name($data['country']) : '';
+
+    if (($name !== '') && !isset($data['config']['erp_tax_name'])) {
+        $data['config']['erp_tax_name'] = array('string' => $name);
+    }
+
+    return $data;
 }
 
 // The region a site in this country starts with: the country's own file, else
@@ -197,7 +209,7 @@ function pg_install_region_for_country($country, $timezone = '')
     }
 
     $region = pg_install_region_name($country);
-    $data = ($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country);
+    $data = pg_install_region_tax_named(($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country));
 
     if (isset($data['config']['timezone']) && (($region === '') || (is_string($timezone) && (trim($timezone) !== '')))) {
         $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);

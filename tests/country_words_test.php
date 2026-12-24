@@ -35,6 +35,12 @@ function test_country_words_new_site_names_its_tax()
 		pg_assert_contains("erp_tax_name = '" . $name . "'", implode("\n", pg_install_region_statements($region, 'en')));
 	}
 
+	// A country with a file of its own takes the name as one without does.
+	$file = array('country' => 'AU', 'config' => array('timezone' => 'Australia/Sydney'));
+	pg_assert_same(array('timezone' => 'Australia/Sydney', 'erp_tax_name' => array('string' => 'GST')), pg_install_region_tax_named($file)['config']);
+	$file['config']['erp_tax_name'] = 'Own word';
+	pg_assert_same($file, pg_install_region_tax_named($file), 'the file\'s own word stays');
+
 	foreach (array('TR', 'DE', 'CH', 'GB') as $country) {
 		pg_assert_false(isset(pg_install_region_for_country($country)['config']['erp_tax_name']), $country . ' keeps VAT');
 	}
