@@ -179,6 +179,7 @@
 - erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part [decision: here]
 - erp-order-part-payment.md: An order whose bank transfer came only in part: what View Order, My Account and Print Order say, and what Payment Received asks
 - erp-order-profit-break-even-bell.md: Break-even price per product and channel and the "Sold at a loss" bell (#10736): the formula, the 90 and 30 days, once per product and channel, the state in config_text, where each is shown [decision: here]
+- erp-order-profit-cost-came-later.md: An order sold before its product had a cost: the order profit job finds it once the cost is known (opening cost, purchase invoice, supplier feed price) and works its Profit card out again
 - erp-order-profit-deductions.md: Marketplace deductions on an order's profit (#10657): Trendyol settlements, one cost row per record (settlement:<id>), currency, the resumable read, what is skipped [decision: here]
 - erp-order-profit-donation.md: Order profit: a donation line without a cost adds no cost row and does not make the order Incomplete on its Profit card, the order list's Profit column and Profitability; one with a cost keeps it
 - erp-order-profit-label-price.md: A carrier label's price as the order's shipping cost row (NP3): which drivers give it, how it is read and converted, its source_ref, cancel, Accounting off

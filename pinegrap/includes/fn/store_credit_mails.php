@@ -38,8 +38,8 @@ function pg_credit_mail_actions()
 }
 
 /**
- * Whether the upgrade has added the actions to both action columns: an
- * ENUM stores a value it does not list as ''.
+ * Whether both action columns take the actions: an ENUM the upgrade has not
+ * widened stores a value it does not list as '', plain text takes it.
  *
  * @return bool
  */
@@ -52,7 +52,7 @@ function pg_credit_mail_ready()
 
         foreach (array('email_campaign_profiles', 'email_campaigns') as $table) {
             $column = $ready ? db_item("SHOW COLUMNS FROM " . $table . " WHERE Field = 'action'") : null;
-            $ready = $ready && is_array($column) && (strpos((string) ($column['Type'] ?? ''), "'credit_expiring'") !== false);
+            $ready = $ready && is_array($column) && (preg_match("/^varchar\\(|'credit_expiring'/i", (string) ($column['Type'] ?? '')) === 1);
         }
     }
 

@@ -508,6 +508,8 @@
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
 - decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): the three level columns of order_reports gain the value offer, so a saved order report holds the grouping by offer
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
+- decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column
+- decisions-made-schema-97.md: Decisions made, schema part 97 (2026-12-24): six approvals for columns and an index of 2026.11.0 (polls 434, 438, 439, 453, 456, 466), added before their readers
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.

@@ -2576,6 +2576,7 @@
     "Order #{var:1} was completed while the shop moved to another base currency, and it cannot be told which base its exchange rate was for. Its rate is kept as not known, so it counts as 0 in totals kept in the base currency.": "#{var:1} numaralı sipariş, mağaza başka bir temel para birimine geçerken tamamlandı ve döviz kurunun hangi temel para birimine göre olduğu anlaşılamıyor. Kuru bilinmiyor olarak saklandı; bu yüzden temel para birimindeki toplamlarda 0 sayılır.",
     "Order #{var:1} was marked paid, but its receipt was not recorded: {var:2}": "#{var:1} numaralı sipariş ödendi olarak işaretlendi ama tahsilatı kaydedilemedi: {var:2}",
     "Order #{var:1} was not cancelled: {var:2}": "#{var:1} numaralı sipariş iptal edilmedi: {var:2}",
+    "Order #{var:1} was restored, but the e-mail that tells the customer could not be sent.": "#{var:1} numaralı sipariş geri yüklendi, ancak müşteriye bunu bildiren e-posta gönderilemedi.",
     "Order #{var:1} · {var:2}": "Sipariş #{var:1} · {var:2}",
     "Order #{var:1}: cancelled, you no longer have a reservation.": "Sipariş #{var:1}: iptal edildi, artık rezervasyonunuz yok.",
     "Order #{var:1}: its shipment or delivery was taken back, so {var:2} waiting e-mail(s) to the customer were withdrawn.": "Sipariş #{var:1}: gönderimi veya teslimatı geri alındı, bu yüzden müşteriye gidecek {var:2} bekleyen e-posta geri çekildi.",
