@@ -299,8 +299,17 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
     $methods = array();
     $arrivals = array();
 
+    // Addresses with a day of their own each say it in brackets: the list of
+    // days alone does not tell whose is whose, and the address stands inside
+    // a sentence of the contract.
+    $own_days = count(array_unique(array_map(function ($ship_to) {
+        return trim((string) ($ship_to['arrival_date'] ?? ''));
+    }, $ship_tos))) > 1;
+
     foreach ($ship_tos as $ship_to) {
-        $deliveries[] = pg_legal_document_address(array($ship_to['name'] ?? '', $ship_to['address'] ?? ''));
+        $own_day = $own_days ? trim((string) ($ship_to['arrival_date'] ?? '')) : '';
+        $deliveries[] = pg_legal_document_address(array($ship_to['name'] ?? '', $ship_to['address'] ?? ''))
+            . (($own_day !== '') ? ' (' . $own_day . ')' : '');
 
         if (trim((string) ($ship_to['method'] ?? '')) !== '' && !in_array($ship_to['method'], $methods, true)) {
             $methods[] = $ship_to['method'];
