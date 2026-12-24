@@ -343,9 +343,11 @@
     }
 
     // The screen may no longer match the server after a failed request, so
-    // it is redrawn from the server rather than guessed.
+    // it is redrawn from the server rather than guessed. It names the cart it
+    // shows: one completed meanwhile comes back as the sale
+    // (local_sale_finished()).
     function refresh() {
-        return getJson({ request: 'state' }).then(function (answer) {
+        return getJson({ request: 'state', cart_id: state.cartId }).then(function (answer) {
             apply(answer, { quiet: true });
         }).catch(function () {});
     }
@@ -567,6 +569,8 @@
     }
 
     function showDone(result) {
+        // The sale stands: nothing is left to try again.
+        productError('');
         el.done.innerHTML = result.html;
         el.done.hidden = false;
         el.summaryCard.hidden = true;
