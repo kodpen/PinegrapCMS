@@ -1077,6 +1077,8 @@ function ws_bulk_start($viewer, $change)
     $state['errors'] = array();
     $state['lines'] = array();
     $state['started_by'] = (int) $viewer['id'];
+    // The products on sale it switches off, for the sentence at its end.
+    $state['on_sale'] = ws_off_sale_bulk_before($spec, $viewer, $match['ids']);
 
     db("UPDATE ws_ai_changes SET snapshot = '" . e(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
             decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -1451,6 +1453,17 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
 
     if (!empty($state['lines'])) {
         $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
+    }
+
+    // Kept as well for its card, which says it once it is applied.
+    if (!empty($state['on_sale'])) {
+        $facts = pg_product_switched_off_facts($state['on_sale']);
+        $off_sale = ws_off_sale_said($facts);
+
+        if ($off_sale !== '') {
+            $body .= "\n" . $off_sale;
+            ws_bulk_save_state((int) $change['id'], array('off_sale' => $facts) + $state);
+        }
     }
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {

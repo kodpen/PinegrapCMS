@@ -1541,6 +1541,14 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     $changed = 0;
     $map = pg_catalog_group_map();
 
+    // Where a selected product switched off goes on being sold is told after
+    // the write; one its group's cascade alone reached is not.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    $on_sale_before = ($enabled === '0') ? pg_products_on_sale_among(array_column(array_filter($items, function ($item) {
+        return is_array($item) && (($item['kind'] ?? '') === 'product');
+    }), 'id')) : array();
+
     // Groups first, so a product the cascade already wrote is not written a
     // second time below.
     $group_ids = array();
@@ -1648,13 +1656,27 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
         }
     }
 
+    $message = ($changed > 0)
+        ? (($enabled == '1')
+            ? lang(array('string' => '{var:1} item(s) were published.', 'vars' => $changed))
+            : lang(array('string' => '{var:1} item(s) were unpublished.', 'vars' => $changed)))
+        : lang('Sorry, we could not accept your request.');
+
+    // As the bulk edit answers: the text reads complete by itself and
+    // message_html is the same with the links in it, '' when nothing goes on.
+    $off_sale_facts = pg_product_switched_off_facts($on_sale_before);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => ($changed > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $changed,
-        'message' => ($changed > 0)
-            ? (($enabled == '1')
-                ? lang(array('string' => '{var:1} item(s) were published.', 'vars' => $changed))
-                : lang(array('string' => '{var:1} item(s) were unpublished.', 'vars' => $changed)))
-            : lang('Sorry, we could not accept your request.')));
+        'message_html' => $message_html,
+        'message' => $message));
 }

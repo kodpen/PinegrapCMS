@@ -374,6 +374,11 @@ function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id)
         api_fail_validation(lang('changes names at least one change.'), 'changes');
     }
 
+    // Told in the answer and in a rehearsal's, so that the application can
+    // tell the person.
+    $goes_on = ws_off_sale_proposed_text($checked['rows'], $viewer);
+    api_answer_warnings(($goes_on !== '') ? array($goes_on) : array());
+
     return $checked['rows'];
 }
 
@@ -572,5 +577,7 @@ function ws_api_proposal_schema()
         'changes'      => 'WorkspaceChange[]',
         'url'          => 'string',
         'created_at'   => 'datetime?',
+        // api_answer_warnings(), noted by ws_api_proposal_rows().
+        'warnings'     => 'string[]',
     );
 }

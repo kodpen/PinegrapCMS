@@ -3720,7 +3720,9 @@ function ws_ai_propose_change($row, &$state, $args)
         $state['new_last'][$type] = $new;
     }
 
-    return array(
+    $goes_on = $checked['ok'] ? ws_off_sale_proposed_text($checked['rows'], ws_ai_viewer((int) $row['requested_by'])) : '';
+
+    return (($goes_on !== '') ? array('still_sold' => $goes_on . ' Say so in your answer.') : array()) + array(
         'ok'   => true,
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
@@ -3793,7 +3795,9 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'reason' => trim(mb_substr((string) ($args['reason'] ?? ''), 0, 400)),
     );
 
-    return array(
+    $goes_on = ws_off_sale_proposed_text(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
+
+    return (($goes_on !== '') ? array('still_sold' => $goes_on . ' Say so in your answer.') : array()) + array(
         'ok'      => true,
         'matched' => $checked['matched'],
         'note'    => ((($bulk['action'] ?? '') === 'create')

@@ -630,6 +630,31 @@
         return wrap;
     }
 
+    // A line of words and links in turn, such as where a product switched
+    // off goes on being sold (includes/workspace/product_off_sale_line.php):
+    // the links to lists stand after the sentence, a dot between them.
+    function linePieces(pieces) {
+        var line = document.createDocumentFragment();
+        var lists = 0;
+
+        pieces.forEach(function (piece) {
+            if (piece.list) {
+                line.appendChild(document.createTextNode(lists ? ' · ' : ' '));
+                lists += 1;
+            }
+
+            if (piece.url) {
+                var link = el('a', '', piece.text);
+                link.href = piece.url;
+                line.appendChild(link);
+            } else {
+                line.appendChild(document.createTextNode(piece.text));
+            }
+        });
+
+        return line;
+    }
+
     // The line of a product on sale without a picture of its own
     // (includes/workspace/product_picture_line.php): its words and, once
     // there is a screen to add one on, the link there.
@@ -637,7 +662,7 @@
         var node = el('div', 'ws-change-warning');
 
         node.appendChild(icon('bi-exclamation-triangle', 'me-1'));
-        node.appendChild(document.createTextNode(line.text));
+        node.appendChild(line.pieces ? linePieces(line.pieces) : document.createTextNode(line.text));
 
         if (line.url) {
             var link = el('a', '', line.link);
@@ -23685,6 +23710,10 @@
                     card.appendChild(pictureLine(change.picture));
                 }
 
+                if (change.off_sale) {
+                    card.appendChild(pictureLine(change.off_sale));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
@@ -37629,7 +37658,11 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        var reopen = function () { openRecord(type, id, label, options); };
+        // said: a line of the save just made, shown until the drawer is drawn
+        // again.
+        var reopen = function (said) {
+            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+        };
 
         node.classList.add('ws-record-drawer');
         node.querySelector('.drawer-title').textContent = t('workspace') + (label ? ' · ' + label : '');
@@ -37641,7 +37674,7 @@
         // A kind the drawer cannot edit (a page, an invoice) has no fields
         // section; asking would print the refusal under an empty title.
         if (!BOOT || !BOOT.quick_edit || BOOT.quick_edit.indexOf(type) !== -1) {
-            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen);
+            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen, (options && options.said) || null);
         }
 
         var newTask = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-check2-square');
@@ -37803,9 +37836,14 @@
     // between. What the server lists is drawn as inputs; a save sends only
     // what changed, with the values the drawer was given, so a record
     // somebody else wrote meanwhile is not written over.
-    function quickEditLoad(box, type, id, open, reopen) {
+    function quickEditLoad(box, type, id, open, reopen, said) {
         api('ws_record_fields', { type: type, id: id }).then(function (data) {
             clear(box);
+
+            if (said) {
+                data.notices = [said].concat(data.notices || []);
+            }
+
             box.appendChild(quickEditSection(type, id, data, open, reopen));
         }).catch(function (error) {
             clear(box);
@@ -38114,9 +38152,9 @@
             api('ws_record_fields_save', {
                 type: type, id: id, fields: changed, from: from,
                 channel_id: channelId, decision: !!(decision && decision.checked)
-            }).then(function () {
+            }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen();
+                reopen(saved && saved.off_sale);
             }).catch(function (error) {
                 save.disabled = false;
 

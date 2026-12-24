@@ -617,6 +617,8 @@ function ws_talk_change_card($change, $icon)
         'warning'     => (string) ($change['warning'] ?? ''),
         // A product that goes on sale without a picture: text, url, link.
         'picture'     => is_array($change['picture'] ?? null) ? $change['picture'] : null,
+        // A product switched off that goes on being sold: pieces.
+        'off_sale'    => is_array($change['off_sale'] ?? null) ? $change['off_sale'] : null,
         // A quiet line under the rows (a settings change: "Changes the whole
         // site."), and a card that is applied by itself, never with others.
         'note'        => $note,
