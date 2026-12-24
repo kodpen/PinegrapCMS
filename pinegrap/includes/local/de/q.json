@@ -150,6 +150,8 @@
     "Queued and campaign e-mails are sent with this address as their return path, written with a + and a code after its name. Delivery failures that come back are recorded and leave the channel; an address that keeps failing gets no more mail. The mail server must deliver such addresses to this mailbox, and the site's sending address must be on the same domain.": "Gesammelte und Kampagnen-E-Mails werden mit dieser Adresse als Rücksendepfad gesendet, geschrieben mit einem + und einem Code nach ihrem Namen. Zurückkommende Zustellfehler werden erfasst und verlassen den Kanal; eine Adresse, die immer wieder fehlschlägt, erhält keine Post mehr. Der Mailserver muss solche Adressen an dieses Postfach zustellen, und die Absenderadresse der Website muss auf derselben Domain liegen.",
     "Queued behind the job before it": "Hinter dem vorherigen Auftrag eingereiht",
     "Queued for sending": "Zum Senden eingereiht",
+    "Queued starts of automation flows": "Eingereihte Starts von Automatisierungsabläufen",
+    "Queued starts of flows": "Eingereihte Starts von Abläufen",
     "Queued: sent within a few minutes.": "Eingereiht: wird innerhalb weniger Minuten gesendet.",
     "Queued: the price and stock are sent to Merchant Center within a few minutes.": "Eingereiht: Preis und Lagerbestand werden innerhalb weniger Minuten an das Merchant Center gesendet.",
     "Queues a marketing SMS to the person of the record the run is about, if they agreed to it.": "Reiht eine Marketing-SMS an die Person des Datensatzes ein, um den es im Lauf geht, sofern sie zugestimmt hat.",
