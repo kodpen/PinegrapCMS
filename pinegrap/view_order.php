@@ -2200,7 +2200,7 @@ if (!$_POST) {
         $refund_service = $refund_offer['service'];
         // A text box: a number box drops the comma of "5,00" in a browser of
         // another language and gives 500 back.
-        $refund_remaining_value = pg_format_input_amount($refund_remaining_cents / 100);
+        $refund_remaining_value = pg_money_box($refund_remaining_cents, pg_order_amount_currency($head_order, BASE_CURRENCY_CODE));
         $refund_remaining_formatted = $order_amount($refund_remaining_cents / 100);
         $refund_refunded_formatted = $order_amount($refunded_amount_cents / 100);
 

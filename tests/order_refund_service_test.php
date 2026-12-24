@@ -46,6 +46,9 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 $sql = array(); $calls = array(); $lines = $case['log'];
 function lang($t) { if (!is_array($t)) { return (string) $t; } $o = $t['string']; foreach ((array) $t['vars'] as $i => $v) { $o = str_replace('{var:' . ($i + 1) . '}', $v, $o); } return $o; }
 function pg_log_lang($t) { return lang($t); }
+define('BASE_CURRENCY_CODE', 'USD');
+function pg_order_amount_currency($order, $base) { return ($order['charged_currency'] ?? '') ?: $base; }
+function pg_money_fraction_refusal($label, $minor, $code, $stored = null) { return (($code === 'JPY') && ($minor % 100) && ($minor !== $stored)) ? 'fraction' : ''; }
 function e($t) { return addslashes((string) $t); }
 function db_item($q) { return $GLOBALS['case']['order']; }
 function db_items($q) { return array(); }
@@ -109,6 +112,21 @@ function test_order_refund_service_refuses_before_money_moves()
 
 	$run = order_refund_service_test_send(array('ask' => array('cents' => 7501)));
 	pg_assert_same('The refund amount exceeds the remaining refundable amount.', $run['error'], 'the screen\'s sentence');
+}
+
+// Yen have no decimals: a fraction is refused before the service is asked,
+// unless it is all that is left of the order.
+function test_order_refund_service_refuses_a_fraction_of_a_whole_currency()
+{
+	$yen = array('charged_currency' => 'JPY', 'total' => 10050, 'refunded_amount' => 0);
+	$case = array('order' => $yen, 'answer' => array('success' => true, 'refund_reference' => 're_9'));
+
+	$part = order_refund_service_test_send($case + array('ask' => array('cents' => 1050, 'refunded_was' => 0)));
+	pg_assert_same('amount_refused', $part['code'] ?? json_encode($part));
+	pg_assert_same(array('fraction', 'amount', array()), array($part['error'], $part['field'], $part['calls']));
+
+	pg_assert_same(true, order_refund_service_test_send($case + array('ask' => array('cents' => 10050, 'refunded_was' => 0)))['ok'], 'the rest goes back whole');
+	pg_assert_same(true, order_refund_service_test_send($case + array('ask' => array('cents' => 1000, 'refunded_was' => 0)))['ok']);
 }
 
 function test_order_refund_service_refusal_books_nothing()
@@ -219,6 +237,7 @@ function log_activity($line, $user = '') {}
 function pg_order_auto_receipt_back($id) {}
 function pg_order_amount_currency($order, $base) { return $base; }
 function pg_order_log_number($order) { return '1009'; }
+function pg_money_decimals($amount, $code) { return 2; }
 function pg_format_number($n, $d) { return (string) $n; }
 function pg_audit_record($a, $t, $id, $before) {}
 function pg_order_cancellation_mails_customer($order) { return false; }

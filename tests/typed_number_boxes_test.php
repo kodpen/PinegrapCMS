@@ -236,7 +236,7 @@ function test_order_refund_amount_keeps_the_comma_typed()
 	typed_number_boxes_assert_text('view_order.php', 'refund_amount', 1);
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains("\$refund_remaining_value = pg_format_input_amount(\$refund_remaining_cents / 100);", $source, 'the box is filled in the panel\'s format');
+	pg_assert_contains("\$refund_remaining_value = pg_money_box(\$refund_remaining_cents, pg_order_amount_currency(\$head_order, BASE_CURRENCY_CODE));", $source, 'the box is filled in the panel\'s format');
 	pg_assert_contains("pg_normalize_amount(\$liveform->get_field_value('refund_amount'))", $source, 'and read back by the shared reader');
 	pg_assert_same(5.0, (float) pg_normalize_amount('5,00'));
 	pg_assert_same(1234.56, (float) pg_normalize_amount('1.234,56'));

@@ -16998,8 +16998,9 @@ function pg_products_import_price_read($value)
 // $money_positions maps each money column the header has (price,
 // extra_shipping_cost, compare_at_price) to its position. Returns
 // array('prices' => array(column => minor units), 'refused' => bool,
-// 'too_large' => bool): an empty cell (or spaces alone) is left out, as is a
-// compare_at_price that starts with a minus sign, which leaves the stored one
+// 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
+// a fraction the shop's currency does not have and was rounded. An empty cell
+// (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
 // hold ('too_large'), refuses the whole row.
 //
@@ -17009,6 +17010,8 @@ function pg_products_import_price_read($value)
 function pg_products_import_row_prices($row, $money_positions)
 {
     $prices = array();
+    $rounded = false;
+    $step = pg_shop_money_step();
 
     foreach ($money_positions as $money_column => $money_position) {
         $cell = trim(pg_products_import_row_value($row, $money_position));
@@ -17020,13 +17023,14 @@ function pg_products_import_row_prices($row, $money_positions)
         $read = pg_products_import_price_read($cell);
 
         if ($read['cents'] === null) {
-            return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large']);
+            return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
-        $prices[$money_column] = $read['cents'];
+        $prices[$money_column] = pg_round_to_step($read['cents'], $step);
+        $rounded = $rounded || ($prices[$money_column] !== $read['cents']);
     }
 
-    return array('prices' => $prices, 'refused' => false, 'too_large' => false);
+    return array('prices' => $prices, 'refused' => false, 'too_large' => false, 'rounded' => $rounded);
 }
 
 // The column name an import file's heading stands for: trimmed, lower-cased
