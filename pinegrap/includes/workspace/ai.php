@@ -5116,6 +5116,9 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         $asked[] = 'The request (message ' . (int) $message['id'] . '):';
         $asked[] = pg_ai_data_block('request', $request_text);
+        // The notes pinned on the canvas ask too: the answer's language and
+        // the tools are chosen by their words as well.
+        $request_text = ws_talk_canvas_notes_beside($row, $request_text);
 
         if ($unheard !== '') {
             $asked[] = ws_voice_unheard_line($unheard);

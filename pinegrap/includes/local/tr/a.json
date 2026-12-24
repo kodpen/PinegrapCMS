@@ -9541,6 +9541,7 @@
     "At most {var:1} files, {var:2} MB together.": "En fazla {var:1} dosya, toplam {var:2} MB.",
     "At most {var:1} files.": "En çok {var:1} dosya.",
     "At most {var:1} messages can be chosen together.": "En fazla {var:1} mesaj birlikte seçilebilir.",
+    "At most {var:1} notes can go with one message. Please remove some.": "Bir mesajla en fazla {var:1} not gönderilebilir. Lütfen birkaçını kaldırın.",
     "At most {var:1} operations at once.": "Bir seferde en fazla {var:1} işlem.",
     "At most {var:1} orders are recorded at a time. Select fewer orders and try again.": "Bir seferde en çok {var:1} sipariş kaydedilir. Daha az sipariş seçip yeniden deneyin.",
     "At most {var:1} payments are recorded at a time. Upload the same file again for the rest.": "Bir seferde en fazla {var:1} ödeme kaydedilir. Kalanlar için aynı dosyayı yeniden yükleyin.",

@@ -2901,6 +2901,12 @@ function ws_message_delete($viewer, $message, $as_app = 0)
         ws_wtable_card_message_deleted((int) $message['id']);
     }
 
+    // The notes a line from the Artifact Canvas carried
+    // (assistant_talk_canvas_notes.php).
+    if (function_exists('ws_talk_canvas_notes_forget')) {
+        ws_talk_canvas_notes_forget((int) $message['id']);
+    }
+
     if (function_exists('ws_link_preview_message_deleted')) {
         ws_link_preview_message_deleted($message['id']);
     }
