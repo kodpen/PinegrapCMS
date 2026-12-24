@@ -457,6 +457,23 @@ function pg_mail_bounce_blocked_among(array $keys)
 }
 
 /**
+ * The site log's line of an address that gets no more e-mail, with the kind
+ * named as the panel names it. Pure but for lang().
+ *
+ * @param string $address
+ * @param string $kind    pg_mail_bounce_kinds()
+ * @return string
+ */
+function pg_mail_bounce_stopped_line($address, $kind)
+{
+    return pg_staff_lang(function () use ($address, $kind) {
+        return lang(array(
+            'string' => 'E-mail to {var:1} is stopped: {var:2}',
+            'vars'   => array((string) $address, pg_mail_bounce_kind_label($kind))));
+    });
+}
+
+/**
  * Record a bounce, a complaint or a manual block for an address.
  *
  * A complaint also withdraws the e-mail marketing consent: every contact with
@@ -511,10 +528,7 @@ function pg_mail_bounce_record($address, $kind, $source, $ref = array())
     }
 
     if (($columns['suppressed'] === 1) && !pg_mail_bounce_blocks($row)) {
-        log_activity(pg_log_lang(array(
-            'string' => 'E-mail to {var:1} is stopped: {var:2}',
-            'vars'   => array($key, $columns['kind']),
-        )), 'UNKNOWN');
+        log_activity(pg_mail_bounce_stopped_line($key, $columns['kind']), 'UNKNOWN');
     }
 
     if (function_exists('pg_announce') && in_array((string) $kind, array('hard', 'soft', 'complaint'), true)) {

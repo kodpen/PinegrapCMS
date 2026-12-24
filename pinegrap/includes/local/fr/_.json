@@ -1308,6 +1308,7 @@
     "{var:1} did not accept the package: {var:2}": "{var:1} n’a pas accepté le colis : {var:2}",
     "{var:1} did not accept these keys ({var:2}).": "{var:1} n’a pas accepté ces clés ({var:2}).",
     "{var:1} did not answer in time.": "{var:1} n’a pas répondu à temps.",
+    "{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}'s own screen before the customer pays again.": "{var:1} n’a pas répondu au paiement de la commande n° {var:2} ({var:3}) : l’argent a peut-être été encaissé. Cherchez le paiement sur l’écran de {var:1} avant que le client ne paie à nouveau.",
     "{var:1} did not answer.": "{var:1} n’a pas répondu.",
     "{var:1} did not answer: {var:2}": "{var:1} n’a pas répondu : {var:2}",
     "{var:1} did not arrive whole. Please choose it again.": "{var:1} n’est pas arrivé en entier. Choisissez-le de nouveau.",

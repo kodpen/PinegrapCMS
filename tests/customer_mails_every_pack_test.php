@@ -34,6 +34,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/calendar_event_back.php'      => array('pg_calendar_event_back_mail'),
 		'includes/fn/design_template_booking.php'  => array('pg_design_template_booking_mail_profile'),
 		'includes/fn/ecommerce.php'                => array('pg_order_payment_confirming_note'),
+		'includes/fn/privacy_requests.php'         => array('pg_privacy_request_answer_text'),
 		'includes/fn/returns.php'                  => array('pg_return_address_text'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),

@@ -29,7 +29,7 @@ module: lang_pack
 
 ## What do the checks fail on?
 - `check_lang.php` reads every language under `includes/local/` besides `tr` and `en.json`: a folder's shards in their exact form (`SHARD`), each key once (`DUPE`), and `PACK` lines for a key Turkish lacks or a wording that breaks its key (`pg_lang_pack_problems()`).
-- A key the language lacks is no fault: `lang()` shows the English. A key a later PR adds stays English there until a top-up. The texts of a customer's e-mail may not wait for it: [[customer-mails-every-pack]].
+- A key the language lacks is no fault: `lang()` shows the English. A later PR's key stays English until a top-up, but not a customer's e-mail: [[customer-mails-every-pack]].
 - A folder and a `<code>.json` side by side fail, as for Turkish.
 
 ## When is a language offered?

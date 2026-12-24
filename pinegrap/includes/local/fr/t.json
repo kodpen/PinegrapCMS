@@ -7222,6 +7222,7 @@
     "The payment has been refunded.": "Le paiement a été remboursé.",
     "The payment library keeps its own copy of the bundle; that one is refreshed with software releases and is not touched here.": "La bibliothèque de paiement garde sa propre copie du bundle ; celle-ci est actualisée avec les versions du logiciel et n’est pas touchée ici.",
     "The payment mode could not be read": "Impossible de lire le mode de paiement",
+    "The payment of order #{var:1} got no clear answer from {var:2}: the money may have been taken. Look for the payment on {var:2}'s own screen before the customer pays again.": "Le paiement de la commande n° {var:1} n’a pas reçu de réponse claire de {var:2} : l’argent a peut-être été encaissé. Cherchez le paiement sur l’écran de {var:2} avant que le client ne paie à nouveau.",
     "The payment of this expense could not be found.": "Le paiement de cette dépense est introuvable.",
     "The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.": "Le paiement de cette commande ne peut pas être remboursé d’ici. Rendez l’argent autrement (par virement, par exemple), puis enregistrez-le ici.",
     "The payment of this order cannot be refunded from here. Refund it another way and record it.": "Le paiement de cette commande ne peut pas être remboursé d’ici. Remboursez-le autrement et enregistrez-le.",
