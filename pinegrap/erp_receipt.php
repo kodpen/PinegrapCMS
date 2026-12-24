@@ -209,6 +209,7 @@ $money = function ($kurus, $show_sign = true) use ($currency) {
 
 $settlements = erp_txn_settlements($ledger_id);
 $unallocated = erp_txn_unallocated($ledger_id);
+$cash_rounding = (int) (pg_cash_rounding_of(array($cash_id))[$cash_id]['amount'] ?? 0);
 $reversal = $is_cancelled ? db_item("SELECT * FROM erp_cash_transactions WHERE id = '" . (int) $receipt['reversal_id'] . "' LIMIT 1") : null;
 
 // A cheque's or note's movement is not cancelled here, and once the cheque
@@ -252,6 +253,8 @@ $output_header = '
                         <dd><a href="' . h($till_url) . '" class="pg-link-body-emphasis">' . h($receipt['cash_account_name']) . '</a></dd>
                         <dt>' . lang('Payment Method') . '</dt>
                         <dd>' . h(isset($method_labels[$receipt['payment_method']]) ? $method_labels[$receipt['payment_method']] : (string) $receipt['payment_method']) . '</dd>
+                        ' . (($cash_rounding !== 0) ? '<dt>' . lang('Cash rounding') . '</dt>
+                        <dd>' . lang(array('string' => '{var:1}; it stands for {var:2}', 'vars' => array($money($cash_rounding), $money((int) $receipt['amount'] + $cash_rounding)))) . '</dd>' : '') . '
                         <dt>' . lang('Description') . '</dt>
                         <dd>' . h($receipt['description']) . '</dd>
                     </dl>

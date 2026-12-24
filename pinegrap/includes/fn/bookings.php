@@ -918,3 +918,16 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
     return array('answer' => 'ok', 'id' => $id, 'token' => $token);
 }
+
+/**
+ * The bookings with the phone number typed, however either is written
+ * (pg_phone_search_or_sql()), for ws_record_search_where(). A text that is
+ * no phone number finds none here. Pure.
+ *
+ * @param mixed $query as typed
+ * @return string parenthesised SQL condition on bookings
+ */
+function pg_booking_phone_search_sql($query)
+{
+    return '(0 = 1' . pg_phone_search_or_sql(array('bookings.phone'), $query) . ')';
+}

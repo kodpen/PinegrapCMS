@@ -758,6 +758,13 @@ function erp_accountant_collect($from, $to, $options = array())
         $sheets['remainders'] = $remainder_sheet;
     }
 
+    // What cash payments were rounded by, when the period has any.
+    $rounding_sheet = erp_cash_rounding_sheet($from, $to);
+
+    if ($rounding_sheet !== null) {
+        $sheets['cash_rounding'] = $rounding_sheet;
+    }
+
     // Who owes what when the period ends, from the ledger as it stood then.
     $balance_rows = array();
     $receivable = 0;

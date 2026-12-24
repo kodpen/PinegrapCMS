@@ -746,14 +746,15 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'calendar_event', 'menu');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method, mailing list, calendar event or an item of a menu was saved in the
- * panel, the Workspace or through the API: each language set to translate on
- * save whose engine is ready gets a job for that item's pending texts (the
+ * method, mailing list, automatic e-mail, calendar event or an item of a
+ * menu was saved in the panel, the Workspace or through the API: each
+ * language set to translate on save whose engine is ready gets a job for that
+ * item's pending texts (the
  * whole menu's for one of its items), opened the way a page save opens one
  * (pg_tr_auto_update(): only that item is read again, no engine is called
  * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group

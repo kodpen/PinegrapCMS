@@ -261,6 +261,81 @@ function pg_contact_import_row_empty($row, $column_names)
 }
 
 /**
+ * The contacts column of a heading the two screens' own lists do not know:
+ * the words a lead scanner, a mail program or a spreadsheet writes in
+ * English, and those of the languages the software ships. Case, accents,
+ * spaces and signs make no difference. A word that means something else in
+ * another of these languages (Service, a department in French) is not in the
+ * list and stays an unknown heading, which the result names. Pure.
+ *
+ * @param mixed $heading
+ * @return string|false
+ */
+function pg_contact_import_heading($heading)
+{
+    static $columns = null;
+
+    if ($columns === null) {
+        $columns = array();
+        $words = array(
+            'salutation' => 'anrede civilite tratamiento',
+            'first_name' => 'givenname forename vorname prenom nombre nombres',
+            'last_name' => 'surname familyname nachname familienname nom nomdefamille apellido apellidos',
+            'company' => 'companyname organisation organizationname organisationname firma firmenname unternehmen societe entreprise raisonsociale empresa compania',
+            'title' => 'jobfunction funktion berufsbezeichnung fonction poste cargo puesto',
+            'department' => 'abteilung departamento',
+            'business_address_1' => 'streetaddress adresse strasse anschrift rue direccion calle',
+            'business_city' => 'town citytown towncity ort stadt wohnort ville ciudad localidad poblacion',
+            'business_state' => 'stateprovince province county bundesland provincia',
+            'business_country' => 'countryregion land pays pais',
+            'business_zip_code' => 'postcode zippostalcode zippostcode postleitzahl plz codepostal codigopostal',
+            'business_phone' => 'telephone telephonenumber tel telefon telefonnummer telefono telephoneprofessionnel geschaftstelefon telefonodelaempresa',
+            'business_fax' => 'telefax faxnummer',
+            'mobile_phone' => 'mobilenumber mobil mobiltelefon mobilnummer handy handynummer telephonemobile telephoneportable portable movil telefonomovil',
+            'email_address' => 'mail emailaddress emailadresse adresseemail courriel adressecourriel correo correoelectronico direcciondecorreoelectronico',
+            'website' => 'webseite homepage siteweb siteinternet sitioweb paginaweb',
+            'lead_source' => 'leadquelle sourceduprospect origendelclientepotencial',
+            'description' => 'remark remarks beschreibung bemerkung bemerkungen notiz notizen kommentar remarque remarques commentaire commentaires descripcion nota notas observaciones comentario comentarios',
+        );
+
+        foreach ($words as $column => $list) {
+            foreach (explode(' ', $list) as $word) {
+                $columns[$word] = $column;
+            }
+        }
+    }
+
+    $word = str_replace('ß', 'ss', pg_list_search_bare(pg_list_search_fold((string) $heading)));
+    $word = (string) preg_replace('/[^\p{L}\p{N}]+/u', '', $word);
+
+    return isset($columns[$word]) ? $columns[$word] : false;
+}
+
+/**
+ * The contacts column of each heading of a file. A German list writes the
+ * surname under "Name", beside "Vorname"; alone, "Name" is the first name.
+ *
+ * @param array    $headings
+ * @param callable $field    a heading's contacts column, false for none
+ * @return array  column names by the headings' keys, false for none
+ */
+function pg_contact_import_columns($headings, $field)
+{
+    $columns = array_map($field, $headings);
+    $words = array_map(function ($heading) {
+        return mb_strtolower(trim((string) $heading), 'UTF-8');
+    }, $headings);
+
+    if (in_array('vorname', $words, true) && !in_array('last_name', $columns, true)) {
+        foreach (array_keys($words, 'name', true) as $key) {
+            $columns[$key] = 'last_name';
+        }
+    }
+
+    return $columns;
+}
+
+/**
  * The heading rows of a file as the import reads them: one for a CSV file,
  * one a sheet for a workbook, whose sheet is chosen after the upload. A file
  * or a sheet without a heading row, or one that cannot be read, gives none.

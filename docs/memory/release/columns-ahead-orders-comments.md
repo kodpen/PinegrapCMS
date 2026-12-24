@@ -14,7 +14,7 @@ description: Columns of 2026.11.0 on orders, order reports, form list views, sto
 
 ## What do the jobs have to do?
 - They read the column behind `pg_schema_has()` and leave the migration file and `baseline.sql` alone.
-- A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
+- A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, the `CREATE TABLE` that holds it too (`open-version-creates-last-shape.md`), `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
 
 ## Why do the three columns of `orders` not share one ALTER?
 - Where the server adds a column in place they take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.
