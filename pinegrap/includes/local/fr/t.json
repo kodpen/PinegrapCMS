@@ -4198,6 +4198,7 @@
     "The deposit that holds your wedding date once the proposal is agreed, and gift cards for a couple you love.": "L’acompte qui garde votre date de mariage une fois la proposition acceptée, et des cartes cadeaux pour un couple que vous aimez.",
     "The deposit that holds your wedding date with the %s package, once you have agreed to our proposal.": "L’acompte qui garde votre date de mariage avec la formule %s, une fois notre proposition acceptée.",
     "The deposit that holds your wedding date, and gift cards for a couple you love.": "L’acompte qui garde votre date de mariage, et des cartes cadeaux pour un couple que vous aimez.",
+    "The deposit you paid is not refunded automatically. Please contact us about it.": "L’acompte que vous avez payé n’est pas remboursé automatiquement. Veuillez nous contacter à ce sujet.",
     "The deposits that hold your places on a tour, and gift cards towards any journey.": "Les acomptes qui gardent vos places sur un voyage, et des cartes cadeaux pour tout voyage.",
     "The description above the offer code input.": "La description au-dessus du champ de code promo.",
     "The description at /openapi.json names every endpoint and parameter. It is served to anyone only while this is on; otherwise it needs a valid application key like every other call.": "La description sur /openapi.json nomme chaque point d’accès et paramètre. Elle n’est servie à tous que si ceci est activé ; sinon, elle demande une clé d’application valide comme tout autre appel.",
