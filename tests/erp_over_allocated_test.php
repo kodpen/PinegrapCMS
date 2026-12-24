@@ -54,6 +54,7 @@ $GLOBALS['fx'] = 0;
 $GLOBALS['locks'] = array();
 $GLOBALS['begun'] = array(0, 0, 0);
 $GLOBALS['settled'] = array();
+$GLOBALS['tied'] = array();
 foreach ($case['rows'] as $key => $row) {
 	$GLOBALS['settled'][$key + 1] = array('id' => $key + 1, 'account_txn_id' => $key + 11, 'cash_id' => $key + 21, 'doc_date' => $row[0], 'amount' => $row[1],
 		'amount_base' => (int) round($row[1] * $case['receipt_rate']), 'source_type' => $row[2], 'currency' => $row[3] ?? $case['currency'], 'exchange_rate' => $case['receipt_rate']);
@@ -94,6 +95,8 @@ function erp_settle($data)
 	}
 	return false;
 }
+function erp_overdue_column_exists($table, $column) { return true; }
+function erp_query($sql) { $GLOBALS['tied'][] = preg_replace('/\s+/', ' ', $sql); return true; }
 function erp_unsettle($id) { unset($GLOBALS['settled'][$id]); return true; }
 function erp_settlement_after_reopen($invoice_id, $currency, $by) { $GLOBALS['fx']++; return true; }
 function db_value($sql) { return (strpos($sql, 'SELECT account_id FROM erp_invoices') !== false) ? 3 : 0; }
@@ -126,7 +129,7 @@ PHP
 	. $steps . <<<'PHP'
 
 echo json_encode(array('answers' => $answers, 'left' => array_map(function ($row) { return array($row['amount'], $row['amount_base']); }, $GLOBALS['settled']),
-	'posted' => $GLOBALS['posted'], 'log' => $GLOBALS['log'], 'fx' => $GLOBALS['fx'], 'locks' => $GLOBALS['locks'], 'tx' => $GLOBALS['begun']));
+	'posted' => $GLOBALS['posted'], 'log' => $GLOBALS['log'], 'tied' => $GLOBALS['tied'], 'fx' => $GLOBALS['fx'], 'locks' => $GLOBALS['locks'], 'tx' => $GLOBALS['begun']));
 PHP
 	);
 }
@@ -193,6 +196,8 @@ PHP
 	);
 	pg_assert_same(array(array(40000, 20000), 'locked 2026-10-02', 20000, 'locked 2026-10-02'), $run['answers'] ?? $run, 'the open one is freed, the filed one is named and stays');
 	pg_assert_same(array(array(30000, 30000)), array_values($run['left']), 'an allocation with nothing left goes');
+	pg_assert_same(1, count($run['tied']), 'the receipt freed whole keeps the order of its invoice, the other none');
+	pg_assert_contains("SET c.order_id = i.order_id WHERE c.id = '22' AND COALESCE(c.order_id, 0) = 0 AND c.amount = '20000'", $run['tied'][0], 'only one that names no order and stood here with all of it');
 }
 
 function test_erp_over_allocated_one_receipt_frees_its_own_share()
