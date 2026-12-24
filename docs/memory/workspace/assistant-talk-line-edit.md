@@ -15,7 +15,7 @@ description: Edit on the person's own line of a talk with an assistant: the box,
 ## What is held while the box is open?
 - Opened while a request of the talk is open, the box calls `ws_edit_hold` (`message_id`), again after 20 s of typing; Cancel calls it with `release`. The server holds only the line's own open requests (`agent-edit-hold.md`); for any other line it holds nothing.
 - `assistant_talk_open` and `_sync` carry `held`: the waiting assistant's name from `ws_talk_held_name()` while a request of the talk is held. The waiting line then reads "Being edited, {name} is waiting" with a pencil instead of "Working…".
-- After a save the run starts over on the new words (Pinegrap AI, a model agent) or Claude's answer is refused as edited and the request is claimed again; the panel kicks Claude and reads the talk at once.
+- After a save the run starts over on the new words (Pinegrap AI, a model agent) or Claude's answer is refused as edited and the request is claimed again; the panel kicks Claude and reads the talk at once. A canvas line's outline and notes are told again (`assistant-talk-canvas-notes.md`).
 
 ## What keeps the site's own run from answering the old words?
 - `ws_ai_deliver()` and `ws_ai_finish_fail()` read the request again and write nothing when `ws_edit_hold_site_refusal()` says `held` (the box is open: the request stays running and is run again once the hold ends) or `restarted` (a save queued it again, or another run took it since). Without it a run already in the model call wrote its answer to the words of before.

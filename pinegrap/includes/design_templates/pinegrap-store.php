@@ -388,14 +388,9 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                     )),
                 )),
             )),
-            $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-2 border-top mt-4 pt-4', lang('Footer Bottom'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('div', 'border-top mt-4 pt-4 text-center', lang('Footer Bottom'), array(
                 $para('© {{year}} {{site_name}}', 'small text-body-secondary mb-0'),
-                $el('div', 'd-flex align-items-center gap-3 fs-4 text-body-secondary', lang('Payment Methods'), array(
-                    $icon('bi-credit-card-2-front', ''),
-                    $icon('bi-paypal', ''),
-                    $icon('bi-bank', ''),
-                    $icon('bi-shield-lock', ''),
-                ), array('_attrs' => array($attr('aria-label', lang('Secure payment'))))),
             )),
         )),
     ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
@@ -1385,7 +1380,7 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. The checkout shows the shipping cost before you pay.')),
-                    $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money is refunded to the card you paid with within a week.')),
+                    $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money goes back the way you paid within a week.')),
                     $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
             )),
@@ -1713,7 +1708,7 @@ $sample_posts = array(
         'content'     => $post_body(array(
             lang('You can send back what you ordered within 14 days of receiving it, as long as it is unused and in its box.'),
             lang('Write to us from the contact page with your order number. We answer with the return address and, where it applies, a prepaid label. Pack the item well and hand it to the courier.'),
-            lang('As soon as the parcel reaches us and we have checked it, the money goes back to the card you paid with. Your inbox on the site shows every step.'),
+            lang('As soon as the parcel reaches us and we have checked it, the money goes back the way you paid. Your inbox on the site shows every step.'),
         )),
         'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-4/1200/675.jpg',
     ),
@@ -3308,7 +3303,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.3',
+    'version'     => '1.6.4',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
