@@ -29,13 +29,17 @@ function workspace_share_notice_method($name, $params)
 	return $match[1] ?? '';
 }
 
-function test_the_share_bar_is_a_row_only_while_a_link_is_open()
+function test_the_open_link_is_a_chip_only_while_it_is_open()
 {
-	$bar = workspace_share_notice_method('shareBar', 'channel');
+	$state = workspace_share_notice_method('barState', '');
 
-	pg_assert_contains("if (!open.length) {\n                return null;", $bar, 'no row without an open link');
-	pg_assert_contains('ws-share-bar-open theme-warning', $bar, 'the open row stands out');
-	pg_assert_false(strpos($bar, "t('share_bar_closed')") !== false, 'the closed sentence is no longer a row');
+	pg_assert_contains('shared: channel.guest ? 0 : openShares(channel).length,', $state, 'only an open link counts, and never in a guest\'s room');
+
+	$part = workspace_share_notice_method('barSharedPart', '');
+
+	pg_assert_contains('self.shareSentence()', $part, 'the panel says who reads');
+	pg_assert_contains("channel.shares.can_host ? ['manage'", $part, 'Manage only for who may manage the links');
+	pg_assert_contains('guest.online', $part, 'and who of them is here now');
 }
 
 function test_with_no_link_open_the_head_carries_the_button()
@@ -54,16 +58,15 @@ function test_a_change_while_open_redraws_both()
 {
 	$notice = workspace_share_notice_method('drawShareNotice', '');
 
-	pg_assert_contains("querySelectorAll('.ws-share-bar, .ws-head-share')", $notice, 'the old row and button go first');
-	pg_assert_contains('this.shareBar(channel)', $notice, 'the row as it now stands');
+	pg_assert_contains("querySelectorAll('.ws-head-share')", $notice, 'the old button goes first');
+	pg_assert_contains('this.drawBar()', $notice, 'the chip as it now stands');
+	pg_assert_contains('this.barSay.textContent', $notice, 'a link opened meanwhile is said to a screen reader');
 	pg_assert_contains('this.shareHeadButton(channel)', $notice, 'the button as it now stands');
 }
 
-function test_the_open_bar_and_the_button_have_their_look()
+function test_the_head_button_has_its_look()
 {
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	pg_assert_contains('.ws-share-bar-open .ws-share-bar-icon {', $css, 'the open row has its filled mark');
-	pg_assert_false((bool) preg_match('/\.ws-share-bar-open\s*\{[^}]*box-shadow/', $css), 'and no coloured edge');
 	pg_assert_contains('.ws-head-share {', $css, 'the head button its colour');
 }

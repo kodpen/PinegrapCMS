@@ -98,33 +98,22 @@ function test_workspace_channel_task_counts_leave_an_empty_due_date_out()
 	pg_assert_same(2, $counts['mine']);
 }
 
-// The line's look: a quiet pill in the rounder scope that never scrolls; only
-// its summary does, and on a phone nothing in it is taller than its row.
+// The news opens no row: it is a chip of the channel's bar, and in the panel
+// only a long summary scrolls by itself.
 function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
 {
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
-	pg_assert_contains("var box = el('div', 'ws-catchup pg-round');", $js, 'the line is the rounder scope');
-	pg_assert_contains("var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));", $js, 'Close is the look\'s icon button');
-	pg_assert_false(strpos($js, 'btn-close ws-catchup-close') !== false, 'not Bootstrap\'s close mark');
+	pg_assert_contains("news: { icon: 'bi-clock', say: function () { return state.news.lead + ': ' + state.news.parts.join(' · '); } }", $js, 'the chip says what came');
+	pg_assert_false(strpos($js, 'placeCatchup') !== false, 'no line moves between two places');
 
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	preg_match('/\n\.ws-catchup \{([^}]*)\}/', $css, $box);
-	pg_assert_contains('background: var(--pg-quiet);', $box[1] ?? '', 'a quiet fill');
-	pg_assert_contains('border-radius: var(--pg-radius-round);', $box[1] ?? '', 'a pill');
-	pg_assert_false(strpos($box[1] ?? '', 'ws-accent') !== false, 'no violet');
-
-	preg_match('/\n\.ws-strip > \.ws-catchup \{([^}]*)\}/', $css, $strip);
-	pg_assert_false(strpos($strip[1] ?? '', 'overflow') !== false, 'the line itself never scrolls');
+	pg_assert_false((bool) preg_match('/\.ws-(strip|catchup|pin-bar|open-bar|share-bar)\b(?!-)/', $css), 'the old rows left no rule behind');
 
 	preg_match('/\n\.ws-catchup-recap \{([^}]*)\}/', $css, $recap);
-	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'only the summary scrolls');
+	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'the summary scrolls');
 	pg_assert_contains('max-height: 40vh;', $recap[1] ?? '');
-
-	preg_match_all('/\n  \.ws-catchup-(?:action|close|row) \{([^}]*)\}/', $css, $phone);
-	pg_assert_false(strpos(implode('', $phone[1]), 'margin-block: -') !== false, 'no negative margin lets a button stand taller than the row');
-	pg_assert_false(strpos(implode('', $phone[1]), 'min-height: 2.5rem') !== false, 'no touch minimum past the look\'s button');
 }
 
 // Runs catchupShown() and catchupSeenAfterGo() of workspace.js under node
@@ -209,20 +198,18 @@ function test_workspace_channel_catchup_goes_away_once_used_and_comes_back_with_
 	pg_assert_same(array('go' => 0, 'mention' => false, 'mentions' => 0, 'tasks' => true), $result[9], 'closed yesterday: shown again');
 }
 
-// On a wide screen the line stands in the tabs row when it fits whole;
-// the conversation keeps the strip for the rest.
-function test_workspace_channel_catchup_stands_in_the_tabs_row_when_it_fits()
+// The chips stand in the tabs' row at every width; the counts behind them
+// come as numbers beside the words.
+function test_workspace_channel_catchup_stands_in_the_tabs_row()
 {
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$line = ws_channel_catchup(array('messages' => 12, 'overdue' => 2, 'first_unread' => 40, 'newest' => 70));
 
-	pg_assert_contains("window.matchMedia('(min-width: 768px)')", $js, 'only from 768 px');
-	pg_assert_contains('tabs.parentNode.insertBefore(box, tabs.nextSibling);', $js, 'beside the tabs');
-	pg_assert_contains('strip.insertBefore(box, strip.firstChild);', $js, 'back over the conversation when it does not fit');
-	pg_assert_false(strpos($js, "'ws-brief-closed'") !== false, 'no longer closed for the day');
+	pg_assert_same(12, $line['messages'], 'the chip\'s number');
+	pg_assert_same(2, $line['late'], 'and that of late tasks alone');
 
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
-	preg_match('/\n\.ws-channel-card > \.ws-catchup \{([^}]*)\}/', $css, $row);
-	pg_assert_contains('grid-column: 2;', $row[1] ?? '', 'the free column right of the tabs');
-	pg_assert_contains('justify-self: end;', $row[1] ?? '', 'as wide as its words, at the row\'s end');
+	preg_match('/\n\.ws-channel-card > \.ws-bar-chips \{([^}]*)\}/', $css, $row);
+	pg_assert_contains('grid-column: 2;', $row[1] ?? '', 'the column right of the tabs');
+	pg_assert_contains("grid-template-columns: minmax(0, 1fr) auto;", $css, 'the chips are never cut, the tabs take what is left');
 }

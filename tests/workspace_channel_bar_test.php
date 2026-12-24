@@ -70,6 +70,7 @@ function test_workspace_channel_bar_chips_say_only_what_holds()
 		workspace_channel_bar_test_state(array('news' => array('messages' => 0, 'mentions' => 1, 'late' => 0))),
 		workspace_channel_bar_test_state(array('news' => array('messages' => 0, 'mentions' => 0, 'late' => 3))),
 		workspace_channel_bar_test_state(array('open' => array(array('kind' => 'poll', 'mine' => false)))),
+		workspace_channel_bar_test_state(array('open' => array(array('kind' => 'poll', 'mine' => true)))),
 	));
 
 	pg_assert_true($result !== null, 'workspace.js defines barChips() and barParts()');
@@ -78,19 +79,20 @@ function test_workspace_channel_bar_chips_say_only_what_holds()
 		return;
 	}
 
-	$chip = function ($key, $count, $amber = false, $mention = false, $late = false) {
-		return array('key' => $key, 'count' => $count, 'amber' => $amber, 'mention' => $mention, 'late' => $late);
+	$chip = function ($key, $count, $words = '', $amber = false, $mention = false) {
+		return array('key' => $key, 'count' => $count, 'words' => $words, 'amber' => $amber, 'mention' => $mention);
 	};
 
 	pg_assert_same(array(), $result[0], 'a quiet channel has the tabs alone');
-	pg_assert_same(array($chip('shared', 0, true), $chip('news', 14, false, true), $chip('pin', 1), $chip('open', 2, true)), $result[1], 'all four, in their order');
+	pg_assert_same(array($chip('shared', 0, 'bar_shared', true), $chip('news', 14, 'bar_new', false, true), $chip('pin', 1), $chip('open', 2, 'bar_waits_many', true)), $result[1], 'all four, in their order');
 	pg_assert_same(array('shared', 'news', 'open'), array_column($result[2], 'key'), 'a narrow row holds three: the pin gives way');
 	pg_assert_same(array('news', 'pin', 'open'), array_column($result[3], 'key'), 'three of them stay, the pin among them');
 	pg_assert_same(array('shared'), array_column($result[4], 'key'), 'an earlier version of the conversation tells only the open link');
-	pg_assert_same(array($chip('news', 14)), $result[5], 'news without a mention has no dot');
-	pg_assert_same(array($chip('news', 1, false, true)), $result[6], 'a mention alone is counted');
-	pg_assert_same(array($chip('news', 3, false, false, true)), $result[7], 'late tasks alone: how many are late');
+	pg_assert_same(array($chip('news', 14, 'bar_new')), $result[5], 'news without a mention has no dot');
+	pg_assert_same(array($chip('news', 1, 'bar_new', false, true)), $result[6], 'a mention alone is counted');
+	pg_assert_same(array($chip('news', 3)), $result[7], 'late tasks alone: how many are late, nothing "new"');
 	pg_assert_same(array($chip('open', 1)), $result[8], 'an open item of others is quiet');
+	pg_assert_same(array($chip('open', 1, 'bar_waits_one', true)), $result[9], 'one that waits for the reader');
 }
 
 function test_workspace_channel_bar_panel_starts_with_the_pressed_part()

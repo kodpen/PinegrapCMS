@@ -289,7 +289,7 @@ function ws_pins_js_strings()
         'pin_title'     => lang('Pinned to the top'),
         'pin_card'      => lang('Pinned message'),
         'pin_go'        => lang('Go to the message'),
-        'pin_close'     => lang('Close'),
+        'pin_close'     => lang('Hide it for me'),
         'pin_by'        => ws_js_template('pinned by {var:1}', 1),
     );
 }

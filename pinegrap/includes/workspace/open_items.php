@@ -4,9 +4,9 @@
  *
  * Workspace - a channel's open items: the polls and agent questions still
  * taking answers, the check-in still running and the approval requests still
- * waiting, listed over the conversation (the open items line in .ws-strip,
- * assets/js/workspace.js, drawOpenItems()) so that a reader who scrolled past one
- * still sees it. Each names its kind, its message, a short text and whether
+ * waiting, counted on a chip of the channel's bar and listed in its panel
+ * (assets/js/workspace.js, barOpenPart()) so that a reader who scrolled past
+ * one still sees it. Each names its kind, its message, a short text and whether
  * it waits for the reader's own answer; the reader's own come first.
  *
  * It reads what the channel's cards read (interact.php, agent_question.php,
@@ -314,7 +314,8 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
 }
 
 /**
- * The words the screen needs for the open items line.
+ * The words the screen needs for the open items and for the chips of a
+ * channel's bar (assets/js/workspace.js, drawBar()).
  *
  * @return array
  */
@@ -329,5 +330,15 @@ function ws_open_items_js_strings()
         'open_go_title'      => lang('Go to the message'),
         'open_list'          => lang('Open items in this channel'),
         'open_yours'         => lang('Waiting for you'),
+        'bar_panel'          => lang('In this channel'),
+        'bar_shared'         => lang('Shared outside'),
+        'bar_new'            => ws_js_template('{var:1} new', 1),
+        'bar_waits_one'      => ws_js_template('{var:1} waits for you', 1),
+        'bar_waits_many'     => ws_js_template('{var:1} wait for you', 1),
+        'bar_open_one'       => lang('an open item'),
+        'bar_open_many'      => ws_js_template('{var:1} open items', 1),
+        'bar_mine_one'       => lang('one waits for you'),
+        'bar_mine_many'      => ws_js_template('{var:1} wait for you', 1),
+        'bar_done'           => lang('Done'),
     );
 }

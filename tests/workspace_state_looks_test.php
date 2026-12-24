@@ -55,17 +55,14 @@ function test_workspace_notes_unread_dot_is_named()
 	pg_assert_contains("dot.setAttribute('role', 'img');", substr($js, (int) $at, 300), 'the dot is an image a screen reader names');
 }
 
-// The pinned message's line (drawPinBar()): the button's name is what is
-// pinned, who wrote it and its words; "Go to the message" and who pinned it
-// stay its tooltip. An aria-label would replace the words for a screen
-// reader.
-function test_workspace_pin_strip_reads_its_words()
+// The chips of a channel's bar (drawBar()): the pin's name is what is pinned,
+// who wrote it and its words, not a word for the button alone; each says that
+// it opens the panel and whether it is open.
+function test_workspace_bar_chips_read_what_they_stand_for()
 {
 	$js = workspace_state_looks_source('assets/js/workspace.js');
-	$at = strpos($js, "var text = el('button', 'ws-pin-text');");
 
-	pg_assert_true($at !== false, 'the pin strip draws its button');
-	$block = substr($js, (int) $at, 700);
-	pg_assert_contains("text.title = t('pin_go')", $block, 'the tooltip says where it goes');
-	pg_assert_same(0, preg_match("/text\.setAttribute\('aria-label'/", $block), 'no aria-label hides the pinned words');
+	pg_assert_contains("pin: { icon: 'bi-pin-angle', say: function () { return t('pin_card') + ': ' + (self.channel.pin.sender ? self.channel.pin.sender.name + ': ' : '') + self.channel.pin.text; } }", $js, 'the pin\'s words are its name');
+	pg_assert_contains("node.setAttribute('aria-haspopup', 'dialog');", $js, 'a chip opens the panel');
+	pg_assert_contains("chip.setAttribute('aria-expanded', on ? 'true' : 'false');", $js, 'and says when it is open');
 }

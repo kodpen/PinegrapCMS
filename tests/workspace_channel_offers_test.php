@@ -103,7 +103,7 @@ function test_workspace_channel_offers_no_guest_strip_when_archived()
 		pg_assert_same(array(1, 0, 0), $got, 'an archived channel is closed to its guests');
 	}
 
-	pg_assert_contains('var open = openShares(channel);', $js, 'the strip reads it');
+	pg_assert_contains('shared: channel.guest ? 0 : openShares(channel).length,', $js, 'the chip reads it');
 }
 
 function test_workspace_channel_offers_a_table_boards_head_counts_every_row()

@@ -3208,6 +3208,10 @@
     // menu) is a bottom sheet instead of a list by the button.
     var MENU_PHONE = window.matchMedia ? window.matchMedia('(max-width: 575.98px)') : null;
 
+    // Under 768 px the panel behind a channel's chips (openBar()) is a
+    // bottom sheet instead of a box under them.
+    var BAR_PHONE = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
     // The parts of a menu drawn as a sheet, from its list as ctxMenu()
     // cleaned it: the header's words as the title, the first four rows
     // marked step as tiles, the rows marked pair as the last line of two
@@ -8227,7 +8231,7 @@
         return sender.app_id;
     }
 
-    // What the channel's catch-up line (ws_channel_catchup()) still shows
+    // What the channel's news (ws_channel_catchup()) still shows
     // against what the reader already went to or closed: seen.upto, the
     // newest message handled, and seen.day, the day a line of late tasks
     // alone was closed. A line is remembered by the newest message it
@@ -8277,23 +8281,24 @@
     // pinned; the open items; an earlier version of the conversation (only
     // the open links are told there); the row under 576 px, where three
     // chips stand at most and the pin is the one left to the panel. Each:
-    // { key, count, amber, mention, late }. Pure.
+    // { key, count, words, amber, mention }, words the text around the count
+    // (its key, '' for the count alone). Pure.
     function barChips(state) {
         var chips = [];
 
         function chip(key, count, more) {
-            chips.push(Object.assign({ key: key, count: count, amber: false, mention: false, late: false }, more));
+            chips.push(Object.assign({ key: key, count: count, words: '', amber: false, mention: false }, more));
         }
 
         if (state.shared) {
-            chip('shared', 0, { amber: true });
+            chip('shared', 0, { words: 'bar_shared', amber: true });
         }
 
         if (!state.era) {
             if (state.news) {
                 var late = !state.news.messages && !state.news.mentions;
 
-                chip('news', late ? state.news.late : (state.news.messages || state.news.mentions), { mention: state.news.mentions > 0, late: late });
+                chip('news', late ? state.news.late : (state.news.messages || state.news.mentions), { words: late ? '' : 'bar_new', mention: state.news.mentions > 0 });
             }
 
             if (state.pin) {
@@ -8301,7 +8306,10 @@
             }
 
             if ((state.open || []).length) {
-                chip('open', state.open.length, { amber: state.open.some(function (item) { return !!item.mine; }) });
+                var mine = state.open.some(function (item) { return !!item.mine; });
+                var items = state.open.length;
+
+                chip('open', items, { words: mine ? ((items === 1) ? 'bar_waits_one' : 'bar_waits_many') : '', amber: mine });
             }
         }
 
@@ -9152,7 +9160,7 @@
                 return;
             }
 
-            // /recap only where the catch-up line offers "Sum up what I
+            // /recap only where the bar's panel offers "Sum up what I
             // missed" (recapHere false); left as it was when not told.
             if ((recapHere === false) && (item.key === 'recap')) {
                 return;
@@ -13917,155 +13925,545 @@
             }
         },
 
+        // The pin as it now stands (workspace_acks.js calls it by this name).
         drawPinBar: function () {
-            var self = this;
-            var holder = self.pinHolder;
-            var pin = self.channel ? self.channel.pin : null;
+            this.drawBar();
+        },
 
-            if (!holder) {
+        // ── The bar: a channel's tabs and, at the row's end, its chips ──
+
+        // What the channel has to say now, as barChips() and barParts() read
+        // it. News, the pin and the open items belong to the conversation's
+        // tab; the open links are told on every tab.
+        barState: function () {
+            var channel = this.channel;
+            var here = (this.tab === 'messages');
+            var pin = channel.pin;
+
+            return {
+                shared: channel.guest ? 0 : openShares(channel).length,
+                news: here ? this.barNews() : null,
+                pin: here && !!pin && !pin.hidden && !this.pinClosedHere(pin),
+                open: here ? (this.openItems || []) : [],
+                era: !!this.era,
+                narrow: !!this.barNarrow
+            };
+        },
+
+        // The sentence of the open links: who reads, and how.
+        shareSentence: function () {
+            return t('share_bar', openShares(this.channel).map(function (guest) {
+                return guest.name + ' (' + (guest.access === 'read' ? t('share_read_badge') : t('share_write_badge')) + ')';
+            }).join(', '));
+        },
+
+        // The open items in words: how many, and how many wait for the reader.
+        openSentence: function (items) {
+            var mine = items.filter(function (item) { return item.mine; }).length;
+
+            return ((items.length === 1) ? t('bar_open_one') : t('bar_open_many', items.length))
+                + (mine ? ' · ' + ((mine === 1) ? t('bar_mine_one') : t('bar_mine_many', mine)) : '');
+        },
+
+        // The chips and, while it is open, the panel behind them, as the
+        // channel now stands; a focused chip or panel keeps the focus.
+        drawBar: function () {
+            var self = this;
+            var holder = self.barNode;
+
+            if (!holder || !holder.isConnected || !self.channel) {
                 return;
             }
+
+            var state = self.barState();
+            var focused = holder.contains(document.activeElement) ? document.activeElement.getAttribute('data-ws-chip') : '';
+            var looks = {
+                shared: { icon: 'bi-eye', say: function () { return self.shareSentence(); } },
+                news: { icon: 'bi-clock', say: function () { return state.news.lead + ': ' + state.news.parts.join(' · '); } },
+                pin: { icon: 'bi-pin-angle', say: function () { return t('pin_card') + ': ' + (self.channel.pin.sender ? self.channel.pin.sender.name + ': ' : '') + self.channel.pin.text; } },
+                open: { icon: 'bi-list-check', say: function () { return self.openSentence(state.open); } }
+            };
 
             clear(holder);
 
-            if (!pin || pin.hidden || self.era || self.pinClosedHere(pin)) {
+            barChips(state).forEach(function (chip) {
+                var look = looks[chip.key];
+                var node = button('pg-button pg-button-quiet ws-bar-chip' + (chip.amber ? ' pg-tone-amber' : ''), '', look.icon, look.say());
+                var number = chip.count ? (chip.count > 99 ? '99+' : String(chip.count)) : '';
+                var words = chip.words ? t(chip.words, number) : '';
+
+                node.setAttribute('data-ws-chip', chip.key);
+                node.setAttribute('aria-haspopup', 'dialog');
+
+                // The number stands where the language puts it; the words
+                // around it are what a narrow row gives up (placeBar()).
+                var at = number ? words.indexOf(number) : -1;
+
+                [(at > 0) ? words.slice(0, at).trim() : '', null, (at >= 0) ? words.slice(at + number.length).trim() : (number ? '' : words)].forEach(function (part) {
+                    if ((part === null) && number) {
+                        node.appendChild(el('b', '', number));
+                    } else if (part) {
+                        node.appendChild(el('span', 'ws-bar-words', part));
+                    }
+                });
+
+                if (chip.mention) {
+                    node.appendChild(el('span', 'ws-bar-at', '@'));
+                }
+
+                node.addEventListener('click', function () { self.openBar(chip.key); });
+                holder.appendChild(node);
+            });
+
+            holder.hidden = !holder.firstChild;
+
+            if (focused) {
+                self.focusBar(focused);
+            }
+
+            self.drawBarPanel(state);
+            self.markBar();
+            self.placeBar();
+        },
+
+        // The pressed chip says that its panel is open.
+        markBar: function () {
+            var panel = this.barPanel;
+
+            Array.prototype.forEach.call(this.barNode ? this.barNode.children : [], function (chip) {
+                var on = !!panel && (panel.key === chip.getAttribute('data-ws-chip'));
+
+                chip.setAttribute('aria-expanded', on ? 'true' : 'false');
+
+                if (on) {
+                    chip.setAttribute('aria-controls', panel.node.id);
+                } else {
+                    chip.removeAttribute('aria-controls');
+                }
+            });
+        },
+
+        // The focus on a chip; gone, on the first one, else on the chosen tab.
+        focusBar: function (key) {
+            var node = (this.barNode && this.barNode.isConnected) ? (this.barNode.querySelector('[data-ws-chip="' + key + '"]') || this.barNode.firstChild) : null;
+
+            node = node || ((this.tabsNode && this.tabsNode.isConnected) ? this.tabsNode.querySelector('[aria-selected="true"]') : null);
+
+            if (node) {
+                node.focus({ preventScroll: true });
+            }
+        },
+
+        // The row's measure: the chips are never cut, the tabs take what is
+        // left. While the tabs do not fit, words leave: "new", then "wait for
+        // you", then, under 576 px alone, "Shared outside". Tabs that still
+        // do not fit scroll, fading at the side where more of them is.
+        placeBar: function () {
+            var self = this;
+            var holder = self.barNode;
+            var tabs = self.tabsNode;
+
+            if (!holder || !holder.isConnected || !tabs || !tabs.isConnected) {
                 return;
             }
 
-            // One line: the pin, who wrote it and its text; a click opens it
-            // in the conversation. Who pinned it is the line's tooltip; the
-            // button's name stays its words, so a screen reader reads them.
-            var bar = el('div', 'ws-pin-bar pg-kind-strip pg-tone-amber');
-            var text = el('button', 'ws-pin-text');
-            var words = el('span', 'ws-pin-words');
+            var width = tabs.parentNode.clientWidth;
+            var narrow = width < 576;
 
-            text.type = 'button';
-            text.title = t('pin_go') + (pin.pinned_by ? ' · ' + t('pin_by', pin.pinned_by) : '');
-            text.appendChild(kindTile('bi-pin-angle-fill', 'ws-pin-icon'));
+            // A row that crossed 576 px holds another number of chips.
+            if (width && (narrow !== !!self.barNarrow)) {
+                self.barNarrow = narrow;
+                self.drawBar();
+                return;
+            }
+
+            var words = function (key, hide) {
+                Array.prototype.forEach.call(holder.querySelectorAll('[data-ws-chip="' + key + '"] .ws-bar-words'), function (node) { node.hidden = hide; });
+            };
+            var leaving = narrow ? ['news', 'open', 'shared'] : ['news', 'open'];
+
+            ['news', 'open', 'shared'].forEach(function (key) { words(key, false); });
+
+            while (leaving.length && (tabs.scrollWidth > tabs.clientWidth + 1)) {
+                words(leaving.shift(), true);
+            }
+
+            self.fadeTabs();
+
+            var panel = self.barPanel;
+
+            if (panel && !panel.sheet && panel.node.isConnected) {
+                panel.node.style.setProperty('--ws-bar-end', Math.round(tabs.parentNode.getBoundingClientRect().bottom - self.center.getBoundingClientRect().top) + 'px');
+            }
+        },
+
+        fadeTabs: function () {
+            var tabs = this.tabsNode;
+            var room = tabs.scrollWidth - tabs.clientWidth;
+            var gone = Math.abs(tabs.scrollLeft);
+
+            tabs.classList.toggle('is-cut-end', room > gone + 1);
+        },
+
+        // A chip pressed: the panel with its part first; pressed again, the
+        // panel closes. From 768 px it stands under the chips and leaves the
+        // page in use, under it it is a sheet from the bottom.
+        openBar: function (key) {
+            var self = this;
+            var panel = self.barPanel;
+
+            if (panel) {
+                if (panel.key === key) {
+                    self.closeBar(true);
+                    return;
+                }
+
+                panel.key = key;
+                self.drawBarPanel(self.barState());
+                self.markBar();
+                panel.node.scrollTop = 0;
+                panel.node.focus({ preventScroll: true });
+                return;
+            }
+
+            var sheet = !!BAR_PHONE && BAR_PHONE.matches;
+            var node = el(sheet ? 'dialog' : 'div', sheet ? 'drawer drawer-bottom ws-tools-sheet pg-round' : 'ws-bar-panel pg-round');
+            var list = el('div', (sheet ? 'drawer-body ' : '') + 'ws-bar-parts');
+
+            node.id = nextId('ws-bar-panel-');
+            node.tabIndex = -1;
+
+            if (sheet) {
+                var head = el('div', 'drawer-header');
+                var title = el('h5', 'drawer-title', t('bar_panel'));
+                var close = button('pg-icon-button ms-auto', '', 'bi-x-lg', t('close'));
+
+                title.id = node.id + '-title';
+                node.setAttribute('aria-labelledby', title.id);
+                close.setAttribute('data-bs-dismiss', 'drawer');
+                head.appendChild(el('span', 'ws-tools-sheet-grab'));
+                head.appendChild(title);
+                head.appendChild(close);
+                node.appendChild(head);
+                document.body.appendChild(node);
+            } else {
+                node.setAttribute('role', 'dialog');
+                node.setAttribute('aria-label', t('bar_panel'));
+            }
+
+            node.appendChild(list);
+            self.barPanel = panel = { key: key, node: node, list: list, sheet: sheet };
+            self.drawBarPanel(self.barState());
+            self.markBar();
+
+            if (!sheet) {
+                self.placeBar();
+                node.focus({ preventScroll: true });
+                return;
+            }
+
+            // Closed by its cross, Escape, Back or a press beside it.
+            pgUI.drawer.on(node, 'hidden', function () {
+                node.remove();
+
+                if (self.barPanel === panel) {
+                    self.barPanel = null;
+                    self.markBar();
+
+                    if (focusIsLost()) {
+                        self.focusBar(panel.key);
+                    }
+                }
+            });
+            showOffcanvas(node);
+        },
+
+        // Closes the panel; focus: the chip that opened it takes the focus;
+        // then: what comes after, once a sheet has left the page free.
+        closeBar: function (focus, then) {
+            var self = this;
+            var panel = self.barPanel;
+            var after = function () {
+                if (focus && panel) {
+                    self.focusBar(panel.key);
+                }
+
+                if (then) {
+                    then();
+                }
+            };
+
+            self.barPanel = null;
+            self.markBar();
+
+            if (panel && panel.sheet) {
+                hideOffcanvas(panel.node, after);
+                return;
+            }
+
+            if (panel) {
+                panel.node.remove();
+            }
+
+            after();
+        },
+
+        // A press outside the panel and Escape close the one that stands
+        // under the chips (a sheet closes by itself); a window that crosses
+        // 768 px draws the open panel in its other form. Bound once.
+        bindBar: function () {
+            var self = this;
+
+            if (self.barBound) {
+                return;
+            }
+
+            self.barBound = true;
+
+            document.addEventListener('pointerdown', function (event) {
+                var panel = self.barPanel;
+
+                if (panel && !panel.sheet && !panel.node.contains(event.target) && !(self.barNode && self.barNode.contains(event.target))) {
+                    self.closeBar(false);
+                }
+            }, true);
+
+            document.addEventListener('keydown', function (event) {
+                var panel = self.barPanel;
+
+                if ((event.key !== 'Escape') || event.isComposing || !panel || panel.sheet || !panel.node.isConnected || ctxNode || document.querySelector('dialog[open]')) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+                self.closeBar(true);
+            }, true);
+
+            if (BAR_PHONE && BAR_PHONE.addEventListener) {
+                BAR_PHONE.addEventListener('change', function () {
+                    var key = self.barPanel ? self.barPanel.key : '';
+
+                    if (key) {
+                        self.closeBar(false, function () { self.openBar(key); });
+                    }
+                });
+            }
+        },
+
+        // The panel's parts as the channel now stands. Drawn again in place:
+        // the scroll and the focused action stay; an action that is gone
+        // hands the focus to the panel. A panel with nothing left closes.
+        drawBarPanel: function (state) {
+            var self = this;
+            var panel = self.barPanel;
+
+            if (!panel) {
+                return;
+            }
+
+            var parts = barParts(state, panel.key);
+            var active = document.activeElement;
+            var within = panel.node.contains(active) || panel.held;
+            var act = panel.held || ((within && active.getAttribute) ? active.getAttribute('data-ws-act') : '');
+            var recap = panel.list.querySelector('.ws-catchup-recap');
+            var read = recap ? recap.scrollTop : 0;
+
+            panel.held = '';
+
+            if (!parts.length) {
+                self.closeBar(!!within);
+                return;
+            }
+
+            // The pressed chip's part went (another person's vote, the pin
+            // taken off): the panel stays with the ones left.
+            panel.key = parts[0];
+
+            // drawCenter() empties the column: the panel stands in it again.
+            if (!panel.sheet && !panel.node.isConnected) {
+                self.barCard.insertAdjacentElement('afterend', panel.node);
+            }
+
+            clear(panel.list);
+
+            parts.forEach(function (key) {
+                panel.list.appendChild({ news: self.barNewsPart, open: self.barOpenPart, pin: self.barPinPart, shared: self.barSharedPart }[key].call(self, state));
+            });
+
+            recap = panel.list.querySelector('.ws-catchup-recap');
+
+            if (recap) {
+                recap.scrollTop = read;
+            }
+
+            if (within) {
+                var again = act ? panel.list.querySelector('[data-ws-act="' + act + '"]:not([disabled])') : null;
+
+                (again || panel.node).focus({ preventScroll: true });
+            }
+        },
+
+        // A part's button: the small one in the box under the chips, the full
+        // one where a finger presses it.
+        barButton: function (rank) {
+            return 'pg-button ' + rank + ((this.barPanel && this.barPanel.sheet) ? '' : ' pg-button-sm');
+        },
+
+        // One part: its tile, title and quiet line, what else it holds, then
+        // its actions: [name, label, icon, handler, rank]. A handler that
+        // leads somewhere closes the panel first (closeBar()).
+        barPart: function (key, iconName, amber, title, line, extra, actions) {
+            var self = this;
+            var part = el('section', 'ws-bar-part');
+            var body = el('div', 'ws-bar-part-body');
+            var heading = el('h3', 'ws-bar-part-title', title);
+            var row = el('div', 'ws-bar-part-actions');
+            var tile = kindTile(iconName);
+
+            heading.id = nextId('ws-bar-part-');
+            part.setAttribute('aria-labelledby', heading.id);
+
+            if (amber) {
+                tile.classList.add('pg-tone-amber');
+            }
+
+            part.appendChild(tile);
+            body.appendChild(heading);
+
+            if (line) {
+                body.appendChild((typeof line === 'string') ? el('p', 'pg-text-2 ws-bar-part-line', line) : line);
+            }
+
+            extra.forEach(function (node) {
+                if (node) {
+                    body.appendChild(node);
+                }
+            });
+
+            actions.forEach(function (action) {
+                if (!action) {
+                    return;
+                }
+
+                var node = action.nodeType ? action : button(self.barButton(action[4] || 'pg-button-quiet'), action[1], action[2]);
+
+                if (!action.nodeType) {
+                    node.setAttribute('data-ws-act', key + ':' + action[0]);
+                    node.addEventListener('click', function () { action[3](node); });
+                }
+
+                row.appendChild(node);
+            });
+
+            if (row.firstChild) {
+                body.appendChild(row);
+            }
+
+            part.appendChild(body);
+
+            return part;
+        },
+
+        // "Waiting for you": the polls, agent questions, check-in and
+        // approval requests still open (includes/workspace/open_items.php),
+        // the reader's own first, each with the way to its message.
+        barOpenPart: function (state) {
+            var self = this;
+            var mine = state.open.some(function (item) { return item.mine; });
+            var list = el('ul', 'ws-bar-items');
+
+            state.open.forEach(function (item) {
+                var row = el('li', 'ws-bar-item');
+                var main = el('div', 'ws-bar-item-main');
+                var words = el('div', 'ws-bar-item-words');
+                var go = button(self.barButton('pg-button-quiet'), t('open_go'));
+
+                words.appendChild(el('b', '', t('open_kind_' + item.kind) + ':'));
+                words.appendChild(document.createTextNode(' ' + item.text));
+                words.title = item.text;
+                main.appendChild(words);
+
+                if (item.mine) {
+                    main.appendChild(el('span', 'pg-pill pg-tone-amber', t('open_yours')));
+                }
+
+                row.appendChild(main);
+
+                go.title = t('open_go_title');
+                go.setAttribute('aria-label', t('open_go_title') + ': ' + item.text);
+                go.setAttribute('data-ws-act', 'open:' + item.message_id);
+                go.addEventListener('click', function () {
+                    self.closeBar(true, function () { self.jumpTo(item.message_id, true); });
+                });
+                row.appendChild(go);
+                list.appendChild(row);
+            });
+
+            return self.barPart('open', 'bi-list-check', mine, t(mine ? 'open_yours' : 'open_list'), self.openSentence(state.open), [list], []);
+        },
+
+        // The pinned message (includes/workspace/pins.php): who wrote it and
+        // its text, who pinned it, its read receipt or a way to ask for one
+        // (workspace_acks.js), the way to it, and hiding it for oneself.
+        barPinPart: function () {
+            var self = this;
+            var channel = self.channel;
+            var pin = channel.pin;
+            var line = el('p', 'pg-text-2 ws-bar-part-line');
 
             // Files sent together: their first picture's thumb.
             if (pin.thumb) {
-                var thumb = el('img', 'ws-pin-thumb');
+                var thumb = el('img', 'ws-pin-thumb me-1');
 
                 thumb.src = pin.thumb;
                 thumb.alt = '';
-                text.appendChild(thumb);
+                line.appendChild(thumb);
             }
 
-            words.appendChild(el('b', 'me-1', (pin.sender ? pin.sender.name : '') + ':'));
-            words.appendChild(document.createTextNode(pin.text));
-            text.appendChild(words);
-            text.addEventListener('click', function () { self.jumpTo(pin.id, true); });
-            bar.appendChild(text);
-
-            // Its read receipt, or a way to ask for one (workspace_acks.js).
-            var pinAck = window.PGWsAcks ? window.PGWsAcks.pinNode(pin, self, featureHelpers()) : null;
-
-            if (pinAck) {
-                bar.appendChild(pinAck);
+            if (pin.sender && pin.sender.name) {
+                line.appendChild(el('b', '', pin.sender.name + ':'));
+                line.appendChild(document.createTextNode(' '));
             }
 
-            var close = button('pg-icon-button pg-icon-button-sm ws-pin-close', '', 'bi-x-lg', t('pin_close'));
-            close.addEventListener('click', function () {
-                if (self.channel.joined) {
-                    api('ws_pin_hide', { channel_id: self.channel.id, message_id: pin.id }).catch(function () {});
-                    pin.hidden = true;
-                } else {
-                    try {
-                        window.localStorage.setItem('ws-pin-closed:' + self.channel.id + ':' + pin.id, '1');
-                    } catch (error) {
-                        // Not kept: it shows again next time.
+            line.appendChild(document.createTextNode(pin.text));
+
+            return self.barPart('pin', 'bi-pin-angle', false, t('pin_card'), line, [pin.pinned_by ? el('p', 'pg-text-meta ws-bar-part-line', t('pin_by', pin.pinned_by)) : null], [
+                ['go', t('pin_go'), 'bi-arrow-down-circle', function () {
+                    self.closeBar(true, function () { self.jumpTo(pin.id, true); });
+                }],
+                window.PGWsAcks ? window.PGWsAcks.pinNode(pin, self, featureHelpers()) : null,
+                ['hide', t('pin_close'), '', function () {
+                    if (channel.joined) {
+                        api('ws_pin_hide', { channel_id: channel.id, message_id: pin.id }).catch(function () {});
+                        pin.hidden = true;
+                    } else {
+                        try {
+                            window.localStorage.setItem('ws-pin-closed:' + channel.id + ':' + pin.id, '1');
+                        } catch (error) {
+                            // Not kept: it shows again next time.
+                        }
                     }
-                }
 
-                clear(holder);
-            });
-            bar.appendChild(close);
-            holder.appendChild(bar);
+                    self.closeBar(true, function () { self.drawBar(); });
+                }]
+            ]);
         },
 
-        // ── The open items line (includes/workspace/open_items.php) ──
-
-        // The polls, agent questions, check-in and approval requests still
-        // open in the channel: the first one's kind and text with Go, and
-        // with more than one the count, which lists them all; each goes to
-        // its message. The ones waiting for the reader are marked and come
-        // first. On a phone, beside the catch-up line or the pin, only the
-        // count stays, as a button that opens the list.
-        drawOpenItems: function () {
+        // Who outside the team reads the channel by an open link, who of them
+        // is here now, and for staff who may manage it, their links.
+        barSharedPart: function () {
             var self = this;
-            var holder = self.openHolder;
-            var items = self.openItems || [];
-            var icons = { poll: 'bi-bar-chart-line', question: 'bi-robot', checkin: 'bi-person-raised-hand', approval: 'bi-patch-question' };
-
-            if (!holder) {
-                return;
-            }
-
-            clear(holder);
-
-            if (!items.length || self.era) {
-                return;
-            }
-
-            var first = items[0];
-            var bar = el('div', 'ws-open-bar pg-kind-strip ' + (first.mine ? 'pg-tone-amber ws-open-mine' : 'pg-tone-teal') + (items.length === 1 ? ' ws-open-single' : ''));
-            var text = el('button', 'ws-open-text');
-            var words = el('span', 'ws-open-words');
-            var go = function (item) { self.jumpTo(item.message_id, true); };
-
-            text.type = 'button';
-            text.title = t('open_go_title');
-            text.appendChild(kindTile(icons[first.kind] || 'bi-dot', 'ws-open-icon'));
-            words.appendChild(el('b', 'me-1', t('open_kind_' + first.kind) + ':'));
-            words.appendChild(document.createTextNode(first.text));
-            text.appendChild(words);
-
-            if (first.mine) {
-                text.appendChild(el('span', 'badge rounded-pill badge-subtle theme-warning ws-open-yours', t('open_yours')));
-            }
-
-            text.addEventListener('click', function () { go(first); });
-            bar.appendChild(text);
-
-            var goButton = button('pg-button pg-button-quiet pg-button-sm ws-open-go', '', 'bi-arrow-down-circle', t('open_go_title'));
-
-            goButton.appendChild(el('span', 'ws-open-label', t('open_go')));
-            goButton.addEventListener('click', function () { go(first); });
-            bar.appendChild(goButton);
-
-            // The count, which lists every item; on a phone also for one.
-            var count = menuButton(button('pg-button pg-button-quiet pg-button-sm ws-open-count', '', 'bi-list-ul', t('open_list')));
-            var mine = items.filter(function (item) { return item.mine; }).length;
-
-            count.appendChild(el('span', 'ws-open-number', String(items.length)));
-
-            if (mine) {
-                count.classList.add('ws-open-count-mine');
-            }
-
-            count.addEventListener('click', function (event) {
-                var box = count.getBoundingClientRect();
-
-                event.stopPropagation();
-                ctxMenu(Math.max(8, box.right - 320), box.bottom + 4, [{ header: t('open_list') }].concat(items.map(function (item) {
-                    return {
-                        icon: icons[item.kind] || 'bi-dot',
-                        label: t('open_kind_' + item.kind) + (item.mine ? ' (' + t('open_yours') + ')' : '') + ': ' + item.text,
-                        action: function () { go(item); }
-                    };
-                })));
-
-                // Opaque, as wide as its longest row up to 30rem, its right
-                // edge under the count; a cut row ends with "…".
-                if (ctxNode) {
-                    ctxNode.classList.remove('backdrop');
-                    ctxNode.classList.add('ws-open-menu');
-                    ctxNode.style.left = Math.max(8, Math.min(box.right - ctxNode.offsetWidth, window.innerWidth - ctxNode.offsetWidth - 8)) + 'px';
-                }
+            var channel = self.channel;
+            var here = openShares(channel).filter(function (guest) { return guest.online; }).map(function (guest) {
+                return el('p', 'ws-guest-online ws-bar-part-line', guest.name + ' · ' + t('guest_online'));
             });
-            bar.appendChild(count);
-            holder.appendChild(bar);
+
+            return self.barPart('shared', 'bi-eye', true, t('bar_shared'), self.shareSentence(), here, [
+                channel.shares.can_host ? ['manage', t('share_manage'), 'bi-gear', function () {
+                    self.closeBar(true, function () { self.shareManage(channel); });
+                }] : null
+            ]);
         },
 
         // message null takes the pin off: the one the screen shows, so a
@@ -14077,7 +14475,7 @@
                 api('ws_pin', { channel_id: channel.id, message_id: message ? message.id : 0,
                     shown: (!message && channel.pin) ? channel.pin.id : 0 }).then(function (data) {
                     channel.pin = data.pin;
-                    self.drawPinBar();
+                    self.drawBar();
                     self.sync();
                 }).catch(fail);
             };
@@ -16397,6 +16795,11 @@
                 self.view = 'channel';
                 screenHeading('channel');
 
+                // The bar's panel speaks of the conversation it was opened on.
+                if (self.barPanel && (!self.channel || (self.channel.id !== data.channel.id) || ((self.era || {}).id !== (data.era || {}).id))) {
+                    self.closeBar(false);
+                }
+
                 if (!self.channel || (self.channel.id !== data.channel.id)) {
                     self.appLinesOpen = {};
                     // A send still out belongs to the channel left.
@@ -16630,47 +17033,8 @@
             return bar;
         },
 
-        // Who outside the team reads this channel, and for staff who may
-        // manage it, their links: a full row while a link is open, null once
-        // none is (shareHeadButton() takes its place in the head).
-        shareBar: function (channel) {
-            var self = this;
-            var info = channel.shares;
-            var open = openShares(channel);
-
-            if (!open.length) {
-                return null;
-            }
-
-            var bar = el('div', 'alert rounded-0 m-0 py-3 small d-flex flex-wrap align-items-center gap-3 ws-share-bar ws-share-bar-open theme-warning');
-
-            bar.setAttribute('role', 'status');
-            bar.appendChild(icon('bi-broadcast', 'fs-md ws-share-bar-icon'));
-
-            var names = open.map(function (guest) {
-                return guest.name + ' (' + (guest.access === 'read' ? t('share_read_badge') : t('share_write_badge')) + ')';
-            });
-
-            var text = el('div', 'flex-grow-1 ws-share-bar-text');
-            text.appendChild(el('span', 'fw-semibold', t('share_bar', names.join(', '))));
-
-            open.filter(function (guest) { return guest.online; }).forEach(function (guest) {
-                text.appendChild(el('span', 'ws-guest-online ms-3', guest.name + ' · ' + t('guest_online')));
-            });
-
-            bar.appendChild(text);
-
-            if (info.can_host) {
-                var manage = button('pg-button pg-button-quiet pg-button-sm', t('share_manage'), 'bi-gear');
-                manage.addEventListener('click', function () { self.shareManage(channel); });
-                bar.appendChild(manage);
-            }
-
-            return bar;
-        },
-
         // A channel that was shared, with no link open now: a small button
-        // with an exclamation mark in the head, not a row; it opens the same
+        // with an exclamation mark in the head, not a chip; it opens the same
         // Manage. null while a link is open or nothing was shared.
         shareHeadButton: function (channel) {
             var self = this;
@@ -16693,23 +17057,23 @@
             return notice;
         },
 
-        // The share bar and the head's button as the channel's shares now
+        // The bar's chip and the head's button as the channel's shares now
         // stand (a share opened, ended or relinked while the screen is open).
+        // An opened link is said to a screen reader as well.
         drawShareNotice: function () {
             var channel = this.channel;
             var center = this.center;
 
-            Array.prototype.forEach.call(center.querySelectorAll('.ws-share-bar, .ws-head-share'), function (node) { node.remove(); });
+            Array.prototype.forEach.call(center.querySelectorAll('.ws-head-share'), function (node) { node.remove(); });
+
+            this.drawBar();
 
             if (!channel || channel.guest || !channel.shares) {
                 return;
             }
 
-            var bar = this.shareBar(channel);
-            var before = center.querySelector('.ws-era-bar, .ws-tabs');
-
-            if (bar && before) {
-                before.before(bar);
+            if (this.barSay && this.barSay.isConnected) {
+                this.barSay.textContent = openShares(channel).length ? this.shareSentence() : '';
             }
 
             var notice = this.shareHeadButton(channel);
@@ -16895,8 +17259,6 @@
             pane.setAttribute('aria-label', person.name);
             center.appendChild(pane);
             self.pane = pane;
-            self.pinHolder = null;
-            self.openHolder = null;
             messageKeys(pane);
             self.watchEnd(pane);
             self.drawMessages();
@@ -17063,6 +17425,12 @@
                 return;
             }
 
+            // The bar's panel outlives the redraw: drawBar() puts it back, the
+            // focus on the action that had it.
+            if (self.barPanel && !self.barPanel.sheet && self.barPanel.node.contains(document.activeElement)) {
+                self.barPanel.held = document.activeElement.getAttribute('data-ws-act') || 'panel';
+            }
+
             var center = clear(self.center);
 
             // Header, one line: the channel's sign and name, how its work
@@ -17175,14 +17543,6 @@
                 card.appendChild(self.guestBar(channel));
             }
 
-            // A channel of the team that people outside it read, while a
-            // link is open.
-            var shareRow = channel.shares ? self.shareBar(channel) : null;
-
-            if (shareRow) {
-                card.appendChild(shareRow);
-            }
-
             // An earlier version of the conversation: read as it was, with
             // the way back to the current one.
             if (self.era) {
@@ -17206,7 +17566,7 @@
 
             // Where the board is, Tasks and Board are one tab, "Board", with
             // the Board and List views (workspace_board_channel.js); the Tasks
-            // tab asked for (the catch-up line, its old address) opens the
+            // tab asked for (Overdue tasks, its old address) opens the
             // List view. A room without the board keeps its Tasks tab.
             if ((self.tab === 'tasks') && board) {
                 self.tab = 'board';
@@ -17258,6 +17618,8 @@
                 item.tabIndex = on ? 0 : -1;
                 item.setAttribute('data-ws-tab', tab[0]);
                 item.addEventListener('click', function () {
+                    self.closeBar(false);
+
                     var held = tabs.contains(document.activeElement);
 
                     self.tab = tab[0];
@@ -17315,7 +17677,33 @@
             });
 
             card.appendChild(tabs);
+
+            // The chips at the end of the tabs' row (drawBar()), and the line
+            // a link opened meanwhile is said in.
+            self.barCard = card;
+            self.barNode = el('div', 'ws-bar-chips');
+            self.barNode.setAttribute('role', 'group');
+            self.barNode.setAttribute('aria-label', t('bar_panel'));
+            card.appendChild(self.barNode);
+            self.barSay = el('span', 'visually-hidden');
+            self.barSay.setAttribute('role', 'status');
+            card.appendChild(self.barSay);
+            tabs.addEventListener('scroll', function () { self.fadeTabs(); }, { passive: true });
+            self.bindBar();
+            self.barNarrow = card.clientWidth ? (card.clientWidth < 576) : !!self.barNarrow;
+            self.drawBar();
             self.drawTabMarks();
+
+            // The column's width changes with the window and with what opens
+            // beside it: the row is measured again.
+            if (window.ResizeObserver) {
+                if (self.barSizes) {
+                    self.barSizes.disconnect();
+                }
+
+                self.barSizes = new window.ResizeObserver(function () { self.placeBar(); });
+                self.barSizes.observe(card);
+            }
 
             // The conversation timeline as an upright rail at the
             // conversation's right edge (workspace_conversation_timeline.js),
@@ -17338,42 +17726,17 @@
             window.requestAnimationFrame(function () {
                 var active = tabs.querySelector('.active');
 
+                // The chosen tab at the start of a row that scrolls, in
+                // either reading direction.
                 if (active && (tabs.scrollWidth > tabs.clientWidth)) {
-                    tabs.scrollLeft = Math.max(0, active.offsetLeft - 16);
+                    var tabBox = active.getBoundingClientRect();
+                    var rowBox = tabs.getBoundingClientRect();
+
+                    tabs.scrollLeft += (window.getComputedStyle(tabs).direction === 'rtl') ? (tabBox.right - rowBox.right + 16) : (tabBox.left - rowBox.left - 16);
                 }
 
-                self.placeCatchup();
+                self.placeBar();
             });
-
-            // The catch-up line and the pinned message, one above the other;
-            // on a phone they share one thin row.
-            if (self.tab === 'messages') {
-                var strip = el('div', 'ws-strip');
-
-                self.catchupBox = null;
-                self.stripNode = strip;
-
-                // A wider or narrower window places the line again.
-                if (!self.catchupOnResize) {
-                    self.catchupOnResize = true;
-                    window.addEventListener('resize', function () { self.placeCatchup(); });
-                }
-
-                var brief = self.catchupNode();
-
-                if (brief) {
-                    strip.appendChild(brief);
-                }
-
-                self.pinHolder = el('div', 'ws-pin-holder');
-                strip.appendChild(self.pinHolder);
-                // What is still open here, under the pin (drawOpenItems()).
-                self.openHolder = el('div', 'ws-open-holder');
-                strip.appendChild(self.openHolder);
-                center.appendChild(strip);
-                self.drawPinBar();
-                self.drawOpenItems();
-            }
 
             var pane = el('div', 'ws-pane ws-pane-' + self.tab + (ROUND_PANES[self.tab] ? ' pg-round' : ''));
             pane.id = paneId;
@@ -17515,6 +17878,9 @@
                 tab.appendChild(badge);
                 tab.title = (mark[0] === 'summary') ? t(mark[2]) : t(mark[2], mark[1]);
             });
+
+            // A count changes what the row has left for the chips' words.
+            self.placeBar();
         },
 
         // The customer of the channel with the records tied to it, or its
@@ -20356,35 +20722,24 @@
             return tools;
         },
 
-        // While the reader was away (ws_channel_catchup()): one line with what
-        // came, the way to it and to the tasks past their date, and Pinegrap
-        // AI's summary of it on request. Shown only when there is something
-        // left (catchupShown()): "Go to …" takes the reader to the first
-        // mention waiting and the line counts the rest, or takes the line
-        // away after the last one; Close takes it away until a newer message
-        // comes. The greeting itself lives on the overview and in the
+        // While the reader was away (ws_channel_catchup()): what came, as
+        // the chip and the panel's part say it, null when nothing is left
+        // (catchupShown()). The mentions already gone to drop out of the
+        // words. The greeting itself lives on the overview and in the
         // morning mail.
-        catchupNode: function () {
-            var self = this;
-            var brief = self.briefing;
+        barNews: function () {
+            var brief = this.briefing;
             var line = brief ? brief.catchup : null;
-            var channelId = self.channel.id;
             var day = brief ? String(brief.key || '').split(':').pop() : '';
-            var seen = self.catchupSeen(channelId);
+            var seen = this.catchupSeen(this.channel.id);
             var shown = catchupShown(line, seen, day);
 
             if (!shown) {
                 return null;
             }
 
-            // A quiet pill in the rounder scope: its buttons are the look's
-            // circles and pills.
-            var box = el('div', 'ws-catchup pg-round');
-            var row = el('div', 'ws-catchup-row');
-            var text = el('span', 'ws-catchup-text');
             var parts = line.parts.slice();
 
-            // The mentions already gone to drop out of the count.
             if ((line.mention_part >= 0) && (shown.mentions !== (line.mentions || []).length)) {
                 if (shown.mentions > 0) {
                     parts[line.mention_part] = (shown.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', shown.mentions);
@@ -20393,120 +20748,115 @@
                 }
             }
 
-            box.setAttribute('role', 'status');
-            row.appendChild(icon('bi-clock-history', 'ws-catchup-icon'));
-            text.appendChild(el('strong', '', line.lead));
-            text.appendChild(document.createTextNode(' ' + parts.join(' · ')));
-            row.appendChild(text);
-
-            // A labelled button that keeps only its icon on a phone.
-            function action(label, iconName, handler) {
-                var node = button('pg-button pg-button-quiet pg-button-sm ws-catchup-action', '', iconName, label);
-
-                node.appendChild(el('span', 'ws-catchup-label', label));
-                node.addEventListener('click', handler);
-                row.appendChild(node);
-
-                return node;
-            }
-
-            // The line as it stands once the mark moved: the next mention,
-            // or none, in the same place.
-            function redraw() {
-                var next = self.catchupNode();
-
-                if (next) {
-                    box.replaceWith(next);
-                } else {
-                    box.remove();
-                }
-
-                self.placeCatchup();
-            }
-
-            if (shown.go) {
-                action(t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
-                    var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
-
-                    // Remembered before the jump: a message not loaded opens
-                    // the channel again, which draws the line anew.
-                    self.catchupSeen(channelId, catchupSeenAfterGo(line, shown, seen));
-                    self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
-                    redraw();
-
-                    if (window.PGWsConversationTimeline) {
-                        window.PGWsConversationTimeline.scrolled();
-                    }
-
-                    // Go to new messages: to the "New" line when it is drawn.
-                    if (fresh) {
-                        self.leaveEnd();
-                        fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                    } else {
-                        self.jumpTo(shown.go, true);
-                    }
-                });
-            }
-
-            if (shown.tasks) {
-                action(t('catchup_tasks'), 'bi-alarm', function () {
-                    self.tab = 'tasks';
-                    self.drawCenter();
-                    self.syncAddress();
-                });
-            }
-
-            // Pinegrap AI's summary of the missed messages, written once asked
-            // for and kept under the line while the channel stays open.
-            if (brief.recap) {
-                var recapBox = el('div', 'ws-catchup-recap');
-                var showRecap = function () {
-                    clear(recapBox);
-                    recapBox.appendChild(el('div', 'ws-catchup-recap-text', brief.recap.text));
-                    recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_by')));
-                };
-
-                if (brief.recap.text) {
-                    showRecap();
-                } else {
-                    var ask = action(t('brief_recap'), 'bi-stars', function () {
-                        ask.disabled = true;
-                        recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_wait')));
-
-                        api('ws_brief_recap', { channel_id: channelId, since_id: brief.recap.since_id }).then(function (data) {
-                            brief.recap.text = data.text || '';
-                            ask.remove();
-                            showRecap();
-                        }).catch(function (error) {
-                            ask.disabled = false;
-                            clear(recapBox);
-                            fail(error);
-                        });
-                    });
-                }
-
-                box.appendChild(row);
-                box.appendChild(recapBox);
-            } else {
-                box.appendChild(row);
-            }
-
-            var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
-            close.addEventListener('click', function () {
-                self.catchupSeen(channelId, {
-                    upto: Math.max((seen && seen.upto) || 0, line.newest || 0),
-                    day: day
-                });
-                box.remove();
-                self.placeCatchup();
-            });
-            row.appendChild(close);
-            self.catchupBox = box;
-
-            return box;
+            return { line: line, seen: seen, shown: shown, day: day, lead: line.lead, parts: parts,
+                messages: line.messages || 0, mentions: shown.mentions, late: line.late || 0 };
         },
 
-        // What the reader went to or closed of a channel's catch-up line
+        // "While you were away": Pinegrap AI's summary on request, "Go to …"
+        // (the first mention waiting, the words then counting the rest, or
+        // the new messages; the last one takes the part away), the tasks past
+        // their date, and Done, which takes it away until a newer message
+        // comes.
+        barNewsPart: function (state) {
+            var self = this;
+            var news = state.news;
+            var shown = news.shown;
+            var channelId = self.channel.id;
+            var recap = self.briefing.recap || null;
+            var late = !news.messages && !news.mentions;
+            var recapBox = null;
+
+            // The summary, written once asked for and kept while the channel
+            // stays open; long, it scrolls by itself.
+            if (recap && recap.text) {
+                recapBox = el('div', 'ws-catchup-recap');
+                recapBox.tabIndex = 0;
+                recapBox.setAttribute('data-ws-act', 'news:recap');
+                recapBox.setAttribute('role', 'group');
+                recapBox.setAttribute('aria-label', t('brief_recap_by'));
+                recapBox.appendChild(el('div', 'ws-catchup-recap-text', recap.text));
+                recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_by')));
+            } else if (recap && recap.busy) {
+                recapBox = el('div', 'ws-catchup-recap-by', t('brief_recap_wait'));
+                recapBox.setAttribute('role', 'status');
+            }
+
+            var part = self.barPart('news', 'bi-clock', false, late ? t('catchup_tasks') : news.lead, news.parts.join(' · '), [recapBox], [
+                (recap && !recap.text) ? ['recap', t('brief_recap'), 'bi-stars', function () {
+                    recap.busy = true;
+
+                    if (self.barPanel) {
+                        self.barPanel.held = 'news:recap';
+                    }
+
+                    self.drawBar();
+
+                    api('ws_brief_recap', { channel_id: channelId, since_id: recap.since_id }).then(function (data) {
+                        recap.busy = false;
+                        recap.text = data.text || '';
+                    }).catch(function (error) {
+                        recap.busy = false;
+                        fail(error);
+                    }).then(function () {
+                        var panel = self.barPanel;
+
+                        // The answer takes the focus the pressed button had.
+                        if (panel && (document.activeElement === panel.node)) {
+                            panel.held = 'news:recap';
+                        }
+
+                        self.drawBar();
+                    });
+                }, 'pg-button-fill'] : null,
+                shown.go ? ['go', t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
+                    self.closeBar(true, function () {
+                        var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
+
+                        // Remembered before the jump: a message not loaded opens
+                        // the channel again, which draws the bar anew.
+                        self.catchupSeen(channelId, catchupSeenAfterGo(news.line, shown, news.seen));
+                        self.newRead = newLineRead(self.newRead, self.messages, self.readMark, self.readMarkUpto, null, true);
+                        self.drawBar();
+
+                        if (window.PGWsConversationTimeline) {
+                            window.PGWsConversationTimeline.scrolled();
+                        }
+
+                        // Go to new messages: to the "New" line when it is drawn.
+                        if (fresh) {
+                            self.leaveEnd();
+                            fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                        } else {
+                            self.jumpTo(shown.go, true);
+                        }
+                    });
+                }] : null,
+                shown.tasks ? ['tasks', t('catchup_tasks'), 'bi-alarm', function () {
+                    self.closeBar(false, function () {
+                        self.tab = 'tasks';
+                        self.drawCenter();
+                        self.syncAddress();
+                        self.focusBar('');
+                    });
+                }] : null,
+                ['done', t('bar_done'), '', function () {
+                    self.catchupSeen(channelId, {
+                        upto: Math.max((news.seen && news.seen.upto) || 0, news.line.newest || 0),
+                        day: news.day
+                    });
+                    self.closeBar(true, function () { self.drawBar(); });
+                }]
+            ]);
+
+            // Busy: the pressed button keeps its words.
+            if (recap && recap.busy) {
+                part.querySelector('[data-ws-act="news:recap"]').disabled = true;
+            }
+
+            return part;
+        },
+
+        // What the reader went to or closed of a channel's news
         // ({ upto, day }, catchupShown()), kept per channel in this browser;
         // with a value given, it is remembered. Without storage it lasts
         // while the page is open.
@@ -20540,33 +20890,6 @@
             }
 
             return this.catchupMarks[channelId] || null;
-        },
-
-        // Where the catch-up line stands: on a wide screen in the tabs row,
-        // in the room right of the tabs, as wide as its words and buttons,
-        // when it fits there whole; otherwise, and under 768 px, over the
-        // conversation in the strip as before.
-        placeCatchup: function () {
-            var box = this.catchupBox;
-            var strip = this.stripNode;
-            var tabs = this.tabsNode;
-
-            if (!box || !box.isConnected || !strip || !strip.isConnected || !tabs || !tabs.isConnected) {
-                return;
-            }
-
-            var wide = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
-
-            if (wide && (box.parentNode !== tabs.parentNode)) {
-                tabs.parentNode.insertBefore(box, tabs.nextSibling);
-            }
-
-            var text = box.querySelector('.ws-catchup-text');
-            var fits = wide && text && (text.scrollWidth <= text.clientWidth + 1);
-
-            if (!fits && (box.parentNode !== strip)) {
-                strip.insertBefore(box, strip.firstChild);
-            }
         },
 
         // A file as it is shown in the conversation: a picture to open in the
@@ -31723,15 +32046,15 @@
                 // The pinned message, as somebody may have changed it.
                 if (data.pin !== undefined && self.channel && (JSON.stringify(data.pin) !== JSON.stringify(self.channel.pin || null))) {
                     self.channel.pin = data.pin;
-                    self.drawPinBar();
+                    self.drawBar();
                 }
 
-                // The open items line, as a vote, an answer or a close moved it.
+                // The open items, as a vote, an answer or a close moved it.
                 var itemsMoved = (data.open_items !== undefined) && self.channel && (JSON.stringify(data.open_items) !== JSON.stringify(self.openItems || []));
 
                 if (itemsMoved) {
                     self.openItems = data.open_items;
-                    self.drawOpenItems();
+                    self.drawBar();
                 }
 
                 // The Activity tab of Channel info reads again after a
@@ -31893,7 +32216,9 @@
             era: null,
             view: 'thread',
             briefing: null,
-            pinHolder: null,
+            barNode: null,
+            barPanel: null,
+            barSizes: null,
             pane: null,
             composerWrap: null,
             input: null,

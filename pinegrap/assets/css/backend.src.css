@@ -17097,117 +17097,151 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-sa-follow-line.ws-sa-on-skipped b {
   color: var(--pg-fg-2);
 }
-/* The catch-up line and the pinned message over the conversation
-   (drawCenter()): one above the other, on a phone one thin row. */
-.ws-strip {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-.ws-strip:not(:has(.ws-catchup, .ws-pin-bar, .ws-open-bar)) {
-  display: none;
-}
-/* The pinned message: one line, a click opens it in the conversation.
-   The strip of a kind (.pg-kind-strip in its markup) gives the quiet fill;
-   no frame, the pin's icon tile first. The padding takes the width the
-   frame and the old side bar took, so the text does not move. */
-.ws-pin-bar {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  margin: .5rem 1rem 0;
-  padding: calc(.3rem + 1px) calc(.4rem + 1px) calc(.3rem + 1px) calc(.65rem + 4px);
-  border-radius: var(--ws-radius-sm);
-  font-size: .85rem;
-}
-/* The strip of a kind comes later in the same layer: its full width would
-   add to the margins and run past the pane's edge. */
-.ws-pin-bar.pg-kind-strip,
-.ws-open-bar.pg-kind-strip {
-  width: auto;
-}
-.ws-pin-text {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: .45rem;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
 /* The first picture of a pinned group of files. */
 .ws-pin-thumb {
-  flex: 0 0 auto;
   width: 1.5rem;
   height: 1.5rem;
   object-fit: cover;
   border-radius: .25rem;
 }
-.ws-pin-words {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The open items line under the pin (drawOpenItems()): the pin bar's look,
-   the first item with Go and, for more than one, the count that lists them.
-   One waiting for the reader takes the amber tile beside its "Waiting for you" badge. */
-.ws-open-bar {
+/* A channel's chips at the end of its tabs row (drawBar()): the look's quiet
+   button, as high as the tabs' track; amber where something needs the
+   reader, in the amber pill's fill and text. */
+.ws-bar-chips {
   display: flex;
-  align-items: center;
-  gap: .5rem;
-  margin: .5rem 1rem 0;
-  padding: calc(.3rem + 1px) calc(.4rem + 1px) calc(.3rem + 1px) calc(.65rem + 4px);
-  border-radius: var(--ws-radius-sm);
-  font-size: var(--pg-text-2);
+  gap: 6px;
 }
-.ws-open-text {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: .45rem;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-.ws-open-words {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ws-open-yours {
-  flex: 0 0 auto;
-}
-.ws-open-go,
-.ws-open-count {
-  flex: 0 0 auto;
-  gap: .3rem;
-  font-size: var(--pg-text-meta);
-  white-space: nowrap;
-}
-.ws-open-count-mine .ws-open-number {
-  font-weight: var(--pg-weight-title);
-}
-.ws-open-single .ws-open-count {
+.ws-bar-chips[hidden] {
   display: none;
 }
-/* The list the count opens: the panel menu, opaque, as wide as its
-   longest row up to 30rem; a row too long ends with an ellipsis. */
-.ws-ctx.contextmenu.popover.ws-open-menu {
-  max-width: min(30rem, calc(100vw - 16px));
+.pg-button.ws-bar-chip {
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
 }
-.ws-ctx.ws-open-menu .ws-ctx-item {
+.ws-bar-chip > .bi,
+.ws-bar-words {
+  color: var(--pg-fg-2);
+}
+.ws-bar-chip.pg-tone-amber {
+  background: color-mix(in srgb, var(--pg-tone) var(--pg-tint-from), transparent);
+  box-shadow: none;
+}
+.ws-bar-chip.pg-tone-amber,
+.ws-bar-chip.pg-tone-amber > :is(.bi, .ws-bar-words) {
+  color: color-mix(in srgb, var(--pg-tone) 70%, var(--pg-fg-emphasis));
+}
+.ws-bar-chip[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--pg-fg-2);
+}
+/* The reader was mentioned. */
+.ws-bar-at {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-accent);
+  color: var(--pg-on-accent-fill);
+  font-size: var(--pg-text-count);
+}
+/* The one panel behind the chips (openBar()): from 768 px a box under them,
+   over the conversation and never past its column (--ws-bar-end: where the
+   row ends); under it the parts stand in a sheet (.ws-tools-sheet). */
+.ws-bar-panel {
+  position: absolute;
+  z-index: 15;
+  top: var(--ws-bar-end, 0);
+  inset-inline-end: calc(var(--ws-space-3) + 1rem);
+  width: min(380px, calc(100% - 2 * (var(--ws-space-3) + 1rem)));
+  max-height: calc(100% - var(--ws-bar-end, 0px) - var(--ws-space-3));
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--pg-radius-menu);
+  background: var(--pg-surface-1);
+  box-shadow: var(--pg-shadow-float);
+}
+/* The Design examples screen draws the box in place, under its row. */
+.pg-look-example .ws-bar-panel {
+  position: relative;
+  z-index: auto;
+  top: 0;
+  inset-inline-end: auto;
+  margin-inline: auto calc(var(--ws-space-3) + 1rem);
+}
+/* It takes the focus as it opens; its shadow is its edge, not a ring. Past
+   the Workspace's rule that takes the shadow off a pressed focus. */
+.ws-center > .ws-bar-panel.pg-round:focus {
+  outline: none;
+  box-shadow: var(--pg-shadow-float);
+}
+.drawer-body.ws-bar-parts {
   display: block;
+  padding: 0 var(--ws-space-2) var(--ws-space-3);
+}
+.ws-bar-part {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--pg-radius-chip);
+}
+.ws-bar-panel .ws-bar-part:first-child {
+  background: var(--pg-hover);
+}
+.ws-bar-part-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-bar-part-title {
+  margin: 0;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-title);
+}
+.ws-bar-part-line {
+  margin: 1px 0 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+.ws-bar-part-line > b {
+  color: var(--pg-fg-emphasis);
+}
+.ws-bar-part-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ws-bar-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: var(--pg-text-2);
+}
+.ws-bar-item > .pg-button {
+  flex: none;
+}
+.ws-bar-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Two lines of the item at most; its message holds the rest. */
+.ws-bar-item-words {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ws-bar-item-main > .pg-pill {
+  margin-top: 2px;
 }
 .ws-msg-pinned {
   color: var(--ws-accent);
@@ -17951,28 +17985,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
   }
   .ws-head-menu .menu-item { white-space: normal; }
 }
-/* The share notice above the tabs: the sentence starts from no width, so it
-   stays beside its icon instead of wrapping onto a row of its own (a phone
-   showed the icon alone on the first line). */
-.ws-share-bar-text {
-  flex: 1 1 0;
-  min-width: 0;
-}
-/* While a link is open the row stands out by the warning alert's fill and
-   its mark in a filled circle, no edge of its own. With no link open there
-   is no row; the head carries a small button with an exclamation mark
-   instead. */
-.ws-share-bar-open .ws-share-bar-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--bs-warning-base);
-  color: var(--bs-warning-contrast);
-}
+/* A channel that was shared, with no link open now (shareHeadButton()). */
 .pg-icon-button.ws-head-share {
   color: var(--bs-warning-fg-emphasis);
 }
@@ -18094,17 +18107,14 @@ html[data-bs-theme="dark"] .ws-group-icon {
   background: color-mix(in srgb, var(--ws-ch) var(--pg-tint-to), transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws-ch) var(--pg-tint-line), transparent);
 }
-/* The conversation timeline (workspace_conversation_timeline.js) at the end
-   of the tabs row: the card is a grid whose rows span both columns but the
-   tabs' one, so the tabs keep their width and the timeline takes what is
-   left. Its well is at most 420px wide and ends 16px from the card's edge;
-   where the column leaves it under 220px the script marks the screen
-   .ws-ctl-narrow and the well moves to the foot of Channel info. The holder
-   keeps its padding either way, so its width (what the script measures)
-   does not swing with the switch. */
+/* The tabs and the channel's chips (drawBar()) share one row: a grid whose
+   other rows span both columns. The chips take the width they need, the tabs
+   what is left. The timeline's holder (.ws-ctl) would stand in their place;
+   on a narrow column the script marks the screen .ws-ctl-narrow and it
+   stands at the foot of Channel info. */
 .ws-channel-card {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .ws-channel-card > * {
   grid-column: 1 / -1;
@@ -18126,36 +18136,31 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-app:not(.ws-ctl-narrow) .ws-info-panel .ws-ctl-section {
   display: none;
 }
-/* The catch-up line in the tabs row (placeCatchup(), 768 px and up, when
-   it fits whole): in the room right of the tabs, as wide as its words and
-   buttons, level with the track; a summary opens under it in the same
-   column. */
-.ws-channel-card > .ws-catchup {
+/* Level with the tabs' track, at the row's end. */
+.ws-channel-card > .ws-bar-chips {
   grid-column: 2;
   align-self: center;
-  justify-self: end;
-  min-width: 0;
-  max-width: calc(100% - 1.75rem);
-  margin: .45rem 1rem .6rem .75rem;
+  margin-block: .45rem .6rem;
+  margin-inline: 0 1rem;
 }
-.ws-channel-card > .ws-head + .ws-tabs + .ws-catchup {
+.ws-channel-card > .ws-head + .ws-tabs + .ws-bar-chips {
   margin-top: 0;
 }
-/* Beside the line the track stands level with it; with the summary open
-   both keep to the top of the row. */
-.ws-channel-card > .ws-tabs:has(+ .ws-catchup) {
-  align-self: center;
+/* More tabs than the row shows: the last ones fade, never cut hard. */
+.ws-channel-card > .ws-tabs.is-cut-end {
+  --ws-tabs-fade: 90deg;
+  -webkit-mask-image: linear-gradient(var(--ws-tabs-fade), #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(var(--ws-tabs-fade), #000 calc(100% - 3rem), transparent);
 }
-.ws-channel-card:has(> .ws-catchup .ws-catchup-recap:not(:empty)) > :is(.ws-tabs, .ws-catchup) {
-  align-self: start;
+[dir="rtl"] .ws-channel-card > .ws-tabs.is-cut-end {
+  --ws-tabs-fade: -90deg;
 }
-/* Under 576 px the tabs track spans the card and its tabs share the width
-   (.pg-round), so the timeline's holder steps aside: measured at no width,
+/* Under 576 px the tabs track fills what the chips leave and its tabs share
+   the width (.pg-round), so the timeline's holder steps aside: measured at no width,
    the timeline stands in Channel info. */
 @media (max-width: 575.98px) {
   /* Past .pg-round's 100% width, which would add the track's margins. */
   .ws-channel-card.pg-round > .ws-tabs.pg-seg[role="tablist"] {
-    grid-column: 1 / -1;
     justify-self: stretch;
     width: auto;
   }
@@ -18952,11 +18957,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-center > .ws-tabs,
 .ws-center > .ws-composer-wrap,
 .ws-center > .alert {
-  flex-shrink: 0;
-}
-/* The catch-up line itself never scrolls: only a long summary does
-   (.ws-catchup-recap). */
-.ws-strip > .ws-catchup {
   flex-shrink: 0;
 }
 .ws-tabs::-webkit-scrollbar {
@@ -29398,70 +29398,12 @@ body:not(.pg-assistant-on) [data-pg-ref-ask-menu] {
   display: none;
 }
 
-/* The channel's catch-up line (catchupNode()): what came while the reader
-   was away, the way to it, the late tasks, Pinegrap AI's summary. A quiet
-   pill on the conversation's surface in the rounder scope, no line and no
-   colour of its own; with the summary open under it, a card. */
-.ws-catchup {
-  margin: .5rem 1rem 0;
-  border: 0;
-  border-radius: var(--pg-radius-round);
-  background: var(--pg-quiet);
-}
-.ws-catchup:has(.ws-catchup-recap:not(:empty)) {
-  border-radius: var(--pg-radius-card);
-}
-/* The row is as high as its buttons, 5 px around them. */
-.ws-catchup-row {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  padding: 5px 5px 5px 14px;
-}
-.ws-catchup-icon {
-  flex: 0 0 auto;
-  color: var(--pg-fg-2);
-}
-.ws-catchup-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--pg-fg-2);
-  font-size: .85rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ws-catchup-text strong {
-  color: var(--pg-fg-emphasis);
-  font-weight: 600;
-}
-.ws-catchup-action {
-  flex: 0 0 auto;
-  gap: .3rem;
-  font-size: .78rem;
-  white-space: nowrap;
-}
-/* As high as the look's icon button (Close beside it): past
-   .pg-button-sm's 28 px, which comes later in this file. */
-.ws-catchup .ws-catchup-action {
-  height: var(--pg-icon-button-size);
-}
-/* Close is the look's icon button (bi-x-lg). */
-.ws-catchup-close {
-  flex: 0 0 auto;
-  color: var(--pg-fg-2);
-}
-/* Pinegrap AI's summary of what was missed, under the line: the one part
-   that scrolls when it is long. */
+/* Pinegrap AI's summary of what was missed, in the bar's panel
+   (barNewsPart()): long, it scrolls by itself. */
 .ws-catchup-recap {
   max-height: 40vh;
-  margin: 0 .75rem .6rem 2.1rem;
-  padding-left: .65rem;
+  margin-top: 8px;
   overflow-y: auto;
-  border-left: 2px solid var(--pg-field-line);
-}
-.ws-catchup-recap:empty {
-  display: none;
 }
 .ws-catchup-recap-text {
   color: var(--pg-fg-body);
@@ -30893,6 +30835,10 @@ button.ws-cal-more {
     max-width: calc(100% - .8rem);
     margin: .3rem .4rem .4rem;
   }
+  .ws-channel-card > .ws-bar-chips {
+    margin-block: .3rem .4rem;
+    margin-inline: 0 .4rem;
+  }
   .ws-pane {
     padding: .5rem .65rem;
   }
@@ -31041,109 +30987,10 @@ button.ws-cal-more {
   .ws-cal-task .ws-lb-dots {
     display: none;
   }
-  /* One thin line on a phone: the buttons keep their icons. */
-  .ws-catchup {
-    margin: .35rem .5rem 0;
-  }
-  .ws-catchup-row {
-    gap: .35rem;
-    padding: 2px 2px 2px 12px;
-  }
-  .ws-catchup-label {
-    display: none;
-  }
-  /* An action keeps its icon only: the look's icon button size (the
-     rounder scope's 40 px touch circle here) with the quiet button's
-     fill. No negative margin: the row is as high as its buttons, so the
-     line never scrolls. */
-  .ws-catchup-action {
-    width: var(--pg-icon-button-size);
-    justify-content: center;
-    padding: 0;
-  }
-  .ws-catchup-text strong {
-    display: none;
-  }
-  .ws-pin-bar,
-  .ws-open-bar {
-    margin: .35rem .5rem 0;
-  }
-  /* The open items line alone keeps its text; Go keeps its icon. */
-  .ws-open-label,
-  .ws-open-yours {
-    display: none;
-  }
-  .ws-open-go,
-  .ws-open-count {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-    margin-block: -.35rem;
-    justify-content: center;
-    padding: .2rem .45rem;
-  }
-  /* Both there: one row, the catch-up line first and the pin a button
-     beside it. */
-  .ws-strip:has(.ws-catchup):has(.ws-pin-bar) {
-    flex-direction: row;
-    gap: .35rem;
-    margin: .35rem .5rem 0;
-  }
-  .ws-strip:has(.ws-catchup):has(.ws-pin-bar) > .ws-catchup {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-  }
-  .ws-strip:has(.ws-catchup) > .ws-pin-holder {
-    display: flex;
-  }
-  .ws-strip:has(.ws-catchup) .ws-pin-bar {
-    margin: 0;
-    padding: 0 .55rem;
-  }
-  .ws-strip:has(.ws-catchup) .ws-pin-words,
-  .ws-strip:has(.ws-catchup) .ws-pin-bar > :not(.ws-pin-text) {
-    display: none;
-  }
-  /* Open items beside the catch-up line or the pin: the same row, only the
-     count, a button that lists them (one item too). */
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) {
-    flex-direction: row;
-    align-items: center;
-    gap: .35rem;
-    margin: .35rem .5rem 0;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) > .ws-catchup {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-  }
-  .ws-strip:has(.ws-open-bar):not(:has(.ws-catchup)) > .ws-pin-holder {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) .ws-pin-bar {
-    margin: 0;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) > .ws-open-holder {
-    display: flex;
-    flex: 0 0 auto;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) .ws-open-bar {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) :is(.ws-open-text, .ws-open-go) {
-    display: none;
-  }
-  .ws-strip:has(.ws-open-bar):has(.ws-catchup, .ws-pin-bar) .ws-open-bar .ws-open-count {
-    display: inline-flex;
-    margin-block: 0;
-  }
   /* While the keyboard is up the tabs wait too: the conversation keeps
      the height between the header and the box. */
-  body.ws-keyboard .ws-center > :is(.ws-strip, .ws-tabs),
+  body.ws-keyboard .ws-center > .ws-tabs,
+  body.ws-keyboard .ws-channel-card > .ws-bar-chips,
   body.ws-keyboard .ws-channel-card > .ws-tabs {
     display: none;
   }
@@ -36461,7 +36308,7 @@ button.ws-ack-count:hover {
 .ws-ack-mine {
   color: var(--pg-success-fg-emphasis);
 }
-.ws-pin-bar .ws-ack {
+.ws-bar-part-actions .ws-ack {
   flex: 0 0 auto;
   margin-top: 0;
 }

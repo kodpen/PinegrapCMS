@@ -141,7 +141,7 @@ function ws_channel_briefing($viewer, $channel, $membership)
     $new = $membership ? ws_channel_new_since($me, $channel_id, $last_read) : array('count' => 0, 'first' => 0, 'newest' => 0, 'by' => array());
     $new_count = $new['count'];
     $new_by = $new['by'];
-    // The newest of them: what a closed catch-up line is remembered by
+    // The newest of them: what news put aside is remembered by
     // (catchupShown() in workspace.js).
     $newest_unread = $new['newest'];
 
@@ -402,9 +402,9 @@ function ws_channel_task_counts($open, $people, $me, $today)
 }
 
 /**
- * The channel's catch-up line: what came while the reader was away (new
- * messages, mentions) and the tasks past their date, or null when there is
- * none of that. A reader with no read mark (not a member) has no messages
+ * The channel's news, for the chip and the panel of its bar: what came while
+ * the reader was away (new messages, mentions) and the tasks past their date,
+ * or null when there is none of that. A reader with no read mark (not a member) has no messages
  * counted; a new member has those that came after they joined.
  *
  * The line names every unread mention and the newest message it stands for,
@@ -421,7 +421,8 @@ function ws_channel_task_counts($open, $people, $me, $today)
  *                    mention, mentions (the unread mention ids, oldest
  *                    first), newest (the newest message the line stands
  *                    for, 0 for late tasks alone), tasks (whether the
- *                    overdue tasks are offered)
+ *                    overdue tasks are offered), messages and late (how many
+ *                    new messages and overdue tasks there are)
  */
 function ws_channel_catchup($signals)
 {
@@ -466,6 +467,8 @@ function ws_channel_catchup($signals)
         'mentions'     => $mention_ids,
         'newest'       => $newest,
         'tasks'        => ($overdue > 0),
+        'messages'     => $messages,
+        'late'         => $overdue,
     );
 }
 

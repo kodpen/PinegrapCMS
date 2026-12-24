@@ -699,6 +699,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_form_drawer_pattern($p);
     // The Workspace's screens: the bar with "Filter" and the empty screen.
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
+    $patterns[] = pg_look_examples_channel_bar_pattern($p);
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
@@ -1409,6 +1410,74 @@ function pg_look_examples_timeline_pattern()
             . '<button type="button" class="ws-ctl-card-go">' . h(lang('Open the message')) . '</button></div>'
             . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From the Workspace: at the end of a channel\'s tabs, a day a column, a run of messages one bar, a writer a colour; pointing at a bar shows the card of its message, whose rows open what it carries.')) . '</p>',
+    );
+}
+
+/**
+ * A channel's bar (workspace.js drawBar(), openBar()): the tabs with the four
+ * status chips at the row's end, the first pressed, and the one panel behind
+ * them with two of its parts; under it a quiet channel's row, whose one chip
+ * is the pinned message.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_channel_bar_pattern($p)
+{
+    $tabs = '';
+
+    foreach (array(lang('Messages'), lang('Board'), lang('Decisions'), lang('Files'), lang('Summary')) as $index => $tab) {
+        $tabs .= '<button type="button" class="pg-seg-item' . ($index ? '' : ' active') . '" role="tab" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>' . h($tab)
+            . (($index === 1) ? '<span class="ws-tab-mark pg-seg-badge" aria-hidden="true">3</span>' : '') . '</button>';
+    }
+
+    $chip = function ($icon, $count, $words, $name, $amber = false, $open = false, $mention = false) {
+        return '<button type="button" class="pg-button pg-button-quiet ws-bar-chip' . ($amber ? ' pg-tone-amber' : '') . '" title="' . h($name) . '" aria-label="' . h($name) . '" aria-haspopup="dialog" aria-expanded="' . ($open ? 'true' : 'false') . '">'
+            . '<i class="bi ' . $icon . '" aria-hidden="true"></i>'
+            . (($count > 0) ? '<b>' . (int) $count . '</b>' : '')
+            . (($words !== '') ? '<span class="ws-bar-words">' . h($words) . '</span>' : '')
+            . ($mention ? '<span class="ws-bar-at">@</span>' : '') . '</button>';
+    };
+    // The words of a chip beside its number, as the language orders them.
+    $words = function ($string, $count) {
+        return trim(str_replace((string) $count, '', lang(array('string' => $string, 'vars' => $count))));
+    };
+    $row = function ($chips) use ($tabs) {
+        return '<div class="ws-channel-card pg-round"><div class="ws-tabs pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</div>'
+            . '<div class="ws-bar-chips" role="group" aria-label="' . h(lang('In this channel')) . '">' . $chips . '</div></div>';
+    };
+    $part = function ($key, $icon, $amber, $title, $line, $rest) use ($p) {
+        $id = $p . '_look_bar_' . $key;
+
+        return '<section class="ws-bar-part" aria-labelledby="' . $id . '"><span class="pg-icon-tile' . ($amber ? ' pg-tone-amber' : '') . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
+            . '<div class="ws-bar-part-body"><h3 class="ws-bar-part-title" id="' . $id . '">' . h($title) . '</h3><p class="pg-text-2 ws-bar-part-line">' . h($line) . '</p>' . $rest . '</div></section>';
+    };
+    $button = function ($icon, $label, $rank = 'pg-button-quiet') {
+        return '<button type="button" class="pg-button ' . $rank . ' pg-button-sm">' . (($icon !== '') ? '<i class="bi ' . $icon . '" aria-hidden="true"></i>' : '') . h($label) . '</button>';
+    };
+
+    $new = lang(array('string' => '{var:1} new messages', 'vars' => 14)) . ' · ' . lang('a mention');
+    $waits = lang(array('string' => '{var:1} open items', 'vars' => 2)) . ' · ' . lang(array('string' => '{var:1} wait for you', 'vars' => 2));
+    $item = function ($kind, $text) use ($button) {
+        return '<li class="ws-bar-item"><div class="ws-bar-item-main"><div class="ws-bar-item-words"><b>' . h($kind) . ':</b> ' . h($text) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li>';
+    };
+
+    return array(
+        'id'      => 'pattern-channel-bar',
+        'title'   => lang('Channel bar'),
+        'classes' => array('.ws-channel-card', '.ws-tabs', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', '.ws-bar-chips', '.ws-bar-chip', '.ws-bar-words', '.ws-bar-at', '.pg-tone-amber', '.ws-bar-panel', '.ws-bar-part', '.ws-bar-part-title', '.ws-bar-part-line', '.ws-bar-part-actions', '.ws-bar-items', '.ws-bar-item', '.pg-icon-tile', '.pg-pill', '.pg-button', '.pg-button-sm', '.pg-button-fill', '.pg-button-quiet'),
+        'html'    => '<div class="pg-look-stack">'
+            . $row($chip('bi-eye', 0, lang('Shared outside'), lang('Shared outside'), true)
+                . $chip('bi-clock', 14, $words('{var:1} new', 14), lang('While you were away') . ': ' . $new, false, true, true)
+                . $chip('bi-pin-angle', 1, '', lang('Pinned message'))
+                . $chip('bi-list-check', 2, $words('{var:1} wait for you', 2), $waits, true))
+            . '<div class="ws-bar-panel pg-round" role="group" aria-label="' . h(lang('In this channel')) . '">'
+            . $part('news', 'bi-clock', false, lang('While you were away'), $new, '<div class="ws-bar-part-actions">' . $button('bi-stars', lang('Sum up what I missed'), 'pg-button-fill') . $button('bi-at', lang('Go to where you were mentioned')) . $button('', lang('Done')) . '</div>')
+            . $part('open', 'bi-list-check', true, lang('Waiting for you'), $waits, '<ul class="ws-bar-items">' . $item(lang('Poll'), lang('Which day do we tell the customers?')) . $item(lang('Approval request'), lang('Update the shop\'s prices')) . '</ul>')
+            . '</div>'
+            . $row($chip('bi-pin-angle', 1, '', lang('Pinned message')))
+            . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: the tabs at the left, at the right a chip for each thing the channel has to say, amber only where something needs the reader. Every chip opens the one panel, its own part first; under 768 px the panel is a sheet from the bottom.')) . '</p>',
     );
 }
 
