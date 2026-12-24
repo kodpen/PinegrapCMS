@@ -327,6 +327,7 @@
 - messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
+- new-site-campaign-job.md: A new installation has the e-mail campaign job on and in the general job's list, so campaigns and Order Shipped go out from the first day; an unattended install, a restore, a running site
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
 - new-site-census-leftovers.md: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
@@ -605,7 +606,7 @@
 - starter-keyboard-stops.md: Form list view drops a link whose fields came out blank; the starter design's sliders give the keyboard only the slides that show, and stand still while the focus is in them
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
-- starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
+- starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (campaigns, search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
 - starter-slider-height.md: Classic sample site's full screen slider keeps its height before FlexSlider starts: one grid cell in the four themes, slider-ready set by scripts.js, no script or refused script
 - stored-file-name-upload-rule.md: prepare_file_name() applies the upload rule (pg_upload_neutralize_name()) after the 100-character cut, so a cut never leaves a refused extension such as .php
 - structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is [decision: here]

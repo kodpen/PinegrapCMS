@@ -1702,6 +1702,7 @@ function erp_waybill_document_labels()
         'bill_to' => lang('Customer'),
         'ship_to' => lang('Delivered to'),
         'description' => lang('Description'),
+        'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit' => lang('Unit'),
         'no_lines' => lang('No lines'),
@@ -1820,6 +1821,9 @@ function erp_waybill_document_data($waybill_id)
         $lines[] = array(
             'no' => (int) $row['line_no'],
             'description' => (string) $row['description'],
+            // erp_waybill_lines() names the product by its code. Empty when
+            // the line has no product or its description says it.
+            'product_code' => erp_line_code_shown($row['product_name'] ?? '', $row['description']),
             'quantity' => erp_quantity_text($row['quantity']),
             'unit' => erp_waybill_unit_label($row['unit_code']),
         );

@@ -42,6 +42,8 @@
 - erp-auto-invoice-hunt.md: The bug hunt of the automatic invoice from an order and its e-document (PR #15909): two faults fixed, one issue (#15913), what read clean, what was left
 - erp-auto-invoice-marketplace.md: Marketplace orders (Trendyol, n11) in the automatic invoice: config.erp_auto_invoice_marketplace (11.0.62, default off), where import and tracking fire it, what stays manual (#3670) [decision: decisions-made-product-10.md, decisions-made-product-9.md]
 - erp-auto-invoice.md: An order's invoice issued on its own once it is paid or shipped (config.erp_auto_invoice_on): setting, two filters, triggers, decision, writer, invoicing lock, after-response run, refusal notice
+- erp-auto-receipts-writer.md: What binds the part that writes an automatic receipt when an order is paid and takes it back on a refund (not built yet): the guard, the account, the Accounting pane's row, what is open [decision: here]
+- erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why [decision: here]
 - erp-awaiting-transfer-orders.md: Awaiting-payment (bank transfer) orders: derived state, pg_order_mark_paid, ERP settlement hook, auto-cancel sweep [decision: decisions-made-product-278.md]
 - erp-back-targets.md: ERP detail screens go back to the filtered list they were opened from through send_to (row link, drawer Open in full, reloads, forms); which screens, which are left
 - erp-bank-statement-delete.md: A bank statement with no recorded or matched line deletes with its open lines; otherwise refused naming them; a file with no dated amount is refused at upload [decision: decisions-made-product-20.md]
@@ -51,6 +53,7 @@
 - erp-bank-statements-hunt.md: Bug hunt of the ERP bank statements (2026-12-17): amounts with T.L., the account a line names, a failed line insert, two builds of one bank account; what read clean.
 - erp-bank-statements.md: ERP bank statement import (4.102): readers (the sheet reader for workbooks), title-block cut, CSV separator, amount sign and decimals; the lines are in erp-bank-statement-lines.md.
 - erp-base-currency-move.md: What a base currency move does in the ERP (BC4; architect, 2026-12-23): every base figure and rate re-expressed at the move's rate, tills, foreign currency switched on, the period lock [decision: decisions-made-product-294.md]
+- erp-books-start-date.md: Accounting switched on in a shop that sold for years: the day the books start, the order mark "Invoiced outside Pinegrap", which orders are still to be invoiced and who asks
 - erp-bundle-lines.md: A product bundle on an ERP invoice (#2727): one line, the component snapshot in erp_invoice_item_components, one stock move per component on issue, return and cancel, the profit report.
 - erp-cancelled-order-store-credit.md: A cancelled order's refund given as store credit on the ERP account, with a standing, cancelled or missing invoice, its rate difference, money no record ties to the order (#18501)
 - erp-card-money-hunt.md: Bug hunt of a month's card money (2026-12-24): a provider's till, payouts after commission, refunds, a payment taken back, two currencies, the bank statement; what was fixed, read clean, left
@@ -111,6 +114,7 @@
 - erp-fx-rate-on-a-document.md: Which exchange rate a saved foreign-currency form takes (empty box, typed, a recorded rate shown again on edit), how its source is shown, and the rate bounds of an expense [decision: decisions-made-schema-64.md]
 - erp-fx-rate-typed-check.md: What an ERP Exchange Rate box takes (one number, one decimal separator), which forms ask erp_fx_rate_typed_ok() before erp_fx_rate_in(), and why amounts keep erp_typed_number_ok() (#16649)
 - erp-fx-square-account.md: An ERP account kept in a foreign currency and at zero in it has no home currency balance: when the difference is written, on which date, what takes it back, the press for an old one [decision: decisions-made-product-317.md]
+- erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own [decision: here]
 - erp-goods-bought-in-parts-hunt.md: Goods bought from a supplier that arrive in parts, from the order to the profit report (bug hunt, 2026-12-24, PR #19447): how it is entered, what was fixed, read clean, left
 - erp-import-vat-report-hunt.md: The bug hunt of the ERP Import Accounts screen and the VAT report (2026-12-17): files read, what it fixed, what read clean, what was left
 - erp-input-keyboards.md: Phone keyboards of ERP boxes: liveform's opt-in autocapitalize, the till IBAN, the expense VKN/TCKN, the send-by-e-mail recipient list and the account card's e-mail, phone and postcode
@@ -137,6 +141,7 @@
 - erp-late-fee.md: ERP late payment fee (10.61): the rate setting, the pure day-by-day calculation, what lowers what is owed, draft-only writing, late_fee_through so no day is charged twice, the API.
 - erp-late-paying-customer-hunt.md: Bug hunt over one year of a trade customer who buys on account and pays late (2026-12-23, #19078): where one balance is read, what was fixed, what read clean, what was left
 - erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505 [decision: here]
+- erp-line-product-code.md: The product's code (Product ID / SKU) under a line's name on the ERP papers and screens: the template field product_code, where it is read from, when a line prints none (#19416)
 - erp-line-quantity-places.md: Line quantities are priced at the four places they are stored with: erp_quantity_round(), erp_decimal_units() (float units, 32-bit safe), the editor's quantityRound(), the e-invoice inbox fold.
 - erp-line-total-and-rate-rounding.md: Line totals and rates round half away from zero on the exact product of the written decimals (erp_multiply_units(), #1243): every PHP version and width, the editor, the checkout (#1329).
 - erp-list-edit-screen-pattern.md: How ERP list and add/edit screens are built (list table driver, separate edit pages, liveform fields, menu highlight), which lists stay plain tables and how they sort, list filters.
@@ -145,6 +150,7 @@
 - erp-local-sale.md: Counter sale (add_order.php) and the ERP: customer in the session, walk-in account opened on first need, VAT per rate, invoice from the order screen, waybill from an invoice and its write-back.
 - erp-lock-order.md: The one order in which ERP writes lock their rows (tills, invoices, series, account), why the balance updates name their index, what a wait that runs out says, and the deadlocks still open (#17603)
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
+- erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
 - erp-manual-invoice-draft-issue.md: Manual ERP invoices: files and endpoints, the draft boundary (_D series, no number), the issue transaction and its refusals, what may change after issue, invoice_manual.php functions, FX drafts.
 - erp-manual-invoice-form-and-snapshot.md: Manual invoice form mechanics (lines[n][field] arrays, template row, JS vs PHP totals), the account snapshot columns (4.51, 4.64 district and postcode) and extra document data.
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
@@ -236,6 +242,7 @@
 - erp-price-terms-hunt.md: Bug hunt of ERP account prices (erp_account_prices.php and the line editor's use of them, 2026-12-18): what was fixed, what read clean, a discount below 0.0005 left [decision: decisions-made-product-255.md]
 - erp-product-suggestion-list.md: Invoice/waybill line editors: the product suggestion list leaves the lines table for the overlay host while open, fixed placement, keyboard, why (.table-responsive clipping).
 - erp-profit-donation-cost.md: ERP Profit and loss: a donation line's cost is 0 and known, so it has no "no cost known" mark and is not in uncosted_lines; which product type is asked, and what a changed or deleted product does
+- erp-profit-gift-card.md: A sold gift card in Profit and loss, Profitability and an order's Profit card is no sale, cost or profit; the order paid with it counts in full; which lines are a card's [decision: here]
 - erp-profit-hunt.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - erp-profit-report-returns-rest.md: A foreign invoice given back in parts cancels out in ERP profit and loss, in the totals and on each By product row; each document's net is the VAT report's; where the rounding rest sits and why
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
@@ -307,7 +314,7 @@
 - erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
 - erp-stock-shortage-message.md: A return or a cancel that takes goods out of the stock says, per product, how many pieces the stock no longer held and names Stock counts; the stock is not corrected by itself (#18859) [decision: decisions-made-product-317.md]
-- erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than the invoice's own move did; where that figure is kept and the site that has none
+- erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than its own move did; where that figure is kept (stock history, or stock_changed on the move)
 - erp-store-credit-receipt-tie.md: Store credit given for a cancelled order whose receipt names no order: the warning after the refund, and the receipts offered on the order card's "Refund of the money" step (#18594)
 - erp-storefront-hunt.md: Bug hunt of My Invoices (storefront.php) and the ERP code read beside it (2026-12-15): a future-dated invoice read Paid; what read clean, what was left
 - erp-supplier-invoice-wrong-after-payment.md: A supplier's invoice found wrong after it was paid, followed from the order to the reports (bug hunt, 2026-12-23, PR #18843): how it is corrected, what was fixed, what read clean, what was left

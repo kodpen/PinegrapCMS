@@ -3190,8 +3190,7 @@ function erp_api_stock_levels($params)
     }
 
     if (isset($params['search']) && ($params['search'] !== '')) {
-        $search = escape(escape_like($params['search']));
-        $where[] = "(p.name LIKE '%" . $search . "%' OR p.short_description LIKE '%" . $search . "%')";
+        $where[] = pg_product_search_sql($params['search'], 'p');
     }
 
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
@@ -3715,6 +3714,10 @@ function erp_api_vat_report_present($report)
         'uninvoiced_orders' => array(
             'count' => (int) $report['orders']['count'],
             'tax' => api_money($report['orders']['tax']),
+            'outside_count' => (int) ($report['orders']['outside_count'] ?? 0),
+            'outside_tax' => api_money($report['orders']['outside_tax'] ?? 0),
+            'before_books_count' => (int) ($report['orders']['before_count'] ?? 0),
+            'before_books_tax' => api_money($report['orders']['before_tax'] ?? 0),
         ),
     );
 }
@@ -3776,6 +3779,10 @@ function erp_api_vat_report_schema()
         'uninvoiced_orders' => array(
             'count' => 'integer',
             'tax' => 'integer',
+            'outside_count' => 'integer',
+            'outside_tax' => 'integer',
+            'before_books_count' => 'integer',
+            'before_books_tax' => 'integer',
         ),
     );
 }

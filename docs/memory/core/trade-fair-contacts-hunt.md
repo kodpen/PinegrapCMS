@@ -20,8 +20,6 @@ module: contact_group_joined_once, contact_merged_into, audiences
 - Two leads with an ERP account each, so with a quote each, are not merged and it is said (`contact-merge-refused.md`).
 
 ## What was left?
-- #19145 a Workspace text about a merged contact reads "Deleted record".
-- #19148 the note of the merged contact is lost when both have one (a decision).
 - #19150 of several hundred joins at once only 60 start a flow (a decision).
 - #19151 "unique addresses" leaves known people out of the chosen group and adds rows without an address again (a decision).
 - #19152 an address typed into Create Campaign becomes an opted-in contact; after #19003.

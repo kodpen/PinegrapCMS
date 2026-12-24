@@ -130,7 +130,7 @@ function db_q_order_screens_test_calls($path)
 function db_q_order_screens_test_files()
 {
 	return array(
-		// Its product form queries moved to pg_product_form_pieces_export().
+		// Its product form queries moved to includes/fn/order_export.php.
 		'view_orders.php' => 0,
 		'view_order.php' => 12,
 		// Its parcel query moved to pg_shipment_rows() with the shipping card.

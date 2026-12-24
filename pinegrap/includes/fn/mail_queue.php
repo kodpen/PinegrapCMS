@@ -565,7 +565,8 @@ function pg_mail_refused_fold($last, $opened, $now)
 // Tells the panel bell of a refused message (id, recipient, reason), folded
 // into the notice before it when they belong together. The lock keeps two
 // requests refused at once from writing a notice each; without it the notice
-// is written all the same.
+// is written all the same. Invoices' e-mails have a notice of their own
+// (erp_alert_invoice_mail_failed()), for other readers, and are left out.
 function pg_mail_refused_tell(array $message, $now)
 {
     $lock = "CONCAT('pg_mail_refused_', MD5(DATABASE()))";
@@ -574,7 +575,7 @@ function pg_mail_refused_tell(array $message, $now)
     $result = db_q(
         "SELECT id, title, form_id, timestamp, readed
         FROM notifications
-        WHERE (action = 'mail_failed')
+        WHERE (action = 'mail_failed') AND ((order_total IS NULL) OR (order_total <> 'erp_invoice'))
         ORDER BY id DESC
         LIMIT 1");
 

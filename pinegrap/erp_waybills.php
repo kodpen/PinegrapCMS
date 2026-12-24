@@ -43,7 +43,8 @@ if (!isset($filter_names[$filter])) {
 // The invoice's state is read through the join: a note whose invoice was
 // cancelled, or whose draft was thrown away, is back to waiting. The three
 // states are the ones the rows show (erp_waybill_invoice_state()): a note
-// whose invoice is still a draft is neither waiting nor invoiced.
+// whose invoice is still a draft is neither waiting nor invoiced. A note of an
+// order kept out (erp_order_kept_out()) is not waiting either.
 $where = array();
 
 if ($filter === 'cancelled') {
@@ -53,10 +54,12 @@ if ($filter === 'cancelled') {
 } elseif ($filter === 'drafted') {
     $where[] = "w.status <> 'cancelled' AND i.id IS NOT NULL AND i.status = 'draft'";
 } elseif ($filter === 'open') {
-    $where[] = "w.status <> 'cancelled' AND (i.id IS NULL OR i.status = 'cancelled')";
+    $where[] = "w.status <> 'cancelled' AND (i.id IS NULL OR i.status = 'cancelled')
+        AND NOT (o.id IS NOT NULL AND (" . erp_order_outside_sql('o') . ' OR ' . erp_order_before_books_sql('o') . '))';
 }
 
-$waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_number, o.id AS order_exists,
+$waybills = (array) db_items("SELECT w.*, a.title AS account_title, o.order_number, o.id AS order_exists, o.order_date,
+        " . (erp_invoiced_outside_ready() ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside,
         i.full_number AS invoice_number, i.status AS invoice_status,
         (SELECT COUNT(*) FROM erp_waybill_items l WHERE l.waybill_id = w.id) AS line_count
     FROM erp_waybills w
@@ -83,6 +86,7 @@ if ($open_orders['cut']) {
 // Every note of the view is printed: the list table driver sorts and
 // searches them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
+$books_start_time = erp_books_start_time(erp_books_start_date());
 
 foreach ($waybills as $waybill) {
     $id = (int) $waybill['id'];
@@ -96,7 +100,10 @@ foreach ($waybills as $waybill) {
     } elseif ($invoice_state === 'draft') {
         $output_state = pg_pill(lang('Invoice drafted'), 'warning');
     } else {
-        $output_state = pg_pill(lang('Not yet invoiced'), 'primary');
+        $kept_out = erp_order_kept_out($waybill, $books_start_time);
+        $output_state = ($kept_out === 'invoiced_outside')
+            ? pg_pill(lang('Invoiced outside Pinegrap'))
+            : (($kept_out === 'before_books') ? pg_pill(lang('Before the books start')) : pg_pill(lang('Not yet invoiced'), 'primary'));
     }
 
     $output_invoice = '';

@@ -387,12 +387,14 @@ function pg_order_payment_undo_question($paid_invoice, $cancel_days)
 
 /**
  * The days setting of the unpaid orders' automatic cancellation when an order
- * put back to waiting would be old enough for it, else 0. An invoiced order,
- * one on the customer's account and a card order are never cancelled by it
+ * put back to waiting would be old enough for it, else 0. An invoiced order
+ * (here, or outside Pinegrap), one on the customer's account and a card order
+ * are never cancelled by it
  * (pg_offline_payment_cancel_sql()). Pure.
  *
  * @param array $order order_date, status, payment_method (absent: a bank
- *                     transfer), erp_invoice_id, erp_on_account
+ *                     transfer), erp_invoice_id, erp_on_account,
+ *                     erp_invoiced_outside
  * @param int   $days  the setting, 0 for off
  * @param int   $now
  * @return int
@@ -403,7 +405,7 @@ function pg_order_payment_undo_cancel_days(array $order, $days, $now)
 
     if (($days <= 0) || ((string) ($order['status'] ?? '') !== 'complete')
         || ((string) ($order['payment_method'] ?? 'Offline Payment') !== 'Offline Payment')
-        || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account'])) {
+        || !empty($order['erp_invoice_id']) || !empty($order['erp_on_account']) || !empty($order['erp_invoiced_outside'])) {
         return 0;
     }
 

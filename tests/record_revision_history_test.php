@@ -148,3 +148,25 @@ function test_record_revision_history_older_pages()
 	pg_assert_same(0, $last['older'], 'nothing older');
 	pg_assert_same(true, $last['newest'], 'the way back to the newest');
 }
+
+function test_record_revision_excerpts_show_what_differs()
+{
+	$body = str_repeat('Çok uzun bir haber metni. ', 60);
+	list($old, $new) = pg_record_revision_excerpts($body . '9:30 Buses', $body . '9:31 Cranes');
+
+	pg_assert_contains('9:30 Buses', $old, 'a line added at the end');
+	pg_assert_contains('9:31 Cranes', $new, 'on both sides');
+	pg_assert_true((strpos($old, '…') === 0) && (mb_strlen($old) < 120), 'without the text both have');
+
+	list($old, $new) = pg_record_revision_excerpts($body . 'ş' . $body, $body . 'ş' . 'ğ' . $body);
+	pg_assert_true(mb_check_encoding($old . $new, 'UTF-8'), 'whole characters');
+	pg_assert_contains('ğ', $new, 'a change in the middle');
+	pg_assert_true(mb_substr($new, -1) === '…', 'cut after it');
+
+	list($old, $new) = pg_record_revision_excerpts('ç' . $body, 'ğ' . $body);
+	pg_assert_true((mb_substr($old, 0, 1) === 'ç') && (mb_substr($new, 0, 1) === 'ğ'), 'letters that share a byte');
+
+	pg_assert_same(array('a', 'b'), pg_record_revision_excerpts('a', 'b'), 'short texts whole');
+	pg_assert_same(1001, mb_strlen(pg_record_revision_excerpts('', $body)[1]), 'an emptied one: no more than a thousand characters');
+	pg_assert_same(301, mb_strlen(pg_record_revision_excerpts($body, $body)[0]), 'the same text: its start');
+}

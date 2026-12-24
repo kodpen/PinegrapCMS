@@ -181,9 +181,10 @@ function pg_accounting_walkin_option($accounts, $id, $title)
  * @param string      $shipping_tax '', included or none
  * @param array       $filters      min (the smallest order as shown, '' for none),
  *                                  tax_number (bool), marketplace (bool)
+ * @param string      $books_start  the day the books start as shown, '' for none
  * @return array line, pill, attention
  */
-function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters = array())
+function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters = array(), $books_start = '')
 {
     $parts = array();
 
@@ -221,6 +222,10 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters
         $parts[] = lang('Shipping not taxed');
     } else {
         $parts[] = lang('Shipping taxed by the store\'s country');
+    }
+
+    if ((string) $books_start !== '') {
+        $parts[] = lang(array('string' => 'the books start on {var:1}', 'vars' => array((string) $books_start)));
     }
 
     $pill = ($auto_invoice !== null) ? pg_accounting_fold_switch_pill($auto_invoice !== 'off') : null;

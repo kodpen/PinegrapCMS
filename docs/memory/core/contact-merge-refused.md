@@ -7,6 +7,7 @@ module: contacts
 ## Which groups are not merged?
 - `pg_contact_merge_refused()` (`includes/fn/contacts.php`) answers the reasons for the whole group; `merge_contacts()` leaves the group as it is and counts it by reason in `$refused`.
 - `erp`: more than one contact has an ERP account (`pg_contact_merge_conflicts()`).
+- `note`: the notes together do not fit their column (`contact-merge-note.md`).
 - `affiliate`: a code would go that earned or still earns (`pg_contact_merge_affiliate_code_lost()`, pure).
 
 ## When is an affiliate code one that earns?
