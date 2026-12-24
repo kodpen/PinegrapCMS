@@ -139,7 +139,7 @@ function erp_waybill_addresses_read_many(array $order_ids)
 
     // The lines erp_waybill_order_address() reads for a single address.
     $items = $several ? $by_order("SELECT order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
-            products.short_description
+            products.short_description, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id IN (" . implode(', ', $several) . ") AND order_items.saved_for_later = 0
@@ -161,9 +161,20 @@ function erp_waybill_addresses_read_many(array $order_ids)
 }
 
 /**
+ * erp_waybill_goods() as an SQL condition on order_items: the line is no
+ * donation. A line whose product is gone counts as goods.
+ *
+ * @return string
+ */
+function erp_waybill_goods_line_sql()
+{
+    return "NOT EXISTS (SELECT 1 FROM products WHERE products.id = order_items.product_id AND products.selection_type = 'donation')";
+}
+
+/**
  * The orders a delivery note can still be written for, newest first: the
  * order list of Delivery Notes. Finished sales linked to a contact, the way
- * the invoice picker asks.
+ * the invoice picker asks, with goods to deliver.
  *
  * The SQL only narrows: it drops an order whose note stands for all of it and
  * one with a note for each address that has goods.
@@ -187,6 +198,7 @@ function erp_waybill_open_orders($limit)
             AND EXISTS (SELECT 1 FROM order_items
                 INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id AND ship_tos.order_id = order_items.order_id
                 WHERE order_items.order_id = orders.id AND order_items.saved_for_later = 0
+                  AND " . erp_waybill_goods_line_sql() . "
                   AND NOT EXISTS (SELECT 1 FROM erp_waybills w WHERE w.order_id = orders.id AND w.status <> 'cancelled' AND w.ship_to_id = ship_tos.id)))"
         : '';
 
@@ -202,6 +214,9 @@ function erp_waybill_open_orders($limit)
             LEFT JOIN contacts ON contacts.id = orders.contact_id
             WHERE " . erp_order_billable_sql('orders.status') . "
               AND orders.contact_id > 0
+              AND EXISTS (SELECT 1 FROM order_items
+                WHERE order_items.order_id = orders.id AND order_items.saved_for_later = 0
+                  AND " . erp_waybill_goods_line_sql() . ")
               AND (NOT " . $noted . $partly . ")
             ORDER BY orders.order_date DESC, orders.id DESC
             LIMIT " . $offset . ", " . $rows_read);
