@@ -25,7 +25,7 @@ module: encryption_key
 - The settings card marks `written` too when it sets a first key.
 
 ## What did the values need?
-- `liveform.class.php` keeps a typed card number as typed on a site without a key, and gives back an unsealed value as it is. The `card` kind of the re-seal takes a value of digits alone as plain at any length: some cards have 19.
+- The `card` kind of the re-seal takes a value of digits alone at any length: some cards have 19.
 - A key line shown on a screen holds a placeholder (`pg_encryption_key_line_example()`), never a generated key: the System Status answer is kept in a cache.
 
 ## How is it tested?
