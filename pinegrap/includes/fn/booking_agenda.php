@@ -836,7 +836,8 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * The free starts of a day for a staff-made booking: the slot engine over
  * the staff member's hours, their other bookings and their Workspace
  * calendar. Staff are not held to the visitors' lead time and horizon; a
- * start already past is not offered.
+ * start already past is not offered. The times the site offers a customer
+ * ("Times offered" in the booking rules) are among them.
  *
  * @param array  $service a booking_services row
  * @param array  $staff   pg_booking_agenda_staff()'s row
@@ -844,9 +845,10 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * @param int    $now
  * @param int    $except  a booking whose own time is not busy (0: none): the
  *                        one being moved
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0, $also = array())
 {
     $zone = date_default_timezone_get();
 
@@ -872,7 +874,8 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
             AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
+    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
+        (int) pg_booking_policy()['step_minutes'], $also);
 }
 
 /**
@@ -887,13 +890,24 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
  * @param array  $busy    [start, end] ranges
  * @param int    $now
  * @param string $zone
+ * @param int    $step    the site's distance between the times offered; its
+ *                        times are added to those one service length apart
+ *                        (0: the site offers those alone)
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone)
+function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone, $step = 0, $also = array())
 {
     $busy = array_merge(pg_booking_busy_from_rows((array) $rows, $now), (array) $busy);
 
-    return pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone));
+    $slots = pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'starts' => $also));
+
+    if ((int) $step > 0) {
+        $slots = array_values(array_unique(array_merge($slots, pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'step_minutes' => (int) $step)))));
+        sort($slots);
+    }
+
+    return $slots;
 }
 
 /**
