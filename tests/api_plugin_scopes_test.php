@@ -5,7 +5,8 @@
  * Tests for what an assistant plugin is offered: every MCP tool name keeps
  * within the 64 characters Claude's directory allows and names one route,
  * and no route marked 'moves_money' sits under a scope of
- * api_plugin_scopes().
+ * api_plugin_scopes() but the release of an SMS campaign, which a sign-in
+ * connection is never offered.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -121,7 +122,13 @@ function test_api_plugin_scopes_hold_no_money_route()
 		}
 	}
 
-	pg_assert_same(array(), $inside, 'money routes under a plugin scope');
+	// The release shares its scope with the drafts an assistant writes. A
+	// plugin connects by sign-in, and such a connection is offered no marked
+	// route, whatever it holds.
+	pg_assert_same(array('campaigns.sms.schedule (campaigns:write)'), $inside, 'money routes under a plugin scope');
+	pg_assert_same(array(), array_filter(pg_mcp_routes_for(api_plugin_scopes_test_routes(), $scopes, false, false), function ($route) {
+		return !empty($route['moves_money']);
+	}), 'none of them is offered to a sign-in connection');
 	pg_assert_true($marked > 0, 'some route is marked');
 }
 
@@ -130,7 +137,7 @@ function test_api_plugin_scopes_hold_no_money_route()
 function test_api_plugin_scopes_known_money_routes_are_marked()
 {
 	$known = array(
-		'commissions.update', 'customers.credit.issue', 'customers.credit.void',
+		'campaigns.sms.schedule', 'commissions.update', 'customers.credit.issue', 'customers.credit.void',
 		'customers.subscriptions.resume', 'erp.cash_transfers.create', 'erp.cheques.create',
 		'erp.cheques.step', 'erp.expenses.pay', 'erp.invoices.close_remainder', 'erp.invoices.reopen_remainder', 'erp.receipts.cancel', 'erp.receipts.create',
 		'gift_cards.create', 'gift_cards.delete', 'gift_cards.delete_post', 'gift_cards.update', 'orders.create',

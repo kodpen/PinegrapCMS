@@ -662,7 +662,9 @@ function api_assistant_scopes_left_out() {
 // routes move money or make a cost is among them (orders, gift cards and
 // store credit, cash, commissions, customers with their subscriptions):
 // tests/api_plugin_scopes_test.php fails when a route marked 'moves_money'
-// sits under one of these scopes. The consent screen still ticks no write;
+// sits under one of these scopes, the release of an SMS campaign excepted: it
+// shares campaigns:write with the drafts, and a plugin's sign-in connection is
+// offered no marked route. The consent screen still ticks no write;
 // the person ticks the ones they want. $groups is api_scope_groups(); a
 // group the site lacks adds nothing.
 function api_plugin_scopes(array $groups) {
@@ -701,7 +703,7 @@ function api_plugin_scopes(array $groups) {
 }
 
 // The writes of api_plugin_scopes(): records a person edits through an
-// assistant, none of which moves money.
+// assistant, none of which moves money over a sign-in connection.
 function api_plugin_writes() {
 
 	return array(

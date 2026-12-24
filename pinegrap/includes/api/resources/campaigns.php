@@ -809,15 +809,15 @@ function api_sms_campaign_reference_id($reference) {
 
 }
 
-function api_campaigns_sms_list($params) {
+function api_sms_campaign_select() {
 
-	api_campaigns_sms_list_for(api_current_app()['owner'], $params);
+	return "SELECT sms_campaigns.*, created_user.user_username AS created_username
+		FROM sms_campaigns
+		LEFT JOIN user AS created_user ON created_user.user_id = sms_campaigns.created_by";
 
 }
 
-// api_campaigns_sms_list() for one owner: the calling application's, or the person
-// Pinegrap AI reads for, who has no application.
-function api_campaigns_sms_list_for($owner, $params) {
+function api_sms_campaigns_ready_or_fail() {
 
 	// Not one of the modules functions.php loads: My SMS Campaigns and the
 	// general job require it the same way.
@@ -829,56 +829,10 @@ function api_campaigns_sms_list_for($owner, $params) {
 
 	}
 
-	$where = array();
+}
 
-	$filter = api_sms_campaign_owner_filter($owner);
-
-	if ($filter !== '') {
-
-		$where[] = $filter;
-
-	}
-
-	if (isset($params['status'])) {
-
-		$where[] = "sms_campaigns.status = '" . escape($params['status']) . "'";
-
-	}
-
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
-
-		$cursor = api_cursor_decode($params['cursor']);
-
-		if ($cursor === null) {
-
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$where[] = "sms_campaigns.id < '" . (int)$cursor['i'] . "'";
-
-	}
-
-	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-
-	$rows = api_rows("SELECT sms_campaigns.*, created_user.user_username AS created_username
-		FROM sms_campaigns
-		LEFT JOIN user AS created_user ON created_user.user_id = sms_campaigns.created_by"
-		. (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where)) . "
-		ORDER BY sms_campaigns.id DESC
-		LIMIT " . ($limit + 1));
-
-	$next = null;
-
-	if (count($rows) > $limit) {
-
-		array_pop($rows);
-
-		$last = end($rows);
-
-		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
-
-	}
+// Rows of api_sms_campaign_select() as the API answers them.
+function api_sms_campaigns_present($rows) {
 
 	$ids = array();
 	$queued_ids = array();
@@ -945,7 +899,72 @@ function api_campaigns_sms_list_for($owner, $params) {
 
 	}
 
-	api_ok_list($out, $limit, $next);
+	return $out;
+
+}
+
+function api_campaigns_sms_list($params) {
+
+	api_campaigns_sms_list_for(api_current_app()['owner'], $params);
+
+}
+
+// api_campaigns_sms_list() for one owner: the calling application's, or the person
+// Pinegrap AI reads for, who has no application.
+function api_campaigns_sms_list_for($owner, $params) {
+
+	api_sms_campaigns_ready_or_fail();
+
+	$where = array();
+
+	$filter = api_sms_campaign_owner_filter($owner);
+
+	if ($filter !== '') {
+
+		$where[] = $filter;
+
+	}
+
+	if (isset($params['status'])) {
+
+		$where[] = "sms_campaigns.status = '" . escape($params['status']) . "'";
+
+	}
+
+	if (isset($params['cursor']) && $params['cursor'] !== '') {
+
+		$cursor = api_cursor_decode($params['cursor']);
+
+		if ($cursor === null) {
+
+			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
+
+		}
+
+		$where[] = "sms_campaigns.id < '" . (int)$cursor['i'] . "'";
+
+	}
+
+	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
+
+	$rows = api_rows(api_sms_campaign_select()
+		. (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where)) . "
+		ORDER BY sms_campaigns.id DESC
+		LIMIT " . ($limit + 1));
+
+	$next = null;
+
+	if (count($rows) > $limit) {
+
+		array_pop($rows);
+
+		$last = end($rows);
+
+		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
+
+	}
+
+	api_ok_list(api_sms_campaigns_present($rows), $limit, $next);
 
 }
 
@@ -1030,5 +1049,452 @@ function api_campaigns_schedule($params) {
 	)), $app['owner']['username']);
 
 	api_campaign_answer($id, $app['owner']);
+
+}
+
+// One SMS campaign the owner may reach, with its contact groups (included,
+// excluded); 404 for any other.
+function api_sms_campaign_load_or_fail($id, $owner) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+
+	api_sms_campaigns_ready_or_fail();
+
+	$filter = api_sms_campaign_owner_filter($owner);
+
+	$row = api_row(api_sms_campaign_select() . "
+		WHERE sms_campaigns.id = '" . (int)$id . "'" . (($filter === '') ? '' : ' AND ' . $filter) . "
+		LIMIT 1");
+
+	if ($row === null) {
+
+		api_fail_not_found(lang('Campaign'));
+
+	}
+
+	$row['groups'] = array('included' => array(), 'excluded' => array());
+
+	foreach (api_rows("SELECT contact_group_id, type FROM contact_groups_sms_campaigns_xref
+		WHERE sms_campaign_id = '" . (int)$row['id'] . "'
+		ORDER BY contact_group_id ASC") as $group) {
+
+		$row['groups'][((string)$group['type'] === 'excluded') ? 'excluded' : 'included'][] = (int)$group['contact_group_id'];
+
+	}
+
+	return $row;
+
+}
+
+function api_sms_campaign_answer($id, $owner, $status_code = 200) {
+
+	$answer = api_sms_campaigns_present(array(api_sms_campaign_load_or_fail($id, $owner)));
+
+	api_ok($answer[0], $status_code);
+
+}
+
+// 422 for a contact group that does not exist or that the owner may not use,
+// the ones the screen does not offer.
+function api_sms_campaign_groups_or_fail($owner, $ids, $field) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+
+	$checked = pg_email_campaign_group_ids($owner, $ids);
+
+	if ($checked['refused'] !== 0) {
+
+		api_fail_validation(lang(array('string' => 'There is no contact group {var:1} that you may use.', 'vars' => array($checked['refused']))), $field);
+
+	}
+
+}
+
+// What a change makes of an SMS campaign, by the screen's own rules
+// (pg_sms_campaign_decide()). A scheduled campaign keeps the text and the
+// groups it was released with: they change only once it is held (status
+// draft), so nothing but the release decides what is sent and to whom. A
+// late one held for a person becomes a draft by any change. No database.
+//
+// $current is name, body, status, start_at; $groups its included and excluded
+// ids; $limit the longest text. Answers code ('' when it may be made, invalid
+// for a value the rules refuse), message, field and values
+// (pg_sms_campaign_save()).
+function api_sms_campaign_change($current, $groups, $params, $limit) {
+
+	$out = array('code' => '', 'message' => '', 'field' => null, 'values' => array());
+
+	$status = (string)$current['status'];
+
+	if (!in_array($status, array('draft', 'ready', 'paused'), true)) {
+
+		$out['code'] = 'campaign_not_open';
+		$out['message'] = lang('An SMS campaign that was queued or cancelled can no longer be changed.');
+
+		return $out;
+
+	}
+
+	$stays_scheduled = ($status === 'ready') && !(isset($params['status']) && ($params['status'] === 'draft'));
+
+	foreach (array('body', 'contact_group_ids', 'excluded_contact_group_ids') as $field) {
+
+		if ($stays_scheduled && isset($params[$field])) {
+
+			$out['code'] = 'campaign_scheduled';
+			$out['message'] = lang('The text and the contact groups of a scheduled SMS campaign cannot be changed. Hold it first.');
+			$out['field'] = $field;
+
+			return $out;
+
+		}
+
+	}
+
+	$included = array_map('intval', isset($params['contact_group_ids']) ? $params['contact_group_ids'] : $groups['included']);
+	$excluded = array_map('intval', isset($params['excluded_contact_group_ids']) ? $params['excluded_contact_group_ids'] : $groups['excluded']);
+
+	if (array_intersect($included, $excluded)) {
+
+		$out['code'] = 'invalid';
+		$out['message'] = lang('A contact group cannot be both included and left out.');
+		$out['field'] = isset($params['excluded_contact_group_ids']) ? 'excluded_contact_group_ids' : 'contact_group_ids';
+
+		return $out;
+
+	}
+
+	$post = api_sms_campaign_post(
+		isset($params['name']) ? $params['name'] : $current['name'],
+		isset($params['body']) ? $params['body'] : $current['body'],
+		$included, $excluded);
+
+	$decision = pg_sms_campaign_decide($post, array_merge($included, $excluded), time(), null, isset($params['body']) ? $limit : null);
+
+	if ($decision['errors']) {
+
+		$out['code'] = 'invalid';
+		$out['message'] = $decision['errors'][0];
+		$out['field'] = 'body';
+
+		return $out;
+
+	}
+
+	$out['values'] = $decision['values'];
+
+	if ($stays_scheduled) {
+
+		$out['values']['status'] = 'ready';
+		$out['values']['start_at'] = (int)$current['start_at'];
+
+	}
+
+	return $out;
+
+}
+
+// The fields of the SMS campaign screen's form, as pg_sms_campaign_decide()
+// reads them.
+function api_sms_campaign_post($name, $body, $included, $excluded, $send = 'draft') {
+
+	$post = array('name' => (string)$name, 'body' => (string)$body, 'send' => $send);
+
+	foreach ($included as $group_id) {
+
+		$post['contact_group_' . (int)$group_id] = 'included';
+
+	}
+
+	foreach ($excluded as $group_id) {
+
+		$post['contact_group_' . (int)$group_id] = 'excluded';
+
+	}
+
+	return $post;
+
+}
+
+// What sending the values would do (pg_sms_campaign_rehearse()), for the
+// answer of a dry run.
+function api_sms_campaign_rehearsal($values) {
+
+	$groups = array();
+
+	foreach (array('included', 'excluded') as $type) {
+
+		foreach ($values[$type] as $group_id) {
+
+			$groups[] = array('contact_group_id' => $group_id, 'type' => $type);
+
+		}
+
+	}
+
+	return pg_sms_campaign_rehearse($values['body'], pg_sms_campaign_audience_of_groups($groups));
+
+}
+
+// Saves what a call decided and answers with the campaign.
+function api_sms_campaign_save_or_fail($id, $values, $owner, $read_as = '') {
+
+	$saved = pg_sms_campaign_save($id, $values, $owner['id'], $read_as);
+
+	if ($saved === -1) {
+
+		api_fail(409, 'campaign_changed', lang('The SMS campaign was queued, cancelled or deleted before your changes could be saved. They were not saved.'));
+
+	}
+
+	if ($saved === 0) {
+
+		api_fail(500, 'server_error', lang('The SMS campaign could not be saved.'));
+
+	}
+
+	return $saved;
+
+}
+
+// A new SMS campaign, kept as a draft with what the screen's form would keep:
+// POST /campaigns/sms/{id}/schedule releases it, so creating one never sends.
+function api_campaigns_sms_create($params) {
+
+	$app = api_current_app();
+
+	$owner = $app['owner'];
+
+	api_sms_campaigns_ready_or_fail();
+
+	$change = api_sms_campaign_change(
+		array('name' => '', 'body' => '', 'status' => 'draft', 'start_at' => 0),
+		array('included' => array(), 'excluded' => array()),
+		$params, pg_sms_campaign_body_limit(pg_sms_marketing_settings()));
+
+	if ($change['code'] !== '') {
+
+		api_fail_validation($change['message'], $change['field']);
+
+	}
+
+	$values = $change['values'];
+
+	api_sms_campaign_groups_or_fail($owner, $values['included'], 'contact_group_ids');
+	api_sms_campaign_groups_or_fail($owner, $values['excluded'], 'excluded_contact_group_ids');
+
+	if (api_dry_run_requested()) {
+
+		api_dry_run_stop('created', 'sms_campaign', array('status' => 'draft', 'sending' => api_sms_campaign_rehearsal($values)));
+
+	}
+
+	$id = api_sms_campaign_save_or_fail(0, $values, $owner);
+
+	log_activity(lang(array(
+		'string' => 'SMS campaign (name: {var:1}) was created through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array($values['name'], $app['name'], $app['api_key'])
+	)), $owner['username']);
+
+	api_sms_campaign_answer($id, $owner, 201);
+
+}
+
+// Changes, holds or cancels an SMS campaign. It never releases one.
+function api_campaigns_sms_update($params) {
+
+	$app = api_current_app();
+
+	$owner = $app['owner'];
+
+	$row = api_sms_campaign_load_or_fail($params['id'], $owner);
+
+	$id = (int)$row['id'];
+
+	$sent = array_values(array_filter(array('name', 'body', 'contact_group_ids', 'excluded_contact_group_ids', 'status'), function ($field) use ($params) {
+
+		return isset($params[$field]);
+
+	}));
+
+	if (!$sent) {
+
+		api_fail_validation(lang('No writable field was sent.'));
+
+	}
+
+	if (isset($params['status']) && ($params['status'] === 'cancelled')) {
+
+		if (count($sent) > 1) {
+
+			api_fail_validation(lang('A cancelled SMS campaign takes no other change.'), $sent[0]);
+
+		}
+
+		api_sms_campaign_cancel($row, $app);
+
+		api_sms_campaign_answer($id, $owner);
+
+	}
+
+	$change = api_sms_campaign_change($row, $row['groups'], $params, pg_sms_campaign_body_limit(pg_sms_marketing_settings()));
+
+	if ($change['code'] === 'invalid') {
+
+		api_fail_validation($change['message'], $change['field']);
+
+	}
+
+	if ($change['code'] !== '') {
+
+		api_fail(409, $change['code'], $change['message'], $change['field']);
+
+	}
+
+	$values = $change['values'];
+
+	foreach (array('contact_group_ids', 'excluded_contact_group_ids') as $field) {
+
+		if (isset($params[$field])) {
+
+			api_sms_campaign_groups_or_fail($owner, $params[$field], $field);
+
+		}
+
+	}
+
+	if (api_dry_run_requested()) {
+
+		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'changes' => $sent, 'status' => $values['status'], 'sending' => api_sms_campaign_rehearsal($values)));
+
+	}
+
+	api_sms_campaign_save_or_fail($id, $values, $owner, (string)$row['status']);
+
+	log_activity(lang(array(
+		'string' => 'SMS campaign (name: {var:1}) was changed through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array($values['name'], $app['name'], $app['api_key'])
+	)), $owner['username']);
+
+	api_sms_campaign_answer($id, $owner);
+
+}
+
+// Cancels a scheduled or held campaign, or stops one whose texts are going
+// out: the answers its screen has a button for in each status.
+function api_sms_campaign_cancel($row, $app) {
+
+	$id = (int)$row['id'];
+
+	$status = (string)$row['status'];
+
+	$user_id = (int)$app['owner']['id'];
+
+	if (!in_array($status, array('ready', 'paused', 'queued'), true)) {
+
+		api_fail(409, 'campaign_not_open', lang('Only an SMS campaign that is scheduled, held or being sent can be cancelled.'));
+
+	}
+
+	$waiting = ($status === 'queued') ? pg_sms_campaign_waiting($id) : 0;
+
+	if (($status === 'queued') && ($waiting === 0)) {
+
+		api_fail(409, 'campaign_sent', lang('Nothing was stopped: no message of the SMS campaign waits any more.'));
+
+	}
+
+	api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'changes' => array('status'), 'status' => 'cancelled', 'waiting' => $waiting));
+
+	if ($status === 'queued') {
+
+		$cancelled = (pg_sms_campaign_stop($id, $user_id) > 0);
+
+	} elseif ($status === 'paused') {
+
+		$cancelled = pg_sms_campaign_held_answer($id, 'cancel', $user_id, time());
+
+	} else {
+
+		$cancelled = (pg_sms_campaign_cancel($id, $user_id) === 1);
+
+	}
+
+	if (!$cancelled) {
+
+		api_fail(409, 'campaign_changed', lang('The SMS campaign was not cancelled: it was queued, cancelled or deleted before.'));
+
+	}
+
+	log_activity(lang(array(
+		'string' => 'SMS campaign (name: {var:1}) was cancelled through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array((string)$row['name'], $app['name'], $app['api_key'])
+	)), $app['owner']['username']);
+
+}
+
+// Releases an SMS campaign for the general job, which queues its messages at
+// send_at or with its next run. Each message is billed, so the route carries
+// 'moves_money'.
+function api_campaigns_sms_schedule($params) {
+
+	$app = api_current_app();
+
+	$owner = $app['owner'];
+
+	$row = api_sms_campaign_load_or_fail($params['id'], $owner);
+
+	$id = (int)$row['id'];
+
+	if (!in_array((string)$row['status'], array('draft', 'ready', 'paused'), true)) {
+
+		api_fail(409, 'campaign_not_open', lang('An SMS campaign that was queued or cancelled can no longer be changed.'));
+
+	}
+
+	$groups = $row['groups'];
+
+	// Someone else may have chosen the groups.
+	api_sms_campaign_groups_or_fail($owner, $groups['included'], 'contact_group_ids');
+	api_sms_campaign_groups_or_fail($owner, $groups['excluded'], 'excluded_contact_group_ids');
+
+	$send_at = (isset($params['send_at']) && ((string)$params['send_at'] !== '')) ? (int)$params['send_at'] : null;
+
+	$decision = pg_sms_campaign_decide(
+		api_sms_campaign_post($row['name'], $row['body'], $groups['included'], $groups['excluded'], ($send_at === null) ? 'now' : 'at'),
+		array_merge($groups['included'], $groups['excluded']),
+		time(), $send_at, pg_sms_campaign_body_limit(pg_sms_marketing_settings()));
+
+	$values = $decision['values'];
+
+	if ($decision['errors']) {
+
+		// The rules are asked in this order; the time comes last.
+		$field = !$values['included'] ? 'contact_group_ids' : 'send_at';
+
+		if (($values['body'] === '') || (pg_sms_campaign_body_limit(pg_sms_marketing_settings()) < mb_strlen(pg_sms_text($values['body']), 'UTF-8'))) {
+
+			$field = 'body';
+
+		}
+
+		api_fail_validation($decision['errors'][0], $field);
+
+	}
+
+	if (api_dry_run_requested()) {
+
+		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'status' => 'ready', 'send_at' => api_time($values['start_at']), 'sending' => api_sms_campaign_rehearsal($values)));
+
+	}
+
+	api_sms_campaign_save_or_fail($id, $values, $owner, (string)$row['status']);
+
+	log_activity(lang(array(
+		'string' => 'SMS campaign (name: {var:1}) was scheduled through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array($values['name'], $app['name'], $app['api_key'])
+	)), $owner['username']);
+
+	api_sms_campaign_answer($id, $owner);
 
 }
