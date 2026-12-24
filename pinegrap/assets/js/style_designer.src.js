@@ -48067,6 +48067,8 @@ const StyleDesigner = (function () {
             // ── search_results settings ───────────────────────────────────────
             if (_isSearchResults) {
                 var _srScope   = (typeof _cfg.search_scope === 'string' && ['all','pages','products'].indexOf(_cfg.search_scope) !== -1) ? _cfg.search_scope : 'all';
+                // As pg_search_order_setting() reads it.
+                var _srOrder   = (_cfg.result_order === 'pages' || _cfg.result_order === 'relevance') ? _cfg.result_order : 'products';
                 var _srPerPage = parseInt(_cfg.results_per_page, 10);
                 if (!(_srPerPage > 0)) _srPerPage = 20;
                 var _srNoResults = (typeof _cfg.empty_message === 'string') ? _cfg.empty_message : _sdT('No results found.');
@@ -48104,6 +48106,14 @@ const StyleDesigner = (function () {
                     row(_sdT('Search only in'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="search_folder_id" data-sw-cfg-kind="int" min="0">' + _srFolderOpts + '</select>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The pages and records of this folder and its sub-folders, such as the articles of a help centre. Products and pinned results are left out.')) + '</div>'
+                    ) +
+                    row(_sdT('Order of results'),
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="result_order" data-sw-cfg-kind="choice" data-sw-cfg-choices="products,pages,relevance">' +
+                            '<option value="products"'  + (_srOrder === 'products'  ? ' selected' : '') + '>' + esc(_sdT('Products first')) + '</option>' +
+                            '<option value="pages"'     + (_srOrder === 'pages'     ? ' selected' : '') + '>' + esc(_sdT('Pages first')) + '</option>' +
+                            '<option value="relevance"' + (_srOrder === 'relevance' ? ' selected' : '') + '>' + esc(_sdT('By relevance')) + '</option>' +
+                        '</select>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('By relevance: a result with the searched words in its title comes before one that has them only in its text. Featured results stay on top in every order.')) + '</div>'
                     ) +
                     row(_sdT('Results per page'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="results_per_page" data-sw-cfg-kind="int" min="1" max="200" value="' + _srPerPage + '">'

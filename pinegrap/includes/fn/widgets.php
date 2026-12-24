@@ -8558,6 +8558,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
     foreach ($found['featured'] as $r) { $r['featured'] = '1'; $r['group'] = 'featured'; $rows[] = $r; }
     foreach ($found['catalog']  as $r) { $r['featured'] = '';  $r['group'] = 'catalog';  $rows[] = $r; }
     foreach ($found['pages']    as $r) { $r['featured'] = '';  $r['group'] = 'pages';    $rows[] = $r; }
+    $rows  = pg_search_order_rows($rows, $query, pg_search_order_setting($cfg));
     $rows  = pg_preview_as_rows($rows);
     // The results start after `offset` of them; the count and the pages
     // run through what is left.
