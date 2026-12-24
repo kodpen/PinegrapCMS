@@ -286,16 +286,12 @@ function test_duration_summary()
 
 function test_duration_editor_twin()
 {
-	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	foreach (array('_cfDurationUnit', '_cfDurationOk') as $name) {
-		pg_assert_true(preg_match('/    function ' . $name . '\(.*?\n    \}\n/s', $js, $m) === 1, $name);
-		$source[] = $m[0];
-	}
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_duration_kind.js');
 	$texts = array('', '1:30', '01:30:00', '1:30:45', '1:75', '59:07', '75:30', '1:59:07', '1:75:00', '59:07.0', '59:07,25', '9.58', '45', '1250:00', '75.5', 'fast', '1:', '59:07.1234');
 	$node = trim((string) @shell_exec('command -v node'));
 	if ($node === '') return;
 	$file = tempnam(sys_get_temp_dir(), 'pgd');
-	file_put_contents($file, implode('', $source) . 'var out={};["minutes","seconds","milliseconds"].forEach(function(u){out[_cfDurationUnit("duration:"+u)]=' . json_encode($texts) . '.map(function(t){return _cfDurationOk(t,u);});});console.log(JSON.stringify(out));');
+	file_put_contents($file, 'var window={};' . $js . 'var out={},D=window.PGDurationKind({});["minutes","seconds","milliseconds"].forEach(function(u){out[D.unit("duration:"+u)]=' . json_encode($texts) . '.map(function(t){return D.readable(t,u);});});console.log(JSON.stringify(out));');
 	$out = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file)), true);
 	unlink($file);
 	foreach (array('minutes', 'seconds', 'milliseconds') as $unit) {

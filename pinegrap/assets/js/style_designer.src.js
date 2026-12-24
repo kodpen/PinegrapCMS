@@ -2581,43 +2581,10 @@ const StyleDesigner = (function () {
         rows:      ['text box'],
         duration:  ['text box']
     };
-    // The unit of a duration kind ('duration:minutes', …), '' for any other:
-    // twin of pg_duration_unit() in includes/fn/duration_field.php.
-    function _cfDurationUnit(kind) {
-        var m = /^duration(?::([a-z]*))?$/.exec(typeof kind === 'string' ? kind : '');
-        return !m ? '' : (m[1] === 'minutes' || m[1] === 'milliseconds') ? m[1] : 'seconds';
-    }
-    // How a length is written, as the hint under the site's box says it:
-    // twin of pg_duration_hint().
-    function _cfDurationHintText(unit) {
-        if (unit === 'minutes') return _sdT('Hours and minutes with a colon between them: 1:30 is an hour and a half, 0:45 is 45 minutes.');
-        var mark = (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.decimal) || '.';
-        var part = (unit === 'milliseconds') ? mark + '25' : '';
-        return _sdT('Minutes and seconds with a colon between them, hours before them if there are any: {var:1} or {var:2}.', ['4:05' + part, '1:04:05' + part]);
-    }
-    // Whether a field of this unit takes a text: twin of pg_duration_read()
-    // for the digits and marks of a Latin keyboard.
-    function _cfDurationOk(text, unit) {
-        var t = String(text || '').trim().replace(/,/g, '.');
-        if (t === '') return true;
-        if (unit === 'minutes') return /^\d{1,6}:[0-5]?\d(:0?0(\.0{1,3})?)?$/.test(t);
-        var part = (unit === 'milliseconds') ? '(\\.\\d{1,3})?' : '(\\.0{1,3})?';
-        return new RegExp('^(\\d{1,6}|\\d{1,6}:[0-5]?\\d):[0-5]?\\d' + part + '$').test(t) ||
-            (unit === 'milliseconds' && /^[0-5]?\d\.\d{1,3}$/.test(t));
-    }
-    // The hint the site draws under a duration box (pg_duration_draw_hints()),
-    // drawn on the canvas under the box alone; a group keeps its own look.
-    /* @pg-site-output */
-    function _cfDurationSample(doc, node, wrapper, innerEl) {
-        var p = node && node.props;
-        if (!p || node.type !== 'semantic' || String(p.tag || '').toLowerCase() !== 'input' || innerEl === wrapper) return;
-        var unit = _cfDurationUnit(p._cf && p._cf.kind);
-        if (!unit || String(_cfNodeAttr(node, 'aria-describedby') || '').trim() !== '') return;
-        var hint = doc.createElement('span');
-        hint.className = 'form-text d-block';
-        hint.setAttribute('data-sd-duration-hint', '');
-        hint.textContent = _cfDurationHintText(unit);
-        wrapper.appendChild(hint);
+    // The Duration kind of a text box (assets/js/pg_duration_kind.js).
+    var _cfDurationApi = null;
+    function _cfDuration() {
+        return _cfDurationApi || (_cfDurationApi = window.PGDurationKind({ _sdT: _sdT, esc: esc, attr: _cfNodeAttr, hint: _cfHint }));
     }
     // A rows field (_CF_KINDS.rows) has no control on the site yet
     // (pg_cf_apply_field_bindings() leaves it out); the canvas shows three
@@ -3195,7 +3162,7 @@ const StyleDesigner = (function () {
             if ((rec.kind === 'reference' || rec.kind === 'rows') && !_customFormsCache && typeof _fetchCustomForms === 'function') {
                 _fetchCustomForms(function () { _sdSchedulePropsRefresh(); });
             }
-            var durUnit = _cfDurationUnit(rec.kind);
+            var durUnit = _cfDuration().unit(rec.kind);
             var kindNow = (kinds.some(function (k) { return k[0] === (durUnit ? 'duration' : rec.kind); })) ? (durUnit ? 'duration' : rec.kind) : '';
             html += row(_sdT('Kind'),
                 _cfSel('sd-cf-kind', kindNow, kinds, _sdT('— As its type —')) +
@@ -3215,23 +3182,7 @@ const StyleDesigner = (function () {
                       '</select>' +
                       _cfHint(esc(_sdT('Each row is a record of that collection, added, removed and ordered on this record\'s form. Only forms used as a collection are listed.')))
                     : '') +
-                // 1:30 is a minute and a half at a race and an hour and a
-                // half in a recipe, so the field says its unit.
-                (kindNow === 'duration'
-                    ? '<select class="form-control form-control-sm mt-1 sd-cf-unit" aria-label="' + esc(_sdT('How it is written')) + '">' +
-                          [['minutes', _sdT('Hours and minutes')], ['seconds', _sdT('Hours, minutes and seconds')], ['milliseconds', _sdT('With parts of a second')]].map(function (u) {
-                              return '<option value="' + u[0] + '"' + (u[0] === durUnit ? ' selected' : '') + '>' + esc(u[1]) + '</option>';
-                          }).join('') +
-                      '</select>' +
-                      _cfHint(esc(_sdT('A length of time, not a time of day: a finish time, a call, a cooking time. Lists sort and filter it by its length. The form shows under the box how to write it.'))) +
-                      (rowId > 0
-                          ? _cfHint(esc(_sdT('Answers already given keep their text. One that is not written as a length stands last in a sorted list, and has to be corrected when its record is saved.')))
-                          : '') +
-                      (!_cfDurationOk(_cfNodeAttr(lead, 'value'), durUnit)
-                          ? '<div style="font-size:.66rem;color:#b45309;margin-top:2px;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' +
-                              esc(_sdT('The default value (Input → Value) is not a length of time, so the box starts empty.') + ' ' + _cfDurationHintText(durUnit)) + '</div>'
-                          : '')
-                    : '') +
+                (kindNow === 'duration' ? _cfDuration().unitHtml(durUnit, rowId > 0, _cfNodeAttr(lead, 'value')) : '') +
                 '');
         }
 
@@ -18633,7 +18584,7 @@ const StyleDesigner = (function () {
             if (innerEl !== wrapper) wrapper.appendChild(innerEl);
             // A rows field draws three sample rows in place of its text box.
             _cfRowsSample(doc, node, wrapper, innerEl);
-            _cfDurationSample(doc, node, wrapper, innerEl);
+            if (node.props._cf && /^duration/.test(node.props._cf.kind)) _cfDuration().sample(doc, node, wrapper, innerEl);
 
             // Image wrapper expansion: when p.width is a percentage the wrapper's inline-block
             // default would prevent the percentage from taking effect (circular constraint).
@@ -76961,7 +76912,7 @@ const StyleDesigner = (function () {
         var lc = String(field || '').toLowerCase();
         var ff = _swStandardYields(field, fields) || !_SW_FILTER_STANDARD.some(function (s) { return s[0] === field; })
             ? _swFilterFormFields(fields).filter(function (f) { return String(f.name).trim().toLowerCase() === lc; })[0] : null;
-        return (ff && ff.type === 'text box') ? _cfDurationUnit(ff.collection_kind) : '';
+        return (ff && ff.type === 'text box') ? _cfDuration().unit(ff.collection_kind) : '';
     }
     // `withUrl`: a list's filters may also read their value from the page
     // address, or take the code of the record the page shows (twin of
@@ -77169,8 +77120,7 @@ const StyleDesigner = (function () {
             var op = opKnown ? rawOp : 'is equal to';
             // A length is shorter or longer, never less or greater.
             var lengthUnit = _swFilterDurationUnit(field, fields);
-            var lengthOps = lengthUnit ? { 'is less than': _sdT('is shorter than'), 'is less than or equal to': _sdT('is at most'),
-                'is greater than': _sdT('is longer than'), 'is greater than or equal to': _sdT('is at least') } : {};
+            var lengthOps = lengthUnit ? _cfDuration().operators() : {};
             var opOpts = _SW_FILTER_OPERATORS.map(function (o) {
                 return '<option value="' + o[0] + '"' + (!opBad && o[0] === op ? ' selected' : '') + '>' + esc(lengthOps[o[0]] || o[1]) + '</option>';
             }).join('');
@@ -77203,11 +77153,7 @@ const StyleDesigner = (function () {
                         : '') +
                     '<select class="form-control form-control-sm sd-sw-filter-op" data-sw-id="' + sid + '" aria-label="' + esc(_sdT('Operator')) + '">' + opOpts + '</select>' +
                     '<input type="' + inputType + '" class="form-control form-control-sm sd-sw-filter-value" data-sw-id="' + sid + '"' + valueHook + ' value="' + esc(val) + '" maxlength="255" placeholder="' + esc(_sdT('Value')) + '"' + (dyn ? ' disabled' : '') + '>' +
-                    (lengthUnit && !dyn && op.indexOf('contain') === -1
-                        ? (_cfDurationOk(val, lengthUnit)
-                            ? '<div style="font-size:.66rem;color:#888;line-height:1.4">' + esc(_cfDurationHintText(lengthUnit)) + '</div>'
-                            : '<div style="font-size:.66rem;color:#b45309;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' + esc(_sdT('This is not a length of time, so no record is shown.') + ' ' + _cfDurationHintText(lengthUnit)) + '</div>')
-                        : '') +
+                    (lengthUnit && !dyn && op.indexOf('contain') === -1 ? _cfDuration().valueHtml(val, lengthUnit) : '') +
                     (dynOpts.length
                         ? '<div style="display:flex;gap:4px">' +
                               '<select class="form-control form-control-sm sd-sw-filter-dyn" data-sw-id="' + sid + '" aria-label="' + esc(_sdT('Dynamic Value')) + '">' +

@@ -5,7 +5,7 @@ module: duration_field
 ---
 
 ## What is a duration?
-- A length, not a time of day: a finish time, a call, a cooking time, a machine's hours; no cap of 24 hours (six digits of hours). `includes/fn/duration_field.php` holds every rule; no schema change.
+- A length, not a time of day: a finish time, a call, a cooking time, a machine's hours; no cap of 24 hours (six digits of hours). `includes/fn/duration_field.php` holds every rule, `assets/js/pg_duration_kind.js` the designer's part.
 - Its unit is a setting, because "1:30" is a minute and a half at a race and an hour and a half in a recipe. `collection_kind` holds both: `duration:minutes`, `duration:seconds`, `duration:milliseconds`.
 - So never compare a kind with 'duration': ask `pg_duration_unit($kind)`, '' for another kind. `pg_coll_field_kind()` returns the kind with its unit; a bare `duration` counts in seconds.
 - Every form offers it (Form Field, "Kind"); the other kinds only a collection.
