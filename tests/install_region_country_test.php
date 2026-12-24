@@ -133,21 +133,21 @@ function test_install_region_country_a_country_with_a_file_takes_it_as_it_is()
 
 function test_install_region_country_a_built_region_has_no_tax_and_no_shipping()
 {
-	$data = pg_install_region_for_country('CH', 'Europe/Zurich');
+	$data = pg_install_region_for_country('NO', 'Europe/Oslo');
 
-	pg_assert_same('CH', $data['country']);
+	pg_assert_same('NO', $data['country']);
 	pg_assert_same(array(), $data['tax_zones']);
 	pg_assert_same(array(), $data['zones']);
 	pg_assert_same(array(), $data['shipping_methods']);
 	pg_assert_same(pg_install_region_data('default')['states'], $data['states']);
 	pg_assert_same(array(), array_filter($data['transit_days']));
-	pg_assert_same('Europe/Zurich', $data['config']['timezone']);
+	pg_assert_same('Europe/Oslo', $data['config']['timezone']);
 	pg_assert_same(0, $data['config']['ecommerce_tax_exempt']);
 
 	$statements = implode("\n", pg_install_region_statements($data, 'de'));
-	pg_assert_contains("default_selected = 1 WHERE code = 'CH'", $statements);
-	pg_assert_contains("VALUES ('Schweizer Franken', 'CHF', 'CHF\u{00A0}', '1.00000'", $statements);
-	pg_assert_contains("organization_country = 'Schweiz'", $statements);
+	pg_assert_contains("default_selected = 1 WHERE code = 'NO'", $statements);
+	pg_assert_contains("VALUES ('Norwegische Krone', 'NOK', 'kr\u{00A0}', '1.00000'", $statements);
+	pg_assert_contains("organization_country = 'Norwegen'", $statements);
 	pg_assert_contains("date_format = 'day_month', time_format = 'twenty_four_hours'", $statements);
 
 	foreach (array('tax_zones', 'zones', 'shipping_methods', 'USD', 'Texas Sales Tax') as $word) {
