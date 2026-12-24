@@ -1117,8 +1117,9 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
         'comment_has_rating' => !empty($state['rating_on']) && ($rating >= 1) && ($rating <= 5),
         'comment_has_file' => (_pg_comments_row_text($row, 'file_name') !== ''),
         'comment_has_image' => pg_comment_file_is_image(_pg_comments_row_text($row, 'file_name')),
-        'comment_has_badge' => (_pg_comments_row_text($row, 'user_badge') === '1')
-            && ((_pg_comments_row_text($row, 'user_badge_label') !== '') || ($badge_label !== '')),
+        // The answer to a product question is marked as the shop's.
+        'comment_has_badge' => (_pg_comments_row_text($row, 'kind') === 'answer') || ((_pg_comments_row_text($row, 'user_badge') === '1')
+            && ((_pg_comments_row_text($row, 'user_badge_label') !== '') || ($badge_label !== ''))),
         'comment_is_verified' => ((int) _pg_comments_row_text($row, 'verified_order_id') > 0),
         'comment_has_seller_reply' => (trim(_pg_comments_row_text($row, 'seller_reply')) !== ''),
         'comment_can_edit' => !empty($state['is_staff']),
@@ -2263,6 +2264,11 @@ function _pg_comments_wire_control(&$node, $value, $field, $ctx)
         $add['type'] = 'text';
         $add['maxlength'] = '50';
         $add['value'] = '^^pg_comment_form_name^^';
+
+        // Staff's answer in a conversation: what an empty name gives.
+        if (!empty($ctx['name_hint'])) {
+            $add['placeholder'] = '^^pg_comment_form_name_hint^^';
+        }
     } elseif ($value === 'comment_name_type') {
         $node['children'] = array(array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '^^pg_comment_form_name_options^^'), 'children' => array()));
     } elseif ($value === 'comment_file') {
@@ -2276,7 +2282,13 @@ function _pg_comments_wire_control(&$node, $value, $field, $ctx)
         }
     }
 
-    _pg_comments_set_attrs($node, array('id' => 1, 'name' => 1, 'required' => 1, 'type' => 1, 'maxlength' => 1, 'value' => 1, 'checked' => 1), $add);
+    $replaced = array('id' => 1, 'name' => 1, 'required' => 1, 'type' => 1, 'maxlength' => 1, 'value' => 1, 'checked' => 1);
+
+    if (isset($add['placeholder'])) {
+        $replaced['placeholder'] = 1;
+    }
+
+    _pg_comments_set_attrs($node, $replaced, $add);
 }
 
 /**
@@ -3083,7 +3095,12 @@ function _pg_comments_row_walk(&$node, $ctx)
         if ($action === 'comment_reply') {
             if (empty($ctx['can_reply'])
                 || !_pg_comments_wire_link_or_button($child, '^^__comment_reply_url^^', true,
-                    array('data-pg-comment-reply' => '^^__comment_id^^', 'data-pg-comment-reply-name' => '^^__comment_name^^'))
+                    // With reply_loads the link loads the page, whose form
+                    // is then drawn for the answer; the script would only
+                    // move the question form. A button has no address, so
+                    // it stays the script's.
+                    (!empty($ctx['reply_loads']) && !_pg_comments_is_button($child)) ? array()
+                        : array('data-pg-comment-reply' => '^^__comment_id^^', 'data-pg-comment-reply-name' => '^^__comment_name^^'))
             ) {
                 $drop($child);
                 continue;
@@ -5218,6 +5235,7 @@ function _pg_comments_email_row($id)
             user.user_badge,
             user.user_badge_label,
             comments.created_timestamp,
+            " . (pg_product_questions_ready() ? "comments.kind," : "'comment' AS kind,") . "
             " . (pg_comment_replies_ready() ? "comments.parent_id" : "0 AS parent_id") . "
         FROM comments
         LEFT JOIN files ON comments.file_id = files.id
@@ -5458,7 +5476,10 @@ function pg_comments_widget_row_values($row, $flags, $env)
     $has_file = !empty($flags['comment_has_file']);
     $has_rating = !empty($flags['comment_has_rating']);
     $file_name = _pg_comments_row_text($row, 'file_name');
-    $name = _pg_comments_row_text($row, 'name');
+    // The answer to a product question is read as the shop's, whatever name
+    // an earlier one was stored under.
+    $is_answer = (_pg_comments_row_text($row, 'kind') === 'answer');
+    $name = $is_answer ? pg_product_question_shop_name() : _pg_comments_row_text($row, 'name');
     $reply = _pg_comments_row_text($row, 'seller_reply');
     $reply_at = (int) _pg_comments_row_text($row, 'seller_reply_at');
     $created = (int) _pg_comments_row_text($row, 'created_timestamp');
@@ -5474,7 +5495,9 @@ function pg_comments_widget_row_values($row, $flags, $env)
 
     $badge = '';
 
-    if (!empty($flags['comment_has_badge'])) {
+    if ($is_answer) {
+        $badge = lang('Answer from the shop');
+    } elseif (!empty($flags['comment_has_badge'])) {
         $badge = (_pg_comments_row_text($row, 'user_badge_label') !== '') ? _pg_comments_row_text($row, 'user_badge_label') : (string) $env['badge_label'];
     }
 
@@ -5499,7 +5522,7 @@ function pg_comments_widget_row_values($row, $flags, $env)
         '__comment_seller_reply_html' => (trim($reply) !== '') ? convert_text_to_html($reply) : '',
         '__comment_seller_reply_date' => ($reply_at > 0) ? get_relative_time(array('timestamp' => $reply_at, 'format' => 'plain_text')) : '',
         '__comment_edit_url' => $is_staff ? pg_sw_backend_edit_url('edit_comment.php', $id) : '',
-        '__comment_avatar_url' => pg_comments_avatar_url(pg_comment_display_name($name), '', _pg_comments_row_int($row, 'user_id')),
+        '__comment_avatar_url' => pg_comments_avatar_url(pg_comment_display_name($name), '', $is_answer ? 0 : _pg_comments_row_int($row, 'user_id')),
     );
 }
 
@@ -5970,6 +5993,14 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $reply_parent = null;
     }
 
+    // Staff's answer to a question: the form is an answer form, and the
+    // answer carries the site's name, so none is asked.
+    if ($questions && ($reply_parent !== null)) {
+        pg_product_question_answer_form($tree);
+        $name_mode = '';
+        $facts['name_mode'] = '';
+    }
+
     // Watching. The watch box, the count and the watcher list read the
     // thread the forms post to, as add_or_remove_watcher.php does.
     $post_thread = array('item_type' => $post_type, 'item_id' => $post_id);
@@ -6158,7 +6189,8 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor']);
         $writer = _pg_comments_row_int($entry['row'], 'user_id');
 
-        if (isset($photos[$writer])) {
+        // The shop's answer shows no photo of the person who wrote it.
+        if (isset($photos[$writer]) && (_pg_comments_row_text($entry['row'], 'kind') !== 'answer')) {
             $values['__comment_avatar_url'] = $photos[$writer];
         }
 
@@ -6226,6 +6258,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $name_value = pg_contact_display_name($contact['first_name'], $contact['last_name'], $contact['nickname']);
     }
 
+    // Staff's answer in a customer's conversation is signed with the site's
+    // name when the name is left empty (add_comment.php); the box says so.
+    $name_hint = !$questions && pg_comment_signed_by_site(
+        pg_comment_is_conversation($post_type, $record, 0),
+        $name_mode, $user_id, ($record !== null) ? $record['form']['user_id'] : 0);
+
     $options_html = '';
 
     if (($name_mode === 'chosen') && $can_comment) {
@@ -6238,6 +6276,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $slots = array(
         'pg_comment_form_message' => pg_sw_filter_value_html($field('message')),
         'pg_comment_form_name' => pg_sw_filter_value_html($name_value),
+        'pg_comment_form_name_hint' => $name_hint ? pg_sw_filter_value_html(pg_comment_name_hint()) : '',
         'pg_comment_form_name_options' => $options_html,
         'pg_comment_form_label' => pg_sw_filter_value_html($label_lower),
     );
@@ -6361,6 +6400,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
             : '',
         'multipart' => $settings['attachments'],
         'label_slot' => 'pg_comment_form_label',
+        'name_hint' => $name_hint,
         'watcher_checked' => !$lf || !$lf->field_in_session('page_id') || ($field('watcher') === '1'),
         // A staff comment from a form without the publish options follows
         // the page's setting, as the classic form's default does.
@@ -6381,6 +6421,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $can_watch = $thread_flags['is_watching'] || $thread_flags['not_watching'];
     $controls = array(
         'can_reply' => $can_reply,
+        'reply_loads' => $questions,
         'reply_box' => $options['reply_box'],
         'replying' => $thread_flags['is_replying'],
         'cancel_url' => pg_comments_widget_page_url($path, $params, array('reply_to'), array(), $form_names['anchor']),

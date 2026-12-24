@@ -5426,7 +5426,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'CommentAnswer',
 			'summary' => 'Answer a product question',
-			'description' => 'Writes, changes or removes the store\'s answer to a product question (a comment of kind question), as the comment screen\'s Answer box. The answer is a published comment of kind answer under the question, in the key owner\'s name; an empty text removes it. The first answer mails the asker when signed in with an address; the dry run says whether (detail.email). result: added, changed, removed or unchanged. 409 not_a_question for any other comment.',
+			'description' => 'Writes, changes or removes the store\'s answer to a product question (a comment of kind question), as the comment screen\'s Answer box. The answer is a published comment of kind answer under the question, in the site\'s name; an empty text removes it. The first answer mails the asker when signed in with an address; the dry run says whether (detail.email). result: added, changed, removed or unchanged. 409 not_a_question for any other comment.',
 			'details' => 'After a removal the question waits for an answer again. unchanged means nothing was written. answer is the answer as GET /comments/{id} gives it, null without one. 503 service_unavailable before the database update that keeps product questions.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The question.'),
