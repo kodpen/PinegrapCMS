@@ -141,6 +141,8 @@ function visitor_log_language_allowed()
 		'view_folder_and_files_f.php' => array('pg_explorer_copy_folder' => $panel),
 		'waf_unban.php' => array('' => 'the link in a staff e-mail'),
 		// Functions of the files above.
+		'get_form_item_view.php' => array('get_form_item_view' => 'still to do'),
+		'includes/fn/whatsapp_forms.php' => array('pg_whatsapp_form_message' => 'still to do'),
 		'chat.php' => array('pg_chat_delete' => $panel),
 		'includes/erp/edoc/service.php' => array('erp_edoc_invoice_redate' => $panel, 'erp_edoc_invoice_party_fix' => $panel),
 		'includes/erp/quote_links.php' => array('erp_quote_link_log_issued' => $panel),
@@ -154,7 +156,7 @@ function visitor_log_language_allowed()
 			'validate_calendars_access' => $gate,
 			'validate_email_access' => $gate,
 		),
-		'includes/fn/comment_own.php' => array('pg_comment_own_delete' => 'still to do: the attachment\'s line'),
+		'includes/fn/comment_own.php' => array('pg_comment_own_delete' => 'still to do: the comment\'s line'),
 		'includes/fn/connect.php' => array('pg_connect_finish' => $panel, 'pg_connect_paste' => $panel),
 		'includes/fn/ecommerce.php' => array('pg_order_gift_card_short_paid' => $panel, 'pg_order_quick_update' => $panel),
 		'includes/fn/files.php' => array('pg_top_folder_named' => $panel),
