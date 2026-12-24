@@ -1,13 +1,13 @@
 ---
 name: members-forum-year-hunt
-description: Bug hunt of a members' forum's first year (Forum and Social templates): topics, long threads, reports, a blocked and a leaving member, search, mails, counts; what was fixed, opened, read clean
+description: Bug hunt of a members' forum's first year (Forum and Social templates): topics, long threads, reports, a blocked and a leaving member, search, mails, counts; what was opened, read clean
 ---
 
 ## What was walked?
 - 2026-12-24, sandbox: the Forum template installed in Turkish, the Social one in English, both through the installer; four members, an administrator and a moderator with a user's role; 1440 and 390 px. The hunts of the comments code itself: `comment-likes-own-hunt.md`, `page-comments-hunt.md`.
 
-## What was fixed?
-- A template's upload folders are kept on a new site (`platform/install-form-folders.md`).
+## What was found and is fixed elsewhere?
+- A site installed with a template kept no upload folder for its forms' file fields, so members' photos lay in no folder: #19309 (`platform/design-template-install-at-setup.md`).
 
 ## What was opened?
 - #19359 a disabled member still gets the answer e-mails; #19360 a reply hidden and shown again is mailed again; #19365 the broken picture of a file in no folder; #19364 the answer e-mail does not name the topic; #19366 two untrue texts of the Social template.
