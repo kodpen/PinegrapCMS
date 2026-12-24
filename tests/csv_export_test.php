@@ -51,9 +51,8 @@ function test_csv_export_screens_use_the_helpers()
 	foreach ($files as $file) {
 		$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 
-		// An export held back until it is whole sends the same headers at its end.
-		$held = ($file !== 'view_contacts.php');
-		pg_assert_true(strpos($source, $held ? 'pg_export_hold_send(pg_csv_download_headers(' : 'pg_csv_download_start(') !== false, $file . ' takes its download headers from the helper');
+		// An export is held back until it is whole and sends its headers at its end.
+		pg_assert_true(strpos($source, 'pg_export_hold_send(pg_csv_download_headers(') !== false, $file . ' takes its download headers from the helper');
 		pg_assert_true(stripos($source, 'Content-type: text/csv') === false, $file . ' sends no bare text/csv header');
 		pg_assert_true(strpos($source, 'g:i:s A T') === false, $file . ' stamps no fixed 12-hour time');
 	}
@@ -76,7 +75,7 @@ function test_csv_export_products_csv_starts_with_the_byte_order_mark()
 	require_once(PG_FUNCTIONS_DIR . '/export_products_f.php');
 
 	ob_start();
-	@pg_products_export_csv(array('headings' => array('name'), 'rows' => array(array('Çay'))));
+	pg_products_export_csv_print(array('headings' => array('name'), 'rows' => array(array('Çay'))));
 	$output = ob_get_clean();
 
 	pg_assert_same("\xEF\xBB\xBF\"name\"\n\"Çay\"\n", $output);

@@ -30,7 +30,7 @@ list. A site grouping with a space takes a plain or a no-break space.
   `null` keeps the line's quantity and marks the box "Please enter a valid
   quantity." (it was kept in silence before #9068); `0` removes the line
   (`pg_cart_remove_line()` in the cart, `remove_order_item()` in checkout).
-- Designer cart rows: `null` keeps the line, `0` removes it.
+- Designer cart rows: the same, and Checkout stays on the cart ([[cart-refused-quantity-designed]]).
 - Quick add (selection type `quantity`): `null` or `0` marks "Please enter a
   valid quantity." and adds nothing.
 - Order Form product list: a filled box that is `null` marks the same error;

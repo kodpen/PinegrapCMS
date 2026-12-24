@@ -707,6 +707,7 @@ function pg_import_unwrite_record($form_id)
     pg_signature_delete($form_id);
     if (function_exists('pg_record_old_address_delete')) {
         pg_record_old_address_delete($form_id);
+        pg_record_old_file_delete('form_id', $form_id);
     }
     pg_sfv_delete_views('submitted_form_id', $form_id);
     pg_comment_delete_record_thread($form_id);

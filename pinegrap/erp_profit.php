@@ -83,6 +83,14 @@ $margin = function ($value) {
 $gross_margin = erp_profit_margin($totals['gross'], $totals['revenue']);
 $net_margin = erp_profit_margin($totals['net'], $totals['revenue']);
 $costs = $totals['purchase_costs'] + $totals['expenses'] + $totals['given_up'];
+// A shop that keeps one currency sees no line and no column for it. With the
+// column By month takes the full width: beside the statement it would scroll.
+$has_exchange = ((int) $report['exchange_rows'] > 0);
+
+// What the period sold in gift cards, by the order date: the part of the Order
+// Report's subtotal that is no sale here until the cards are spent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+$gift_cards_sold = pg_gift_card_sales_between($period['from'], $period['to']);
 
 // The statement.
 $output_expense_lines = '';
@@ -101,6 +109,7 @@ $output_statement = '
             ' . ($report['orders']['included'] ? '<tr><th scope="row" class="fw-normal">' . lang('Completed orders without an invoice') . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => '{var:1} order(s), by the order date', 'vars' => (int) $report['orders']['count']))) . '</div></th><td class="text-end">' . $money($totals['order_sales']) . '</td></tr>' : '') . '
             <tr><th scope="row" class="fw-normal">' . lang('Returns') . '</th><td class="text-end">' . $money(-$totals['returns']) . '</td></tr>
             <tr class="fw-semibold border-top"><th scope="row" class="fw-semibold">' . lang('Net sales') . '</th><td class="text-end">' . $money($totals['revenue']) . '</td></tr>
+            ' . (($gift_cards_sold !== 0) ? '<tr class="pg-report-detail"><th scope="row" class="ps-7 fg-secondary fw-normal">' . h(lang('Gift cards sold, not in net sales')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang('A gift card counts as a sale when it is spent. The Order Report shows the same amount; its net sales leave out the shipping charged, which is in the net sales here.')) . '</div></th><td class="text-end fg-secondary">' . $money($gift_cards_sold) . '</td></tr>' : '') . '
             <tr><th scope="row" class="fw-normal">' . lang('Cost of goods sold')
                 . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
                 . '</th><td class="text-end">' . $money(-$totals['cogs']) . '</td></tr>
@@ -109,6 +118,7 @@ $output_statement = '
             <tr><th scope="row" class="fw-normal">' . lang('Expenses') . ' <a class="pg-text-meta" href="erp_expenses.php?' . h(http_build_query(array('period' => 'dates', 'from' => $period['from'], 'to' => $period['to']))) . '">' . lang('List') . '</a></th><td class="text-end">' . $money(-$totals['expenses']) . '</td></tr>
             ' . $output_expense_lines . '
             ' . (((int) $totals['given_up'] !== 0) ? '<tr><th scope="row" class="fw-normal">' . lang('Small remainders given up') . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Small amounts customers were let off on their invoices, less what suppliers let go.') . '</div></th><td class="text-end">' . $money(-$totals['given_up']) . '</td></tr>' : '') . '
+            ' . ($has_exchange ? '<tr><th scope="row" class="fw-normal">' . lang('Exchange difference (realised)') . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('What the rates gained or lost on money that has really moved: accounts settled in another currency and transfers between tills of two currencies; what is still open is not valued.') . '</div></th><td class="text-end">' . $money($totals['exchange_difference']) . '</td></tr>' : '') . '
             <tr class="fw-bold border-top border-2"><th scope="row">' . lang('Net profit') . ' <span class="fg-secondary fw-normal pg-text-meta">' . $margin($net_margin) . '</span></th><td class="text-end">' . $money($totals['net']) . '</td></tr>
         </tbody>
     </table>';
@@ -128,6 +138,7 @@ foreach ($report['months'] as $month => $figures) {
             <td class="text-end" data-sort="' . (int) $figures['cogs'] . '">' . $money($figures['cogs']) . '</td>
             <td class="text-end" data-sort="' . (int) $figures['gross'] . '">' . $money($figures['gross']) . '</td>
             <td class="text-end" data-sort="' . (int) ($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '">' . $money($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '</td>
+            ' . ($has_exchange ? '<td class="text-end" data-sort="' . (int) $figures['exchange_difference'] . '">' . $money($figures['exchange_difference']) . '</td>' : '') . '
             <td class="text-end fw-semibold" data-sort="' . (int) $figures['net'] . '">' . $money($figures['net']) . '</td>
             <td class="text-end" data-sort="' . h((string) (erp_profit_margin($figures['net'], $figures['revenue']) ?? '')) . '">' . $margin(erp_profit_margin($figures['net'], $figures['revenue'])) . '</td>
         </tr>';
@@ -140,6 +151,7 @@ $output_months .= '
             <td class="text-end">' . $money($totals['cogs']) . '</td>
             <td class="text-end">' . $money($totals['gross']) . '</td>
             <td class="text-end">' . $money($costs) . '</td>
+            ' . ($has_exchange ? '<td class="text-end">' . $money($totals['exchange_difference']) . '</td>' : '') . '
             <td class="text-end">' . $money($totals['net']) . '</td>
             <td class="text-end">' . $margin($net_margin) . '</td>
         </tr>';
@@ -329,13 +341,13 @@ pg_page_shell([
             ' . $output_notes . '
 
             <div class="row g-5 mb-7">
-                <div class="col-12 2xl:col-5">
+                <div class="col-12' . ($has_exchange ? '' : ' 2xl:col-5') . '">
                     <section class="pg-card pg-report-frame h-100 mb-0">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('Profit and loss statement') . '</h3></div>
                         <div class="pg-report-frame-body">' . $output_statement . '</div>
                     </section>
                 </div>
-                <div class="col-12 2xl:col-7">
+                <div class="col-12' . ($has_exchange ? '' : ' 2xl:col-7') . '">
                     <section class="pg-card pg-report-frame h-100 mb-0">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('By month') . '</h3></div>
                             <div class="pg-report-frame-body">
@@ -347,6 +359,7 @@ pg_page_shell([
                                             <th class="text-end">' . lang('Cost of goods') . '</th>
                                             <th class="text-end">' . lang('Gross profit') . '</th>
                                             <th class="text-end">' . lang('Costs and expenses') . '</th>
+                                            ' . ($has_exchange ? '<th class="text-end">' . lang('Exchange difference') . '</th>' : '') . '
                                             <th class="text-end">' . lang('Net profit') . '</th>
                                             <th class="text-end">' . lang('Profit margin') . '</th>
                                         </tr>

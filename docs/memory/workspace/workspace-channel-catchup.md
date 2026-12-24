@@ -6,6 +6,7 @@ description: What came while the reader was away: the catch-up chip's part of th
 ## Where does a channel show what came while the reader was away?
 - On the catch-up chip of the channel bar and in its part of the panel (`barCatchup()`, `workspace-channel-bar.md`): "While you were away" (or "Waiting for you" when only tasks are late), the counts as words (`a new message` / `{var:1} new messages`, mentions, overdue tasks), Sum up what I missed (`ws_brief_recap`, the summary scrolls under the buttons, 40vh), Go to where you were mentioned (`jumpTo(go, true)`) or Go to new messages (to the "New" line, #11269, `workspace-channel-new-line.md`).
 - Also Overdue tasks (the Tasks tab) and Done.
+- When the channel opens with news a pill says it over the conversation: `workspace-channel-news-pill.md`.
 - Once used it goes, and it comes back with a newer message: `workspace-channel-catchup-dismiss.md` (#14196).
 - The open items: `channel-open-items-line.md`; `GET /workspace/channels/{id}` gives them as `open_items` (OI2 #9827).
 

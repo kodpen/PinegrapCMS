@@ -1064,6 +1064,33 @@ function api_list_items_are_single($param, $raw) {
 
 }
 
+// Whether no item of a list of ids ('of' => 'integer') would be read as the
+// number at its front. The handlers cast each item with (int), so "500-BLK",
+// "0500" and 501.9 named the records 500 and 501, and true the record 1. An
+// item no number starts (an empty one, "abc") names no record: the handler
+// passes over it or refuses it, as it always has. Pure.
+function api_list_items_are_whole($param, $raw) {
+
+	if (!isset($param['of']) || ($param['of'] !== 'integer') || !is_array($raw)) {
+
+		return true;
+
+	}
+
+	foreach ($raw as $item) {
+
+		if (($item === true) || (is_scalar($item) && ((int)$item !== 0) && ((string)(int)$item !== trim((string)$item)))) {
+
+			return false;
+
+		}
+
+	}
+
+	return true;
+
+}
+
 // Whether a money value is a whole number of minor units: a JSON integer or a
 // string of digits with an optional minus sign. is_numeric() alone also takes
 // the exponent form, and (int)"1999e-2" is 19, so a price of 19.99 written
@@ -1235,6 +1262,15 @@ function api_validate_value($param, $raw) {
 
 				api_field_refuse($param, 'items_not_single', lang(array(
 					'string' => '{var:1} must hold single values, not lists or objects.',
+					'vars'   => $name
+				)));
+
+			}
+
+			if (!api_list_items_are_whole($param, $raw)) {
+
+				api_field_refuse($param, 'items_not_integer', lang(array(
+					'string' => '{var:1} must hold whole numbers.',
 					'vars'   => $name
 				)));
 

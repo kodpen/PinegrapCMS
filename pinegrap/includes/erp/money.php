@@ -432,8 +432,8 @@ function erp_number_separators()
 }
 
 /**
- * A percentage for the screen and the documents, the way the panel language
- * writes it: %20 in Turkish, 20% in English and most other languages. Up to
+ * A percentage for the screen and the documents, the way the language lang()
+ * answers in writes it: %20 in Turkish, 20% in English and most other languages. Up to
  * three decimals, trailing zeros dropped.
  *
  * @param float|string $rate
@@ -443,7 +443,9 @@ function erp_percent_text($rate)
 {
     $separators = erp_number_separators();
     $number = rtrim(rtrim(number_format((float) $rate, 3, $separators['decimal'], ''), '0'), $separators['decimal']);
-    $language = defined('SOFTWARE_LANGUAGE') ? strtolower(substr((string) SOFTWARE_LANGUAGE, 0, 2)) : 'en';
+    // The language the words around it are in: a customer's page may be in
+    // another one than the panel's.
+    $language = function_exists('lang') ? strtolower(substr((string) lang(array('info' => '')), 0, 2)) : 'en';
 
     return ($language === 'tr') ? ('%' . $number) : ($number . '%');
 }
@@ -695,6 +697,57 @@ function erp_exchange_rate_refusal($exchange_rate)
 function erp_base_amount_fits($kurus, $exchange_rate)
 {
     return (abs((float) $kurus) * abs((float) $exchange_rate)) <= ERP_MAX_BASE_AMOUNT;
+}
+
+/**
+ * Rows of money in whole units of a currency without decimals: the figures
+ * named in $fields divided by its smallest unit, so that what is worked out
+ * on them is whole (erp_money_from_units() takes it back). Null when a figure
+ * is not whole: the document was written in hundredths and keeps them.
+ *
+ * @param array    $rows    key => row
+ * @param string[] $fields  the money fields; one a row does not hold is passed over
+ * @param int      $step    pg_currency_minor_step() of the rows' currency
+ * @return array|null
+ */
+function erp_money_in_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (!isset($row[$field])) {
+                continue;
+            }
+
+            if (((int) $row[$field] % $step) !== 0) {
+                return null;
+            }
+
+            $rows[$key][$field] = intdiv((int) $row[$field], $step);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Rows worked out in whole units back in hundredths (erp_money_in_units()).
+ *
+ * @param array    $rows
+ * @param string[] $fields
+ * @param int      $step
+ * @return array
+ */
+function erp_money_from_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (isset($row[$field])) {
+                $rows[$key][$field] = (int) $row[$field] * $step;
+            }
+        }
+    }
+
+    return $rows;
 }
 
 /**

@@ -48,16 +48,14 @@ function test_application_programs_status_pill_follows_the_period()
 	pg_assert_contains(lang('Closed'), pg_application_program_status_pill(array('status' => 2) + $program, 1500));
 }
 
-function test_application_programs_a_saved_draft_is_finished_until_the_close()
+// Completing a draft saved for later is the submit path: the same answer
+// before the opening time and after the close.
+function test_application_programs_the_period_refuses_a_new_entry_and_a_draft_alike()
 {
-	pg_assert_false(pg_application_period_refuses('open', false));
-	pg_assert_false(pg_application_period_refuses('none', false));
-	pg_assert_true(pg_application_period_refuses('before', false));
-	pg_assert_true(pg_application_period_refuses('closed', false));
-
-	pg_assert_false(pg_application_period_refuses('open', true));
-	pg_assert_false(pg_application_period_refuses('before', true));
-	pg_assert_true(pg_application_period_refuses('closed', true));
+	pg_assert_false(pg_application_period_refuses('open'));
+	pg_assert_false(pg_application_period_refuses('none'));
+	pg_assert_true(pg_application_period_refuses('before'));
+	pg_assert_true(pg_application_period_refuses('closed'));
 }
 
 function test_application_programs_rules_are_read_from_a_row_and_written_back()

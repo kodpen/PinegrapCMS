@@ -21,8 +21,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 $user = validate_user();
 pg_pick_validate_access($user);
 
-// One id; one sent as an array (?id[]=1) finds no wave. Orders cancelled
-// since leave the wave before its list is printed.
+// One id; one sent as an array (?id[]=1) finds no wave. Orders cancelled or
+// sent since leave the wave before its list is printed.
 $wave = pg_pick_wave_fresh(is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0);
 
 if (!$wave) {
@@ -31,18 +31,19 @@ if (!$wave) {
 
 $rows = '';
 
-foreach (pg_pick_wave_lines($wave['id']) as $line) {
+foreach (pg_pick_wave_lines($wave['id'], $refunded) as $line) {
     $rows .= '
         <tr>
             <td class="tick"><span class="box"></span></td>
             <td class="bin">' . h($line['bin']) . (($line['location'] !== '') ? '<div class="options">' . h($line['location']) . '</div>' : '') . '</td>
             <td>' . h($line['code']) . '</td>
-            <td>' . h($line['name']) . (($line['options']) ? '<div class="options">' . h(implode(' · ', $line['options'])) . '</div>' : '') . '</td>
+            <td>' . h($line['name']) . (($line['options']) ? '<div class="options">' . h(implode(' · ', $line['options'])) . '</div>' : '') . (($line['refunded'] > 0) ? '<div class="options">' . h(pg_pack_refunded_text($line['refunded'])) . '</div>' : '') . '</td>
             <td class="units">' . h(pg_format_number($line['units'], 0)) . '</td>
             <td class="units">' . h(pg_format_number($line['addresses'], 0)) . '</td>
         </tr>';
 }
 
+$refunded_text = pg_pick_refunded_text($refunded);
 $orders = '';
 
 foreach (pg_pick_wave_order_codes(pg_pick_wave_addresses($wave['id'])) as $code) {
@@ -104,6 +105,7 @@ echo
             <tbody>' . $rows . '
             </tbody>
         </table>
+        ' . (($refunded_text !== '') ? '<p>' . h($refunded_text) . '</p>' : '') . '
         ' . (($orders !== '') ? '<h2>' . h(lang('Orders')) . '</h2><div class="orders">' . $orders . '</div>' : '') . '
     </div>
     <script src="assets/lib/JsBarcode/JsBarcode.all.min.js"></script>

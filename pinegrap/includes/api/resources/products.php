@@ -224,7 +224,9 @@ function api_product_extras($ids) {
 
 	foreach ($main as $row) {
 
-		$extras['images'][(int)$row['id']] = array($base . encode_url_path($row['image_name']));
+		$url = pg_product_picture_url($row['image_name'], $base);
+
+		if ($url !== '') { $extras['images'][(int)$row['id']] = array($url); }
 
 	}
 
@@ -237,9 +239,9 @@ function api_product_extras($ids) {
 
 		if (!isset($extras['images'][$key])) { $extras['images'][$key] = array(); }
 
-		$url = $base . encode_url_path($row['file_name']);
+		$url = pg_product_picture_url($row['file_name'], $base);
 
-		if (!in_array($url, $extras['images'][$key], true)) {
+		if (($url !== '') && !in_array($url, $extras['images'][$key], true)) {
 
 			$extras['images'][$key][] = $url;
 
@@ -875,7 +877,7 @@ function api_products_customs_values($params) {
 // A site that took the code but not the 11.0.130 step has no columns to write
 // them to and answers 503 rather than dropping the fields, as for
 // compare_at_price.
-function api_products_customs_param($params) {
+function api_products_customs_read($params) {
 
 	if (!array_key_exists('hs_code', $params) && !array_key_exists('origin_country', $params)) {
 
@@ -885,7 +887,7 @@ function api_products_customs_param($params) {
 
 	if (!pg_product_customs_ready()) {
 
-		api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+		return api_product_field_refusal(array_key_exists('hs_code', $params) ? 'hs_code' : 'origin_country', lang('The database has to be updated first.'), 503, 'service_unavailable');
 
 	}
 
@@ -893,13 +895,13 @@ function api_products_customs_param($params) {
 
 	if ($values === 'hs_code') {
 
-		api_fail_validation(lang('The HS code may hold only digits and dots, up to 16 characters.'), 'hs_code');
+		return api_product_field_refusal('hs_code', lang('The HS code may hold only digits and dots, up to 16 characters.'));
 
 	}
 
 	if ($values === 'origin_country') {
 
-		api_fail_validation(lang('The country of origin is not a known country.'), 'origin_country');
+		return api_product_field_refusal('origin_country', lang('The country of origin is not a known country.'));
 
 	}
 
@@ -907,9 +909,16 @@ function api_products_customs_param($params) {
 
 }
 
+// The same for a request: a refusal ends it.
+function api_products_customs_param($params) {
+
+	return api_product_read_or_fail(api_products_customs_read($params));
+
+}
+
 // The "Gives tickets" mark a write asks for, as the product screen stores
 // it: '1' or '0'. 503 before the 11.0.247 step has added the column.
-function api_products_tickets_param($params) {
+function api_products_tickets_read($params) {
 
 	if (!array_key_exists('gives_tickets', $params)) {
 
@@ -919,7 +928,7 @@ function api_products_tickets_param($params) {
 
 	if (!pg_event_tickets_product_mark_ready()) {
 
-		api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+		return api_product_field_refusal('gives_tickets', lang('The database has to be updated first.'), 503, 'service_unavailable');
 
 	}
 
@@ -927,11 +936,18 @@ function api_products_tickets_param($params) {
 
 }
 
+// The same for a request: a refusal ends it.
+function api_products_tickets_param($params) {
+
+	return api_product_read_or_fail(api_products_tickets_read($params));
+
+}
+
 // The pre-order columns a write's preorder_date asks for, as the product
 // screen stores them: a date after today puts the product on pre-order and
 // turns the back order on with it; null or an empty value ends it. 422 for
 // any other date, 503 before the 11.0.151 step has added the columns.
-function api_products_preorder_param($params) {
+function api_products_preorder_read($params) {
 
 	if (!array_key_exists('preorder_date', $params)) {
 
@@ -941,7 +957,7 @@ function api_products_preorder_param($params) {
 
 	if (!pg_product_preorder_ready()) {
 
-		api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+		return api_product_field_refusal('preorder_date', lang('The database has to be updated first.'), 503, 'service_unavailable');
 
 	}
 
@@ -957,11 +973,18 @@ function api_products_preorder_param($params) {
 
 	if ($problem !== '') {
 
-		api_fail_validation(lang($problem), 'preorder_date');
+		return api_product_field_refusal('preorder_date', lang($problem));
 
 	}
 
 	return pg_preorder_from_post(array('preorder' => 1, 'preorder_date' => $date));
+
+}
+
+// The same for a request: a refusal ends it.
+function api_products_preorder_param($params) {
+
+	return api_product_read_or_fail(api_products_preorder_read($params));
 
 }
 
@@ -1206,8 +1229,8 @@ function api_products_create_attributes($params) {
 
 		}
 
-		$attribute_id = isset($entry['attribute_id']) ? (int)$entry['attribute_id'] : 0;
-		$option_id    = isset($entry['option_id'])    ? (int)$entry['option_id']    : 0;
+		$attribute_id = isset($entry['attribute_id']) ? (int)api_products_bundle_whole($entry['attribute_id']) : 0;
+		$option_id    = isset($entry['option_id'])    ? (int)api_products_bundle_whole($entry['option_id'])    : 0;
 
 		if (!$attribute_id or !$option_id) {
 
@@ -1256,9 +1279,11 @@ function api_products_create_attributes($params) {
 // files are served from the site root by name. An address is accepted as well,
 // as long as it is one of this site's own: the API hands images out as
 // addresses, and a client that reads a product and writes it back should not
-// have to know the difference. Answers null when the request did not mention
-// images, so an update leaves them alone.
-function api_products_images($params) {
+// have to know the difference. An address on another site is refused, except
+// one the product ($product_id) already has: it is kept as it is stored.
+// Answers null when the request did not mention images, so an update leaves
+// them alone.
+function api_products_images($params, $product_id = 0) {
 
 	if (!array_key_exists('images', $params)) {
 
@@ -1270,9 +1295,27 @@ function api_products_images($params) {
 
 	$names = array();
 
+	$held = null;
+
 	foreach ($params['images'] as $raw) {
 
 		$name = trim((string)$raw);
+
+		if (pg_product_picture_outside($name) !== '') {
+
+			if ($held === null) { $held = api_products_picture_names($product_id); }
+
+			$stored = api_products_held_picture($name, $held);
+
+			if ($stored !== '') {
+
+				if (!in_array($stored, $names, true)) { $names[] = $stored; }
+
+				continue;
+
+			}
+
+		}
 
 		if (strpos($name, $base) === 0) {
 
@@ -1314,13 +1357,50 @@ function api_products_images($params) {
 
 }
 
+// The picture names a product is stored with: the main one, then the gallery.
+function api_products_picture_names($product_id) {
+
+	if ((int)$product_id <= 0) {
+
+		return array();
+
+	}
+
+	return array_merge(
+		array_column(api_rows("SELECT image_name FROM products WHERE id = '" . (int)$product_id . "'"), 'image_name'),
+		array_column(api_rows("SELECT file_name FROM products_images_xref WHERE product = '" . (int)$product_id . "'"), 'file_name'));
+
+}
+
+// The name among $held whose picture on another site has the address $address,
+// or '' when the product has no such picture. A product is stored with the
+// address as it was typed ("//cdn.example.com/red bag.jpg") and read with the
+// one a browser opens, so the two are compared in that form. Pure.
+function api_products_held_picture($address, $held) {
+
+	$address = pg_product_picture_outside($address);
+
+	foreach ($held as $name) {
+
+		if (($address !== '') && (pg_product_picture_outside($name) === $address)) {
+
+			return (string)$name;
+
+		}
+
+	}
+
+	return '';
+
+}
+
 // The barcode a request gives a product, checked before anything is written.
 //
 // Answers null when there is nothing to write: the request did not mention a
 // barcode, or the product already carries the same one. A barcode is only ever
 // added, never swapped, which is what the product screen does too: a code that
 // is already on a printed label has to keep scanning as this product.
-function api_products_barcode($params, $product_id = 0) {
+function api_products_barcode_read($params, $product_id = 0) {
 
 	if (!array_key_exists('barcode', $params) || (trim((string)$params['barcode']) === '')) {
 
@@ -1332,27 +1412,27 @@ function api_products_barcode($params, $product_id = 0) {
 
 	if (!defined('BARCODE_ENABLED') || !BARCODE_ENABLED) {
 
-		api_fail_validation(lang('Barcodes are switched off on this site.'), 'barcode');
+		return api_product_field_refusal('barcode', lang('Barcodes are switched off on this site.'));
 
 	}
 
 	if ($product_id) {
 
-		$current = api_value("SELECT barcode FROM product_barcodes
+		$current = (string)db_value("SELECT barcode FROM product_barcodes
 			WHERE product_id = '" . (int)$product_id . "' ORDER BY id ASC LIMIT 1");
 
-		if ($current !== null && $current !== false && (string)$current !== '') {
+		if ($current !== '') {
 
-			if ((string)$current === $barcode) {
+			if ($current === $barcode) {
 
 				return null;
 
 			}
 
-			api_fail_validation(lang(array(
+			return api_product_field_refusal('barcode', lang(array(
 				'string' => 'This product already has the barcode {var:1}. A barcode is not replaced through the API, because labels may already carry it.',
-				'vars'   => array((string)$current)
-			)), 'barcode');
+				'vars'   => array($current)
+			)));
 
 		}
 
@@ -1362,16 +1442,16 @@ function api_products_barcode($params, $product_id = 0) {
 
 	if (!pg_barcode_matches_format($barcode, $type)) {
 
-		api_fail_validation(lang(array(
+		return api_product_field_refusal('barcode', lang(array(
 			'string' => 'The barcode does not match the site\'s barcode format ({var:1}).',
 			'vars'   => array($type)
-		)), 'barcode');
+		)));
 
 	}
 
-	if (api_value("SELECT product_id FROM product_barcodes WHERE barcode = '" . escape($barcode) . "' LIMIT 1")) {
+	if (db_value("SELECT product_id FROM product_barcodes WHERE barcode = '" . escape($barcode) . "' LIMIT 1")) {
 
-		api_fail_validation(lang('Another product already carries this barcode.'), 'barcode');
+		return api_product_field_refusal('barcode', lang('Another product already carries this barcode.'));
 
 	}
 
@@ -1381,11 +1461,18 @@ function api_products_barcode($params, $product_id = 0) {
 
 	if ($holder) {
 
-		api_fail_validation(pg_barcode_code_taken_text($barcode, $holder), 'barcode');
+		return api_product_field_refusal('barcode', pg_barcode_code_taken_text($barcode, $holder));
 
 	}
 
 	return $barcode;
+
+}
+
+// The same for a request: a refusal ends it.
+function api_products_barcode($params, $product_id = 0) {
+
+	return api_product_read_or_fail(api_products_barcode_read($params, $product_id));
 
 }
 
@@ -1424,6 +1511,8 @@ function api_products_update($params) {
 		api_fail(409, 'already_recycled', lang('This product is in the Recycle Bin. Restore it in the Catalog Manager first.'));
 
 	}
+
+	$ships_from_was = pg_preorder_active_date(pg_preorder_product_row($id), pg_preorder_today());
 
 	// Which parameter writes which column, and how. Anything not named here
 	// cannot be written through this endpoint no matter what arrives in the
@@ -1556,7 +1645,7 @@ function api_products_update($params) {
 
 	$attributes = array_key_exists('attributes', $params) ? api_products_create_attributes($params) : null;
 
-	$images = api_products_images($params);
+	$images = api_products_images($params, $id);
 
 	$barcode = api_products_barcode($params, $id);
 
@@ -1745,6 +1834,8 @@ function api_products_update($params) {
 
 	api_products_rescore($id);
 
+	pg_bundle_preorder_moved($id, $ships_from_was);
+
 	pg_audit_record('update', 'products', $id, $audit_before);
 
 	log_activity(lang(array(
@@ -1904,7 +1995,7 @@ function api_products_set_price($id, $price, $source) {
 // A bundle's stock is never written here: it follows its components. Its
 // price is not either while it is priced as the sum of them, so a price sent
 // to such a bundle is refused rather than overwritten by the next refresh.
-function api_products_bundle_write($params, $id) {
+function api_products_bundle_read($params, $id) {
 
 	$sent = false;
 
@@ -1928,7 +2019,7 @@ function api_products_bundle_write($params, $id) {
 
 		if ($sent) {
 
-			api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+			return api_product_field_refusal('bundle', lang('The database has to be updated first.'), 503, 'service_unavailable');
 
 		}
 
@@ -1936,17 +2027,17 @@ function api_products_bundle_write($params, $id) {
 
 	}
 
-	$stored = api_row("SELECT bundle, bundle_pricing FROM products WHERE id = '" . (int)$id . "' LIMIT 1");
+	$stored = db_item("SELECT bundle, bundle_pricing FROM products WHERE id = '" . (int)$id . "' LIMIT 1");
 
-	$was = ($stored !== null) && !empty($stored['bundle']);
+	$was = is_array($stored) && !empty($stored['bundle']);
 	$on = array_key_exists('bundle', $params) ? (bool)$params['bundle'] : $was;
 	$pricing = array_key_exists('bundle_pricing', $params)
 		? (string)$params['bundle_pricing']
-		: (($stored !== null) ? (string)$stored['bundle_pricing'] : 'fixed');
+		: (is_array($stored) ? (string)$stored['bundle_pricing'] : 'fixed');
 
 	if ($on && ($pricing === 'sum') && array_key_exists('price', $params)) {
 
-		api_fail_validation(lang('A bundle priced as the sum of its products takes no price of its own.'), 'price');
+		return api_product_field_refusal('price', lang('A bundle priced as the sum of its products takes no price of its own.'));
 
 	}
 
@@ -1958,7 +2049,7 @@ function api_products_bundle_write($params, $id) {
 
 	if ($on && !$was && pg_bundle_is_component($id)) {
 
-		api_fail(409, 'product_in_bundle', lang('A product that is part of a bundle cannot be a bundle itself.'));
+		return api_product_field_refusal('bundle', lang('A product that is part of a bundle cannot be a bundle itself.'), 409, 'product_in_bundle');
 
 	}
 
@@ -1977,13 +2068,13 @@ function api_products_bundle_write($params, $id) {
 				'twice'    => lang('A product is named twice in the bundle.')
 			);
 
-			api_fail_validation($messages[$items], 'bundle_items');
+			return api_product_field_refusal('bundle_items', $messages[$items]);
 
 		}
 
 		if ($items && !$on) {
 
-			api_fail_validation(lang('Only a bundle has contents. Send bundle true with them.'), 'bundle_items');
+			return api_product_field_refusal('bundle_items', lang('Only a bundle has contents. Send bundle true with them.'));
 
 		}
 
@@ -1991,7 +2082,7 @@ function api_products_bundle_write($params, $id) {
 
 		if ($problem !== '') {
 
-			api_fail_validation(lang($problem), 'bundle_items');
+			return api_product_field_refusal('bundle_items', lang($problem));
 
 		}
 
@@ -2040,6 +2131,13 @@ function api_products_bundle_write($params, $id) {
 	}
 
 	return array('set' => $set, 'items' => $items);
+
+}
+
+// The same for a request: a refusal ends it.
+function api_products_bundle_write($params, $id) {
+
+	return api_product_read_or_fail(api_products_bundle_read($params, $id));
 
 }
 
@@ -2328,31 +2426,26 @@ function api_products_prices($params) {
 
 		}
 
-		// sku is the product id under another name in this catalogue, so it
-		// feeds the same field; a barcode needs a lookup.
-		$id = isset($item['id']) ? (int)$item['id'] : 0;
+		// Which product, read as the batch stock endpoint reads it.
+		$target = api_inventory_item_target($item);
 
-		if (($id <= 0) && isset($item['sku']) && ctype_digit(trim((string)$item['sku']))) {
+		if ($target['error'] !== '') {
 
-			$id = (int)trim($item['sku']);
-
-		}
-
-		$barcode = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
-
-		if (($id <= 0) && ($barcode === '')) {
-
-			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => lang('Each item needs an id, an sku or a barcode.'));
+			$results[] = array('index' => $index, 'status' => 'invalid', 'message' => api_inventory_item_target_message($target['error']));
 
 			continue;
 
 		}
 
+		$id = $target['id'];
+
+		$barcode = $target['barcode'];
+
 		$price = api_price_batch_price(isset($item['price']) ? $item['price'] : null);
 
 		if ($price === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'invalid',
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'invalid',
 				'message' => lang('price must be a whole number of minor units.'));
 
 			continue;
@@ -2363,7 +2456,7 @@ function api_products_prices($params) {
 
 			// The single-product routes answer a price past the top with the
 			// router's own sentence; a batch item says the same.
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'invalid',
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'invalid',
 				'message' => ((int)$item['price'] < 0)
 					? lang('price cannot be negative.')
 					: lang(array('string' => '{var:1} is above the largest accepted value.', 'vars' => 'price')));
@@ -2387,7 +2480,7 @@ function api_products_prices($params) {
 
 		if ($product === null) {
 
-			$results[] = array('index' => $index, 'id' => $id, 'barcode' => $barcode, 'status' => 'not_found');
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $barcode) + array('status' => 'not_found', 'message' => lang('Product not found.'));
 
 			continue;
 
@@ -2397,7 +2490,7 @@ function api_products_prices($params) {
 		// written here would be overwritten by the next refresh.
 		if (!empty($product['bundle']) && ($product['bundle_pricing'] === 'sum')) {
 
-			$results[] = array('index' => $index, 'id' => (int)$product['id'], 'barcode' => $barcode, 'status' => 'bundle',
+			$results[] = array('index' => $index) + api_inventory_item_codes($product['id'], $barcode) + array('status' => 'bundle',
 				'message' => lang('A bundle priced as the sum of its products takes no price of its own.'));
 
 			continue;
@@ -2427,10 +2520,7 @@ function api_products_prices($params) {
 
 		$applied++;
 
-		$results[] = array(
-			'index'    => $index,
-			'id'       => (int)$product['id'],
-			'barcode'  => $barcode,
+		$results[] = array('index' => $index) + api_inventory_item_codes($product['id'], $barcode) + array(
 			'status'   => 'ok',
 			'price'    => api_money($price),
 			'previous' => api_money($product['price'])
@@ -2471,6 +2561,7 @@ function api_price_batch_schema() {
 		'items'   => array(array(
 			'index'    => 'integer',
 			'id'       => 'integer',
+			'sku'      => 'string',
 			'barcode'  => 'string',
 			'status'   => 'string',
 			'message'  => 'string',

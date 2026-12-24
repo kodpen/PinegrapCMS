@@ -395,7 +395,8 @@ function ws_order_ship_show($type, $name, $value)
 }
 
 /**
- * The card's line about the customer's e-mail for an order.
+ * The card's line about the customer's e-mail for an order, after what is
+ * to be taken out of a packed box first.
  *
  * @param int $order_id
  * @return string
@@ -408,5 +409,19 @@ function ws_order_ship_mail_warning($order_id)
 
     $order = is_array($order) ? $order : array();
 
-    return ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order));
+    $lines = array();
+    $addresses = ws_order_ship_addresses((int) $order_id);
+
+    foreach ($addresses as $address) {
+        $mark = pg_order_ship_mark_read((int) $order_id, (int) $address['id']);
+        $ask = (string) ($mark['ask'] ?? '');
+
+        if ($ask !== '') {
+            $lines[] = ((count($addresses) > 1) ? ws_order_ship_address_label($address, false) . ': ' : '') . $ask;
+        }
+    }
+
+    $lines[] = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order));
+
+    return implode(' ', array_filter($lines, 'strlen'));
 }

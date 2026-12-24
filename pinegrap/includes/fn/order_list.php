@@ -260,7 +260,7 @@ function pg_order_export_line_tax($order_id, $item_id)
     if ($cache['order_id'] !== $order_id) {
         $cache = array('order_id' => $order_id, 'taxes' => array());
 
-        $order = db_item("SELECT discount, tax, order_date FROM orders WHERE id = '" . $order_id . "'");
+        $order = db_item("SELECT id, status, discount, tax, order_date" . (pg_schema_has('orders', 'charged_currency') ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $order_id . "'");
         $with_rate = pg_schema_has('order_items', 'tax_rate');
         $order_day = date('Y-m-d', (int) ($order['order_date'] ?? 0));
         $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
@@ -283,7 +283,8 @@ function pg_order_export_line_tax($order_id, $item_id)
         }
 
         $cache['taxes'] = is_array($order)
-            ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'])
+            ? pg_order_line_charged_taxes(pg_order_discount_order_lines($lines, $order_id), (int) $order['discount'], (int) $order['tax'],
+                pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')))
             : array_map(function ($line) { return $line['tax']; }, $lines);
     }
 
@@ -850,7 +851,7 @@ function pg_order_list_ship_lines_sql($order_ids)
 
 /**
  * The query that reads the parcels of the given orders (ship_to_id, number,
- * status).
+ * status, source, delivered_at).
  *
  * @param array $order_ids
  * @param bool  $status_ready pg_shipment_rows_ready(): the status column exists
@@ -867,7 +868,7 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
     return "SELECT
             ship_to_id,
             number,
-            " . ($status_ready ? 'status' : "'' AS status") . "
+            " . ($status_ready ? 'status, source, delivered_at' : "'' AS status, '' AS source, 0 AS delivered_at") . "
         FROM shipping_tracking_numbers
         WHERE order_id IN (" . implode(', ', $ids) . ")
         ORDER BY ship_to_id ASC, id ASC";
@@ -876,9 +877,8 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
 /**
  * The addresses of each order as pg_order_view_states() takes them, built
  * from the rows of pg_order_list_ship_lines_sql() and
- * pg_order_list_parcels_sql(). A parcel without a number is left out and a
- * status that is not known reads as created, as View Order reads them
- * (pg_shipment_view()).
+ * pg_order_list_parcels_sql(). A parcel without a number is left out; the
+ * others are the pill's words (pg_shipment_pill_word()), as on View Order.
  *
  * @param array $lines   rows of the lines query
  * @param array $parcels rows of the parcels query
@@ -886,6 +886,8 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
  */
 function pg_order_list_addresses(array $lines, array $parcels)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $orders = array();
     $owner = array();
 
@@ -922,8 +924,7 @@ function pg_order_list_addresses(array $lines, array $parcels)
             continue;
         }
 
-        $status = (string) ($parcel['status'] ?? '');
-        $orders[$owner[$ship_to_id]][$ship_to_id]['parcels'][] = in_array($status, pg_shipment_statuses(), true) ? $status : 'created';
+        $orders[$owner[$ship_to_id]][$ship_to_id]['parcels'][] = pg_shipment_pill_word($parcel);
     }
 
     return $orders;
@@ -1070,7 +1071,7 @@ function pg_order_list_clip_html($html, $title)
         return '';
     }
 
-    return '<span class="pg-orders-clip" title="' . h((string) $title) . '">' . $html . '</span>';
+    return '<span class="pg-orders-clip pg-cell-truncate" title="' . h((string) $title) . '">' . $html . '</span>';
 }
 
 /**
@@ -1245,7 +1246,8 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  *
  * The addresses of an order are those its lines point to, as View Order
  * reads them; a parcel without a number is not one, and a parcel status
- * that is not known reads as created.
+ * that is not known reads as created. One that has not left the shop
+ * (pg_shipment_left_shop_sql()) ships nothing.
  *
  * The ship and delivery date are not read, as pg_order_view_address_shipping()
  * does not: checkout writes its estimates there.
@@ -1272,6 +1274,8 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  */
 function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
     $returns_known = ($refunds_known === null) ? pg_returns_ready() : (bool) $refunds_known;
     $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
@@ -1306,7 +1310,7 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         ? "(EXISTS (SELECT 1 " . $parcel . ") AND NOT EXISTS (SELECT 1 " . $parcel . " AND p.status <> 'delivered')"
             . " AND NOT EXISTS (SELECT 1 " . $line . " AND (l.show_shipped_quantity <> 0 OR l.shipped_quantity > 0) AND " . $left . "))"
         : '(1 = 0)';
-    $shipped = "(EXISTS (SELECT 1 " . $parcel . ")"
+    $shipped = "(EXISTS (SELECT 1 " . $parcel . " AND " . pg_shipment_left_shop_sql('p', (bool) $status_ready) . ")"
         . " OR (EXISTS (SELECT 1 " . $line . " AND l.shipped_quantity > 0)"
         . " AND NOT EXISTS (SELECT 1 " . $line . " AND " . $left . ")))";
     $address = "FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0";
@@ -1342,14 +1346,17 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
 /**
  * What pg_units_to_send() calls sent, in SQL over the order_items row of the
  * query, for the Shipping Report: the shipped quantity where one was typed,
- * else the whole line once its address has a tracking number.
+ * else the whole line once its address has a parcel that left.
  *
+ * @param bool|null $status_ready the parcel columns exist; null asks the schema
  * @return string
  */
-function pg_order_line_shipped_units_sql()
+function pg_order_line_shipped_units_sql($status_ready = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     return "(CASE WHEN order_items.show_shipped_quantity = 0 AND order_items.shipped_quantity = 0 AND EXISTS (SELECT 1 FROM shipping_tracking_numbers AS sent_parcel"
-        . " WHERE sent_parcel.order_id = order_items.order_id AND sent_parcel.ship_to_id = order_items.ship_to_id AND TRIM(sent_parcel.number) <> '')"
+        . " WHERE sent_parcel.order_id = order_items.order_id AND sent_parcel.ship_to_id = order_items.ship_to_id AND " . pg_shipment_left_shop_sql('sent_parcel', $status_ready) . ")"
         . " THEN order_items.quantity ELSE order_items.shipped_quantity END)";
 }
 

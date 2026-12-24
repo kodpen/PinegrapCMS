@@ -116,6 +116,67 @@ function test_contact_unasked_new_contact_that_keeps_an_opt_out()
 	pg_assert_contains("\$liveform->get_field_value('email_address'), true, false);", $affiliate, 'its own 0 is no opt-out');
 }
 
+/** The calls' answers and the contacts are as expected. */
+function _contact_unasked_seen(array $answers, array $expected, array $contacts, array $calls, $label, $ready = true)
+{
+	$seen = _contact_unasked_run($contacts, $calls, $ready);
+
+	if ($seen === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same($answers, $seen['answers'], $label);
+	pg_assert_same($expected, $seen['contacts'], $label);
+}
+
+// POST /customers without opt_in asked nobody: not subscribed, marked, no
+// refusal of its address and no choice for the list it is filed in (group 6).
+function test_contact_unasked_customer_made_over_the_api()
+{
+	$new = array('email' => 'ada@example.com');
+	$in_list = $new + array('contact_group_id' => 6);
+	$subscriber = _contact_unasked_row(1, 1);
+	$refused = _contact_unasked_row(1, 0);
+
+	_contact_unasked_seen(array(array(0, array())), array(1 => '0 unasked'), array(), array(array('api_create', $new)), 'nobody was asked');
+	_contact_unasked_seen(array(array(0, array())), array(1 => '0 unasked'), array(), array(array('api_create', array('first_name' => 'Ada'))), 'without an address');
+	_contact_unasked_seen(array(array(0, array())), array(1 => '1', 2 => '0 unasked'), array($subscriber), array(array('api_create', $new)), 'a subscriber of the address stays one');
+	_contact_unasked_seen(array(array(0, array())), array(1 => '0', 2 => '0'), array($refused), array(array('api_create', $new)), 'a refusal of the address reaches the new one');
+	_contact_unasked_seen(array(array(0, array())), array(1 => '1', 2 => '0'), array(array('id' => 1, 'email_address' => 'ada@example.com', 'opt_in' => 1)), array(array('api_create', $new)), 'before the upgrade its own 0 is no opt-out', false);
+
+	_contact_unasked_seen(array(array(1, array())), array(1 => '1', 2 => '1'), array(_contact_unasked_row(1, 0, 1)), array(array('api_create', $new + array('opt_in' => true))), 'a yes is an answer for the address');
+	_contact_unasked_seen(array(array(0, array())), array(1 => '0', 2 => '0'), array($subscriber), array(array('api_create', $new + array('opt_in' => false))), 'and so is a no');
+
+	_contact_unasked_seen(array(array(0, array())), array(1 => '0 unasked'), array(), array(array('api_create', $in_list)), 'no choice for the list either');
+	_contact_unasked_seen(array(array(1, array('1'))), array(1 => '1'), array(), array(array('api_create', $in_list + array('opt_in' => true))), 'a yes is the list\'s choice too');
+	_contact_unasked_seen(array(array(0, array('0'))), array(1 => '0'), array(), array(array('api_create', $in_list + array('opt_in' => false))), 'and a no');
+	_contact_unasked_seen(array(null, array(0, array('0'))), array(1 => '1', 2 => '0 unasked'), array($subscriber), array(array('leave_list', 1, 6), array('api_create', $in_list)), 'a list the address left stays left');
+}
+
+// A shop's customers file: a file that says nothing on marketing e-mail asked
+// nobody and records no answer; one that has the column answers each row.
+function test_contact_unasked_shop_import()
+{
+	$row = array('first name' => 'Ada', 'last name' => 'L', 'email' => 'ada@example.com');
+	$wix = array('First Name' => 'Ada', 'Email 1' => 'ada@example.com', 'Email Subscriber Status' => 'Subscribed');
+	$pairs = array('contact_first_name' => 'col_0', 'contact_email_address' => 'col_1');
+
+	foreach (array(
+		array('Shopify without the column', '0 unasked', array(), array('shopify', $row)),
+		array('Shopify, yes', '1', array('granted ada@example.com'), array('shopify', $row + array('accepts email marketing' => 'yes'))),
+		array('Shopify, no', '0', array('refused ada@example.com'), array('shopify', $row + array('accepts email marketing' => 'no'))),
+		array('Shopify, an empty cell', '0', array('refused ada@example.com'), array('shopify', $row + array('accepts email marketing' => ''))),
+		array('Shopify, the older heading', '1', array('granted ada@example.com'), array('shopify', $row + array('accepts marketing' => 'yes'))),
+		array('Squarespace has no such column', '0 unasked', array(), array('squarespace', $row)),
+		array('Wix, the column left out', '0 unasked', array(), array('wix', $wix, $pairs)),
+		array('Wix, the column chosen', '1', array('granted ada@example.com'), array('wix', $wix, $pairs + array('contact_opt_in' => 'col_2'))),
+		array('Wix, never subscribed', '0', array('refused ada@example.com'), array('wix', array('Email Subscriber Status' => 'Never subscribed') + $wix, array('contact_opt_in' => 'col_0', 'contact_first_name' => 'col_1', 'contact_email_address' => 'col_2'))),
+	) as $case) {
+		_contact_unasked_seen(array($case[2]), array(1 => $case[1]), array(), array(array_merge(array('import_row'), $case[3])), $case[0]);
+	}
+}
+
 // Each writer that carries an answer takes the mark off every contact it
 // answers for, also one whose opt_in stays 0.
 function test_contact_unasked_answers_clear_the_mark()
@@ -293,7 +354,6 @@ function test_contact_unasked_every_write_minds_the_mark()
 	// Writes that leave the mark as it is, each with its reason.
 	$left = array(
 		'includes/iys/client.php' => 1,          // a refusal pulled from the consent service: only opted-in contacts, which carry no mark
-		'includes/import/write_contact.php' => 1, // the shop import's new contact: the export's answer, the column starts at 0
 	);
 	$writers = 0;
 
@@ -335,8 +395,7 @@ function test_contact_unasked_every_write_minds_the_mark()
 function test_contact_unasked_every_new_contact_names_its_opt_in()
 {
 	$left = array(
-		'import_contacts.php',                  // the file's column or the switch's answer, put into the column list
-		'includes/api/resources/customers.php', // POST /customers: opt_in left out keeps the default
+		'import_contacts.php', // the file's column or the switch's answer, put into the column list
 	);
 	$inserts = 0;
 

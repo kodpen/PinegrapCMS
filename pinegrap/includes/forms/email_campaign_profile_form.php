@@ -91,9 +91,27 @@ function pg_email_campaign_profile_group_actions()
 }
 
 /**
- * Whether email_campaigns.action takes contact_group_joined (2026.11.0,
- * 11.0.170 adds it to both action columns): before that step a profile of
- * the action would be stored with action ''. Read once per request.
+ * Every action a campaign profile may have: the one list the form, the
+ * import and the API check. The columns are plain text and store what they
+ * are given, so a new action is added here and needs no migration step. Pure.
+ *
+ * @return string[]
+ */
+function pg_email_campaign_profile_actions()
+{
+    return array_merge(
+        array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent'),
+        pg_email_campaign_profile_commerce_actions(),
+        pg_email_campaign_profile_booking_actions(),
+        pg_email_campaign_profile_group_actions(),
+        pg_email_campaign_profile_credit_actions()
+    );
+}
+
+/**
+ * Whether email_campaigns.action takes contact_group_joined: a list
+ * (2026.11.0 before 11.0.170) that does not name it stores the action as '',
+ * plain text takes it. Read once per request.
  *
  * @return bool
  */
@@ -103,7 +121,7 @@ function pg_email_campaign_profile_group_action_ready()
 
     if ($ready === null) {
         $column = db_item("SHOW COLUMNS FROM email_campaigns WHERE Field = 'action'");
-        $ready = is_array($column) && (strpos((string) ($column['Type'] ?? ''), "'contact_group_joined'") !== false);
+        $ready = is_array($column) && (preg_match("/^varchar\\(|'contact_group_joined'/i", (string) ($column['Type'] ?? '')) === 1);
     }
 
     return $ready;
@@ -398,9 +416,8 @@ function pg_email_campaign_profile_values_problem($values, $commerce)
     }
 
     $action = $value('action');
-    $actions = array_merge(array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent'), pg_email_campaign_profile_commerce_actions(), pg_email_campaign_profile_booking_actions(), pg_email_campaign_profile_group_actions(), pg_email_campaign_profile_credit_actions());
 
-    if (!in_array($action, $actions, true)) {
+    if (!in_array($action, pg_email_campaign_profile_actions(), true)) {
         return $invalid('action');
     }
 
@@ -1471,6 +1488,12 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0, $st
             or pg_shop_choice_refused($liveform->get('action'), array($liveform->get('action')), $stored_action, $shop_on)
         )
     ) {
+        $liveform->set('action', '');
+    }
+
+    // An action outside the list is refused as no action: the column would
+    // store it and nothing would ever start the profile.
+    if (!in_array($liveform->get('action'), pg_email_campaign_profile_actions(), true)) {
         $liveform->set('action', '');
     }
 

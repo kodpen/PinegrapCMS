@@ -152,6 +152,21 @@ function ws_flow_reservation_over_line($context)
 }
 
 /**
+ * Why a run a site form's submission started writes nothing to its sender,
+ * as the e-mail, SMS and WhatsApp boxes say it: the address typed in the
+ * form was over its limit for the day (pg_cf_address_limit_outcome()), so
+ * somebody may be typing it who is not its owner.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string '' when it may write
+ */
+function ws_flow_address_held_line($context)
+{
+    return !empty($context['event_payload']['address_held'])
+        ? lang('The address had already been used as often as the site allows in a day, so nothing was sent to it.') : '';
+}
+
+/**
  * The person of a run's record the flow's owner may reach: their address
  * and contact, or none with why not (the buyer of an order a marketplace
  * sold among them).
@@ -172,6 +187,7 @@ function ws_flow_mail_person($owner, $run)
     }
 
     $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+    $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {
         return array('error' => $over) + $none;

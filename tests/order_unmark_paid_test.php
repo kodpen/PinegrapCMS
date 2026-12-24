@@ -21,6 +21,21 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
 
+// Payment Received from a page left open records the payment it showed, or
+// nothing.
+function test_order_payment_shown_refusal()
+{
+	$transfer = array('payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0, 'status' => 'complete', 'total' => 125050, 'order_date' => 1766000000, 'gift_card_short' => 0);
+	$both = array('gift_card_short' => 700) + $transfer;
+
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, 'payment'));
+	pg_assert_same('', pg_order_payment_shown_refusal($both, 'gift_card_short'));
+	pg_assert_same('', pg_order_payment_shown_refusal($transfer, ''), 'an older page, one payment waits');
+	pg_assert_true(pg_order_payment_shown_refusal($transfer, 'gift_card_short') !== '', 'the part was recorded since: the transfer is not');
+	pg_assert_true(pg_order_payment_shown_refusal($both, 'payment') !== '');
+	pg_assert_true(pg_order_payment_shown_refusal($both, '') !== '', 'an older page, two wait');
+}
+
 // Runs $steps after the shared setup: invoice 5 of order 9 (total 13634) is
 // closed by movements 70 (5000) and 71 (8634) and the order is marked paid.
 // Returns what the steps put in $out, null when PHP or SQLite is missing.
@@ -60,6 +75,7 @@ function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_A
 function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 function erp_query($sql) { return $GLOBALS['pdo']->exec($sql); }
 function erp_db_error() { return ''; }
+function erp_lock_refusal($date) { return ''; }
 function erp_lock_rows($table, array $ids) { return true; }
 function erp_tx_begin() { return true; }
 function erp_tx_commit() { return true; }
@@ -68,6 +84,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
 	// The writers around the UPDATE need a MySQL connection
@@ -153,7 +170,7 @@ function test_order_unmark_paid_receipt_cancelled_and_cheque_bounced()
 
 	$cash = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$cheques = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
-	pg_assert_contains('erp_txn_unsettle_all($ledger_id, $created_by)', $cash, 'the receipt cancel takes its allocations off');
+	pg_assert_contains("erp_txn_unsettle_all(\$ledger_id, \$created_by, date('Y-m-d'))", $cash, 'the receipt cancel takes its allocations off');
 	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id']", $cheques, 'the bounce takes its allocations off');
 }
 

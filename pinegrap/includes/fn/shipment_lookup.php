@@ -144,24 +144,23 @@ function pg_shipment_lookup_pick_order($orders, $email)
  * first, holding only what the parcel line shows. A row whose address the
  * order does not list is left out.
  *
- * @param  array  $ship_tos the order's ship_tos rows (id, shipping_method_code)
- * @param  array  $rows     ship_to id => rows of pg_shipment_rows()
- * @param  string $default  the site's default carrier (pg_shipping_default_carrier())
+ * @param  array  $methods ship_to id => method of the order's addresses
+ *                         (pg_shipment_methods())
+ * @param  array  $rows    ship_to id => rows of pg_shipment_rows()
+ * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array  each: number, carrier_name, url, status, shipped_at, delivered_at
  */
-function pg_shipment_lookup_parcels($ship_tos, $rows, $default)
+function pg_shipment_lookup_parcels($methods, $rows, $default)
 {
     $parcels = array();
 
-    foreach ((array) $ship_tos as $ship_to) {
-        $id = (int) ($ship_to['id'] ?? 0);
-
-        if (($id <= 0) || empty($rows[$id])) {
+    foreach ((array) $methods as $id => $method) {
+        if (empty($rows[$id])) {
             continue;
         }
 
         foreach ((array) $rows[$id] as $row) {
-            $view = pg_shipment_view($row, (string) ($ship_to['shipping_method_code'] ?? ''), (string) $default);
+            $view = pg_shipment_view($row, (string) $method, (string) $default);
 
             if ($view['number'] === '') {
                 continue;
@@ -385,14 +384,14 @@ function pg_shipment_lookup($number, $email)
         return null;
     }
 
-    $ship_tos = db_items("SELECT id, shipping_method_code FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC");
+    $methods = pg_shipment_methods(array_column(db_items("SELECT id FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), 'id'));
     $rows = array();
 
-    foreach ($ship_tos as $ship_to) {
-        $rows[(int) $ship_to['id']] = pg_shipment_rows((int) $ship_to['id']);
+    foreach (array_keys($methods) as $ship_to_id) {
+        $rows[$ship_to_id] = pg_shipment_rows($ship_to_id);
     }
 
-    return pg_shipment_lookup_parcels($ship_tos, $rows, pg_shipping_default_carrier());
+    return pg_shipment_lookup_parcels($methods, $rows, pg_shipping_default_carrier());
 }
 
 /**
@@ -493,7 +492,7 @@ function pg_shipment_lookup_page_html($number, $email, $answer, $language, $home
     $title = lang('Track Your Shipment');
 
     return '<!DOCTYPE html>
-<html lang="' . h((string) $language) . '">
+<html lang="' . h((string) $language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

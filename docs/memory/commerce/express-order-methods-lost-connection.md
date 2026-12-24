@@ -4,7 +4,7 @@ description: Classic Express Order page, shipping methods after a failed request
 ---
 
 ## Which script is it?
-- `software.init_shipping()` in `frontend.src.js` and its hand-kept twin `frontend.min.js`, printed by `get_express_order.php` for each recipient. The designed Express Order page has a script of its own (`includes/fn/widgets_express_order.php`), where an older answer is still drawn (#19539).
+- `software.init_shipping()` in `frontend.src.js` and its hand-kept twin `frontend.min.js`, printed by `get_express_order.php` for each recipient. The designed Express Order page has a script of its own (`includes/fn/widgets_express_order.php`) with the same rules: `express-order-widget-methods-last-address.md`.
 
 ## What happens when get_shipping_methods fails?
 - The methods of the earlier address are taken off the page and the recipient's message box says "The shipping methods cannot be read now. They will be asked for again when there is a connection."

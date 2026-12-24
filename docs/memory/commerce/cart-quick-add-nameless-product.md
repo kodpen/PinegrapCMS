@@ -1,10 +1,10 @@
 ---
 name: cart-quick-add-nameless-product
-description: Classic cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
+description: Cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
 ---
 
 ## How does the quick add list name a product without a Product Name?
-- By its Product ID / SKU alone, `ONLYSKU ($25.00)`: `get_shopping_cart.php` and `get_express_order.php`, in the system and the custom layout, join the two boxes with `pg_product_pair_name()` (`includes/fn/widgets_catalog.php`).
+- By its Product ID / SKU alone, `ONLYSKU ($25.00)`: `get_shopping_cart.php` and `get_express_order.php`, in the system and the custom layout, and the cart widget (`_pg_render_quick_add()`) join the two boxes with `pg_product_pair_name()` (`includes/fn/widgets_catalog.php`). A name alone reads `Blue mug ($25.00)`; without either box the price stands alone.
 - Symptom (#19281): the list read `ONLYSKU -  ($25.00)`; the dash was added whenever there was a SKU.
 
 ## Which payment period does a recurring product without one get on these two pages?

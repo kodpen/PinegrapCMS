@@ -220,6 +220,15 @@ function pg_products_import_picture_cell($cell, $stored, $base, $exists)
         return array('cell' => $uploaded, 'problem' => '');
     }
 
+    // The name an upload made of it while the letters of other alphabets were
+    // left out ("Чашка AB-12.jpg" was "AB-12.jpg"). Nothing but the extension
+    // left is no name of this picture.
+    $before = prepare_file_name($cell, false);
+
+    if (($before !== $uploaded) && (pg_file_name_stem($before) !== 'file') && call_user_func($exists, $before)) {
+        return array('cell' => $before, 'problem' => '');
+    }
+
     $stored = trim((string) $stored);
     $keeps = ($stored !== '') && call_user_func($exists, $stored);
 

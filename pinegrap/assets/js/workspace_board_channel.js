@@ -288,6 +288,8 @@
                 mine: prefs.mine,
                 figure: self.figure,
                 label: self.label || 0,
+                field: self.field ? self.field.id : 0,
+                fieldValue: self.field ? self.field.value : '',
                 onChange: function () {
                     if (self === board) {
                         reload();
@@ -302,6 +304,7 @@
             k.api('ws_channel_board', boardQuery(self, { figures_only: 1 })).then(function (data) {
                 if ((mine === self.serial) && (self === board)) {
                     self.stamp = data.stamp;
+                    fieldsOffered(self, data);
                     drawFigures(self, data.figures);
                     automations(self, data.automations);
                     boardShare(self, data.share);
@@ -357,6 +360,7 @@
         madeShown(self);
 
         if (!self.source) {
+            fieldsOffered(self, data);
             automations(self, data.automations);
             boardShare(self, data.share);
             boardTaskFields(self, data.task_fields);
@@ -390,7 +394,9 @@
             cancelled: prefs.cancelled ? 1 : 0,
             done_all: self.doneAll ? 1 : 0,
             figure: self.figure,
-            label: self.label || 0
+            label: self.label || 0,
+            field: self.field ? self.field.id : 0,
+            field_value: self.field ? self.field.value : ''
         };
 
         Object.keys(extra).forEach(function (key) {
@@ -733,6 +739,7 @@
                 { label: t('priority'), control: urgency, tag: function () { return prefs.priority ? t('priority') + ': ' + k.bar.selectedText(urgency) : ''; }, clear: function () { prefs.priority = ''; urgency.value = ''; } },
                 { label: t('who'), control: who, tag: function () { return self.person ? t('who') + ': ' + k.bar.selectedText(who) : ''; }, clear: function () { self.person = 0; who.value = '0'; } },
                 labelField(self),
+                taskField(self),
                 self.cancelledField,
                 self.coversField
             ].filter(Boolean),
@@ -4059,6 +4066,48 @@
         };
     }
 
+    // The "Field" of Filter: one of the channel's status, checkbox and person
+    // fields with a value of it (PGWsTaskFields.filter()). It is left out
+    // until a reading says the channel has one.
+    function taskField(self) {
+        if (!window.PGWsTaskFields) {
+            return null;
+        }
+
+        var control = window.PGWsTaskFields.filter(self.channel.members || [], function (chosen) {
+            self.field = chosen;
+            load(self);
+        });
+
+        self.fieldControl = control;
+        self.fieldField = {
+            label: t('tf_filter'),
+            control: control.node,
+            off: true,
+            tag: function () { return control.text(); },
+            clear: function () { self.field = null; control.clear(); }
+        };
+
+        return self.fieldField;
+    }
+
+    // The fields a reading offers now. A filter whose field or choice was
+    // deleted narrowed nothing in that reading: it goes from the toolbar.
+    function fieldsOffered(self, data) {
+        if (!self.fieldControl) {
+            return;
+        }
+
+        if (self.field && !data.field_kept) {
+            self.field = null;
+            self.fieldControl.clear();
+        }
+
+        self.fieldControl.offer(data.filter_fields || []);
+        self.fieldField.off = !(data.filter_fields || []).length;
+        self.filter.refresh();
+    }
+
     function state(pane, channel, hooks) {
         return {
             pane: pane,
@@ -4068,6 +4117,8 @@
             stamp: '',
             serial: 0,
             person: 0,
+            // The task field asked for in Filter: { id, value }.
+            field: null,
             q: '',
             doneAll: false,
             figure: '',

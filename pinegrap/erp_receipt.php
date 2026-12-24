@@ -264,13 +264,16 @@ $output_header = '
 // in the questions below.
 $orders_to_wait = (!$readonly && !$is_cancelled) ? erp_txn_orders_to_wait($ledger_id) : array();
 
-// The allocations, and what is left over.
+// The allocations, and what is left over. Inside the locked books they stay:
+// the buttons are disabled with the reason under the table.
 $output_allocation_rows = '';
+$output_remove_locked = '';
 
 foreach ($settlements as $settlement) {
     $invoice_id = (int) $settlement['invoice_id'];
 
     $output_remove = '';
+    $remove_locked = erp_lock_refusal((string) $settlement['doc_date']);
     if (!$readonly && !$is_cancelled && ((string) $settlement['invoice_status'] !== 'cancelled')) {
         $remove_orders = erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false);
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
@@ -279,8 +282,15 @@ foreach ($settlements as $settlement) {
                                         ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
+                                            ? ' disabled aria-describedby="erp_unsettle_locked"'
+                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
                                     </form>';
+
+        if ($remove_locked !== '') {
+            $output_remove_locked = '
+                    <p class="small fg-secondary mt-3 mb-0" id="erp_unsettle_locked">' . h($remove_locked) . '</p>';
+        }
     }
 
     $output_allocation_rows .= '
@@ -333,7 +343,7 @@ $output_allocations = '
                             <tbody>' . $output_allocation_rows . '
                             </tbody>
                         </table>
-                    </div>' . $output_over . '
+                    </div>' . $output_remove_locked . $output_over . '
                 </div>
             </div>';
 

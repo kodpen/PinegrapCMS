@@ -3020,6 +3020,16 @@ function create_or_update_page_type_record($page_type, $properties)
         if (empty($properties['collection'])) {
             $properties['collection'] = 'a';
         }
+
+        // A row copied from another page or another site brings the order-by
+        // fields as they stand there: only one of the list is written.
+        if ($page_type == 'form list view') {
+            foreach (array(1, 2, 3) as $number) {
+                if (isset($properties['order_by_' . $number . '_standard_field'])) {
+                    $properties['order_by_' . $number . '_standard_field'] = pg_form_list_view_order_field($properties['order_by_' . $number . '_standard_field'], $number == 1);
+                }
+            }
+        }
         $sql_collection = "AND (collection = ?)";
         $collection_values[] = (string) $properties['collection'];
     }
@@ -4390,13 +4400,59 @@ function pg_form_list_view_complete_sql($viewer_filtered)
     return $viewer_filtered ? '' : ' AND (forms.complete = 1)';
 }
 
+// The standard fields a classic form list view may sort and filter by, the
+// only list of them: form_list_view_pages.order_by_1_standard_field to _3 and
+// form_list_view_filters.standard_field are plain text, so the screen offers,
+// the save takes and every reader uses what stands here and nothing else.
+// 'random' is an order of the first level only ($random). Order Number and
+// Paid of get_standard_fields_for_view() are variables of the layout, not
+// fields to sort or filter by. Pure.
+function pg_form_list_view_field_values($random = false)
+{
+    $values = array(
+        'reference_code', 'complete', 'address_name', 'tracking_code', 'affiliate_code', 'referring_url',
+        'submitter', 'submitted_date_and_time', 'last_modifier', 'last_modified_date_and_time',
+        'number_of_views', 'number_of_comments', 'newest_comment_name', 'newest_comment',
+        'newest_comment_date_and_time', 'newest_comment_id', 'newest_activity_date_and_time', 'comment_attachments',
+    );
+
+    if ($random) {
+        $values[] = 'random';
+    }
+
+    return $values;
+}
+
+// The entries of get_standard_fields_for_view() the form list view screen
+// offers to sort and filter by.
+function pg_form_list_view_fields()
+{
+    $fields = array();
+
+    foreach (get_standard_fields_for_view() as $field) {
+        if (in_array($field['value'], pg_form_list_view_field_values(), true)) {
+            $fields[] = $field;
+        }
+    }
+
+    return $fields;
+}
+
+// The standard field a stored order-by column names, '' for one the view
+// cannot sort by: a word outside the list, or a number, which a reader would
+// take for the id of a form field. Pure.
+function pg_form_list_view_order_field($value, $random = false)
+{
+    $value = is_scalar($value) ? (string) $value : '';
+
+    return in_array($value, pg_form_list_view_field_values($random), true) ? $value : '';
+}
+
 // Whether a field picked on the form list view screen (an order-by or a
 // filter field) is one the view can store: '' (none), a value of
-// get_standard_fields_for_view(), 'random' where $allow_random (only the first
-// order-by column carries it), or the id of one of the form's own fields. The
-// standard field columns are ENUMs, so a value outside them was written as ''
-// and the setting was lost without a word.
-function pg_form_list_view_field_allowed($value, array $standard_fields, array $form_field_ids, $allow_random = false)
+// pg_form_list_view_field_values(), 'random' where $allow_random, or the id of
+// one of the form's own fields. Pure.
+function pg_form_list_view_field_allowed($value, array $form_field_ids, $allow_random = false)
 {
     if (!is_string($value) && !is_int($value)) {
         return false;
@@ -4418,17 +4474,7 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
         return false;
     }
 
-    if ($value === 'random') {
-        return (bool) $allow_random;
-    }
-
-    foreach ($standard_fields as $standard_field) {
-        if (isset($standard_field['value']) && ($standard_field['value'] === $value)) {
-            return true;
-        }
-    }
-
-    return false;
+    return in_array($value, pg_form_list_view_field_values($allow_random), true);
 }
 
 // A result limit of a form list view (Maximum Number of Results, Maximum

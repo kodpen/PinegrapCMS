@@ -464,8 +464,20 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 
     unset($row);
 
+    $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $floor, $by_question, $merged, pg_design_ai_tab_marks($channel_id));
+
+    // The permission an answer's application lacked
+    // (assistant_permission_card.php).
+    foreach (function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $answers) : array() as $answer_id => $card) {
+        foreach ($lines as $index => $line) {
+            if ((int) $line['id'] === (int) $answer_id) {
+                $lines[$index]['permission'] = $card;
+            }
+        }
+    }
+
     return array(
-        'lines'    => pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $floor, $by_question, $merged, pg_design_ai_tab_marks($channel_id)),
+        'lines'    => $lines,
         'requests' => array_reverse($requests),
         'more'     => $more,
     );

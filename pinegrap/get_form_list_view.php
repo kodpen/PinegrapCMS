@@ -38,13 +38,13 @@ function get_form_list_view($properties) {
 
     $custom_form_page_id = $properties['custom_form_page_id'];
     $layout = $properties['layout'];
-    $order_by_1_standard_field = $properties['order_by_1_standard_field'];
+    $order_by_1_standard_field = pg_form_list_view_order_field($properties['order_by_1_standard_field'], true);
     $order_by_1_form_field_id = $properties['order_by_1_form_field_id'];
     $order_by_1_type = $properties['order_by_1_type'];
-    $order_by_2_standard_field = $properties['order_by_2_standard_field'];
+    $order_by_2_standard_field = pg_form_list_view_order_field($properties['order_by_2_standard_field']);
     $order_by_2_form_field_id = $properties['order_by_2_form_field_id'];
     $order_by_2_type = $properties['order_by_2_type'];
-    $order_by_3_standard_field = $properties['order_by_3_standard_field'];
+    $order_by_3_standard_field = pg_form_list_view_order_field($properties['order_by_3_standard_field']);
     $order_by_3_form_field_id = $properties['order_by_3_form_field_id'];
     $order_by_3_type = $properties['order_by_3_type'];
     $maximum_number_of_results = $properties['maximum_number_of_results'];

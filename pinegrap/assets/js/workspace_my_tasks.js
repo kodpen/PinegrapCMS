@@ -20,6 +20,7 @@
  *   PGWsMyTasks.parts.stage | priority | progress | madeBy | agentChannel
  *       (task, helpers)
  *   PGWsMyTasks.parts.files | notes (task, helpers, className)
+ *   PGWsMyTasks.parts.fields(task, helpers, letters)
  *   PGWsMyTasks.parts.done(task, helpers, onChange, tick)
  *   PGWsMyTasks.parts.menu(node, task, helpers, onChange)
  *   PGWsMyTasks.parts.menuTask(item, blockers) -> what taskMenu() reads
@@ -153,6 +154,21 @@
         share.title = h.t('progress_text', task.progress.done, task.progress.total, task.progress.percent);
 
         return share;
+    }
+
+    // The badges of the fields its channel marks "On the card", drawn as on
+    // a Board card (workspace_task_fields.js). letters: a person is drawn by
+    // their letters, on a line that shows no photo.
+    function fieldBadges(task, h, letters) {
+        var parts = task.field_line || [];
+
+        if (!parts.length || !window.PGWsTaskFields) {
+            return null;
+        }
+
+        return window.PGWsTaskFields.cardLine(!letters ? parts : parts.map(function (part) {
+            return part.person ? Object.assign({}, part, { person: Object.assign({}, part.person, { avatar: '' }) }) : part;
+        }));
     }
 
     function robotMark(text, h) {
@@ -349,7 +365,7 @@
 
     // One task: the circle, the number, the title, when it is due, the
     // priority (High and Urgent alone) and the people's initials; under it
-    // only what the line cannot say, the agent channel, the application
+    // only what the line cannot say, its fields, the agent channel, the application
     // that made it and the checklist's progress.
     function row(task, h, onChange) {
         // The task's unread notification lines (ws_notice_records()).
@@ -404,6 +420,9 @@
 
         head.appendChild(meta);
         main.appendChild(head);
+
+        // Under the line, which has no room beside the title for them.
+        put(main, fieldBadges(task, h, true));
 
         var sub = h.el('div', 'ws-mt-sub');
 
@@ -802,6 +821,7 @@
             files: filesMark,
             notes: notesMark,
             progress: progressMark,
+            fields: fieldBadges,
             madeBy: madeBy,
             agentChannel: agentChannel,
             done: doneButton,

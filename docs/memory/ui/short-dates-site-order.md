@@ -18,6 +18,7 @@ module: core
 - A poll's closing time (`interact.php`), an agent's limit reset (`agent_card.php`), the head of a message forwarded into a note (`forward.php`; kept in the note as written), the approval link's mail and page (`approval_guests.php`).
 - `view_cart_quotes.php` (Valid until, Created) and `edit_erp_invoice.php` (e-Document history rows, Sent At).
 - The cart quote's and the reorder link's page ("This link works until …"), the customer's printed invoice, an ERP account's "asked …" (e-Invoice), E-mail sending's "Last test …" (`mail_sending_rows.php`), the certificate alert (`ops_alerts.php`; a notification keeps the format of its day).
+- The day labels of the orders chart (`view_orders.php`); a month's label stays "04.2027". In the installer, the last step of an unfinished restore (#19824).
 - Symptom (#17669): a month-first, 12-hour site read "10.12 10:45" beside a message and "24.12.2026" on a quote.
 
 ## What does the installer use?
@@ -30,6 +31,8 @@ module: core
 - Values a form or a script reads: a poll's `closes_date` (`Y-m-d`) and `closes_time` (`H:i`), sort keys, export values.
 
 ## What still prints a fixed d.m pattern?
-- Under `includes/workspace/`: `workspace/workspace-dates-site-format.md` names what stays and what is still to be moved.
+- Under `includes/workspace/`: `workspace/workspace-dates-site-format.md` names what stays.
+- A design's own format, stored with it (`%%d.m.Y%%` of a new form's pages, a template's bound date): the designer changes it there.
+- `toLocaleDateString()` in the designer's and the panel's scripts follows the panel's language, not the site's setting.
 
 Tests: `tests/workspace_quote_invoice_dates_test.php`, `tests/workspace_dates_site_format_test.php` (the installer too).

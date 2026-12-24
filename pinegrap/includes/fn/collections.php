@@ -550,10 +550,11 @@ function pg_coll_address_field($rows)
 /**
  * Whether the address a record's text gives (its Title, or a typed address)
  * is another record's of the form, so the save asks for another text. No when
- * the text gives no name: a title in Cyrillic, Greek, Arabic or Chinese, or
- * of signs alone, and its record is opened by its reference code. No either
- * when the name leaves letters of the text out ("Зима 2026" and "Лето 2026"
- * are both "2026"): the texts differ, and update_submitted_form_address_name()
+ * the text gives no name: a title in Arabic or Chinese, or of signs alone,
+ * and its record is opened by its reference code. No either when the text has
+ * letters the common table does not know: the name leaves them out ("冬 2026"
+ * and "春 2026" are both "2026") or two of them are written alike ("Все" and
+ * "Всё"), so the texts may differ, and update_submitted_form_address_name()
  * numbers the second name.
  *
  * @param string        $text
@@ -1015,6 +1016,19 @@ function pg_coll_number_order_sql($alias, $direction)
 function pg_coll_reference_holds_sql($data_sql, $code)
 {
     return "(FIND_IN_SET('" . e((string)$code) . "', REPLACE(IFNULL($data_sql, ''), ' ', '')) > 0)";
+}
+
+/**
+ * Whether a value is written as a reference code is
+ * (generate_form_reference_code()): ten digits and capital letters. Another
+ * text may be an answer stored before its field pointed at records. Pure.
+ *
+ * @param string $value
+ * @return bool
+ */
+function pg_coll_reference_code_shaped($value)
+{
+    return preg_match('/^[0-9A-Z]{10}$/D', (string)$value) === 1;
 }
 
 /**

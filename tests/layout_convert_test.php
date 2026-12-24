@@ -1032,7 +1032,7 @@ function test_lc_view_order_template()
 {
 	$r = pg_layout_convert('view order', _test_lc_template('view order'), array('state' => pg_layout_convert_state('view order', array())));
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$applied_offers', '$recurring_items', '$billing_form', '$applied_gift_cards'),
+	pg_assert_same(array('$order_receipt_messages as $message', '$recurring_items', "\$recipient['form']", 'else', 'else', '$applied_offers', '$recurring_items', '!empty($vat_note)', '$billing_form', '$applied_gift_cards'),
 		array_column($r['dropped'], 'piece'));
 	$json = json_encode($r['tree'], JSON_UNESCAPED_SLASHES);
 	pg_assert_same(false, strpos($json, '<?'), 'no PHP');
@@ -1046,7 +1046,7 @@ function test_lc_view_order_template()
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
 	$bound = array_merge(_test_lc_bound($r['tree'], 'text'), _test_lc_bound($r['tree'], 'href'));
-	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty',
+	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty', '__item_contents',
 		'__item_gift_card_html', '__item_form_data_html', '__order_total', '__payment_method_pretty', '__reorder_url', '__my_account_url') as $token) {
 		pg_assert_contains($token, $bound, 'bound ' . $token);
 	}

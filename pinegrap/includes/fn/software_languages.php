@@ -69,6 +69,83 @@ function pg_yes_no_words()
     );
 }
 
+// The words of an imported Opt In cell in every shipped language => true for
+// a yes, false for a no; read with pg_opt_in_answer(). Over pg_yes_no_words()
+// it knows what spreadsheets, forms and mailing services write. A word is
+// here only when it answers the question and means the same in every shipped
+// language: a status such as "never subscribed", "pending", "bounced",
+// "cleaned" or "active" is no answer, and a lone "o" is the French oui as
+// well as a zero typed as a letter. A yes sends mail, so a doubtful word is
+// left out.
+function pg_opt_in_words()
+{
+    return pg_yes_no_words() + array(
+        // Letters, digits and marks: y/n, Turkish e/h, German j, Spanish s.
+        '1' => true, '0' => false,
+        'y' => true, 'n' => false,
+        'e' => true, 'h' => false,
+        'j' => true, 's' => true,
+        'x' => true, '✓' => true, '✔' => true, '☑' => true,
+        // What a spreadsheet writes for TRUE and FALSE.
+        'true' => true, 'false' => false,
+        'doğru' => true, 'yanlış' => false,
+        'wahr' => true, 'falsch' => false,
+        'verdadero' => true, 'falso' => false,
+        'vrai' => true, 'faux' => false,
+        // What a form's tick box writes.
+        'on' => true, 'off' => false,
+        'checked' => true, 'unchecked' => false,
+        // What shops, mailing services and consent records write.
+        'subscribed' => true, 'unsubscribed' => false,
+        'opt in' => true, 'opt out' => false,
+        'optin' => true, 'optout' => false,
+        'opted in' => true, 'opted out' => false,
+        'granted' => true, 'denied' => false,
+        'accepted' => true, 'declined' => false,
+        'refused' => false, 'rejected' => false,
+        'withdrawn' => false, 'revoked' => false,
+        // The same in the other languages; onay and ret are the two values
+        // of the Turkish message registry (İYS).
+        'onay' => true, 'ret' => false,
+        'abone' => true, 'abonelikten çıktı' => false,
+        'abonniert' => true, 'abgemeldet' => false, 'abbestellt' => false,
+        'zugestimmt' => true, 'abgelehnt' => false, 'widerrufen' => false,
+        'suscrito' => true, 'suscrita' => true,
+        'dado de baja' => false, 'dada de baja' => false,
+        'aceptado' => true, 'rechazado' => false,
+        'abonné' => true, 'abonnée' => true,
+        'désabonné' => false, 'désabonnée' => false,
+        'désinscrit' => false, 'désinscrite' => false,
+        'accepté' => true, 'refusé' => false,
+    );
+}
+
+// What an imported Opt In cell answers: true for a yes, false for a clear
+// no, null when it says nothing (empty, a dash, or a word that is neither).
+// Case, accents and the kind of gap between words do not matter:
+// "OPTED_OUT" and "Opted-out" are "opted out".
+function pg_opt_in_answer($cell)
+{
+    static $answers = null;
+
+    $key = function ($text) {
+        return pg_list_search_bare(pg_list_search_fold($text));
+    };
+
+    if ($answers === null) {
+        $answers = array();
+
+        foreach (pg_opt_in_words() as $word => $answer) {
+            $answers[$key($word)] = $answer;
+        }
+    }
+
+    $text = trim((string) pg_csv_formula_unguard(trim((string) $cell)));
+    $text = (string) preg_replace('/(?<=\p{L})[\s_-]+(?=\p{L})/u', ' ', $text);
+
+    return $answers[$key($text)] ?? null;
+}
+
 // Whether $local (a includes/local folder) holds wording for $code: a
 // folder of *.json shards, or a single <code>.json, as pg_lang_source()
 // reads it. English always has its wording.
