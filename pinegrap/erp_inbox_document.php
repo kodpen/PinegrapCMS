@@ -222,7 +222,7 @@ if (empty($proposal['success'])) {
         $output_lines .= '<tr>
                 <td class="fg-secondary">' . h($line['no']) . '</td>
                 <td>' . h($source['text']) . $flag . (!empty($detail) ? '<div class="pg-text-2">' . h(implode(' · ', $detail)) . '</div>' : '') . '</td>
-                <td class="text-end text-nowrap" data-sort="' . (float) $line['quantity'] . '">' . h(erp_quantity_text($line['quantity'])) . ' <span class="pg-text-2">' . h($line['unit_code']) . '</span></td>
+                <td class="text-end text-nowrap" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (float) $line['price'] . '">' . h($price) . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (int) $discount . '">' . (($discount > 0) ? $money($discount) : '<span class="fg-secondary">—</span>') . '</td>
                 <td class="text-end text-nowrap" data-sort="' . (int) $source['net'] . '">' . $money($source['net']) . '</td>
