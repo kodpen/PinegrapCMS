@@ -22649,14 +22649,16 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant
-                            // and the price each will be written with.
+                            // A variant set: its attributes, a row per variant,
+                            // the price each will be written with and its
+                            // stock, under a button; open stays open when the
+                            // card is drawn again.
                             var wrap = el('div', 'table-responsive');
                             var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', (index === field.matrix.head.length - 1) ? 'text-end' : '', name);
+                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
                                 th.setAttribute('scope', 'col');
                                 headRow.appendChild(th);
                             });
@@ -22669,10 +22671,10 @@
                                 var tr = el('tr');
 
                                 row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', '', option));
+                                    tr.appendChild(el('td', 'text-nowrap', option));
                                 });
 
-                                tr.appendChild(el('td', 'font-monospace', row.sku));
+                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
 
                                 var price = el('td', 'text-end text-nowrap', row.price);
 
@@ -22684,10 +22686,29 @@
                                 }
 
                                 tr.appendChild(price);
+                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                                row.more.forEach(function (text) {
+                                    tr.appendChild(el('td', 'text-nowrap', text));
+                                });
                                 body.appendChild(tr);
                             });
 
                             wrap.appendChild(table);
+                            self.bulkUnfolded = self.bulkUnfolded || {};
+
+                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
+                            var tellCompare = function () {
+                                wrap.hidden = !self.bulkUnfolded[change.id];
+                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+                            };
+
+                            compare.addEventListener('click', function () {
+                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
+                                tellCompare();
+                            });
+                            tellCompare();
+                            value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
+                            value.appendChild(compare);
                             value.appendChild(wrap);
                         } else if (field.html) {
                             // Records the change names: products, a parent group.

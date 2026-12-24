@@ -2011,7 +2011,6 @@
     "{var:1} needs a product ID / SKU.": "{var:1} braucht eine Produkt-ID / SKU.",
     "{var:1} needs at least one step inside it.": "{var:1} braucht mindestens einen Schritt darin.",
     "{var:1} needs its offset from UTC, as in 2026-10-21T09:30:00+03:00, or Z: the site's time zone is not assumed. A unix time is accepted as well.": "{var:1} braucht seinen Versatz zu UTC, wie in 2026-10-21T09:30:00+03:00, oder Z: Die Zeitzone der Website wird nicht angenommen. Eine Unix-Zeit wird ebenfalls angenommen.",
-    "{var:1} needs the option pairs that make it that variant: {attribute_id, option_id}, one per attribute.": "{var:1} braucht die Optionspaare, die es zu dieser Variante machen: {attribute_id, option_id}, eines pro Attribut.",
     "{var:1} never ran": "{var:1} nie gelaufen",
     "{var:1} new": "{var:1} neu",
     "{var:1} new buy prices were accepted. The selling prices follow at the next pull.": "{var:1} neue Einkaufspreise wurden übernommen. Die Verkaufspreise folgen beim nächsten Abruf.",

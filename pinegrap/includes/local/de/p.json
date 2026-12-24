@@ -4132,7 +4132,6 @@
     "price, rate, cost, per night, season, low season, high season": "Preis, Satz, Kosten, pro Nacht, Saison, Nebensaison, Hochsaison",
     "price, ticket, entry, adult, child, senior, family": "Preis, Ticket, Eintritt, Erwachsene, Kind, Senioren, Familie",
     "price, ticket, skipass, season pass, rental, cost": "Preis, Ticket, Skipass, Saisonkarte, Verleih, Kosten",
-    "price_rules is a list of {attribute_id, mode, options}: mode set, multiply or adjust, each attribute once, at most one that sets the price.": "price_rules ist eine Liste aus {attribute_id, mode, options}: mode set, multiply oder adjust, jedes Attribut einmal, höchstens eines, das den Preis setzt.",
     "prices": "Preise",
     "prices, rates, advertising, host-read ads, mid-roll, pre-roll": "Preise, Tarife, Werbung, vom Host gelesene Werbung, Mid-Roll, Pre-Roll",
     "pricing": "Preise",

@@ -437,6 +437,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_followup.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_copy.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/text_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tree_search.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/graph_canvas.php');
