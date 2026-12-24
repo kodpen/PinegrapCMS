@@ -5,7 +5,7 @@ module: order_list
 ---
 
 ## What does "Delivered Date" list?
-- A third option of the Date Type select (Order Date, Ship Date, Delivered Date) in the Advanced Filters panel's Date Range part of All Orders (`view_orders.php`). It keeps the orders with a numbered parcel (`shipping_tracking_numbers`, `TRIM(number) <> ''`) whose `delivered_at` falls in the period, both ends kept: `pg_order_list_delivered_sql($start, $stop)`.
+- An option of the Date Type select (beside Order Date, Ship Date and `orders-without-ship-date.md`) in the Advanced Filters panel's Date Range part of All Orders (`view_orders.php`). It keeps the orders with a numbered parcel (`shipping_tracking_numbers`, `TRIM(number) <> ''`) whose `delivered_at` falls in the period, both ends kept: `pg_order_list_delivered_sql($start, $stop)`.
 - The order date does not matter: an order placed before the period and delivered in it is listed. An order with two parcels delivered in it is listed once.
 - Offered only once `shipping_tracking_numbers.delivered_at` exists; `pg_order_list_date_type()` reads the session's `date_type` (Order Date with the panel closed, with an unknown value or before the column).
 

@@ -10477,7 +10477,7 @@ function pg_offer_guest_view($on = null)
 // $offer_ends: filled with product id => end_date (Y-m-d) of the offer that
 // gives each campaign price, for a Product block's priceValidUntil; a member's
 // agreed price has none.
-// In a market the offers on each product are also kept for the product's price
+// For a market the offers on each product are also kept for the product's price
 // there (pg_market_visitor_offers()); what is returned stays in base.
 function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 {
@@ -10657,9 +10657,7 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
             }
         }
     }
-    if (pg_market_pricing()) {
-        pg_market_visitor_offers($for_member, $product_offers);
-    }
+    pg_market_visitor_offers($for_member, $product_offers);
     // The signed-in member's agreed prices (pg_erp_member_prices()) where
     // they are lower than the campaign's; the two never stack. Feeds pass
     // false: what they publish is the store's price, not one customer's.

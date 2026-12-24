@@ -984,6 +984,7 @@
 - page-button-bar.md: The #button_bar strip under a screen's heading is the .pg-toolbar component: buttons as direct children, allowed wrappers, fields, the list filter select; Workspace screens' .ws-bar
 - page-ease-round.md: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what stopped a first-time user, the type groups, card and group names, Layout Type under Advanced, one-line SEO help, what is left
 - page-edit-layout.md: Create Page and Edit Page: wide layout (form, sticky status and save bar columns, Summary card), rows hidden with d-none via pg_page_row(), bindPageTypePicker(), no fake popovers
+- page-form-button-labels.md: Page form: an empty button label (cart, express order, order form, affiliate sign up) stays empty; the placeholder names the words the site prints, in the site's language
 - page-form-count-defaults.md: Create/Edit Page and the designer's Page Type pane save an emptied or zero Photo Gallery column count or Form View Directory summary box as the form's default (4 / 30 / 5), not 0
 - page-form-group-names.md: Create/Edit Page type properties and the ERP accounts import: radio questions are legends, the custom form's two e-mail blocks are named by their switch
 - page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask [decision: here]
@@ -1084,6 +1085,7 @@
 - pg-fields-speech.md: Screen readers and panel combobox/chip fields (pg_fields.js v6): toggle name and value, listbox options, no-match line, hidden select out of Tab, focused chip deleted, named remove buttons
 - pg-ui-adapter.md: pgUI (assets/js/pg_ui.js), the panel's one door to Bootstrap's JavaScript on 5.3 and 6: kinds, promises, both event names, dialog markup, overlay host, readiness, the Bootstrap 6 bridge
 - phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens [decision: decisions-made-product-163.md]
+- phone-search-places.md: Every place that compares a phone number a person typed with a stored one: what each compares, whether any country's spelling finds the same number, and the one reader they share
 - phone-walk-2026-12-04.md: The walk of the main menu's 157 screens at 360 px (2026-12-04): what piles (the screen toolbar on 72), the tables, the issue holding each fault, what is left to walk
 - phone-width-rows.md: Phone-width fixes: v6 .input-group and .btn do not wrap (rate tiers, documents card, sign-in rows, product group default option), Login Region fields, inner clusters wrap, marketplace grid
 - picker-all-list-dialog.md: The picker dialog's All (PA2, #9201): opens on every item of the kind, paged on scroll, the All row and total, its own sort, Upload into, Show in its folder, the phone [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
@@ -1125,6 +1127,7 @@
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
+- product-list-no-zone.md: Products list: the No zone pill on a shippable product with no allowed zone, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone at all [decision: here]
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1)
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
@@ -1182,7 +1185,7 @@
 - search-window.md: The panel's search window (pg_search_window.js, pgSearchWindow()): what its caller hands in, the answer's shape, keys and states, how words are marked, its colour, who stands on it
 - secure-screens-forced-colours.md: The visitor screens of output_header_secure() in forced colours (high contrast) and in print with scripts off: what was seen, and why a full-page screenshot shows them in the wrong colours
 - secure-screens-without-script.md: The visitor screens of output_header_secure() (sign-in, confirm an address, a booking's page) with scripts off: light in a light and in a dark system, data-bs-theme="light" written by the server
-- segment-strip-phone.md: A segmented control (.pg-seg) with many or long buttons on a phone: wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
+- segment-strip-phone.md: A segmented control (.pg-seg) by finger and on a phone: 44 px high segments by one shared rule, wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults

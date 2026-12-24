@@ -1232,6 +1232,7 @@
 - inline-drop-links-buttons.md: Designer drops: links and buttons go back into headings and paragraphs, never into a link or button; a label holds one control; a palette block is judged by what it holds.
 - kb-votes-helpful.md: "Was this helpful?" on a collection record's page (help centre HC8): the kb_votes table, the Yes and No button actions, kb_vote.php, the cookie, the two counts on the record list [decision: decisions-made-schema-54.md]
 - kb-votes-hunt.md: Bug hunts of "Was this helpful?" on a help article (#16101 2026-12-17, #16420 2026-12-18, #16458): what was fixed in the buttons' script, what read clean, what was left
+- kindergarten-enrolment-hunt.md: Bug hunt of a kindergarten's enrolment season (#20109): a form in steps with uploads, one with a signature, staff's reading, print, export, erasure; fixed, clean, left
 - language-switcher-component.md: The Language Switcher Button component (COMPONENTS.language_switcher, 2026.4.7): a placeholder in the saved body, drawn per request after the language pass; the pattern for request-bound output.
 - language-switcher-hunt.md: Bug hunt of 2026-12-10 over the Language Switcher widget (after PR #14743): what was read, the one fault fixed (button rows under Smart active state), what was left and why
 - language-switcher-widget.md: Language Switcher system widget on a translated page: the served language's row is current under Smart active state; language names carry translate="no" (#14737)
@@ -1584,6 +1585,7 @@
 - shared-component-opened-alone.md: A shared component opened on its own in the designer (edit_system_style.php ?component=): who may, which design draws it, the one synthetic tab, Save writing only the component, the edit links [decision: here]
 - shared-components-panel.md: Deleting shared components and system widgets without opening a design (designs home panel), how usage is counted, and why deleting a design leaves those rows alone (pg_designer_delete_design()).
 - shipping-address-verified-box.md: Verified shipping addresses help box of the Shipping Address widget (#3177): has_verified_addresses, the verified_addresses section, the fill script by name
+- shipping-address-verified-open.md: Shipping Address's verified_addresses opened into elements: labels, pick lists, message, picked address and Use This Address, each found by its data-pg-sa-v
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
 - shipping-method-items-open.md: Shipping Method's recipient_items opened into elements: the list shipping.items, the restriction line and its Remove link, whose address the server prints
 - shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.

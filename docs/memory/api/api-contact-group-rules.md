@@ -15,7 +15,7 @@ module: audiences
 - A dry run answers `matching_contacts`, the figure of "Contacts that match" (`pg_audience_count()`).
 
 ## Which checks run?
-- The screen's own, moved out of `edit_contact_group.php` into `pg_audience_save_refusals()`: no condition, a condition of the shop added while the shop is off, a rule that reaches the group itself. The write is `pg_audience_save()` for both. A new writer uses these two, never its own UPDATE.
+- The screen's own, moved out of `edit_contact_group.php` into `pg_audience_save_refusals()`: no condition, a condition of the shop added while the shop is off, one about bookings added while no bookable service is on, a rule that reaches the group itself. The write is `pg_audience_save()` for both. A new writer uses these two, never its own UPDATE.
 - One check more on the API, `pg_audience_rules_lost()`: `pg_audience_rules_clean()` leaves out a condition it cannot read or cuts a long text, which would select other contacts than the caller asked for. The API answers 422 with the place (`conditions[1].conditions[0]`); the editor never sends such a condition.
 
 ## What is not there yet?

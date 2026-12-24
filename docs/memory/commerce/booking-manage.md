@@ -7,7 +7,7 @@ module: booking_manage
 ## How does the manage page find the booking?
 - `booking_manage.php?b=<id>&t=<token>` (root, no account): `pg_booking_manage_find()` reads `pg_booking_message_row()` and checks `pg_booking_manage_token_valid()` (hash, until `end_at`); a hold, a wrong token and an unknown id are the same 404 card. Rate limited as `pg_booking_throttled()` read (GET) and hold (POST). `no-store`, `noindex`, `Referrer-Policy: no-referrer`.
 - The right token of an ended booking opens nothing either, but its card says the time has passed (`pg_booking_manage_ended()`).
-- Opening it changes nothing; cancel and move are POSTs with the form token (`validate_token_field()`) and the link token. `&ics=1` sends `pg_booking_ics()` as an attachment. Drawn with `output_header_secure()` + `pg_secure_card()` like `confirm_subscription.php`.
+- Opening it changes nothing; cancel and move are POSTs with the form token (`validate_token_field()`) and the link token. `&ics=1` sends `pg_booking_ics()` as an attachment. Drawn with `output_header_secure()` + `pg_secure_card()` like `confirm_subscription.php`. On paper the calendar button, the move and the cancel are left out whole (`.pg-print-none`).
 
 ## When may the customer cancel or move?
 - `pg_booking_manage_rights()` (pure): a requested or confirmed booking, not started, until `start_at - cancel_hours` (Settings › Bookings); a move also needs `reschedule` on. Outside: "can no longer be changed online".

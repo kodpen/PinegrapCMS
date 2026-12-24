@@ -154,8 +154,11 @@ function pg_list_search_terms($value, $phones = false)
  * The pieces of a search box with a phone number typed in groups put back
  * together: "Ali +90 532 000 00 01" is Ali and one number. Neighbouring
  * pieces of digits and phone separators are joined when they make a whole
- * number, ten digits or more (pg_phone_search_digits()); a + begins a new
- * one. A piece that is a whole number by itself takes only a country code or
+ * number: ten digits or more (pg_phone_search_digits()), nine with the
+ * calling code before them (+298 123 456), eight in the dialled form of a
+ * short area code (030 123456, 01 234 5678). Eight or nine digits with
+ * neither stay words, as they may be a tax number. A + begins a new
+ * number. A piece that is a whole number by itself takes only a country code or
  * the leading 0 before it, so a postcode or a second number beside it stays
  * a word of its own. Quoted phrases and !words are left as they are.
  *
@@ -178,8 +181,17 @@ function pg_list_search_phone_words(array $matches)
         }
 
         $number = implode(' ', array_column($run, 'text'));
+        $typed = implode('', array_column($run, 'digits'));
+        $whole = 10;
+
+        if (preg_match('/^(?:\+|00)[1-9]/', $typed)) {
+            $whole = 9;
+        } elseif ($run && preg_match('/^0[1-9]\d{0,2}$/D', $run[0]['digits'])) {
+            $whole = 8;
+        }
+
         $joins = (count($run) > 1)
-            && (strlen(pg_phone_search_digits($number)) >= 10)
+            && (strlen(pg_phone_search_digits($number)) >= $whole)
             && (!$long || ((count($run) === 2) && preg_match('/^(?:\+\d{1,3}|0|90|00\d{1,3})$/D', $run[0]['digits'])));
 
         if ($joins) {

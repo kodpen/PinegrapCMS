@@ -1883,7 +1883,7 @@ function ws_ai_step($row)
                 $ran = array();
 
                 foreach ($inside as $written) {
-                    $ran[] = array('tool' => $written['name'], 'result' => ws_ai_tool_run($row, $state, $written['name'], $written['args']));
+                    $ran[] = array('tool' => $written['name'], 'result' => ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
                 $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.');
@@ -1959,8 +1959,8 @@ function ws_ai_step($row)
         }
 
         // A stop for a permission of the application is kept for the card
-        // under the answer (assistant_permission_card.php).
-        $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $call['args']));
+        // under the answer (assistant_permission_needs.php).
+        $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
@@ -5955,7 +5955,7 @@ function ws_ai_tools_picked_for($row)
  */
 function ws_ai_tools_offered($row, $state)
 {
-    $tools = ws_ai_tools($row);
+    $tools = ws_ai_request_tools($row);
 
     if (!ws_ai_tools_picked_for($row)) {
         return $tools;
@@ -6028,7 +6028,7 @@ function ws_ai_load_tools_run($row, &$state, $args)
 {
     $offered = array_map(function ($tool) {
         return (string) ($tool['function']['name'] ?? '');
-    }, ws_ai_tools($row));
+    }, ws_ai_request_tools($row));
     $done = ws_ai_load_tools_groups($args['names'] ?? array(), $offered, (array) ($state['tools_loaded'] ?? array()));
 
     if (empty($done['names'])) {

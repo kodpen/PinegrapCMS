@@ -480,7 +480,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             return pg_dashboard_v2_pipeline_box($key, lang('Orders'), $points,
                 (array_sum($points) > 0) ? lang(array('string' => 'Average {var:1}', 'vars' => pg_dashboard_v2_money($average))) : lang('Placed in the period'),
                 pg_dashboard_v2_pipeline_orders_url($start, $stop),
-                pg_dashboard_v2_pipeline_flag(pg_dashboard_v2_pipeline_unshipped($start), '{var:1} not shipped', 'warn'));
+                pg_dashboard_v2_pipeline_flag(pg_order_to_ship_since($start)['count'], '{var:1} not shipped', 'warn'));
 
         case 'delivered':
             if (!pg_schema_has('shipping_tracking_numbers', 'delivered_at')) {
@@ -665,33 +665,6 @@ function pg_dashboard_v2_pipeline_delivered_sql($edges, $stop)
 function pg_dashboard_v2_pipeline_day_end($time)
 {
     return mktime(23, 59, 59, (int) date('n', $time), (int) date('j', $time), (int) date('Y', $time));
-}
-
-/**
- * Online orders placed since a time that still have items to ship, read
- * as the greeting counts pending shipments.
- *
- * @param int $since
- * @return int
- */
-function pg_dashboard_v2_pipeline_unshipped($since)
-{
-    $saved = pg_schema_has('order_items', 'saved_for_later') ? ' AND (order_items.saved_for_later = 0)' : '';
-
-    return (int) db_value(
-        "SELECT COUNT(*) FROM (
-            SELECT orders.id
-            FROM orders
-            INNER JOIN ship_tos ON (ship_tos.order_id = orders.id) AND (ship_tos.complete = '1')
-            INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-            WHERE
-                (orders.status IN ('complete', 'exported'))
-                AND (orders.type = 'online')
-                AND (orders.order_date >= " . (int) $since . ")
-                $saved
-            GROUP BY orders.id
-            HAVING SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) > 0
-        ) AS pending");
 }
 
 /**
