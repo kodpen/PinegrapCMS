@@ -3178,6 +3178,8 @@
     "{var:1}, {var:2}": "{var:1}, {var:2}",
     "{var:1}, {var:2} across, {var:3} up": "{var:1}, yatayda {var:2}, dikeyde {var:3}",
     "{var:1}, {var:2} changed": "{var:1}, {var:2} değiştirildi",
+    "{var:1}, {var:2}: the permission was withdrawn or has ended.": "{var:1}, {var:2}: verilen izin geri alındı veya sona erdi.",
+    "{var:1}, {var:2}: the permission was withdrawn or has ended. Waiting until it is connected again: {var:3}.": "{var:1}, {var:2}: verilen izin geri alındı veya sona erdi. Yeniden bağlanana kadar bekleyenler: {var:3}.",
     "{var:1}, {var:2}: {var:3}": "{var:1}, {var:2}: {var:3}",
     "{var:1}. The amount or the subscription's first order does not match: nothing was written. Check the payment on {var:2}'s own screen.": "{var:1}. Tutar veya aboneliğin ilk siparişi eşleşmiyor: hiçbir şey yazılmadı. Ödemeyi {var:2} ekranında kontrol edin.",
     "{var:1}. The held renewal went on the retry ladder.": "{var:1}. Bekleyen yenileme yeniden deneme sırasına alındı.",

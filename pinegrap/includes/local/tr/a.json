@@ -665,6 +665,7 @@
     "A conflict check first": "Önce çıkar çatışması kontrolü",
     "A congress centre on the water, five minutes from the metro.": "Deniz kenarında, metroya beş dakika uzaklıkta bir kongre merkezi.",
     "A connected Google account": "Bağlı Google hesabı",
+    "A connected account has to be connected again": "Bağlı bir hesabın yeniden bağlanması gerekiyor",
     "A connected account reads the mailbox over IMAP: enter its server, or choose the service.": "Bağlı hesap posta kutusunu IMAP ile okur: sunucusunu yazın ya da hizmeti seçin.",
     "A connected account sends without an SMTP password; the message is from that account and replies go to the address it was meant to come from.": "Bağlı hesap SMTP parolası olmadan gönderir; ileti o hesaptan çıkar, yanıtlar iletinin asıl gönderen adresine gider.",
     "A connection made by signing in writes as the person who signed in. A key writes as the application itself.": "Oturum açarak kurulan bağlantı o kişi olarak yazar. Anahtar ise uygulamanın kendisi olarak yazar.",
