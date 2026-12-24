@@ -281,6 +281,7 @@
     "Quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters to this account are written in it, e-mail and PDF alike. An invoice made from an order keeps the order's language.": "Les devis, les factures sans commande, les bons de commande, les rappels de paiement et les lettres de rapprochement à ce compte sont écrits dans cette langue, e-mail et PDF. Une facture issue d’une commande garde la langue de la commande.",
     "Quotes, permits and life on site. Not answered here? Write to us.": "Devis, permis et vie du chantier. Votre question n’y est pas ? Écrivez-nous.",
     "Q{var:1} {var:2}": "T{var:1} {var:2}",
+    "q is the words to search the free photos for.": "q contient les mots à rechercher parmi les photos gratuites.",
     "quantity": "quantité",
     "quantity must be a whole number.": "quantity doit être un nombre entier.",
     "quantity must be between {var:1} and {var:2}.": "quantity doit être compris entre {var:1} et {var:2}.",
