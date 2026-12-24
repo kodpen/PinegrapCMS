@@ -1338,6 +1338,7 @@ function pg_privacy_export_collect(array $found)
         $booking_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('bookings.user_id', $user_ids),
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
+            _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));
 
         $sections['bookings'] = _pg_privacy_export_select(
@@ -1515,7 +1516,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
-        $sms_where = pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant);
+        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . $sms_where . " ORDER BY id", ($sms_where !== '') ? array(1) : array());
     }
 

@@ -10,10 +10,10 @@ module: booking_retention
 - A pruned booking's `<#booking:N>` Workspace tag no longer opens; its deposit order stays (the order carries nothing about the booking).
 
 ## What does the personal data export hold?
-- Section `bookings` (after `stock_notify`): rows by `bookings.user_id` or `bookings.email`, with `service_name`; `manage_token`, `slot_at`, `hold_until` left out ([[personal-data-export]] lives in `core/`).
+- Section `bookings` (after `stock_notify`): rows by `bookings.user_id`, `bookings.email` or, without an e-mail address, phone and name ([[booking-without-email]]), with `service_name`; `manage_token`, `slot_at`, `hold_until` left out ([[personal-data-export]] lives in `core/`).
 
 ## What does the erasure do?
-- Entry `bookings` of `pg_privacy_erase_tables()` (after `stock_notify`), found by `user_id` or `email`, anonymised: name `{name}`, email `{token}`, phone, notes, `manage_token` emptied (the mailed link stops working), `user_id` 0. The row stays on the agenda with its service, staff, times, status and deposit.
+- Entry `bookings` of `pg_privacy_erase_tables()` (after `stock_notify`), found by the same three, anonymised: name `{name}`, email `{token}`, phone, notes, `manage_token` emptied (the mailed link stops working), `user_id` 0. The row stays on the agenda with its service, staff, times, status and deposit.
 - First `_pg_privacy_erase_apply_bookings()` cancels the person's live bookings not yet begun (`pg_booking_erase_cancel_where()`: a status that `pg_booking_can_move()` lets go to cancelled, `start_at` > now, `slot_at IS NOT NULL`) as the agenda does (`status`, `slot_at = NULL` in one UPDATE), so the slot opens. No `booking.cancelled` event or mail: the person is being erased. A booking under way or past keeps its status.
 - The erasure's screens list these bookings before and after (time, service, staff: `pg_privacy_erase_coming_bookings()`). The staff is told of each as of a booking the customer cancels (`pg_booking_staff_bell()`), after the name is replaced.
 - A hold already cancelled when its time was given back (status `cancelled`, `hold_until` > 0: `pg_booking_deposit_lapsed()`) gets `hold_until` 0 too (`pg_booking_erase_unlapse_where()`), so a deposit paid after the erasure only records the payment. Before, it rebooked the anonymised row as confirmed, with a new manage link and the created event (bug hunt, 2026-12-09).
