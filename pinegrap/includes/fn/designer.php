@@ -10715,6 +10715,8 @@ function pg_design_template_prepare_from($tpl, $user)
             'name'                 => $row['name'],
             'tree'                 => $starter ? null : $tree,
             'starter'              => $starter,
+            // Parts the template puts into the starter's layout.
+            'starter_add'          => ($starter && isset($w['starter_add'])) ? _pg_tpl_fill($w['starter_add'], $vars) : null,
             'system_region_config' => $row['system_region_config'],
         );
     }
@@ -11233,7 +11235,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
         $tree = ($kind !== '' && isset($starters[$kind]))
-            ? _pg_tpl_clean_starter($starters[$kind], 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
+            ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {
