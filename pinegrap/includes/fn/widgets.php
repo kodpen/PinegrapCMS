@@ -10079,13 +10079,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
-    // Where the money of a bank transfer still awaited goes.
-    pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     }
+    // Where the money of a bank transfer still awaited goes.
+    pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
 
     // The cancel and return request forms' parts (widgets_parts_forms.php):
     // their address, hidden fields and controls' names are the system's.

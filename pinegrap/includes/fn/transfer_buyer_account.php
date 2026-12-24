@@ -385,8 +385,7 @@ function pg_transfer_order_html($order_id)
 
 /**
  * The box in an order view widget's tree, on the page and in the designed
- * order e-mail: under the tree's messages, or at its top when it has no place
- * of the kind.
+ * order e-mail (pg_transfer_html_into_tree()).
  *
  * @param array $tree     changed in place
  * @param int   $order_id
@@ -394,8 +393,19 @@ function pg_transfer_order_html($order_id)
  */
 function pg_transfer_order_into_tree(array &$tree, $order_id)
 {
-    $html = pg_transfer_order_html($order_id);
+    pg_transfer_html_into_tree($tree, pg_transfer_order_html($order_id));
+}
 
+/**
+ * Put HTML under a tree's messages, or at its top when it has no place of the
+ * kind. Every node of the tree stays as it is. Pure.
+ *
+ * @param array  $tree changed in place
+ * @param string $html '' changes nothing
+ * @return void
+ */
+function pg_transfer_html_into_tree(array &$tree, $html)
+{
     if ($html === '') {
         return;
     }

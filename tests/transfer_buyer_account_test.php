@@ -128,6 +128,26 @@ function test_transfer_words_of_an_order_in_the_mail()
 	pg_assert_same("Pay by bank transfer to this account:\nIBAN: DE89 3704 0044 0532 0130 00\nPayment reference: 1042\nAmount to pay: €150.00", pg_transfer_text($words));
 }
 
+function test_transfer_box_in_an_order_view_tree_keeps_its_nodes()
+{
+	$card = array('type' => 'el', 'props' => array('tag' => 'div', '_bindings' => array('text' => '__payment_method')), 'children' => array());
+	$messages = array('type' => 'content', 'props' => array('contentType' => 'messages'), 'children' => array());
+
+	foreach (array(
+		'under the messages' => array(array($messages, $card), 1),
+		'at the top without them' => array(array($card), 0),
+	) as $label => $case) {
+		$tree = array('type' => 'root', 'children' => $case[0]);
+		pg_transfer_html_into_tree($tree, '');
+		pg_assert_same($case[0], $tree['children'], $label . ': nothing to say');
+
+		pg_transfer_html_into_tree($tree, '<p>box</p>');
+		$box = array_splice($tree['children'], $case[1], 1);
+		pg_assert_same('<p>box</p>', $box[0]['props']['html'], $label);
+		pg_assert_same($case[0], $tree['children'], $label . ': the payment card is as it was');
+	}
+}
+
 function test_transfer_without_the_erp_changes_nothing()
 {
 	if (defined('ERP_ENABLED') && ERP_ENABLED) {
