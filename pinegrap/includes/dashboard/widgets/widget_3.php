@@ -97,6 +97,12 @@ function pg_dashboard_widget_3($request, $user)
                 'vars' => $pg_count($quantity_total),
                 'suffix' => ($quantity_total == 1) ? '' : 's'));
 
+        // The value above counts the pieces that are not for sale too.
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= ' <span class="pg-ec-dot">&middot;</span> '
+                . h(lang(array('string' => '{var:1} more closed to sale', 'vars' => $pg_count($stock_summary['closed_pieces']))));
+        }
+
         // Only when there is something to act on. A steady "0
         // out of stock" is a phrase the eye learns to skip, and then the
         // day it says 3 it gets skipped too.
@@ -108,6 +114,10 @@ function pg_dashboard_widget_3($request, $user)
                     'vars' => $pg_count($out_of_stock_count),
                 ))
                 . '</span>';
+        }
+
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= '<div>' . pg_stock_closed_split_text($pg_money($stock_value - $stock_summary['closed_value']), $pg_money($stock_summary['closed_value']), $stock_summary['closed_pieces']) . '</div>';
         }
 
         // Average basket and the age of the last order: the two

@@ -21,7 +21,7 @@ description: ERP stock and cost from documents (4.77): which invoices change the
 - `erp_product_costs`: weighted average `avg_cost` and last purchase price `last_cost` / `last_cost_date`, in the home currency.
 - The average moves only with the purchase side: purchases, returns to the supplier and their cancellations. A sale leaves at the average and does not change it; its move records that cost for the margins.
 - Cost = the line's net (line total − discount, no VAT), converted with `erp_to_base()` on a foreign-currency invoice. Stock on hand before the product's first purchase invoice takes that purchase's cost, unless an opening cost was entered for it (`erp-start-mid-year-hunt.md`).
-- The average runs over the quantity on hand (with moves not yet applied) for a tracked product, over everything bought and not returned otherwise.
+- The average runs over the quantity on hand (closed locations too, with moves not yet applied) for a tracked product, over everything bought and not returned otherwise.
 - The editor prefills a purchase line with the last cost only on a home-currency document; on a foreign-currency bill the price is typed (the hint still shows the cost).
 
 Related: docs/memory/erp/erp-invoice-cancel-and-open-amount.md

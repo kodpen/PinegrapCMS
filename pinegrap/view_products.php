@@ -204,6 +204,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     $output_bulk_buttons = '<button type="button" value="Modify Selected" class="no-submit btn btn-sm btn-solid theme-primary" data-pg-modify-open><i class="bi bi-pencil me-1" aria-hidden="true"></i>' . lang('Modify Selected') . '</button>'
         . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h($catalog_bin ? lang(array('string' => 'Selected {var:1} will be moved to the Recycle Bin. They can be restored from the Recycle Bin in the Catalog Manager.', 'vars' => array(lang('products')))) : lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('products'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 
+    // The views of what runs out leave out what lies closed to sale.
+    $output_closed_note = '';
+
+    if (in_array($filter, array('low_stock_products', 'out_of_stock_products'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $output_closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_closed_note = ($output_closed_note !== '') ? '<p class="form-text">' . h($output_closed_note) . '</p>' : '';
+    }
+
     $output = '
     <div class="row">
             <div class="col-12">
@@ -225,6 +234,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                         </form>',
                     ),
                 )) . '
+                ' . $output_closed_note . '
                 <form name="form" id="view_products_form" action="edit_products.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="action">
