@@ -172,6 +172,12 @@ echo '<!DOCTYPE html>
   .body pre { background: #f6f8fa; padding: .6rem .8rem; border-radius: .4rem; white-space: pre-wrap; }
   .body .ws-chip { display: inline-block; padding: 0 .35em; border: 1px solid #d0d7de; border-radius: .35em; background: #f6f8fa; color: inherit; }
   .body i.bi, .body button, .body .ws-code-copy { display: none; }
+  .body .avatar { display: none; }
+  .body .ws-card-num, .body .ws-task-person, .body .pg-pill { margin-right: .4em; }
+  .body .ws-lb-chip, .body .ws-tf-badge { display: inline-block; margin: 0 .3em .2em 0; padding: 0 .45em; border: 1px solid #d0d7de; border-radius: .35em; font-size: .85em; overflow-wrap: anywhere; }
+  .body .ws-tf-badge-name { color: #57606a; }
+  .body .ws-tf-badge-name:not(:last-child)::after { content: ": "; }
+  .body .ws-tf-badge-name:last-child::before { content: "\2713\00a0"; }
   .body .ws-quote { margin: .5rem 0; padding-left: .8rem; border-left: 3px solid #d0d7de; color: #57606a; }
   .body .ws-checklist { list-style: none; padding-left: 0; }
   .body img { max-width: 100%; max-height: 20rem; height: auto; }

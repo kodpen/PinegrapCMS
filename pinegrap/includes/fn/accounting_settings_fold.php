@@ -28,8 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_accounting_fold_order()
 {
     return array(
-        'erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices',
-        'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
+        'erp', 'erp-sales', 'erp-orders', 'auto-receipts', 'erp-accounts', 'erp-currency', 'erp-notices',
+        'invoice', 'erp-rules', 'fiscal-year', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
     );
 }
 
@@ -48,6 +48,8 @@ function pg_accounting_fold_face($key)
             return array('name' => lang('Sales'), 'icon' => 'bi-shop-window', 'tone' => 'pg-tone-shop');
         case 'erp-orders':
             return array('name' => lang('Web orders'), 'icon' => 'bi-bag-check', 'tone' => 'pg-tone-teal');
+        case 'auto-receipts':
+            return array('name' => lang('Automatic receipts'), 'icon' => 'bi-receipt', 'tone' => 'pg-tone-teal');
         case 'erp-accounts':
             return array('name' => lang('Customer accounts'), 'icon' => 'bi-person-vcard', 'tone' => 'pg-tone-violet');
         case 'erp-currency':
@@ -58,6 +60,8 @@ function pg_accounting_fold_face($key)
             return array('name' => lang('E-Invoice'), 'icon' => 'bi-send-check', 'tone' => 'pg-tone-blue');
         case 'erp-rules':
             return array('name' => lang('Accounting rules'), 'icon' => 'bi-journal-check', 'tone' => 'pg-tone-violet');
+        case 'fiscal-year':
+            return array('name' => lang('Fiscal year'), 'icon' => 'bi-calendar3', 'tone' => 'pg-tone-blue');
         case 'late-fee':
             return array('name' => lang('Late payment fee'), 'icon' => 'bi-hourglass-split', 'tone' => 'pg-tone-rose');
         case 'remainder':
@@ -234,6 +238,34 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters
 }
 
 /**
+ * Automatic receipts' line: how many payment methods have a till, or
+ * that none is written. On without any, or with a till that can no longer be
+ * used, the row asks for attention.
+ *
+ * @param bool $on
+ * @param int  $named  payment methods with a till that can be used
+ * @param int  $broken named tills that cannot be used any more
+ * @return array line, pill, attention
+ */
+function pg_accounting_fold_auto_receipts($on, $named, $broken)
+{
+    if (!$on) {
+        $line = lang('Receipts are recorded by hand');
+    } elseif (((int) $named <= 0) && ((int) $broken <= 0)) {
+        $line = lang('No till is named yet');
+    } else {
+        $line = lang(array('string' => 'A till is named for {var:1} payment method{suffix:1}', 'vars' => (int) $named, 'suffix' => array(((int) $named === 1) ? '' : 's')))
+            . (((int) $broken > 0) ? ' · ' . lang(array('string' => '{var:1} till{suffix:1} cannot be used', 'vars' => (int) $broken, 'suffix' => array(((int) $broken === 1) ? '' : 's'))) : '');
+    }
+
+    return array(
+        'line'      => $line,
+        'pill'      => pg_accounting_fold_switch_pill((bool) $on),
+        'attention' => (bool) $on && (((int) $named <= 0) || ((int) $broken > 0)),
+    );
+}
+
+/**
  * Customer accounts' line: what a sale past the credit limit does, then
  * account prices in the store and paying on account when they are on.
  *
@@ -404,6 +436,21 @@ function pg_accounting_fold_rules($editable, $net, $code)
     return array(
         'line'      => ($net ? lang('Withheld VAT taken off') : lang('Withheld VAT shown beside'))
             . ' · ' . (($code !== '') ? lang(array('string' => 'exemption code {var:1}', 'vars' => array($code))) : lang('no exemption code')),
+        'pill'      => null,
+        'attention' => false,
+    );
+}
+
+/**
+ * The fiscal year's line: the day it starts on.
+ *
+ * @param string $start the day in words
+ * @return array line, pill, attention
+ */
+function pg_accounting_fold_fiscal_year($start)
+{
+    return array(
+        'line'      => lang(array('string' => 'Starts on {var:1}', 'vars' => array((string) $start))),
         'pill'      => null,
         'attention' => false,
     );
@@ -743,6 +790,15 @@ function pg_accounting_cards_help($card)
                     'title' => lang('Exemption code for zero-rated lines'),
                     'line' => lang('Written on a 0% e-document line whose product has no code; ask your accountant which fits.'),
                     'more' => lang('A 0% line on an e-document has to say why it carries no VAT. A line takes its product\'s code when the product has one, otherwise this one; empty leaves the line without a code. Which code fits your sales is for your accountant to say.'),
+                ),
+            );
+
+        case 'fiscal-year':
+            return array(
+                'intro' => array(
+                    'title' => lang('Fiscal year'),
+                    'line' => lang('Reports count the year from this day, document numbers still from 1 January; changing it renumbers nothing.'),
+                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. The years of the reports, and the start the reconciliation letter and the late payment fee propose, follow it. The VAT report and quarters keep the calendar year, and the yearly document numbers still count from 1 January. Changing the day renumbers nothing and rewrites no document.'),
                 ),
             );
 

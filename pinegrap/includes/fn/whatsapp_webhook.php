@@ -553,12 +553,13 @@ function pg_whatsapp_inbox_receive($event, $now)
 
     $inbox_id = (int) mysqli_insert_id(db::$con);
 
-    $notification_id = (int) create_notification(pg_whatsapp_inbox_notice($inbox_id, $event));
-
-    $ingested = pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);
-
-    // After the conversation: only it knows whether its holder was told.
-    pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event, is_array($ingested) && !empty($ingested['told']));
+    // A message of a conversation is told by the conversation alone
+    // (includes/workspace/mail_notice.php): to who may open it, one line
+    // however many messages come. A bell row of its own would show its text
+    // to everybody with the contacts right.
+    if (!pg_whatsapp_inbox_in_conversation(pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now))) {
+        pg_whatsapp_inbox_wake((int) create_notification(pg_whatsapp_inbox_notice($inbox_id, $event)), $inbox_id, $event);
+    }
 
     // Flows that start on "A WhatsApp message arrived", and the API's
     // webhooks; the payload names the message's type as type.
@@ -572,6 +573,20 @@ function pg_whatsapp_inbox_receive($event, $now)
     }
 
     return true;
+}
+
+/**
+ * Whether a received message belongs to a Workspace conversation, also when
+ * it is over the hourly limit of its number (held) or was there already.
+ * Not with the Workspace off or no channel chosen, nor from a user without a
+ * number. Pure.
+ *
+ * @param array|null $ingested pg_whatsapp_inbox_to_channel()
+ * @return bool
+ */
+function pg_whatsapp_inbox_in_conversation($ingested)
+{
+    return is_array($ingested) && in_array((string) ($ingested['status'] ?? ''), array('stored', 'held', 'duplicate'), true);
 }
 
 /**
@@ -591,16 +606,14 @@ function pg_whatsapp_inbox_wakes($kind)
 /**
  * Wakes the devices of whoever sees the bell row of a customer's message:
  * once for a burst, again for a message an hour later while the first is
- * unread (pg_notice_wakes()). Nobody by this row when the holder of the
- * conversation is told of the same message; the row is then marked for the
- * bell alone, so that the holder's own wake-up does not draw it as well.
+ * unread (pg_notice_wakes()). Nobody for a reaction or a correction: the row
+ * is then marked for the bell alone, so that no other wake-up draws it.
  *
  * @param int   $notification_id the bell row
  * @param int   $inbox_id        the whatsapp_inbox row
  * @param array $event           pg_whatsapp_webhook_events()'s message
- * @param bool  $holder_told
  */
-function pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event, $holder_told)
+function pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event)
 {
     if ((int) $notification_id <= 0) {
         return;
@@ -608,7 +621,7 @@ function pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event, $holder_tol
 
     require_once(PG_FUNCTIONS_DIR . '/includes/push.php');
 
-    if ($holder_told || !pg_whatsapp_inbox_wakes($event['kind'])) {
+    if (!pg_whatsapp_inbox_wakes($event['kind'])) {
         db_q("UPDATE notifications SET send_to = ? WHERE id = ?", array(PG_NOTICE_BELL_ONLY, (int) $notification_id));
 
         return;
@@ -692,8 +705,8 @@ function pg_whatsapp_inbox_stops($event)
 /**
  * Brings a kept message into the channel the WhatsApp card names, as a
  * conversation of the Workspace (includes/workspace/mail_phone.php). Nothing
- * while the Workspace is off or no channel is named; the bell notice and the
- * contact's history stay either way.
+ * while the Workspace is off or no channel is named: the message then has a
+ * bell row of its own. The contact's history keeps it either way.
  *
  * @param array $event      pg_whatsapp_webhook_events()'s message
  * @param int   $contact_id the contact the number matched, 0 for none

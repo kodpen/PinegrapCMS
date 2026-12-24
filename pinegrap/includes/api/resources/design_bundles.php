@@ -20,8 +20,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 // A bundle's page. $changed is whether a waiting replacement's live page was
-// published by hand since the copy, null when it was not asked. Pure.
-function api_design_bundle_page_present($item, $changed = null) {
+// published by hand since the copy, null when it was not asked; $changes is
+// pg_page_bundle_changes() of a page that was. Pure.
+function api_design_bundle_page_present($item, $changed = null, $changes = null) {
 
 	$live = (int)$item['live_page_id'];
 
@@ -36,6 +37,9 @@ function api_design_bundle_page_present($item, $changed = null) {
 		'changed_since' => ($changed === null) ? null : (bool)$changed,
 		'added_at'      => api_time(isset($item['added_at']) ? $item['added_at'] : 0),
 		'written_at'    => api_time(isset($item['written_at']) ? $item['written_at'] : 0),
+		'live_state'    => (is_array($changes) && ($changes['seen'] !== '')) ? (string)$changes['seen'] : null,
+		'compare_revision' => (is_array($changes) && ($changes['base_no'] > 0)) ? (int)$changes['base_no'] : null,
+		'changes'       => is_array($changes) ? array_map('api_design_bundle_change_present', array_values($changes['changes'])) : null,
 	);
 
 }
@@ -53,13 +57,42 @@ function api_design_bundle_page_schema() {
 		'changed_since' => 'boolean?',
 		'added_at'      => 'datetime?',
 		'written_at'    => 'datetime?',
+		'live_state'    => 'string?',
+		'compare_revision' => 'integer?',
+		'changes'       => 'DesignBundleChange[]?',
+	);
+
+}
+
+// One change of a live page since the copy (pg_page_bundle_changes_list()).
+// Pure.
+function api_design_bundle_change_present($change) {
+
+	return array(
+		'revision_no' => ((int)$change['revision_no'] > 0) ? (int)$change['revision_no'] : null,
+		'changed_at'  => api_time($change['at']),
+		'user'        => ((string)$change['user'] !== '') ? (string)$change['user'] : null,
+		'parts'       => array_values(array_map('strval', $change['parts'])),
+	);
+
+}
+
+function api_design_bundle_change_schema() {
+
+	return array(
+		'revision_no' => 'integer?',
+		'changed_at'  => 'datetime?',
+		'user'        => 'string?',
+		'parts'       => 'string[]',
 	);
 
 }
 
 // A bundle row. $pages are api_design_bundle_page_present() answers, null in
-// a list (one bundle's pages are read with it alone). Pure.
-function api_design_bundle_present($row, $pages = null) {
+// a list (one bundle's pages are read with it alone). $again is the bundle one
+// taken back was tried again in; $notes what a take-back or trying again says
+// about its drafts, null for every other answer. Pure.
+function api_design_bundle_present($row, $pages = null, $again = 0, $notes = null) {
 
 	$user = function ($id) {
 		return ((int)$id > 0) ? (int)$id : null;
@@ -82,6 +115,8 @@ function api_design_bundle_present($row, $pages = null) {
 		'failed_page_id' => $user($row['failed_page_id']),
 		'failed_reason'  => ((string)$row['failed_reason'] !== '') ? (string)$row['failed_reason'] : null,
 		'pages'          => is_array($pages) ? array_values($pages) : null,
+		'tried_again_in' => $user($again),
+		'notes'          => is_array($notes) ? array_values(array_map('strval', $notes)) : null,
 	);
 
 }
@@ -105,6 +140,8 @@ function api_design_bundle_schema() {
 		'failed_page_id' => 'integer?',
 		'failed_reason'  => 'string?',
 		'pages'          => 'DesignBundlePage[]?',
+		'tried_again_in' => 'integer?',
+		'notes'          => 'string[]?',
 	);
 
 }
@@ -296,24 +333,32 @@ function api_design_bundle_or_fail($id) {
 }
 
 // One bundle with its pages; a waiting replacement says whether its live page
-// changed since the copy.
-function api_design_bundle_answer($bundle_id) {
+// changed since the copy, and one that did who changed what.
+function api_design_bundle_answer($bundle_id, $notes = null) {
 
 	$bundle = api_design_bundle_or_fail($bundle_id);
 
 	$pages = array();
 
-	foreach (pg_page_bundle_items($bundle['id']) as $item) {
+	$items = pg_page_bundle_items($bundle['id']);
+
+	$answered = pg_page_bundle_carried_times(pg_page_bundle_history($bundle));
+
+	foreach ($items as $item) {
 
 		$changed = (((string)$item['status'] === 'waiting') && ((int)$item['live_page_id'] > 0))
 			? pg_page_bundle_item_changed($item)
 			: null;
 
-		$pages[] = api_design_bundle_page_present($item, $changed);
+		$pages[] = api_design_bundle_page_present($item, $changed, $changed
+			? pg_page_bundle_changes($item, isset($answered[(int)$item['id']]) ? $answered[(int)$item['id']] : 0)
+			: null);
 
 	}
 
-	return api_design_bundle_present($bundle, $pages);
+	$again = pg_page_bundle_tried_again_in($bundle, $items);
+
+	return api_design_bundle_present($bundle, $pages, $again ? (int)$again['id'] : 0, $notes);
 
 }
 
@@ -724,6 +769,101 @@ function api_design_bundles_take_back($params) {
 
 	}
 
+	api_ok(api_design_bundle_answer($bundle['id'], $done['notes']));
+
+}
+
+// "I have carried the changes over" of the Bundles screen: live_state is the
+// page's state as the caller read it.
+function api_design_bundles_pages_carried_over($params) {
+
+	api_design_bundles_ready();
+
+	$bundle = api_design_bundle_or_fail($params['id']);
+
+	$user = api_design_bundle_user(lang('Only administrators and designers can change a release bundle.'));
+
+	$check = pg_page_bundle_carried_check($bundle, $params['page_id'], $params['live_state'], $user);
+
+	api_design_bundle_carried_or_fail($check['code'], $check['error'], $params['page_id']);
+
+	api_dry_run_stop('carried_over', 'design_bundle_page', array('bundle_id' => (int)$bundle['id'], 'id' => (int)$params['page_id'], 'changed' => (bool)$check['write']));
+
+	$done = api_design_bundle_run($user, function () use ($bundle, $params, $user) {
+		return pg_page_bundle_carried_over($bundle, $params['page_id'], $params['live_state'], $user);
+	});
+
+	api_design_bundle_carried_or_fail($done['ok'] ? '' : $done['code'], $done['error'], $params['page_id']);
+
 	api_ok(api_design_bundle_answer($bundle['id']));
+
+}
+
+// The refusal of an answer by pg_page_bundle_carried_check()'s code; '' goes on.
+function api_design_bundle_carried_or_fail($code, $error, $item_id) {
+
+	if ($code === '') {
+		return;
+	}
+
+	if ($code === 'page') {
+
+		api_fail_not_found(lang('Page of the bundle'));
+
+	}
+
+	if ($code === 'changed') {
+
+		$error = lang('The page changed on the site again after live_state was read, so nothing was saved. Read the bundle again, carry the new change over too, then send the new live_state.');
+
+		api_fail(409, 'bundle_changed_since', $error, 'live_state', array(array('field' => (string)(int)$item_id, 'code' => 'changed', 'message' => $error)));
+
+	}
+
+	api_fail(409, ($code === 'gone') ? 'bundle_page_refused' : 'bundle_state', $error);
+
+}
+
+// "Try again" of the Bundles screen: the pages of a bundle taken back in a new
+// bundle; the one made before answers a second call.
+function api_design_bundles_try_again($params) {
+
+	api_design_bundles_ready();
+
+	$bundle = api_design_bundle_or_fail($params['id']);
+
+	$user = api_design_bundle_user(lang('Only administrators and designers can publish a release bundle.'));
+
+	$check = pg_page_bundle_again_check($bundle, $user);
+
+	if ($check['code'] !== '') {
+
+		api_fail(409, ($check['code'] === 'empty') ? 'bundle_empty' : 'bundle_state', $check['error']);
+
+	}
+
+	if ($check['existing']) {
+
+		api_ok(api_design_bundle_answer($check['existing']['id'], array()));
+
+	}
+
+	api_dry_run_stop('tried_again', 'design_bundle', array(
+		'id'    => (int)$bundle['id'],
+		'pages' => array_map('intval', array_column($check['plan']['take'], 'id')),
+		'notes' => array_column($check['plan']['skip'], 'text'),
+	));
+
+	$done = api_design_bundle_run($user, function () use ($bundle, $user) {
+		return pg_page_bundle_try_again($bundle, $user);
+	});
+
+	if (!$done['ok']) {
+
+		api_fail(409, ($done['code'] === 'empty') ? 'bundle_empty' : 'bundle_state', $done['error']);
+
+	}
+
+	api_ok(api_design_bundle_answer($done['id'], $done['notes']), $done['existing'] ? 200 : 201);
 
 }

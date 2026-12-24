@@ -301,8 +301,8 @@ function get_my_account_profile($properties = array()) {
                                         <td>' . $form->output_field(array('type'=>'tel', 'name'=>'business_fax', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
-                                        <td>VKN / TCKN</td>
-                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>'11', 'class'=>'software_input_text')) . '</td>
+                                        <td>' . h(pg_vat_tax_number_label()) . '</td>
+                                        <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>(string) pg_vat_tax_number_width(pg_erp_store_country()), 'class'=>'software_input_text')) . '</td>
                                     </tr>
                                     <tr>
                                         <td>' . lang('Tax Office') . '</td>
@@ -402,7 +402,7 @@ function get_my_account_profile($properties = array()) {
 
         $form->set('timezone', 'options', $timezone_options);
 
-        $form->set('tax_number', 'maxlength', 11);
+        $form->set('tax_number', 'maxlength', pg_vat_tax_number_width(pg_erp_store_country()));
         $form->set('tax_office', 'maxlength', 100);
 
         $system .= get_token_field();

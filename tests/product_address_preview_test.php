@@ -4,7 +4,7 @@
  *
  * Tests for the address the product screen previews in its search result
  * card (previewAddress() in assets/js/product_builder.js): it reads the one
- * accent table the server uses (pg_transliterate_ascii_table()), and its
+ * table of letters the server uses (pg_address_ascii_table()), and its
  * steps are the ones prepare_catalog_item_address_name() runs on save.
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,8 +22,8 @@ function pg_test_product_address_preview_source($path)
 	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $path);
 }
 
-// The table the page receives is the table the server transliterates with:
-// every accented letter comes out of pg_transliterate_to_ascii() as its value.
+// The common table, which the one the page receives starts with
+// (address_letters_test.php holds the rest): every accented letter comes out of pg_transliterate_to_ascii() as its value.
 function test_product_address_preview_table_round_trips()
 {
 	$table = pg_transliterate_ascii_table();
@@ -52,6 +52,7 @@ function test_product_address_preview_follows_the_save()
 	pg_assert_contains(".replace(/[^A-Za-z0-9\\[\\]_-]/g, '_')", $js, 'preview character class');
 	pg_assert_contains(".replace(/_{2,}/g, '_')", $js, 'preview collapses separators');
 	pg_assert_contains(".replace(/^_+|_+\$/g, '')", $js, 'preview trims separators');
+	pg_assert_contains('.slice(0, 245)', $js, 'preview cuts where the save cuts');
 	pg_assert_contains("|| 'item'", $js, 'preview falls back to item');
 	pg_assert_contains('cfg.asciiTable', $js, 'preview reads the shared table');
 	pg_assert_contains('cfg.storedAddress', $js, 'preview reads the stored address');
@@ -59,6 +60,6 @@ function test_product_address_preview_follows_the_save()
 
 	$screen = pg_test_product_address_preview_source('product_builder.php');
 
-	pg_assert_contains("asciiTable: ' . str_replace('</', '<\\/', encode_json(pg_transliterate_ascii_table()))", $screen, 'screen passes the table');
+	pg_assert_contains("asciiTable: ' . str_replace('</', '<\\/', encode_json(pg_address_ascii_table()))", $screen, 'screen passes the table');
 	pg_assert_contains('storedAddress:', $screen, 'screen passes the stored address');
 }

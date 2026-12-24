@@ -212,25 +212,7 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                // prepare product description for error
-                $product_description = '';
-                
-                // if there is a name, then add it to the description
-                if ($name != '') {
-                    $product_description .= $name;
-                }
-                
-                // if there is a short description, then add it to the description
-                if ($short_description != '') {
-                    // if the description is not blank, then add separator
-                    if ($product_description != '') {
-                        $product_description .= ' - ';
-                    }
-                    
-                    $product_description .= $short_description;
-                }
-                
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_description))));
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($short_description, $name)))), false);
             }
             
         // else product was not found, so prepare error

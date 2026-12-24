@@ -83,8 +83,8 @@ function pg_notification_data_kinds()
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
 // given to one (mail_assigned), its customer wrote again to its holder
-// (mail_customer), an e-mail one wrote could not be sent (mail_unsent), a
-// conversation set aside with Remind me later came back (mail_remind), no
+// (mail_customer) or wrote in one nobody holds (mail_unheld), an e-mail one
+// wrote could not be sent (mail_unsent), a conversation set aside with Remind me later came back (mail_remind), no
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
@@ -95,7 +95,7 @@ function pg_notification_data_kinds()
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
+	return array('mail_assigned', 'mail_customer', 'mail_unheld', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
 		'stand_in_named', 'stand_in_moved', 'stand_in_released');
 }
 
@@ -2241,7 +2241,7 @@ function pg_notification_button($action, $kind = '', $join = '')
 		return 'approve';
 	}
 
-	if (in_array($kind, array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer'), true)) {
+	if (in_array($kind, array('mention', 'thread', 'guest_message', 'question_asked', 'mail_assigned', 'mail_customer', 'mail_unheld'), true)) {
 		return 'reply';
 	}
 

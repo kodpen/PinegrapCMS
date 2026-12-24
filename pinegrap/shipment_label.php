@@ -185,18 +185,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         // label_driver: the carrier chooser's pick, weighed by
         // pg_shipment_label_chosen_driver(); a return label ignores it.
         $chosen = ($match[1] === 'create' && is_scalar($_POST['label_driver'] ?? null)) ? (string) $_POST['label_driver'] : '';
-        // confirm_no_collection: the yes to the order screen's question for
-        // a cash-on-delivery order whose carrier does not collect.
-        $confirmed = ($match[1] === 'create') && (($_POST['confirm_no_collection'] ?? '') === '1');
-        $result = pg_shipment_label_create((int) $match[2], USER_ID, $match[1] === 'return', $chosen, $confirmed);
+        // The yeses to the order screen's questions: a cash-on-delivery order
+        // whose carrier does not collect (confirm_no_collection), a box with
+        // units refunded before sending (confirm_refunded).
+        $confirm_names = pg_shipment_label_confirm_names();
+        $confirmed = ($match[1] === 'create') ? array_values(array_filter($confirm_names, function ($name) {
+            return ($_POST[$name] ?? '') === '1';
+        })) : array();
+        $result = pg_shipment_label_create((int) $match[2], USER_ID, $match[1] === 'return', $chosen,
+            in_array('confirm_no_collection', $confirmed, true), in_array('confirm_refunded', $confirmed, true));
         $notice = lang(array('string' => 'The shipping label was created. Tracking number: {var:1}', 'vars' => array(h($result['number']))))
             . (!empty($result['collect_text']) ? ' ' . lang(array('string' => 'The carrier collects {var:1} on delivery.', 'vars' => array(h($result['collect_text'])))) : '')
             . (!empty($result['uncollected_text']) ? ' ' . lang(array('string' => 'Issued without collection: {var:1} will not be collected on delivery.', 'vars' => array(h($result['uncollected_text'])))) : '');
 
         // The refusal comes back as a warning, and the order screen asks
         // whether to create the label anyway (pg_shipment_label_confirm_take()).
-        if (($result['code'] ?? '') === 'cod_not_collected') {
-            pg_shipment_label_confirm_keep($order_id, $match[0], $chosen, $result['error']);
+        if (isset($confirm_names[$result['code'] ?? ''])) {
+            pg_shipment_label_confirm_keep($order_id, $match[0], $chosen, $result['error'], array_merge($confirmed, array($confirm_names[$result['code']])));
             $liveform->add_warning(h($result['error']));
             go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')));
         }

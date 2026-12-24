@@ -96,7 +96,7 @@ function test_duplicate_product_copies_everything()
 	pg_assert_contains("\" . \$extra['values'] . \"", $body);
 	pg_assert_contains('FROM products_images_xref WHERE product = ', $body);
 	pg_assert_contains('INSERT INTO products_images_xref (product, file_name)', $body);
-	pg_assert_contains('pg_bundle_items_save($new_product_id, pg_bundle_items($id));', $body);
+	pg_assert_contains('pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);', $body);
 	pg_assert_contains('pg_bundle_refresh($new_product_id);', $body);
 	pg_assert_true(strpos($body, '$is_bundle = !empty($row[\'bundle\']);') < strpos($body, 'while ($row = '),
 		'the bundle switch is read before the zone loop reuses $row');

@@ -663,7 +663,7 @@ function erp_purchase_order_template()
 }
 
 /**
- * The order as a complete HTML document.
+ * The order as a complete HTML document, in the supplier's language.
  *
  * @param int $order_id
  * @return string|false
@@ -676,9 +676,11 @@ function erp_purchase_order_html($order_id)
         return false;
     }
 
-    $data = erp_invoice_document_data(0, erp_purchase_order_document_source($order));
+    return erp_outsider_lang(erp_account_language($order['account_id']), function () use ($order) {
+        $data = erp_invoice_document_data(0, erp_purchase_order_document_source($order));
 
-    return ($data === false) ? false : erp_template_render(erp_purchase_order_template(), $data);
+        return ($data === false) ? false : erp_template_render(erp_purchase_order_template(), $data);
+    });
 }
 
 /**
@@ -695,7 +697,7 @@ function erp_purchase_order_file_name($order)
 }
 
 /**
- * What a new e-mail of the order starts with.
+ * What a new e-mail of the order starts with, in the supplier's language.
  *
  * @param array $order
  * @return array ['to', 'subject', 'message']
@@ -703,15 +705,18 @@ function erp_purchase_order_file_name($order)
 function erp_purchase_order_mail_defaults($order)
 {
     $to = trim((string) ($order['invoice_email'] ?? ''));
-    $expected = ((string) $order['expected_date'] > '0000-00-00')
-        ? lang(array('string' => 'We would like to receive it by {var:1}.', 'vars' => prepare_form_data_for_output((string) $order['expected_date'], 'date', false)))
-        : '';
 
-    return array(
-        'to' => ($to !== '') ? $to : trim((string) ($order['account_email'] ?? '')),
-        'subject' => ORGANIZATION_NAME . ' - ' . lang('Purchase order') . ' ' . (string) $order['full_number'],
-        'message' => trim(lang('Please find our purchase order attached and confirm it by replying to this e-mail.') . ' ' . $expected),
-    );
+    return erp_outsider_lang(erp_account_language($order['account_id'] ?? 0), function () use ($order, $to) {
+        $expected = ((string) $order['expected_date'] > '0000-00-00')
+            ? lang(array('string' => 'We would like to receive it by {var:1}.', 'vars' => erp_document_date($order['expected_date'])))
+            : '';
+
+        return array(
+            'to' => ($to !== '') ? $to : trim((string) ($order['account_email'] ?? '')),
+            'subject' => ORGANIZATION_NAME . ' - ' . lang('Purchase order') . ' ' . (string) $order['full_number'],
+            'message' => trim(lang('Please find our purchase order attached and confirm it by replying to this e-mail.') . ' ' . $expected),
+        );
+    });
 }
 
 /**
@@ -774,6 +779,9 @@ function erp_purchase_order_mail_send($order_id, $to, $subject, $message, $user_
     }
 
     $file = erp_purchase_order_file_name($order) . '.pdf';
+    $body = erp_outsider_lang(erp_account_language($order['account_id']), function () use ($order, $message, $sender) {
+        return erp_purchase_order_mail_html($order, $message, $sender);
+    });
     $sent = email(array(
         'to' => $addresses['addresses'],
         'from_name' => ORGANIZATION_NAME,
@@ -781,7 +789,7 @@ function erp_purchase_order_mail_send($order_id, $to, $subject, $message, $user_
         'reply_to' => $sender,
         'subject' => $subject,
         'format' => 'html',
-        'body' => erp_purchase_order_mail_html($order, $message, $sender),
+        'body' => $body,
         'type' => 'system',
         'attachments' => array(
             array('name' => $file, 'content' => $pdf, 'type' => 'application/pdf'),
@@ -821,11 +829,11 @@ function erp_purchase_order_mail_html($order, $message, $sender)
 
     $rows = array(
         array(lang('Purchase order'), (string) $order['full_number']),
-        array(lang('Date'), prepare_form_data_for_output((string) $order['issue_date'], 'date', false)),
+        array(lang('Date'), erp_document_date($order['issue_date'])),
     );
 
     if ((string) $order['expected_date'] > '0000-00-00') {
-        $rows[] = array(lang('Expected delivery'), prepare_form_data_for_output((string) $order['expected_date'], 'date', false));
+        $rows[] = array(lang('Expected delivery'), erp_document_date($order['expected_date']));
     }
 
     $rows[] = array(lang('Total'), erp_money_out_currency((int) $order['grand_total'], (string) $order['currency']));

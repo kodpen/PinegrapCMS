@@ -2101,7 +2101,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
  * another field (pg_cf_address_sources() changes), renames every record, as
  * the classic page and field screens do (edit_page.php, edit_field.php).
  * While the setting stays on, a record that still has no name (written while
- * it was off, or through the API) gets one. Returns how many records were
+ * it was off, or through the API) gets one; not one whose title is in another
+ * alphabet, which is named at its own next save. Returns how many records were
  * given a name.
  */
 function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
@@ -2117,7 +2118,8 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
     // Every record when the names may all be stale; otherwise only the
     // unnamed ones that have a slug or a title to be named after, so a save
     // does not walk the records that never will.
-    if (!$was_pretty || (string)$sources_before !== $sources_now) {
+    $every = !$was_pretty || (string)$sources_before !== $sources_now;
+    if ($every) {
         $records = db_items(
             "SELECT id FROM forms
              WHERE page_id = '$page_id'
@@ -2134,7 +2136,7 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
     }
     $named = 0;
     foreach ((array)$records as $record) {
-        if (update_submitted_form_address_name($record['id']) !== '') $named++;
+        if (update_submitted_form_address_name($record['id'], $every) !== '') $named++;
     }
     return $named;
 }
@@ -7650,17 +7652,27 @@ function pg_cf_form_writes_to_submitter($settings)
  * all read room under the limit and all pass. A refused submission is
  * counted too. Fails open: a counter that cannot be written returns 0.
  *
+ * With $address_full the per-address row ('cfr') refuses nothing: a stranger
+ * who typed a customer's address a few times would close every form to that
+ * customer for the day. It is handed back there instead, and the rows after
+ * it are counted, as the submission is taken (pg_cf_address_limit_outcome()).
+ *
  * Runs before the form's hook code, so a hook that ends the request (go(),
  * exit) cannot skip the count.
  *
  * @param array         $rows   pg_cf_throttle_subjects()
  * @param callable|null $record (subject, scope, window) => new total;
  *                              waf_rate_record() when null
+ * @param array         $address_full receives the per-address row when it is
+ *                              over its limit; without it that row refuses
+ *                              as the others do
  * @return array The row over its limit, or an empty array
  */
-function pg_cf_throttle_take($rows, $record = null)
+function pg_cf_throttle_take($rows, $record = null, &$address_full = null)
 {
     $live = ($record === null);
+    $hands_back = (func_num_args() > 2);
+    $address_full = array();
 
     if ($live) {
         if (!function_exists('waf_rate_record')) {
@@ -7674,6 +7686,11 @@ function pg_cf_throttle_take($rows, $record = null)
 
     foreach ($rows as $row) {
         if ((int) call_user_func($record, $row['subject'], $row['scope'], $row['window']) > $row['limit']) {
+            if ($hands_back && ($row['scope'] === 'cfr')) {
+                $address_full = $row;
+                continue;
+            }
+
             $full = $row;
             break;
         }
@@ -7690,12 +7707,15 @@ function pg_cf_throttle_take($rows, $record = null)
 
 /**
  * Log a refusal by a form limit in the firewall log and in data/firewall.log,
- * so a limit never refuses silently.
+ * so a limit never refuses silently. A submission taken without writing to
+ * its address (pg_cf_address_limit_outcome()) is no refusal: it gets the
+ * firewall log's line alone, as a DENY line may ban the visitor's address.
  *
- * @param array $row The row over its limit, from pg_cf_throttle_take()
+ * @param array $row     The row over its limit, from pg_cf_throttle_take()
+ * @param bool  $refused
  * @return void
  */
-function pg_cf_throttle_log($row)
+function pg_cf_throttle_log($row, $refused = true)
 {
     $rule = 'form-' . $row['scope'];
 
@@ -7703,9 +7723,104 @@ function pg_cf_throttle_log($row)
         waf_log_event('rate', $rule, 'rate', 5, 'custom_form.php', (int) $row['limit'] . (($row['window'] >= 86400) ? '/day' : '/hour'));
     }
 
-    if (function_exists('waf_text_log') && function_exists('waf_client_ip')) {
+    if ($refused && function_exists('waf_text_log') && function_exists('waf_client_ip')) {
         waf_text_log('DENY', waf_client_ip(), array('status' => 429, 'rule' => $rule));
     }
+}
+
+/**
+ * What becomes of a submission whose typed address is over its limit for the
+ * day. The one place that decides it; pure.
+ *
+ *   ''      the address has room: nothing changes
+ *   hold    the submission is stored and staff are told, and nothing is
+ *           mailed to, subscribed with or registered for the address
+ *   paid    a fee is paid online and the form sets nothing up for the address
+ *           before that: the submission goes on, and what the form writes to
+ *           the address goes once the fee is paid, the receipt included
+ *   refuse  a fee is owed, and the form would subscribe or register the
+ *           address or mail it before the money comes (an offline payment):
+ *           held back, a payer would be left without what the fee is for
+ *
+ * @param array      $full     the per-address row over its limit, or empty
+ * @param array|null $fee      pg_form_payment_check(), null for no fee
+ * @param array      $settings contact_group_id, auto_registration, membership
+ * @return string
+ */
+function pg_cf_address_limit_outcome($full, $fee, array $settings)
+{
+    if (!$full) {
+        return '';
+    }
+
+    if ($fee === null) {
+        return 'hold';
+    }
+
+    $sets_up = !empty($settings['contact_group_id']) || !empty($settings['auto_registration']) || !empty($settings['membership']);
+
+    return ($sets_up || ((string) ($fee['method'] ?? '') === 'Offline Payment')) ? 'refuse' : 'paid';
+}
+
+/**
+ * Keeps, in the audit trail, that a submission wrote nothing to its address
+ * and why: Edit Submitted Form shows it (pg_cf_address_limit_note()). No
+ * address is stored.
+ *
+ * @param int    $form_id
+ * @param string $reference_code
+ * @param string $outcome hold or paid, pg_cf_address_limit_outcome()
+ * @param int    $limit   submissions an address may send a day
+ * @return void
+ */
+function pg_cf_address_limit_keep($form_id, $reference_code, $outcome, $limit)
+{
+    pg_audit('mail_held', 'submitted_form', (int) $form_id, array(), array('outcome' => (string) $outcome, 'limit' => (int) $limit), (string) $reference_code);
+}
+
+/**
+ * The sentence of such a submission for staff, '' for any other. Pure.
+ *
+ * @param array|null $kept outcome and limit, as kept
+ * @return string plain text
+ */
+function pg_cf_address_limit_sentence($kept)
+{
+    $outcome = is_array($kept) ? (string) ($kept['outcome'] ?? '') : '';
+    $limit = is_array($kept) ? (int) ($kept['limit'] ?? 0) : 0;
+
+    if ($outcome === 'hold') {
+        return lang(array('string' => 'Held back: the e-mail address was already used {var:1} times that day, so nothing was sent to it and it was not subscribed or registered.', 'vars' => array($limit)));
+    }
+
+    if ($outcome === 'paid') {
+        return lang(array('string' => 'Held back until the payment: the e-mail address was already used {var:1} times that day.', 'vars' => array($limit)));
+    }
+
+    return '';
+}
+
+/**
+ * pg_cf_address_limit_sentence() of a stored submission.
+ *
+ * @param int    $form_id
+ * @param string $reference_code the record's own; an id used again after a
+ *                               delete names another submission
+ * @return string plain text, '' for none
+ */
+function pg_cf_address_limit_note($form_id, $reference_code)
+{
+    if (((int) $form_id <= 0) || !pg_audit_ready()) {
+        return '';
+    }
+
+    $json = db_value(
+        "SELECT after_json FROM audit_log
+        WHERE (entity_type = 'submitted_form') AND (entity_id = '" . (int) $form_id . "')
+            AND (action = 'mail_held') AND (label = '" . e((string) $reference_code) . "')
+        ORDER BY id DESC LIMIT 1");
+
+    return pg_cf_address_limit_sentence(json_decode((string) $json, true));
 }
 
 /**

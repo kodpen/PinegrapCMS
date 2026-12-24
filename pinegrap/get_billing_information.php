@@ -673,7 +673,7 @@ function get_billing_information($properties) {
                         <td>' . $form->output_field(array('type'=>'email', 'name'=>'billing_email_address', 'maxlength'=>'100', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
-                        <td>' . h(lang('VKN / TCKN')) . '</td>
+                        <td>' . h(pg_vat_tax_number_label()) . '</td>
                         <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>(string) pg_vat_tax_number_width(pg_erp_store_country()), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>

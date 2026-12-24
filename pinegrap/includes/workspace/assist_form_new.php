@@ -261,7 +261,8 @@ function ws_assist_fn_read_fields($rows)
 }
 
 /**
- * The address of a new form's or page's: its name in plain letters, words
+ * The address of a new form's or page's: its name in plain letters (the
+ * table every address is made with, then what intl knows beside it), words
  * joined by hyphens, at most 60 characters; $none when no letter is left.
  * Pure.
  *
@@ -271,7 +272,7 @@ function ws_assist_fn_read_fields($rows)
  */
 function ws_assist_fn_address($name, $none = 'form')
 {
-    $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(ws_assist_fn_fold(mb_strtolower((string) $name, 'UTF-8')))), '-');
+    $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(ws_assist_fn_fold(pg_address_to_ascii($name)))), '-');
     $slug = trim(substr($slug, 0, 60), '-');
 
     return ($slug === '') ? (string) $none : $slug;

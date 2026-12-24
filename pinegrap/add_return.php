@@ -440,7 +440,7 @@ if ($order_id <= 0) {
                             <hr>
                             <div class="fw-semibold">' . h($customer) . '</div>
                             ' . (($mail_to !== '') ? '<div><a href="mailto:' . h($mail_to) . '">' . h($mail_to) . '</a></div>' : '') . '
-                            ' . (((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
+                            ' . (((string) $order['billing_phone_number'] !== '') ? '<div>' . pg_phone_call_link($order['billing_phone_number']) . '</div>' : '') . '
                         </div>
                     </div>
                     <div class="card mb-7">

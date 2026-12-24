@@ -103,7 +103,10 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
         // create-only fields as fields.
-        if (($spec === null) && ((string) $action === 'create') && !empty($kind['create_reversible'])) {
+        // Named in a list, only those of them.
+        $goes_back = $kind['create_reversible'] ?? false;
+
+        if (($spec === null) && ((string) $action === 'create') && (is_array($goes_back) ? in_array((string) $field, $goes_back, true) : !empty($goes_back))) {
             $spec = $kind['create'][(string) $field] ?? null;
         }
 
@@ -248,7 +251,8 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
- * @return array|null action (update | delete | bulk), fields (name, from, to: the
+ * @return array|null action (update | delete | bulk), task (what a task's change
+ *                    kept, task_whole.php), fields (name, from, to: the
  *                    value the record should hold now, the one it gets back;
  *                    to_engines: the engines a translation's texts are
  *                    written back with, when the change kept them)
@@ -277,6 +281,13 @@ function ws_agent_undo_reverse($row, $types = null)
         }
     } elseif ($action !== 'update') {
         return null;
+    }
+
+    // A task's change kept every part it altered, the steps too.
+    $kept = ws_task_whole_kept($row);
+
+    if ($kept !== null) {
+        return array('action' => ($action === 'create') ? 'delete' : 'update', 'fields' => array(), 'task' => $kept);
     }
 
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
@@ -600,6 +611,13 @@ function ws_agent_change_undo($viewer, $change_id)
         return $fail(lang('The record changed after this change, so it cannot be undone.'));
     }
 
+    // A task somebody changed since, in a part this change wrote.
+    if (isset($reverse['task']) && ws_task_whole_moved_on((int) $change['record_id'], $reverse['task']['after'])) {
+        $release();
+
+        return $fail(lang('The record changed after this change, so it cannot be undone.'));
+    }
+
     $values = ($reverse['action'] === 'delete') ? array() : $laid['values'];
     $opt_in_plan = ($type === 'contact') ? ws_contact_opt_in_plan($change, (array) $laid['record']) : null;
 
@@ -615,9 +633,28 @@ function ws_agent_change_undo($viewer, $change_id)
         $values['__opt_in'] = $opt_in_plan;
     }
 
-    $done = ($type === 'own_plan')
-        ? ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values)
-        : ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
+    // The cancelled dates a moved event lost are cancelled again with it.
+    if (($type === 'calendar_event') && ($reverse['action'] !== 'delete')) {
+        $dates_back = ws_change_calendar_event_dates_back(json_decode((string) $change['fields'], true), (array) $laid['record']);
+
+        if ($dates_back === false) {
+            $release();
+
+            return $fail(lang('The record changed after this change, so it cannot be undone.'));
+        }
+
+        if ($dates_back !== null) {
+            $values['__dates_back'] = $dates_back;
+        }
+    }
+
+    if ($type === 'own_plan') {
+        $done = ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values);
+    } elseif (isset($reverse['task']) && ($reverse['action'] === 'update')) {
+        $done = ws_task_whole_back($viewer, (int) $change['record_id'], (array) $reverse['task']['before']);
+    } else {
+        $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
+    }
 
     if (!$done['ok']) {
         $release();

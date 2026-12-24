@@ -154,6 +154,62 @@ function erp_invoice_search_date($term)
 }
 
 /**
+ * The accounts a word names: by the title, the tax number, the e-mail address
+ * or the phone number, however that is written. Invoices and quotes ask it.
+ *
+ * @param string      $term
+ * @param string|null $turkish as pg_list_search_where() takes it
+ * @return array array('sql' => a SELECT of account ids, 'params')
+ */
+function erp_document_search_account_where($term, $turkish = null)
+{
+    $where = pg_list_search_where(array($term), array(
+        'sa.title',
+        'sa.tax_number',
+        'sa.email',
+        'sa.phone',
+        pg_phone_search_column('sa.phone'),
+    ), array(), $turkish);
+
+    return array('sql' => 'SELECT sa.id FROM erp_accounts sa WHERE ' . $where['sql'], 'params' => $where['params']);
+}
+
+/**
+ * The words of a document list's search box as one condition. Every word has
+ * to be found; a word starting with ! has to be missing, as in the panel's
+ * other lists (pg_list_table_search_where()). A phone number typed with
+ * spaces is one word. Invoices and quotes ask it.
+ *
+ * @param string   $search     erp_invoice_search_text()
+ * @param callable $term_where the condition of one word: array('sql', 'params')
+ * @return array array('sql' => '' without a word, 'params')
+ */
+function erp_document_search_where($search, $term_where)
+{
+    $parts = array();
+    $params = array();
+
+    foreach (pg_list_search_terms($search, true) as $term) {
+        $missing = (substr($term, 0, 1) === '!');
+
+        if ($missing) {
+            $term = str_replace('"', '', substr($term, 1));
+
+            if (mb_strlen($term, 'UTF-8') < 2) {
+                continue;
+            }
+        }
+
+        $where = call_user_func($term_where, $term);
+        // An empty column makes the comparison NULL; the row stays in.
+        $parts[] = $missing ? ('NOT COALESCE(' . $where['sql'] . ', 0)') : $where['sql'];
+        $params = array_merge($params, $where['params']);
+    }
+
+    return array('sql' => implode(' AND ', $parts), 'params' => $params);
+}
+
+/**
  * The condition of one word: in the invoice itself, in one of its lines, in
  * its account or in its order.
  *
@@ -180,29 +236,21 @@ function erp_invoice_search_term_where($term, array $labels)
         array('expr' => 'i.due_date', 'term' => 'erp_invoice_search_date'),
     ), $labels);
     $line = pg_list_search_where(array($term), array('sl.description'));
-    $account = pg_list_search_where(array($term), array(
-        'sa.title',
-        'sa.tax_number',
-        'sa.email',
-        'sa.phone',
-        pg_phone_search_column('sa.phone'),
-    ));
+    $account = erp_document_search_account_where($term);
     $order = pg_list_search_where(array($term), array('so.order_number'));
 
     return array(
         'sql' => '(' . $own['sql']
             . ' OR i.id IN (SELECT sl.invoice_id FROM erp_invoice_items sl WHERE ' . $line['sql'] . ')'
-            . ' OR i.account_id IN (SELECT sa.id FROM erp_accounts sa WHERE ' . $account['sql'] . ')'
+            . ' OR i.account_id IN (' . $account['sql'] . ')'
             . ' OR i.order_id IN (SELECT so.id FROM orders so WHERE ' . $order['sql'] . '))',
         'params' => array_merge($own['params'], $line['params'], $account['params'], $order['params']),
     );
 }
 
 /**
- * The condition of the register's search box over every invoice (alias i).
- * Every word has to be found; a word starting with ! has to be missing, as in
- * the panel's other lists (pg_list_table_search_where()). A phone number
- * typed with spaces is one word.
+ * The condition of the register's search box over every invoice (alias i),
+ * its words read by erp_document_search_where().
  *
  * @param string $search erp_invoice_search_text()
  * @param array  $labels as erp_invoice_search_term_where() takes them
@@ -210,25 +258,7 @@ function erp_invoice_search_term_where($term, array $labels)
  */
 function erp_invoice_search_where($search, array $labels = array())
 {
-    $parts = array();
-    $params = array();
-
-    foreach (pg_list_search_terms($search, true) as $term) {
-        $missing = (substr($term, 0, 1) === '!');
-
-        if ($missing) {
-            $term = str_replace('"', '', substr($term, 1));
-
-            if (mb_strlen($term, 'UTF-8') < 2) {
-                continue;
-            }
-        }
-
-        $where = erp_invoice_search_term_where($term, $labels);
-        // An empty column makes the comparison NULL; the row stays in.
-        $parts[] = $missing ? ('NOT COALESCE(' . $where['sql'] . ', 0)') : $where['sql'];
-        $params = array_merge($params, $where['params']);
-    }
-
-    return array('sql' => implode(' AND ', $parts), 'params' => $params);
+    return erp_document_search_where($search, function ($term) use ($labels) {
+        return erp_invoice_search_term_where($term, $labels);
+    });
 }

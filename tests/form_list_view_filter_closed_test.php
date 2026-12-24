@@ -112,8 +112,8 @@ function test_classic_list_edit_screen_keeps_and_names_the_filter()
 {
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_form_list_view.php');
 	pg_assert_contains("pg_form_list_view_filter_problem(\$filter, \$form_fields, \$standard_fields)", $screen);
-	pg_assert_contains("['filter_' . \$i . '_field'] ?? '', \$standard_fields, \$filter_field_ids)", $screen);
-	pg_assert_contains("['order_by_' . \$number] ?? '', \$standard_fields, \$form_field_ids,", $screen);
+	pg_assert_contains("['filter_' . \$i . '_field'] ?? '', \$filter_field_ids)", $screen);
+	pg_assert_contains("['order_by_' . \$number] ?? '', \$form_field_ids,", $screen);
 	pg_assert_contains('if (!in_array($operator, pg_form_list_view_filter_operators(), true)) {', $screen);
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');

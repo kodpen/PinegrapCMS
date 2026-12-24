@@ -12,7 +12,7 @@ module: list_table, submitted_form_list
 - Submitted forms' rows: the name links to the form (`data-pg-open`); the contact sorts by `CONCAT(last_name, ' ', first_name)`; `created` is `forms.submitted_timestamp`. Delete Selected posts `selection` to `delete_submitted_forms.php` (`pg_submitted_form_list_selected_ids()`); Form Editor and Status: `submitted-forms-bulk-editor-status.md`.
 - Products (`view_products`, `pg_product_list_source()`, TD7b): quick edit (`ui/product-list-paging.md`). Modify Selected, Assign Barcodes and Delete Selected post `selection` + `list_params` to `edit_products.php` (`pg_product_list_selected_ids()`). No `created` (products keep only the last change).
 
-- Orders, gift cards, key codes and shipping methods (TD8a), printed whole with quick edit: `ui/list-table-commerce-lists.md`.
+- Orders, gift cards, key codes, shipping methods: `ui/list-table-commerce-lists.md`.
 - Printed whole in browser mode (`pg_list_table_printed()`, TD9a): menus (`view_menus.php`, the name opens the menu's items) and short links (`view_short_links.php`, the name opens the editor, a Visit column for a link with an address). No bulk actions.
 - Printed whole, TD9b: themes, containers, comments (verified and question filters stay server filters; the box searches the rows), styles (Delete Selected posts `styles[]` to `delete_styles.php`; a classic style's "Open in the visual designer" is an actions column) and design files (Modify Selected and Delete Selected post `files[]` to `edit_files.php`; thumbnails through `data-pg-thumb`; a file in an archived folder is an italic row). The name opens the editor (`data-pg-open`).
 

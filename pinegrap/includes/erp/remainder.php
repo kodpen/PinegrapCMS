@@ -473,7 +473,7 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
         return $fail(lang('The allocation could not be found.'));
     }
 
-    if (!erp_unsettle($settlement_id) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by)) {
+    if (!erp_unsettle($settlement_id) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by, date('Y-m-d'))) {
         return $undo();
     }
 

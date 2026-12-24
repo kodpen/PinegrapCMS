@@ -22,7 +22,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
 /**
  * The sample orders: each order row with its addresses (ship_to_id =>
- * ship_date, delivery_date, lines, parcels as number => status).
+ * ship_date, delivery_date, lines, parcels as number => status; a number
+ * that starts with LBL is a bought label's own).
  */
 function _order_list_quick_samples()
 {
@@ -88,7 +89,32 @@ function _order_list_quick_samples()
 		36 => array('refund_notes' => array('lines:3611=1'), 'returned' => array(3611 => 1)) + $order('complete', 'Credit/Debit Card', 1, 1000, array(361 => $address($none, $none, array($line(2, 1)), array('D36' => 'delivered')))),
 		// A quantity stored without its mark counts as typed.
 		37 => $order('complete', 'Credit/Debit Card', 1, 1000, array(371 => $address($none, $none, array($line(2, 1, 0)), array('D37' => 'delivered')))),
+		// Order 38 and on: a bought label, which has left once it moved.
+		38 => $order('complete', 'Credit/Debit Card', 1, 1000, array(381 => $address($none, $none, array($line(3, 0, 0)), array('LBL38' => 'created')))),
+		39 => $order('complete', 'Credit/Debit Card', 1, 1000, array(391 => $address($none, $none, array($line(3, 0, 0)), array('LBL39' => 'in_transit')))),
+		40 => $order('complete', 'Credit/Debit Card', 1, 1000, array(401 => $address($none, $none, array($line(3, 3)), array('LBL40' => 'created')))),
+		41 => $order('complete', 'Credit/Debit Card', 1, 1000, array(411 => $address($none, $none, array($line(3, 0, 0)), array('LBL41' => 'created', 'D41' => 'delivered')))),
+		42 => array('refund_notes' => array('lines:4211=2')) + $order('complete', 'Credit/Debit Card', 1, 1000, array(421 => $address($none, $none, array($line(3, 0, 0)), array('LBL42' => 'created')))),
+		43 => $order('complete', 'Credit/Debit Card', 1, 1000, array(431 => $address($none, $none, array($line(3, 1)), array('LBL43' => 'mystery')))),
 	);
+}
+
+/** The source a sample parcel is stored with. */
+function _order_list_quick_source($number)
+{
+	return (strpos((string) $number, 'LBL') === 0) ? 'carrier' : 'panel';
+}
+
+/** The pill's words for a sample address's parcels (number => status). */
+function _order_list_quick_words(array $parcels)
+{
+	$words = array();
+
+	foreach (array_diff_key($parcels, array('' => 1)) as $number => $status) {
+		$words[] = pg_shipment_pill_word(array('number' => $number, 'status' => $status, 'source' => _order_list_quick_source($number)));
+	}
+
+	return $words;
 }
 
 /** The units an order's refunds and refunded returns name, by line id. */
@@ -124,7 +150,7 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 			$parcels = array();
 
 			foreach ($address['parcels'] as $number => $status) {
-				$parcels[] = array('ship_to_id' => $ship_to_id, 'number' => (string) $number, 'status' => $status_ready ? $status : '');
+				$parcels[] = array('ship_to_id' => $ship_to_id, 'number' => (string) $number, 'status' => $status_ready ? $status : '', 'source' => $status_ready ? _order_list_quick_source($number) : '');
 			}
 
 			$lines = array();
@@ -208,7 +234,7 @@ function _order_list_quick_db(array $orders)
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
 
 	foreach ($orders as $id => $order) {
 		$db->prepare('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?)')->execute(array($id, $order['status'], $order['payment_method'], $order['transaction_id'], $order['paid_at'], $order['total'], 1000 + $id));
@@ -222,7 +248,7 @@ function _order_list_quick_db(array $orders)
 			}
 
 			foreach ($address['parcels'] as $number => $status) {
-				$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status) VALUES (?, ?, ?, ?)')->execute(array($id, $ship_to_id, (string) $number, $status));
+				$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, status, source) VALUES (?, ?, ?, ?, ?)')->execute(array($id, $ship_to_id, (string) $number, $status, _order_list_quick_source($number)));
 			}
 		}
 
@@ -366,7 +392,7 @@ function test_order_list_shipping_search_says_what_the_pill_says()
 		$addresses = array();
 
 		foreach ($order['addresses'] as $ship_to_id => $address) {
-			$address['parcels'] = array_values(array_diff_key($address['parcels'], array('' => 1)));
+			$address['parcels'] = _order_list_quick_words($address['parcels']);
 
 			foreach ($address['lines'] as $index => $line) {
 				$address['lines'][$index]['id'] = _order_list_quick_line_id($ship_to_id, $index);
@@ -394,7 +420,7 @@ function test_order_line_shipped_units_agree_with_the_address()
 		return;
 	}
 
-	$st = $db->query('SELECT order_items.ship_to_id, SUM(order_items.quantity) AS units, SUM(' . pg_order_line_shipped_units_sql() . ') AS shipped
+	$st = $db->query('SELECT order_items.ship_to_id, SUM(order_items.quantity) AS units, SUM(' . pg_order_line_shipped_units_sql(true) . ') AS shipped
 		FROM order_items WHERE order_items.ship_to_id > 0 GROUP BY order_items.ship_to_id');
 	pg_assert_true($st !== false, 'the units query runs');
 	$units = array();
@@ -405,18 +431,19 @@ function test_order_line_shipped_units_agree_with_the_address()
 
 	foreach ($orders as $order) {
 		foreach ($order['addresses'] as $ship_to_id => $address) {
-			$address['parcels'] = array_values(array_diff_key($address['parcels'], array('' => 1)));
+			$address['parcels'] = _order_list_quick_words($address['parcels']);
 			list($all, $shipped) = $units[$ship_to_id];
+			$gone = array_diff($address['parcels'], array('label')) !== array();
 			$sent = 0;
 
 			foreach ($address['lines'] as $line) {
-				$sent += pg_units_to_send(array(), array($line + array('id' => 1, 'tracked' => $address['parcels'] !== array())), 0, 0)[1]['sent'];
+				$sent += pg_units_to_send(array(), array($line + array('id' => 1, 'tracked' => $gone)), 0, 0)[1]['sent'];
 			}
 
 			pg_assert_same($sent, $shipped, 'address ' . $ship_to_id . ': the SQL counts what the function counts');
 			$state = $order['refund_notes'] ? '' : pg_order_view_address_shipping($address);
 
-			if (($state === 'delivered') || (($state === 'shipped') && !$address['parcels'])) {
+			if (($state === 'delivered') || (($state === 'shipped') && !$gone)) {
 				pg_assert_same($all, $shipped, 'address ' . $ship_to_id . ' is ' . $state . ': every unit left');
 			} elseif ($state === 'none') {
 				pg_assert_same(0, $shipped, 'address ' . $ship_to_id . ': no unit left');
@@ -428,6 +455,8 @@ function test_order_line_shipped_units_agree_with_the_address()
 
 	pg_assert_same(array(2, 1), $units[281], 'a typed quantity is kept beside a parcel');
 	pg_assert_same(array(1, 1), $units[81], 'nothing typed: the line went with the parcel');
+	pg_assert_same(array(3, 0), $units[381], 'a label nothing moved on ships no unit');
+	pg_assert_same(array(3, 3), $units[391], 'the carrier scanned it: the line went');
 	pg_assert_same(array(1, 0), $units[261], 'the estimates of today ship no unit');
 
 	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');

@@ -250,11 +250,26 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
         );
     }
 
+    // The gift cards stand after the ranked goods, whatever they took.
+    $cards = pg_dashboard_best_sellers_gift_cards($windows['now'][0]);
+
+    if ($cards !== null) {
+        $rows[] = array(
+            'text'  => lang('Gift Cards'),
+            'value' => (float) $cards['revenue'],
+            'note'  => pg_format_number($cards['qty'], 0) . ' · ' . $money($cards['revenue']),
+            'qty'   => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($cards['qty'], 0), 'suffix' => ($cards['qty'] == 1) ? '' : 's')),
+            'money' => $money($cards['revenue']),
+        );
+    }
+
     $data = array(
         'figure'     => $money($total),
         'sub'        => $period_names[$period] . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => ($count == 1) ? '' : 's')),
         'change'     => pg_dashboard_v2_change_text($change, $period, $compare, $time),
         'tone'       => ($change === null) ? '' : $change['tone'],
+        // The best sellers below leave gift cards out, the revenue does not.
+        'basis'      => pg_gift_card_sale_products() ? lang('What customers paid; gift cards on the day they are sold.') : '',
         'bars'       => $bars,
         'days'       => $day_names,
         'bars_label' => lang('Revenue per day, last 7 days, today last') . ' — ' . implode(', ', $bar_labels),

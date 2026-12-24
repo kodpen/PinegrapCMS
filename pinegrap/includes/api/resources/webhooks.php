@@ -207,7 +207,7 @@ function api_webhooks_create($params) {
 	// form makes whole-site subscriptions.
 	$group_id = api_webhook_clean_channel_group(isset($params['channel_group_id']) ? $params['channel_group_id'] : 0, $clean);
 
-	$refusal = api_webhook_hold_new($app['id'], $checked['url'], $clean, $group_id);
+	$refusal = api_webhook_hold($app['id'], array('url' => $checked['url'], 'events' => $clean, 'channel_group_id' => $group_id));
 
 	$refusal = ($refusal !== null) ? $refusal : $checked['refusal'];
 
@@ -429,25 +429,131 @@ function api_webhook_exists_refusal($id) {
 
 }
 
-// Why a subscription that passed api_webhook_create_check() is not made after
-// all, or null: the application holds it already (409, naming that one - only
-// ever one of its own). For both callers, directly above api_webhook_store().
+// The id of the subscription among $rows that number $id would repeat once
+// $change (the columns that change: url, events as a list, channel_group_id,
+// status) is made, 0 when there is none; $id 0 is a new one. One it is alike
+// already does not count: a pair that exists stays, and either of the two can
+// still be saved. Pure.
+function api_webhook_change_same_id($rows, $id, $change) {
+
+	$now = null;
+
+	$others = array();
+
+	foreach ($rows as $row) {
+
+		if (((int)$id > 0) && ((int)$row['id'] === (int)$id)) {
+
+			$now = $row;
+
+		} else {
+
+			$others[] = $row;
+
+		}
+
+	}
+
+	// Removed since it was read: the change reaches no row.
+	if (((int)$id > 0) && ($now === null)) {
+
+		return 0;
+
+	}
+
+	$read = function ($row) {
+
+		return array(
+			'url'    => (string)$row['url'],
+			'events' => json_decode((string)$row['events'], true),
+			'group'  => isset($row['channel_group_id']) ? (int)$row['channel_group_id'] : 0,
+			'status' => (string)$row['status']
+		);
+
+	};
+
+	$before = ($now !== null) ? $read($now) : null;
+
+	$after = array(
+		'url'    => isset($change['url']) ? (string)$change['url'] : $before['url'],
+		'events' => isset($change['events']) ? $change['events'] : $before['events'],
+		'group'  => isset($change['channel_group_id']) ? (int)$change['channel_group_id'] : (($before !== null) ? $before['group'] : 0),
+		'status' => isset($change['status']) ? (string)$change['status'] : (($before !== null) ? $before['status'] : 'active')
+	);
+
+	if ($after['status'] === 'disabled') {
+
+		return 0;
+
+	}
+
+	if (($before !== null) && ($before['status'] !== 'disabled')) {
+
+		$others = array_filter($others, function ($row) use ($before) {
+
+			return api_webhook_same_id(array($row), $before['url'], $before['events'], $before['group']) === 0;
+
+		});
+
+	}
+
+	return api_webhook_same_id($others, $after['url'], $after['events'], $after['group']);
+
+}
+
+// What the panel says beside subscription $hook when another of the same
+// application among $hooks is alike, the refusal's own sentence with that
+// one's number; '' when there is none or this one is stopped.
+function api_webhook_twin_text($hooks, $hook) {
+
+	if ($hook['status'] === 'disabled') {
+
+		return '';
+
+	}
+
+	$others = array_filter($hooks, function ($row) use ($hook) {
+
+		return ((int)$row['app_id'] === (int)$hook['app_id']) && ((int)$row['id'] !== (int)$hook['id']);
+
+	});
+
+	$same = api_webhook_same_id($others, $hook['url'], json_decode((string)$hook['events'], true),
+		isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0);
+
+	return ($same > 0) ? api_webhook_exists_refusal($same)['message'] : '';
+
+}
+
+// Why a subscription is not made, changed or switched on after all, or null:
+// the application holds another one like it (409, naming that one - only ever
+// one of its own). The one place that decides, for POST /webhooks, its update
+// and its retry, and for the panel's "New subscription", Resume and Send again;
+// asked directly above the write. $change and $id as in
+// api_webhook_change_same_id().
 //
 // A client that timed out may repeat its call while the first one still runs,
 // so the look and the row share one lock per application. The connection's end
 // gives it back; GET_LOCK names belong to the whole database server.
-function api_webhook_hold_new($app_id, $url, $events, $group_id = 0) {
+function api_webhook_hold($app_id, $change, $id = 0) {
+
+	// Stopping one waits for nobody: it repeats nothing.
+	if (isset($change['status']) && ($change['status'] === 'disabled')) {
+
+		return null;
+
+	}
 
 	$app_id = (int)$app_id;
 
 	if ((int)db_value("SELECT GET_LOCK(CONCAT('pg_api_hook_', MD5(CONCAT(DATABASE(), ':', " . $app_id . "))), 10)") !== 1) {
 
-		return api_webhook_refusal(503, 'service_unavailable', null, lang('Another subscription is being created. Try again.'));
+		return api_webhook_refusal(503, 'service_unavailable', null, lang('Another subscription is being created or changed. Try again.'));
 
 	}
 
-	$same = api_webhook_same_id((array)db_items("SELECT " . api_webhook_columns() . "
-		FROM api_webhooks WHERE app_id = '" . $app_id . "' ORDER BY id ASC"), $url, $events, $group_id);
+	$same = api_webhook_change_same_id((array)db_items("SELECT " . api_webhook_columns() . "
+		FROM api_webhooks WHERE app_id = '" . $app_id . "' ORDER BY id ASC"), $id, $change);
 
 	if ($same <= 0) {
 
@@ -461,7 +567,7 @@ function api_webhook_hold_new($app_id, $url, $events, $group_id = 0) {
 
 // The row of a new subscription, active, with its signing secret: answers
 // its id and the plain secret (readable only now), or null when the INSERT
-// failed. Called after api_webhook_create_check() and api_webhook_hold_new()
+// failed. Called after api_webhook_create_check() and api_webhook_hold()
 // passed.
 function api_webhook_store($app_id, $url, $events, $group_id = 0) {
 
@@ -634,7 +740,12 @@ function api_webhooks_update($params) {
 
 	$set = array();
 
+	// What changes, for the check that no two subscriptions are alike.
+	$change = array();
+
 	if (array_key_exists('url', $params)) {
+
+		$params['url'] = trim((string)$params['url']);
 
 		$check = api_http_check_url($params['url']);
 
@@ -645,6 +756,8 @@ function api_webhooks_update($params) {
 		}
 
 		$set[] = "url = '" . escape($params['url']) . "'";
+
+		$change['url'] = $params['url'];
 
 	}
 
@@ -663,6 +776,8 @@ function api_webhooks_update($params) {
 		}
 
 		$set[] = "events = '" . escape(json_encode($events)) . "'";
+
+		$change['events'] = $events;
 
 	}
 
@@ -693,17 +808,29 @@ function api_webhooks_update($params) {
 
 		$set[] = "channel_group_id = '" . $group_id . "'";
 
+		$change['channel_group_id'] = $group_id;
+
 	}
 
 	if (array_key_exists('status', $params)) {
 
 		$set[] = "status = '" . escape($params['status']) . "'";
 
+		$change['status'] = (string)$params['status'];
+
 	}
 
 	if (empty($set)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
+
+	}
+
+	$refusal = api_webhook_hold($app['id'], $change, $id);
+
+	if ($refusal !== null) {
+
+		api_webhook_fail($refusal);
 
 	}
 
@@ -732,6 +859,15 @@ function api_webhooks_retry($params) {
 	$id = (int)$row['id'];
 
 	$waiting = (int)api_value("SELECT COUNT(*) FROM api_webhook_queue WHERE webhook_id = '" . $id . "'");
+
+	// A stopped one is switched on by this too.
+	$refusal = api_webhook_hold(api_current_app()['id'], array('status' => 'active'), $id);
+
+	if ($refusal !== null) {
+
+		api_webhook_fail($refusal);
+
+	}
 
 	api_dry_run_stop('retried', 'webhook', array('id' => $id, 'requeued' => $waiting));
 

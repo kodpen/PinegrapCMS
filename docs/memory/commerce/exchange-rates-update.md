@@ -6,7 +6,7 @@ module: currency_rates
 
 ## What does a run write?
 
-- `update_exchange_rates.php` fetches every store currency plus `ERP_FX_CURRENCIES` (`pg_currency_rates_fetch()`), overwrites `currencies.exchange_rate` (a rate typed in Currencies too; Edit Currency says so) and stores one `currency_rates` row per fetched code (`erp/erp-money-and-currency.md`).
+- `update_exchange_rates.php` fetches every store currency but the kept ones (`currency-keep-my-rate.md`), plus `ERP_FX_CURRENCIES` (`pg_currency_rates_fetch()`), overwrites `currencies.exchange_rate` (a typed one too) and stores one `currency_rates` row per fetched code (`erp/erp-money-and-currency.md`).
 - The row's day is the day the feed published the rate: Frankfurter's `date` (the ECB reference day), through `pg_currency_rate_feed_day()`, never after today; HexaRate gives no day, so today. Until #13185 every row was dated the day of the run, so a morning or weekend run wrote the day before's rate as today's and each document took the previous business day's rate (`tests/currency_rates_feed_day_test.php`).
 - A changed store rate notes the supplier feeds in that currency (`supplier-feed-several.md`), drops the kept pages and sends marketplace listings again; a rate typed by hand: `rate-jumps-overnight-hunt.md`.
 - Callers: the Update Exchange Rates button on the Currencies screen (signed-in, token-checked) and the `update_exchange_rates` scheduled job (`pg_cron_is_background_run()`, user id 0).
@@ -15,7 +15,7 @@ module: currency_rates
 
 - Frankfurter (ECB) in one batch call: `pg_currency_rates_frankfurter_url()` builds `https://api.frankfurter.dev/v1/latest?from=…&to=…`. The old `api.frankfurter.app` host answers 301 and the outbound client follows no redirect, so until #5924 every rate fell to HexaRate, one call per code (`tests/currency_rates_feed_url_test.php`).
 - HexaRate (`hexarate.paikama.co`) per code for the rest. BGN is not in `pg_currency_rates_frankfurter_codes()`: the ECB stopped it when Bulgaria adopted the euro.
-- A feed that moves again shows as the Frankfurter batch failing silently; check the address with `curl -I` before suspecting the parser.
+- A feed that moves again shows as the Frankfurter batch failing silently; check the address with `curl -I`.
 
 ## What happens when a feed is closed or answers something else?
 - HexaRate is given up for the run after two calls in a row without an answer, or 40 seconds after the start (`PG_CURRENCY_RATES_SECONDS`); an answered refusal (404) counts for its own currency only. Before #18279 each currency waited 10 seconds, and a run the server stopped wrote nothing, not even the rates already read.

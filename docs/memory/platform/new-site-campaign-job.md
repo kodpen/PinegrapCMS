@@ -11,4 +11,4 @@ module: install_campaign_job
 ## Who decides it?
 - `pg_install_campaign_job_value($new_site_language, $typed)`: on for a new site, unless the installation posts `email_campaign_job=false`. The job then stays in the list but does nothing; Scheduled jobs notes "Off under E-mail › Campaign mail".
 - A restored backup gets only what the form says: it may hold campaigns that have waited for long.
-- A running site and an upgrade change nothing.
+- A running site and an upgrade change nothing. The panel says there what waits ([[automatic-mails-wait]]).

@@ -2,11 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the badges a Board card draws of a task's fields marked "On the
- * card" (cardLine(), assets/js/workspace_task_fields.js; placed by
- * taskCard(), workspace_board_channel.js): one badge a part, how each type
- * reads, the name a screen reader hears, and the rules that never cut a
- * field's name.
+ * Tests for the badges of a task's fields marked "On the card" (cardLine(),
+ * assets/js/workspace_task_fields.js; placed by taskCard(),
+ * workspace_board_channel.js, by the list rows, and drawn on the server for
+ * the task card message by ws_task_field_badges_html()): one badge a part,
+ * how each type reads, the name a screen reader hears, the rules that never
+ * cut a field's name, and one shape for both drawings.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 function workspace_task_field_badges_test_part($name, $text, $more = array())
 {
@@ -45,7 +47,8 @@ function el(tag, className, text) {
 		setAttribute: function (name, value) { this.attrs[name] = value; },
 		querySelector: function (tag) { return this.kids.filter(function (kid) { return kid.tag === tag; })[0] || null; } };
 }
-var window = { PGWsKit: {
+var document = { addEventListener: function () {} };
+var window = { addEventListener: function () {}, PGWsKit: {
 	el: el,
 	icon: function (name, className) { return el('i', name + ' ' + (className || '')); },
 	avatar: function (person, size) { var face = el('span', 'avatar'); face.person = person; face.size = size; if (person.avatar) { face.appendChild(el('img')); } return face; },
@@ -207,4 +210,191 @@ function test_workspace_task_field_badges_place_on_the_card()
 	$meta = strpos($card, "k.el('div', 'ws-cb-meta')");
 
 	pg_assert_true(($labels !== false) && ($badges > $labels) && ($meta > $badges));
+}
+
+// A drawn node as tag, class, attributes, tone, own text and children; a face
+// is its photo's address or its letters, since each side has its own maker.
+function workspace_task_field_badges_test_script_shape($node)
+{
+	$class = trim($node['class']);
+
+	if ($class === 'avatar') {
+		$person = $node['person'];
+
+		return array('face', ($person['avatar'] !== '') ? $person['avatar'] : $person['initials']);
+	}
+
+	// The kit's icon() adds the icon font's own class to the name.
+	if ($node['tag'] === 'i') {
+		$class = 'bi ' . $class;
+	}
+
+	$attrs = $node['attrs'];
+
+	foreach (array('title', 'dir') as $name) {
+		if (isset($node[$name])) {
+			$attrs[$name] = $node[$name];
+		}
+	}
+
+	ksort($attrs);
+
+	return array($node['tag'], $class, $attrs, $node['tone'] ?: ($node['style']['tone'] ?? ''), $node['text'], array_map('workspace_task_field_badges_test_script_shape', $node['kids']));
+}
+
+function workspace_task_field_badges_test_server_shape($node)
+{
+	$attrs = array();
+	$text = '';
+	$kids = array();
+	$tone = '';
+
+	foreach ($node->attributes as $attribute) {
+		$attrs[$attribute->name] = $attribute->value;
+	}
+
+	$class = $attrs['class'] ?? '';
+
+	if (strpos($class . ' ', 'avatar ') === 0) {
+		$photo = $node->getElementsByTagName('img')->item(0);
+
+		return array('face', $photo ? $photo->getAttribute('src') : $node->textContent);
+	}
+
+	if (preg_match('/^--ws-tf-tone: (.+)$/', $attrs['style'] ?? '', $match)) {
+		$tone = $match[1];
+	}
+
+	// The icons of the kit are hidden from a screen reader by the icon font's
+	// own attribute; it is not a part of the shape.
+	unset($attrs['class'], $attrs['style'], $attrs['aria-hidden']);
+	ksort($attrs);
+
+	foreach ($node->childNodes as $child) {
+		if ($child->nodeType === XML_ELEMENT_NODE) {
+			$kids[] = workspace_task_field_badges_test_server_shape($child);
+		} else {
+			$text .= $child->nodeValue;
+		}
+	}
+
+	return array($node->nodeName, $class, $attrs, $tone, $text, $kids);
+}
+
+// One part a type, with what each has to survive: a long text, an emoji, a
+// quotation mark and a tag, Arabic, a full width space, who left, no face.
+function workspace_task_field_badges_test_every_type()
+{
+	$person = array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '', 'avatar_kind' => 'contact', 'initials' => 'AK', 'tone' => 3, 'gone' => false);
+
+	return array(
+		'text'           => workspace_task_field_badges_test_part('Note', str_repeat('Ünïcode 😀 ', 20)),
+		'text of 32'     => workspace_task_field_badges_test_part('Note', str_repeat('ğ', 32)),
+		'text, escaped'  => workspace_task_field_badges_test_part('A "b" <i>', '<script>x</script> & \'y\''),
+		'text, Arabic'   => workspace_task_field_badges_test_part('الميزانية', 'مرحبا بالعالم'),
+		'text, short'    => workspace_task_field_badges_test_part('Note', 'ğüşi'),
+		'number'         => workspace_task_field_badges_test_part('Pages', '12,5', array('type' => 'number')),
+		'money'          => workspace_task_field_badges_test_part('Budget', '1.234.567.890.123.456.789,00 TRY', array('type' => 'money')),
+		'date'           => workspace_task_field_badges_test_part('Ends', '24.12.2026 14:30', array('type' => 'date')),
+		'status'         => workspace_task_field_badges_test_part('Stage', str_repeat('S', 60), array('type' => 'status', 'status' => true, 'tone' => '#12ab56')),
+		'status, plain'  => workspace_task_field_badges_test_part('Stage', 'Review', array('type' => 'status', 'status' => true)),
+		'checkbox'       => workspace_task_field_badges_test_part('Signed', '', array('type' => 'checkbox', 'tick' => true)),
+		'person'         => workspace_task_field_badges_test_part('Owner', 'Ayşe Kaya', array('type' => 'person', 'user_id' => 12, 'person' => $person)),
+		'person, photo'  => workspace_task_field_badges_test_part('Owner', ' Ayşe Kaya', array('type' => 'person', 'user_id' => 12, 'person' => array('avatar' => '/a.png', 'avatar_kind' => 'photo') + $person)),
+		'person, wide'   => workspace_task_field_badges_test_part('Owner', "山田\u{3000}太郎", array('type' => 'person', 'user_id' => 12, 'person' => $person)),
+		'person, gone'   => workspace_task_field_badges_test_part('Owner', 'Former member', array('type' => 'person', 'user_id' => 12, 'person' => array('gone' => true, 'avatar_kind' => 'user', 'initials' => '?') + $person)),
+		'person, no one' => workspace_task_field_badges_test_part('Owner', '#99', array('type' => 'person', 'user_id' => 99)),
+	);
+}
+
+// The task card message is drawn on the server, the rows and the Board in the
+// browser: one shape, type by type.
+function test_workspace_task_field_badges_server_draws_the_same_shape()
+{
+	$parts = workspace_task_field_badges_test_every_type();
+	$row = workspace_task_field_badges_test_row(array_values($parts));
+	$html = ws_task_field_badges_html(array_values($parts));
+
+	pg_assert_true(strpos($html, '<script>') === false, 'a value is escaped');
+
+	if ($row === null) {
+		return;
+	}
+
+	$page = new DOMDocument();
+	pg_assert_true($page->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>', LIBXML_NOERROR), 'the markup is read');
+	$server = workspace_task_field_badges_test_server_shape($page->getElementsByTagName('div')->item(0));
+	$script = workspace_task_field_badges_test_script_shape($row);
+
+	// "Ticked" is a key in the stub of the kit and a sentence on the server.
+	$script = json_decode(str_replace('tf_ticked', lang('Ticked'), json_encode($script)), true);
+
+	pg_assert_same(array_slice($script, 0, 5), array_slice($server, 0, 5), 'the row');
+
+	foreach (array_keys($parts) as $index => $name) {
+		pg_assert_same($script[5][$index], $server[5][$index] ?? null, $name);
+	}
+
+	pg_assert_same('', ws_task_field_badges_html(array()), 'a task without one has no row');
+}
+
+// Only a colour is written into the style, whatever a part holds.
+function test_workspace_task_field_badges_server_tone_is_a_colour()
+{
+	$html = ws_task_field_badges_html(array(workspace_task_field_badges_test_part('Stage', 'Review', array('type' => 'status', 'status' => true, 'tone' => 'red;background:url(//x)'))));
+
+	pg_assert_true(strpos($html, 'style') === false);
+	pg_assert_contains('<span class="ws-tf-dot"></span>', $html, 'the gray dot');
+}
+
+// The card's labels, then its fields; a reader who may not see the task gets
+// its number before anything of it is read.
+function test_workspace_task_field_badges_place_on_the_message()
+{
+	$card = pg_test_function_source('ws_task_card_html');
+	$labels = strpos($card, 'ws_task_label_chips_html($brief[\'labels\'])');
+	$badges = strpos($card, 'ws_task_field_badges_html($brief[\'field_line\'])');
+	$hidden = strpos($card, 'ws-task-card-hidden');
+
+	pg_assert_true(($labels !== false) && ($badges > $labels) && ($badges < strpos($card, '$progress . \'')), 'after the labels, over the progress');
+	pg_assert_true(($hidden !== false) && ($hidden < strpos($card, 'ws_task_brief(')), 'the refusal comes first');
+	pg_assert_contains('ws_tasks_with_field_lines(', pg_test_function_source('ws_message_payloads'), 'a page of messages reads them for all its cards at once');
+}
+
+// The printed conversation has none of the panel's stylesheets: the badge
+// parts are told apart by its own.
+function test_workspace_task_field_badges_on_the_printed_page()
+{
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/workspace_channel_export.php');
+
+	pg_assert_contains('.ws-tf-badge', $page);
+	pg_assert_contains('.ws-tf-badge-name:not(:last-child)::after { content: ": "; }', $page, 'the name and the value do not run into one word');
+}
+
+// A list's rows are read whole at once: the record's window too.
+function test_workspace_task_field_badges_lists_read_once()
+{
+	foreach (array('ws_tasks_list', 'ws_record_refs') as $function) {
+		pg_assert_contains('ws_tasks_with_parts($', pg_test_function_source($function), $function);
+	}
+
+	$parts = pg_test_function_source('ws_tasks_with_parts');
+	$brief = pg_test_function_source('ws_task_brief');
+	preg_match_all("/\\\$task\\['(_ws_[a-z_]+)'\\]/", $brief, $asked);
+
+	// The day is the reader's, handed in by the list that knows it.
+	foreach (array_diff(array_unique($asked[1]), array('_ws_today', '_ws_field_line')) as $key) {
+		pg_assert_contains("['" . $key . "']", $parts, 'the brief finds ' . $key . ' handed in, so it makes no query a task');
+	}
+
+	pg_assert_contains('ws_tasks_with_field_lines(', $parts);
+}
+
+function test_workspace_task_field_badges_rules_on_rows()
+{
+	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_same(1, preg_match('/\n\.ws-row-labels > \.ws-lb-chips,\n\.ws-row-labels > \.ws-tf-badges \{\n  display: contents;/', $css), 'on a list line the badges follow the chips on one line that wraps');
+	pg_assert_contains('.ws-task-card .ws-tf-badges {', $css);
+	pg_assert_contains('.ws-mt-row .ws-tf-badges {', $css);
 }

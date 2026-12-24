@@ -1,6 +1,6 @@
 ---
 name: event-tickets-check-in
-description: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, counts, undo
+description: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 module: event_check_in
 ---
 
@@ -30,10 +30,9 @@ module: event_check_in
 - Counts "N of M checked in" for the pick: used against valid + used, read again every 15 s while the screen is on. A date that is over is listed last as "Ended" and says so (`pg_check_in_date_ended()`).
 - The date's guests with their search, filters and file: `event-check-in-list.md`.
 - A code typed while a scan is answered stays in the field, unsent. Answers after a pick change are dropped.
-- The camera: `BarcodeDetector` with `qr_code`, rear camera, a frame every 250 ms, one showing read once (out of view for 2 s is a new one; again after 1 s on no answer or "failed"), several codes in view none read, stopped when the tab is hidden; without the reader (Firefox, iPhone) the code is typed.
-
+- The camera: the shared scanner, on iPhone and Firefox too (`core/qr-code-scanner.md`). A ticket in view is read again 1 s after no answer or "failed"; of several codes in view none is read. Without a camera the reason is said and the code is typed.
 - A request ends after 10 s without an answer; until then the card says "Checking…".
 
 Test: `tests/event_check_in_test.php`; the script in `tests/event_check_in_door_test.php` (Node).
 
-Related: docs/memory/commerce/event-tickets-model.md, docs/memory/commerce/event-tickets.md
+Related: docs/memory/commerce/event-tickets-model.md, docs/memory/commerce/event-tickets.md, docs/memory/core/qr-code-scanner.md

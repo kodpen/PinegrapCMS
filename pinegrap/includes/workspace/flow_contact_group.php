@@ -129,6 +129,27 @@ function ws_step_contact_group_reach_where($viewer, $hand_sql, $group_id = 0)
 }
 
 /**
+ * The name of one group somebody may change by hand, null for none: the
+ * canvas's list stops at 300 names, and a group past them is still theirs.
+ *
+ * @param array $viewer
+ * @param int   $group_id
+ * @return string|null
+ */
+function ws_step_contact_group_name($viewer, $group_id)
+{
+    if (((int) $group_id <= 0) || !is_array($viewer) || !ws_change_allowed($viewer, 'contact')) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/audience_doors.php');
+
+    $name = db_value("SELECT name FROM contact_groups WHERE " . ws_step_contact_group_reach_where($viewer, pg_audience_hand_sql(), (int) $group_id) . " LIMIT 1");
+
+    return is_string($name) ? $name : null;
+}
+
+/**
  * Checks the box with somebody's rights, the owner as they publish and
  * again each time it runs: the contacts right, a group filled by hand that
  * they reach, and a contact named by its id, by one value or left to the
@@ -144,20 +165,14 @@ function ws_step_contact_group_check($viewer, $config)
         return array('ok' => false, 'error' => $error, 'paused' => false, 'action' => null);
     };
 
-    if (!is_array($viewer) || !ws_change_allowed($viewer, 'contact')) {
+    if (!is_array($viewer)) {
         return $refuse(lang('The flow\'s owner may not change contacts.'));
     }
 
-    // The one group asked for: the canvas's list stops at 300 names, and a
-    // group past them is still the owner's to change.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/audience_doors.php');
-
-    $name = ((int) $config['group_id'] > 0)
-        ? db_value("SELECT name FROM contact_groups WHERE " . ws_step_contact_group_reach_where($viewer, pg_audience_hand_sql(), (int) $config['group_id']) . " LIMIT 1")
-        : null;
+    $name = ws_step_contact_group_name($viewer, (int) $config['group_id']);
 
     if ($name === null) {
-        return $refuse(lang('Choose a contact group filled by hand that you may change.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'groups', (int) $config['group_id']) ?: lang('Choose a contact group filled by hand that you may change.'));
     }
 
     $contact = (string) $config['contact'];

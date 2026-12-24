@@ -113,3 +113,18 @@ function pg_phone_call_address($text)
 
     return 'tel:' . (preg_match('/^[\s(]*\+/', $number) ? '+' : '') . $digits;
 }
+
+/**
+ * A phone number as a link that calls it, for a panel screen that shows one
+ * to read; text without a number stays text.
+ *
+ * @param mixed $number
+ * @return string HTML
+ */
+function pg_phone_call_link($number)
+{
+    $text = is_scalar($number) ? (string) $number : '';
+    $call = pg_phone_call_address($text);
+
+    return ($call !== '') ? '<a class="pg-link-secondary" href="' . h($call) . '">' . h($text) . '</a>' : h($text);
+}

@@ -266,6 +266,6 @@ function test_erp_over_allocated_screens_ask_for_the_right()
 
 function test_erp_over_allocated_order_does_not_owe_what_another_invoice_took()
 {
-	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 	pg_assert_contains('c.amount - COALESCE(a.amount, 0) AS amount', $flow, 'the order\'s receipt counts without what went to other invoices');
 }

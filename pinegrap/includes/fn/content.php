@@ -3678,6 +3678,10 @@ function get_duplicate_catalog_item_address_name_number($address_name, $number =
 // its dotless i and dotted I are the pair that most often breaks an address.
 //
 // The table itself is pg_transliterate_ascii_table(); this applies it.
+//
+// For comparing, sorting and searching. An address or a file name is spelled
+// by pg_address_to_ascii() (address_letters.php), which knows more letters;
+// they are not added here, or a Cyrillic value would equal a Latin one.
 function pg_transliterate_to_ascii($text)
 {
     static $accented = null;
@@ -3693,8 +3697,7 @@ function pg_transliterate_to_ascii($text)
 }
 
 // The accented letters pg_transliterate_to_ascii() replaces, as
-// accented => plain. The product screen passes it to its address preview so
-// the browser builds the address with this table instead of a copy of it.
+// accented => plain. pg_address_ascii_table() starts with them.
 function pg_transliterate_ascii_table()
 {
     static $table = null;
@@ -3761,9 +3764,17 @@ function pg_catalog_address_excluded_ids($item_id, $item_type = '')
  */
 function pg_catalog_address_slug($address_name)
 {
-    $address_name = trim($address_name);
-    $address_name = pg_transliterate_to_ascii($address_name);
+    return pg_catalog_address_of_ascii(pg_address_to_ascii(trim($address_name)));
+}
 
+/**
+ * The same from a name whose letters are already spelled in ASCII. Pure.
+ *
+ * @param string $address_name
+ * @return string
+ */
+function pg_catalog_address_of_ascii($address_name)
+{
     // Everything that is not allowed becomes an underscore rather than
     // disappearing, so two different names cannot collapse into one.
     $address_name = preg_replace('/[^A-Za-z0-9\[\]_-]/', '_', $address_name);
@@ -3781,7 +3792,7 @@ function pg_catalog_address_slug($address_name)
     }
 
     // An address written entirely in a script this cannot transliterate -
-    // Arabic, Greek, Chinese - reduces to nothing. An empty path segment is
+    // Arabic, Hebrew, Chinese - reduces to nothing. An empty path segment is
     // not an address, so fall back to a placeholder and let the duplicate
     // numbering make each one unique.
     if ($address_name === '') {

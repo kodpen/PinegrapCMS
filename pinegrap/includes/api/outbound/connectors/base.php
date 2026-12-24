@@ -1217,7 +1217,8 @@ function mp_product_price($product) {
 		isset($product['taxable']) ? $product['taxable'] : 0,
 		isset($product['tax_rate']) ? $product['tax_rate'] : null,
 		$tax['zone_rate'],
-		$tax['enabled']
+		$tax['enabled'],
+		defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1
 	);
 
 }

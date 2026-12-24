@@ -1115,6 +1115,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 return pg_legal_kvkk_signup_inject(_render_system_widget_registration($tree_json, $sid, $cfg, $mode), $kvkk_values);
             }
 
+            // An account's cart the browser names is drawn without anything
+            // of a person until that account signs in (cart_held.php).
+            if (($held_cart = pg_cart_held_page($region_type)) !== '') {
+                return $held_cart;
+            }
+
             // 'shopping_cart' — renders the active session cart with loop_area per item.
             // Static tokens: ^^__cart_total^^, ^^__cart_count^^, ^^__checkout_url^^.
             // Loop tokens: ^^__item_name^^, ^^__item_qty^^, ^^__item_price^^,
@@ -5490,7 +5496,7 @@ function _pg_widget_layout_css_once()
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
           . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
           . '/assets/css/';
-    $v = '9';   // bump on layout css changes
+    $v = '10';  // bump on layout css changes
     return '<link rel="stylesheet" href="' . h($base) . 'pg_carousel_layout.css?v=' . $v . '">';
 }
 
@@ -9407,7 +9413,7 @@ function pg_design_template_suggestions_unknown($tpl)
  * dash ("menü" is "menu", "bilans de santé" is "bilans-de-sante"), so its
  * address reads the same when it is copied. A name in plain letters already
  * stays as it is, and the slashes of a name in parts are kept. '' for a name
- * with no letter the Latin alphabet has. Pure.
+ * in a script an address is not written from (Arabic, Chinese). Pure.
  *
  * @param mixed $name
  * @return string

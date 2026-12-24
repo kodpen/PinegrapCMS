@@ -11,7 +11,7 @@ Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation
 - It is a movement list, not an invoice list: `paid_total` is today's value and cannot be rebuilt as of a date; the statement is cut exactly by date.
 
 ## How are options and the reference handled?
-- `erp_reconciliation_options()` falls back to defaults on bad input (today / start of year / 7 days) and never errors; `as_of` cannot be after today, `from` cannot be after `as_of`.
+- `erp_reconciliation_options()` falls back to defaults on bad input (today / start of the fiscal year / 7 days) and never errors; `as_of` cannot be after today, `from` cannot be after `as_of`.
 - Reference `MUT-{Ymd}-{account id}` is derived, spends no series.
 - The reply deadline (`erp_reconciliation_reply_by()`) is Days to reply counted from the letter's date (today, or the balance date if later). It counted from the balance date and moved to today only once that deadline had passed, so a letter written days after its balance date asked for a reply "within 7 days" by a closer date (bug hunt, ERP reconciliation letter).
 - 400+ rows (`ERP_RECONCILIATION_MAX_ROWS`) fold into the opening line; the closing balance is unchanged.

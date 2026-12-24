@@ -7,11 +7,12 @@ module: email_address_moved, contact_unasked
 ## What does a new contact do where nobody was asked?
 - It starts at 0 with `contacts.opt_in_unasked` = 1, both in the INSERT, from `pg_contact_opt_in_columns()` (as SQL `pg_contact_opt_in_sql()`, `includes/fn/contact_unasked.php`), never at the column's default 1. The address's other contacts are not written.
 - It is not mailed itself, and never takes another contact of its address off the list.
-- Places: Create Contact on Edit User, the account menu's name form (`pg_contact_quick_save()`), E-mail Preferences without a drawn box, registration and membership forms, a provider sign-up and a checkout that did not ask ([[opt-in-not-asked]]), a guest's booking with a deposit, a marketplace order's buyer, a contact import without an Opt In column and with its switch off.
+- Places: Create Contact on Edit User, the account menu's name form (`pg_contact_quick_save()`), E-mail Preferences without a drawn box, registration and membership forms, a provider sign-up and a checkout that did not ask ([[opt-in-not-asked]]), a guest's booking with a deposit, a marketplace order's buyer, a contact or user import without an Opt In column and with its switch off, or whose cell says nothing.
+- Since PR #19902: `POST /customers` without `opt_in` (`api/api-customers-hunt.md`; before: 1), a shop import whose file has no consent column or where it is left out (before: a plain 0; `platform/import-shopify.md`).
 - Since PR #19764 (before: 1): an address typed into Create Campaign (also `POST /campaigns` and the Workspace; the campaign still goes to it, stored without a contact), a custom form that does not ask, the affiliate sign-up form, a Workspace contact whose change does not name the opt-in. Stored contacts were not changed.
 - A custom form whose own group is a mailing list (e-mail subscription on) is a yes: 1 (`pg_cf_new_contact_opt_in_sql()`).
 - My Account profile gives the answer the address has, a refusal first; where it has none the contact is marked (`pg_my_account_profile_new_contact_opt_in()`).
-- Still at the column's 1: only `POST /customers` without `opt_in` (`api/api-customers-hunt.md`).
+- No door is left at the column's 1.
 
 ## Who clears the mark?
 - Every write of `opt_in` that carries an answer: the person, staff, the API, an import with the column. An answer for an address clears it on all its contacts (`pg_contact_answered_sql()` in the UPDATE; `pg_contact_answered()` where the writer passes by the contacts already at 0).

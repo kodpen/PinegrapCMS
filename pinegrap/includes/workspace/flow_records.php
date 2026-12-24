@@ -183,7 +183,7 @@ function ws_step_list_records_check($viewer, $config)
     $read = ws_flow_records_page($config['page_id']);
 
     if ($read['error'] !== '') {
-        return array('ok' => false, 'error' => $read['error'], 'action' => null);
+        return array('ok' => false, 'error' => ws_flow_list_refusal($viewer, 'list_pages', $config['page_id']) ?: $read['error'], 'action' => null);
     }
 
     return array('ok' => true, 'error' => '', 'action' => array(
@@ -296,7 +296,9 @@ function ws_flow_records_live_rules($filters, $field)
  * the current date ('Y-m-d') a date passes "at most" from its midnight,
  * while a date and time, or any value "less than", passes only from the
  * next midnight; against the current date and time the value's own moment.
- * False for a value that is no date. Pure.
+ * False for a value that is not stored as a date is ('Y-m-d', with or
+ * without a time): as text it passes at once or never, so strtotime()'s
+ * reading of a bare time or of 01/05/2027 is not when it is shown. Pure.
  *
  * @param string $live    the live field's value
  * @param string $operator
@@ -306,7 +308,8 @@ function ws_flow_records_live_rules($filters, $field)
 function ws_flow_records_live_shown($live, $operator, $dynamic)
 {
     $live = trim((string) $live);
-    $at = ($live !== '') ? strtotime($live) : false;
+    $stored = (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?!\d)/', $live, $day) === 1) && checkdate((int) $day[2], (int) $day[3], (int) $day[1]);
+    $at = $stored ? strtotime($live) : false;
 
     if (($at === false) || ((string) $dynamic !== 'current date')) {
         return $at;
@@ -896,20 +899,26 @@ function ws_step_list_records_try($action, $flow)
 
 /**
  * The pages the box's form offers: those with a list of form records shown
- * to everyone (pg_sw_form_widget_public()), in a folder everybody may open,
- * by title. The run checks the page again (ws_flow_records_page()).
+ * to everyone (pg_sw_form_widget_public()), whose form has an RSS title
+ * field, in a folder everybody may open, by title. The run checks the page
+ * again (ws_flow_records_page()).
  *
+ * @param bool $fits false: every page with such a list, whoever may open it
  * @return array[] id, name, title
  */
-function ws_flow_records_pages()
+function ws_flow_records_pages($fits = true)
 {
     $out = array();
+    $feeds = $fits ? array_flip(array_map('intval', (array) db_values("SELECT DISTINCT page_id FROM form_fields WHERE rss_field != ''"))) : array();
+    $test = function ($cfg) use ($feeds) {
+        return pg_sw_form_widget_public($cfg) && isset($feeds[pg_sw_form_widget_form_page_id($cfg)]);
+    };
 
     foreach (array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list') as $type) {
-        foreach (pg_sw_widget_pages($type, 'pg_sw_form_widget_public') as $page) {
+        foreach (pg_sw_widget_pages($type, $fits ? $test : null) as $page) {
             $id = (int) $page['page_id'];
 
-            if (isset($out[$id]) || (get_access_control_type((int) ($page['page_folder'] ?? 0)) !== 'public')) {
+            if (isset($out[$id]) || ($fits && get_access_control_type((int) ($page['page_folder'] ?? 0)) !== 'public')) {
                 continue;
             }
 

@@ -119,14 +119,16 @@ if ($scope == 'all') {
 
 $table = pg_products_export_table($where, 'name ASC');
 
-log_activity(
-    lang(array('string' => '{var:1} product(s) were exported', 'vars' => pg_products_export_count($table))),
-    $_SESSION['sessionusername']);
-
 if ($format == 'xlsx') {
     pg_products_export_xlsx($table, $name . '.xlsx');
 } else {
     pg_products_export_csv($table, $name . '.csv');
 }
+
+// Only a file that was sent whole is logged: a failed read ends the request
+// in the calls above.
+log_activity(
+    lang(array('string' => '{var:1} product(s) were exported', 'vars' => pg_products_export_count($table))),
+    $_SESSION['sessionusername']);
 
 exit();

@@ -5,8 +5,9 @@
  * Plays the order profit pass over the shop given as JSON in the first
  * argument, on an in-memory SQLite copy of the tables it reads, in a PHP of
  * its own so its stubs meet no other test's functions. $shop['steps'] is a
- * list of SQL statements and the word "run"; prints one JSON list, what each
- * run did and left, for tests/erp_order_profit_cost_later_test.php.
+ * list of SQL statements, the word "run" and the words "forget rates" (a shop
+ * from before the pass kept the rates it had seen); prints one JSON list, what
+ * each run did and left, for tests/erp_order_profit_cost_later_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,6 +60,8 @@ $tables = array(
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
     'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
     'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_account_transactions' => 'id INTEGER PRIMARY KEY, kind, direction, doc_date, amount_base INTEGER',
+    'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, doc_type, doc_id INTEGER, direction, doc_date, amount_base INTEGER',
     'erp_cost_rates' => 'kind, rate_key, percent REAL, fixed INTEGER',
     'erp_order_costs' => 'id INTEGER PRIMARY KEY, order_id INTEGER, kind, source, source_ref, amount INTEGER, created_at, updated_at, UNIQUE (order_id, kind, source_ref)',
     'erp_order_profit' => 'order_id INTEGER PRIMARY KEY, order_date INTEGER, channel, revenue INTEGER, cost_product INTEGER, cost_payment INTEGER, cost_marketplace INTEGER,'
@@ -81,6 +84,7 @@ function pg_test_sql($sql, $params = array())
 
     $sql = str_replace(array('LEAST(', 'GREATEST(', ' / NULLIF(', 'ON DUPLICATE KEY UPDATE'), array('MIN(', 'MAX(', ' * 1.0 / NULLIF(', 'ON CONFLICT DO UPDATE SET'), $sql);
     $sql = preg_replace(array('/= VALUES\((\w+)\)/', '/CONCAT\(([\w.]+), \' \', ([\w.]+)\)/', '/CONCAT\(\'item:\', ([\w.]+)\)/'), array('= excluded.$1', '($1 || \' \' || $2)', '(\'item:\' || $1)'), $sql);
+    $sql = preg_replace("/DATE_FORMAT\(([\w.]+), ('[^']+')\)/", 'strftime($2, $1)', $sql);
     $statement = $pdo->prepare($sql);
     $statement->execute(array_values((array) $params));
 
@@ -119,6 +123,11 @@ foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/f
 $out = array();
 
 foreach ($shop['steps'] as $step) {
+    if ($step === 'forget rates') {
+        pg_config_text_save('erp_order_profit_rates_seen', '');
+        continue;
+    }
+
     if ($step !== 'run') {
         pg_test_sql(str_replace('NOW', (string) time(), $step));
         continue;
