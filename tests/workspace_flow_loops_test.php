@@ -794,7 +794,7 @@ function test_workspace_flow_loops_pure_box_in_a_body()
 // for it.
 function test_workspace_flow_loops_wait_in_the_body()
 {
-	$recheck = ws_flow_loops_test_source('ws_flow_steps_recheck');
+	$recheck = ws_flow_loops_test_source('ws_flow_looks_due');
 
 	pg_assert_contains("WHERE status = 'waiting' AND wake_at > 0 AND wake_at <= '\" . \$now . \"'\" . \$only . \"", $recheck);
 	pg_assert_false(strpos($recheck, 'pass') !== false, 'any pass is looked at');

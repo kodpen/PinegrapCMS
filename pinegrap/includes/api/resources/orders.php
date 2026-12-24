@@ -92,6 +92,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'method'         => $row['payment_method'],
 			'transaction_id' => $row['transaction_id'],
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
+			// The driver that took the payment (stripe, iyzico, ...); '' for a
+			// gateway that is none and for an older order that does not say.
+			'provider'       => pg_payment_provider_known($row),
 			// When the payment was recorded (null while it waits, and on an
 			// order paid before orders.paid_at was kept), and whether the
 			// order still waits for it: a bank transfer, a card nobody has
@@ -113,6 +116,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The payment money given back so far, in minor units. What gift cards
 		// or store credit paid is not part of it, as it is not of totals.total.
 		'refunded_amount'     => array_key_exists('refunded_amount', $row) ? api_money(round((float)$row['refunded_amount'])) : null,
+		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
+		// the reverse charge, which is decided line by line.
+		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
 		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
@@ -245,6 +251,8 @@ function api_order_shipments($order_id) {
 
 	$labels = api_order_labels($order_id);
 
+	$methods = pg_shipment_methods(array_column($rows, 'id'));
+
 	$shipments = array();
 
 	foreach ($rows as $row) {
@@ -275,7 +283,7 @@ function api_order_shipments($order_id) {
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
 			// screen shows for it; tracking_numbers stays for older clients.
-			'parcels'          => pg_shipment_api_parcels($key, (string)$row['shipping_method_code']),
+			'parcels'          => pg_shipment_api_parcels($key, $methods[$key]),
 			// The carrier labels made for the address, newest first.
 			'labels'           => isset($labels[$key]) ? $labels[$key] : array(),
 			'answers'          => api_order_shipment_answers($key)
@@ -338,15 +346,16 @@ function api_order_shipment_answers_present($rows) {
 
 }
 
-// The order's kind, cancellation state, EU VAT id, payment time and the part
-// its gift cards left unpaid, each added by a later migration (type 2026.1.4,
-// refunded_amount 2026.1.14, the cancellation 2026.1.26, refund_status
-// 2026.1.27, paid_at 2026.4.4, the VAT id and gift_card_short 2026.11.0): a
-// site that missed one still answers, with that field null (gift_card_short
-// only feeds awaiting_payment).
+// The order's kind, cancellation state, EU VAT id, payment time, the part
+// its gift cards left unpaid and the driver that took its payment, each added
+// by a later migration (type 2026.1.4, refunded_amount 2026.1.14, the
+// cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the VAT
+// id, gift_card_short and payment_driver 2026.11.0): a site that missed one
+// still answers, with that field null (gift_card_short only feeds
+// awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver');
 
 }
 
@@ -380,7 +389,7 @@ function api_order_select($present = null) {
 			orders.billing_address_1, orders.billing_address_2,
 			orders.billing_city, orders.billing_state, orders.billing_zip_code,
 			orders.billing_country, orders.billing_phone_number,
-			orders.subtotal, orders.discount, orders.tax, orders.shipping,
+			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
 			contacts.member_id
@@ -725,7 +734,7 @@ function api_order_full($id) {
 
 	}
 
-	$order = api_order_present($row, $items, api_order_shipments($id));
+	$order = api_order_present($row, $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
 
 	// A marketplace order carries its packages' notes, as View Order shows
 	// them; an empty list when none has one. The key is absent on every
@@ -737,6 +746,16 @@ function api_order_full($id) {
 	}
 
 	return $order;
+
+}
+
+// The units of the order that went back to a stock location where nobody can
+// buy them, as View Order says it; an empty list when there are none.
+function api_order_stock_put_back_notes($id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+	return array('stock_put_back_notes' => pg_stock_put_back_notes_present(pg_stock_put_back_notes((int)$id)));
 
 }
 
@@ -1027,12 +1046,16 @@ function api_orders_update($params) {
 
 	}
 
+	// cancel_subscriptions left out: the default, the running subscriptions
+	// the order started are cancelled with it.
+	$cancel_subscriptions = isset($params['cancel_subscriptions']) ? (bool)$params['cancel_subscriptions'] : null;
+
 	api_dry_run_stop('updated', 'order', array(
 		'id'        => $id,
 		'status'    => isset($params['status']) ? $params['status'] : null,
 		'cancelling' => $cancelling,
 		'restoring' => $restoring
-	));
+	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions)) : array()));
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
@@ -1059,7 +1082,7 @@ function api_orders_update($params) {
 		// a tracking number (pg_order_cancel_puts_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back);
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions);
 
 		if ($outcome['status'] === 'not_found') {
 
@@ -1144,7 +1167,31 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row));
+	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id));
+
+}
+
+// The subscriptions a cancel of order $id would cancel with it, for its dry
+// run: none when the caller keeps them ($cancel false).
+function api_orders_cancel_subscriptions($id, $cancel) {
+
+	if ($cancel === false) {
+
+		return array();
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+
+	return array_map(function ($row) {
+
+		return array(
+			'id'           => (int)$row['id'],
+			'product_name' => (string)$row['product_name'],
+			'status'       => (string)$row['status']
+		);
+
+	}, pg_order_subscriptions_running($id));
 
 }
 
@@ -1201,6 +1248,7 @@ function api_orders_cancel_money_gate($id) {
 	$order = api_row("SELECT total, payment_method, transaction_id, "
 		. (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ", "
 		. (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at')
+		. pg_payment_provider_select('')
 		. " FROM orders WHERE id = '" . (int)$id . "' LIMIT 1");
 
 	if ($order === null) {
@@ -1211,7 +1259,7 @@ function api_orders_cancel_money_gate($id) {
 
 	$auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
 
-	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver((string)$order['payment_method']))) {
+	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver($order))) {
 
 		list($status, $code, $message) = pg_mcp_money_closed_refusal();
 
@@ -1374,7 +1422,11 @@ function api_orders_ship($params) {
 	// Above: the order exists, it was not cancelled, the address belongs to it,
 	// every tracking number is a line of text of a sane length, and the body
 	// asks for something. Below: the first write.
-	$request = api_orders_ship_recipient($recipient, $params, $numbers);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+	$plan = api_orders_ship_plan($id, $recipient, $params, $numbers);
+
+	$request = $plan['request'];
 
 	$detail = array(
 		'order_id'   => $id,
@@ -1399,13 +1451,12 @@ function api_orders_ship($params) {
 	// What the customer hears of this call, the line View Order draws under
 	// "Mark as shipped" (pg_order_ship_mark_mail_line()), so a client can say
 	// whether the customer was told before and after it writes.
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
-
 	$notice = array('customer_notice' => api_orders_ship_notice(
 		isset($params['notify']) && $params['notify'],
 		pg_order_cancellation_mails_customer($order),
 		pg_order_shipped_mail_status(),
-		pg_order_ship_mail_address($order)));
+		pg_order_ship_mail_address($order),
+		$plan['new']));
 
 	$detail += $notice;
 
@@ -1420,6 +1471,21 @@ function api_orders_ship($params) {
 			lang('Another shipment of this order is being recorded. Send the request again in a moment.'));
 
 	}
+
+	// Read again under the lock: a call sent twice at once, or an import that
+	// ended in between, has changed what this one adds and whether it is news
+	// to the customer.
+	$recipient = array_merge($recipient, (array)api_row("SELECT ship_date, delivery_date, shipping_method_code
+		FROM ship_tos WHERE id = '" . (int)$recipient['id'] . "' LIMIT 1"));
+
+	$plan = api_orders_ship_plan($id, $recipient, $params, $numbers);
+
+	$notice['customer_notice'] = api_orders_ship_notice(
+		isset($params['notify']) && $params['notify'],
+		pg_order_cancellation_mails_customer($order),
+		pg_order_shipped_mail_status(),
+		pg_order_ship_mail_address($order),
+		$plan['new']);
 
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
@@ -1441,10 +1507,20 @@ function api_orders_ship($params) {
 
 	require_once(dirname(__FILE__) . '/../../../update_order.php');
 
-	$outcome = update_order(array('source' => 'api', 'order' => array(
-		'id'         => $id,
-		'recipients' => array($request)
-	)));
+	foreach (api_orders_ship_writes($plan['request'], $plan['new'], isset($params['delivery_date'])) as $request) {
+
+		$outcome = update_order(array('source' => 'api', 'order' => array(
+			'id'         => $id,
+			'recipients' => array($request)
+		)));
+
+		if (!is_array($outcome) || !isset($outcome['status']) || ($outcome['status'] !== 'success')) {
+
+			break;
+
+		}
+
+	}
 
 	pg_order_ship_mark_unlock($id);
 
@@ -1497,12 +1573,14 @@ function api_orders_ship_refusal($status) {
 
 // What POST /orders/{id}/shipment tells the customer: not_requested unless
 // notify was true; marketplace for an order a marketplace sold (its buyer is
-// told by the marketplace, update_order() holds the shop's mail back); else
+// told by the marketplace, update_order() holds the shop's mail back);
+// nothing_new when the call records nothing the store did not have
+// (pg_order_ship_report_new()), so nobody is told a second time; else
 // by pg_order_shipped_mail_status(): email (the shipping e-mail goes out),
 // flow (a flow took the e-mail over; whether it writes to the customer is the
 // flow's) or none (no shipping e-mail is set up, or the order has no address
 // to mail ($address, pg_order_ship_mail_address()): nobody is told). Pure.
-function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address) {
+function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address, $new = true) {
 
 	if (!$notify) {
 
@@ -1516,6 +1594,12 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 
 	}
 
+	if (!$new) {
+
+		return 'nothing_new';
+
+	}
+
 	if ($mail_status === 'ready') {
 
 		return ($address !== '') ? 'email' : 'none';
@@ -1526,9 +1610,75 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 
 }
 
+// What POST /orders/{id}/shipment writes as the store stands now: 'request',
+// the address's part of the update_order() request with the lines the parcel
+// counts as sent (pg_shipping_sent_items_read(), the tracking number file's
+// own; a call without tracking_numbers reports no parcel and counts none), and
+// 'new', whether it records something new (pg_order_ship_report_new()).
+function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
+
+	$ship_to_id = (int)$recipient['id'];
+
+	$items = isset($params['tracking_numbers'])
+		? pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
+		: array();
+
+	$request = api_orders_ship_recipient($recipient, $params, $numbers, $items);
+
+	$counted = $items ? (int)db_value("SELECT SUM(shipped_quantity) FROM order_items
+		WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . (int)$order_id . "'") : 0;
+
+	$carrier = isset($params['carrier']) ? trim((string)$params['carrier']) : '';
+
+	return array(
+		'request' => $request,
+		'new'     => pg_order_ship_report_new(
+			isset($request['tracking_numbers']) ? $request['tracking_numbers'] : array(),
+			pg_shipping_sent_parcels($ship_to_id),
+			array_sum(array_column($items, 'shipped_quantity')) > $counted,
+			((string)$request['ship_date'] !== (string)$recipient['ship_date'])
+				|| (($carrier !== '') && ((string)$recipient['shipping_method_code'] === '')))
+	);
+
+}
+
+// The saves update_order() is given for the call. One that records nothing new
+// holds the shipping e-mail, text message and review request back. That switch
+// holds the delivery e-mail back too, so with notify a delivery date it reports
+// is saved on its own, and the customer still hears of the arrival. Pure.
+function api_orders_ship_writes($request, $new, $delivery_reported) {
+
+	if ($new || !$request['shipped']) {
+
+		return array($request);
+
+	}
+
+	$request['shipped'] = false;
+
+	if (!$delivery_reported) {
+
+		return array($request);
+
+	}
+
+	$dates = array(
+		'id'            => $request['id'],
+		'ship_date'     => $request['ship_date'],
+		'delivery_date' => $request['delivery_date'],
+		'items'         => array()
+	);
+
+	unset($request['ship_date'], $request['delivery_date']);
+
+	return array($request, $dates);
+
+}
+
 // The address's part of the update_order() request behind
 // POST /orders/{id}/shipment. $recipient is the ship_tos row (id, ship_date,
-// delivery_date), $numbers the cleaned list read from tracking_numbers.
+// delivery_date), $numbers the cleaned list read from tracking_numbers, $items
+// the lines the parcel counts as sent.
 //
 // tracking_numbers is passed only when the caller sent the field.
 // update_order() reads the key as "this is the address's whole list" and
@@ -1538,7 +1688,7 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 // job) and the delivery record kept on those rows would go with them, so the
 // next date correction announced order.delivered again. An empty list sent on
 // purpose still removes them, as documented.
-function api_orders_ship_recipient($recipient, $params, $numbers) {
+function api_orders_ship_recipient($recipient, $params, $numbers, $items = array()) {
 
 	// Both dates travel on every call. update_order() writes the pair whenever
 	// either one is sent, so sending one alone would blank the other.
@@ -1573,7 +1723,7 @@ function api_orders_ship_recipient($recipient, $params, $numbers) {
 		'shipped'       => (isset($params['notify']) && $params['notify']),
 		'ship_date'     => $ship_date,
 		'delivery_date' => $delivery_date,
-		'items'         => array()
+		'items'         => $items
 	);
 
 	if (isset($params['tracking_numbers'])) {
@@ -2231,7 +2381,8 @@ function api_order_shipment_schema() {
 
 // What api_order_present() returns, declared for the OpenAPI document. items
 // and shipments are carried by the single-order endpoint only, and
-// marketplace_notes by it only on a marketplace order.
+// marketplace_notes by it only on a marketplace order; stock_put_back_notes
+// by it and by the answer of a change.
 function api_order_schema() {
 
 	return array(
@@ -2274,6 +2425,7 @@ function api_order_schema() {
 			'method'         => 'string',
 			'transaction_id' => 'string?',
 			'paid_with'      => 'string',
+			'provider'       => 'string',
 			'paid_at'          => 'datetime?',
 			'awaiting_payment' => 'boolean?'
 		),
@@ -2284,6 +2436,7 @@ function api_order_schema() {
 		'cancellation_reason' => 'string?',
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
+		'tax_exempt'          => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
@@ -2346,6 +2499,19 @@ function api_order_schema() {
 			)),
 			'labels' => array(api_order_label_schema()),
 			'answers' => array(api_order_answer_schema())
+		)),
+		// GET and POST /orders/{id}.
+		'stock_put_back_notes' => array(array(
+			'reason'        => 'string',
+			'location_id'   => 'integer',
+			'location_name' => 'string',
+			'units'         => 'integer',
+			'products' => array(array(
+				'product_id' => 'integer',
+				'name'       => 'string',
+				'quantity'   => 'integer'
+			)),
+			'text' => 'string'
 		)),
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
@@ -2469,12 +2635,15 @@ function api_order_label_refusal($result) {
 		'busy'          => array(409, 'label_busy'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
-		'cod_not_collected' => array(409, 'cod_not_collected')
+		'cod_not_collected' => array(409, 'cod_not_collected'),
+		'refunded_before_sending' => array(409, 'refunded_before_sending')
 	);
 
 	if (isset($map[$code])) {
 
-		return array($map[$code][0], $map[$code][1], (string)$result['error']);
+		$confirm = ($code === 'refunded_before_sending') ? ' ' . lang('Send confirm_refunded true to create the label anyway.') : '';
+
+		return array($map[$code][0], $map[$code][1], (string)$result['error'] . $confirm);
 
 	}
 
@@ -2542,8 +2711,11 @@ function api_orders_label_create($params) {
 	// A cash-on-delivery order whose label service does not collect is
 	// created only with this confirmation; never for a return label.
 	$confirmed = !$return && !empty($params['confirm_no_collection']);
+	// Units refunded before sending stand in the packed box, or nothing is
+	// left to send.
+	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
 
-	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed);
+	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$check['ok']) {
 
@@ -2562,7 +2734,7 @@ function api_orders_label_create($params) {
 
 	$app = api_current_app();
 
-	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed);
+	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$result['ok']) {
 

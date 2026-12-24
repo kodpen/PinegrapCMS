@@ -12,6 +12,9 @@ A leaf block (no block inside it) is one text with its inline tags (`pg_tr_inlin
 ## Why cut instead of storing the block whole?
 The inline cleaner (`pg_tr_clean_inline()`) keeps only inline tags and a few attributes. A block stored whole lost every other element from the source text ("Bize yazın Gönder"), and the render pass swapped the block's whole inner HTML for the translation: the translated page had no product image, no required KVKK check box, no submit button (#842, PR #1009). Extraction and drawing call the same `pg_tr_inline_pieces()`, so the hash looked up is the hash stored.
 
+## Which trap is there with link addresses?
+The DOM serializer percent-encodes an address (`{path}page`, a space, a non-ASCII letter), the page does not, so the stored text was not the one asked for. Addresses pass the serializer by: [[content-translation-link-addresses]].
+
 ## What about the attributes the cleaner drops?
 The store keeps the cleaned tag (`<a href="#x">`); `pg_tr_inline_restore_attrs()` puts the page's own tag back for every tag that lost an attribute (id, data-bs-*, name, role ...), the k-th cleaned tag of the translation getting the k-th raw tag of that form. A collapse link or tooltip keeps working. The kept list is `pg_tr_inline_attrs()` (same as `pg_design_ai_clean_inline()`).
 The worded attributes (alt, title, aria-label ...) are texts of their own after the block's texts: `translation-attribute-texts.md`.

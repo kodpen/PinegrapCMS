@@ -234,7 +234,8 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
             'params' => $joined['params'],
         ),
         // An "Other" answer with a text is "<label>: <text>"; the LIKE
-        // pattern is appended after the field's ids.
+        // patterns are appended after the field's ids
+        // (pg_form_summary_other_query()).
         'other' => array(
             'sql' => 'SELECT forms.id AS form_id, forms.submitted_timestamp AS submitted, LEFT(form_data.data, '
                 . pg_form_summary_latest_length() . ') AS answer '
@@ -268,6 +269,25 @@ function pg_form_summary_for_fields($query, $ids, array $more = array())
         'sql' => str_replace('(form_data.form_field_id = ?)', pg_form_summary_in_sql('form_data.form_field_id', count($ids)), $query['sql']),
         'params' => array_merge($query['params'], $ids, array_values($more)),
     );
+}
+
+/**
+ * The query of an "Other" option's latest texts for a field's ids: the
+ * answers behind any of the option's texts. Pure.
+ *
+ * @param array    $query  pg_form_summary_queries()'s 'other'
+ * @param int[]    $ids    the field and its namesakes on the other pages
+ * @param string[] $labels pg_cf_other_labels()'s answer
+ * @return array array('sql', 'params')
+ */
+function pg_form_summary_other_query($query, $ids, $labels)
+{
+    $like = "(form_data.data LIKE ? ESCAPE '!')";
+    $query['sql'] = str_replace($like, '(' . implode(' OR ', array_fill(0, count($labels), $like)) . ')', $query['sql']);
+
+    return pg_form_summary_for_fields($query, $ids, array_map(function ($label) {
+        return pg_form_summary_like_start($label . ': ');
+    }, $labels));
 }
 
 /**
@@ -366,12 +386,13 @@ function pg_form_summary_number($kind, $rows)
  * breaking a tie; a stored value that is no option (an option removed
  * later) is a bar of its own after the options with the same count. With
  * an "Other" option every "<label>" and "<label>: <text>" answer is one bar
- * (`other` true, value pg_cf_other_value()). Pure.
+ * (`other` true, value pg_cf_other_value()), an answer behind a text the
+ * option had before too. Pure.
  *
  * @param array       $options the field's form_field_options rows (label, value) in order
  * @param array       $rows    the values query's rows (answer, answers)
  * @param int         $answers the field's answer count
- * @param string|null $other   the "Other" option's label, null without one
+ * @param array|null  $other   pg_cf_field_other()'s answer, null without one
  * @return array list of array('value', 'label', 'count', 'share', 'option', 'other')
  */
 function pg_form_summary_choice($options, $rows, $answers, $other = null)
@@ -390,10 +411,11 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
     }
 
     $mark = pg_cf_other_value();
+    $labels = ($other !== null) ? pg_cf_other_labels($other) : array();
 
     if ($other !== null) {
         unset($bars[$mark]);
-        $bars[$mark] = array('value' => $mark, 'label' => (string) $other, 'count' => 0, 'option' => true, 'other' => true);
+        $bars[$mark] = array('value' => $mark, 'label' => (string) $other['label'], 'count' => 0, 'option' => true, 'other' => true);
     }
 
     foreach ((array) $rows as $row) {
@@ -403,7 +425,7 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
             continue;
         }
 
-        if (($other !== null) && !isset($bars[$value]) && (($value === $other) || (strpos($value, $other . ': ') === 0))) {
+        if ($labels && !isset($bars[$value]) && (pg_cf_other_typed($labels, $value) !== null)) {
             $value = $mark;
         }
 
@@ -453,6 +475,11 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
  */
 function pg_form_summary_reference_labels($bars, $kind, $label_of = 'pg_sw_feed_reference_label')
 {
+    if ($label_of === 'pg_sw_feed_reference_label') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        pg_reference_labels_prepare($kind, array_column($bars, 'value'));
+    }
+
     foreach ($bars as $i => $bar) {
         $bars[$i]['label'] = pg_submitted_form_reference_text($kind, $bar['value'], $label_of);
     }
@@ -841,7 +868,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             }
         } elseif (($shape === 'choice') || ($shape === 'table')) {
             $other = ($shape === 'choice') ? pg_cf_field_other($field) : null;
-            $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other ? $other['label'] : null);
+            $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other);
 
             if (isset($kinds[$id])) {
                 $entry['options'] = pg_form_summary_reference_labels($entry['options'], $kinds[$id]);
@@ -851,7 +878,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
                 $entry['other_latest'] = array();
 
                 if ($live && $count) {
-                    $query = pg_form_summary_for_fields($queries['other'], $ids, array(pg_form_summary_like_start($other['label'] . ': ')));
+                    $query = pg_form_summary_other_query($queries['other'], $ids, pg_cf_other_labels($other));
                     $rows = $run($query['sql'], $query['params']);
 
                     foreach ((is_array($rows) ? $rows : array()) as $row) {

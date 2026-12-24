@@ -29,7 +29,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  * revenue:       the base total of complete and exported orders.
  * customers:     new customers (the folded billing e-mail, else the contact,
  *                as the Customers Report keys them) whose first complete or
- *                exported order falls in the span.
+ *                exported order falls in the span. The orders a contact
+ *                made before giving an address count with that address.
  * aov:           the base total of complete and exported orders and their
  *                count, as two columns; narrowed, the group's lines of the
  *                orders holding one.
@@ -39,17 +40,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
  * narrowed:      form entries of one form, orders holding a line of one
  *                product group and the revenue of those lines (price times
  *                quantity, before tax and shipping; a recurring line that
- *                starts later is not charged and adds nothing), the views of one page
- *                (the hourly rollup from the span's first hour on); the
+ *                starts later is not charged and adds nothing, nor does a
+ *                gift card, which counts when it is spent), the views of one
+ *                page (the hourly rollup from the span's first hour on); the
  *                comments on a page are counted by pg_dashboard_v2_goal_value().
  *
  * @param string   $metric a key of pg_dashboard_v2_goal_metrics()
  * @param int      $since  unix time
  * @param int      $only   the record a goal narrows to, 0 for none
  * @param callable $base   (string $expr) => SQL of the amount in base
+ * @param int[]    $cards  the gift card products (pg_gift_card_sale_products())
  * @return string|null SQL; null for a metric counted elsewhere
  */
-function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
+function pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards = array())
 {
     $since = (int) $since;
     $only = (int) $only;
@@ -57,15 +60,30 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
     $narrowed = ($only > 0) && isset($narrowing[$metric]);
     $done = "orders.status IN ('complete', 'exported') AND orders.order_date >= " . $since;
     $in_group = "order_items.product_id IN (SELECT product FROM products_groups_xref WHERE product_group = " . $only . ")";
+    // The group's goods: its lines but the sold gift cards.
+    $goods = $in_group . ($cards ? " AND order_items.product_id NOT IN (" . implode(',', array_map('intval', $cards)) . ")" : '');
     $line = pg_order_line_charged_sql("order_items.price * order_items.quantity", $since);
 
     switch ((string) $metric) {
         case 'customers':
-            $key = "IF(TRIM(orders.billing_email_address) <> '', LOWER(TRIM(orders.billing_email_address)), CONCAT('#', orders.contact_id))";
-            return "SELECT COUNT(*) FROM (SELECT " . $key . " AS customer, MIN(orders.order_date) AS first FROM orders"
-                . " WHERE orders.status IN ('complete', 'exported') AND orders.order_date > 0"
-                . " AND (TRIM(orders.billing_email_address) <> '' OR orders.contact_id > 0)"
-                . " GROUP BY customer HAVING first >= " . $since . ") AS firsts";
+            $counted = "orders.status IN ('complete', 'exported') AND orders.order_date > 0";
+            $given = "TRIM(orders.billing_email_address) <> ''";
+            $address = "LOWER(TRIM(orders.billing_email_address))";
+            // The address of a contact's earliest order that has one: the
+            // order's date and id, ten digits each, sort before it.
+            $joined = "SUBSTRING(MIN(CASE WHEN " . $given . " THEN CONCAT(LPAD(orders.order_date, 10, '0'), LPAD(orders.id, 10, '0'), " . $address . ") END), 21)";
+            // Grouped twice instead of joined to each contact's address: a
+            // join of two such lists has no index to go by. Only a contact
+            // with an order without an address can move a first order.
+            return "SELECT COUNT(*) FROM (SELECT customer, MIN(first) AS first FROM ("
+                . "SELECT " . $address . " AS customer, MIN(orders.order_date) AS first FROM orders"
+                . " WHERE " . $counted . " AND " . $given . " GROUP BY customer"
+                . " UNION ALL SELECT COALESCE(" . $joined . ", CONCAT('#', orders.contact_id)) AS customer, MIN(orders.order_date) AS first FROM orders"
+                . " WHERE " . $counted . " AND orders.contact_id > 0 AND orders.contact_id IN (SELECT bare.contact_id FROM orders AS bare"
+                . " WHERE bare.status IN ('complete', 'exported') AND bare.order_date > 0"
+                . " AND (bare.billing_email_address IS NULL OR TRIM(bare.billing_email_address) = ''))"
+                . " GROUP BY orders.contact_id"
+                . ") AS parts GROUP BY customer HAVING first >= " . $since . ") AS firsts";
         case 'returns':
             return "SELECT COUNT(*) FROM order_returns WHERE requested_at >= " . $since;
         case 'members':
@@ -73,7 +91,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
         case 'aov':
             if ($narrowed) {
                 return "SELECT COALESCE(SUM(" . $base($line) . "), 0) AS amount, COUNT(DISTINCT orders.id) AS orders"
-                    . " FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE " . $done . " AND " . $in_group;
+                    . " FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE " . $done . " AND " . $goods;
             }
             return "SELECT COALESCE(SUM(" . $base('orders.total') . "), 0) AS amount, COUNT(*) AS orders FROM orders WHERE " . $done;
         case 'revenue':
@@ -95,7 +113,7 @@ function pg_dashboard_v2_goal_sql($metric, $since, $only, $base)
                 . " WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . " AND " . $in_group;
         case 'revenue':
             return "SELECT COALESCE(SUM(" . $base($line) . "), 0) FROM order_items INNER JOIN orders ON orders.id = order_items.order_id"
-                . " WHERE " . $done . " AND " . $in_group;
+                . " WHERE " . $done . " AND " . $goods;
         case 'visits':
             $day = date('Y-m-d', $since);
             return "SELECT COALESCE(SUM(views), 0) FROM visitor_content_hourly WHERE page_id = " . $only
@@ -138,12 +156,19 @@ function pg_dashboard_v2_goal_raw($metric, $user, $since, $only = 0)
         return pg_order_base_sql($expr);
     };
 
+    $cards = array();
+
+    if (((int) $only > 0) && in_array($metric, pg_dashboard_v2_goal_net_metrics(), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+        $cards = pg_gift_card_sale_products();
+    }
+
     if ($metric === 'aov') {
-        $row = db_item(pg_dashboard_v2_goal_sql($metric, $since, $only, $base));
+        $row = db_item(pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards));
         return array('amount' => is_array($row) ? (float) ($row['amount'] ?? 0) : 0.0, 'orders' => is_array($row) ? (int) ($row['orders'] ?? 0) : 0);
     }
 
-    $sql = pg_dashboard_v2_goal_sql($metric, $since, $only, $base);
+    $sql = pg_dashboard_v2_goal_sql($metric, $since, $only, $base, $cards);
 
     if ($metric === 'revenue') {
         return (float) db_value($sql);
@@ -460,6 +485,69 @@ function pg_dashboard_v2_goal_only_text($metric, $name)
 }
 
 /**
+ * The metrics whose money leaves gift cards out once a goal is narrowed to a
+ * product group (pg_dashboard_v2_goal_sql()). Pure.
+ *
+ * @return array keys of pg_dashboard_v2_goal_metrics()
+ */
+function pg_dashboard_v2_goal_net_metrics()
+{
+    return array('revenue', 'aov');
+}
+
+/**
+ * What a goal says about gift cards: a goal narrowed to a group that holds one
+ * does not count it, and beside such a goal a whole shop's revenue says that it
+ * does. Without that a goal on a group of gift cards alone stands at 0 and
+ * nothing tells why. Pure.
+ *
+ * @param string $metric
+ * @param int    $only   the product group, 0 for the whole shop
+ * @param int[]  $groups the product groups that hold a gift card and that one
+ *                       of the drawn goals is narrowed to
+ * @return string plain text, '' when there is nothing to say
+ */
+function pg_dashboard_v2_goal_cards_text($metric, $only, $groups)
+{
+    if (!$groups || !in_array($metric, pg_dashboard_v2_goal_net_metrics(), true)) {
+        return '';
+    }
+
+    if ((int) $only <= 0) {
+        return lang('What customers paid; gift cards on the day they are sold.');
+    }
+
+    return in_array((int) $only, $groups, true) ? lang('Gift cards are not counted here; they count when they are spent.') : '';
+}
+
+/**
+ * The product groups holding a gift card, among those the goals on money are
+ * narrowed to. Read only when there is such a goal and the shop has gift cards.
+ *
+ * @param array $goals stored goals (metric, only)
+ * @return int[]
+ */
+function pg_dashboard_v2_goal_card_groups($goals)
+{
+    $groups = array();
+
+    foreach ($goals as $goal) {
+        if (((int) ($goal['only'] ?? 0) > 0) && in_array($goal['metric'], pg_dashboard_v2_goal_net_metrics(), true)) {
+            $groups[] = (int) $goal['only'];
+        }
+    }
+
+    if (!$groups) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+    $cards = pg_gift_card_sale_products();
+
+    return $cards ? array_map('intval', db_values("SELECT DISTINCT product_group FROM products_groups_xref WHERE product_group IN (" . implode(',', $groups) . ") AND product IN (" . implode(',', $cards) . ")")) : array();
+}
+
+/**
  * The time a goal's span has left, as text: hours under a day, days after.
  *
  * @param int $seconds
@@ -503,6 +591,9 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
     $stored = pg_dashboard_v2_goals_clean(pg_dashboard_v2_personal($user, 'goals'), array_keys($metrics));
     $names = pg_dashboard_v2_goal_only_names($stored);
     $told = array();
+    $card_groups = pg_dashboard_v2_goal_card_groups(array_filter($stored, function ($goal) use ($allowed) {
+        return in_array($goal['metric'], $allowed, true);
+    }));
 
     // A goal on a metric the person can no longer count stays stored and is
     // only left out here.
@@ -556,6 +647,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'index'  => $i,
             'name'   => $goal['name'],
             'only'   => $only_text,
+            'cards'  => pg_dashboard_v2_goal_cards_text($goal['metric'], $only, $card_groups),
             'only_id' => $only,
             'only_name' => ($only > 0) ? ($names[$narrowing[$goal['metric']] . ':' . $only] ?? '') : '',
             'metric' => $goal['metric'],
@@ -592,6 +684,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
         'stored'  => $stored,
         'metrics' => $choices,
         'narrow'  => $narrow,
+        'net'     => pg_dashboard_v2_goal_net_metrics(),
         'spans'   => pg_dashboard_v2_goal_span_labels(),
         'most'    => PG_DASHBOARD_V2_MAX_GOALS,
         'locked'  => pg_dashboard_v2_locked_for($user),
@@ -616,6 +709,8 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
             'failed' => lang('The change could not be saved.'),
             'only'   => lang('Only for'),
             'every'  => lang('Count everything'),
+            'paid'   => lang('What customers paid; gift cards on the day they are sold.'),
+            'cards'  => lang('Gift cards are not counted here; they count when they are spent.'),
             'nothing' => lang('Nothing found.'),
             'open'    => lang('Open goal {var:1}'),
             'reached' => lang('Reached'),

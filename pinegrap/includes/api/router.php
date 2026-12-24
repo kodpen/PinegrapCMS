@@ -507,7 +507,282 @@ function api_validate_input($route, $input) {
 
 	}
 
+	$unread = api_unread_fields($route, $checked['values']);
+
+	// A route that takes no list of objects leaves the note as it is: a read
+	// run inside a write must not clear the write's own.
+	if ($unread !== null) {
+
+		api_unread_note($unread);
+
+	}
+
 	return $checked['values'];
+
+}
+
+/* ---------------------------------------------------------------------------
+   Fields nobody reads inside a list
+   ---------------------------------------------------------------------------
+   A field the endpoint does not take is a 422 at the top of the body. Inside
+   an item of a list it was dropped without a word: a "price" on a line of
+   POST /orders was sold at the catalogue price with a 201. Refusing it now
+   would stop clients that send such keys and work, so the call goes on and
+   the answer names what was not read (api_unread_answered()).
+
+   What an item takes is its list's 'of' map in the route table, the same one
+   the description and the MCP tools are written from. A list whose map names
+   only the common fields, because the others depend on the item, says so
+   with 'more_fields' => true and is passed over. A handler that refuses an
+   unknown field itself still does: a refusal carries no note.
+   --------------------------------------------------------------------------- */
+
+// The fields sent inside the lists of a request that their items do not take:
+// param name => item index => array('names' => the first few, 'count' => all).
+// Null for a route without a list of objects. Pure.
+function api_unread_fields($route, $values) {
+
+	$out = null;
+
+	foreach ($route['params'] as $param) {
+
+		if ((isset($param['type']) ? $param['type'] : 'string') !== 'list'
+			|| !isset($param['of']) || !is_array($param['of']) || !empty($param['more_fields'])) {
+
+			continue;
+
+		}
+
+		$out = ($out === null) ? array() : $out;
+
+		$items = isset($values[$param['name']]) ? $values[$param['name']] : null;
+
+		foreach (is_array($items) ? $items : array() as $index => $item) {
+
+			$found = array('names' => array(), 'count' => 0);
+
+			api_unread_item($param['of'], $item, '', $found);
+
+			if ($found['count'] > 0) {
+
+				$out[$param['name']][$index] = $found;
+
+			}
+
+		}
+
+	}
+
+	return $out;
+
+}
+
+// Adds to $found the keys of one item that its field map does not name, the
+// lists of objects inside it included (attributes[0].label). A field declared
+// as a plain 'object' holds whatever its handler says and is not looked into;
+// an item that is no object is the handler's to refuse. Pure.
+function api_unread_item($fields, $item, $prefix, &$found) {
+
+	if (!is_array($item) || (array_values($item) === $item)) {
+
+		return;
+
+	}
+
+	foreach ($item as $key => $value) {
+
+		$name = $prefix . api_unread_name($key);
+
+		if (!array_key_exists($key, $fields)) {
+
+			$found['count']++;
+
+			if (count($found['names']) < api_unread_names_max()) {
+
+				$found['names'][] = $name;
+
+			}
+
+		} else if (is_array($fields[$key]) && is_array($value)) {
+
+			// array(array(...)) is a list of objects, array(...) one object.
+			if (!isset($fields[$key][0])) {
+
+				api_unread_item($fields[$key], $value, $name . '.', $found);
+
+				continue;
+
+			}
+
+			foreach (is_array($fields[$key][0]) ? $value : array() as $index => $inner) {
+
+				api_unread_item($fields[$key][0], $inner, $name . '[' . api_unread_name($index) . '].', $found);
+
+			}
+
+		}
+
+	}
+
+}
+
+// How many names one note says; the rest are counted.
+function api_unread_names_max() {
+
+	return 5;
+
+}
+
+// A key as a note may repeat it: cut to 40 characters, and anything but
+// letters, digits, a space, _ . and - written as ?, so a name carries no
+// markup, quote or control character into the screen or log it is shown in.
+function api_unread_name($key) {
+
+	$name = preg_replace('/[^\p{L}\p{N}_ .\-]/u', '?', mb_substr((string)$key, 0, 40));
+
+	return is_string($name) ? $name : '?';
+
+}
+
+// What the request's lists held unread, kept from the validation to the answer.
+function api_unread_note($set = null) {
+
+	static $unread = array();
+
+	if ($set !== null) {
+
+		$unread = $set;
+
+	}
+
+	return $unread;
+
+}
+
+// The sentence of a note: names, never values.
+function api_unread_sentence($names, $count) {
+
+	$names = array_slice(array_values($names), 0, api_unread_names_max());
+
+	if ($count > count($names)) {
+
+		return lang(array(
+			'string' => 'Not read, as the items of the list take no such field: {var:1} and {var:2} more.',
+			'vars'   => array(implode(', ', $names), $count - count($names))
+		));
+
+	}
+
+	return lang(array(
+		'string' => 'Not read, as the items of the list take no such field: {var:1}.',
+		'vars'   => implode(', ', $names)
+	));
+
+}
+
+// The one sentence for every item of $unread, each name with its place
+// (items[0].price); '' when there is none. Pure but for the translation.
+function api_unread_warning($unread) {
+
+	$names = array();
+
+	$count = 0;
+
+	foreach ($unread as $param => $items) {
+
+		foreach ($items as $index => $found) {
+
+			$count += $found['count'];
+
+			foreach ($found['names'] as $name) {
+
+				if (count($names) >= api_unread_names_max()) {
+
+					break;
+
+				}
+
+				$names[] = $param . '[' . api_unread_name($index) . '].' . $name;
+
+			}
+
+		}
+
+	}
+
+	return ($count > 0) ? api_unread_sentence($names, $count) : '';
+
+}
+
+// The same sentence for a handler that puts it into its answer itself, since
+// its warnings are objects; '' when all was read. The note is then settled.
+function api_unread_take() {
+
+	$warning = api_unread_warning(api_unread_note());
+
+	api_unread_note(array());
+
+	return $warning;
+
+}
+
+// A success with what was not read named in it. A batch answers its list under
+// the name it came in, a row per item with its index (a rehearsal, inside
+// detail): there the note is the row's message, after one it has. Everywhere
+// else it is a line in warnings.
+function api_unread_answered($body, $unread) {
+
+	if (empty($unread) || !is_array($body) || (!empty($body) && (array_values($body) === $body))) {
+
+		return $body;
+
+	}
+
+	foreach ($unread as $param => $items) {
+
+		if (isset($body[$param]) && is_array($body[$param])) {
+
+			$rows = &$body[$param];
+
+		} else if (isset($body['detail']) && is_array($body['detail']) && isset($body['detail'][$param]) && is_array($body['detail'][$param])) {
+
+			$rows = &$body['detail'][$param];
+
+		} else {
+
+			continue;
+
+		}
+
+		foreach ($rows as $at => $row) {
+
+			if (!is_array($row) || !isset($row['index']) || !is_scalar($row['index']) || !isset($items[$row['index']])) {
+
+				continue;
+
+			}
+
+			$found = $items[$row['index']];
+
+			$rows[$at]['message'] = trim((isset($row['message']) ? $row['message'] : '') . ' ' . api_unread_sentence($found['names'], $found['count']));
+
+			unset($unread[$param][$row['index']]);
+
+		}
+
+		unset($rows);
+
+	}
+
+	$warning = api_unread_warning($unread);
+
+	if ($warning !== '') {
+
+		$body['warnings'] = array_merge((isset($body['warnings']) && is_array($body['warnings'])) ? $body['warnings'] : array(), array($warning));
+
+	}
+
+	return $body;
 
 }
 
@@ -789,6 +1064,33 @@ function api_list_items_are_single($param, $raw) {
 
 }
 
+// Whether no item of a list of ids ('of' => 'integer') would be read as the
+// number at its front. The handlers cast each item with (int), so "500-BLK",
+// "0500" and 501.9 named the records 500 and 501, and true the record 1. An
+// item no number starts (an empty one, "abc") names no record: the handler
+// passes over it or refuses it, as it always has. Pure.
+function api_list_items_are_whole($param, $raw) {
+
+	if (!isset($param['of']) || ($param['of'] !== 'integer') || !is_array($raw)) {
+
+		return true;
+
+	}
+
+	foreach ($raw as $item) {
+
+		if (($item === true) || (is_scalar($item) && ((int)$item !== 0) && ((string)(int)$item !== trim((string)$item)))) {
+
+			return false;
+
+		}
+
+	}
+
+	return true;
+
+}
+
 // Whether a money value is a whole number of minor units: a JSON integer or a
 // string of digits with an optional minus sign. is_numeric() alone also takes
 // the exponent form, and (int)"1999e-2" is 19, so a price of 19.99 written
@@ -960,6 +1262,15 @@ function api_validate_value($param, $raw) {
 
 				api_field_refuse($param, 'items_not_single', lang(array(
 					'string' => '{var:1} must hold single values, not lists or objects.',
+					'vars'   => $name
+				)));
+
+			}
+
+			if (!api_list_items_are_whole($param, $raw)) {
+
+				api_field_refuse($param, 'items_not_integer', lang(array(
+					'string' => '{var:1} must hold whole numbers.',
 					'vars'   => $name
 				)));
 

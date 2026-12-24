@@ -1325,11 +1325,17 @@ function ws_approvals_autoclose($channel_id)
         LIMIT 10") as $approval) {
         ws_approval_evaluate($approval);
     }
+
+    // Those left open under an earlier clear are withdrawn (eras.php).
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close($channel_id, 10);
+    }
 }
 
 /**
- * Is a deadline due - passed, or a day away with the reminder not yet sent?
- * One indexed read (idx_due), for ws_scheduled_due().
+ * Is a deadline due - passed, or a day away with the reminder not yet sent -
+ * or a request of a cleared conversation still open? Indexed reads
+ * (idx_due), for ws_scheduled_due().
  *
  * @return bool
  */
@@ -1344,13 +1350,13 @@ function ws_approvals_due()
     return (bool) db_value("SELECT id FROM ws_approvals
         WHERE closed_at = 0 AND closes_at > 0 AND closes_at <= '" . ($now + WS_APPROVAL_REMIND_BEFORE) . "'
         AND (reminded_at = 0 OR closes_at <= '" . $now . "')
-        LIMIT 1");
+        LIMIT 1") || (function_exists('ws_cleared_approvals_due') && ws_cleared_approvals_due());
 }
 
 /**
- * Lets the overdue requests expire and reminds, once, the people still to
- * answer a request whose deadline is a day away. Run with the scheduled
- * actions; a few at a time.
+ * Lets the overdue requests expire, withdraws those a clear left open, and
+ * reminds, once, the people still to answer a request whose deadline is a day
+ * away. Run with the scheduled actions; a few at a time.
  *
  * @param int $limit
  * @return array expired, reminded
@@ -1373,6 +1379,10 @@ function ws_approvals_run($limit = 20)
         }
     }
 
+    if (function_exists('ws_cleared_approvals_close')) {
+        ws_cleared_approvals_close(0, $limit);
+    }
+
     foreach ((array) db_items("SELECT * FROM ws_approvals
         WHERE closed_at = 0 AND closes_at > '" . $now . "' AND closes_at <= '" . ($now + WS_APPROVAL_REMIND_BEFORE) . "' AND reminded_at = 0
         ORDER BY closes_at LIMIT " . max(1, (int) $limit)) as $approval) {
@@ -1386,6 +1396,11 @@ function ws_approvals_run($limit = 20)
         $message = ws_message($approval['message_id']);
 
         if (!$message || ((int) $message['deleted_at'] > 0)) {
+            continue;
+        }
+
+        // Asked before the conversation was cleared: nobody can answer it.
+        if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
             continue;
         }
 
@@ -1408,11 +1423,26 @@ function ws_approvals_run($limit = 20)
 }
 
 /**
+ * The join that leaves out the requests asked before their channel's
+ * conversation was cleared: the message is in an earlier version, kept as it
+ * was, and takes no answer (ws_live_messages_join_sql()). '' on a database
+ * without those versions.
+ *
+ * @return string SQL, for a query with the requests as a
+ */
+function ws_approvals_live_join_sql()
+{
+    $join = function_exists('ws_live_messages_join_sql') ? ws_live_messages_join_sql('a.channel_id', 'a.message_id') : '';
+
+    return ($join !== '') ? "\n        " . $join : '';
+}
+
+/**
  * The requests waiting for a person's answer, as a query's FROM and WHERE:
- * open, their own answer pending, and the deadline not passed. A request
- * whose deadline went by refuses the answer (ws_approval_decide_check())
- * before the job lets it expire (ws_approvals_run()), so it waits for
- * nobody. Pure.
+ * open, their own answer pending, the deadline not passed, and asked in the
+ * conversation the channel has now. A request whose deadline went by refuses
+ * the answer (ws_approval_decide_check()) before the job lets it expire
+ * (ws_approvals_run()), so it waits for nobody.
  *
  * @param int $user_id
  * @param int $now
@@ -1423,12 +1453,12 @@ function ws_approvals_waiting_from_sql($user_id, $now)
     return "FROM ws_approval_people p
         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
             AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'";
 }
 
 /**
- * The read of the newest fifty of them. Pure.
+ * The read of the newest fifty of them.
  *
  * @param int $user_id
  * @param int $now

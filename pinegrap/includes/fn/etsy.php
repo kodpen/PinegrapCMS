@@ -614,12 +614,15 @@ function pg_etsy_listing_title($items)
 
 /**
  * The pictures of an article, in the order of its first product's, then
- * those only its other products have, at most pg_etsy_image_max(). Pure.
+ * those only its other products have, at most pg_etsy_image_max(). Etsy is
+ * sent the file itself, so a picture on another site is left out while the
+ * article has one here. Pure.
  *
- * @param array $items
+ * @param array  $items
+ * @param string $base  the site's address, '' for every picture
  * @return array URLs
  */
-function pg_etsy_listing_images($items)
+function pg_etsy_listing_images($items, $base = '')
 {
     $images = array();
 
@@ -633,7 +636,11 @@ function pg_etsy_listing_images($items)
         }
     }
 
-    return array_slice($images, 0, pg_etsy_image_max());
+    $here = array_values(array_filter($images, function ($url) use ($base) {
+        return ($base === '') || (strpos($url, $base) === 0);
+    }));
+
+    return array_slice($here ? $here : $images, 0, pg_etsy_image_max());
 }
 
 /**

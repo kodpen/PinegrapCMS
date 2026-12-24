@@ -243,3 +243,50 @@ function test_contact_merge_notice_says_why_a_group_was_left()
 		pg_assert_contains('pg_contact_merge_notice($number_of_merged_contacts, $refused_groups)', pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen), $screen . ' writes the shared notice');
 	}
 }
+
+// Two notes that differ are both kept, the one of the contact that stays
+// first and the others under it, newest first.
+function test_contact_merge_keeps_every_note()
+{
+	$note = function () {
+		return pg_contact_merge_note(array_map(function ($text) {
+			return array('description' => $text);
+		}, func_get_args()));
+	};
+
+	pg_assert_same("Ada: price given\n\nBaran: call on Tuesday", $note('Ada: price given', 'Baran: call on Tuesday'));
+	pg_assert_same("a\n\nb\n\nc", $note('a', 'b', 'c'), 'three contacts at once');
+	pg_assert_same("a\n\nb", $note('a', 'b', 'a', '', " b\r\n"), 'the same note once, whatever its line ends');
+	pg_assert_same('b', $note('', 'b'), 'a blank note takes the other one');
+	pg_assert_same("b\n\nc", $note('', 'b', 'c'), 'and every other one');
+	pg_assert_same("a\r\n\r\nb", $note("a\r\n\r\nb", 'b'), 'a note that stands in the other already is not written again, and nothing is rewritten');
+	pg_assert_same("a\n\nb", $note('b', "a\n\nb"), 'nor when the longer one is the other');
+	pg_assert_same("ab\n\nb", $note('ab', 'b'), 'a part of a word is not the note');
+	pg_assert_same(" a ", $note(' a ', 'a'), 'the own note stays as typed');
+
+	$keep = array('description' => 'a', 'mobile_phone' => '1');
+	pg_assert_same(array('description' => "a\n\nb"), pg_contact_merge_columns($keep, array(array('description' => 'b', 'mobile_phone' => '2')), array()), 'only the note, not the second phone');
+	pg_assert_same(array(), pg_contact_merge_columns($keep, array(array('description' => 'a', 'mobile_phone' => '')), array()), 'the same note writes nothing');
+	pg_assert_same(array(), pg_contact_merge_columns($keep, array(array('description' => 'b')), array('description')), 'an excluded column is not written');
+}
+
+// Notes that do not fit the column leave the group as it is, and the notice
+// says so: the length is counted as the column counts it.
+function test_contact_merge_note_too_long()
+{
+	$row = function ($text) {
+		return array('description' => $text);
+	};
+	$half = str_repeat('ş', 16384); // 32,768 bytes, 16,384 letters
+
+	pg_assert_true(pg_contact_merge_note_too_long(array($row($half), $row($half . 'x')), 'text'), 'text counts bytes');
+	pg_assert_false(pg_contact_merge_note_too_long(array($row($half), $row($half)), 'text'), 'the same note once');
+	pg_assert_false(pg_contact_merge_note_too_long(array($row($half), $row($half . 'x')), 'longtext'));
+	pg_assert_false(pg_contact_merge_note_too_long(array($row(str_repeat('ş', 126)), $row(str_repeat('ç', 127))), 'varchar(255)'), 'varchar counts letters');
+	pg_assert_true(pg_contact_merge_note_too_long(array($row(str_repeat('ş', 127)), $row(str_repeat('ç', 127))), 'varchar(255)'));
+	pg_assert_false(pg_contact_merge_note_too_long(array($row('a'), $row('b')), ''), 'a type that cannot be read stops nothing');
+
+	$said = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => '1'));
+	pg_assert_same($said, pg_contact_merge_notice(0, array('note' => 1)));
+	pg_assert_contains('pg_contact_merge_note_too_long(', pg_test_function_source('pg_contact_merge_refused'));
+}

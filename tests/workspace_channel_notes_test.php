@@ -238,7 +238,7 @@ function test_ws_channel_notes_list()
 	$rows = ws_channel_notes_test_source('ws_note_channel_page_rows');
 
 	pg_assert_contains("n.owner_channel_id = '\" . (int) \$channel_id . \"'", $rows, 'only the channel\'s own notes');
-	pg_assert_contains("array('n.title')", $rows, 'the search is over the titles');
+	pg_assert_contains("array('sql' => 'n.title')", $rows, 'the search is over the titles');
 	pg_assert_contains('ORDER BY n.updated_at DESC, n.id DESC', $rows, 'the latest change first');
 
 	$page = ws_channel_notes_test_source('ws_note_channel_page');

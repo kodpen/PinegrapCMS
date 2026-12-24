@@ -71,6 +71,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="text" class="form-control" id="erp_default_series" name="erp_default_series" value="' . h($erp_default_series) . '" maxlength="8" pattern="[A-Za-z0-9]{1,8}" autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="erp_default_series_help" />
                         <div class="form-text" id="erp_default_series_help">' . h(pg_accounting_help($accounting_guide, 'erp', lang('Invoice series'), lang('The letters every invoice number starts with, for example PGF.'), lang('The letters every invoice number starts with, for example PGF (three letters in Turkey). Delivery notes add S to them, returns I, purchase invoices A.'))) . '</div>
                     </div>
+' . erp_next_number_field($erp_default_series, $erp_number_style, $accounting_guide) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="erp_number_style">' . lang('Document numbers') . '</label>
                         <select class="form-control" id="erp_number_style" name="erp_number_style" aria-describedby="erp_number_style_help">' . $erp_number_options . '</select>
@@ -96,6 +97,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="number" class="form-control" id="erp_default_due_days" name="erp_default_due_days" value="' . (int) $erp_default_due_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_default_due_days_help" />
                         <div class="form-text" id="erp_default_due_days_help">' . lang('A new invoice falls due this many days after its date, unless the account carries its own term. 0 means due on the invoice date.') . '</div>
                     </div>
+' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . '
                 </div>
             </div>
         </div>
@@ -167,6 +169,13 @@ $accounting_parts['erp-orders'] = array('html' => '
                         ? lang('Read from the account the invoice goes to, or from the contact while the order has no account. A VKN or a TCKN counts; the final consumer number 11111111111 does not. An order without one waits for Issue the Invoice on its screen.')
                         : lang('Read from the account the invoice goes to, or from the contact while the order has no account. An order without one waits for Issue the Invoice on its screen.'))) : '')
                     . ($erp_auto_invoice_marketplace_ready ? pg_accounting_settings_switch('erp_auto_invoice_marketplace', $erp_auto_invoice_marketplace_checked !== '', lang('Also invoice marketplace orders (Trendyol, n11)'), pg_accounting_help($accounting_guide, 'erp-orders', lang('Also invoice marketplace orders (Trendyol, n11)'), lang('Trendyol and n11 orders are invoiced at the same moment, with the same filters.'), lang('A marketplace order is paid when it is imported and shipped when its tracking number arrives; the same moment and filters apply. Leave it off if you invoice them elsewhere. The invoice link is still typed on the Imported orders card.'))) : '')
+                    . ($erp_books_start_ready ? '
+                    <div class="pg-f-md">
+                        <label class="form-label" for="erp_books_start_date">' . lang('The day the books start') . '</label>
+                        <input type="date" data-pg-date class="form-control" id="erp_books_start_date" name="erp_books_start_date" value="' . h($erp_books_start_date) . '" autocomplete="off" aria-describedby="erp_books_start_date_help" />
+                        <div class="form-text" id="erp_books_start_date_help">' . h(pg_accounting_help($accounting_guide, 'erp-orders', lang('The day the books start'), lang('Orders placed before this day do not wait for an invoice. Empty: every order does.'), lang('For a shop that sold before it started accounting here. Orders placed before this day are not offered in Invoice an Order, are not invoiced on their own and are not counted in Profit and loss. One of them can still be invoiced from its own screen. Empty, every completed order without an invoice waits for one.'))) . '</div>
+                        <div class="d-none">' . get_date_picker_format() . pg_fields_script() . '</div>
+                    </div>' : '')
                     . ($erp_invoice_mail_ready ? pg_accounting_settings_switch('erp_invoice_mail_auto', $erp_invoice_mail_auto_checked !== '', lang('E-mail each issued invoice to the customer'), pg_accounting_help($accounting_guide, 'erp-orders', lang('E-mail each issued invoice to the customer'), lang('Sent with its PDF to the account\'s invoice e-mail address once issued.'), lang('Sent with its PDF to the account\'s invoice e-mail address when it is issued, or once GİB has accepted it where e-documents are in use. Off for a single account on its card.'))) . '
                     <div class="col-12">
                         <label class="form-label" for="erp_invoice_mail_message">' . lang('Invoice e-mail message') . '</label>
@@ -185,7 +194,7 @@ $accounting_parts['erp-orders'] = array('html' => '
     'min' => ((int) $erp_auto_invoice_min_total > 0) ? number_format((int) $erp_auto_invoice_min_total, 0, '', erp_decimal_comma() ? '.' : ',') . ' ' . html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '',
     'tax_number' => $erp_auto_invoice_tax_number_only_checked !== '',
     'marketplace' => $erp_auto_invoice_marketplace_ready && ($erp_auto_invoice_marketplace_checked !== ''),
-) : array());
+) : array(), ($erp_books_start_ready && ($erp_books_start_date !== '')) ? prepare_form_data_for_output($erp_books_start_date, 'date', false) : '');
 
 // ── Customer accounts ──
 // The credit limit, account prices and paying on account; drawn once the
@@ -371,6 +380,26 @@ if (pg_edoc_settings_shown()) {
     $accounting_hidden .= $accounting_invoice_card;
 }
 
+// ── Automatic Receipts ──
+// The hidden field tells the save that the card came with the post: the
+// switch says nothing while it is off.
+if (erp_auto_receipts_ready()) {
+    $accounting_receipts = erp_auto_receipts_settings();
+    $accounting_receipts_count = erp_auto_receipts_count($accounting_receipts['tills'], erp_auto_receipt_tills(), erp_base_currency());
+    $accounting_parts['auto-receipts'] = array('html' => '
+    <div id="pgset-auto-receipts" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Automatic receipts') . '
+            </div>
+            <div class="card-body">
+                        <input type="hidden" name="auto_receipts" value="1">' . erp_auto_receipts_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_auto_receipts($accounting_receipts['on'], $accounting_receipts_count['named'], $accounting_receipts_count['broken']);
+    $accounting_guide['auto-receipts'] = erp_auto_receipts_guide();
+}
+
 // ── Accounting Rules ──
 $accounting_rules = erp_rules();
 $accounting_parts['erp-rules'] = array('html' => '
@@ -385,6 +414,22 @@ $accounting_parts['erp-rules'] = array('html' => '
             </div>
         </div>
     </div>') + pg_accounting_fold_rules(erp_settings_rules_editable(), $accounting_rules['vat_net_withholding'], $accounting_rules['vat_exemption_code']);
+
+// ── Fiscal Year ──
+// Drawn once config_text is there; the save writes it only then.
+if (erp_fiscal_year_ready()) {
+    $accounting_parts['fiscal-year'] = array('html' => '
+    <div id="pgset-fiscal-year" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Fiscal year') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_fiscal_year_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_fiscal_year(erp_fiscal_year_start_text(erp_fiscal_year_start()));
+}
 
 // ── Late Payment Fee ──
 // Drawn once the upgrade added its columns; the save writes it only then.
@@ -402,6 +447,22 @@ if (erp_late_fee_ready()) {
             </div>
         </div>
     </div>') + pg_accounting_fold_late_fee($accounting_late_fee['rate'], rtrim(rtrim(number_format((float) $accounting_late_fee['rate'], 3, $accounting_late_fee_mark, ''), '0'), $accounting_late_fee_mark));
+}
+
+// ── Small Remainders ──
+// Drawn once config_text is there; the save writes it only then.
+if (erp_remainder_ready()) {
+    $accounting_parts['remainder'] = array('html' => '
+    <div id="pgset-remainder" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Small remainders') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_remainder_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_remainder(erp_remainder_limit(), erp_money_out(erp_remainder_limit()));
 }
 
 // ── e-Fatura Threshold ──

@@ -75,6 +75,26 @@ function pg_payment_paypal_authorize($order, $amount, $payment)
     return pg_payment_paypal_authorize_with($order, $amount, $payment, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
 }
 
+function pg_payment_paypal_earlier($order, $amount, $context)
+{
+    $settings = pg_payment_paypal_order_settings(pg_payment_paypal_settings(), $order);
+
+    // PayPal can no longer be asked, as Stripe without its keys.
+    if (($settings['client_id'] === '') || ($settings['client_secret'] === '')) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $token = pg_payment_paypal_token($settings, 'pg_payment_paypal_request');
+
+    if ($token['token'] === '') {
+        return pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $token['message'], $token['code']);
+    }
+
+    $earlier = pg_payment_paypal_earlier_with($order, $amount, $settings, 'pg_payment_paypal_request', $token['token']);
+
+    return ($earlier !== null) ? $earlier : array('success' => true, 'status' => 'none');
+}
+
 function pg_payment_paypal_complete($order, $amount, $return, $state)
 {
     return pg_payment_paypal_complete_with($order, $amount, $return, $state, pg_payment_paypal_settings(), 'pg_payment_paypal_request');
@@ -624,13 +644,28 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
         return array('success' => false, 'error' => lang('The payment could not be verified. Please try again.'), 'state' => $state);
     }
 
+    // PayPal cannot be asked: no keys, no token, no answer. The payment may
+    // have been captured by an earlier return, so the wait goes on.
+    $unanswered = function ($call) use ($order_id, $state) {
+        return pg_payment_return_unanswered('PayPal', $order_id, ($call['message'] !== '') ? $call['message'] : 'HTTP ' . (int) ($call['status'] ?? 0), $state, $call['code']);
+    };
+
+    if (($settings['client_id'] === '') || ($settings['client_secret'] === '')) {
+        return $unanswered(array('message' => pg_payment_no_keys_message(), 'code' => ''));
+    }
+
     $token = pg_payment_paypal_token($settings, $http);
 
     if ($token['token'] === '') {
-        return pg_payment_paypal_refused($order, lang('The payment could not be verified. Please try again.'), $token['message'], $token['code'], $state);
+        return $unanswered($token);
     }
 
     $read = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/checkout/orders/' . $paypal_id);
+
+    // Only "no such order" says something of the payment.
+    if (!$read['ok'] && ($read['status'] !== 404)) {
+        return $unanswered($read);
+    }
 
     if (!$read['ok']) {
         return pg_payment_paypal_refused($order, lang('The payment could not be verified. Please try again.'), $read['message'], $read['code'], $state);
@@ -676,7 +711,7 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
                     return pg_payment_paypal_capture_answer($order, $amount, $started, $again['body'], $settings, $http, $token['token'], $state);
                 }
 
-                return pg_payment_paypal_refused($order, lang('The payment could not be verified. Please try again.'), $capture['message'], $capture['code'], $state);
+                return $unanswered($capture);
             }
 
             if (!$capture['ok']) {
@@ -686,7 +721,7 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
                 // capture under the same request id). Only PayPal's own
                 // refusal ends it.
                 if (pg_payment_paypal_capture_unclear($capture)) {
-                    return pg_payment_paypal_refused($order, lang('The payment could not be verified. Please try again.'), $capture['message'], $capture['code'], $state);
+                    return $unanswered($capture);
                 }
 
                 return pg_payment_paypal_refused($order, pg_payment_paypal_visitor_error($capture['code']), $capture['message'], $capture['code']);

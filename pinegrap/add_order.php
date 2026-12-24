@@ -72,14 +72,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 /* ---------------------------------------------------------
    GET: product search  (?request=search_products&q=...)
    short_description is the product's name; name is the SKU. Both are
-   searched, the list is ordered by the name people know.
+   searched, and the MPN, GTIN and barcodes (pg_product_search_sql()); the
+   product a code names comes first, then the name people know orders the list.
    --------------------------------------------------------- */
 if ($request === 'search_products') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     if ($q === '') {
         add_order_json(array('results' => array()));
     }
-    $like = escape(escape_like(mb_substr($q, 0, 100)));
     // The columns pg_bundle_component_problem() reads too: the Bundle card
     // of the product screen searches here and shows why a product cannot go
     // in a bundle, rather than a save refused on an error page.
@@ -90,8 +90,8 @@ if ($request === 'search_products') {
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products
          WHERE enabled = '1'
-           AND (name LIKE '%" . $like . "%' OR short_description LIKE '%" . $like . "%')
-         ORDER BY short_description, name
+           AND " . pg_product_search_sql($q) . "
+         ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
          LIMIT 10"
     );
     $results = array();
@@ -107,7 +107,7 @@ if ($request === 'search_products') {
             'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
-            'price_text' => local_sale_money_text(local_sale_prices_net() ? (int) $row['price'] : (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate)),
+            'price_text' => local_sale_money_text(local_sale_prices_net() ? pg_local_order_round($row['price']) : pg_local_order_unit_gross($row['price'], $rate)),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
@@ -331,6 +331,9 @@ $config = array(
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],
     'thousands' => local_sale_number_separators()['thousands'],
+    // The currency's smallest unit in hundredths: 100 where it has no
+    // decimals, and an amount typed with a fraction is then a whole one.
+    'step' => pg_local_order_step(),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,
@@ -451,7 +454,7 @@ echo
                                         role="combobox" aria-expanded="false" aria-controls="pg_sale_results" aria-autocomplete="list"
                                         aria-describedby="pg_sale_product_foot"
                                         placeholder="' . h(lang('Barcode or product')) . '">
-                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="number" id="pg_sale_qty" min="1" max="9999" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
+                                    <label class="pg-sale-mult" title="' . h(lang('Quantity for the next product')) . '"><span aria-hidden="true">×</span><input type="text" inputmode="numeric" autocomplete="off" id="pg_sale_qty" value="1" aria-label="' . h(lang('Quantity for the next product')) . '"></label>
                                     <button type="button" class="btn btn-solid theme-primary no-submit" id="pg_sale_add">' . lang('Add') . '</button>
                                 </div>
                                 <div class="pg-sale-foot" id="pg_sale_product_foot"></div>

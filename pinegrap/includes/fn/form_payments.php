@@ -517,13 +517,14 @@ function pg_form_paid_event_payload($row)
 }
 
 /**
- * A record's fee for the staff screens: the state (pg_form_payment_state())
- * and its order's id, number, payment method, status, paid_at and
- * gift_card_short; null when
- * the schema has no fee columns or the record no fee order.
+ * A record's fee for the staff screens: the state (pg_form_payment_state()),
+ * what it is read from (order_id, paid_at and fee_ended, as
+ * pg_submitted_form_list_payment_badge() takes them) and its order's id,
+ * number, payment method, status, paid_at and gift_card_short; null when the
+ * schema has no fee columns or the record no fee order.
  *
  * @param  int $record_id
- * @return array|null state, order
+ * @return array|null state, order_id, paid_at, fee_ended, order
  */
 function pg_form_payment_record($record_id)
 {
@@ -535,6 +536,7 @@ function pg_form_payment_record($record_id)
         "SELECT forms.order_id, forms.paid_at, orders.id AS found_order_id, orders.order_number,
             orders.payment_method, orders.transaction_id, orders.status, orders.total, orders.paid_at AS order_paid_at, orders.order_date, orders.type,
             " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) . "
+            , " . pg_form_payment_ended_sql('forms') . " AS fee_ended
         FROM forms
         LEFT JOIN orders ON orders.id = forms.order_id
         WHERE forms.id = '" . e((int) $record_id) . "'"
@@ -546,6 +548,9 @@ function pg_form_payment_record($record_id)
 
     return array(
         'state' => pg_form_payment_state($row),
+        'order_id' => (int) $row['order_id'],
+        'paid_at' => (int) $row['paid_at'],
+        'fee_ended' => (string) $row['fee_ended'],
         'order' => ((int) $row['found_order_id'] > 0) ? array(
             'id'             => (int) $row['found_order_id'],
             'order_number'   => (string) $row['order_number'],

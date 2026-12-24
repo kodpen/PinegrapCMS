@@ -54,6 +54,13 @@ function api_local_sale_parts($raw) {
 
 		}
 
+		// The till is an id: "3-cash" is no till 3.
+		if (!api_list_items_are_whole(array('of' => 'integer'), array(isset($part['till_id']) ? $part['till_id'] : 0))) {
+
+			return array('parts' => array(), 'bad' => $index + 1);
+
+		}
+
 		$parts[] = array(
 			'method' => isset($part['method']) ? (string)$part['method'] : '',
 			'till'   => isset($part['till_id']) ? (int)$part['till_id'] : 0,

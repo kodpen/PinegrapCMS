@@ -218,6 +218,50 @@ function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
 }
 
 /**
+ * The "Contents" part of a bundle line's grey line: the products the line
+ * was sold with (order_item_components), counted for the whole line, so an
+ * edit of the bundle since then changes nothing. A component whose sale took
+ * fewer units than it asked says how many ("Taken from stock"), as a plain
+ * line does. '' for a line that is not a bundle. Pure.
+ *
+ * @param array $components the line's pg_pick_pack_bundle_components() rows
+ * @param int   $quantity   the line's quantity
+ * @param bool  $stock      false leaves "Taken from stock" out (a cancelled
+ *                          order: its put-back lowered stock_taken)
+ * @return string
+ */
+function pg_order_view_contents_fact(array $components, $quantity, $stock = true)
+{
+    $parts = array();
+
+    foreach ($components as $component) {
+        $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
+        $name = isset($component['catalog_id'])
+            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
+            : lang('A removed product');
+        $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
+        $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
+    }
+
+    return pg_order_view_line_meta_part(h(lang('Contents')), implode(', ', $parts));
+}
+
+/**
+ * pg_order_view_contents_fact() of a stored order line.
+ *
+ * @param int  $order_item_id
+ * @param int  $quantity
+ * @param bool $stock
+ * @return string
+ */
+function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+{
+    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+
+    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+}
+
+/**
  * The "Event places: a asked, b free" part of a line row's grey line, for a
  * line that got fewer event places than it asked (places_taken), with the
  * tickets it was issued all the same; '' otherwise. Pure.
@@ -796,7 +840,7 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_restore_refused())
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0)
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -820,6 +864,9 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     } elseif ($stock_returned > 1) {
         $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+    $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
@@ -1084,32 +1131,34 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * How far one address of an order has gone: 'returned' when the carrier is
- * bringing back, or brought back, every parcel of it, whatever its dates say
- * (the delivery date starts as the checkout's estimate); 'delivered' when its
- * delivery date is today or before or every parcel is delivered; 'shipped' when its
- * ship date is today or before, it has a parcel, or every line that keeps a
- * shipped quantity has it full; 'partial' when some shipped quantity is
- * above zero; else 'none'.
+ * How far one address of an order has gone, by its parcels and shipped
+ * quantities: 'returned' when the carrier is bringing back, or brought back,
+ * every parcel of it; 'delivered' when every parcel is delivered and no
+ * quantity is left to ship; 'shipped' when it has a parcel that left the shop
+ * or every line's shipped quantity is full; 'partial' when some shipped quantity is above
+ * zero; else 'none'.
  *
- * @param array  $address ship_date, delivery_date (Y-m-d, '0000-00-00' when
- *                        empty), lines (quantity, shipped_quantity,
- *                        show_shipped_quantity), parcels (status strings)
- * @param string $today   Y-m-d
+ * The ship and delivery date are not read: checkout writes its estimates
+ * into the columns staff type real days into, so a date alone proves nothing.
+ *
+ * What of a line was sent, and refunded before that, is pg_units_to_send()'s
+ * answer: a line with no quantity typed went with its address's parcel;
+ * without one it has still to leave, however old the order is, so the
+ * reader's "not known" is not asked. pg_order_list_quick_sql() is the same rule in SQL.
+ *
+ * @param array $address lines (quantity, shipped_quantity,
+ *                       show_shipped_quantity; refunded and returned units
+ *                       when there are: pg_order_addresses_refunded()), parcels
+ *                       (pg_shipment_pill_word() of each)
  * @return string
  */
-function pg_order_view_address_shipping(array $address, $today)
+function pg_order_view_address_shipping(array $address)
 {
-    $today = (string) $today;
-    $on_or_before = function ($date) use ($today) {
-        $date = (string) $date;
-
-        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && ($date !== '0000-00-00') && (strcmp($date, $today) <= 0);
-    };
-
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
     $all_returned = $all_delivered;
+    // A bought label nothing has moved on is no parcel yet.
+    $gone = (array_diff($parcels, array('label')) !== array());
     foreach ($parcels as $parcel) {
         if ((string) $parcel !== 'delivered') {
             $all_delivered = false;
@@ -1123,30 +1172,29 @@ function pg_order_view_address_shipping(array $address, $today)
         return 'returned';
     }
 
-    if ($on_or_before($address['delivery_date'] ?? '') || $all_delivered) {
-        return 'delivered';
+    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
+    $left_to_ship = false;
+    $begun = false;
+    $rows = array();
+    foreach (array_values($lines) as $index => $line) {
+        $rows[] = array('id' => $index, 'tracked' => $gone) + $line;
     }
 
-    // Only lines that keep a shipped quantity (a shippable product) count.
-    $counted = 0;
-    $full = 0;
-    $begun = false;
-    $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
-    foreach ($lines as $line) {
-        if (empty($line['show_shipped_quantity'])) {
-            continue;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    foreach (pg_units_to_send(array(), $rows, 0, 0) as $units) {
+        if ($units['sent'] + $units['refunded'] < $units['ordered']) {
+            $left_to_ship = true;
         }
-        $counted++;
-        $shipped = (int) ($line['shipped_quantity'] ?? 0);
-        if ($shipped >= (int) ($line['quantity'] ?? 0)) {
-            $full++;
-        }
-        if ($shipped > 0) {
+        if ($units['sent'] > 0) {
             $begun = true;
         }
     }
 
-    if ($on_or_before($address['ship_date'] ?? '') || ($parcels !== array()) || (($counted > 0) && ($full === $counted))) {
+    if ($all_delivered && !$left_to_ship) {
+        return 'delivered';
+    }
+
+    if ($gone || ($begun && !$left_to_ship)) {
         return 'shipped';
     }
 
@@ -1188,7 +1236,7 @@ function pg_order_status_pill($status)
  *                          gift_card_short (absent: none),
  *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
- * @param string $today     Y-m-d
+ * @param string $today     Y-m-d; no pill reads it, a date proves nothing
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
  */
 function pg_order_view_states(array $order, array $addresses, $today)
@@ -1249,7 +1297,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $address_pills = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     foreach ($addresses as $ship_to_id => $address) {
-        $state = pg_order_view_address_shipping(is_array($address) ? $address : array(), $today);
+        $state = pg_order_view_address_shipping(is_array($address) ? $address : array());
         $count[$state]++;
         $address_pills[$ship_to_id] = $words[$state];
     }
@@ -1398,12 +1446,12 @@ function pg_order_view_address_block(array $address, $id = '')
 
     if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
         $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . h($name) . '</span> · ' . h($a['company']);
+        $html[0] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($a['company']));
     } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
         $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
     }
 
-    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
+    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', array_map('pg_rtl_isolate', $html)) . '</address>';
 }
 
 /**

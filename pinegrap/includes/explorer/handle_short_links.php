@@ -140,15 +140,23 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
     if ($short_link_row) {
         $short_link_page_id = (int) $short_link_row['page_id'];
         $short_link_page_type = ($short_link_page_id > 0) ? (string) db_value("SELECT page_type FROM page WHERE page_id = '" . $short_link_page_id . "'") : '';
-        $short_link_pages = pg_short_link_page_slots($short_link_row['destination_type'], $short_link_page_id, $short_link_page_type);
+        $short_link_pages = pg_short_link_page_slots($short_link_row['destination_type'], $short_link_page_id, pg_picker_page_works_as($short_link_page_id, $short_link_page_type));
     } else {
         $short_link_pages = pg_short_link_page_slots('page', $request['page_id'] ?? 0, '');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+    $short_link_url_note = ($short_link_row && ((string) $short_link_row['destination_type'] === 'url')) ? pg_short_link_form_url_note($short_link_row['url']) : '';
     $short_link_page_fields = array();
 
     foreach (array('page' => array('page', 'page_id'), 'catalog_page' => array('page_catalog', 'catalog_page_id'), 'catalog_detail_page' => array('page_catalog_detail', 'catalog_detail_page_id')) as $slot => $field) {
-        $short_link_page_fields[$slot] = pg_picker_field($field[0], $field[1], $short_link_pages[$slot], array('id' => 'sl_' . $slot, 'user' => $user));
+        $short_link_page_fields[$slot] = pg_picker_field($field[0], $field[1], $short_link_pages[$slot], array('id' => 'sl_' . $slot, 'user' => $user, 'asks_note' => pg_short_link_form_asks_note()));
+
+        // What is missing while no page can be chosen there.
+        if ($slot !== 'page') {
+            $short_link_page_fields[$slot] .= pg_short_link_form_page_note($field[0], $user);
+        }
     }
 
     respond(array(
@@ -159,7 +167,9 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
             'product' => pg_short_link_options_list(get_product_options(true, $short_link_keep_product))),
         // The File field drawn with the link's own file (marked when
         // binned); it searches and browses the rest (picker.php, kind file).
-        'file_field' => pg_picker_field('file', 'file_id', $short_link_keep_file, array('id' => 'sl_file', 'title' => lang('Choose a file'), 'user' => $user)),
+        'file_field' => pg_picker_field('file', 'file_id', $short_link_keep_file, array('id' => 'sl_file', 'title' => lang('Choose a file'), 'user' => $user, 'asks_note' => pg_short_link_form_asks_note())),
+        // The line under an address of this site that is not open to everyone.
+        'url_note' => $short_link_url_note,
         // Page, Catalog Page and Catalog Detail Page, each drawn with the
         // page it holds.
         'page_fields' => $short_link_page_fields,
@@ -169,6 +179,7 @@ function pg_explorer_handle_short_link_options($type, $request, $user)
         'kept' => (($short_link_keep_product > 0) && pg_catalog_product_binned($short_link_keep_product))
             || (($short_link_keep_group > 0) && pg_catalog_group_binned($short_link_keep_group))
             || (max($short_link_pages) > 0)
+            || ($short_link_url_note !== '')
             || ($short_link_keep_file > 0),
         // Once or until a time (2026.4.5, 5.112).
         'modes' => pg_short_link_modes_ready(),
@@ -542,7 +553,7 @@ function pg_explorer_handle_short_link_duplicate($type, $request, $user)
         // Its destination is checked as Create checks a new one: gone or in
         // the Recycle Bin, the copy is refused with the reason.
         $short_link_page_type = ((int) $short_link_row['page_id'] > 0) ? (string) db_value("SELECT page_type FROM page WHERE page_id = '" . e((int) $short_link_row['page_id']) . "'") : '';
-        $short_link_read = pg_short_link_read_request(pg_explorer_short_link_copy_request($short_link_row, $short_link_page_type), $user);
+        $short_link_read = pg_short_link_read_request(pg_explorer_short_link_copy_request($short_link_row, pg_picker_page_works_as($short_link_row['page_id'], $short_link_page_type)), $user);
 
         if (isset($short_link_read['error'])) {
             $short_link_failed[] = $short_link_read['message'];

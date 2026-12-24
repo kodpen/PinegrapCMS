@@ -555,7 +555,7 @@ function pg_import_write_record($item, $import)
             $media_notes = $local['notes'];
         }
 
-        $context[$part] = pg_sanitize_rich_text($html, 'staff');
+        $context[$part] = pg_sanitize_rich_text($html, 'editor');
     }
 
     // The featured image: the attachment's file when it came before the
@@ -586,7 +586,7 @@ function pg_import_write_record($item, $import)
         if (($field['type'] === 'text area') && !empty($field['wysiwyg']) && pg_import_record_cell_is_html((string) $cell)) {
             $local = pg_import_media_localize($import, $related, (string) $cell);
             $media_notes = array_merge($media_notes, $local['notes']);
-            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'staff'));
+            $context['columns'][$column] = array('html' => pg_sanitize_rich_text($local['html'], 'editor'));
         } elseif ($field['type'] === 'file upload') {
             $address = pg_import_record_cell_address((string) $cell);
             $fetched = ($address !== '') ? pg_import_media_fetch($import, $related, $address) : array('ok' => false, 'id' => 0, 'reason' => lang('The address is not a web address.'));

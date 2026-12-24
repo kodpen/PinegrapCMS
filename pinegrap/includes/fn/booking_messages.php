@@ -36,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
 
 /**
  * The campaign profile actions of the bookings, in the order the form lists
@@ -232,6 +233,25 @@ function pg_booking_message_row($id)
     $row['staff_name'] = pg_booking_staff_public_name($row['staff_first_name'], $row['staff_last_name']);
 
     return $row;
+}
+
+/**
+ * A staff member's name as pg_booking_message_row() gives it, '' when they
+ * are gone or have none.
+ *
+ * @param int $staff_id booking_staff.id
+ * @return string
+ */
+function pg_booking_staff_name_of($staff_id)
+{
+    $row = db_item(
+        "SELECT contacts.first_name, contacts.last_name
+        FROM booking_staff
+        LEFT JOIN user ON user.user_id = booking_staff.user_id
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE booking_staff.id = '" . (int) $staff_id . "'");
+
+    return $row ? pg_booking_staff_public_name($row['first_name'], $row['last_name']) : '';
 }
 
 /**
@@ -604,12 +624,16 @@ function pg_booking_ics_attachment($campaign)
 /**
  * What a booking.* event carries (pure): ids, times in ISO 8601 UTC, the
  * status and the source, and the names a booking mail fills (service_name,
- * staff_name, '' when unknown); never the manage token or its link.
+ * staff_name, '' when unknown); never the manage token or its link. A move
+ * adds the start and the staff member the booking had before; the one that
+ * is the same did not change.
  *
  * @param array $row
+ * @param array $before the row before a move, with its staff_name; empty for
+ *                      every other event
  * @return array
  */
-function pg_booking_event_payload($row)
+function pg_booking_event_payload($row, $before = array())
 {
     $iso = function ($time) {
         return gmdate('Y-m-d\TH:i:s\Z', (int) $time);
@@ -628,7 +652,11 @@ function pg_booking_event_payload($row)
         'source'     => (string) $row['source'],
         'service_name' => (string) ($row['service_name'] ?? ''),
         'staff_name'   => (string) ($row['staff_name'] ?? ''),
-    );
+    ) + ($before ? array(
+        'previous_start_at'   => $iso($before['start_at']),
+        'previous_staff_id'   => (int) $before['staff_id'],
+        'previous_staff_name' => (string) ($before['staff_name'] ?? ''),
+    ) : array());
 }
 
 /**
@@ -711,9 +739,11 @@ function pg_booking_message_send($row, $event, $hours = 0)
  * @param string $event created, confirmed, rescheduled, cancelled, completed
  * @param bool   $tell  false announces the event but sends the customer no
  *                      mail or text (a booking cancelled after its end)
+ * @param array  $before the bookings row before a move (rescheduled only):
+ *                       the event says where the booking stood
  * @return bool whether the booking was found
  */
-function pg_booking_changed($id, $event, $tell = true)
+function pg_booking_changed($id, $event, $tell = true, $before = array())
 {
     if (!in_array($event, array('created', 'confirmed', 'rescheduled', 'cancelled', 'completed'), true)) {
         return false;
@@ -726,7 +756,15 @@ function pg_booking_changed($id, $event, $tell = true)
             return false;
         }
 
-        pg_announce('booking.' . $event, pg_booking_event_payload($row));
+        if (($event !== 'rescheduled') || !$before) {
+            $before = array();
+        } elseif ((int) $before['staff_id'] === (int) $row['staff_id']) {
+            $before['staff_name'] = $row['staff_name'];
+        } else {
+            $before['staff_name'] = pg_booking_staff_name_of($before['staff_id']);
+        }
+
+        pg_announce('booking.' . $event, pg_booking_event_payload($row, $before));
 
         if ($tell) {
             pg_booking_message_send($row, $event);
@@ -768,16 +806,31 @@ function pg_booking_status_event($from, $to)
 
 /**
  * A new booking (not a hold): booking.created, and booking.confirmed with its
- * mail when it was confirmed at once.
+ * mail when it was confirmed at once. The staff are told of one the customer
+ * made (pg_booking_staff_bell()).
  *
- * @param int    $id
- * @param string $status requested or confirmed
+ * @param int         $id
+ * @param string      $status requested or confirmed
+ * @param string|null $source where it was made or its hold confirmed; null
+ *                            reads the booking's own (a deposit paid)
  * @return void
  */
-function pg_booking_created($id, $status)
+function pg_booking_created($id, $status, $source = null)
 {
-    if (pg_booking_changed($id, 'created') && ($status === 'confirmed')) {
+    if (!pg_booking_changed($id, 'created')) {
+        return;
+    }
+
+    if ($status === 'confirmed') {
         pg_booking_changed($id, 'confirmed');
+    }
+
+    if ($source === null) {
+        $source = (string) db_value("SELECT source FROM bookings WHERE id = '" . (int) $id . "'");
+    }
+
+    if (pg_booking_staff_bell_by_customer($source)) {
+        pg_booking_staff_bell($id, ($status === 'confirmed') ? 'created' : 'requested');
     }
 }
 

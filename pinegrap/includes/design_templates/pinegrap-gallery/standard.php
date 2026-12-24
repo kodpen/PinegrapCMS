@@ -171,7 +171,7 @@ $standard_pages[] = array(
     'meta_description' => lang('An article from the gallery\'s Journal.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('New comment on the blog'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -632,6 +632,7 @@ $standard_widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),

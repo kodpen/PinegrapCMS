@@ -896,7 +896,7 @@ function test_forum_template_loads()
 	pg_assert_same(array('pinegrap-forum'), array_keys($orders, 90, true), 'order 90 is the forum\'s alone');
 	pg_assert_same(array('pinegrap-forum'), array_keys($themes, 'minimal/aurora', true), 'no other template suggests minimal with aurora');
 	pg_assert_true(isset(pg_design_templates()['pinegrap-forum']), 'the template is listed');
-	pg_assert_same(60, count($tpl['pages']), '60 pages');
+	pg_assert_same(61, count($tpl['pages']), '61 pages');
 
 	// The folders: the template's root and its three folders, the private
 	// one for the moderators.
@@ -1958,9 +1958,9 @@ function test_forum_email_pages()
 	$pages = _test_forum_pages();
 	$keys = array_keys(pg_design_template_email_pages($tpl));
 	sort($keys);
-	$want = array('email_account_welcome', 'email_doc_message', 'email_doc_new', 'email_doc_received', 'email_message_received', 'email_new_message',
+	$want = array('email_account_welcome', 'email_comment', 'email_doc_message', 'email_doc_new', 'email_doc_received', 'email_message_received', 'email_new_message',
 		'email_newsletter_welcome', 'email_password_reset', 'email_reply', 'email_report_new', 'email_report_received', 'email_topic_new');
-	pg_assert_same($want, $keys, 'the twelve e-mail pages');
+	pg_assert_same($want, $keys, 'the thirteen e-mail pages');
 	foreach ($want as $key) {
 		pg_assert_same('private', $pages[$key]['folder'], $key . ' folder');
 		pg_assert_same(false, $pages[$key]['search'], $key . ' search');
@@ -2057,7 +2057,7 @@ function test_forum_private_fields_stay_private()
 		$trees[$key] = array($tree, array_merge($office, array('post', 'details')));
 	}
 	// An e-mail a member gets may repeat what they sent, nothing more.
-	foreach (array('email_report_received', 'email_doc_received', 'email_message_received', 'email_reply', 'email_doc_message') as $key) {
+	foreach (array('email_report_received', 'email_doc_received', 'email_message_received', 'email_reply', 'email_comment', 'email_doc_message') as $key) {
 		$trees[$key] = array(_test_forum_resolve($pages[$key]['tree']), $office);
 	}
 	$checked = 0;
@@ -2199,7 +2199,8 @@ function test_forum_comments()
 	// moderators follow them on their dashboard, not by e-mail.
 	$c = $pages['topic']['comments'];
 	pg_assert_same(true, $c['auto_publish'], 'replies are published at once');
-	pg_assert_same('{{tab:email_reply}}', $c['email_page'], 'replies mail the followers');
+	pg_assert_same('{{tab:email_comment}}', $c['email_page'], 'replies mail the followers');
+	pg_assert_same('{{tab:email_reply}}', $pages['conversation']['comments']['email_page'], 'a conversation mails the answer');
 	pg_assert_true(trim($c['email_subject']) !== '', 'the reply e-mail has a subject');
 	pg_assert_false(isset($c['notify_email']), 'replies do not mail the moderators');
 	pg_assert_true(empty($c['rating']), 'replies take no rating');
@@ -2207,7 +2208,7 @@ function test_forum_comments()
 	pg_assert_same(lang('This topic takes no new replies.'), isset($c['closed_message']) ? $c['closed_message'] : null, 'a closed topic says so');
 	// Feedback: a rating, held for the moderators, who hear of it.
 	$c = $pages['doc']['comments'];
-	pg_assert_same(array(true, false, '{{site_email}}', '{{tab:email_reply}}'), array($c['rating'], $c['auto_publish'], $c['notify_email'], $c['email_page']), 'feedback is rated and held');
+	pg_assert_same(array(true, false, '{{site_email}}', '{{tab:email_comment}}'), array($c['rating'], $c['auto_publish'], $c['notify_email'], $c['email_page']), 'feedback is rated and held');
 	pg_assert_same(lang('Your feedback is signed with the name in your profile. A moderator reads it before it appears.'), isset($c['message']) ? $c['message'] : null, 'the line over the feedback form');
 	pg_assert_same(lang('This guide takes no new feedback.'), isset($c['closed_message']) ? $c['closed_message'] : null, 'a closed guide says so');
 	// The desk: messages mailed to the author and the moderators.
@@ -2220,7 +2221,7 @@ function test_forum_comments()
 	// A post's comments: published at once, mailed to the post's followers
 	// and to the moderators, who see no list of them elsewhere.
 	$c = $pages['blog_post']['comments'];
-	pg_assert_same(array(true, '{{tab:email_reply}}', '{{site_email}}'), array($c['auto_publish'], $c['email_page'], $c['notify_email']), 'a post\'s comments');
+	pg_assert_same(array(true, '{{tab:email_comment}}', '{{site_email}}'), array($c['auto_publish'], $c['email_page'], $c['notify_email']), 'a post\'s comments');
 	pg_assert_same(lang('There is a new comment on a post you follow'), $c['email_subject'], 'the comment e-mail\'s subject');
 	pg_assert_true(empty($c['rating']), 'comments take no rating');
 	pg_assert_same(lang('Your comment is signed with the name in your profile and appears at once.'), isset($c['message']) ? $c['message'] : null, 'the line over the comment form');
@@ -2752,7 +2753,9 @@ function test_forum_email_comment()
 		pg_assert_false(in_array(_test_forum_tag($n), array('form', 'input', 'select', 'textarea', 'button'), true), 'no form, field or button');
 		pg_assert_false(isset($n['props']['_bindings']['action']), 'no control');
 	}
-	foreach (array('email_reply', 'email_doc_message') as $key) {
+	pg_assert_same('email_comment', $tpl['widgets']['email_post_comment']['page'], 'the followers\' e-mail has its own');
+	pg_assert_same(array($w['config'], $w['tree']), array($tpl['widgets']['email_post_comment']['config'], $tpl['widgets']['email_post_comment']['tree']), 'drawn the same way');
+	foreach (array('email_reply' => 'email_comment', 'email_doc_message' => 'email_comment', 'email_comment' => 'email_post_comment') as $key => $widget) {
 		$order = array();
 		foreach (_test_forum_nodes($pages[$key]['tree']) as $n) {
 			if (isset($n['type'], $n['props']['templateWidget']) && $n['type'] === 'shared_ref') {
@@ -2764,7 +2767,7 @@ function test_forum_email_comment()
 		}
 		$at = array_search('#system', $order, true);
 		pg_assert_true($at !== false, $key . ' keeps its System region');
-		pg_assert_same('email_comment', ($at !== false && $at > 0) ? $order[$at - 1] : null, $key . ': the widget right before it');
+		pg_assert_same($widget, ($at !== false && $at > 0) ? $order[$at - 1] : null, $key . ': the widget right before it');
 	}
 
 	// Drawn as an e-mail draws it (_pg_comments_widget_email()): the comment,
@@ -2915,8 +2918,8 @@ function test_forum_widget_flags_fit_their_mode()
 	}
 	ksort($checked);
 	pg_assert_same(array('board_latest_replies' => 'comments_recent', 'conversation_replies' => 'comments', 'doc_feedback' => 'comments', 'doc_messages' => 'comments',
-		'email_comment' => 'comments', 'home_latest_replies' => 'comments_recent', 'my_replies' => 'comments_recent', 'post_comments' => 'comments',
-		'report_notes' => 'comments', 'staff_replies_waiting' => 'comments_recent', 'topic_replies' => 'comments'), $checked, 'the eleven comments widgets');
+		'email_comment' => 'comments', 'email_post_comment' => 'comments', 'home_latest_replies' => 'comments_recent', 'my_replies' => 'comments_recent', 'post_comments' => 'comments',
+		'report_notes' => 'comments', 'staff_replies_waiting' => 'comments_recent', 'topic_replies' => 'comments'), $checked, 'the twelve comments widgets');
 }
 
 // What the FAQ says about replies: how to follow a topic, how a best answer
@@ -2948,7 +2951,7 @@ function test_forum_faq_on_replies()
 		}
 	};
 	$walk($pages['faq']['tree'], '');
-	pg_assert_same(lang('Yes: every reply to a topic you started comes to you by e-mail. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: its new replies then come to you too.'), $answers[3] ?? null, 'question 3: following a topic');
+	pg_assert_same(lang('Yes: you follow every topic you start, so each new reply comes to you by e-mail; choose Stop following this topic under the replies to end that. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply.'), $answers[3] ?? null, 'question 3: following a topic');
 	pg_assert_same(lang('The question of the topic has an answer. When a reply solves your question, say so in a reply: a moderator marks the topic as solved and shows that reply first, as the best answer.'), $answers[5] ?? null, 'question 5: the best answer');
 	pg_assert_same(lang('Feedback on guides appears once a moderator has read it. Until then you find it under Your replies in My topics, marked Awaiting approval. Questions get the quickest answer as a topic in the forum.'), $answers[12] ?? null, 'question 12: feedback waiting');
 	pg_assert_same(lang('Choose Reply under it: your answer goes right under it, and deep in a thread it quotes it. Share copies a link that opens the topic at that reply: paste it in a reply, or in a report to the moderators.'), $answers[13] ?? null, 'question 13: answering one reply');
@@ -2995,8 +2998,9 @@ function test_forum_preview_html()
 	// page with a widget the editor builds.
 	pg_assert_contains(h(lang('Latest replies')), $html, 'home has its latest replies');
 	pg_assert_contains('pf-compact', $html, 'drawn as a short list');
-	pg_assert_same(12, count(pg_design_template_email_pages($tpl)), 'the twelve e-mails stay in the preview');
+	pg_assert_same(13, count(pg_design_template_email_pages($tpl)), 'the thirteen e-mails stay in the preview');
 	pg_assert_contains(h(lang('View or Reply')), pg_design_template_preview_html('pinegrap-forum', 'email_reply'), 'the reply e-mail shows its comment card');
+	pg_assert_contains(h(lang('View or Reply')), pg_design_template_preview_html('pinegrap-forum', 'email_comment'), 'so does the comment e-mail');
 	pg_assert_contains(h(lang('View or Reply')), pg_design_template_preview_html('pinegrap-forum', 'email_doc_message'), 'so does the guide message e-mail');
 	$kinds = pg_design_template_starter_kinds($tpl, true);
 	pg_assert_false(in_array('comments', $kinds, true) || in_array('comments_recent', $kinds, true), 'no comments widget is left to the editor\'s starter');
@@ -3281,7 +3285,7 @@ function test_forum_email_var_fallbacks()
 		pg_assert_same('light', _test_forum_attrs($frame)['data-bs-theme'] ?? null, $key . ': the frame is light');
 		$frames++;
 	}
-	pg_assert_same(12, $frames, 'every e-mail page is checked');
+	pg_assert_same(13, $frames, 'every e-mail page is checked');
 
 	// A report's post reaches the moderators as text: it is what a member typed.
 	foreach (_test_forum_all_trees() as $name => $tree) {
@@ -3721,9 +3725,9 @@ function test_forum_blog_pages()
 	pg_assert_contains('"{{page:blog_new}}"', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links New Blog Post');
 	pg_assert_contains('"{{page:blog_new}}"', json_encode($pages['staff']['tree']), 'the dashboard has its shortcut');
 	pg_assert_contains(json_encode(lang('New Blog Post'), JSON_UNESCAPED_UNICODE), json_encode($pages['staff']['tree'], JSON_UNESCAPED_UNICODE), 'named New Blog Post');
-	// The reply e-mail names a post's comments among what it brings.
-	pg_assert_contains(json_encode(lang('Someone wrote on a page you follow: a reply under a topic, feedback under a guide, a comment under a blog post or an answer from the moderators in your conversation. Read it below and answer on the page.'), JSON_UNESCAPED_UNICODE),
-		json_encode($pages['email_reply']['tree'], JSON_UNESCAPED_UNICODE), 'the reply e-mail covers a post\'s comments');
+	// The followers' e-mail is the one a post's comments go by.
+	pg_assert_contains(json_encode(lang('Something new was written on a page you follow. You can read it below and answer it on the page.'), JSON_UNESCAPED_UNICODE),
+		json_encode($pages['email_comment']['tree'], JSON_UNESCAPED_UNICODE), 'the comment e-mail says it is a page they follow');
 }
 
 // The Blog Posts form: a collection the moderators fill, its fields with

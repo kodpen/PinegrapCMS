@@ -261,7 +261,8 @@ function ws_assist_fn_read_fields($rows)
 }
 
 /**
- * The address of a new form's or page's: its name in plain letters, words
+ * The address of a new form's or page's: its name in plain letters (the
+ * table every address is made with, then what intl knows beside it), words
  * joined by hyphens, at most 60 characters; $none when no letter is left.
  * Pure.
  *
@@ -271,7 +272,7 @@ function ws_assist_fn_read_fields($rows)
  */
 function ws_assist_fn_address($name, $none = 'form')
 {
-    $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(ws_assist_fn_fold(mb_strtolower((string) $name, 'UTF-8')))), '-');
+    $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower(ws_assist_fn_fold(pg_address_to_ascii($name)))), '-');
     $slug = trim(substr($slug, 0, 60), '-');
 
     return ($slug === '') ? (string) $none : $slug;
@@ -619,7 +620,9 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
         $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
     }
 
-    $saved = pg_designer_save_page($style_id, pg_coll_pages_page_fields($address, $name, 0, pg_coll_pages_page_tree('collection', $sid, $sname, ''), true), $viewer);
+    // The design's own header and footer go round the form.
+    $page_tree = pg_coll_pages_framed_tree(pg_design_frame($style_id), 'collection', $sid, $sname, '', $tree);
+    $saved = pg_designer_save_page($style_id, pg_coll_pages_page_fields($address, $name, 0, $page_tree, true), $viewer);
 
     if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
         if ($lent) {

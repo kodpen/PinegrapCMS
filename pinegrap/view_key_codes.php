@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/key_code_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_code_list_edit.php');
 
@@ -109,9 +110,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
         '"last_modified",' .
         '"last_modified_username"' . "\n";
 
-    // Get all key codes.
-    $key_codes = db_items(
-        "SELECT
+    // Every key code as it was at one moment, though the rows are read a
+    // portion at a time.
+    db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+    $key_codes = pg_export_rows(pg_export_ids("SELECT key_codes.id FROM key_codes ORDER BY $export_order_by, key_codes.id"), function ($ids) {
+        return db_items("SELECT
+            key_codes.id,
             key_codes.code,
             key_codes.offer_code,
             key_codes.enabled,
@@ -123,13 +128,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
             last_modified_user.user_username AS last_modified_username
         FROM key_codes
         LEFT JOIN user AS last_modified_user ON key_codes.user = last_modified_user.user_id
-        ORDER BY $export_order_by");
+        WHERE key_codes.id IN (" . implode(',', $ids) . ")", 'id');
+    });
 
     // Loop through the key codes in order to output CSV data.
     foreach ($key_codes as $key_code) {
         echo pg_key_code_export_line($key_code);
     }
 
+    db('COMMIT');
     pg_export_hold_send(pg_csv_download_headers('key_codes.csv'));
 
     exit;

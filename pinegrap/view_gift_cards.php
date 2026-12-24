@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list_edit.php');
@@ -124,9 +125,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
         '"last_modified",' .
         '"last_modified_username"' . "\n";
 
-    // Get all gift cards.
-    $gift_cards = db_items(
-        "SELECT
+    // Every card as it was at one moment, though the rows are read a portion
+    // at a time.
+    db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+    $gift_cards = pg_export_rows(pg_export_ids("SELECT gift_cards.id FROM gift_cards $where ORDER BY $order_by, gift_cards.id"), function ($ids) {
+        return db_items("SELECT
+            gift_cards.id,
             gift_cards.code,
             gift_cards.balance,
             gift_cards.amount,
@@ -145,8 +150,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
         LEFT JOIN orders ON gift_cards.order_id = orders.id
         LEFT JOIN user AS created_user ON gift_cards.created_user_id = created_user.user_id
         LEFT JOIN user AS last_modified_user ON gift_cards.last_modified_user_id = last_modified_user.user_id
-        $where
-        ORDER BY $order_by");
+        WHERE gift_cards.id IN (" . implode(',', $ids) . ")", 'id');
+    });
 
     // Loop through the gift cards in order to output CSV data.
     foreach ($gift_cards as $gift_card) {
@@ -189,6 +194,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Gift Cards') {
             '"' . csv_cell($gift_card['last_modified_username']) . '"' . "\n";
     }
 
+    db('COMMIT');
     pg_export_hold_send(pg_csv_download_headers('gift_cards.csv'));
 
     exit;

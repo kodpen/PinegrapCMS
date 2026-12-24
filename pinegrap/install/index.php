@@ -414,7 +414,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 
 	}
 
-	session_start();
+	pg_session_install_open();
 
 }
 
@@ -1954,6 +1954,14 @@ if ($automated_upgrade == false) {
 
 			$install_autostart = ($_SERVER['REQUEST_METHOD'] != 'POST');
 
+		} elseif (($install_site_exists == true) && pg_session_install_upgrade_plain(
+			$_SERVER['REQUEST_METHOD'], $_REQUEST, $_COOKIE, session_name(), pg_session_install_server_name(), install_bridge_open())) {
+
+			// Relative, so the browser keeps the scheme it came with.
+			header('Location: index.php');
+
+			exit();
+
 		} else {
 
 			add_install_attempt();
@@ -2601,7 +2609,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<i class="bi bi-hourglass-split"></i>
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
-				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), date('d.m.Y H:i', (int) $install_unfinished_restore['updated']))))) . '</div>
+				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
 				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline) . '</div>
 				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
 			</div>
@@ -5192,7 +5200,7 @@ else {
 
 			session_write_close();
 
-			@session_start();
+			@pg_session_install_open();
 
 		}
 
@@ -6075,13 +6083,22 @@ else {
 
 		}
 
+		require_once(dirname(__FILE__) . '/../includes/fn/install_campaign_job.php');
+
 		// The text of config.php. Every value of the form goes in through
 		// pg_config_install_content(), so a password with a quote, a backslash
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
 		// the same file from the same fields. A restore keeps the site's key
 		// (pg_install_encryption_key()).
-		$config_data = pg_config_install_content(function ($field) use ($liveform) {
+		$config_data = pg_config_install_content(function ($field) use ($liveform, $install_new_site_language) {
+
+			// A new site sends its campaigns and automatic e-mails from the first day.
+			if ($field === 'email_campaign_job') {
+
+				return pg_install_campaign_job_value($install_new_site_language, $liveform->get_field_value($field));
+
+			}
 
 			return $liveform->get_field_value($field);
 
@@ -8948,6 +8965,7 @@ function get_tables() {
 		'markets',
 		'market_prices',
 		'marketplace_sync_queue',
+		'membership_activations',
 		'menu_items',
 		'menus',
 		'messages',
@@ -9262,6 +9280,7 @@ function get_tables() {
 		'prototype_verdicts',
 		'security_finding',
 		'form_old_address',
+		'form_old_file',
 	);
 
 }

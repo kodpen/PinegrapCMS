@@ -111,6 +111,17 @@ StyleDesigner.definePart('comments', function (K) {
         return S.fetching;
     }
 
+    // The list is in sight: its count is read here and, once for each stamp,
+    // its bell rows on the server; the bell then counts again.
+    function sawList() {
+        S.seen = S.stamp;
+        if (!S.stamp || S.told === S.stamp) return;
+        S.told = S.stamp;
+        _pgApiPost('proto_comments_seen', { style_id: styleId() }).then(function () {
+            if (typeof check_unread_notifications === 'function') check_unread_notifications('seen_check');
+        }, function () { S.told = 0; });
+    }
+
     function act(sub, threadId, extra) {
         var body = { style_id: styleId(), comment_id: threadId };
         if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
@@ -414,7 +425,7 @@ StyleDesigner.definePart('comments', function (K) {
         S.view = !!view;
         S.seen_tab = !!seen && buildPanel();
         if (S.seen_tab) {
-            S.seen = S.stamp;
+            sawList();
             drawPanel();
         }
         mark();
@@ -569,7 +580,7 @@ StyleDesigner.definePart('comments', function (K) {
             return Promise.resolve();
         }
         return fetchList().then(function () {
-            if (S.seen_tab) S.seen = S.stamp;
+            if (S.seen_tab) sawList();
             mark();
         });
     }

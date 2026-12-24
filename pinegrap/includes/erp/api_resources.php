@@ -856,14 +856,21 @@ function erp_api_invoice_lines($invoice_ids)
 /**
  * The purchase order line's key a stored line carries. A line of the
  * workspace's hours names its task in the same column: that is no order's
- * key, and a draft sent back with it would be refused.
+ * key, and a draft sent back with it would be refused. Nor has a line kept
+ * as a wrong delivery one: it delivers nothing to the order.
  *
  * @param string $source_line
  * @return string '' for none
  */
 function erp_api_invoice_line_order_key($source_line)
 {
-    return (erp_source_line_task($source_line) > 0) ? '' : (string) $source_line;
+    if (erp_source_line_task($source_line) > 0) {
+        return '';
+    }
+
+    $tie = erp_source_line_read($source_line);
+
+    return ($tie['answer'] === 'wrong') ? '' : $tie['key'];
 }
 
 function erp_api_invoice_line_present($row)
@@ -893,6 +900,8 @@ function erp_api_invoice_line_present($row)
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
         'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
+        // Another product than the order's, taken as its replacement.
+        'purchase_order_replacement' => (erp_source_line_read($row['source_line'] ?? '')['answer'] === 'replacement'),
     );
 }
 
@@ -983,6 +992,8 @@ function erp_api_invoice_present($row, $lines)
             'grand_total_base' => api_money($row['grand_total_base'] ?? $row['grand_total']),
             'paid' => api_money($row['paid_total']),
             'open' => api_money($open),
+            // Money a return left on the invoice, more than it asks for.
+            'over_allocated' => api_money(erp_over_allocated($row)['over']),
         ),
         'is_internet_sale' => ((int) $row['is_internet_sale'] === 1),
         'payment_method' => (string) $row['payment_method'],
@@ -1046,6 +1057,7 @@ function erp_api_invoice_schema()
             'grand_total_base' => 'integer',
             'paid' => 'integer',
             'open' => 'integer',
+            'over_allocated' => 'integer',
         ),
         'is_internet_sale' => 'boolean',
         'payment_method' => 'string',
@@ -1090,6 +1102,7 @@ function erp_api_invoice_schema()
             'line_total' => 'integer',
             'returned_quantity' => 'number',
             'purchase_order_line' => 'string',
+            'purchase_order_replacement' => 'boolean',
         )),
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
@@ -1259,7 +1272,7 @@ function erp_api_receipt_select()
  * The invoices a page of receipts was allocated to, keyed by ledger row.
  *
  * @param array $ledger_ids
- * @return array  account_txn_id => [{invoice_id, invoice_number, amount}]
+ * @return array  account_txn_id => [{invoice_id, invoice_number, amount, over_allocated}]
  */
 function erp_api_receipt_settlements($ledger_ids)
 {
@@ -1276,12 +1289,15 @@ function erp_api_receipt_settlements($ledger_ids)
         ORDER BY s.id ASC");
 
     $out = array();
+    $over = erp_over_allocated_receipts($ledger_ids);
 
     foreach ($rows as $row) {
         $out[(int) $row['account_txn_id']][] = array(
             'invoice_id' => (int) $row['invoice_id'],
             'invoice_number' => (string) $row['full_number'],
             'amount' => api_money($row['amount']),
+            // What a return left on the invoice from this receipt, more than it asks for.
+            'over_allocated' => api_money($over[(int) $row['account_txn_id']][(int) $row['invoice_id']]['own']['over'] ?? 0),
         );
     }
 
@@ -1332,6 +1348,7 @@ function erp_api_receipt_schema()
             'invoice_id' => 'integer',
             'invoice_number' => 'string',
             'amount' => 'integer',
+            'over_allocated' => 'integer',
         )),
         'created_at' => 'datetime?',
     );
@@ -3180,8 +3197,7 @@ function erp_api_stock_levels($params)
     }
 
     if (isset($params['search']) && ($params['search'] !== '')) {
-        $search = escape(escape_like($params['search']));
-        $where[] = "(p.name LIKE '%" . $search . "%' OR p.short_description LIKE '%" . $search . "%')";
+        $where[] = pg_product_search_sql($params['search'], 'p');
     }
 
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
@@ -3513,6 +3529,7 @@ function erp_api_aging_account_present($account)
         'count' => (int) $account['count'],
         'oldest_days' => (int) $account['oldest_days'],
         'total' => api_money($account['total']),
+        'unallocated' => api_money($account['unallocated']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -3531,6 +3548,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'currency' => erp_base_currency(),
         'count' => (int) $folded['totals']['count'],
         'total' => api_money($folded['totals']['total']),
+        'unallocated' => api_money($folded['totals']['unallocated']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -3545,6 +3563,7 @@ function erp_api_aging_report_schema()
         'currency' => 'string',
         'count' => 'integer',
         'total' => 'integer',
+        'unallocated' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -3552,6 +3571,7 @@ function erp_api_aging_report_schema()
             'count' => 'integer',
             'oldest_days' => 'integer',
             'total' => 'integer',
+            'unallocated' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );
@@ -3562,15 +3582,9 @@ function erp_api_reports_aging($params)
     $direction = (string) ($params['direction'] ?? 'sales');
     $as_of = erp_aging_as_of(isset($params['as_of']) ? erp_api_day($params['as_of']) : '');
 
-    $filters = array();
-
-    if (isset($params['account_id'])) {
-        $filters['account_id'] = (int) $params['account_id'];
-    }
-
     // The aging screen's own reading: the invoices open on the day, folded
     // into one line per account.
-    $folded = erp_aging_by_account(erp_aging_invoices($direction, $as_of, $filters));
+    $folded = erp_aging_report($direction, $as_of, (int) ($params['account_id'] ?? 0));
 
     api_ok(erp_api_aging_report_present($direction, $as_of, $folded));
 }
@@ -3705,6 +3719,10 @@ function erp_api_vat_report_present($report)
         'uninvoiced_orders' => array(
             'count' => (int) $report['orders']['count'],
             'tax' => api_money($report['orders']['tax']),
+            'outside_count' => (int) ($report['orders']['outside_count'] ?? 0),
+            'outside_tax' => api_money($report['orders']['outside_tax'] ?? 0),
+            'before_books_count' => (int) ($report['orders']['before_count'] ?? 0),
+            'before_books_tax' => api_money($report['orders']['before_tax'] ?? 0),
         ),
     );
 }
@@ -3766,6 +3784,10 @@ function erp_api_vat_report_schema()
         'uninvoiced_orders' => array(
             'count' => 'integer',
             'tax' => 'integer',
+            'outside_count' => 'integer',
+            'outside_tax' => 'integer',
+            'before_books_count' => 'integer',
+            'before_books_tax' => 'integer',
         ),
     );
 }

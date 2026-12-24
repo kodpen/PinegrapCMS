@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(__DIR__ . '/asset_version.php');
+
 /**
  * Whether a file with a picture's extension is no whole picture: its bytes
  * are no picture at all, or a JPEG or PNG stops before its end (a copy or a
@@ -137,6 +139,83 @@ function pg_picture_broken_split($files)
 }
 
 /**
+ * Is a product's picture given as an address on another site? No file of the
+ * File Manager stands behind it; pg_product_picture_url() gives the address
+ * it is reached by. Pure.
+ *
+ * @param mixed $name products.image_name or a products_images_xref name
+ * @return bool
+ */
+function pg_product_picture_is_address($name)
+{
+    return (bool) preg_match('#^(?:https?:)?//#i', trim((string) $name));
+}
+
+/**
+ * pg_product_picture_is_address() of a column. Pure.
+ *
+ * @param string $column table.column
+ * @return string SQL condition
+ */
+function pg_product_picture_address_sql($column)
+{
+    return '((' . $column . " LIKE 'http://%') OR (" . $column . " LIKE 'https://%') OR (" . $column . " LIKE '//%'))";
+}
+
+/**
+ * The condition on `files` of a file that is in the File Manager: not in the
+ * Recycle Bin, by itself or inside a binned folder. Whether its bytes are on
+ * the disk is not asked.
+ *
+ * @return string SQL condition on files
+ */
+function pg_product_picture_here_sql()
+{
+    $bin = array_map('intval', pg_recycle_bin_folder_ids());
+
+    return '((files.name IS NOT NULL)' . ($bin ? ' AND (COALESCE(files.folder, 0) NOT IN (' . implode(', ', $bin) . '))' : '') . ')';
+}
+
+/**
+ * Those of some picture names that have a file meeting a condition. The
+ * database compares the names, so a name finds the file its address opens,
+ * whatever the case or the accents of the two.
+ *
+ * @param string[] $names
+ * @param string   $condition SQL condition on files
+ * @return array lower-case name => true, by the names asked for
+ */
+function pg_product_pictures_with_file($names, $condition)
+{
+    $wanted = array();
+
+    foreach ((array) $names as $name) {
+        $name = trim((string) $name);
+
+        if ($name !== '') {
+            $wanted[mb_strtolower($name, 'UTF-8')] = $name;
+        }
+    }
+
+    $found = array();
+
+    foreach (array_chunk($wanted, 200) as $chunk) {
+        $rows = array();
+
+        foreach ($chunk as $number => $name) {
+            $rows[] = 'SELECT ' . $number . " AS n, '" . e($name) . "' AS name";
+        }
+
+        foreach ((array) db_values('SELECT wanted.n FROM (' . implode(' UNION ALL ', $rows) . ') AS wanted
+            INNER JOIN files ON files.name = wanted.name WHERE ' . $condition) as $number) {
+            $found[mb_strtolower($chunk[(int) $number], 'UTF-8')] = true;
+        }
+    }
+
+    return $found;
+}
+
+/**
  * Those of some file names that every visitor can open: on the site, in a
  * public folder, not in the Recycle Bin (pg_files_public_sql()).
  *
@@ -145,29 +224,13 @@ function pg_picture_broken_split($files)
  */
 function pg_product_pictures_open($names)
 {
-    $wanted = array();
-
-    foreach ((array) $names as $name) {
-        $name = trim((string) $name);
-
-        if ($name !== '') {
-            $wanted[$name] = "'" . e($name) . "'";
-        }
-    }
-
-    $open = array();
-
-    if ($wanted) {
-        foreach ((array) db_values('SELECT files.name FROM files WHERE (files.name IN (' . implode(', ', $wanted) . ')) AND ' . pg_files_public_sql()) as $name) {
-            $open[mb_strtolower((string) $name, 'UTF-8')] = true;
-        }
-    }
-
-    return $open;
+    return pg_product_pictures_with_file($names, pg_product_picture_here_sql() . ' AND ' . pg_files_public_sql());
 }
 
 /**
- * The names among $names that are in $open, in their order, each once. Pure.
+ * The names among $names that are in $open, in their order, each once. A
+ * picture on another site goes through: its address is public and is not
+ * opened to be checked. Pure.
  *
  * @param string[] $names
  * @param array    $open pg_product_pictures_open()
@@ -179,9 +242,10 @@ function pg_product_pictures_keep_open($names, $open)
 
     foreach ((array) $names as $name) {
         $name = trim((string) $name);
-        $key = mb_strtolower($name, 'UTF-8');
+        $outside = pg_product_picture_outside($name);
+        $key = ($outside !== '') ? $outside : mb_strtolower($name, 'UTF-8');
 
-        if (($name !== '') && isset($open[$key]) && !isset($kept[$key])) {
+        if (($name !== '') && (($outside !== '') || isset($open[$key])) && !isset($kept[$key])) {
             $kept[$key] = $name;
         }
     }

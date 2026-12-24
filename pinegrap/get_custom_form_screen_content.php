@@ -130,8 +130,15 @@ function get_custom_form_screen_content($properties) {
             
             $form = new liveform($current_page_id);
             
+            // Outside its application programme's period custom_form.php refuses
+            // the entry: the programme's text takes the form's place.
+            $outside_text = $enabled ? pg_application_form_outside_text($current_page_id) : '';
+
+            if ($outside_text !== '') {
+                $output = '<div class="form_outside_period_message" role="status">' . nl2br(h($outside_text)) . '</div>';
+
             // if form is enabled
-            if ($enabled) {
+            } else if ($enabled) {
 
                 if ($layout_type == 'system') {
 
@@ -177,7 +184,8 @@ function get_custom_form_screen_content($properties) {
                     
                     // if there is at least one wysiwyg field, prepare wysiwyg fields
                     if ($form_info['wysiwyg_fields']) {
-                        $output_wysiwyg_javascript = get_wysiwyg_editor_code($form_info['wysiwyg_fields']);
+                        // No media button: a visitor's text is printed without any player.
+                        $output_wysiwyg_javascript = get_wysiwyg_editor_code($form_info['wysiwyg_fields'], true, 0, false, '', false);
                     }
                     
                     // assume that we don't need to set enctype for HTML form until we find out otherwise
@@ -716,7 +724,7 @@ function get_custom_form_screen_content($properties) {
                     // If there is at least one rich-text editor field,
                     // then output JS for them.
                     if ($wysiwyg_fields) {
-                        $system .= get_wysiwyg_editor_code($wysiwyg_fields);
+                        $system .= get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false);
                     }
 
                     // Date, date and time, and time fields are drawn by the

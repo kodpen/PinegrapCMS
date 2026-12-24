@@ -1896,9 +1896,7 @@ function get_express_order_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$payment_period]['exists'] = true;
-                        $payment_periods[$payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -3816,7 +3814,7 @@ function get_express_order_content($properties) {
                                 </td>
                             </tr>
                             <tr>
-                                <td><label for="tax_number">' . h(lang('VKN / TCKN')) . '</label></td>
+                                <td><label for="tax_number">' . h(pg_vat_tax_number_label()) . '</label></td>
                                 <td>' .
                                     $form->output_field(array(
                                         'type' => 'text',
@@ -4648,7 +4646,7 @@ function get_express_order_content($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     // if mode is edit, add edit button for images
@@ -5158,9 +5156,7 @@ function get_express_order_content($properties) {
                             $item['payment_period'] = 'Unknown';
                         }
 
-                        $payment_periods[$item['payment_period']]['exists'] = true;
-                        $payment_periods[$item['payment_period']]['subtotal'] += $item['amount'];
-                        $payment_periods[$item['payment_period']]['tax'] += $item['tax'];
+                        $payment_periods = pg_order_view_period_add($payment_periods, $item['payment_period'], $item['amount'], $item['tax']);
 
                     }
 
@@ -5716,6 +5712,9 @@ function get_express_order_content($properties) {
             }
 
             $system .= '<input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">';
+
+            // Made true to the layout once it is rendered.
+            $system .= '<input type="hidden" name="update_contact_displayed" value="true">';
 
             // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
             $opt_in_sms = pg_consent_sms_checkout_shown($contact);
@@ -6376,6 +6375,7 @@ function get_express_order_content($properties) {
             
 
         $content = pg_checkout_opt_in_marker($form->prepare($content));
+        $content = pg_checkout_update_contact_marker($content);
 
         $form->remove();
 

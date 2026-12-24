@@ -4,7 +4,8 @@
  *
  * Panel actions - the notification bell and browser push notifications.
  *
- *   check_unread_notifications  the bell's unread count
+ *   check_unread_notifications  the bell's unread count; with it a ringing
+ *                               Workspace call and a look at this screen
  *   edit_notifications          deletes, marks read or unread the chosen
  *                               notification, or marks read every one
  *                               the caller sees
@@ -74,6 +75,13 @@ function pg_panel_check_unread_notifications($request, $action)
 
     if ($calls !== null) {
         $response['calls'] = $calls;
+    }
+
+    // A connection of the person's looks at this screen, or its values wait
+    // for them: asked only by a tab whose Assistant column watches.
+    if (isset($request['assistant_screen'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+        $response['assistant_screen'] = ws_ai_outside_poll((int) $user['id'], $request['assistant_screen']);
     }
 
     echo encode_json($response);
@@ -492,16 +500,21 @@ if (!defined('PG_PUSH_PENDING_MAX')) {
 // Whether a bell row's kind has its device notice switched off in Site
 // Settings: an operations alert, the overdue receivables digest. Its own push
 // is not sent (pg_ops_alert(), erp_overdue_send()), so the wake-up of an order
-// must not draw it either; the bell shows it as before. Pure.
+// must not draw it either; the bell shows it as before. So does a row marked
+// for the bell alone (PG_NOTICE_BELL_ONLY): a WhatsApp reaction or a correction
+// of a message sent before. Pure.
 //
 // @param array $notification
 // @param bool  $ops_push     OPS_ALERT_PUSH
 // @param bool  $overdue_push ERP_OVERDUE_NOTIFY_PUSH
 function pg_panel_push_switched_off($notification, $ops_push, $overdue_push)
 {
+    include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
     $action = is_array($notification) ? (string) ($notification['action'] ?? '') : '';
 
-    return (($action === 'ops') && !$ops_push) || (($action === 'erp_overdue') && !$overdue_push);
+    return (($action === 'ops') && !$ops_push) || (($action === 'erp_overdue') && !$overdue_push)
+        || (($action === 'whatsapp_message') && ((string) ($notification['send_to'] ?? '') === PG_NOTICE_BELL_ONLY));
 }
 
 // What waits for the person in one list, the newest first: the bell's rows and

@@ -380,6 +380,8 @@
         // How many conversations that mount holds, null until it has said:
         // "Site visitors" is shown only with one.
         chatTalks: null,
+        // Whether the person may close or delete one of them.
+        chatPickable: false,
         loading: false,
         // The branches whose discussions are all shown ("Show less"), by
         // channel, on this page.
@@ -991,13 +993,25 @@
                     // AI Chat is drawn by the list, among the assistants.
                     ai: false,
                     href: function (key) { return chat.url + encodeURIComponent(key); },
-                    rows: function (count) {
-                        if (state.chatTalks === count) {
+                    rows: function (count, pickable) {
+                        if ((state.chatTalks === count) && (state.chatPickable === !!pickable)) {
                             return;
                         }
 
                         state.chatTalks = count;
+                        state.chatPickable = !!pickable;
                         draw();
+                    },
+                    // Its "Select" mode went on or off: the heading's
+                    // button says so, and takes the focus when it is left.
+                    picking: function (on) {
+                        draw();
+
+                        var toggle = on ? null : root.querySelector('[data-ws-side-key="visitors-pick"]');
+
+                        if (toggle) {
+                            toggle.focus({ preventScroll: true });
+                        }
                     },
                     count: function (count) {
                         if (!state.data || !state.data.chat || (state.data.chat.unread === count)) {
@@ -1043,6 +1057,9 @@
         var now = here();
         var scroller = root.closest('.menu-body');
         var focused = document.activeElement && root.contains(document.activeElement) ? document.activeElement.getAttribute('data-ws-side-key') : '';
+        // The chat's box moves into the new list with its rows: a tick or a
+        // field in it that has the focus keeps it.
+        var chatFocus = (state.chatBox && state.chatBox.contains(document.activeElement)) ? document.activeElement : null;
         var keep = {
             top: scroller ? scroller.scrollTop : 0
         };
@@ -2201,6 +2218,21 @@
 
             visitors.hidden = sections.indexOf('visitors') === -1;
             sectionToggle(visitorsHead, 'visitors', t('dm_visitors'), '', visitorsShut, countBadge(data.chat.unread, false));
+
+            // Several conversations closed or deleted together: the chat's
+            // own script turns its rows into ticks.
+            if (!visitorsShut && state.chatMount && (state.chatPickable || state.chatMount.picking())) {
+                var picking = state.chatMount.picking();
+                var pickToggle = button('pg-icon-button pg-icon-button-sm ws-side-section-add no-popover', '', 'bi-check2-square', t('chat_pick'));
+
+                pickToggle.setAttribute('aria-pressed', picking ? 'true' : 'false');
+                pickToggle.setAttribute('data-ws-side-key', 'visitors-pick');
+                pickToggle.addEventListener('click', function () {
+                    state.chatMount.pick(!state.chatMount.picking());
+                });
+                visitorsHead.appendChild(pickToggle);
+            }
+
             visitors.appendChild(visitorsHead);
             // Kept in the list while shut, so the rows go on counting.
             visitorRows.hidden = visitorsShut;
@@ -2355,6 +2387,10 @@
             if (open && (typeof open.scrollIntoView === 'function')) {
                 open.scrollIntoView({ block: 'nearest' });
             }
+        }
+
+        if (chatFocus && root.contains(chatFocus)) {
+            chatFocus.focus({ preventScroll: true });
         }
 
         if (focused) {

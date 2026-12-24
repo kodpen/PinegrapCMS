@@ -564,7 +564,7 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
         'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
@@ -1452,7 +1452,8 @@ function pg_tr_data_text($text, $format = 'text', $kind = 'content')
  * The designer's output carries the fixed lang="en" of
  * generate_style_code_from_tree(), which says nothing about the page; another
  * value was written into a style by hand and stands. Only the first <html>
- * tag is read, so one quoted in the body is left alone.
+ * tag is read, so one quoted in the body is left alone. A language written
+ * from right to left brings dir="rtl", unless the tag names a direction.
  *
  * @param string $content  the rendered document
  * @param string $language the language code to set
@@ -1474,16 +1475,16 @@ function pg_tr_html_lang($content, $language)
         $attrs = $match[1];
 
         if (!preg_match($pattern, $attrs, $lang)) {
-            return '<html' . $attrs . ' lang="' . h($language) . '">';
+            return '<html' . $attrs . ' lang="' . h($language) . '"' . pg_tr_dir_attr($language, $attrs) . '>';
         }
 
-        $value = $lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : '');
+        $value = trim($lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : ''));
 
-        if (strtolower(trim($value)) !== 'en') {
-            return $match[0];
+        if (strtolower($value) !== 'en') {
+            return '<html' . $attrs . pg_tr_dir_attr($value, $attrs) . '>';
         }
 
-        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . '>';
+        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . pg_tr_dir_attr($language, $attrs) . '>';
     }, $content, 1);
 }
 
@@ -1505,7 +1506,7 @@ function pg_tr_mail_html_lang($html, $language)
         return $html;
     }
 
-    return pg_tr_html_lang($html, $language);
+    return pg_tr_rtl_mail(pg_tr_html_lang($html, $language));
 }
 
 /**
@@ -1549,10 +1550,15 @@ function pg_tr_finalize($content)
         $content = pg_tr_render_finalize($content);
     }
 
+    $content = pg_tr_rtl_page($content);
+
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with
     // one language loses them.
-    return function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+    $content = function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+
+    // The script a page showing a text with marks needs (editor.php).
+    return function_exists('pg_rich_text_marks_inject') ? pg_rich_text_marks_inject($content) : $content;
 }
 
 /**
@@ -1567,7 +1573,9 @@ function pg_tr_finalize($content)
  */
 function pg_tr_page_body($page_id, $page_tree_code, $style_name, $additional_body_classes)
 {
-    if (!pg_tr_active() || ($page_tree_code === '')) {
+    // The site's own language held for a mail (pg_site_lang()): the page's own
+    // body is that language's, and no translated copy of it is kept.
+    if (!pg_tr_active() || ($page_tree_code === '') || (pg_tr_language() === pg_tr_source_language())) {
         return $page_tree_code;
     }
 

@@ -131,7 +131,7 @@ function _test_fy_page_keys()
 	$keys = array(
 		'home', 'routes', 'ports', 'timetables', 'fares', 'onboard', 'travel', 'about', 'faq',
 		'notices', 'notice', 'notice_new',
-		'booking_request', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply',
+		'booking_request', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply', 'email_comment',
 		'group_enquiry', 'group_view', 'my_groups', 'staff_groups',
 		'email_booking_new', 'email_booking_received', 'email_group_new', 'email_group_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

@@ -485,6 +485,27 @@ function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $ret
 }
 
 /**
+ * The lines of an invoice that move stock: those of a product that is still
+ * there, and those of a bundle deleted since the sale, whose components the
+ * order kept (erp_stock_snapshot_components()). Pure.
+ *
+ * @param int  $invoice_id
+ * @param bool $bundles    erp_stock_bundles_ready()
+ * @return string
+ */
+function erp_stock_invoice_lines_sql($invoice_id, $bundles)
+{
+    return "SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
+            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
+        FROM erp_invoice_items i
+        LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.invoice_id = '" . (int) $invoice_id . "' AND i.product_id > 0 AND i.quantity > 0
+            AND (p.id IS NOT NULL" . ($bundles ? "
+                OR EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = i.id)" : '') . ")
+        ORDER BY i.line_no ASC, i.id ASC";
+}
+
+/**
  * The moves an issued invoice makes: goods in on a purchase invoice, out on a
  * sales invoice. The moves of an invoice raised from an order record the cost
  * and change no count (the order moved the stock); a line with no product
@@ -517,12 +538,7 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
     $snapshots = $bundles ? erp_stock_invoice_components((int) $invoice['id']) : array();
     $bought = array();
 
-    foreach ((array) db_items("SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
-            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
-        FROM erp_invoice_items i
-        INNER JOIN products p ON p.id = i.product_id
-        WHERE i.invoice_id = '" . (int) $invoice['id'] . "' AND i.product_id > 0 AND i.quantity > 0
-        ORDER BY i.line_no ASC, i.id ASC") as $line) {
+    foreach ((array) db_items(erp_stock_invoice_lines_sql($invoice['id'], $bundles)) as $line) {
 
         $net = (int) $line['line_total'] - (int) $line['discount_amount'];
         // What the goods cost the store, in its own currency and without the
@@ -787,11 +803,13 @@ function erp_stock_post_cancel($invoice_id, $created_by = 0)
  * wrote it down. With stock locations every change the ERP makes has its row
  * in the stock history (reason erp, ref erp:<move id>), and a move with no
  * row there changed nothing: the location held none. A move from before the
- * first location was added, or of a site without locations, is not known. A
+ * first location was added, or of a site without locations, keeps the figure
+ * itself (stock_changed); an older one, with NULL there, is not known. A
  * product that tracked no stock when the move was applied (stock_applied 2)
  * was left alone on any site.
  *
- * @param array $move  erp_stock_moves row: id, product_id, stock_applied, created_at
+ * @param array $move  erp_stock_moves row: id, product_id, stock_applied,
+ *                     created_at and, where the column is there, stock_changed
  * @return int|null
  */
 function erp_stock_move_counted($move)
@@ -800,12 +818,13 @@ function erp_stock_move_counted($move)
         return 0;
     }
 
-    if (((int) $move['stock_applied'] !== 1) || !pg_stock_has_locations()) {
+    if ((int) $move['stock_applied'] !== 1) {
         return null;
     }
 
-    if ((int) $move['created_at'] < (int) db_value("SELECT MIN(created_at) FROM stock_locations")) {
-        return null;
+    if (!pg_stock_has_locations()
+        || ((int) $move['created_at'] < (int) db_value("SELECT MIN(created_at) FROM stock_locations"))) {
+        return isset($move['stock_changed']) ? (int) $move['stock_changed'] : null;
     }
 
     return (int) db_value("SELECT COALESCE(SUM(delta), 0) FROM stock_moves
@@ -846,7 +865,8 @@ function erp_stock_undo_delta($delta, array $counted)
  */
 function erp_stock_undone_counts($move)
 {
-    $columns = 'm.id, m.product_id, m.stock_applied, m.created_at';
+    $columns = 'm.id, m.product_id, m.stock_applied, m.created_at'
+        . (pg_schema_has('erp_stock_moves', 'stock_changed') ? ', m.stock_changed' : '');
     $undone = array();
 
     if ((string) $move['kind'] === 'cancel') {
@@ -877,7 +897,8 @@ function erp_stock_undone_counts($move)
  * zero, the way the API writes stock; a product that has stopped tracking
  * stock since is left alone and the move says so (stock_applied 2). A move
  * that undoes another changes the count by no more than that one did
- * (erp_stock_undo_delta()).
+ * (erp_stock_undo_delta()), so what each move really changed is kept on it
+ * (stock_changed).
  *
  * @param int $limit
  * @return int  Moves applied
@@ -890,6 +911,9 @@ function erp_stock_apply_pending($limit = 200)
 
     $applied = 0;
     $touched = array();
+    $before_moves = array();
+    $last_moves = array();
+    $keeps_changed = pg_schema_has('erp_stock_moves', 'stock_changed');
 
     foreach ((array) db_items("SELECT id, product_id, line_id, kind, direction, quantity, reverses_id FROM erp_stock_moves
         WHERE stock_wanted = 1 AND stock_applied = 0
@@ -902,7 +926,7 @@ function erp_stock_apply_pending($limit = 200)
         }
 
         if ((int) db_value("SELECT inventory FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1") !== 1) {
-            erp_query("UPDATE erp_stock_moves SET stock_applied = 2 WHERE id = '" . (int) $move['id'] . "'");
+            erp_query("UPDATE erp_stock_moves SET stock_applied = 2" . ($keeps_changed ? ', stock_changed = 0' : '') . " WHERE id = '" . (int) $move['id'] . "'");
             continue;
         }
 
@@ -915,25 +939,34 @@ function erp_stock_apply_pending($limit = 200)
         // With stock locations the move lands at the default location
         // through the writer (a decrease takes what it holds there), then
         // the flag follows the total it wrote.
-        $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
         $written = pg_stock_total_write((int) $move['product_id'], 'adjust', $delta, 0, 'erp', 'erp:' . (int) $move['id']);
+        $changed = !empty($written['ok']) ? (int) $written['delta'] : 0;
 
-        // What the count really changed by: a decrease takes no more than
-        // is there, and a write that failed took nothing.
-        erp_stock_changed_note((int) $move['id'], $delta,
-            ($written === null) ? max($delta, -$before) : (!empty($written['ok']) ? (int) $written['delta'] : 0));
-
+        // Without locations the count is written against the quantity that was
+        // read, so what the move changed is known beside a checkout that sells
+        // the same product; the last try writes whatever the quantity is by
+        // then. out_of_stock first: MySQL applies the assignments left to
+        // right, and the flag has to read the quantity as it stands.
         if ($written === null) {
             $quantity_sql = "GREATEST(0, CAST(inventory_quantity AS SIGNED) + (" . $delta . "))";
 
-            // out_of_stock first: MySQL applies the assignments left to right, and
-            // the flag has to read the quantity as it stands.
-            erp_query("UPDATE products
-                SET " . pg_stock_out_flag_sql($quantity_sql) . ",
-                    inventory_quantity = " . $quantity_sql . ",
-                    timestamp = UNIX_TIMESTAMP()
-                WHERE id = '" . (int) $move['product_id'] . "' AND inventory = '1'
-                LIMIT 1");
+            for ($attempt = 1; $attempt <= 3; $attempt++) {
+                $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
+
+                $ok = erp_query("UPDATE products
+                    SET " . pg_stock_out_flag_sql($quantity_sql) . ",
+                        inventory_quantity = " . $quantity_sql . ",
+                        timestamp = UNIX_TIMESTAMP()
+                    WHERE id = '" . (int) $move['product_id'] . "' AND inventory = '1'"
+                        . (($attempt < 3) ? " AND inventory_quantity = '" . $before . "'" : '') . "
+                    LIMIT 1");
+
+                // A decrease takes no more than is there.
+                if (($ok !== false) && (mysqli_affected_rows(db::$con) > 0)) {
+                    $changed = max($delta, -$before);
+                    break;
+                }
+            }
         } else {
             erp_query("UPDATE products
                 SET " . pg_stock_out_flag_sql('inventory_quantity') . ",
@@ -942,16 +975,29 @@ function erp_stock_apply_pending($limit = 200)
                 LIMIT 1");
         }
 
+        erp_stock_changed_note((int) $move['id'], $delta, $changed);
+
         $stock = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
-        erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "' WHERE id = '" . (int) $move['id'] . "'");
+        erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "'" . ($keeps_changed ? ", stock_changed = '" . $changed . "'" : '') . " WHERE id = '" . (int) $move['id'] . "'");
 
         $applied++;
         $touched[(int) $move['product_id']] = $stock;
+        $last_moves[(int) $move['product_id']] = (int) $move['id'];
+        $before_moves[(int) $move['product_id']] = $before_moves[(int) $move['product_id']] ?? ($stock - $changed);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
     // The same announcements the stock API makes, so a marketplace and a
     // webhook subscriber hear of a purchase the way they hear of an API write.
     foreach ($touched as $product_id => $stock) {
+        // The orders that already wait take their units of the goods first.
+        if (pg_stock_give_waiting((int) $product_id, $before_moves[$product_id]) > 0) {
+            $stock = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+            // The document's Stock card shows the stock these goods left.
+            erp_query("UPDATE erp_stock_moves SET stock_after = '" . $stock . "' WHERE id = '" . $last_moves[$product_id] . "'");
+        }
+
         if (function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed((int) $product_id);
         }
@@ -966,6 +1012,24 @@ function erp_stock_apply_pending($limit = 200)
     }
 
     return $applied;
+}
+
+/**
+ * What a screen says after it issued a document: the units of the goods that
+ * came in that went to orders that already waited, and what is on sale.
+ *
+ * @return array  HTML lines for liveform's notices, empty when none were given
+ */
+function erp_stock_waiting_notices()
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    return array_map('h', pg_stock_waiting_texts());
 }
 
 /**

@@ -72,7 +72,6 @@ $catalog = array(
         lang('A tasting ticket comes by e-mail with its own code: show it at the bar on any evening the taproom is open.'),
         lang('A Beer Club term starts as soon as the order is paid and opens the members\' area when you sign in with the address you bought it with.'),
         $brewery['adults'],
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'packs'      => array(

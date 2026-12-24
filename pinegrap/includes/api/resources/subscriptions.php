@@ -127,7 +127,7 @@ function api_subscriptions_list($params) {
 
 	$order_data = api_subscription_order_data_shown(api_current_scopes());
 
-	foreach ($rows as $row) {
+	foreach (pg_subscription_rows_price_pending($rows) as $row) {
 
 		$out[] = api_subscription_present($row, $order_data);
 
@@ -158,6 +158,8 @@ function api_subscriptions_get($params) {
 		api_fail_not_found(lang('Subscription'));
 
 	}
+
+	$row['price_pending'] = pg_subscription_price_pending($row);
 
 	api_ok(api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes())));
 

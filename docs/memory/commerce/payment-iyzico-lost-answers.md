@@ -9,12 +9,15 @@ module: payments
 - `paymentStatus` SUCCESS and the payment is this one: the order completes as usual. FAILURE: an ordinary refusal, the shopper may try again.
 - Anything else (no answer again, not found, INIT_THREEDS, CALLBACK_THREEDS, another payment): `unclear`, "No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.", and a Site Log line with the order, the payment id, the conversation id and what to look for.
 - A request that never left the server (`pg_payment_iyzico_curl_unsent_codes()`) stays a plain refusal.
-- Before: "Please try again.", and the next try charged a second time.
+- The next try asks about it first (`payment-iyzico-earlier-payment.md`).
 
 ## When is a payment read back taken for this one?
 - It is asked for by our own conversation id only. Direct payment: the paid price and the basket id must match too, as the id is nine random digits and the basket id is only the page's.
 - 3-D Secure return: iyzico's payment id must be the posted one, and the price the started one. The posted id is the browser's, so it is never looked up alone: a paid payment of another order would answer to it.
 - A payment that does not match is never cancelled, as it may belong to another order.
+
+## What becomes of a 3-D Secure return nobody answered?
+- Its row is given back and the wait kept: the same return sent again reads the payment first and finishes the order (`payment-provider-of-order.md`). A request that never left the server, and keys iyzico refuses (1000, 1001), count as not answered here.
 
 ## What if the Pay With Iyzico result cannot be read?
 - `pg_payment_pay_with_iyzico_read()` reads it twice (reading takes no money). Then `unclear` with the session state kept, so the same return sent again can still finish the order.

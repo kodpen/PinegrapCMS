@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most products the list's address names (renews=1,2,3).
+define('PG_SUBSCRIPTION_RENEWS_MAX', 100);
+
 /* ---------------------------------------------------------------------------
    Pure rules
    --------------------------------------------------------------------------- */
@@ -112,15 +115,21 @@ function pg_subscription_operator_refusal($row, $action)
  * The list's filters from the request, every unknown value dropped.
  *
  * @param array $input $_GET
- * @return array status, next_from, next_to (Y-m-d or ''), q
+ * @return array status, next_from, next_to (Y-m-d or ''), q, renews (product
+ *               ids: only the subscriptions that go on renewing one of them)
  */
 function pg_subscription_operator_filter($input)
 {
-    $filter = array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '');
+    $filter = array('status' => '', 'next_from' => '', 'next_to' => '', 'q' => '', 'renews' => array());
     $status = is_scalar($input['status'] ?? null) ? (string) $input['status'] : '';
 
     if (in_array($status, pg_subscription_statuses(), true)) {
         $filter['status'] = $status;
+    }
+
+    // The payment service, only when one is chosen.
+    if (is_scalar($input['driver'] ?? null) && pg_payment_key_valid((string) $input['driver'])) {
+        $filter['driver'] = (string) $input['driver'];
     }
 
     foreach (array('next_from', 'next_to') as $key) {
@@ -133,6 +142,13 @@ function pg_subscription_operator_filter($input)
 
     if (is_scalar($input['q'] ?? null)) {
         $filter['q'] = mb_substr(trim((string) $input['q']), 0, 100);
+    }
+
+    if (is_scalar($input['renews'] ?? null)) {
+        $ids = array_filter(array_map('intval', explode(',', (string) $input['renews'])), function ($id) {
+            return $id > 0;
+        });
+        $filter['renews'] = array_slice(array_values(array_unique($ids)), 0, PG_SUBSCRIPTION_RENEWS_MAX);
     }
 
     return $filter;
@@ -152,6 +168,13 @@ function pg_subscription_operator_where($filter)
 
     if ((string) ($filter['status'] ?? '') !== '') {
         $where[] = "(s.status = '" . e((string) $filter['status']) . "')";
+    }
+
+    // The subscriptions the renewal charges on their own: a paused one waits
+    // until it is resumed.
+    if (!empty($filter['renews'])) {
+        $where[] = "(s.status IN ('active', 'past_due'))";
+        $where[] = '(s.product_id IN (' . implode(',', array_map('intval', $filter['renews'])) . '))';
     }
 
     // Only a running row has a next charge: a cancelled or ended row keeps
@@ -187,6 +210,10 @@ function pg_subscription_operator_where($filter)
         }
 
         $where[] = '(' . implode(' OR ', $alternatives) . ')';
+    }
+
+    if ((string) ($filter['driver'] ?? '') !== '') {
+        $where[] = "(s.driver = '" . e((string) $filter['driver']) . "')";
     }
 
     return $where ? implode(' AND ', $where) : '1 = 1';
@@ -296,7 +323,8 @@ function pg_subscription_operator_select_sql()
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
             COALESCE(o.billing_email_address, '') AS customer_email,
-            COALESCE(u.user_username, '') AS customer_username
+            COALESCE(u.user_username, '') AS customer_username,
+            (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
         LEFT JOIN products AS p ON p.id = s.product_id
@@ -368,6 +396,49 @@ function pg_subscription_operator_rows($filter, $limit)
 }
 
 /**
+ * How many subscriptions go on renewing each of some products: the rows the
+ * list shows for its renews filter.
+ *
+ * @param int[] $product_ids
+ * @return array product id => how many, without the products that have none
+ */
+function pg_subscription_operator_renewing_counts($product_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $product_ids));
+    $counts = array();
+
+    if (!$ids || !pg_subscriptions_ready()) {
+        return $counts;
+    }
+
+    foreach ((array) db_items('SELECT s.product_id, COUNT(*) AS number FROM subscriptions AS s
+        WHERE ' . pg_subscription_operator_where(array('renews' => $ids)) . '
+        GROUP BY s.product_id') as $row) {
+        $counts[(int) $row['product_id']] = (int) $row['number'];
+    }
+
+    return $counts;
+}
+
+/**
+ * How many running subscriptions belong to an account that was deleted:
+ * nobody can cancel them in My Account any more, and they go on being
+ * charged.
+ *
+ * @return int
+ */
+function pg_subscription_operator_deleted_accounts()
+{
+    if (!pg_subscriptions_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM subscriptions AS s
+        LEFT JOIN user AS u ON u.user_id = s.user_id
+        WHERE (s.user_id > 0) AND (u.user_id IS NULL) AND (s.status IN ('active', 'past_due', 'paused'))");
+}
+
+/**
  * The product as the list and the row page show it: its name, and its code
  * under it when that is another text. The list's search box matches what a
  * row prints, so a subscription is found by either.
@@ -381,6 +452,33 @@ function pg_subscription_operator_product_html($row)
     $code = (string) ($row['product_code'] ?? '');
 
     return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
+}
+
+/**
+ * The choices of the list's Payment service filter: the services any
+ * subscription is charged through, by name, and the one filtered by.
+ *
+ * @param string     $chosen the filter's driver
+ * @param array|null $keys   driver keys (the tests); null reads the database
+ * @return array driver key => shown name, '' first for all of them
+ */
+function pg_subscription_operator_driver_options($chosen, $keys = null)
+{
+    if ($keys === null) {
+        $keys = pg_subscriptions_ready() ? array_column((array) db_items("SELECT DISTINCT driver FROM subscriptions WHERE driver <> ''"), 'driver') : array();
+    }
+
+    $names = array();
+
+    foreach (array_merge($keys, array((string) $chosen)) as $key) {
+        if ((string) $key !== '') {
+            $names[(string) $key] = pg_subscription_driver_name($key);
+        }
+    }
+
+    natcasesort($names);
+
+    return array('' => lang('All payment services')) + $names;
 }
 
 /**

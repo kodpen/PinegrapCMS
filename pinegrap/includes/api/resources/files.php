@@ -96,7 +96,10 @@ function api_file_select() {
 
 }
 
-function api_file_present($row) {
+//
+// $shrunk is known only while a file is uploaded: whether the picture was made
+// smaller on the way in. It is kept nowhere, so every other answer says null.
+function api_file_present($row, $shrunk = null) {
 
 	return array(
 		'id'          => (int)$row['id'],
@@ -110,6 +113,7 @@ function api_file_present($row) {
 		'description' => $row['description'],
 		'width'       => ($row['image_width'] === null) ? null : (int)$row['image_width'],
 		'height'      => ($row['image_height'] === null) ? null : (int)$row['image_height'],
+		'shrunk'      => ($shrunk === null) ? null : (bool)$shrunk,
 		// A design file belongs to the theme rather than to the content, and
 		// only a designer or an administrator may remove one.
 		'design'      => ((int)$row['design'] === 1),
@@ -704,6 +708,9 @@ function api_files_create($params) {
 
 	$optimized = 0;
 
+	// Whether the stored picture is smaller than the one sent, by either rule.
+	$shrunk = false;
+
 	// The product profile is the one the shop screens use: scaled to the
 	// operator's dimension and re-encoded at their quality.
 	if (isset($params['image_profile']) && ($params['image_profile'] === 'product')
@@ -727,6 +734,8 @@ function api_files_create($params) {
 
 				$optimized = 1;
 
+				$shrunk = !empty($report['resized']);
+
 			}
 
 		}
@@ -746,6 +755,8 @@ function api_files_create($params) {
 			$width  = (int)$report['width'];
 
 			$height = (int)$report['height'];
+
+			$shrunk = true;
 
 		}
 
@@ -817,7 +828,7 @@ function api_files_create($params) {
 
 	$row = api_row(api_file_select() . " WHERE files.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_file_present($row), 201);
+	api_ok(api_file_present($row, $shrunk), 201);
 
 }
 
@@ -1016,6 +1027,7 @@ function api_file_schema() {
 		'description' => 'string',
 		'width'       => 'integer?',
 		'height'      => 'integer?',
+		'shrunk'      => 'boolean?',
 		'design'      => 'boolean',
 		'uploaded_at'      => 'datetime?',
 		'uploaded_at_unix' => 'integer'

@@ -173,6 +173,9 @@ function pg_subscription_customer_io()
         'read' => function ($id) {
             return db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
         },
+        // Why a card page cannot be asked for (pg_subscription_renewal_wait_reason()).
+        'unreadable' => 'pg_subscription_renewal_card_unreadable',
+        'keys_missing' => 'pg_subscription_renewal_keys_missing',
         'set_status' => 'pg_subscription_set_status',
         'event' => function ($id, $kind, $detail) {
             return pg_subscription_event_write($id, $kind, 0, 0, '', $detail);
@@ -210,8 +213,9 @@ function pg_subscription_customer_io()
  * @param string $return_url where the payment service's card page sends the
  *                           customer back (absolute)
  * @param array|null $io     stand-ins for tests; null for the database
- * @return array result: done, redirect, not_found, refused or failed;
- *               url: the card page for redirect
+ * @return array result: done, redirect, not_found, refused, failed, or shop
+ *               (the card page stays closed until the shop puts its own keys
+ *               right); url: the card page for redirect
  */
 function pg_subscription_customer_action($user_id, $id, $action, $return_url, $io = null)
 {
@@ -233,6 +237,10 @@ function pg_subscription_customer_action($user_id, $id, $action, $return_url, $i
     $action = (string) $action;
 
     if ($action === 'update_card') {
+        if (pg_subscription_renewal_wait_reason($row, $io) !== '') {
+            return array('result' => 'shop', 'url' => '');
+        }
+
         $driver_row = pg_subscription_driver_row($row);
         $driver_row['return_url'] = (string) $return_url;
         $first = isset($io['first_order']) ? call_user_func($io['first_order'], $row) : null;
@@ -245,7 +253,7 @@ function pg_subscription_customer_action($user_id, $id, $action, $return_url, $i
         $url = (string) ($answer['redirect_url'] ?? '');
 
         if (empty($answer['success']) || (preg_match('~^https://~i', $url) !== 1)) {
-            return array('result' => 'failed', 'url' => '');
+            return array('result' => (pg_subscription_renewal_keys_refused($answer) !== '') ? 'shop' : 'failed', 'url' => '');
         }
 
         $io['event']((int) $row['id'], 'card_update_opened', 'customer');

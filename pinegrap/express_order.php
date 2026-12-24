@@ -100,7 +100,7 @@ if (!$is_gateway_return) {
     // The billing, payment and quick add fields post one value each, and so do each
     // recipient's address, arrival date and shipping method; the custom forms' fields are
     // checked by submit_custom_form(), the totals by submit_order().
-    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
+    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'update_contact_displayed', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
     pg_liveform_salutation_values($liveform, array('billing_salutation'));
 
     foreach (db_values("SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'") as $pg_ship_to_id) {
@@ -108,6 +108,13 @@ if (!$is_gateway_return) {
         pg_liveform_single_values($liveform, array($pg_prefix . 'salutation', $pg_prefix . 'first_name', $pg_prefix . 'last_name', $pg_prefix . 'company', $pg_prefix . 'address_1', $pg_prefix . 'address_2', $pg_prefix . 'city', $pg_prefix . 'district', $pg_prefix . 'state', $pg_prefix . 'zip_code', $pg_prefix . 'country', $pg_prefix . 'address_type', $pg_prefix . 'phone_number', $pg_prefix . 'arrival_date', $pg_prefix . 'method'));
         pg_liveform_single_values($liveform, array($pg_prefix . 'custom_arrival_date_' . $liveform->get_field_value($pg_prefix . 'arrival_date')));
         pg_liveform_salutation_values($liveform, array($pg_prefix . 'salutation'));
+    }
+
+    // An offer code box nobody touched is not an answer: the order keeps the
+    // code it holds by now, and the page shows that one.
+    if (pg_express_order_code_untouched($_POST['special_offer_code'] ?? null, $_POST['special_offer_code_drawn'] ?? null)) {
+        unset($_POST['special_offer_code']);
+        $liveform->assign_field_value('special_offer_code', (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"));
     }
 
     // Errors of the previous submit go before this one is checked; every
@@ -331,25 +338,9 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                // prepare product description for error
-                $product_description = '';
-                
-                // if there is a name, then add it to the description
-                if ($name != '') {
-                    $product_description .= $name;
-                }
-                
-                // if there is a short description, then add it to the description
-                if ($short_description != '') {
-                    // if the description is not blank, then add separator
-                    if ($product_description != '') {
-                        $product_description .= ' - ';
-                    }
-                    
-                    $product_description .= $short_description;
-                }
-                
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_description))));
+                // The store name in one plain sentence, as on the product page:
+                // nothing went wrong, so there is no "An error occurred:" above it.
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
             }
             
         // else product was not found, so prepare error
@@ -567,6 +558,7 @@ if ($order_submitted == false) {
             $query =
                 "SELECT
                     offers.id,
+                    offers.code,
                     offers.description,
                     offers.status,
                     offers.start_date,
@@ -646,6 +638,9 @@ if ($order_submitted == false) {
                             
                             // loop through the offers in order to prepare descriptions
                             foreach ($offers as $offer) {
+                                // an offer without a message is named by its code
+                                $offer['description'] = pg_offer_public_label($offer);
+
                                 // if this offer is active and this description has not already been added, then add it
                                 if (
                                     pg_offer_is_running($offer, $current_date)
@@ -1104,7 +1099,7 @@ if ($order_submitted == false) {
 
         // If the user is not logged in or is ghosting or if the user is logged in and wants
         // his/her contact info updated with billing info, then update contact.
-        if (!USER_LOGGED_IN or $ghost or ($_SESSION['software']['update_contact'] !== false)) {
+        if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
 
             $sql_fax = '';
 
@@ -1180,11 +1175,17 @@ if ($order_submitted == false) {
             // be submitted, and the contact keeps the answer then too.
             pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
                 pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-        } elseif ($liveform->field_in_session('tax_number')) {
-            // The card is not updated from the billing block, but a card with no
-            // tax number still takes the one typed here: the order keeps none of
-            // its own, and the account its invoice goes to is opened from the card.
-            pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+        } else {
+            if ($liveform->field_in_session('tax_number')) {
+                // The card is not updated from the billing block, but a card with no
+                // tax number still takes the one typed here: the order keeps none of
+                // its own, and the account its invoice goes to is opened from the card.
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+            }
+
+            // So does a card without a phone, when the form had no "Update my
+            // contact info" box for the buyer to answer.
+            pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
         }
 
         // Announced only now: the row above was created empty and has just been
@@ -2075,12 +2076,10 @@ if (ECOMMERCE_SHIPPING) {
             'country'    => $country,
         ), $state_required, $zip_code_required)) {
 
-            // Try to find an existing recipient in address book
-            $address_book_entry = db_item(
-                "SELECT id, first_name, last_name FROM address_book
-                WHERE
-                    user = '" . e(USER_ID) . "'
-                    AND ship_to_name = '" . e($recipient['ship_to_name']) . "'");
+            // Try to find an existing recipient in address book; the customer's
+            // own is found under the word of any language.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            $address_book_entry = pg_account_saved_address((int) USER_ID, (string) $recipient['ship_to_name']);
             $address_book_id = $address_book_entry['id'] ?? '';
 
             // A present sent to somebody else leaves the customer's own entry as it is.

@@ -986,7 +986,7 @@ function test_payment_iyzico_pay_with_iyzico_start_sends_the_legacy_request()
 	pg_assert_true($answer['success']);
 	pg_assert_same('redirect', $answer['status']);
 	pg_assert_same('https://sandbox-ode.iyzico.com/?token=tok-1&lang=tr', $answer['redirect_url']);
-	pg_assert_same(array('token' => 'tok-1', 'conversation_id' => $http->posts[0]['body']['conversationId'], 'order_id' => 438, 'base_total_cents' => 10714), $answer['state']);
+	pg_assert_same(array('token' => 'tok-1', 'page_url' => $answer['redirect_url'], 'conversation_id' => $http->posts[0]['body']['conversationId'], 'order_id' => 438, 'base_total_cents' => 10714), $answer['state']);
 	pg_assert_same(array(lang(array('string' => 'Pay with Iyzico has been started by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
@@ -1058,6 +1058,40 @@ function test_payment_iyzico_pay_with_iyzico_return_finishes_a_payment_of_the_re
 
 	pg_assert_same(payment_iyzico_test_pwi_state(), $answer['state']);
 	pg_assert_same(array('ecommerce' => array('order_id' => 438)), $session, 'the earlier keys are used once');
+}
+
+// An install in a subfolder takes such a payment over from the session of
+// before the update (session_payment_bridge.php). It brings the state only:
+// the posted token is still compared with it.
+function test_payment_iyzico_pay_with_iyzico_return_checks_the_token_of_a_payment_taken_over()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_payment_bridge.php');
+
+	$old = array('ecommerce' => array(
+		'order_id'                         => 438,
+		'pay_with_iyzico_token'            => 'tok-of-another-payment',
+		'pay_with_iyzico_conversation_id'  => 123456789,
+		'pay_with_iyzico_order_id'         => 438,
+		'pay_with_iyzico_base_total_cents' => 10714,
+	));
+
+	foreach (array('order_preview.php', 'express_order.php') as $script) {
+		$payment = pg_session_payment_find($old, $script, 'pay_with_iyzico', 0);
+		$before = isset($_SESSION) ? $_SESSION : null;
+		$_SESSION = $payment['carry'];
+		$http = payment_iyzico_test_http();
+		$answer = pg_payment_pay_with_iyzico_complete(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), array());
+
+		if ($before === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $before;
+		}
+
+		pg_assert_false($answer['success'], $script);
+		pg_assert_same(lang('Session could not be verified. Please try again.'), $answer['error'], $script);
+		pg_assert_same(array(), $http->posts, $script . ': iyzico is not asked');
+	}
 }
 
 function test_payment_iyzico_pay_with_iyzico_return_takes_the_payment()

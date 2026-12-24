@@ -673,7 +673,7 @@ function get_billing_information($properties) {
                         <td>' . $form->output_field(array('type'=>'email', 'name'=>'billing_email_address', 'maxlength'=>'100', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
-                        <td>' . h(lang('VKN / TCKN')) . '</td>
+                        <td>' . h(pg_vat_tax_number_label()) . '</td>
                         <td>' . $form->output_field(array('type'=>'text', 'name'=>'tax_number', 'maxlength'=>(string) pg_vat_tax_number_width(pg_erp_store_country()), 'class'=>'software_input_text')) . '</td>
                     </tr>
                     <tr>
@@ -1091,6 +1091,7 @@ function get_billing_information($properties) {
             <input type="hidden" name="page_id" value="' . $page_id . '">
             <input type="hidden" name="next_page_id" value="' . $next_page_id . '">
             <input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">
+            <input type="hidden" name="update_contact_displayed" value="true">
             <input type="hidden" name="folder_id" value="' . $folder_id_for_default_value . '">';
 
         // If there is at least one rich-text editor field,
@@ -1141,6 +1142,7 @@ function get_billing_information($properties) {
             'system' => $system));
 
         $output = pg_checkout_opt_in_marker($form->prepare($output));
+        $output = pg_checkout_update_contact_marker($output);
 
     }
 

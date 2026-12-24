@@ -44,6 +44,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /**
  * The SMS providers, in the order the settings offer them.
  *
@@ -778,15 +780,65 @@ function pg_phone_search_digits($text)
 }
 
 /**
+ * The part of a typed phone number a search looks for: its digits without the
+ * calling code of any country and without the leading 0, so (555) 123-4567
+ * and +1 555 123 4567, or 0171 1234567 and +49 171 1234567, find one another
+ * whichever of them is stored. The code is known by the + or 00 before it;
+ * without one only Turkey's 90 and North America's 1 are, by the length of
+ * the number. '' as pg_phone_search_digits() answers it.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_phone_search_national($text)
+{
+    $digits = pg_phone_search_digits($text);
+
+    if ($digits === '') {
+        return '';
+    }
+
+    $national = $digits;
+    $typed = str_replace(pg_sms_number_separators(), '', trim((string) $text));
+
+    if (preg_match('/^(?:\+|00)([1-9]\d+)$/D', $typed, $match)) {
+        static $codes = array();
+
+        if (!$codes) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+            foreach (pg_ad_conversion_calling_codes() as $entry) {
+                $codes[explode('/', $entry, 2)[0]] = true;
+            }
+        }
+
+        // No calling code begins with another, so the first that fits is it.
+        for ($length = 1; $length <= 3; $length++) {
+            if (isset($codes[substr($match[1], 0, $length)])) {
+                $national = substr($match[1], $length);
+                break;
+            }
+        }
+    } elseif (preg_match('/^1([2-9]\d{9})$/D', $digits, $match)) {
+        $national = $match[1];
+    }
+
+    // The 0 dialled inside the country. "000 00 01" is the end of a number.
+    $national = (string) preg_replace('/^0(?=[1-9]\d{6})/', '', $national);
+
+    return (strlen($national) >= 7) ? $national : $digits;
+}
+
+/**
  * A phone column for pg_list_search_where(), compared by digits
- * (pg_phone_search_digits()); a word that is no phone number skips it.
+ * (pg_phone_search_national()); a word that is no phone number skips it.
  *
  * @param string $column a trusted column name
  * @return array
  */
 function pg_phone_search_column($column)
 {
-    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_digits');
+    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_national');
 }
 
 /**
@@ -804,7 +856,7 @@ function pg_phone_search_where($column, $value)
 
 /**
  * The conditions a picker's LIKE search adds to find a person by phone
- * number, however either is written (pg_phone_search_digits()): " OR ..."
+ * number, however either is written (pg_phone_search_national()): " OR ..."
  * for each column, or '' when the text is no phone number.
  *
  * @param string[] $columns trusted column names
@@ -813,7 +865,7 @@ function pg_phone_search_where($column, $value)
  */
 function pg_phone_search_or_sql(array $columns, $text)
 {
-    $digits = pg_phone_search_digits($text);
+    $digits = pg_phone_search_national($text);
     $sql = '';
 
     if ($digits !== '') {
@@ -836,7 +888,7 @@ function pg_phone_search_or_sql(array $columns, $text)
  */
 function pg_phone_search_shown($row, array $keys, $text = '')
 {
-    $digits = pg_phone_search_digits($text);
+    $digits = pg_phone_search_national($text);
     $first = '';
 
     foreach ($keys as $key) {
@@ -860,7 +912,8 @@ function pg_phone_search_shown($row, array $keys, $text = '')
  * The SQL condition that keeps, of a contact's orders, the latest placed one:
  * the order whose billing phone a checkout SMS answer was about. An open
  * basket (status 'incomplete') carries the contact of a logged-in visitor
- * from its creation, mostly with no billing phone, so it is passed over.
+ * from its creation, mostly with no billing phone, so it is passed over. So
+ * is a counter sale, whose phone no checkout asked about.
  * pg_sms_marketing_permission(), pg_iys_push_rows() and
  * pg_iys_apply_sms_changes() read the same order through it.
  *
@@ -869,8 +922,8 @@ function pg_phone_search_shown($row, array $keys, $text = '')
  */
 function pg_sms_checkout_order_sql($alias)
 {
-    return "(" . $alias . ".status <> 'incomplete')
-            AND (" . $alias . ".id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = " . $alias . ".contact_id) AND (latest.status <> 'incomplete')))";
+    return "(" . $alias . ".status <> 'incomplete')" . pg_counter_sale_left_out_sql($alias) . "
+            AND (" . $alias . ".id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = " . $alias . ".contact_id) AND (latest.status <> 'incomplete')" . pg_counter_sale_left_out_sql('latest') . "))";
 }
 
 /**
@@ -1010,11 +1063,11 @@ function pg_sms_marketing_settings_decide($post, $before)
         'label'      => pg_sms_post($post, 'sms_mkt_label'),
     ));
 
-    // The built-in label sent back unchanged stays the built-in one, so it
-    // follows the site's language.
-    if ($marketing['label'] === pg_sms_marketing_label_default()) {
-        $marketing['label'] = '';
-    }
+    $before = pg_sms_marketing_normalize($before);
+    $built_in = function ($code) {
+        return pg_sms_text(pg_lang_wording(pg_tr_hold_language('en', 'pg_sms_marketing_label_default'), $code));
+    };
+    $marketing['label'] = pg_built_in_text_posted($marketing['label'], $before['label'], isset($post['sms_msg_language']) ? $post['sms_msg_language'] : '', $built_in, lang(array('info' => true)));
 
     $marks = array();
 
@@ -1032,7 +1085,7 @@ function pg_sms_marketing_settings_decide($post, $before)
     // "100") as the same number.
     return array(
         'marketing' => $marketing,
-        'changed'   => ($marketing !== pg_sms_marketing_normalize($before)),
+        'changed'   => ($marketing !== $before),
         'marks'     => $marks,
     );
 }

@@ -549,7 +549,7 @@ function ws_scheduled_webhook_formats()
  * The kinds of change a scheduled action does not make: a channel's summary,
  * the workspace's own tasks and notes, which an assistant proposes, and a
  * sales quote or a variant set, which is only ever added, and the site's
- * settings and a person's own status and quiet hours, which a person applies
+ * settings and a person's own status, quiet hours and plans, which a person applies
  * from their assistant's card, an earlier version of a page, a release
  * bundle and a page's times, which a person presses, and the rest of a task
  * (ai_task_kinds.php) and of its board (ai_board_kinds.php).
@@ -558,7 +558,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,16 +578,16 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
 
-        // A form's answers, a product's pictures, options and prices by
-        // market are sets, not one value to wait on.
+        // A form's answers, a product's pictures, options, prices by market
+        // and zones are sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -1044,7 +1044,9 @@ function ws_scheduled_js_config($viewer, $flows = false)
 
             $out[$name] = array(
                 'kind'   => (string) $field[0],
-                'label'  => (string) $field[2],
+                // A bare weight or size of an action or a flow is in the unit
+                // the record keeps, so that one saved before keeps its meaning.
+                'label'  => ws_change_measure_label($field, false),
                 'values' => ($field[0] === 'enum') ? array_values((array) $field[1]) : array(),
                 'labels' => $labels,
                 'column' => ($field[3] !== ''),

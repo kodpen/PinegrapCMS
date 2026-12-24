@@ -4,13 +4,14 @@
  *
  * Workspace - the parts of a product a change reaches beyond its columns:
  * its pictures (the whole list, the main one first), its options (one per
- * attribute), its compare-at price, its prices by market and its catalog
- * name. They are fields of the product kind of ws_change_types()
+ * attribute), its compare-at price, its prices by market, its catalog name
+ * and the shipping zones it ships to. They are fields of the product kind of ws_change_types()
  * (changes.php), which calls these to read, check, show and write them.
  * Pictures and options are written as the external API's update writes them
  * (includes/fn/product_parts.php), prices by market as the product screen
  * saves them (pg_market_prices_save()), the catalog name cleaned as the
- * screen cleans it (prepare_catalog_item_address_name()).
+ * screen cleans it (prepare_catalog_item_address_name()), the zones as it
+ * saves them (pg_pb_save_zones()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,6 +31,21 @@ function ws_pr_load()
     foreach (array('product_parts', 'picker', 'variant_set_members', 'price_history', 'markets', 'market_prices') as $module) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
     }
+
+    if (!function_exists('pg_pb_save_zones')) {
+        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+    }
+}
+
+/**
+ * The product fields a new product takes too; the others of
+ * ws_pr_field_names() wait until it is made. Pure.
+ *
+ * @return string[]
+ */
+function ws_pr_create_names()
+{
+    return array('images', 'zone_ids');
 }
 
 /**
@@ -39,7 +55,7 @@ function ws_pr_load()
  */
 function ws_pr_field_names()
 {
-    return array('images', 'options', 'compare_at_price', 'market_prices', 'address');
+    return array('images', 'options', 'compare_at_price', 'market_prices', 'address', 'zone_ids');
 }
 
 /**
@@ -58,13 +74,13 @@ function ws_pr_guide($kind, $fields)
 {
     $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
 
-    $later = array_values(array_intersect(array_diff(ws_pr_field_names(), array('images')), array_keys($fields)));
+    $later = array_values(array_intersect(array_diff(ws_pr_field_names(), ws_pr_create_names()), array_keys($fields)));
 
     if ($kind !== 'product') {
         return $names . ($later ? '. ' . implode(', ', $later) . ' are set only on a product already made' : '');
     }
 
-    return $names . '. Asked to rename a product, change name and short_description both where both hold the old name'
+    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and short_description both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
         . '. ' . implode(', ', $later) . ' are set only on a product already made; option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
@@ -255,6 +271,39 @@ function ws_pr_address_value($value, $limit)
 }
 
 /**
+ * Shipping zones as a change gives them: a list of zone ids (or one id),
+ * each once, by id; an empty list is no zone. Pure.
+ *
+ * @param mixed $value
+ * @param int   $limit the most zones
+ * @return int[]|null
+ */
+function ws_pr_zones_value($value, $limit)
+{
+    if (is_scalar($value) && is_numeric($value)) {
+        $value = array($value);
+    }
+
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $ids = array();
+
+    foreach ($value as $id) {
+        if (!is_numeric($id) || ((int) $id < 1) || ((float) $id != (int) $id)) {
+            return null;
+        }
+
+        $ids[(int) $id] = (int) $id;
+    }
+
+    ksort($ids);
+
+    return (count($ids) > (int) $limit) ? null : array_values($ids);
+}
+
+/**
  * The query that finds a catalog name another product or a product group
  * already holds, as prepare_catalog_item_address_name() looks for one.
  * Pure but for the escaping.
@@ -292,6 +341,9 @@ function ws_pr_value($field, $value)
 
         case 'address':
             return ws_pr_address_value($value, $field[1]);
+
+        case 'zones':
+            return ws_pr_zones_value($value, $field[1]);
     }
 
     return null;
@@ -337,6 +389,7 @@ function ws_pr_record($row)
     $row['__images'] = $images;
     $row['__options'] = $options;
     $row['__market_prices'] = $prices;
+    $row['__zone_ids'] = array_map('intval', (array) db_values("SELECT zone_id FROM products_zones_xref WHERE product_id = '" . $id . "' ORDER BY zone_id"));
 
     return $row;
 }
@@ -359,8 +412,9 @@ function ws_pr_check($viewer, $action, $record, $values)
         return '';
     }
 
-    // A new product takes its pictures; the rest is set once it is made.
-    if ((($action !== 'update') || !is_array($record)) && (($action !== 'create') || (array_values($asked) !== array('images')))) {
+    // A new product takes its pictures and its zones; the rest is set once
+    // it is made.
+    if ((($action !== 'update') || !is_array($record)) && (($action !== 'create') || array_diff($asked, ws_pr_create_names()))) {
         return lang('Options, prices by market and the catalog name are set once the product is made.');
     }
 
@@ -430,6 +484,14 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
     }
 
+    if (!empty($values['zone_ids'])) {
+        $unknown = pg_pb_unknown_zone_id((array) $values['zone_ids']);
+
+        if ($unknown !== null) {
+            return lang(array('string' => 'There is no shipping zone with the id {var:1}.', 'vars' => $unknown));
+        }
+    }
+
     return '';
 }
 
@@ -467,6 +529,15 @@ function ws_pr_show($field, $value, $limit = 300)
             foreach ((array) $value as $market_id => $price) {
                 $market = $markets[(int) $market_id] ?? array('name' => '#' . (int) $market_id, 'currency_code' => '');
                 $parts[] = $market['name'] . ': ' . trim(sprintf('%01.2f', (int) $price / 100) . ' ' . $market['currency_code']);
+            }
+            break;
+
+        case 'zones':
+            $ids = array_map('intval', (array) $value);
+            $names = $ids ? array_column((array) db_items("SELECT id, name FROM zones WHERE id IN (" . implode(', ', $ids) . ")"), 'name', 'id') : array();
+
+            foreach ($ids as $zone_id) {
+                $parts[] = (string) ($names[$zone_id] ?? '#' . $zone_id);
             }
             break;
 
@@ -521,5 +592,9 @@ function ws_pr_write($record, $values)
     // Made unique as the screen makes it; the same name again keeps it.
     if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))) {
         db("UPDATE products SET address_name = '" . e(prepare_catalog_item_address_name((string) $values['address'], $id, 'product')) . "' WHERE id = '" . $id . "' LIMIT 1");
+    }
+
+    if (array_key_exists('zone_ids', $values)) {
+        pg_pb_save_zones($id, (array) $values['zone_ids']);
     }
 }

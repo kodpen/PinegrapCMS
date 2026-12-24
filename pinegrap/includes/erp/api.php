@@ -146,6 +146,7 @@ function erp_webhook_events()
         'erp.expense.paid' => 'An ERP expense was paid from a till or bank account',
         'erp.expense.cancelled' => 'An ERP expense was cancelled',
         'erp.quote.created' => 'An ERP sales quote was written and took its number',
+        'erp.quote.changed' => 'An open ERP sales quote was changed: its customer, dates, lines, prices or total. Also carries previous_grand_total and previous_currency',
         'erp.quote.accepted' => 'An ERP sales quote was marked accepted by the customer',
         'erp.quote.rejected' => 'An ERP sales quote was marked rejected by the customer',
         'erp.quote.cancelled' => 'An ERP sales quote was cancelled',
@@ -192,6 +193,7 @@ function erp_webhook_event_scopes()
         'erp.expense.paid'               => 'erp:read',
         'erp.expense.cancelled'          => 'erp:read',
         'erp.quote.created'              => 'erp:read',
+        'erp.quote.changed'              => 'erp:read',
         'erp.quote.accepted'             => 'erp:read',
         'erp.quote.rejected'             => 'erp:read',
         'erp.quote.cancelled'            => 'erp:read',
@@ -292,7 +294,8 @@ function erp_api_routes()
     // order names its own lines, so a line sent back stays the same line.
     $draft_lines = $lines;
     $draft_lines['of']['purchase_order_line'] = 'string';
-    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in.';
+    $draft_lines['of']['purchase_order_replacement'] = 'boolean';
+    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in. purchase_order_replacement true says that another product than the order line\'s (another variant is another product) came as its replacement and counts for it; left out or false, a line with another product does not count and the order goes on waiting.';
 
     $order_lines = $lines;
     $order_lines['of']['key'] = 'string';
@@ -452,7 +455,7 @@ function erp_api_routes()
             'returns' => 'ErpLateFee',
             'summary' => 'The late payment fee an account has run up',
             'description' => 'The monthly rate from the ERP settings, applied day by day to what the account owed past each sales invoice\'s due date. A day an issued fee invoice has already charged is not counted again (from moves to the day after charged_through). rate 0 means late fees are off and total is 0. uncharged_total is what earlier days no fee charged would add: send uncharged_from as from. draft_invoice_id names a fee draft not issued yet. Amounts in the store currency.',
-            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged.',
+            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out.'),
@@ -471,7 +474,7 @@ function erp_api_routes()
             'status' => array(201, 200),
             'summary' => 'Write an account\'s late payment fee on an invoice draft',
             'description' => 'What the panel\'s late payment fee invoice button does: the fee GET /erp/accounts/{id}/late-fee gives for the same from and as_of goes on a one-line sales invoice draft dated today. The draft takes no number and charges nothing: check it, then POST /erp/invoices/{id}/issue. When a fee draft of the account is already waiting, nothing is written and that draft is answered with 200. Refused with 422 while late fees are off or with nothing to charge. The answer is the draft.',
-            'details' => 'The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice, and uncharged days before the period can no longer be charged: read uncharged_from first and send it as from to take them in. Deleting the draft charges nothing. A new draft answers 201.',
+            'details' => 'Money on the account matched to no invoice lowers the fee, as in the GET. The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice, and uncharged days before the period can no longer be charged: read uncharged_from first and send it as from to take them in. Deleting the draft charges nothing. A new draft answers 201.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out; uncharged_from takes in the days before it.'),
@@ -515,6 +518,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'One ERP invoice',
             'description' => 'An issued invoice, a return, or a draft (status draft, no number yet).',
+            'details' => 'totals.over_allocated is money of its receipts that a return left on the invoice, more than it asks for; 0 once it was paid back or freed. It is freed on the invoice or the receipt in the panel, and can then go to another invoice.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -648,6 +652,39 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.invoices.close_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/close-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_close_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Close the small remainder of an invoice',
+            'description' => 'Gives up what is still open on an issued invoice, up to the largest remainder set in the accounting settings: one entry on the account dated today, allocated to the invoice, which then reads as paid. No till moves; the invoice and its tax do not change. 422 validation_failed when nothing is open, no limit is set or the amount is above it; 422 period_locked while today is locked. The owner must hold the ERP cash right.',
+            'details' => 'It counts as given up in profit and loss, or as income on a purchase invoice. An invoice in another currency is compared at its own rate. A dry run answers with the amount that would be given up. It is taken back with reopen-remainder.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.reopen_remainder',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/reopen-remainder',
+            'scope' => 'erp_cash:write',
+            'moves_money' => true,
+            'handler' => 'erp_api_invoices_reopen_remainder',
+            'dry_run' => true,
+            'returns' => 'ErpInvoice',
+            'summary' => 'Take a closed remainder of an invoice back',
+            'description' => 'Turns the entry of a closed remainder round with an opposite one dated today and takes its allocation off, so the invoice is open again by that amount. Refused with 422 validation_failed when no closed remainder stands on the invoice, and with 422 period_locked when it was closed in a period that is locked now. The application owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
             'id' => 'erp.invoices.return',
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/returns',
@@ -696,6 +733,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Issue the invoice of a store order',
             'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced. Refused with 422 period_locked when today is in a locked period. An order\'s invoice is never stopped by a credit limit.',
+            'details' => 'An order the store marked as invoiced outside Pinegrap answers 409 order_invoiced_outside: its order screen issues the invoice, after asking. An order placed before the day the books start is invoiced as any other.',
             'params' => array(
                 array('name' => 'order_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -860,15 +898,16 @@ function erp_api_routes()
             'returns' => 'ErpCashTransfer',
             'status' => 201,
             'summary' => 'Move money between two tills',
-            'description' => 'Records a transfer the way the Cash and Bank screen does: the amount leaves one till and arrives in the other on the same day, and no account changes. Both tills must be active and in one currency; in a foreign currency the day\'s recorded rate is used, exchange_rate only when none is recorded. The day cannot be in a locked period. The application owner must hold the ERP cash right. It cannot be taken back: a wrong one is put right with a transfer the other way.',
+            'description' => 'Records a transfer the way the Cash and Bank screen does: the amount leaves one till and arrives in the other on the same day, and no account changes. Both tills must be active. Two tills in two currencies need amount_received too; what the rate did between them is exchange_difference, in the store currency. The day cannot be in a locked period. The application owner must hold the ERP cash right. A transfer is not cancelled: a wrong one is put right with a transfer the other way, the two amounts swapped.',
             'details' => 'Examples: cash taken to the bank, a card settlement moved to the current account. Send an Idempotency-Key so a retried request does not move the money twice.',
             'params' => array(
                 array('name' => 'from_cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till the money leaves.'),
                 array('name' => 'to_cash_account_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The till the money arrives in.'),
-                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units, greater than zero, in the tills\' currency.'),
+                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units that left, greater than zero, in the From till\'s currency.'),
+                array('name' => 'amount_received', 'in' => 'body', 'type' => 'money', 'min' => 1, 'description' => 'Minor units that arrived, in the To till\'s currency. Required when the two tills are in different currencies; in one currency leave it out or send the same amount.'),
                 array('name' => 'date', 'in' => 'body', 'type' => 'datetime', 'description' => 'The day of the transfer. Today when left out.'),
                 array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shows on both tills\' movements.'),
-                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of the tills\' currency, used only when no rate is recorded for the day.'),
+                array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of the tills\' currency, used only in one foreign currency when no rate is recorded for the day.'),
             ),
         ),
 
@@ -1643,7 +1682,7 @@ function erp_api_routes()
             'description' => 'The products that track stock, outside the catalogue\'s Recycle Bin, with the count the store sells from and the minimum set for each in the ERP. low is true when the product is on sale, a minimum is set and the count is at or below it, as on the panel\'s minimum stock screen. A product off sale is listed with enabled false and is never low. A product without a minimum has minimum 0 and is never low. Cursor paged by product id.',
             'params' => array_merge(array(
                 array('name' => 'low', 'in' => 'query', 'type' => 'bool', 'description' => 'Only products on sale at or below their minimum.'),
-                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code or its name.'),
+                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code, its name, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
             ), $paging),
         ),
 
@@ -1807,6 +1846,7 @@ function erp_api_routes()
             'returns' => 'ErpAgingReport',
             'summary' => 'Receivables or payables by age',
             'description' => 'The open invoices as they stood on as_of, added up by how far past their due date they were: not yet due, 1-30, 31-60, 61-90 and over 90 days. Only the payments and returns dated on or before as_of are taken off, so a month end asked for later gives that month end\'s position. Amounts are in the store currency at the booked rates, the figures the account balances are made of; accounts are listed largest claim first. The same figures as the panel\'s aging report.',
+            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'default' => 'sales', 'description' => 'sales for what customers owe, purchase for what the store owes suppliers.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the position is taken on. Today when left out.'),
@@ -1839,13 +1879,13 @@ function erp_api_routes()
             'handler' => 'erp_api_reports_profit',
             'returns' => 'ErpProfitReport',
             'summary' => 'Profit and loss of a period',
-            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
+            'description' => 'The panel\'s profit report: sales (issued sales invoices less returns issued in the period), cost of goods (from the stock moves; a line with no move at today\'s average cost, in cogs_estimated), purchase invoice costs without a product, expenses, the realised exchange difference (exchange_difference, a loss below 0), and what is left, by month, product and account. A management view in the store currency without VAT. Margins are percentages, null without revenue. Name a month, or from and to; the current month when neither is sent; at most two years.',
             'details' => 'Rows are listed highest profit first. Not the accountant\'s books.',
             'params' => array(
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
-                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost. Off when left out.'),
+                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product and account rows to list; products_count and accounts_count say how many there are.'),
             ),
         ),

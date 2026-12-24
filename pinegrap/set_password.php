@@ -178,7 +178,7 @@ log_activity(pg_log_lang(array('string' => 'User set password and was automatica
 // Same as change_password.php: the revoke above dropped this browser's token
 // too, so bind the session to a fresh one or the next request signs it out.
 if (($_SESSION['software']['logged_in_as_different_user'] ?? false) == false) {
-    $keep_remembered = ((REMEMBER_ME == true) && (isset($_COOKIE['software']['auth']) == true));
+    $keep_remembered = ((REMEMBER_ME == true) && (pg_sign_in_cookie() !== ''));
     pg_login_set_device_cookie($user['id'], $keep_remembered);
 }
 

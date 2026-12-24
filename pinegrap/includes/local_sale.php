@@ -331,7 +331,7 @@ function local_sale_line_rate($item)
  */
 function local_sale_line_tax($item)
 {
-    return pg_tax_apply_rate((int) $item['price'] * (int) $item['quantity'], local_sale_line_rate($item));
+    return pg_local_order_round(pg_tax_apply_rate(pg_local_order_round($item['price']) * (int) $item['quantity'], local_sale_line_rate($item)));
 }
 
 /**
@@ -369,11 +369,11 @@ function local_sale_lines($order_id, $account_id = 0)
     $lines = pg_local_order_lines((array) $rows);
 
     foreach ($lines as $index => $line) {
-        $list = (int) $line['list_price'];
+        $list = pg_local_order_round($line['list_price']);
 
         $lines[$index]['agreed'] = in_array((int) $line['id'], $agreed, true);
         $lines[$index]['unit_list'] = $list;
-        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : ($list + pg_tax_apply_rate($list, $line['rate']));
+        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : pg_local_order_unit_gross($list, $line['rate']);
     }
 
     return $lines;
@@ -634,6 +634,20 @@ function local_sale_find_product($code)
         return array('product' => $product, 'matches' => 1, 'refusal' => '');
     }
 
+    // The code without its signs, an MPN, a GTIN or a UPC scanned as an EAN:
+    // the whole of it, never a part of another product's, as what is found
+    // here goes on the sale.
+    $found = db_items(
+        "SELECT " . $columns . " FROM products
+         WHERE enabled = '1' AND " . pg_product_search_whole_sql($code) . "
+         LIMIT 2"
+    );
+
+    if (is_array($found) && $found) {
+        return array('product' => (count($found) === 1) ? $found[0] : null, 'matches' => count($found), 'refusal' => '');
+    }
+
+    // Then a part of the ID / SKU or the name, when it is one product's.
     $like = escape(escape_like(mb_substr($code, 0, 100)));
     $found = db_items(
         "SELECT " . $columns . " FROM products
@@ -1105,7 +1119,7 @@ function local_sale_quick_account($user, $data)
 /**
  * The account a walk-in sale is billed to. The one named on the ERP card
  * when it exists; otherwise one is opened ("Retail customer", or the
- * existing account of that name) and named on the card, so a counter sale is
+ * existing account of that name in any panel language) and named on the card, so a counter sale is
  * never left without an invoice because a setting was never filled in.
  *
  * @param int $user_id
@@ -1130,7 +1144,7 @@ function local_sale_walkin_account($user_id = 0)
     }
 
     $title = lang('Retail customer');
-    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title = '" . escape($title) . "' AND kind IN ('customer', 'both') AND status = 'active' ORDER BY id ASC LIMIT 1");
+    $account_id = (int) db_value("SELECT id FROM erp_accounts WHERE title IN ('" . implode("', '", array_map('escape', pg_lang_wordings('Retail customer'))) . "') AND kind IN ('customer', 'both') AND status = 'active' ORDER BY (title = '" . escape($title) . "') DESC, id ASC LIMIT 1");
 
     if ($account_id <= 0) {
         $saved = erp_account_save(array('kind' => 'customer', 'title' => $title, 'is_person' => true, 'created_by' => (int) $user_id));
@@ -1199,7 +1213,9 @@ function local_sale_methods()
 /**
  * The parts of a split payment as the screen sent them: two at most, each a
  * way of paying, a till and an amount in kurus. What is left of the total
- * stays on the account.
+ * stays on the account. In a currency without decimals each part counts as
+ * whole units; parts that only their rounding takes past the total are held
+ * to it.
  *
  * @param mixed $raw    JSON text or an array
  * @param int   $total  The sale's total, kurus
@@ -1211,9 +1227,16 @@ function local_sale_split_parts($raw, $total)
     $allowed = array('cash', 'card', 'transfer', 'cheque', 'other');
     $parts = array();
     $sum = 0;
+    $sent = 0;
 
     foreach (is_array($decoded) ? array_slice($decoded, 0, 2) : array() as $part) {
-        $amount = (int) ($part['amount'] ?? 0);
+        $given = (int) ($part['amount'] ?? 0);
+        $sent += max(0, $given);
+        $amount = pg_local_order_round($given);
+
+        if ((pg_local_order_round($sent) <= (int) $total) && ($sum + $amount > (int) $total)) {
+            $amount = (int) $total - $sum;
+        }
 
         if ($amount <= 0) {
             continue;
@@ -1472,8 +1495,10 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $label = local_sale_product_label($line);
 
         // A picture deleted in the File Manager leaves image_name behind; the
-        // row then keeps the placeholder instead of an empty grey box.
-        $image = ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name'])))
+        // row then keeps the placeholder instead of an empty grey box. One on
+        // another site has no file here and is drawn by its own address.
+        $image = ((pg_product_picture_outside($line['image_name']) !== '')
+            || ((trim((string) $line['image_name']) !== '') && is_file(FILE_DIRECTORY_PATH . '/' . basename($line['image_name']))))
             ? '<img class="pg-sale-thumb" src="' . h(pg_image_panel_thumb_url(pg_file_page_address($line['image_name']))) . '" alt="" loading="lazy" width="40" height="40">'
             : '<span class="pg-sale-thumb" aria-hidden="true"><i class="bi bi-box-seam"></i></span>';
 
@@ -1905,7 +1930,7 @@ function local_sale_render_recent($user)
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
                 c.first_name, c.last_name, c.company, c.email_address,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
-        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, i.full_number AS invoice_number, a.title AS account_title" : "") . "
+        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, " . (pg_schema_has('orders', 'erp_invoiced_outside') ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o
          LEFT JOIN contacts c ON c.id = o.contact_id"
         . ($erp ? "
@@ -1938,6 +1963,9 @@ function local_sale_render_recent($user)
                 $invoice = $can_erp
                     ? '<a class="badge theme-success text-decoration-none" href="edit_erp_invoice.php?id=' . (int) $row['erp_invoice_id'] . '">' . $number . '</a>'
                     : '<span class="badge theme-success">' . $number . '</span>';
+            } elseif ((int) $row['erp_invoiced_outside'] === 1) {
+                // Its order screen issues an invoice all the same, asked first.
+                $invoice = pg_pill(lang('Invoiced outside Pinegrap'));
             } else {
                 $invoice = '<button type="button" class="btn btn-sm btn-outline theme-success no-submit" data-sale-invoice="' . (int) $row['id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . lang('Issue the Invoice') . '</button>';
             }

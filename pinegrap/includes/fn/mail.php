@@ -443,15 +443,12 @@ function pg_email_preferences_default_form(array $args)
     }
 
     if ($args['contact_groups']) {
-        $html .= '<fieldset class="contact_groups d-none mb-5">
+        $html .= '<fieldset class="contact_groups mb-5">
             <legend class="pg-field-label">' . h(lang('Opt me in or out of the following lists')) . '</legend>';
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $label = h($contact_group['name'])
-                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : '');
-
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', $label);
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
         }
 
         $html .= '</fieldset>';
@@ -707,7 +704,12 @@ function send_comment_email_to_custom_form_submitter($comment_id)
     $result = db_q($query, array((string) $item_id)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
     $reference_code = $row['reference_code'];
-    $email_address = get_submitter_email_address($item_id);
+    // The author of a public thread follows it like anybody else and hears of
+    // this comment by the watchers' e-mail, while they follow.
+    if (pg_comment_author_follows($page_id, $item_id)) {
+        return;
+    }
+    $email_address = pg_comment_submitter_address($item_id);
     // if there is a page to send and an e-mail address to e-mail, e-mail page
     if ($comments_submitter_email_page_id && $email_address) {
         if ($submitter_email_from_email_address) {
@@ -765,7 +767,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
 
             return $body;
         });
-        email(array(
+        pg_comment_announce_mail(array(
             'to' => $email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
@@ -890,6 +892,8 @@ function send_comment_email_to_watchers($comment_id)
         $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null), function ($user_id) use ($page_folder) {
             return pg_comment_watcher_can_view($page_folder, $user_id);
         });
+        // Somebody the submitter e-mail tells of this comment is not told twice.
+        $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));
         // if the page that the comment was added to is a form item view, then check the subject line for variable data and replace any variables with content from the submitted form
         if ($page_type == 'form item view') {
             $comments_watcher_email_subject = pg_site_lang(function () use ($page_id, $item_id, $comments_watcher_email_subject) {
@@ -949,7 +953,7 @@ function send_comment_email_to_watchers($comment_id)
         // writer is often a watcher of the thread too, and is written to
         // again when a moderator publishes their comment.
         foreach (pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email) as $to) {
-            email(array(
+            pg_comment_announce_mail(array(
                 'to' => $to,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
@@ -1246,14 +1250,17 @@ function pg_mail_query_has_tracking_code($query)
  * site, a mailto: link, the mail's own #anchor and one whose address is a
  * mail-merge field (its address is known only once the field is filled, and
  * a code added now would land behind its #fragment) are left as they are.
- * Pure.
+ * With $email_medium, utm_medium=email follows the code: a mail program sends
+ * no referring site, so without it the visit counts as Direct. A link with a
+ * medium of its own, an empty one too, keeps it. Pure.
  *
  * @param string $body
- * @param string $code     pg_mail_page_tracking_code()
- * @param string $hostname this site's host name (HOSTNAME_SETTING)
+ * @param string $code         pg_mail_page_tracking_code()
+ * @param string $hostname     this site's host name (HOSTNAME_SETTING)
+ * @param bool   $email_medium
  * @return string
  */
-function pg_mail_page_tracking_codes($body, $code, $hostname)
+function pg_mail_page_tracking_codes($body, $code, $hostname, $email_medium = false)
 {
     $body = (string) $body;
     $host = mb_strtolower(str_replace('www.', '', (string) $hostname));
@@ -1283,6 +1290,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             . (!empty($parts['path']) ? $parts['path'] : '')
             . '?' . (!empty($parts['query']) ? $parts['query'] . '&amp;' : '')
             . 't=' . h(urlencode($code))
+            . (($email_medium && !preg_match('/(?:^|&|;)utm_medium=/', $parts['query'] ?? '')) ? '&amp;utm_medium=email' : '')
             . (!empty($parts['fragment']) ? '#' . $parts['fragment'] : '');
 
         $body = str_replace($link, $links[1][$key] . $new_url . $links[3][$key], $body);
@@ -1293,7 +1301,8 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
 
 /**
  * The organization's name and address as a commercial mail's footer gives
- * them: name, address lines, then city, state, zip code and country.
+ * them: name, address lines, then city, state, zip code and country. The
+ * country alone is no address, so it is empty beside an empty one.
  *
  * @return array name, address_1, address_2, city, state, zip_code, country
  */
@@ -1303,7 +1312,9 @@ function pg_mail_organization()
         return defined($name) ? (string) constant($name) : '';
     };
 
-    return array(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $organization = array(
         'name'      => $value('ORGANIZATION_NAME'),
         'address_1' => $value('ORGANIZATION_ADDRESS_1'),
         'address_2' => $value('ORGANIZATION_ADDRESS_2'),
@@ -1312,6 +1323,12 @@ function pg_mail_organization()
         'zip_code'  => $value('ORGANIZATION_ZIP_CODE'),
         'country'   => $value('ORGANIZATION_COUNTRY'),
     );
+
+    if (!pg_organization_address_given($organization)) {
+        $organization['country'] = '';
+    }
+
+    return $organization;
 }
 
 /**
@@ -1565,7 +1582,7 @@ function create_auto_email_campaigns($properties)
             // If the campaign is commercial, then add tracking codes to links and prepare
             // commercial content for footer.
             if ($email_campaign_profile['purpose'] == 'commercial') {
-                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING);
+                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING, true);
                 // The preferences and unsubscribe links for every address,
                 // a guest's without a contact too: the send fills the
                 // placeholder per address, as the plain text footer does.
@@ -2511,6 +2528,19 @@ function pg_mail_last_sent_mime($set = null)
     return $mime;
 }
 
+/**
+ * A subject as the one line a mail header takes: a line break, with the
+ * blanks around it, is one space. PHPMailer takes the break out alone and
+ * leaves the words on both sides joined. Pure.
+ *
+ * @param mixed $subject
+ * @return string
+ */
+function pg_mail_subject_line($subject)
+{
+    return trim((string) preg_replace('/[ \t]*[\r\n][ \t\r\n]*/', ' ', (string) $subject));
+}
+
 function email($properties)
 {
     $to = isset($properties['to']) ? $properties['to'] : '';
@@ -2521,7 +2551,7 @@ function email($properties)
     $from_name = isset($properties['from_name']) ? $properties['from_name'] : '';
     $from_email_address = isset($properties['from_email_address']) ? $properties['from_email_address'] : '';
     $reply_to = isset($properties['reply_to']) ? $properties['reply_to'] : '';
-    $subject = isset($properties['subject']) ? $properties['subject'] : '';
+    $subject = pg_mail_subject_line($properties['subject'] ?? '');
     $format = isset($properties['format']) ? $properties['format'] : 'plain_text';
     $body = isset($properties['body']) ? $properties['body'] : '';
     $type = isset($properties['type']) ? $properties['type'] : 'system';

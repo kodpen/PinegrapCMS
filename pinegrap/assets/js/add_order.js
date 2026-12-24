@@ -134,6 +134,8 @@
     // ERP on (1.234,56 / 1,234.56), the store's e-commerce format otherwise.
     var decimalMark = (typeof cfg.decimal === 'string' && cfg.decimal !== '') ? cfg.decimal : '.';
     var thousandsMark = (typeof cfg.thousands === 'string') ? cfg.thousands : ',';
+    // The currency's smallest unit in hundredths: 100 without decimals.
+    var moneyStep = (cfg.step > 1) ? cfg.step : 1;
 
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
@@ -164,7 +166,17 @@
             fraction = text.slice(at + 1);
         }
         whole = whole.replace(/[.,]/g, '');
-        return Math.round(parseFloat((whole || '0') + '.' + (fraction || '0')) * 100);
+        var cents = Math.round(parseFloat((whole || '0') + '.' + (fraction || '0')) * 100);
+        return Math.round(cents / moneyStep) * moneyStep;
+    }
+
+    // In a currency without decimals a box left with a fraction in it shows
+    // the whole amount it counts as.
+    function showWholeAmount(input) {
+        var cents = (moneyStep > 1) ? parseAmount(input.value) : 0;
+        if (cents > 0) {
+            input.value = amountText(cents).split(thousandsMark).join('');
+        }
     }
 
     /* ── Sound and announcements ──────────────────────────────────────── */
@@ -736,6 +748,9 @@
             refreshSplit();
             refreshSavebar();
         });
+        amount.addEventListener('change', function () {
+            showWholeAmount(amount);
+        });
         amount.addEventListener('keydown', function (event) {
             if (isEnter(event)) {
                 event.preventDefault();
@@ -826,9 +841,11 @@
     // The quantity for the next product: a whole number from 1 to 9999, as a
     // line's own box takes it, or null. 1.5, 0 and 10000 are refused rather
     // than cut to 1 or 9999 behind the operator's back; an empty box is 1.
+    // The box is a text box: a number box drops a typed comma and
+    // reads 0,385 as 385.
     function qtyValue() {
         var raw = String(el.qty.value).trim();
-        if ((raw === '') && !(el.qty.validity && el.qty.validity.badInput)) {
+        if (raw === '') {
             return 1;
         }
         if (!/^\d{1,4}$/.test(raw) || (parseInt(raw, 10) < 1)) {
@@ -1009,13 +1026,14 @@
         var code = el.product.value.trim();
         var picked = productList.current();
 
-        if ((picked || (code !== '')) && !qtyOk()) {
-            return;
-        }
-
+        // First, or the list covers the reason a quantity is refused.
         clearTimeout(productTimer);
         productTicket++;
         productList.close();
+
+        if ((picked || (code !== '')) && !qtyOk()) {
+            return;
+        }
 
         if (picked) {
             el.product.value = '';
@@ -1069,7 +1087,10 @@
 
     el.add.addEventListener('click', function () {
         addFromBox();
-        el.product.focus();
+        // A refused quantity keeps the cursor in its own box.
+        if (qtyValue() !== null) {
+            el.product.focus();
+        }
     });
 
     /* ── The cart ─────────────────────────────────────────────────────── */
@@ -1114,6 +1135,18 @@
         var base = /^\d{1,4}$/.test(value) ? parseInt(value, 10) : (parseInt(input.defaultValue, 10) || 0);
         return Math.max(0, base + delta);
     }
+
+    // The next product's quantity one step up or down, from 1 to 9999.
+    function nextQtyStep(delta) {
+        return Math.min(9999, Math.max(1, qtyStep(el.qty, delta)));
+    }
+
+    el.qty.addEventListener('keydown', function (event) {
+        if ((event.key === 'ArrowUp') || (event.key === 'ArrowDown')) {
+            event.preventDefault();
+            el.qty.value = nextQtyStep((event.key === 'ArrowUp') ? 1 : -1);
+        }
+    });
 
     el.rows.addEventListener('change', function (event) {
         var input = event.target.closest('[data-sale-qty]');
@@ -1438,6 +1471,9 @@
 
     if (el.received) {
         el.received.addEventListener('input', refreshChange);
+        el.received.addEventListener('change', function () {
+            showWholeAmount(el.received);
+        });
         el.received.addEventListener('keydown', function (event) {
             if (isEnter(event)) {
                 event.preventDefault();

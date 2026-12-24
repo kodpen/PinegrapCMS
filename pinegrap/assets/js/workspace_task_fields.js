@@ -21,7 +21,10 @@
  *     menu with Rename, Choices, Move up, Move down, Delete the field), and
  *     at its foot "Add a field". A bottom sheet at phone width.
  *   PGWsTaskFields.cardLine(parts)
- *     The Board card's quiet line of the fields marked "On the card".
+ *     The badges of the fields marked "On the card", one a field, on a
+ *     Board card and on a list row. The task card message has the same
+ *     ones from the server, ws_task_field_badges_html(): a change of one is
+ *     a change of both.
  *
  * A value is written with ws_task_field_value (the task's own write path),
  * fields with ws_task_fields, ws_task_field_save, ws_task_field_move and
@@ -950,44 +953,84 @@
         pgUI.dialog.get(node).show();
     }
 
-    // ── The card's line ──────────────────────────────────────────────────
+    // ── The card's badges ────────────────────────────────────────────────
 
-    // "Budget 12.000 TRY · Stage ● Review": the name quiet, the value in the
-    // card's ink, a ticked checkbox as its name with a tick.
-    function cardLine(parts) {
+    // A text as a badge shows it: 32 characters, then three dots; the title
+    // holds all of it.
+    function badgeText(text) {
+        var chars = Array.from(String(text || ''));
+
+        return (chars.length > 32) ? chars.slice(0, 32).join('') + '\u2026' : chars.join('');
+    }
+
+    // What a badge writes after its field's name. A person is their first
+    // name; "Former member", drawn for who left, is not a name to cut.
+    function badgeValue(part) {
+        if (part.type === 'person') {
+            return (part.person && !part.person.gone) ? String(part.text).trim().split(/\s+/)[0] : part.text;
+        }
+
+        return (part.type === 'text') ? badgeText(part.text) : part.text;
+    }
+
+    // One field: its name quiet, then the value in the card's ink, a status
+    // with its choice's dot, a person with their face; a ticked checkbox is
+    // a check and the name. It is one image to a screen reader, named
+    // "name: value", and never takes the focus: a press on it is a press on
+    // the card. Name and value are each written in their own direction.
+    function badge(part) {
         var k = kit();
-        var line = k.el('div', 'ws-tf-line');
+        var node = k.el('span', 'ws-tf-badge');
+        var name = k.el('span', 'ws-tf-badge-name', part.name);
 
-        (parts || []).forEach(function (part, index) {
-            var item = k.el('span', 'ws-tf-part');
+        node.title = k.t('tf_named', part.name, part.tick ? k.t('tf_ticked') : part.text);
+        node.setAttribute('role', 'img');
+        node.setAttribute('aria-label', node.title);
+        name.dir = 'auto';
 
-            // The middle dot goes with the field after it, so a wrapped
-            // line never ends on one.
-            if (index > 0) {
-                item.appendChild(k.el('span', 'ws-tf-sep', '\u00b7'));
+        if (part.tick) {
+            node.appendChild(k.icon('bi-check2', 'ws-tf-badge-tick'));
+            node.appendChild(name);
+
+            return node;
+        }
+
+        node.appendChild(name);
+
+        if (part.status) {
+            node.appendChild(dot(k.el, part.tone));
+        } else if (part.person) {
+            var face = k.avatar(part.person, '16px');
+            var photo = face.querySelector('img');
+
+            // A drag begun on the photo takes the card, not the picture.
+            if (photo) {
+                photo.draggable = false;
             }
 
-            item.appendChild(k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name));
+            node.appendChild(face);
+        }
 
-            if (part.tick) {
-                item.appendChild(k.icon('bi-check2', 'ws-tf-tick'));
-            } else {
-                var value = k.el('span', 'ws-tf-part-value');
+        // A few characters keep their width; a longer value gives way to a
+        // long name down to a few characters and an ellipsis.
+        var text = badgeValue(part);
+        var value = k.el('span', 'ws-tf-badge-value' + ((Array.from(text).length < 5) ? ' is-short' : ''), text);
 
-                if (part.status) {
-                    value.appendChild(dot(k.el, part.tone));
-                }
+        value.dir = 'auto';
+        node.appendChild(value);
 
-                // A long value ends in an ellipsis on the card's one line.
-                value.appendChild(k.el('span', 'ws-tf-ellipsis', part.text));
-                item.title = part.name + ' ' + part.text;
-                item.appendChild(value);
-            }
+        return node;
+    }
 
-            line.appendChild(item);
+    // The row of a card's badges, in the order of the window "Task fields".
+    function cardLine(parts) {
+        var row = kit().el('div', 'ws-tf-badges');
+
+        (parts || []).forEach(function (part) {
+            row.appendChild(badge(part));
         });
 
-        return line;
+        return row;
     }
 
     window.PGWsTaskFields = { part: part, addForm: addForm, open: open, cardLine: cardLine, typedBox: typedBox };

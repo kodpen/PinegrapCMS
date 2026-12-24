@@ -17,9 +17,9 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 - The same steps. It reads "Returned in full" only once a return stands (`erp_order_flow_returned_in_full()`, `tests/erp_order_flow_test.php`). 0 ≥ 0 used to mark it returned with no return: the cancel was never offered and the invoice stayed issued (#1417).
 
 ## How much money goes back?
-- Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments from the card − store credit.
-- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, capped at the invoice's `grand_total_base` (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice, which took no money.
-- The step opens `add_erp_receipt.php?direction=payment` with the amount and `back_order`; the operator picks the till or bank the money left.
+- Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments from the card − store credit, all in the invoice's currency (erp-order-refund-currency.md).
+- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, at most the invoice's total (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice.
+- The step opens `add_erp_receipt.php?direction=payment` with the amount, its currency and `back_order`.
 - Without the cash right the step is `blocked` with its reason (`erp_order_flow_refund_refusal()`, #17066).
 
 ## How is a card refund chosen with the ERP on?

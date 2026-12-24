@@ -154,14 +154,17 @@ function erp_order_flow_buyer_card($buyer, $order_id)
  *                     ['order', 'account', 'invoice', 'waybill', 'provider',
  *                      'steps' => key => [label, state, title, facts, action, reason, links,
  *                                         warn (optional: offered, but read as held),
- *                                         rows (optional: a delivery step's addresses)],
+ *                                         rows (optional: a delivery step's addresses),
+ *                                         choices (optional: [action, label, confirm] buttons
+ *                                         under the step)],
  *                      'next' => step key or '']
  *                     state: done | ready | waiting | blocked | unavailable | later
  */
 function erp_order_flow_state($order_id)
 {
     $order_id = (int) $order_id;
-    $order = db_item("SELECT id, order_number, status, contact_id, erp_invoice_id, erp_account_id,
+    $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
+            " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
             payment_method, transaction_id, refunded_amount, refund_status,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
@@ -248,6 +251,15 @@ function erp_order_flow_state($order_id)
         $step['action'] = 'invoice';
         $step['reason'] = lang('The invoice takes its figures from the order, with a number from the sales series.');
 
+        // Placed before the day the books start: no list waits for it and
+        // nothing invoices it on its own, but it can be invoiced here.
+        if (erp_order_kept_out($order, erp_books_start_time(erp_books_start_date())) === 'before_books') {
+            $step['facts'][] = array('text' => lang(array(
+                'string' => 'Placed before {var:1}, the day the books start, so it is not waiting for an invoice.',
+                'vars' => array(prepare_form_data_for_output(erp_books_start_date(), 'date', false)),
+            )));
+        }
+
         // The buyer's gaps, said before the number is spent: issuing checks
         // the same list when a provider is active and refuses. The buyer is
         // the account the invoice is written to, or the one it would open;
@@ -303,6 +315,10 @@ function erp_order_flow_state($order_id)
             }
         }
     }
+
+    if (!is_array($invoice) && $complete && erp_invoiced_outside_ready()) {
+        $step = erp_order_flow_outside_step($step, (int) $order['erp_invoiced_outside'] === 1);
+    }
     $steps['invoice'] = $step;
 
     // ------------------------------------------------------- e-document
@@ -317,6 +333,9 @@ function erp_order_flow_state($order_id)
         // nothing is waiting to be made official either.
         $step['state'] = 'unavailable';
         $step['reason'] = lang('The order was cancelled; this document is not made for it.');
+    } elseif (!is_array($invoice) && $complete && ((int) $order['erp_invoiced_outside'] === 1)) {
+        $step['state'] = 'unavailable';
+        $step['reason'] = lang('The order was invoiced outside Pinegrap; this document is not made for it.');
     } elseif (!is_array($invoice) || ((string) $invoice['status'] === 'draft')) {
         $step['reason'] = lang('Made official once the invoice is issued.');
     } else {
@@ -645,8 +664,10 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 
     // A document dated inside the locked period cannot be cancelled: the
     // step offers the return instead, before the provider or the
-    // allocations are touched.
+    // allocations are touched. So does one whose money came in inside it, as
+    // that money cannot be taken off the invoice.
     $locked = ((string) $invoice['status'] !== 'cancelled') && (erp_lock_refusal((string) $invoice['issue_date']) !== '');
+    $money_locked = ((string) $invoice['status'] !== 'cancelled') && !$locked && (erp_invoice_settlements_lock_refusal($invoice_id) !== '');
 
     if ((string) $invoice['status'] === 'cancelled') {
         $step['state'] = 'done';
@@ -656,7 +677,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (erp_order_flow_returned_in_full($grand, $returned, count($returns))) {
         $step['state'] = 'done';
         $step['title'] = lang('Returned in full');
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
         // money about on paper: the same cash right the invoice screen's
@@ -664,7 +685,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), false);
         $step['links'][] = array('label' => lang('View'), 'url' => 'edit_erp_invoice.php?id=' . $invoice_id);
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)) {
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)) {
         $step['action'] = 'invoice_cancel';
         // Cancelling cannot be undone, so the button asks first, the way the
         // invoice screen's cancel button does.
@@ -697,6 +718,8 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             $step['reason'] = lang(array('string' => 'Part of the invoice has been returned ({var:1} of {var:2}); the return form comes up with what is left.', 'vars' => array(erp_money_out_currency($returned, $currency), erp_money_out_currency($grand, $currency))));
         } elseif ($locked) {
             $step['reason'] = lang(array('string' => 'The invoice is dated inside the books locked up to {var:1}, so it cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
+        } elseif ($money_locked) {
+            $step['reason'] = lang(array('string' => 'Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
@@ -718,7 +741,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $money = erp_order_flow_money($order, $invoice);
 
     foreach ($money['refunds'] as $refund) {
-        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out($refund['amount_base']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
+        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) $refund['amount'], (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
     if ($steps['reverse']['state'] !== 'done') {
@@ -727,18 +750,18 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         // The payment form takes the cash right: without it the card says
         // so here rather than sending the clerk to a refusal.
         $step['state'] = 'blocked';
-        $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out($money['owed']))) . ' ' . erp_order_flow_refund_refusal(false);
+        $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out_currency($money['owed'], $money['currency']))) . ' ' . erp_order_flow_refund_refusal(false);
     } elseif ($money['owed'] > 0) {
         $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
         $step['state'] = 'ready';
         $step['goto'] = array(
             'label' => lang('Record the refund'),
             'icon' => 'bi-box-arrow-up',
-            'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed']
+            'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed'] . '&currency=' . rawurlencode($money['currency'])
                 . '&method=' . ($card ? 'card' : 'cash') . '&back_order=' . $order_id
                 . '&description=' . rawurlencode(lang(array('string' => 'Refund for order {var:1}', 'vars' => (string) $order['order_number'])))
         );
-        $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out($money['owed'])));
+        $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out_currency($money['owed'], $money['currency'])));
         if ($money['guessed']) {
             $step['reason'] .= ' ' . lang('The figure is the account\'s credit; if part of it belongs to another sale, change it on the form.');
         }
@@ -778,12 +801,16 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
 /**
  * The money of one order, for the refund step.
  *
- * in:  receipts allocated to the invoice, plus receipts recorded from the
- *      order's card (order_id) that were not allocated to it;
+ * receipts: allocated to the invoice, plus recorded from the order's card
+ *      (order_id) and not allocated to it;
  * worth: what the sale is still worth - nothing once the invoice is
  *      cancelled, otherwise the invoice less its returns;
  * refunds: payments recorded from the order's card. Payment money a return
  *      gave back as store credit is not owed any more either.
+ *
+ * Counted in the currency the customer paid in, which is the invoice's: home
+ * currency figures of different days differ by what the rate did in between,
+ * and that is the ledger's exchange difference, not money owed.
  *
  * An invoice cancelled from the card frees its allocations first, so the
  * money that paid it is no longer tied to it. Then the account's credit is
@@ -792,46 +819,28 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
  *
  * @param array $order
  * @param array $invoice
- * @return array ['in' => int, 'worth' => int, 'refunds' => array, 'owed' => int, 'guessed' => bool]  Base kurus
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
 {
     $invoice_id = (int) $invoice['id'];
     $order_id = (int) $order['id'];
-    $linked = erp_overdue_column_exists('erp_cash_transactions', 'order_id');
-    $not_reversed = "NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)";
+    $currency = erp_order_flow_money_currency($invoice);
 
-    $in = (int) db_value("SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
-
-    $refunds = array();
-
-    if ($linked) {
-        $in += (int) db_value("SELECT COALESCE(SUM(c.amount_base), 0) FROM erp_cash_transactions c
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
-              AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-                  INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)");
-
-        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount_base FROM erp_cash_transactions c
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
-            ORDER BY c.doc_date ASC, c.id ASC");
-    }
-
-    $store_credit = erp_store_credit_posted($order_id)['base'];
-    $paid_back = $store_credit;
-    foreach ($refunds as $refund) {
-        $paid_back += (int) $refund['amount_base'];
-    }
-
+    $rows = erp_order_money_rows($invoice, $order_id);
+    $receipts = $rows['receipts'];
+    $refunds = $rows['refunds'];
+    $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
-    $returned = (int) db_value("SELECT COALESCE(SUM(grand_total_base), 0) FROM erp_invoices
-        WHERE parent_invoice_id = '" . $invoice_id . "' AND doc_type = 'return' AND status <> 'cancelled'");
-    $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total_base'] - $returned);
+    $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
+    $base = erp_base_currency();
+    $rate = (float) $invoice['exchange_rate'];
 
-    $owed = max(0, $in - $worth - $paid_back);
-    $guessed = false;
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
+    });
+    $money += array('refunds' => $refunds, 'guessed' => false);
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
@@ -839,19 +848,82 @@ function erp_order_flow_money($order, $invoice)
     // no money, so a credit on the account belongs to other sales. A
     // cancelled order given back as store credit owes nothing more: paying
     // the account's credit out as well would refund it twice.
-    if ($cancelled && ($in === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
+    if ($cancelled && ($money['in'] === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
             WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
-        $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
-            FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
-        $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit);
+        $owed = 0;
+
+        // The credit in the invoice's own currency; without one the money
+        // came in the home currency.
+        if ($currency !== $base) {
+            $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
+                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'
+                  AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'");
+            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total'] - $store_credit['amount']);
+        }
+
         if ($owed > 0) {
-            $in = $owed;
-            $guessed = true;
+            $money['currency'] = $currency;
+        } else {
+            $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
+                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
+            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']);
+            $money['currency'] = ($owed > 0) ? $base : $currency;
+        }
+
+        if ($owed > 0) {
+            $money['in'] = $owed;
+            $money['owed'] = $owed;
+            $money['guessed'] = true;
         }
     }
 
-    return array('in' => $in, 'worth' => $worth, 'refunds' => $refunds, 'owed' => $owed, 'guessed' => $guessed);
+    return $money;
+}
+
+/**
+ * What of an order's money is still owed back, in the currency it came in.
+ *
+ * That is the invoice's, except when all of it came in one other currency
+ * (112.00 USD taken for an invoice of 100.00 EUR): then it goes back in that
+ * one, and what the sale is still worth is the same share of it. Money in a
+ * third currency is counted at the rate of its own day. Pure.
+ *
+ * @param array    $receipts     rows with currency, amount, amount_base, doc_date
+ * @param array    $refunds      the payments back, the same fields
+ * @param int      $worth        what the sale is still worth, invoice currency
+ * @param int      $store_credit given back as store credit, invoice currency
+ * @param string   $currency     the invoice's
+ * @param callable $rate_of      (code, date) => home units per unit, 0 when not known
+ * @return array currency, in, worth, owed
+ */
+function erp_order_flow_money_count(array $receipts, array $refunds, $worth, $store_credit, $currency, $rate_of)
+{
+    $slack = 0;
+    $received_rate = 0.0;
+    $sum = function (array $rows, $code) use ($rate_of, &$slack, &$received_rate) {
+        $counted = erp_fx_money_sum($rows, $code, $rate_of, $received_rate);
+        $slack += $counted['slack'];
+
+        return $counted['amount'];
+    };
+
+    $in = $sum($receipts, $currency);
+    $codes = array_values(array_unique(array_map('strval', array_column($receipts, 'currency'))));
+
+    if ((count($codes) === 1) && ($codes[0] !== $currency) && ($in > 0)) {
+        $slack = 0;
+        $paid = $sum($receipts, $codes[0]);
+        $worth = (int) round((int) $worth * $paid / $in);
+        $store_credit = (int) round((int) $store_credit * $paid / $in);
+        $currency = $codes[0];
+        $in = $paid;
+        $received_rate = ($paid > 0) ? (array_sum(array_map('intval', array_column($receipts, 'amount_base'))) / $paid) : 0.0;
+    }
+
+    $owed = $in - (int) $worth - $sum($refunds, $currency) - (int) $store_credit;
+
+    return array('currency' => $currency, 'in' => $in, 'worth' => (int) $worth, 'owed' => ($owed > $slack) ? $owed : 0);
 }
 
 /**
@@ -860,13 +932,13 @@ function erp_order_flow_money($order, $invoice)
  * worth. A walk-in account holds the credit of every counter sale, which is
  * not this order's to pay out. Pure.
  *
- * @param int $balance     The account's balance, base kurus (below 0: credit)
- * @param int $grand_base  The invoice's grand_total_base
- * @return int  Base kurus, 0 for nothing
+ * @param int $balance  The account's balance in one currency (below 0: credit)
+ * @param int $grand    The invoice's total in the same currency
+ * @return int  Minor units of it, 0 for nothing
  */
-function erp_order_flow_guessed_owed($balance, $grand_base)
+function erp_order_flow_guessed_owed($balance, $grand)
 {
-    return max(0, min(-(int) $balance, (int) $grand_base));
+    return max(0, min(-(int) $balance, (int) $grand));
 }
 
 /**
@@ -960,6 +1032,47 @@ function erp_order_flow_written_back_message($written_back)
 }
 
 /**
+ * The invoice step of a finished order with no invoice here, with its
+ * "Invoiced outside Pinegrap" mark. Unmarked, it offers the mark. Marked, it
+ * is no longer the next thing to do: the mark can be taken back, and the
+ * invoice can still be issued, asked first and under an action of its own, so
+ * a page drawn before the mark cannot issue it unasked. Pure.
+ *
+ * @param array $step     The invoice step of erp_order_flow_state()
+ * @param bool  $outside  The order carries the mark
+ * @return array
+ */
+function erp_order_flow_outside_step($step, $outside)
+{
+    if (!$outside) {
+        $step['choices'] = array(array(
+            'action' => 'invoice_outside',
+            'label' => lang('Invoiced outside Pinegrap'),
+            'confirm' => lang('Mark this order as invoiced outside Pinegrap? No invoice is issued here: the order leaves the Invoice an Order list and is not invoiced on its own. The mark can be taken back.'),
+        ));
+
+        return $step;
+    }
+
+    if ($step['action'] === 'invoice') {
+        $step['action'] = 'invoice:outside';
+        $step['confirm'] = lang('This order was marked as invoiced outside Pinegrap. Issue an invoice for it here as well? The mark is then taken off.');
+    }
+
+    $step['state'] = 'unavailable';
+    $step['title'] = lang('Invoiced outside Pinegrap');
+    $step['reason'] = lang('Its invoice was written outside Pinegrap, so it is not waiting for one here.');
+    unset($step['warn']);
+    $step['choices'] = array(array(
+        'action' => 'invoice_outside_undo',
+        'label' => lang('Take the mark back'),
+        'confirm' => '',
+    ));
+
+    return $step;
+}
+
+/**
  * The words of the button that runs a step.
  *
  * @return array  action => [label, icon]
@@ -974,6 +1087,8 @@ function erp_order_flow_actions()
         'waybill' => array(lang('Issue the Delivery Note'), 'bi-truck'),
         'ewaybill' => array(lang('Issue the e-Delivery Note'), 'bi-send'),
         'invoice_cancel' => array(lang('Cancel the invoice'), 'bi-x-circle'),
+        'invoice_outside' => array(lang('Invoiced outside Pinegrap'), 'bi-box-arrow-up-right'),
+        'invoice_outside_undo' => array(lang('Take the mark back'), 'bi-arrow-counterclockwise'),
     );
 }
 
@@ -1023,7 +1138,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
 
     switch ($action) {
         case 'invoice':
-            $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id));
+            $result = erp_invoice_from_order((int) $order_id, array('created_by' => (int) $user_id, 'invoiced_outside' => ($target_id === 'outside')));
             if (!$result['success']) {
                 return array('success' => false, 'messages' => array(), 'error' => $result['error'], 'error_key' => (string) ($result['error_key'] ?? ''));
             }
@@ -1039,6 +1154,17 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             }
 
             return array('success' => true, 'error' => '', 'messages' => $messages);
+
+        case 'invoice_outside':
+        case 'invoice_outside_undo':
+            $result = erp_orders_mark_outside(array((int) $order_id), $action === 'invoice_outside');
+            if (!$result['success']) {
+                return array('success' => false, 'messages' => array(), 'error' => $result['error']);
+            }
+
+            return array('success' => true, 'error' => '', 'messages' => array(($action === 'invoice_outside')
+                ? lang('The order is marked as invoiced outside Pinegrap.')
+                : lang('The mark was taken back.')));
 
         case 'edoc_send':
             $result = erp_edoc_invoice_send($invoice_id, (int) $user_id);
@@ -1083,6 +1209,13 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             $cancel_id = $invoice_id;
 
             $refusal = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($cancel_id), erp_order_flow_can_cash());
+            if ($refusal !== '') {
+                return array('success' => false, 'messages' => array(), 'error' => $refusal);
+            }
+
+            // Before the provider lets the document go: an allocation the
+            // period lock holds would leave the invoice standing here.
+            $refusal = erp_invoice_settlements_lock_refusal($cancel_id);
             if ($refusal !== '') {
                 return array('success' => false, 'messages' => array(), 'error' => $refusal);
             }
@@ -1298,7 +1431,7 @@ function erp_order_flow_card($order_id, $state = null)
     <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
         <h2 class="pg-title-section mb-0">' . lang('Invoice and delivery documents') . '</h2>
         ' . ($all_done ? '<span class="small fg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . lang('Every document is done.') . '</span>' : '') . '
-    </div>' . erp_order_flow_answer_take($order_id) . '
+    </div>' . erp_order_flow_answer_take($order_id) . erp_auto_receipt_card_note($order_id) . '
     <ul class="list-group list-group-flush">' . $output_steps . '
     </ul>
 </div>

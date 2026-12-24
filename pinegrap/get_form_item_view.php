@@ -425,7 +425,11 @@ function get_form_item_view($properties) {
                         $liveform->assign_field_value($field['id'] . '_was', pg_submitted_form_was_value($shown_answer));
                     }
 
-                    if (!in_array($field['type'], array('file upload', 'signature', 'information'), true)) {
+                    if (($populate_fields == TRUE) && ($field['type'] == 'file upload')) {
+                        $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark(pg_submitted_form_stored_file($submitted_form['id'], $field['id'])['file_id']));
+                    }
+
+                    if (!in_array($field['type'], array('signature', 'information'), true)) {
                         $was_names[] = $field['id'];
                     }
                     
@@ -719,7 +723,7 @@ function get_form_item_view($properties) {
             
             // if there is at least one wysiwyg field, prepare wysiwyg fields
             if ($wysiwyg_fields) {
-                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields) . pg_submitted_form_was_editor_script();
+                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false) . pg_submitted_form_was_editor_script();
             }
 
             // Assume that we don't need to set enctype for HTML form until we find out otherwise.
@@ -778,10 +782,13 @@ function get_form_item_view($properties) {
             // A view is counted only for a GET from a person: crawlers, scripts,
             // uptime monitors and other Pinegrap installations are left out, the
             // rule designed record pages follow (pg_sw_should_count_record_view()).
+            // Drawn for a short link that sends the visitor on, it is seen at
+            // its own address.
             if (pg_sw_should_count_record_view(
                 array('form_id' => $submitted_form['id'], 'page_id' => $page_id),
                 isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
                 pg_request_is_automated())
+                && !pg_short_link_answer_waits()
             ) {
                 // Record the view so that the form view directory feature will know about it.
                 //
@@ -1305,6 +1312,7 @@ function get_form_item_view($properties) {
                 
                 $output = 
                     $liveform->output_errors() . '
+                    ' . $liveform->get_warnings() . '
                     ' . $liveform->output_notices() . '
                     ' . $output_application_result . '
                     ' . $output . '

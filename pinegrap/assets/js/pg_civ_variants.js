@@ -174,6 +174,13 @@
         // slow response for an earlier pick would overwrite the name, price
         // and stock state of the variant now shown.
         var currentPid = data.default_product_id ? String(data.default_product_id) : '';
+        // Id of the product the options chosen now name, '' while they name
+        // none (one left empty, or a combination that does not exist). The
+        // page still shows the variant before then, so a stock answer for it
+        // may refresh its fields, but not open Add to Cart again.
+        var chosenPid = '';
+        // The stock requests sent; only the newest one's answer is read.
+        var refreshes = 0;
         var defaults = (data.default_selection && typeof data.default_selection === 'object') ? data.default_selection : {};
 
         // The variant the page was drawn with: until the script first
@@ -272,6 +279,7 @@
             (data.products || []).forEach(function (p) {
                 if (String(p.id) === String(data.default_product_id)) initialProduct = p;
             });
+            chosenPid = currentPid;
             setStockState(initialProduct);
             if (data.default_product_id) refreshFromApi(data.default_product_id);
         }
@@ -292,6 +300,7 @@
         function onSelectionChanged() {
             // Need every attribute chosen for a complete combination.
             var complete = true;
+            chosenPid = '';
             Object.keys(selection).forEach(function (aid) {
                 if (!selection[aid]) complete = false;
             });
@@ -313,6 +322,7 @@
                 return;
             }
             clearPickerNotice(anchor);
+            chosenPid = String(match.id);
             applyVariant(match);
             addBtns.forEach(function (b) { b.classList.remove('pg-civ-awaiting-variant'); });
             setStockState(match);
@@ -439,6 +449,10 @@
             // 6. The "Quantity prices" box: each variant has breaks of its
             //    own, worked out on its own price.
             refreshQuantityPrices(p.id);
+
+            // 7. The product's attribute list: the size and the colour of
+            //    the variant picked, not of the one the page opened with.
+            refreshAttributes(p.id);
         }
 
         /**
@@ -461,20 +475,28 @@
         }
 
         /**
-         * Redraw the "Quantity prices" box for a new product: the server
-         * draws the widget's box (its design's own elements) with the
-         * variant's breaks, and it takes the place of the FIRST
-         * `[data-pg-civ-qty-prices]` element in the form scope. No break
-         * for the variant: the box is hidden until a variant has one.
+         * Redraw the "Quantity prices" box and the product's attribute list
+         * for a new product: the server draws the widget's box (its
+         * design's own elements) with the variant's rows, and it takes the
+         * place of the FIRST element marked for it in the form scope. No
+         * row for the variant: the box is hidden until a variant has one.
          */
         function refreshQuantityPrices(productId) {
+            refreshListBox(productId, 'data-pg-civ-qty-prices', 'get_quantity_prices_for_product');
+        }
+
+        function refreshAttributes(productId) {
+            refreshListBox(productId, 'data-pg-civ-attributes', 'get_attributes_for_product');
+        }
+
+        function refreshListBox(productId, mark, action) {
             if (!data.api_url || !data.widget_id || !productId || !form) return;
-            if (!form.querySelector('[data-pg-civ-qty-prices]')) return;
+            if (!form.querySelector('[' + mark + ']')) return;
             fetch(apiUrl(), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    action: 'get_quantity_prices_for_product',
+                    action: action,
                     product: { id: parseInt(productId, 10) },
                     widget_id: parseInt(data.widget_id, 10)
                 }),
@@ -485,11 +507,11 @@
                     // A newer variant was picked while this was in flight.
                     if (String(productId) !== currentPid) return;
                     if (!json || json.status !== 'success' || typeof json.html !== 'string') return;
-                    var box = form.querySelector('[data-pg-civ-qty-prices]');
+                    var box = form.querySelector('[' + mark + ']');
                     if (!box) return;
                     var holder = document.createElement('div');
                     holder.innerHTML = json.html;
-                    var part = holder.querySelector('[data-pg-civ-qty-prices]');
+                    var part = holder.querySelector('[' + mark + ']');
                     if (part && box.parentNode) {
                         box.parentNode.replaceChild(part, box);
                     } else if (json.html === '') {
@@ -665,6 +687,7 @@
 
         function refreshFromApi(productId) {
             if (!data.api_url || !productId) return;
+            var asked = ++refreshes;
             // api.php reads the request body via json_decode(php://input). See
             // refreshCrossSell above for the full reasoning — FormData would
             // make $request null and leak nothing useful into the action.
@@ -679,8 +702,9 @@
             })
                 .then(function (r) { return r.json(); })
                 .then(function (json) {
-                    // A newer variant was picked while this was in flight.
-                    if (String(productId) !== currentPid) return;
+                    // A newer variant was picked while this was in flight, or
+                    // this one again: its newer answer counts.
+                    if (String(productId) !== currentPid || asked !== refreshes) return;
                     if (!json || json.status !== 'success' || !json.product) return;
                     var p = json.product;
                     // out_of_stock_message is the raw rich-text column, sent
@@ -719,8 +743,8 @@
                     // Stock-aware Add to Cart: disable when the API reports
                     // out_of_stock=1 (more authoritative than preloaded data).
                     // A variant back in stock since the page was drawn is
-                    // enabled again.
-                    setStockState(p);
+                    // enabled again; one the visitor has left is not.
+                    if (String(productId) === chosenPid) setStockState(p);
                     if (said) sayVariant(said, String(p.out_of_stock) === '1');
                 })
                 .catch(function () { /* ignore — preloaded data is the floor */ });
@@ -735,16 +759,18 @@
      * (pg_sw_hide_empty_fields()): the value is the first .pg-field-value
      * inside, else the whole inside. The innermost first, so a box whose
      * rows all emptied goes with them. One a variant flag shows or hides
-     * stays the flag's, the "Quantity prices" box refreshQuantityPrices()'s.
+     * stays the flag's, the "Quantity prices" box and the attribute list
+     * refreshListBox()'s.
      */
     function settleEmptyBoxes(scope) {
         var boxes = scope.querySelectorAll('.pg-hide-if-empty');
         for (var i = boxes.length - 1; i >= 0; i--) {
             var el = boxes[i];
             if (el.hasAttribute('data-pg-variant-flag')) continue;
-            // The "Quantity prices" box is refreshQuantityPrices()'s: it
-            // still holds the breaks of the variant before.
-            if (el.hasAttribute('data-pg-civ-qty-prices')) continue;
+            // The "Quantity prices" box and the attribute list are
+            // refreshListBox()'s: they still hold the rows of the variant
+            // before.
+            if (el.hasAttribute('data-pg-civ-qty-prices') || el.hasAttribute('data-pg-civ-attributes')) continue;
             if (!el.hasAttribute('data-pg-empty-wait') && !el.hasAttribute('data-pg-bind') && !el.querySelector('[data-pg-bind]')) continue;
             var value = (el.tagName === 'IMG') ? el : (el.querySelector('.pg-field-value') || el);
             el.hidden = !showsSomething(value);

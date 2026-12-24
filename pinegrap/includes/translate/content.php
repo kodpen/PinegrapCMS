@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/addresses.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/mail_links.php');
+
 /**
  * The groups of non-page owners the Translations screen lists below the
  * pages, each with the owner types it covers.
@@ -939,9 +942,10 @@ function pg_tr_inline_restore_attrs($raw, $translated)
  *
  * @param string        $html
  * @param callable|null $lookup pg_tr_db_text() unless given
+ * @param string|null   $path   the site's directory; PATH unless given
  * @return string|null
  */
-function pg_tr_render_inline($html, $lookup = null)
+function pg_tr_render_inline($html, $lookup = null, $path = null)
 {
     if ($lookup === null) {
         $lookup = 'pg_tr_db_text';
@@ -962,7 +966,7 @@ function pg_tr_render_inline($html, $lookup = null)
 
         $found = $plain
             ? call_user_func($lookup, html_entity_decode($core, ENT_QUOTES | ENT_HTML5, 'UTF-8'), array('text'))
-            : call_user_func($lookup, $core, array('inline'));
+            : pg_tr_find_inline($core, array('inline'), $lookup, $path);
 
         if ($found === null) {
             $out .= $piece[1];
@@ -1003,10 +1007,11 @@ function pg_tr_html_segments($html)
 /**
  * The words of pg_tr_html_segments(), the attributes left out.
  *
- * @param string $html
+ * @param string        $html
+ * @param callable|null $serializer node => HTML, pg_dom_html() unless given
  * @return array of array(text, format)
  */
-function pg_tr_html_text_segments($html)
+function pg_tr_html_text_segments($html, $serializer = null)
 {
     $out = array();
 
@@ -1052,14 +1057,21 @@ function pg_tr_html_text_segments($html)
         return $out;
     }
 
+    // The serializer percent-encodes an address, the page does not: the
+    // addresses pass it by.
+    $held = pg_tr_addresses_hold($document);
+    $serialize = function ($node) use ($held, $serializer) {
+        return strtr((string) call_user_func(($serializer === null) ? 'pg_dom_html' : $serializer, $node), $held);
+    };
+
     $skip = array('script' => 1, 'style' => 1, 'template' => 1, 'noscript' => 1, 'code' => 1, 'pre' => 1, 'textarea' => 1, 'svg' => 1, 'math' => 1, 'iframe' => 1, 'object' => 1);
     $block_set = array_flip($blocks);
 
-    $inner_html = function ($node) {
+    $inner_html = function ($node) use ($serialize) {
         $html = '';
 
         foreach ($node->childNodes as $child) {
-            $html .= pg_dom_html($child);
+            $html .= $serialize($child);
         }
 
         return $html;
@@ -1075,7 +1087,7 @@ function pg_tr_html_text_segments($html)
         return false;
     };
 
-    $walk = function ($node) use (&$walk, $push, $inner_html, $has_block, $skip, $block_set) {
+    $walk = function ($node) use (&$walk, $push, $inner_html, $serialize, $has_block, $skip, $block_set) {
         $run = '';
 
         $flush = function () use (&$run, $push) {
@@ -1109,7 +1121,7 @@ function pg_tr_html_text_segments($html)
             }
 
             if (($child->nodeType === XML_ELEMENT_NODE) || ($child->nodeType === XML_TEXT_NODE)) {
-                $run .= pg_dom_html($child);
+                $run .= $serialize($child);
             }
         }
 
@@ -1166,6 +1178,36 @@ function pg_tr_field_segments($field, $html, &$position)
     }
 
     return $segments;
+}
+
+/**
+ * The segment of a stored plain text that is sent as it is (the body of a
+ * plain-text e-mail), read whole by pg_tr_text(): never cut or cleaned as
+ * HTML, so an address in angle brackets or an "&amp;" somebody typed stays
+ * part of it. None for a text with nothing to translate.
+ *
+ * @param string $field
+ * @param string $text
+ * @param int    $position in the owner; moves on
+ * @param string $node_id
+ * @return array one segment, or none
+ */
+function pg_tr_plain_segments($field, $text, &$position, $node_id = 'field')
+{
+    $normalized = pg_tr_normalize((string) $text, 'text');
+
+    if (($normalized === '') || !pg_tr_translatable($normalized)) {
+        return array();
+    }
+
+    return array(array(
+        'hash'     => pg_tr_hash($normalized, 'text'),
+        'text'     => $normalized,
+        'format'   => 'text',
+        'node_id'  => $node_id,
+        'field'    => $field,
+        'position' => $position++,
+    ));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1271,6 +1313,8 @@ function pg_tr_store_owner_type($owner_type, $by_owner, $kind = 'content', $kind
         db("INSERT INTO translation_uses (string_id, owner_type, owner_id, node_id, field, position, prev_string_id, seen_at)
             VALUES " . implode(',', $chunk));
     }
+
+    pg_tr_addresses_hand_over($strings, $ids);
 
     return $count;
 }
@@ -1685,8 +1729,62 @@ function pg_tr_offer_segments($row, $fields)
 }
 
 /**
+ * The body of a form's plain-text e-mail to its sender, while that e-mail is
+ * on. A body left empty is written from the fields' labels, which are texts
+ * of their own (pg_cf_email_body_or_default()). Pure.
+ *
+ * @param array $row      custom_form_pages: submitter_email,
+ *                        submitter_email_format, submitter_email_body
+ * @param int   $position
+ * @return array
+ */
+function pg_tr_form_mail_body_segments($row, &$position)
+{
+    if (empty($row['submitter_email']) || ((string) $row['submitter_email_format'] !== 'plain_text')) {
+        return array();
+    }
+
+    return pg_tr_plain_segments('submitter_email_body', (string) $row['submitter_email_body'], $position);
+}
+
+/**
+ * The texts of the order receipt a checkout page sends: its subject, and the
+ * header and footer of a plain-text one (an HTML receipt is a page of its
+ * own). None while the page sends no receipt. Pure.
+ *
+ * @param array|null $row      pg_order_checkout_page_row()
+ * @param int        $position
+ * @return array
+ */
+function pg_tr_receipt_segments($row, &$position)
+{
+    if (!is_array($row) || empty($row['order_receipt_email'])) {
+        return array();
+    }
+
+    $fields = array('order_receipt_email_subject');
+
+    if ((string) $row['order_receipt_email_format'] === 'plain_text') {
+        $fields[] = 'order_receipt_email_header';
+        $fields[] = 'order_receipt_email_footer';
+    }
+
+    // The built-in subject is offered in the site's own language, as the mail asks for it.
+    $row['order_receipt_email_subject'] = pg_order_receipt_subject_in($row['order_receipt_email_subject'], pg_tr_source_language());
+
+    $segments = array();
+
+    foreach ($fields as $field) {
+        $segments = array_merge($segments, pg_tr_plain_segments($field, (string) $row[$field], $position, 'page'));
+    }
+
+    return $segments;
+}
+
+/**
  * The texts of the custom forms, or of the one on page $page_id: the title,
- * the confirmation message, the subject of the e-mail sent to the sender,
+ * the confirmation message, the subject of the e-mail sent to the sender and
+ * its body when it goes as plain text (an HTML one is a page of its own),
  * and every field's label, help text and options.
  *
  * @param int $page_id 0 for every form
@@ -1698,15 +1796,16 @@ function pg_tr_form_owner_segments($page_id = 0)
     $only = ($page_id > 0) ? " WHERE page_id = '$page_id'" : '';
     $by_owner = array();
 
-    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email_subject FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
+    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email, submitter_email_subject, submitter_email_format, submitter_email_body FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
         $position = 0;
         $pid = (int) $row['page_id'];
         $by_owner[$pid] = array_merge(
             pg_tr_field_segments('form_name', (string) $row['form_name'], $position),
             pg_tr_field_segments('confirmation_message', (string) $row['confirmation_message'], $position),
-            // Read whole by pg_cf_submitter_subject() in the form's e-mails;
+            // Read whole by pg_cf_form_mails_send() in the form's e-mails;
             // its ^^field^^ tokens are kept by pg_tr_result_check().
-            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position)
+            pg_tr_field_segments('submitter_email_subject', (string) $row['submitter_email_subject'], $position),
+            pg_tr_form_mail_body_segments($row, $position)
         );
     }
 
@@ -2030,6 +2129,7 @@ function pg_tr_store_owner_segments($owner_type, $owner_id, $segments, $kind = '
     }
 
     pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_addresses_hand_over($strings, $ids);
 
     return count($uses);
 }
@@ -2137,7 +2237,53 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'))
 
     $seeded = pg_tr_seed_text($value);
 
-    return ($seeded === null) ? null : array($seeded, 'text');
+    if ($seeded !== null) {
+        return array($seeded, 'text');
+    }
+
+    $joined = pg_tr_joined_text($value, function ($part) {
+        return pg_tr_db_text($part, array('text'));
+    });
+
+    return ($joined === null) ? null : array($joined, 'text');
+}
+
+/**
+ * The translation of several answers printed as one text ("Vegetarian,
+ * Contains nuts"),
+ * or null: a field with more than one choice prints its answers joined with
+ * ", ", while each choice is a text of its own on the Translations screen.
+ * Given only when every part has a translation, so a sentence with commas in
+ * it is never half translated.
+ *
+ * @param string   $value
+ * @param callable $lookup part => array(text, format) or null, as pg_tr_db_text()
+ * @return string|null plain text
+ */
+function pg_tr_joined_text($value, $lookup)
+{
+    if (strpos((string) $value, ', ') === false) {
+        return null;
+    }
+
+    $parts = explode(', ', trim((string) $value));
+
+    // A text longer than a list of answers is not looked up piece by piece.
+    if (count($parts) > 30) {
+        return null;
+    }
+
+    foreach ($parts as $index => $part) {
+        $found = (trim($part) === '') ? null : call_user_func($lookup, $part);
+
+        if ($found === null) {
+            return null;
+        }
+
+        $parts[$index] = (string) $found[0];
+    }
+
+    return implode(', ', $parts);
 }
 
 /**
@@ -2408,7 +2554,7 @@ function pg_tr_render_json_strings($script, $lookup = null)
             return ($html === $decoded) ? $m[0] : json_encode($html, $flags);
         }
 
-        $found = call_user_func($lookup, $decoded, array('text', 'inline'));
+        $found = pg_tr_find_inline($decoded, array('text', 'inline'), $lookup);
 
         // An inline value (a link with a title in a sentence): the text
         // whole, then the attributes its tags carry, each stored as a text

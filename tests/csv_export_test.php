@@ -46,14 +46,13 @@ function test_csv_export_download_start_writes_the_byte_order_mark()
 
 function test_csv_export_screens_use_the_helpers()
 {
-	$files = array('view_contacts.php', 'view_gift_cards.php', 'view_key_codes.php', 'view_submitted_forms.php', 'view_email_campaign_profiles.php', 'view_orders.php');
+	$files = array('view_contacts.php', 'view_gift_cards.php', 'view_key_codes.php', 'view_submitted_forms.php', 'view_email_campaign_profiles.php');
 
 	foreach ($files as $file) {
 		$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/' . $file);
 
-		// An export held back until it is whole sends the same headers at its end.
-		$held = ($file !== 'view_contacts.php');
-		pg_assert_true(strpos($source, $held ? 'pg_export_hold_send(pg_csv_download_headers(' : 'pg_csv_download_start(') !== false, $file . ' takes its download headers from the helper');
+		// An export is held back until it is whole and sends its headers at its end.
+		pg_assert_true(strpos($source, 'pg_export_hold_send(pg_csv_download_headers(') !== false, $file . ' takes its download headers from the helper');
 		pg_assert_true(stripos($source, 'Content-type: text/csv') === false, $file . ' sends no bare text/csv header');
 		pg_assert_true(strpos($source, 'g:i:s A T') === false, $file . ' stamps no fixed 12-hour time');
 	}
@@ -71,23 +70,12 @@ function test_csv_export_words_in_the_panel_language()
 	pg_assert_true(strpos($forms, '\'", "\' . $address_name') === false, 'no space before the address name cell');
 }
 
-function test_csv_export_orders_zip_files_start_with_the_byte_order_mark()
-{
-	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
-
-	foreach (array('orders.csv', 'ship_tos.csv', 'order_items.csv', 'shipping_tracking_numbers.csv') as $file) {
-		pg_assert_true(preg_match('/add_file\\("\\\\xEF\\\\xBB\\\\xBF" \\. \\$\\w+, \'' . preg_quote($file, '/') . '\'\\)/', $source) === 1, $file . ' in the zip starts with the byte order mark');
-	}
-
-	pg_assert_true(strpos($source, "lang('One file per order')") === false, 'the zip choice is named for what it holds');
-}
-
 function test_csv_export_products_csv_starts_with_the_byte_order_mark()
 {
 	require_once(PG_FUNCTIONS_DIR . '/export_products_f.php');
 
 	ob_start();
-	@pg_products_export_csv(array('headings' => array('name'), 'rows' => array(array('Çay'))));
+	pg_products_export_csv_print(array('headings' => array('name'), 'rows' => array(array('Çay'))));
 	$output = ob_get_clean();
 
 	pg_assert_same("\xEF\xBB\xBF\"name\"\n\"Çay\"\n", $output);
@@ -171,38 +159,48 @@ function test_csv_export_submitted_forms_import_unguards_its_cells()
 	pg_assert_true(strpos($module, '$data = pg_csv_formula_unguard((string) $cell);') !== false, 'which takes the export guard off');
 }
 
-function test_csv_export_orders_guard_shopper_typed_text()
+// Every text cell of the orders exports goes through the formula guard, with
+// its quotes doubled once: what the checkout posts from a pick list can carry
+// any text too, and old orders keep what was stored.
+function test_csv_export_orders_guard_every_text_cell()
 {
-	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
 
-	// Billing, ship-to, card holder and visitor-set columns in both exports.
-	$cells = array(
-		"\$order['custom_field_1']" => 2, "\$order['custom_field_2']" => 2, "\$order['billing_first_name']" => 2, "\$order['billing_last_name']" => 2,
-		"\$order['billing_company']" => 2, "\$order['billing_address_1']" => 2, "\$order['billing_city']" => 2,
-		"\$order['billing_zip_code']" => 2, "\$order['billing_phone_number']" => 2, "\$order['cardholder']" => 2,
-		"\$order['po_number']" => 2, "\$order['tracking_code']" => 2, "\$order['utm_source']" => 2,
-		"\$order['utm_content']" => 2, "\$order['affiliate_code']" => 2, "\$order['http_referer']" => 2,
-		"\$row['ship_to_name']" => 1, "\$row['first_name']" => 1, "\$row['address_1']" => 1, "\$row['zip_code']" => 1,
-		"\$ship_to['ship_to_name']" => 1, "\$ship_to['first_name']" => 1, "\$ship_to['address_1']" => 1, "\$ship_to['zip_code']" => 1,
-	);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
+	$text = '=1"2';
+	$guarded = "'=1\"\"2";
+	$row = function ($function, array $set) use ($source, $text) {
+		$start = strpos($source, 'function ' . $function . '(');
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+		preg_match_all("/'(\\w+)'/", $body, $names);
 
-	foreach ($cells as $cell => $count) {
-		pg_assert_same($count, substr_count($source, "'\"' . pg_csv_formula_guard(" . $cell . ") . '\",'"), $cell . ' is guarded in every orders export');
-		pg_assert_same(0, substr_count($source, "'\"' . " . $cell . " . '\",'"), $cell . ' is not written unguarded');
-	}
+		return $set + array_fill_keys($names[1], $text);
+	};
 
-	// Form answers go through csv_cell(), not a bare quote doubling.
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$data)") === false, 'product form answers use csv_cell()');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$order['custom_fields']") === false, 'custom billing answers use csv_cell()');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$ship_to['custom_fields']") === false, 'custom shipping answers use csv_cell()');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$custom_billing_form_data") === false, 'zip custom billing answers use csv_cell()');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$ship_tos[") === false, 'zip custom shipping answers use csv_cell()');
+	$money = array_fill_keys(array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total', 'commission', 'installment_charges'), 100);
+	$order = $row('pg_order_export_order_cells', $money + array('id' => 1, 'order_number' => 7, 'card_number' => '4111111111111111', 'card_verification_number' => $text, 'order_date' => 0, 'tax_exempt' => 0, 'opt_in' => 1));
+	$cells = pg_order_export_order_cells($order, array('Note' => $text), array('billing' => array('Note'), 'currency' => false), array('role' => 0, 'view_card_data' => 1));
 
-	// Card numbers, money and ids stay untouched: the shared quote loops run
-	// before card decryption and the money columns.
-	pg_assert_same(0, substr_count($source, 'pg_csv_formula_guard($value)'), 'the shared per-row loops add no guard');
-	pg_assert_true(strpos($source, "'\"' . pg_order_export_card_cell(\$card_number) . '\",'") !== false, 'the card number cell is unguarded (# + number, or empty)');
-	pg_assert_true(strpos($source, "'\"' . \$order['order_number'] . '\",'") !== false, 'the order number cell is unchanged');
+	pg_assert_same(38, count(array_keys($cells, $guarded, true)), 'order: every text cell and the custom answer');
+	pg_assert_same(array(), array_values(preg_grep('/^=/', $cells)), 'order: no formula');
+	pg_assert_same('7', (string) $cells[0], 'the order number is unchanged');
+	pg_assert_true(in_array(pg_order_export_card_cell('4111111111111111'), $cells, true), 'the card number is unguarded');
+
+	$dates = array_fill_keys(array('arrival_date', 'ship_date', 'delivery_date'), '');
+	$cells = pg_order_export_ship_to_cells($row('pg_order_export_ship_to_cells', $dates + array('address_verified' => 0)));
+	pg_assert_same(14, count(array_keys($cells, $guarded, true)), 'recipient: every text cell');
+	pg_assert_same(3, count(array_keys($cells, '', true)), 'recipient: the empty dates');
+
+	// Cells with names or answers written outside those functions.
+	pg_assert_contains("csv_cell(implode(', ', \$tracking[\$id][\$ship_to_id] ?? array()))", $source, 'tracking numbers of a recipient');
+	pg_assert_contains("csv_cell(\$number['number'])", $source, 'tracking numbers file');
+	pg_assert_same(2, substr_count($source, "csv_cell(\$line['product_name'])"), 'product names, both exports');
+	pg_assert_contains("csv_cell(\$line['short_description'])", $source, 'product descriptions');
+	pg_assert_contains("csv_cell(\$line['notes'])", $source, 'product notes');
+	pg_assert_contains('$cells[] = csv_cell($line[$name]);', $source, 'custom product fields');
+	pg_assert_contains("array_map('csv_cell', \$look['billing'])", $source, 'billing form headings');
+	pg_assert_same(2, substr_count($source, "array_map('csv_cell', \$look['shipping'])"), 'shipping form headings');
+	pg_assert_same(false, strpos($source, 'escape_csv('), 'nothing is only quote-escaped');
 }
 
 function test_csv_export_gift_cards_guard_shopper_typed_text()
@@ -221,50 +219,4 @@ function test_csv_export_gift_cards_guard_shopper_typed_text()
 	pg_assert_true(strpos($source, "'\"' . output_gift_card_code(\$gift_card['code']) . '\",'") !== false, 'the code cell is unchanged');
 	pg_assert_true(strpos($source, "'\"' . sprintf('%01.2lf', \$gift_card['balance'] / 100) . '\",'") !== false, 'the balance cell is unchanged');
 	pg_assert_true(strpos($source, "'\"' . pg_csv_export_time(\$gift_card['created_timestamp']) . '\",'") !== false, 'the created date cell is unchanged');
-}
-
-// Every other text cell of both orders exports goes through the formula
-// guard too: the salutation, country, address type, card and payment
-// columns, product names and notes, and tracking numbers. The checkout posts
-// some of them from a pick list, but a post can carry any text, and old
-// orders keep what was stored. Quotes are doubled once: product custom
-// fields went through escape_csv() after the shared loop had doubled them.
-function test_csv_export_orders_guard_every_text_cell()
-{
-	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_orders.php');
-
-	$cells = array(
-		"\$order['billing_salutation']" => 2, "\$order['billing_country']" => 2, "\$order['payment_method']" => 2,
-		"\$order['card_type']" => 2, "\$order['expiration_month']" => 2, "\$order['expiration_year']" => 2,
-		'$card_verification_number' => 2, "\$order['transaction_id']" => 2, "\$order['authorization_code']" => 2,
-		"\$order['reference_code']" => 2, '$ip_address' => 2,
-		"\$row['salutation']" => 1, "\$row['country']" => 1, "\$row['address_type']" => 1,
-		"\$row['arrival_date_code']" => 1, "\$row['shipping_method_code']" => 1,
-		"\$ship_to['salutation']" => 1, "\$ship_to['country']" => 1, "\$ship_to['address_type']" => 1,
-		"\$ship_to['arrival_date_code']" => 1, "\$ship_to['shipping_method_code']" => 1,
-		"\$row['product_name']" => 1, "\$order_item['product_name']" => 2, "\$order_item['short_description']" => 2,
-		'$recurring_payment_period' => 3,
-	);
-
-	foreach ($cells as $cell => $count) {
-		pg_assert_same($count, substr_count($source, "'\"' . pg_csv_formula_guard(" . $cell . ") . '\",'"), $cell . ' is guarded in every orders export');
-		pg_assert_same(0, substr_count($source, "'\"' . " . $cell . " . '\",'"), $cell . ' is not written unguarded');
-	}
-
-	pg_assert_contains("pg_csv_formula_guard(pg_order_amount_currency(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php'), 'the currency code');
-	pg_assert_same(1, substr_count($source, "'\"' . pg_csv_formula_guard(\$row['notes']) . '\"' . \"\\n\";"), 'item notes, multiple files');
-	pg_assert_same(2, substr_count($source, "'\"' . pg_csv_formula_guard(\$order_item['notes']) . '\"' . \"\\n\";"), 'item notes, single file');
-
-	foreach (array('1', '2', '3', '4') as $n) {
-		pg_assert_same(0, substr_count($source, "escape_csv(\$row['custom_field_" . $n . "'])"), 'custom product field ' . $n . ' is not doubled twice');
-		pg_assert_same(0, substr_count($source, "escape_csv(\$order_item['custom_field_" . $n . "'])"), 'custom product field ' . $n . ' is not doubled twice');
-		pg_assert_same(3, substr_count($source, "pg_csv_formula_guard(\$row['custom_field_" . $n . "'])") + substr_count($source, "pg_csv_formula_guard(\$order_item['custom_field_" . $n . "'])"), 'custom product field ' . $n . ' is guarded');
-	}
-
-	pg_assert_true(strpos($source, "'\"' . csv_cell(\$shipping_tracking_number['number']) . '\"' . \"\\n\";") !== false, 'tracking numbers file');
-	pg_assert_true(strpos($source, "'\"' . csv_cell(\$shipping_tracking_number_list) . '\",'") !== false, 'tracking numbers of a recipient');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$shipping_tracking_number['number'])") === false, 'no bare quote doubling of a tracking number');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$form_data_item['name'])") === false, 'form headings guarded');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$custom_field_name)") === false, 'shipping form headings guarded');
-	pg_assert_true(strpos($source, "str_replace('\"', '\"\"', \$custom_billing_field_name)") === false, 'billing form headings guarded');
 }

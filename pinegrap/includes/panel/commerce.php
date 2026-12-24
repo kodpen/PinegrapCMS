@@ -16,6 +16,8 @@
  *   delete_order                 deletes an order
  *   erp_refund_preview           what a card refund chosen by line comes to,
  *                                for the order screen's refund dialog
+ *   get_attributes_for_product   a catalog detail widget's attribute list
+ *                                drawn for one variant
  *   get_cross_sell_items         products ordered together with the given
  *                                ones
  *   get_cross_sell_for_product   cross-sell items for one product,
@@ -290,6 +292,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
         'eo_applied_offers'         => lang('Applied offers (promotions applied to the cart)'),
+        'eo_store_credit'           => lang('Use my store credit (check box, shown to a customer who has credit)'),
         'eo_totals'                 => lang('Order totals (computed by backend: VAT, card surcharge, total)'),
         'eo_submit_button'          => lang('Complete Order button'),
         'eo_update_button'          => lang('Update button (for cart quantities)'),
@@ -420,10 +423,20 @@ function pg_panel_get_cross_sell_for_product($request, $action)
     exit();
 }
 
-// The "Quantity prices" box of a catalog detail widget drawn for the variant
-// the visitor picked, for pg_civ_variants.js: product[id] and widget_id;
-// html is '' when the variant has no quantity price.
+// The "Quantity prices" box and the attribute list of a catalog detail widget
+// drawn for the variant the visitor picked, for pg_civ_variants.js:
+// product[id] and widget_id; html is '' when the variant has no row.
 function pg_panel_get_quantity_prices_for_product($request, $action)
+{
+    _pg_panel_civ_list_part($request, 'product.quantity_prices');
+}
+
+function pg_panel_get_attributes_for_product($request, $action)
+{
+    _pg_panel_civ_list_part($request, 'product.attributes');
+}
+
+function _pg_panel_civ_list_part($request, $source)
 {
     $product_id = isset($request['product']['id']) && is_scalar($request['product']['id']) ? (int)$request['product']['id'] : 0;
     $widget_id  = isset($request['widget_id']) && is_scalar($request['widget_id']) ? (int)$request['widget_id'] : 0;
@@ -431,7 +444,7 @@ function pg_panel_get_quantity_prices_for_product($request, $action)
         echo encode_json(array('status' => 'error', 'message' => lang('Product is required.')));
         exit();
     }
-    $html = function_exists('_civ_qty_prices_part_html') ? _civ_qty_prices_part_html($widget_id, $product_id) : '';
+    $html = function_exists('_civ_list_part_html') ? _civ_list_part_html($widget_id, $product_id, $source) : '';
     echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($html)));
     exit();
 }
@@ -1076,7 +1089,7 @@ function pg_panel_product_insights($request, $action)
         respond(array('status' => 'error', 'message' => lang('The figures could not be read. Try again.')));
     }
 
-    if ($session_open && !headers_sent() && @session_start()) {
+    if ($session_open && !headers_sent() && @pg_session_install_open()) {
         $_SESSION['software']['product_insights'] = pg_product_insights_keep(
             $_SESSION['software']['product_insights'] ?? array(), $key, $data, $now);
         session_write_close();

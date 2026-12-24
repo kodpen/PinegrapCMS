@@ -84,7 +84,7 @@ $security_parts['session'] = array('html' => $security_card('pgset-session', lan
     $security_switch('strong_password', 'strong_password', $strong_password_checked !== '', lang('Require a strong password'),
         lang('A new or changed password needs at least ten characters, a capital letter, two numbers and a symbol.'))
     . $security_switch('setting_password_hint', 'password_hint', $password_hint_checked !== '', lang('Password hint'),
-        lang('People may store a hint with their password.'))
+        lang('A person can store a hint with their password. Only staff can read it, on Edit User.'))
     . $security_switch('remember_me', 'remember_me', $remember_me_checked !== '', lang('Remember me'),
         lang('The sign-in screens offer to keep the person signed in on that device.'))
     . $security_switch('forgot_password_link', 'forgot_password_link', $forgot_password_link_checked !== '', lang('Forgot password link'),
@@ -256,7 +256,7 @@ if ($form_limits_ready) {
         . '
                     <div class="col-12">
                         <div class="pg-group-label mb-1">' . lang('Form submission limits') . '</div>
-                        <div class="form-text mt-0">' . lang('How many custom form submissions are accepted from one visitor address, and for one e-mail address or e-mail domain the form mails, subscribes or registers. A form refused by a limit is shown again with what was typed. Staff are not counted. 0 turns a limit off. The e-mail domain limit is off by default: every visitor with an address at that domain shares it, so a few submissions could refuse a whole provider such as gmail.com for an hour.') . '</div>
+                        <div class="form-text mt-0">' . lang('How many custom form submissions are accepted from one visitor address, and for one e-mail address or e-mail domain the form mails, subscribes or registers. A form refused by a limit is shown again with what was typed. Past the e-mail address limit the message is still stored and you are told, but nothing is sent to that address and it is not subscribed or registered until the next day; only a form with a fee may be refused. Staff are not counted. 0 turns a limit off. The e-mail domain limit is off by default: every visitor with an address at that domain shares it, so a few submissions could refuse a whole provider such as gmail.com for an hour.') . '</div>
                     </div>'
         . $security_number('form_limit_ip_hour', h(lang('Per visitor address')), $form_limit_ip_hour, h(lang('per hour')), 5, 5)
         . $security_number('form_limit_recipient_day', h(lang('Per e-mail address')), $form_limit_recipient_day, h(lang('per day')), 5, 5)

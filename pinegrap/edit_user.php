@@ -495,12 +495,48 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    // The question names what stops or stays closed with the account.
+    // The question names what stops or stays closed with the account, where
+    // its stored address is still a recipient of the site's e-mails, and what
+    // the person still has with the shop.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    $left_behind = pg_user_left_behind($id);
+    $still_has = pg_user_still_has($id);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_left_behind_button($output_delete_button, pg_user_left_behind_text(pg_user_left_behind($id)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+        $left_text = trim(pg_user_left_behind_text($left_behind) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has);
+    }
+
+    // Save asks the same before it disables the account, when there is
+    // something to tell: the question is on the button only while the switch
+    // is off.
+    $output_disable_question_script = '';
+
+    if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
+        $disable_question = pg_user_disable_question($left_behind, $still_has);
+
+        if ($disable_question !== '') {
+            $output_disable_question_script = '
+                <script>
+                    (function () {
+                        var box = document.getElementById("account_enabled");
+                        var save = document.getElementById("create_button");
+                        var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var ask = function () {
+                            if (box.checked) {
+                                save.removeAttribute("data-confirm-content");
+                            } else {
+                                save.setAttribute("data-confirm-content", question);
+                            }
+                        };
+
+                        box.addEventListener("change", ask);
+                        ask();
+                    }());
+                </script>';
+        }
     }
 
     $output_password_hint_field = "";
@@ -730,12 +766,7 @@ if (!$_POST) {
     $edit_user_session_rows   = '';
     $edit_user_session_latest = 0;
 
-    $edit_user_current_selector = '';
-
-    if (isset($_COOKIE['software']['auth'])) {
-        $edit_user_cookie_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $edit_user_current_selector = (string) $edit_user_cookie_parts[0];
-    }
+    $edit_user_current_selector = pg_sign_in_cookie_selector();
 
     $edit_user_pin_column = pg_schema_has('auth_tokens', 'pinned');
 
@@ -1285,6 +1316,7 @@ if (!$_POST) {
 
                     ' . $permission_ui['panels'] . '
                 </form>
+                ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
@@ -1332,11 +1364,34 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // The switch in the question: the subscriptions are cancelled
+            // first, and the account stays when one of them goes on.
+            $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
+
+            if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+                $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($audit_user_id));
+
+                foreach ($cancelled['notes'] as $cancel_note) {
+                    $liveform_view_users->add_warning(h($cancel_note));
+                }
+
+                if ($cancelled['reason'] !== '') {
+                    $liveform_view_users->add_error(h(pg_user_cancel_refused_text($deleted_username, $cancelled)));
+                    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_users.php'));
+                    exit();
+                }
+            }
+
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            if ($cancelled['cancelled'] > 0) {
+                $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
+            }
 
             // Its flows switched off and its scheduled messages cancelled.
             if ($closed !== '') {
@@ -1442,6 +1497,7 @@ if (!$_POST) {
         $username = $_POST['username'];
 
         $was_in_panel = pg_panel_entry_open($audit_user_id);
+        $was_disabled = pg_user_id_is_disabled($audit_user_id);
 
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
 
@@ -1510,7 +1566,17 @@ if (!$_POST) {
             exit();
         }
 
-        $liveform_view_users->add_notice(lang('The user has been saved.'));
+        // A save that disabled the account says in the same notice what stops
+        // meanwhile and where its address still gets the site's e-mails.
+        $disabled_text = '';
+
+        if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+        }
+
+        $liveform_view_users->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
 
         if ($past_expiry_folders) {
             $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));

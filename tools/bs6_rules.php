@@ -801,6 +801,7 @@ function bs6_site_functions()
 		'includes/fn/design_themes.php' => array('pg_design_looks'),
 		'includes/fn/designer_messages.php' => array('pg_messages_alert_html'),
 		'includes/fn/form_payment_step.php' => array('pg_form_payment_render', 'pg_form_payment_retry_html', 'pg_form_payment_step_html'),
+		'includes/fn/membership.php' => array('pg_membership_account_note', 'pg_membership_account_note_html'),
 		'includes/fn/order_access_account.php' => array('pg_order_access_checkout_line_html'),
 		'includes/fn/order_page_facts.php' => array('pg_order_page_state_html'),
 		'includes/fn/passkeys.php' => array('pg_passkey_account_section', 'pg_passkey_add_form_script'),
@@ -1208,7 +1209,7 @@ function bs6_scope_kind($path)
 	$site_fn = array(
 		'consent.php', 'language_redirect.php', 'layout_convert.php', 'maintenance_mode.php', 'meta_tags.php',
 		'reviews.php', 'visitor_texts.php', 'site_datetime.php', 'subscriptions_account.php', 'booking_manage.php',
-		'store_credit_account.php', 'markets_site.php', 'data_view.php',
+		'store_credit_account.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
 	);
 	if (strpos($path, 'includes/fn/') === 0 && (in_array($base, $site_fn, true) || preg_match('/^widgets(_[a-z0-9_]+)?\.php$/', $base))) {
 		return 'site';

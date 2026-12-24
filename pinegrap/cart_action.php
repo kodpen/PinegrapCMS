@@ -70,6 +70,15 @@ validate_token_field();
 // string and quick_add_product_id[] no longer reads as product 1.
 pg_request_single_values(array('special_offer_code', 'offline_payment_allowed', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name', 'save_item_id', 'checkout_to'));
 
+// The account's cart shown before the sign-in has a form of its own, and no
+// order of the session stands behind it.
+if (isset($_POST['held_cart'])) {
+    pg_cart_held_post($_POST);
+    session_write_close();
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path((isset($_POST['send_to']) && is_string($_POST['send_to'])) ? $_POST['send_to'] : '/'));
+    exit;
+}
+
 // Resolve the active session order. initialize_order creates one when
 // missing, so $oid is always > 0 after this call.
 initialize_order();
@@ -98,8 +107,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // Only a whole number is a quantity (pg_cart_posted_quantity()): an
         // emptied box, a minus sign, a typo or quantities[<id>][]= read as 0
         // through (int) and removed the row. The row keeps its quantity.
+        $typed = is_string($q) ? mb_substr(trim($q), 0, 50) : '';
         $q = pg_cart_posted_quantity($q);
-        if ($q === null) continue;
         if ($iid <= 0) continue;
         // Anti-tamper: the row must belong to THIS session's order.
         $line = db_item("SELECT order_items.ship_to_id, order_items.quantity, order_items.added_by_offer, ship_tos.complete
@@ -109,6 +118,13 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         if (!$line) continue;
         // A gift line keeps the quantity its offer sets; only 0 removes it.
         if (!pg_cart_line_takes_posted_quantity($q, $line['added_by_offer'])) continue;
+        if ($q === null) {
+            // The box says so and holds the checkout, which would go on to
+            // the payment with the old quantity.
+            $lf->assign_field_value('quantities[' . $iid . ']', $typed);
+            $lf->mark_error('quantities[' . $iid . ']', lang('Please enter a valid quantity.'));
+            continue;
+        }
         if ($q <= 0) {
             // 0 = remove, the way every removal goes: the recipient it leaves
             // empty goes too (express order would ask an address for it and
@@ -631,10 +647,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {
-        $qa_desc = trim(((string)$qa_product['name'] !== '' ? (string)$qa_product['name'] : '')
-                 . (((string)$qa_product['name'] !== '' && (string)$qa_product['short_description'] !== '') ? ' - ' : '')
-                 . (string)$qa_product['short_description']);
-        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($qa_desc))));
+        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($qa_product['short_description'], $qa_product['name'])))), false);
     } else {
         // A shippable product on a multi-recipient site has to say who it is
         // for; everywhere else the question does not exist.
@@ -739,7 +752,7 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                     // line on the next page, so it stays saved.
                     $_save_unavailable = pg_cart_restore_unavailable($_save_iid);
                     if ($_save_unavailable !== '') {
-                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))));
+                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
                     } else {
                         pg_cart_restore_line($_save_iid);
                         $lf->add_notice(lang('Item restored to cart.'));

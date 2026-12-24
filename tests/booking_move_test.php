@@ -44,7 +44,7 @@ function booking_move_test_view($changes = array())
 	return $changes + array(
 		'id' => 7, 'updated_at' => 1799990000, 'service' => 'Cut', 'customer' => 'A<b', 'time' => '10:00 – 11:00', 'staff' => 'Member 3',
 		'present' => 3, 'scoped' => false, 'targets' => $targets, 'target' => 3, 'day' => '2027-01-15',
-		'starts' => array(1800010800, 1800014400), 'length' => 3600, 'start' => 0, 'tell' => true, 'token' => '<i>token</i>',
+		'starts' => array(1800010800, 1800014400), 'minutes' => 60, 'start' => 0, 'tell' => true, 'token' => '<i>token</i>',
 	);
 }
 
@@ -174,9 +174,31 @@ function test_booking_move_write_guards()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 
 	pg_assert_contains('WHERE id = ? AND status = ? AND start_at = ? AND staff_id = ?', $source);
-	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', (bool) \$tell);", $source);
+	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', (bool) \$tell, \$booking);", $source);
+	pg_assert_contains("' was moved', (string) \$by);", $source, 'the Site Log names who moved it');
 	pg_assert_contains("AND bookings.id <> '\" . (int) \$except . \"'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_move_targets($booking_staff, $booking, $booking_scope)', $page, 'the viewer\'s scope bounds the hand-over');
+}
+
+// A service of 24 hours is a whole day: on the day the clocks go back it is
+// 25 hours long, in the time shown and in the end written.
+function test_booking_move_whole_day_over_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	try {
+		$start = (new DateTime('2027-10-31 00:00:00'))->getTimestamp();
+		$html = pg_booking_move_step_html(booking_move_test_view(array('starts' => array($start), 'minutes' => 1440)));
+		$whole_day = pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time((new DateTime('2027-11-01 00:00:00'))->getTimestamp(), true);
+	} finally {
+		date_default_timezone_set($zone);
+	}
+
+	pg_assert_contains('>' . $whole_day . '</label>', $html, 'from midnight to the next day\'s');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+	pg_assert_contains("\$end = pg_booking_end_at(\$start, \$service['length_minutes']);", $source, 'the end written');
 }

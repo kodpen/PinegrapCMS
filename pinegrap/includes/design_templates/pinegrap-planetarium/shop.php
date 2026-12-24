@@ -94,7 +94,6 @@ $catalog = array(
         lang('Your receipt is your ticket: show it at the door of the dome or the observatory on your phone or on paper.'),
         lang('A membership bought online starts when the order is paid and runs for twelve months: give your name at the box office for a free seat in the dome.'),
         lang('A gift to the observatory: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(

@@ -54,9 +54,9 @@ function get_unique_name($properties)
             // between.
             if (
                 (($type !== 'file') || pg_file_name_claim($name))
-                && check_name_availability(array(
-                    'name' => $name
-                )) == true
+                && ((($type === 'file') && function_exists('pg_file_name_available'))
+                    ? pg_file_name_available($name)
+                    : (check_name_availability(array('name' => $name)) == true))
             ) {
                 return $name;
             }
@@ -192,7 +192,12 @@ function pg_file_name_free_of($name, $is_taken, $limit = 1000)
 // ş and ğ to be replaced wholesale, which produces names nobody recognises.
 //
 // Files stored before this are untouched and keep working if they already did.
-function pg_ascii_file_name($value)
+//
+// The letters of the other alphabets an address is written from (Cyrillic,
+// Greek, Armenian, Georgian) follow with the addresses' own table:
+// "отчёт.pdf" is "otchet.pdf". $all_letters false gives the name a file was
+// stored under before that, for finding such a file.
+function pg_ascii_file_name($value, $all_letters = true)
 {
     $map = array(
         // Turkish
@@ -218,6 +223,13 @@ function pg_ascii_file_name($value)
         'ð' => 'd', 'Ð' => 'D', 'þ' => 'th', 'Þ' => 'TH');
 
     $value = strtr($value, $map);
+
+    if ($all_letters) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_letters.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+
+        $value = pg_address_to_ascii($value);
+    }
 
     // Whatever is left outside the set — other alphabets, emoji, punctuation
     // that means something in a URL — becomes an underscore. A run of them
@@ -1026,7 +1038,8 @@ function pg_file_save_name($posted, $stored)
     return prepare_file_name((string) $posted);
 }
 
-function prepare_file_name($file_name)
+// $all_letters: pg_ascii_file_name()'s.
+function prepare_file_name($file_name, $all_letters = true)
 {
     $file_name = trim($file_name);
     // If file name is invalid, change file name.
@@ -1035,7 +1048,7 @@ function prepare_file_name($file_name)
     }
     // Done before the length check below so that the 100 character limit is
     // measured against the name that actually gets stored.
-    $file_name = pg_ascii_file_name($file_name);
+    $file_name = pg_ascii_file_name($file_name, $all_letters);
     // A name written entirely in another script leaves nothing in front of the
     // extension. ".png" is not a file called png — it is a hidden file with no
     // name, and every such upload would be asking for the same one.
@@ -1965,7 +1978,8 @@ function pg_file_not_recorded_message($name)
  *                            (0: no limit)
  * @return array ok, message (when refused), file (when stored: id, name,
  *               type, size, original_size, width, height, resized,
- *               too_small, folder, optimized)
+ *               too_small, folder, optimized, shrunk and shrunk_to
+ *               (pg_image_upload_cap_answer()))
  */
 function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 {
@@ -2025,6 +2039,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
     // image below the minimum is stored as it is and reported back so the
     // screen can say so.
     $image_report = null;
+    $cap_report = null;
     $image_values = array();
 
     if ($image_profile === 'product') {
@@ -2130,7 +2145,8 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         'too_small'     => (bool) ($image_report && $image_report['too_small']),
         // The rest of a picture tile's facts (the product screens' menu).
         'folder'        => (int) ($options['folder'] ?? 0),
-        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success'))));
+        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success')))
+        + pg_image_upload_cap_answer($cap_report, $image_settings['upload_max_dimension'] ?? 0));
 }
 
 /**

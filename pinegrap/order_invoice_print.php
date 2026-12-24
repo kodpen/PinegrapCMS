@@ -1,15 +1,18 @@
 <?php
 /**
- * Pinegrap - Customer-facing printable order invoice.
+ * Pinegrap - The buyer's printable order summary.
  *
- * GET endpoint. Renders a print-friendly invoice/receipt HTML page that
+ * GET endpoint. Renders a print-friendly HTML page of the order that
  * the visitor can save as a PDF via the browser's "Print → Save as PDF"
  * dialog (Ctrl+P / Cmd+P). Auto-triggers the print dialog on load so
  * users land directly on the save sheet.
  *
+ * It is no invoice: it has no invoice number. An order's ERP invoice is
+ * opened by get_account_document.php (includes/fn/order_summary_sheet.php).
+ *
  * Why HTML-print and not server-side PDF: pinegrap doesn't bundle a PDF
  * library (no tcpdf/mpdf/dompdf in assets/lib/). Shipping one would be
- * disproportionate for a customer-facing invoice — browser print-to-PDF
+ * disproportionate for an order summary — browser print-to-PDF
  * is universal, looks identical, and needs zero extra dependencies.
  *
  * Request: GET order_id=N
@@ -18,7 +21,8 @@
  * Security:
  *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
  *      only renders under ECOMMERCE === true).
- *   2. Ownership — order.user_id must equal the logged-in USER_ID, OR
+ *   2. Ownership — the order's account (pg_order_rights_user_id()) must
+ *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
  *      via this endpoint (no auth mechanism); they must use the legacy
  *      retrieve-order flow.
@@ -63,6 +67,11 @@ $order = db_item(
      WHERE id = '" . e($order_id) . "'
      LIMIT 1"
 );
+
+// The order is its buyer's: the user_id of a counter sale is the cashier.
+if ($order) {
+    $order['user_id'] = pg_order_rights_user_id($order);
+}
 
 // Order ids are sequential: another customer's order answers as a missing
 // one does, so a guessed id tells nothing about whether that order exists.
@@ -167,14 +176,18 @@ $billing_lines = array_filter(array(
     (string)$order['billing_email_address'],
 ));
 
-// The status as the panel names it, not its stored code.
-$order_status_labels = array(
-    'incomplete' => lang('Incomplete'),
-    'complete'   => lang('Complete'),
-    'exported'   => lang('Exported'),
-    'cancelled'  => lang('Cancelled'),
-);
-$order_status_label = isset($order_status_labels[(string)$order['status']]) ? $order_status_labels[(string)$order['status']] : (string)$order['status'];
+// The state the order page shows: an unpaid order awaits its payment.
+$order_state = pg_order_customer_state_of($order);
+
+// The seller's address, under its name.
+$seller_lines = pg_order_summary_seller_lines(array(
+    'address_1' => defined('ORGANIZATION_ADDRESS_1') ? ORGANIZATION_ADDRESS_1 : '',
+    'address_2' => defined('ORGANIZATION_ADDRESS_2') ? ORGANIZATION_ADDRESS_2 : '',
+    'zip_code'  => defined('ORGANIZATION_ZIP_CODE') ? ORGANIZATION_ZIP_CODE : '',
+    'city'      => defined('ORGANIZATION_CITY') ? ORGANIZATION_CITY : '',
+    'state'     => defined('ORGANIZATION_STATE') ? ORGANIZATION_STATE : '',
+    'country'   => defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : '',
+));
 
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(
@@ -190,10 +203,10 @@ $total_labels = array(
 
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>
-<html lang="<?= h(lang(array('info' => true))) ?>">
+<html lang="<?= h(lang(array('info' => true))) ?>"<?= pg_tr_dir_attr(lang(array('info' => true))) ?>>
 <head>
 <meta charset="utf-8">
-<title><?= h(lang('Invoice') . ' #' . (string)$order['order_number']) ?></title>
+<title><?= h(lang('Order summary') . ' #' . (string)$order['order_number']) ?></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
     *,*::before,*::after{box-sizing:border-box}
@@ -201,7 +214,7 @@ header('Content-Type: text/html; charset=utf-8');
     .invoice{max-width:820px;margin:0 auto;background:#fff;padding:2.5rem;box-shadow:0 0 10px rgba(0,0,0,.08)}
     .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #212529;padding-bottom:1rem;margin-bottom:1.5rem}
     .hdr h1{margin:0;font-size:1.75rem}
-    .hdr .meta{text-align:right;font-size:.9rem;color:#6c757d}
+    .hdr .meta{text-align:end;font-size:.9rem;color:#6c757d}
     .hdr .meta strong{color:#212529;display:block;font-size:1.1rem}
     .addrs{display:flex;flex-wrap:wrap;gap:1.25rem 2rem;margin-bottom:1.5rem}
     .addrs .col{flex:1 1 13rem;min-width:0}
@@ -209,16 +222,16 @@ header('Content-Type: text/html; charset=utf-8');
     .addrs h3{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:0 0 .5rem}
     .addrs .lines{font-size:.95rem}
     table{width:100%;border-collapse:collapse;margin-bottom:1rem}
-    th{text-align:left;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
+    th{text-align:start;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
     td{padding:.65rem .25rem;border-bottom:1px solid #f1f3f5;vertical-align:top;font-size:.95rem;overflow-wrap:anywhere}
     .addrs .lines{overflow-wrap:anywhere}
-    td.num,th.num{text-align:right;white-space:nowrap}
-    .totals{margin-left:auto;width:50%;max-width:320px;font-size:.95rem}
+    td.num,th.num{text-align:end;white-space:nowrap}
+    .totals{margin-inline-start:auto;width:50%;max-width:320px;font-size:.95rem}
     .totals .row{display:flex;justify-content:space-between;padding:.4rem 0}
     .totals .grand{border-top:2px solid #212529;margin-top:.25rem;padding-top:.6rem;font-weight:700;font-size:1.1rem}
     h3.later{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:1.5rem 0 .5rem}
     .meta-row{font-size:.85rem;color:#6c757d;margin-top:1.5rem;border-top:1px solid #dee2e6;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1.5rem}
-    .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
+    .actions{max-width:820px;margin:0 auto 1rem;text-align:end}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
     /* On a phone the item name keeps room beside the figures, and the
@@ -245,15 +258,18 @@ header('Content-Type: text/html; charset=utf-8');
 </head>
 <body>
 <div class="actions">
-    <button type="button" onclick="window.print()"><?= h(lang('Print Invoice')) ?></button>
+    <button type="button" onclick="window.print()"><?= h(lang('Print')) ?></button>
 </div>
 <div class="invoice">
     <div class="hdr">
         <div>
-            <h1><?= h(lang('Invoice')) ?></h1>
+            <h1><?= h(lang('Order summary')) ?></h1>
             <?php if ($site_name !== ''): ?>
-                <div style="font-size:.95rem;color:#6c757d"><?= h($site_name) ?></div>
+                <div style="font-size:.95rem;color:#6c757d"><?= pg_rtl_isolate(h($site_name)) ?></div>
             <?php endif; ?>
+            <?php foreach ($seller_lines as $seller_line): ?>
+                <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
+            <?php endforeach; ?>
         </div>
         <div class="meta">
             <strong><?= h('#' . (string)$order['order_number']) ?></strong>
@@ -263,7 +279,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php if (!empty($order['reference_code'])): ?>
                 <div><?= h(lang('Reference Code')) ?>: <?= h((string)$order['reference_code']) ?></div>
             <?php endif; ?>
-            <div><?= h(lang('Status')) ?>: <?= h($order_status_label) ?></div>
+            <div><?= h(lang('Status')) ?>: <?= h($order_state['text']) ?></div>
         </div>
     </div>
 
@@ -272,7 +288,7 @@ header('Content-Type: text/html; charset=utf-8');
             <h3><?= h(lang('Billing Address')) ?></h3>
             <div class="lines">
                 <?php foreach ($billing_lines as $ln): ?>
-                    <div><?= h($ln) ?></div>
+                    <div><?= pg_rtl_isolate(h($ln)) ?></div>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -282,7 +298,7 @@ header('Content-Type: text/html; charset=utf-8');
                     <h3><?= h($address['heading']) ?></h3>
                     <div class="lines">
                         <?php foreach ($address['lines'] as $ln): ?>
-                            <div><?= h($ln) ?></div>
+                            <div><?= pg_rtl_isolate(h($ln)) ?></div>
                         <?php endforeach; ?>
                         <?php if (!empty($address['parcels'])): ?>
                             <div class="to"><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $address['parcels'])) ?></div>
@@ -322,7 +338,7 @@ header('Content-Type: text/html; charset=utf-8');
 
     <div class="totals">
         <?php foreach (pg_order_print_totals($order) as $total_row): ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></span></div>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><bdi dir="ltr"><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></bdi></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">

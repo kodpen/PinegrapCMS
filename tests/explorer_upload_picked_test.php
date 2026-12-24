@@ -64,7 +64,7 @@ function explorer_upload_picked_node($names, $code)
 
 function test_upload_drop_shows_folders_whose_files_all_failed()
 {
-	$res = explorer_upload_picked_node(array('uploadAnswerLost', 'lostUploadsToast', 'uploadEntries'), "
+	$res = explorer_upload_picked_node(array('uploadAnswerLost', 'lostUploadsToast', 'uploadShrunkText', 'uploadEntries'), "
 		function sendUpload(sign, payload, done, fail) { api(Object.assign({ type: 'explorer_upload' }, payload), done, fail); }
 		var undo = [], toasts = [], reloads = 0;
 		var state = { folderId: 1, caps: {}, recycle: { available: true } };

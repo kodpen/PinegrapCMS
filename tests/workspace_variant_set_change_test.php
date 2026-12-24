@@ -186,6 +186,8 @@ function test_workspace_variant_set_matrix()
 	pg_assert_same('TS-RED-S', $matrix['rows'][0]['sku'], 'the SKU');
 	pg_assert_same(9900, $matrix['rows'][0]['price'], 'a price given stays');
 	pg_assert_true($matrix['rows'][0]['manual'], 'and is marked as typed');
+	pg_assert_same(null, $matrix['rows'][0]['stock'], 'no stock tracked');
+	pg_assert_same(5, $matrix['rows'][1]['stock'], 'the stock');
 	pg_assert_same(11500, $matrix['rows'][1]['price'], 'M adds 15.00');
 	pg_assert_false($matrix['rows'][1]['manual'], 'priced by the rules');
 	pg_assert_same(12650, $matrix['rows'][2]['price'], 'blue M: 115.00 and 10 percent');
@@ -231,7 +233,6 @@ function test_workspace_variant_set_writer_input()
 	pg_assert_same('1', $data['variants'][1]['inventory'], 'a stock count tracks the stock');
 	pg_assert_same(5, $data['variants'][1]['inventory_quantity'], 'the count');
 	pg_assert_same('0', $data['variants'][0]['inventory'], 'none, none tracked');
-	pg_assert_same(array(array('id' => 1, 'default_option_id' => 0), array('id' => 2, 'default_option_id' => 0)), $data['attribute_meta'], 'the axes');
 	pg_assert_same(array(), pg_catalog_variant_set_check($data), 'the set writer\'s check takes it');
 
 	$on = ws_change_variant_set_data(array('enabled' => true) + $values, 7);
@@ -243,43 +244,43 @@ function test_workspace_variant_set_writer_input()
 
 // A set proposed without a parent is filed under the catalogue's top group,
 // as pg_catalog_group_create_input() files a new group: the writer turns the
-// 0 of the data built (which reads no table) into pg_catalog_group_top_id()
+// 0 of the plan into pg_catalog_group_top_id() (pg_variant_whole_make())
 // before the set writer sees it. A group with parent 0 is a second root,
 // which no catalogue page, search or product feed reads.
 function test_workspace_variant_set_without_a_parent_goes_under_the_top_group()
 {
 	$writer = workspace_variant_set_change_test_source('ws_change_write_variant_set');
-	$when = strpos($writer, "if (\$data['parent_id'] <= 0) {");
-	$resolved = strpos($writer, "\$data['parent_id'] = pg_catalog_group_top_id();");
-	$written = strpos($writer, 'pg_catalog_variant_set_create($data, ');
+	$whole = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');
+	$when = strpos($whole, "if (\$plan['parent_id'] <= 0) {\n        \$plan['parent_id'] = pg_catalog_group_top_id();");
+	$resolved = strpos($whole, '$plan = pg_variant_whole_make($plan, ');
+	$written = strpos($whole, 'pg_catalog_variant_set_create(pg_variant_whole_lay($data, $plan)');
 
-	pg_assert_true($when !== false, 'only when no parent was named');
-	pg_assert_true($resolved !== false, 'the parent becomes the catalogue\'s top group');
-	pg_assert_true($written !== false, 'the set writer is given that data');
-	pg_assert_true(($when !== false) && ($resolved !== false) && ($written !== false) && ($when < $resolved) && ($resolved < $written), 'before the set is written');
+	pg_assert_contains('pg_variant_whole_write(', $writer, 'the set is written whole');
+	pg_assert_true($when !== false, 'without a parent the catalogue\'s top group is taken');
+	pg_assert_true(($resolved !== false) && ($written !== false) && ($resolved < $written), 'before the set is written');
 }
 
 // Checked and written by the catalogue's set writer: the refusal asks its
-// check and whether the rules and options are this shop's, the writer is
-// pg_catalog_variant_set_create() and writes no row itself, and both the
+// check and reads the rules and options against this shop, the writer is
+// pg_variant_whole_write() around it and writes no row itself, and both the
 // proposal and the apply ask the refusal (ws_change_check()).
 function test_workspace_variant_set_is_checked_and_written_by_the_set_writer()
 {
 	$refusal = workspace_variant_set_change_test_source('ws_change_variant_set_refusal');
 
 	pg_assert_contains('pg_catalog_variant_set_check(', $refusal, 'the writer\'s own check');
-	pg_assert_contains('pg_variant_price_rules_owned(', $refusal, 'rules of this shop\'s options');
-	pg_assert_contains('product_attribute_options', $refusal, 'option pairs of this shop');
-	pg_assert_contains('FROM products WHERE name', $refusal, 'no SKU taken');
+	pg_assert_contains('pg_variant_whole_plan(', $refusal, 'rules and options read against this shop');
+	pg_assert_contains('pg_variant_whole_row_problem(', $refusal, 'no SKU or barcode taken');
+	pg_assert_contains('ws_pr_check($viewer, ', $refusal, 'pictures this person may use');
 	pg_assert_contains('FROM product_groups WHERE name', $refusal, 'no group name taken');
 
 	$writer = workspace_variant_set_change_test_source('ws_change_write_variant_set');
 
-	pg_assert_contains('pg_catalog_variant_set_create(', $writer, 'the set writer');
+	pg_assert_contains('pg_variant_whole_write(', $writer, 'the set writer, in one transaction with what it makes');
 	pg_assert_contains('pg_audit_record(', $writer, 'a line per product in the audit trail');
 	pg_assert_false(stripos($writer, 'INSERT') !== false, 'no row written by hand');
 
-	pg_assert_contains("case 'variant_set':\n            return ws_change_variant_set_refusal(\$values);",
+	pg_assert_contains("case 'variant_set':\n            return ws_change_variant_set_refusal(\$viewer, \$values);",
 		workspace_variant_set_change_test_source('ws_change_check'), 'asked at proposal and at apply');
 }
 
@@ -299,12 +300,70 @@ function test_workspace_variant_set_card_draws_the_matrix()
 {
 	$map = workspace_variant_set_change_test_source('ws_changes_map');
 
-	pg_assert_contains('ws_change_variant_set_matrix($values, ws_change_variant_set_labels(', $map, 'the matrix of the proposed values');
+	pg_assert_contains('ws_change_variant_set_labels($plan)', $map, 'the matrix of the proposed values');
 	pg_assert_contains("'price' => ws_money_out(\$variant['price'])", $map, 'prices shown from minor units');
+	pg_assert_contains('pg_variant_whole_new_lines($plan)', $map, 'what is made with the set is told');
 	pg_assert_contains("if (\$field[0] === 'price_rules') {\n                continue;", $map, 'the rules shown in the prices');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('if (field.matrix) {', $script, 'workspace.js draws the matrix');
 	pg_assert_contains('field.matrix.rows.forEach(', $script, 'a row per variant');
+}
+
+// Options and rules by word, a barcode, pictures and a "was" price of a
+// variant's own: kept as given, and read again the same at apply.
+function test_workspace_variant_set_rows_by_word_with_their_own_fields()
+{
+	$limit = workspace_variant_set_change_test_limit();
+	$rows = ws_change_variant_rows(array(
+		array('name' => 'OX-NAVY-S', 'attributes' => array(array('attribute' => ' Color ', 'option' => 'Navy'), array('attribute' => 'Size', 'option' => 'S')), 'price' => 3900, 'barcode' => '0012345678905', 'compare_at_price' => 4900, 'images' => array('navy.jpg')),
+		array('name' => 'OX-NAVY-M', 'attributes' => array(array('attribute' => 'Color', 'option' => 'Navy'), array('attribute' => 'Size', 'option' => 'M')), 'price' => 3900),
+	), $limit);
+
+	pg_assert_true(is_array($rows), 'words are taken');
+	pg_assert_same(array('attribute' => 'Color', 'option' => 'Navy'), $rows[0]['attributes'][0], 'trimmed');
+	pg_assert_same('0012345678905', $rows[0]['barcode'], 'the leading zeros of a barcode stay');
+	pg_assert_same(4900, $rows[0]['compare_at_price'], 'a "was" price in minor units');
+	pg_assert_same(array('navy.jpg'), $rows[0]['images'], 'pictures of its own');
+	pg_assert_false(array_key_exists('barcode', $rows[1]), 'nothing added to a row without them');
+	pg_assert_same($rows, ws_change_variant_rows($rows, $limit), 'read again at apply, the same');
+
+	$data = ws_change_variant_set_data(array('name' => 'OX', 'variants' => $rows, 'tax_rate' => '0', 'weight' => '0.4', 'free_shipping' => true, 'mpn' => 'OX-1', 'compare_at_price' => 5900, 'details' => 'Cotton', 'images' => array('set.jpg')), 7);
+
+	pg_assert_same('0012345678905', $data['variants'][0]['barcode'], 'the barcode is written');
+	pg_assert_same(4900, $data['variants'][0]['compare_at_price'], 'its own "was" price');
+	pg_assert_same(null, $data['variants'][1]['compare_at_price'], 'none of its own');
+	pg_assert_same(5900, $data['common']['compare_at_price'], 'the set\'s for the rest');
+	pg_assert_same(0.0, $data['common']['tax_rate'], 'a rate of 0 is zero-rated, not left to the zone');
+	pg_assert_same(null, ws_change_variant_set_data(array('name' => 'OX', 'variants' => $rows), 7)['common']['tax_rate'], 'a rate left out follows the zone');
+	pg_assert_same(array(0.4, '1', 'OX-1'), array($data['common']['weight'], $data['common']['free_shipping'], $data['common']['mpn']), 'the shared fields');
+	pg_assert_same(array('Cotton', array('set.jpg')), array($data['details'], $data['images']), 'the group\'s');
+
+	foreach (array('a barcode too long' => array('barcode' => str_repeat('1', 101)), 'a "was" price in dollars' => array('compare_at_price' => 49.5)) as $what => $own) {
+		pg_assert_true(is_string(ws_change_variant_rows(array($own + $rows[0], $rows[1]), $limit)), $what . ' is refused');
+	}
+
+	$rules = ws_change_price_rules(array(array('attribute' => 'Size', 'mode' => 'adjust', 'options' => array(array('option' => 'XL', 'amount' => 300)))));
+
+	pg_assert_true(is_array($rules), 'rules by word');
+	pg_assert_same($rules, ws_change_price_rules($rules), 'read again the same');
+
+	$axes = ws_change_value(array('axes', 20, 'Options', ''), array(array('name' => 'Color', 'options' => array('Navy', 'White'))));
+
+	pg_assert_true(is_array($axes), 'axes by name');
+	pg_assert_same($axes, ws_change_value(array('axes', 20, 'Options', ''), $axes), 'read again the same');
+	pg_assert_contains('Color: Navy, White', ws_change_show('variant_set', 'axes', $axes), 'and told in words');
+}
+
+// A column of the card for each thing a row carries of its own.
+function test_workspace_variant_set_card_shows_a_rows_own_fields()
+{
+	$more = ws_change_variant_set_more(array(
+		array('name' => 'A', 'short_description' => '', 'gtin' => '', 'barcode' => '0012'),
+		array('name' => 'B', 'short_description' => '', 'gtin' => ''),
+	));
+
+	pg_assert_same(1, count($more['head']), 'only the barcode');
+	pg_assert_same(array(array('0012'), array('—')), $more['cells'], 'a dash where a row has none');
 }

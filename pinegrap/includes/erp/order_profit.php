@@ -38,12 +38,25 @@ if (!defined('PG_ERP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
 
 /** Orders computed per database read in the pass. */
 const ERP_ORDER_PROFIT_BATCH = 100;
 
 /** The config_text row that keeps where the recheck of computed orders stands. */
 const ERP_ORDER_PROFIT_CURSOR = 'erp_order_profit_cursor';
+
+/** The config_text row that keeps up to which new cost the pass has looked: "time|product id". */
+const ERP_ORDER_PROFIT_COSTS_SEEN = 'erp_order_profit_costs_seen';
+
+/** Products with a new cost looked at per database read. */
+const ERP_ORDER_PROFIT_COST_BATCH = 500;
+
+/**
+ * Seconds before a look for new costs that the next look reads again: a
+ * document writes its cost's time before its transaction is committed.
+ */
+const ERP_ORDER_PROFIT_COST_OVERLAP = 600;
 
 /**
  * The source_ref of the fee a payment service kept (source gateway): one row
@@ -150,9 +163,10 @@ function erp_order_profit_revenue($order)
  * The figures of an order the profit is built from, as one hash: the pass
  * computes an order again when it changes. Whether the order holds a donation
  * is one of them, as its line needs no cost; an order without one has the hash
- * of its orders row alone.
+ * of its orders row alone. A gift card is another, as its line is no sale.
  *
  * @param array $order  orders row, with has_donation (erp_order_profit_with_donations())
+ *                      and has_gift_card (erp_order_profit_with_gift_cards())
  * @return string  32 hex characters
  */
 function erp_order_profit_basis($order)
@@ -165,6 +179,10 @@ function erp_order_profit_basis($order)
 
     if (!empty($order['has_donation'])) {
         $parts[] = 'donation';
+    }
+
+    if (!empty($order['has_gift_card'])) {
+        $parts[] = 'gift card';
     }
 
     $rate = pg_order_card_rate($order, erp_base_currency());
@@ -266,13 +284,30 @@ function erp_order_profit_line_gross($item)
  * is now; one deleted since has none and stays goods of unknown cost. The
  * costs are read in the base currency and
  * each row is written in the order's own (rate); a kept row is in it already.
- * Without the order's rate no cost can be told.
+ * Without the order's rate no cost can be told. A gift card is no sale and is
+ * left out, with the cost its stock move may carry.
  *
  * @param array $input  see erp_order_profit_compute()
  * @return array ['rows' => array, 'incomplete' => bool]
  */
 function erp_order_profit_product_rows($input)
 {
+    $items = array();
+    $cards = array();
+
+    // A gift card is no sale, so it has no cost and makes nothing incomplete.
+    foreach ((array) $input['items'] as $item) {
+        if (!empty($item['gift_card'])) {
+            $cards[(int) $item['product_id']] = true;
+        } else {
+            $items[] = $item;
+        }
+    }
+
+    if (!empty($cards) && empty($items)) {
+        return array('rows' => array(), 'incomplete' => false);
+    }
+
     $rate = array_key_exists('rate', $input) ? $input['rate'] : 1.0;
 
     if ($rate === null) {
@@ -280,7 +315,13 @@ function erp_order_profit_product_rows($input)
     }
 
     $invoice_id = (int) ($input['order']['erp_invoice_id'] ?? 0);
-    $moves = (array) ($input['invoice_moves'] ?? array());
+    $moves = array();
+
+    foreach ((array) ($input['invoice_moves'] ?? array()) as $move) {
+        if (!isset($cards[(int) ($move['product_id'] ?? 0)])) {
+            $moves[] = $move;
+        }
+    }
 
     if (($invoice_id > 0) && !empty($moves)) {
         $total = 0;
@@ -312,7 +353,7 @@ function erp_order_profit_product_rows($input)
     $rows = array();
     $incomplete = false;
 
-    foreach ((array) $input['items'] as $item) {
+    foreach ($items as $item) {
         $product_id = (int) ($item['product_id'] ?? 0);
         $quantity = (float) ($item['quantity'] ?? 0);
         $ref = 'item:' . (int) $item['id'];
@@ -456,10 +497,12 @@ function erp_order_profit_break_even($group, $target = null)
  *                    shipping, payment_method, erp_invoice_id
  *   items            the charged order_items rows: id, product_id, quantity, price, tax_total,
  *                    and the product's selection_type
+ *                    and gift_card (erp_profit_mark_gift_cards())
+ *   gift_card_revenue what of the order's revenue its gift cards took, 0 when left out
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
- *   averages         product_id => avg_cost today
+ *   averages         product_id => avg_cost today, else the last price paid
  *   suppliers        product_id => a supplier feed's buy price, base minor units net of VAT
  *   components       order_item_id => list of product_id, quantity (per bundle), unit_cost
  *   rates            kind (payment, shipping, marketplace) => key => ['percent', 'fixed']
@@ -608,7 +651,7 @@ function erp_order_profit_compute($input)
         $by_kind['marketplace'] = max(0, $by_kind['marketplace']);
     }
 
-    $revenue = erp_order_profit_revenue($order);
+    $revenue = erp_order_profit_revenue($order) - (int) ($input['gift_card_revenue'] ?? 0);
     $net = $revenue - array_sum($by_kind);
 
     if ($product['incomplete']) {
@@ -693,6 +736,17 @@ function erp_order_profit_input($order, $rates)
         $items = erp_order_charged_items($order, $items);
     }
 
+    // The part of the order's revenue its gift cards took, as the profit and
+    // loss report leaves it out.
+    $items = erp_profit_mark_gift_cards($items);
+    $gift_card_revenue = 0;
+
+    if (in_array(true, array_column($items, 'gift_card'), true)) {
+        foreach (erp_profit_order_lines('', '', array($order_id)) as $line) {
+            $gift_card_revenue += $line['gift_card'] ? $line['charged_net'] : 0;
+        }
+    }
+
     $moves = array();
 
     if (((int) $order['erp_invoice_id'] > 0) && function_exists('erp_stock_ready') && erp_stock_ready()) {
@@ -740,9 +794,11 @@ function erp_order_profit_input($order, $rates)
     $ids = array_filter(array_map('intval', array_keys($product_ids)));
 
     if (!empty($ids) && pg_schema_has('erp_product_costs')) {
-        foreach ((array) db_items("SELECT product_id, avg_cost FROM erp_product_costs
+        // The last price paid stands in for an average that came to nothing,
+        // as in the profit and loss report.
+        foreach ((array) db_items("SELECT product_id, avg_cost, last_cost FROM erp_product_costs
             WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
-            $averages[(int) $row['product_id']] = (int) $row['avg_cost'];
+            $averages[(int) $row['product_id']] = ((int) $row['avg_cost'] > 0) ? (int) $row['avg_cost'] : (int) $row['last_cost'];
         }
     }
 
@@ -779,6 +835,7 @@ function erp_order_profit_input($order, $rates)
     return array(
         'order' => $order,
         'items' => $items,
+        'gift_card_revenue' => $gift_card_revenue,
         'invoice_moves' => $moves,
         'kept' => $kept,
         'kept_sources' => $kept_sources,
@@ -1025,7 +1082,170 @@ function erp_order_profit_with_donations($orders)
 }
 
 /**
- * The profit pass: orders marked to compute again, then finished orders with
+ * A batch of orders with has_gift_card on each: whether one of its lines is a
+ * gift card (erp_profit_gift_card_products()). One read of the lines for the
+ * whole batch, for the basis as erp_order_profit_with_donations().
+ *
+ * @param array $orders  orders rows
+ * @return array
+ */
+function erp_order_profit_with_gift_cards($orders)
+{
+    $orders = (array) $orders;
+    $ids = array_filter(array_map('intval', array_column($orders, 'id')));
+
+    if (empty($ids)) {
+        return $orders;
+    }
+
+    $with = array();
+
+    foreach (erp_profit_mark_gift_cards(db_items("SELECT DISTINCT order_id, product_id FROM order_items
+        WHERE order_id IN (" . implode(',', $ids) . ") AND saved_for_later = 0")) as $item) {
+        if ($item['gift_card']) {
+            $with[(int) $item['order_id']] = true;
+        }
+    }
+
+    foreach ($orders as $key => $order) {
+        $orders[$key]['has_gift_card'] = isset($with[(int) $order['id']]);
+    }
+
+    return $orders;
+}
+
+/**
+ * The products that were given a cost since a moment, in the order of their
+ * time: an average or last price in the ERP, or a supplier feed's buy price.
+ * Pure.
+ *
+ * @param int  $since    unix time
+ * @param int  $after    the last product already read at that very second
+ * @param bool $costs    erp_product_costs is there
+ * @param bool $feeds    a feed's buy price can cost a line (erp_order_profit_supplier_ready())
+ * @return string  '' without either
+ */
+function erp_order_profit_new_costs_sql($since, $after, $costs, $feeds)
+{
+    $since = (int) $since;
+    $reads = array();
+
+    if ($costs) {
+        $reads[] = "SELECT updated_at AS given_at, product_id FROM erp_product_costs
+            WHERE updated_at >= " . $since . " AND (avg_cost > 0 OR last_cost > 0)";
+    }
+
+    if ($feeds) {
+        $reads[] = "SELECT changed_at AS given_at, product_id FROM supplier_feed_items
+            WHERE changed_at >= " . $since . " AND buy_price > 0 AND product_id > 0 AND dismissed = 0";
+    }
+
+    if (empty($reads)) {
+        return '';
+    }
+
+    return "SELECT DISTINCT given_at, product_id FROM (" . implode(' UNION ALL ', $reads) . ") AS given
+        WHERE given_at > " . $since . " OR product_id > " . (int) $after . "
+        ORDER BY given_at, product_id LIMIT " . ERP_ORDER_PROFIT_COST_BATCH;
+}
+
+/**
+ * The incomplete orders with a line of these products, or with a bundle of
+ * them, that has no cost row yet. Pure.
+ *
+ * @param int[] $product_ids
+ * @param bool  $components  order_item_components is there
+ * @return string[]  one query each
+ */
+function erp_order_profit_waiting_sql($product_ids, $components)
+{
+    $in = implode(',', array_map('intval', $product_ids));
+    $waiting = function ($table, $item, $where) use ($in) {
+        return "SELECT DISTINCT " . $table . ".order_id FROM " . $table . "
+            INNER JOIN erp_order_profit ON erp_order_profit.order_id = " . $table . ".order_id
+            LEFT JOIN erp_order_costs ON erp_order_costs.order_id = " . $table . ".order_id
+                AND erp_order_costs.kind = 'product' AND erp_order_costs.source_ref = CONCAT('item:', " . $item . ")
+            WHERE " . $table . ".product_id IN (" . $in . ") AND " . $where . "
+                AND erp_order_profit.state = 'incomplete' AND erp_order_costs.id IS NULL";
+    };
+
+    $sql = array($waiting('order_items', 'order_items.id', 'order_items.saved_for_later = 0'));
+
+    if ($components) {
+        $sql[] = $waiting('order_item_components', 'order_item_components.order_item_id', 'order_item_components.unit_cost <= 0');
+    }
+
+    return $sql;
+}
+
+/**
+ * Mark the incomplete orders whose missing cost came since the last look, so
+ * the pass computes them again. It starts from the products that were given
+ * a cost, not from the incomplete orders: those with no cost to come are
+ * never read. The first look goes through every known cost and so finds the
+ * orders that have waited since before. A line that has its cost row is not
+ * waiting, so a later average rewrites nothing.
+ *
+ * @param callable $time_left  Seconds left in this run
+ * @return string  done|more|error
+ */
+function erp_order_profit_mark_costed($time_left)
+{
+    $costs = pg_schema_has('erp_product_costs');
+    $feeds = pg_schema_has('supplier_feed_items') && erp_order_profit_supplier_ready();
+    $components = pg_schema_has('order_item_components');
+    $latest = time() - ERP_ORDER_PROFIT_COST_OVERLAP;
+    $seen = array_pad(explode('|', (string) pg_config_text(ERP_ORDER_PROFIT_COSTS_SEEN)), 2, '0');
+    $since = (int) $seen[0];
+    $after = (int) $seen[1];
+    $sql = erp_order_profit_new_costs_sql($since, $after, $costs, $feeds);
+
+    while ($sql !== '') {
+        $products = db_items($sql);
+
+        if (!is_array($products) || empty($products)) {
+            break;
+        }
+
+        $orders = array();
+
+        foreach (erp_order_profit_waiting_sql(array_unique(array_column($products, 'product_id')), $components) as $waiting) {
+            foreach ((array) db_values($waiting) as $order_id) {
+                $orders[(int) $order_id] = (int) $order_id;
+            }
+        }
+
+        foreach (array_chunk($orders, 500) as $chunk) {
+            if (db("UPDATE erp_order_profit SET stale = 1 WHERE order_id IN (" . implode(',', $chunk) . ")") === false) {
+                return 'error';
+            }
+        }
+
+        if (count($products) < ERP_ORDER_PROFIT_COST_BATCH) {
+            break;
+        }
+
+        $last = end($products);
+        $since = (int) $last['given_at'];
+        $after = (int) $last['product_id'];
+
+        if (call_user_func($time_left) <= 0) {
+            pg_config_text_save(ERP_ORDER_PROFIT_COSTS_SEEN, ($since > $latest) ? $latest . '|0' : $since . '|' . $after);
+
+            return 'more';
+        }
+
+        $sql = erp_order_profit_new_costs_sql($since, $after, $costs, $feeds);
+    }
+
+    pg_config_text_save(ERP_ORDER_PROFIT_COSTS_SEEN, $latest . '|0');
+
+    return 'done';
+}
+
+/**
+ * The profit pass: the orders whose missing cost has come are marked, then
+ * orders marked to compute again, then finished orders with
  * no profit row yet, then a rolling recheck of the computed ones (a refund,
  * an invoice, a cancellation changes the basis). Resumable: each part stops
  * when the budget runs out, and the recheck's place is kept in config_text.
@@ -1059,9 +1279,14 @@ function erp_order_profit_run($time_left, $enabled = null)
     $rates = erp_order_profit_rates();
     $columns = erp_order_profit_order_columns();
     $done = 0;
+    $marked = erp_order_profit_mark_costed($time_left);
+
+    if ($marked !== 'done') {
+        return array('reason' => $marked, 'done' => 0);
+    }
 
     $parts = array(
-        // Marked by a writer of a real cost.
+        // Marked by a writer of a real cost, or because a missing cost came.
         "SELECT " . $columns . " FROM erp_order_profit
             INNER JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.stale = 1 ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH,
@@ -1074,7 +1299,7 @@ function erp_order_profit_run($time_left, $enabled = null)
 
     foreach ($parts as $sql) {
         while (true) {
-            $orders = erp_order_profit_with_donations(db_items($sql));
+            $orders = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items($sql)));
 
             if (empty($orders)) {
                 break;
@@ -1098,12 +1323,12 @@ function erp_order_profit_run($time_left, $enabled = null)
     $cursor = (int) pg_config_text(ERP_ORDER_PROFIT_CURSOR);
 
     while (true) {
-        $rows = erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
+        $rows = erp_order_profit_with_gift_cards(erp_order_profit_with_donations(db_items("SELECT " . $columns . ", erp_order_profit.order_id AS profit_order_id,
                 erp_order_profit.basis AS profit_basis
             FROM erp_order_profit
             LEFT JOIN orders ON orders.id = erp_order_profit.order_id
             WHERE erp_order_profit.order_id > '" . $cursor . "'
-            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH));
+            ORDER BY erp_order_profit.order_id LIMIT " . ERP_ORDER_PROFIT_BATCH)));
 
         if (empty($rows)) {
             pg_config_text_save(ERP_ORDER_PROFIT_CURSOR, '0');

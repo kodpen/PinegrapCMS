@@ -749,7 +749,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first. Leave out ' . implode(', ', array_diff(ws_pr_field_names(), array('images'))) . ': they are set once the product is made.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out. Leave out ' . implode(', ', array_diff(ws_pr_field_names(), ws_pr_create_names())) . ': they are set once the product is made.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
         ), 'required' => array('type')),
@@ -796,6 +796,12 @@ function ws_assist_rn_tool_args($args)
 
         if (trim((string) ($values['name'] ?? '')) === '') {
             return array('error' => 'fields: give the product its name (its code).');
+        }
+
+        $unsaid = ws_change_measures_unsaid(ws_change_types()['product_new'] ?? null, $values);
+
+        if ($unsaid !== '') {
+            return array('error' => 'fields: ' . $unsaid);
         }
 
         if (array_key_exists('enabled', $values)) {

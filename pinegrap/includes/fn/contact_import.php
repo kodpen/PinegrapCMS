@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * How Import Contacts (import_contacts.php) reads a file: its rows, its
- * address cells and what makes a row a contact. The other cells are read by
+ * address cells, what makes a row a contact and how a row updates the member
+ * it matches. The other cells are read by
  * pg_import_contact_value() (includes/fn/ecommerce.php), which the user
  * import shares. The opt-in question (the switch, its script, the rule, the
  * consent record and the result) is one for Import Contacts and Import Users
@@ -166,7 +167,9 @@ function pg_contact_import_export_only($heading)
  * has the contact form's limits: a negative one lost its
  * minus and one above 100 would credit the affiliate more than the order is
  * worth. Such a rate, or a text that is no number, is left empty (the
- * default rate) with a problem.
+ * default rate) with a problem. An Opt In cell is '1', '0' or, when it says
+ * nothing, '' (pg_opt_in_answer()); a word that is neither yes nor no has a
+ * problem, an empty cell or a dash has none.
  *
  * @param string $column     contacts column
  * @param mixed  $cell
@@ -180,6 +183,17 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
 
     if ($shortened !== '') {
         return array('value' => '', 'problem' => pg_sheet_shortened_number_problem($heading, $shortened));
+    }
+
+    if ($column === 'opt_in') {
+        $answer = pg_opt_in_answer($cell);
+        $text = trim((string) pg_csv_formula_unguard(trim((string) $cell)));
+
+        if (($answer !== null) || preg_match('/^[-–—]*$/u', $text)) {
+            return array('value' => ($answer === null) ? '' : ($answer ? '1' : '0'), 'problem' => '');
+        }
+
+        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text))));
     }
 
     // A date a spreadsheet wrote with "/" or with its midnight after it.
@@ -314,48 +328,48 @@ function pg_contact_import_asks_opt_in(array $headings, $field)
 
 /**
  * The opt-in status of an imported row. With an Opt In column in the file
- * the cell decides, and what is not a yes is a no; without one the screen's
- * switch does, never the database column's default of 1. Pure.
+ * the cell decides: a yes, a no, or nothing said, which opts nobody in and
+ * takes no consent away. Without one the screen's switch does, never the
+ * database column's default of 1. Pure.
  *
  * @param bool  $has_column the file has an Opt In column
  * @param mixed $cell       its cell in the row
  * @param mixed $agreed     the posted switch, '1' when on
  * @return array array('value' => '1' or '0', 'refused' => whether the file
- *               says no, which counts for every contact of the address)
+ *               says no, which counts for every contact of the address,
+ *               'silent' => whether the row's cell said nothing)
  */
 function pg_contact_import_opt_in($has_column, $cell, $agreed)
 {
     if (!$has_column) {
-        return array('value' => ($agreed === '1') ? '1' : '0', 'refused' => false);
+        return array('value' => ($agreed === '1') ? '1' : '0', 'refused' => false, 'silent' => false);
     }
 
-    $value = pg_import_contact_value('opt_in', $cell)['value'];
+    $answer = pg_opt_in_answer($cell);
 
-    return array('value' => $value, 'refused' => $value !== '1');
+    return array('value' => ($answer === true) ? '1' : '0', 'refused' => $answer === false, 'silent' => $answer === null);
 }
 
 /**
  * The contact columns of an imported row with its opt-in status: always
- * among them, so the database column's default never counts.
+ * among them, so the database column's default never counts, and marked as
+ * not asked where neither the cell nor the switch answered.
  *
- * @param array $values contacts column => value, 'opt_in' among them when the
- *                      file has the column (pg_user_import_contact_row())
+ * @param array $values contacts column => value, 'opt_in' (the cell, or what
+ *                      pg_contact_import_value() read) among them when the
+ *                      file has the column
  * @param mixed $agreed the posted switch, '1' when on
- * @return array array('values' => the columns to write, 'refused' => whether
- *               the file says no)
+ * @return array array('values' => the columns to write, 'refused' and
+ *               'silent' => as pg_contact_import_opt_in() says)
  */
 function pg_contact_import_row_opt_in(array $values, $agreed)
 {
     $has_column = array_key_exists('opt_in', $values);
     $opt_in = pg_contact_import_opt_in($has_column, $values['opt_in'] ?? '', $agreed);
-    $values['opt_in'] = $opt_in['value'];
+    $asked = $has_column ? !$opt_in['silent'] : ($agreed === '1');
+    $values = array_merge($values, pg_contact_opt_in_columns($asked, true, $opt_in['value']));
 
-    // Without the column only the switch answers: off, nobody was asked.
-    if (!$has_column) {
-        $values = array_merge($values, pg_contact_opt_in_columns($agreed === '1', true, $agreed));
-    }
-
-    return array('values' => $values, 'refused' => $opt_in['refused']);
+    return array('values' => $values, 'refused' => $opt_in['refused'], 'silent' => $opt_in['silent']);
 }
 
 /**
@@ -474,22 +488,40 @@ function pg_contact_import_answer_headings($field)
  * @param int $opted_in      of them, opted in
  * @param int $opted_out     contacts on file before that a no opted out
  * @param int $kept          contacts added whose address opted out earlier
+ * @param bool $updates      the result names updated contacts as well, so
+ *                           the sentence says it is about the new ones
+ * @param int $moved         updated contacts opted out as their new address
+ *                           opted out earlier
+ * @param int $silent        rows whose Opt In cell said nothing
  * @return array array('notices' => plain sentences, 'warnings' => the same)
  */
-function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept)
+function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept, $updates = false, $moved = 0, $silent = 0)
 {
     $result = array('notices' => array(), 'warnings' => array());
 
     if ($imported > 0) {
-        $result['notices'][] = lang(array('string' => '{var:1} of them opted in, {var:2} not opted in.', 'vars' => array(pg_format_number($opted_in, 0), pg_format_number($imported - $opted_in, 0))));
+        $vars = array(pg_format_number($opted_in, 0), pg_format_number($imported - $opted_in, 0));
+        $result['notices'][] = $updates
+            ? lang(array('string' => 'Of the new contacts, {var:1} are opted in and {var:2} are not.', 'vars' => $vars))
+            : lang(array('string' => '{var:1} of them opted in, {var:2} not opted in.', 'vars' => $vars));
     }
 
     if ($opted_out > 0) {
         $result['notices'][] = lang(array('string' => 'Contacts already on file that were opted out, because the file says no for their e-mail address: {var:1}', 'vars' => array(pg_format_number($opted_out, 0))));
     }
 
+    if ($silent === 1) {
+        $result['notices'][] = lang('In 1 row the Opt In cell said neither yes nor no. A new contact is not opted in by it, and contacts already on file keep their status.');
+    } elseif ($silent > 1) {
+        $result['notices'][] = lang(array('string' => 'In {var:1} rows the Opt In cell said neither yes nor no. New contacts are not opted in by it, and contacts already on file keep their status.', 'vars' => array(pg_format_number($silent, 0))));
+    }
+
     if ($kept > 0) {
         $result['warnings'][] = lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept, 0))));
+    }
+
+    if ($moved > 0) {
+        $result['warnings'][] = lang(array('string' => 'Updated contacts that were opted out, because their new e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($moved, 0))));
     }
 
     return $result;
@@ -582,4 +614,373 @@ function pg_contact_import_consent($address, $contact_id, $user_id = 0)
     if (pg_consent_log_changes($current, array('email:marketing' => true))) {
         pg_consent_log_record($event);
     }
+}
+
+/**
+ * What a row does when the import updates the contacts whose member ID
+ * matches. A member ID that is not whole (shortened by the spreadsheet, or
+ * longer than the column) is another one, so the row is not used, like one
+ * with an unreadable end date. Pure.
+ *
+ * @param array    $member_id   the cell as pg_contact_import_value() read it
+ * @param array    $matches     ids of the contacts that carry it
+ * @param callable $may_edit    whether the user may edit a contact, by its id
+ * @param bool     $end_problem the row's end date cannot be read
+ * @return array array('action' => 'create', 'update' or 'skip',
+ *               'contact_id' => the contact to update, else 0, 'reason' =>
+ *               of a skip: 'end', 'unreadable', 'several' or 'access')
+ */
+function pg_contact_import_member_action(array $member_id, array $matches, $may_edit, $end_problem)
+{
+    $skip = function ($reason) {
+        return array('action' => 'skip', 'contact_id' => 0, 'reason' => $reason);
+    };
+
+    if ($end_problem) {
+        return $skip('end');
+    }
+
+    if ($member_id['problem'] !== '') {
+        return $skip('unreadable');
+    }
+
+    if (($member_id['value'] === '') || !$matches) {
+        return array('action' => 'create', 'contact_id' => 0, 'reason' => '');
+    }
+
+    if (count($matches) > 1) {
+        return $skip('several');
+    }
+
+    $contact_id = (int) reset($matches);
+
+    return $may_edit($contact_id) ? array('action' => 'update', 'contact_id' => $contact_id, 'reason' => '') : $skip('access');
+}
+
+/**
+ * The contacts that carry a member ID, compared as sign-in and renewals
+ * compare it (the column's collation). Rows this import wrote count.
+ *
+ * @param string $member_id
+ * @return int[]
+ */
+function pg_contact_import_member_matches($member_id)
+{
+    if ((string) $member_id === '') {
+        return array();
+    }
+
+    // Two are enough to know that it is not one contact's own.
+    return pg_contact_import_ids("SELECT id FROM contacts WHERE member_id = ? ORDER BY id LIMIT 2", array((string) $member_id));
+}
+
+/**
+ * The first column of a query's rows as whole numbers.
+ *
+ * @param string $query
+ * @param array  $params
+ * @return int[]
+ */
+function pg_contact_import_ids($query, array $params)
+{
+    $result = db_q($query, $params) or output_error('Query failed.');
+    $ids = array();
+
+    while ($row = mysqli_fetch_row($result)) {
+        $ids[] = (int) $row[0];
+    }
+
+    return $ids;
+}
+
+/**
+ * Why the row was skipped, naming its member ID.
+ *
+ * @param string $reason    pg_contact_import_member_action()'s reason
+ * @param mixed  $member_id the cell as written
+ * @return string '' for the end date, which pg_contact_import_member_end_problem() names
+ */
+function pg_contact_import_member_skip_sentence($reason, $member_id)
+{
+    $vars = array(trim((string) $member_id));
+
+    if ($reason === 'several') {
+        return lang(array('string' => 'Several contacts have the member ID "{var:1}", so the row was not imported.', 'vars' => $vars));
+    }
+
+    if ($reason === 'access') {
+        return lang(array('string' => 'You may not edit the contact with the member ID "{var:1}", so the row was not imported.', 'vars' => $vars));
+    }
+
+    if ($reason === 'unreadable') {
+        return lang(array('string' => 'The member ID "{var:1}" is shortened or too long, so the row was not imported. Correct it in the file.', 'vars' => $vars));
+    }
+
+    return '';
+}
+
+/**
+ * The columns a row writes over the contact it matched: its filled cells. An
+ * empty cell clears nothing, and one that cannot be used leaves the stored
+ * value and is named. The member ID is the stored one already, and the opt-in
+ * has its own rule (pg_contact_import_opt_in()). Pure.
+ *
+ * @param array $row          the cells by file column, the address as
+ *                            pg_contact_import_email() read it
+ * @param array $column_names file column index => contacts column
+ * @param array $columns      file column index => heading as written
+ * @param array $lengths      contacts column => its length in characters
+ * @return array array('values' => contacts column => value, 'problems' => sentences)
+ */
+function pg_contact_import_update_values($row, $column_names, $columns, $lengths)
+{
+    $kept_when_unread = pg_import_contact_yes_no_columns() + array('affiliate_commission_rate' => true);
+    $values = array();
+    $problems = array();
+
+    foreach ($column_names as $key => $column) {
+        $text = trim(pg_csv_formula_unguard(trim((string) ($row[$key] ?? ''))));
+
+        if (($text === '') || ($column === 'member_id')) {
+            continue;
+        }
+
+        $heading = trim((string) ($columns[$key] ?? $column));
+        $read = pg_contact_import_value($column, $row[$key], $lengths[$column] ?? 0, $heading);
+
+        if (($read['problem'] !== '') && (isset($kept_when_unread[$column]) || (pg_contact_import_shortened($column, $row[$key]) !== ''))) {
+            $problems[] = pg_contact_import_kept_sentence($heading, $text);
+            continue;
+        }
+
+        if ($column === 'opt_in') {
+            continue;
+        }
+
+        if ($read['problem'] !== '') {
+            $problems[] = $read['problem'];
+        }
+
+        $values[$column] = $read['value'];
+    }
+
+    return array('values' => $values, 'problems' => $problems);
+}
+
+/**
+ * The sentence for a cell that cannot be used in a row that updates.
+ *
+ * @param string $heading the file's heading
+ * @param string $text    the cell
+ * @return string
+ */
+function pg_contact_import_kept_sentence($heading, $text)
+{
+    return lang(array('string' => 'Column {var:1}: "{var:2}" cannot be used, so the contact keeps its value.', 'vars' => array($heading, $text)));
+}
+
+/**
+ * Writes a row's values over a contact with what the contact form does on a
+ * save: its audit line, the opt-out of the address it moves to, the e-mails
+ * waiting for its old address and the affiliate's key codes. An affiliate
+ * code of another contact, or one that would take a code with commissions
+ * away, is not written. The opt-in is only ever turned off.
+ *
+ * @param int        $contact_id
+ * @param array      $values  pg_contact_import_update_values()
+ * @param bool       $refused the file says no to commercial messages
+ * @param int|string $user_id
+ * @return array array('before' and 'after' => the contact's address,
+ *               member ID, end date, opt-in and affiliate columns,
+ *               'problems' => sentences)
+ */
+function pg_contact_import_update($contact_id, array $values, $refused, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    $contact_id = (int) $contact_id;
+    $problems = array();
+    $before = pg_contact_import_stored($contact_id);
+
+    if (isset($values['affiliate_code'])) {
+        if (pg_contact_form_affiliate_code_taken($values['affiliate_code'], $contact_id)) {
+            $problems[] = lang(array('string' => 'The affiliate code "{var:1}" belongs to another contact, so the contact keeps its own.', 'vars' => array($values['affiliate_code'])));
+            unset($values['affiliate_code']);
+        } elseif (pg_contact_form_affiliate_code_loses($values['affiliate_code'], $contact_id)) {
+            $problems[] = lang('This affiliate code has commissions, so it stays as it is: they are found by the code. To stop new commissions, switch Approved off.');
+            unset($values['affiliate_code']);
+        }
+    }
+
+    $approved = $values['affiliate_approved'] ?? $before['affiliate_approved'];
+    $moved = AFFILIATE_PROGRAM ? pg_affiliate_switch_moved($before['affiliate_approved'], $approved) : '';
+
+    if (($moved === 'on') && (trim((string) ($values['affiliate_code'] ?? $before['affiliate_code'])) === '')) {
+        $values['affiliate_code'] = generate_affiliate_code();
+    }
+
+    $audit_before = pg_audit_fetch('contacts', $contact_id);
+    $values['user'] = (string) $user_id;
+
+    // The columns come from convert_column_name(), never from the file.
+    db_q(
+        "UPDATE contacts
+        SET " . implode(' = ?, ', array_keys($values)) . " = ?, timestamp = UNIX_TIMESTAMP()" . ($refused ? ", opt_in = 0" . pg_contact_answered_sql() : '') . "
+        WHERE id = ?",
+        array_merge(array_map('strval', array_values($values)), array((string) $contact_id))) or output_error('Query failed.');
+
+    $email = $values['email_address'] ?? '';
+
+    if (!$refused && pg_email_given($before['email_address'], $email)) {
+        pg_email_keep_opt_out($contact_id, $email);
+    }
+
+    pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+
+    $after = pg_contact_import_stored($contact_id);
+    pg_email_move_waiting_mail($before['email_address'], $after['email_address']);
+
+    if (AFFILIATE_PROGRAM && pg_contact_form_affiliate_key_code_due(array('affiliate_approved' => $approved), $before, $after['affiliate_code'])) {
+        pg_contact_form_affiliate_key_code($after['affiliate_code'], $user_id);
+    }
+
+    if ($moved === 'on') {
+        pg_affiliate_codes_switch($after['affiliate_code'], true, $user_id);
+        pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $after['affiliate_code'], $after['affiliate_name']));
+    } elseif ($moved === 'off') {
+        pg_affiliate_codes_switch($before['affiliate_code'], false, $user_id);
+    }
+
+    return array('before' => $before, 'after' => $after, 'problems' => $problems);
+}
+
+/**
+ * The columns of a contact that a write over it acts on.
+ *
+ * @param int $contact_id
+ * @return array column => string
+ */
+function pg_contact_import_stored($contact_id)
+{
+    $result = db_q("SELECT email_address, opt_in, member_id, expiration_date, affiliate_approved, affiliate_code, affiliate_name FROM contacts WHERE id = ?", array((string) (int) $contact_id)) or output_error('Query failed.');
+
+    return array_map('strval', (array) mysqli_fetch_assoc($result));
+}
+
+/**
+ * The contact a row stands for when only new addresses are imported: of the
+ * contacts with its address the oldest one the user may edit. Pure.
+ *
+ * @param array    $contact_ids oldest first
+ * @param callable $may_edit    whether the user may edit a contact, by its id
+ * @return int 0 for none
+ */
+function pg_contact_import_known_contact(array $contact_ids, $may_edit)
+{
+    foreach ($contact_ids as $contact_id) {
+        if ($may_edit((int) $contact_id)) {
+            return (int) $contact_id;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The ticked groups a contact already on file joins: not those it is in, nor
+ * a list its address left. Pure.
+ *
+ * @param array $group_ids the ticked groups
+ * @param array $member_of groups it is in
+ * @param array $left      groups its address left
+ * @return int[]
+ */
+function pg_contact_import_known_joins(array $group_ids, array $member_of, array $left)
+{
+    $joins = array_diff(array_map('intval', $group_ids), array_map('intval', $member_of), array_map('intval', $left), array(0));
+
+    return array_values(array_unique($joins));
+}
+
+/**
+ * Puts a contact already on file into the ticked groups it may join
+ * (pg_contact_import_known_joins()). The caller announces them.
+ *
+ * @param int    $contact_id
+ * @param string $address    its address
+ * @param array  $group_ids  the ticked groups
+ * @param bool   $by_address the contact stands for its address: a group that
+ *                           has another contact of it is left alone
+ * @return int[] the groups joined
+ */
+function pg_contact_import_join_known($contact_id, $address, array $group_ids, $by_address)
+{
+    if (!$group_ids) {
+        return array();
+    }
+
+    $id = (string) (int) $contact_id;
+    $address = (string) $address;
+    $same = "(contacts.id = ?) OR ((contacts.email_address = ?) AND (contacts.email_address != ''))";
+
+    $member_of = $by_address
+        ? pg_contact_import_ids("SELECT DISTINCT x.contact_group_id FROM contacts_contact_groups_xref x INNER JOIN contacts ON contacts.id = x.contact_id WHERE " . $same, array($id, $address))
+        : pg_contact_import_ids("SELECT contact_group_id FROM contacts_contact_groups_xref WHERE contact_id = ?", array($id));
+    $left = pg_contact_import_ids("SELECT DISTINCT opt_in.contact_group_id FROM opt_in INNER JOIN contacts ON contacts.id = opt_in.contact_id WHERE (opt_in.opt_in = 0) AND (" . $same . ")", array($id, $address));
+    $joined = pg_contact_import_known_joins($group_ids, $member_of, $left);
+
+    foreach ($joined as $group_id) {
+        db_q("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES (?, ?)", array($id, (string) $group_id)) or output_error('Query failed.');
+    }
+
+    return $joined;
+}
+
+/**
+ * What the import's result says about its rows. Pure.
+ *
+ * @param string $mode   the import mode
+ * @param array  $counts created, updated, skipped, joined (contacts on file
+ *                       that joined a ticked group) and unaddressed (contacts
+ *                       added without an e-mail address)
+ * @return array array('notices' => plain sentences, the first one the total)
+ */
+function pg_contact_import_result($mode, array $counts)
+{
+    $count = array_map(function ($number) {
+        return pg_format_number($number, 0);
+    }, $counts);
+
+    $notices = array(($mode === 'update_member_contacts')
+        ? lang(array('string' => 'Contacts updated: {var:1}, created: {var:2}. Rows skipped: {var:3}.', 'vars' => array($count['updated'], $count['created'], $count['skipped'])))
+        : (($counts['created'] === 1)
+            ? lang('1 contact was imported')
+            : lang(array('string' => '{var:1} contacts were imported', 'vars' => $count['created']))));
+
+    if ($counts['joined'] > 0) {
+        $notices[] = lang(array('string' => 'Contacts already on file that joined the selected contact groups: {var:1}', 'vars' => array($count['joined'])));
+    }
+
+    if (($mode === 'only_import_unique_contacts') && ($counts['unaddressed'] > 0)) {
+        $notices[] = lang(array('string' => 'Contacts added without an e-mail address, so not compared with those on file: {var:1}', 'vars' => array($count['unaddressed'])));
+    }
+
+    return array('notices' => $notices);
+}
+
+/**
+ * The problems with those of skipped rows (a third element of true) first,
+ * so the limited list names them before the values that were changed. Pure.
+ *
+ * @param array $problems list of array(line, sentence[, true])
+ * @return array
+ */
+function pg_contact_import_skipped_first(array $problems)
+{
+    $skipped = array_filter($problems, function ($problem) {
+        return !empty($problem[2]);
+    });
+
+    return array_merge(array_values($skipped), array_values(array_diff_key($problems, $skipped)));
 }

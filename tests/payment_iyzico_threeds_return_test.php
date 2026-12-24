@@ -244,10 +244,10 @@ function test_payment_iyzico_threeds_return_order_keeps_no_card()
 	$flat = (string) preg_replace('/\s+/', ' ', substr($source, (int) $start, (int) $end - (int) $start));
 
 	pg_assert_contains("\$payment_return = (\$payment_return_mode !== '') && ((\$_GET['mode'] ?? '') === \$payment_return_mode);", $flat);
-	pg_assert_contains("if (\$payment_return) { \$payment_answer = pg_payment_call(\$payment_driver, 'complete',", $flat);
+	pg_assert_contains("} elseif (\$payment_return) { \$payment_answer = pg_payment_call(\$payment_driver, 'complete',", $flat);
 	pg_assert_contains("} elseif (\$payment_return) { \$card_number = ''; \$expiration_month = ''; \$expiration_year = ''; }", $flat);
 
-	$hosted = strpos($flat, "if (\$payment_hosted_card_driver !== '') {");
+	$hosted = strpos($flat, "if (pg_payment_can(\$payment_driver, 'hosted_fields') || (\$payment_earlier['answer'] !== null)) {");
 	$blank = strpos($flat, "} elseif (\$payment_return) { \$card_number = '';");
 	pg_assert_true(($hosted !== false) && ($blank !== false) && ($hosted < $blank), 'a hosted card keeps the service\'s last four digits');
 }

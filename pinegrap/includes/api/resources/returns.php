@@ -31,6 +31,7 @@ function api_return_actions() {
 		'ship'    => 'shipped',
 		'receive' => 'received',
 		'close'   => 'closed',
+		'give_back' => 'given_back',
 		'refund'  => 'refunded'
 	);
 
@@ -46,6 +47,7 @@ function api_return_action_fields() {
 		'ship'    => array('tracking_number', 'carrier'),
 		'receive' => array(),
 		'close'   => array(),
+		'give_back' => array(),
 		'refund'  => array('amount', 'method', 'reference')
 	);
 
@@ -332,7 +334,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$to = $actions[$action];
 
-	$allowed = ($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status), true);
+	$allowed = ($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status, $row), true);
 
 	if (!$allowed) {
 
@@ -473,7 +475,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 				}
 
-				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text() : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
+				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
 
 			}
 

@@ -65,6 +65,7 @@ function pg_list_table_definitions()
         'marketplace_repricing' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_product_list_source'),
         'marketplace_repricing_log' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_log_list_source'),
         'erp_accounts' => array('file' => 'includes/fn/erp_account_list.php', 'source' => 'pg_erp_account_list_source'),
+        'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }
@@ -770,7 +771,7 @@ function pg_list_table_search_terms(array $source, $search)
     $phones = false;
 
     foreach ($source['search']['columns'] ?? array() as $column) {
-        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_digits'));
+        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_national'));
     }
 
     return pg_list_search_terms($search, $phones);

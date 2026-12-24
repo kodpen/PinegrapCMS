@@ -29,7 +29,9 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
 // must come from a signed-in manager, the same gate the scheduled jobs
@@ -102,6 +104,10 @@ pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
+
+// The automatic campaigns this run is about to send say what their profile
+// says now, not what it said when the person signed up or ordered.
+pg_campaign_present_refresh_due((int) $number_of_emails);
 
 // Mail merge and footer for one recipient: everything that happens between
 // reading the recipient and handing the message to email(). Returns the
@@ -598,3 +604,6 @@ if (!empty($suppressed)) {
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 pg_cron_ran('email_campaign_job');
+
+// The bell that says nothing sends the automatic e-mails has had its time.
+pg_automatic_mail_bell_clear();

@@ -218,7 +218,7 @@ function test_email_campaign_create_stores_it_paused()
 	pg_assert_false(strpos($add, "'status'              => 'ready',") !== false, 'never queued at once');
 	pg_assert_contains("new liveform('edit_email_campaign')", $add, 'the notice is shown on Edit Campaign');
 	pg_assert_contains("'/edit_email_campaign.php?id=' . (int) \$email_campaign_id", $add, 'Create opens Edit Campaign for it');
-	pg_assert_contains("lang('The campaign was created and nothing has been sent yet. It goes out once Status is set to Ready to Send and saved.')", $add, 'the notice says how it goes out');
+	pg_assert_contains('pg_email_campaign_created_text(', $add, 'the notice says how it goes out');
 }
 
 // A send time typed on New campaign that is not a date and time was stored

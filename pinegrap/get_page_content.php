@@ -380,14 +380,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 foreach ($_css_arr as $_cf) {
                     if (!is_array($_cf) || (isset($_cf['enabled']) && $_cf['enabled'] === false)) continue;
                     if (!empty($_cf['meta']) || !isset($_cf['type']) || $_cf['type'] !== 'external-css') continue;
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     if (pg_design_is_icons_url(isset($_cf['content']) ? $_cf['content'] : '')) $pg_design_own_icons = true;
                 }
                 foreach ($_css_arr as $_cf) {
                     if (isset($_cf['enabled']) && $_cf['enabled'] === false) continue;
                     // A row limited to some pages of the design (a page's own
                     // stylesheet) is left out everywhere else.
-                    if (!pg_design_asset_on_page($_cf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_cf, $page_body_id)) continue;
                     $_ctype = isset($_cf['type']) ? $_cf['type'] : 'css';
                     $_meta  = isset($_cf['meta']) ? $_cf['meta'] : '';
 
@@ -480,7 +480,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     if (isset($_jf['enabled']) && $_jf['enabled'] === false) continue;
                     // A page's own script (an import keeps each page's) runs
                     // on that page only.
-                    if (!pg_design_asset_on_page($_jf, $page_id)) continue;
+                    if (!pg_design_asset_on_page($_jf, $page_body_id)) continue;
                     $_jtype = isset($_jf['type']) ? $_jf['type'] : 'js';
                     // A sentinel row (pg_design_asset_is_sentinel()) prints
                     // the software's own script; any other meta value is
@@ -1336,6 +1336,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "Sorry, we don\'t have any verified addresses for that Country.":"' . lang('Sorry, we don\'t have any verified addresses for that Country.') . '",
                 "Sorry, we don\'t have any verified addresses for that State.":"' . lang('Sorry, we don\'t have any verified addresses for that State.') . '",
                 "The shipping address fields have been updated with":"' . lang('The shipping address fields have been updated with') . '",
+                "The shipping methods cannot be read now. They will be asked for again when there is a connection.":"' . escape_javascript(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')) . '",
                 "Remove Advanced Search":"' . lang('Remove Advanced Search') . '",
                 "Add Advanced Search":"' . lang('Add Advanced Search') . '",
                 "Attribute Helper":"' . lang('Attribute Helper') . '",
@@ -2858,23 +2859,28 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $jsonld_price = pg_product_jsonld_price($item['id'], (int) str_replace(',', '', $item['price']), $jsonld_offer_price,
                                 $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d'));
 
-                            $jsonld['offers'] = array(
-                                '@type'           => 'Offer',
-                                'url'             => $canonical_url,
-                                'priceCurrency'   => $jsonld_price['currency'],
-                                'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
-                                'itemCondition'   => 'https://schema.org/NewCondition',
-                                'availability'    => $availability,
-                            );
+                            // A donation whose amount the visitor types has no
+                            // price to name: no offer, and none of the facts
+                            // that ride on it.
+                            if (!pg_catalog_product_open_amount($item)) {
+                                $jsonld['offers'] = array(
+                                    '@type'           => 'Offer',
+                                    'url'             => $canonical_url,
+                                    'priceCurrency'   => $jsonld_price['currency'],
+                                    'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
+                                    'itemCondition'   => 'https://schema.org/NewCondition',
+                                    'availability'    => $availability,
+                                );
 
-                            // Google's merchant listing facts (shipping, returns)
-                            // ride on the offer; site-wide values from Settings,
-                            // physical products only.
-                            if (pg_merchant_jsonld_configured()) {
-                                $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
+                                // Google's merchant listing facts (shipping, returns)
+                                // ride on the offer; site-wide values from Settings,
+                                // physical products only.
+                                if (pg_merchant_jsonld_configured()) {
+                                    $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
 
-                                foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
-                                    $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                                        $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    }
                                 }
                             }
 
@@ -3172,7 +3178,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
             
             // determine what type of page this is and output it's content
-            switch ($system_region_properties['page_type']) {
+            // An account's cart waits for its sign-in (cart_held.php).
+            $held_cart = ($mode === 'edit') ? '' : pg_cart_held_page($system_region_properties['page_type']);
+            $system_output .= $held_cart;
+            switch (($held_cart !== '') ? '' : $system_region_properties['page_type']) {
                 case 'change password':
                     
                     require_once(dirname(__FILE__) . '/get_change_password.php');
@@ -4255,6 +4264,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // the panel button runs it.
                 $comments_for_search_index = ($comments_record !== null)
                     && defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
+
+                // The author of a public thread is a follower like anybody else:
+                // counted, and offered to stop, as one.
+                if (($form_submitter_email_address != '') && $system_region_properties['comments_submitter_email_page_id']
+                    && pg_comment_author_follows($system_region_properties['page_id'], $item_id, USER_LOGGED_IN && !$comments_for_search_index)) {
+                    $system_region_properties['comments_submitter_email_page_id'] = 0;
+                }
 
                 // Who reads the thread: staff (edit access to this page), the
                 // shown record's form editor, and the comments this browser
@@ -5987,7 +6003,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
 
             // Facts for the Open Graph article tags and the BlogPosting block
-            // further below: when the post was written, when it changed, who
+            // further below: when the post went live, when it changed, who
             // wrote it, and its share picture from the RSS media field.
             $pg_blog_form = $pg_sw_form_item_staff ? null : db_item(
                 "SELECT page_id, submitted_timestamp, last_modified_timestamp
@@ -5995,9 +6011,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 WHERE id = '" . e($submitted_form['id']) . "'");
 
             if (is_array($pg_blog_form)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+
+                // A post planned ahead is dated by the moment this page first
+                // showed it, as the RSS feed and the Fediverse date it.
+                $pg_blog_published = pg_record_published_at(
+                    $submitted_form['id'],
+                    $pg_blog_form['page_id'],
+                    $pg_blog_form['submitted_timestamp'],
+                    pg_sw_record_view_filters($pg_sw_title_cfg ?? null));
                 $pg_og_article = array(
-                    'published' => (int) $pg_blog_form['submitted_timestamp'],
-                    'modified'  => (int) $pg_blog_form['last_modified_timestamp'],
+                    'published' => $pg_blog_published,
+                    // The update time its editor gave, else its last save.
+                    'modified'  => pg_record_modified_after(
+                        pg_record_modified_time($submitted_form['id'], $pg_blog_form['last_modified_timestamp']),
+                        $pg_blog_published),
                 );
                 $pg_og_image_candidate = pg_resolve_submitted_form_og_image($pg_blog_form['page_id'], $submitted_form['id']);
                 $pg_blog_author = pg_submitted_form_author_name($submitted_form['id']);
@@ -6425,7 +6453,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
-            $pg_list_page = pg_record_list_page($page_id);
+            $pg_list_page = pg_record_list_page($page_id, $pg_blog_form_id);
 
             if ($pg_list_page && !$pg_list_page['home']) {
                 $pg_breadcrumb_items[] = array(
@@ -6527,7 +6555,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // stylesheet rows links that file already.
             if ($style_layout == 'visual_designer') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
-                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_id);
+                $pg_classic_theme = pg_legacy_design_classic_theme($style_id, $pg_design_fw['key'], $device_type, $page_custom_css, $page_body_id);
                 if ($pg_classic_theme) {
                     $theme_id = $pg_classic_theme['id'];
                     $theme_name = $pg_classic_theme['name'];
@@ -6937,6 +6965,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
     }
+
+    // The regions are filled in: the cookie notice is drawn, and what waits
+    // for an answer in any of them is held (pg_consent_inject() above).
+    $content = pg_consent_finish($content);
 
     return $content;
 }

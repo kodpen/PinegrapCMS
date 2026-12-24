@@ -299,6 +299,7 @@ function ws_mail_pane_open($viewer, $conversation_id)
     }
 
     ws_mail_read_mark((int) $viewer['id'], (int) $pane['conversation']['id'], $pane['last_id']);
+    ws_mail_notice_read((int) $viewer['id'], (int) $pane['conversation']['id']);
 
     // "No answer yet" for the person whose reminder came due (mail_remind.php).
     $pane['no_answer'] = function_exists('ws_mail_no_answer_ids')

@@ -398,8 +398,9 @@ function ws_task_fields_for_card($fields)
  * @param array   $values field id => value (ws_task_field_values())
  * @param array   $people user id => person (ws_people())
  * @return array[] name, text, tone (a status choice's colour), status, tick,
- *                 type, user_id (0 but for a person), person (their face and
- *                 gone, whether they left; null but for a person)
+ *                 type, user_id (0 but for a person), person (their face,
+ *                 its letters and tone without a photo, and gone, whether
+ *                 they left; null but for a person)
  */
 function ws_task_field_card_parts($fields, $values, $people = array())
 {
@@ -455,12 +456,65 @@ function ws_task_field_card_parts($fields, $values, $people = array())
                 'name'        => $names[$user_id],
                 'avatar'      => (string) ($person['avatar'] ?? ''),
                 'avatar_kind' => (string) ($person['avatar_kind'] ?? ''),
+                'initials'    => (string) ($person['initials'] ?? ''),
+                'tone'        => (int) ($person['tone'] ?? 0),
                 'gone'        => !empty($person['gone']),
             ) : null,
         );
     }
 
     return $parts;
+}
+
+/**
+ * The badges of a task's fields on the task card message: the server's
+ * drawing of cardLine() (assets/js/workspace_task_fields.js), one shape with
+ * it. A badge is one image to a screen reader, named "name: value", and no
+ * button; name and value are each written in their own direction. Pure.
+ *
+ * @param array[] $parts ws_task_field_card_parts()
+ * @return string HTML, '' without a part
+ */
+function ws_task_field_badges_html($parts)
+{
+    $html = '';
+
+    foreach ((array) $parts as $part) {
+        $text = (string) $part['text'];
+        $title = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $part['name'], !empty($part['tick']) ? lang('Ticked') : $text)));
+        $name = '<span class="ws-tf-badge-name" dir="auto">' . h($part['name']) . '</span>';
+
+        $html .= '<span class="ws-tf-badge" title="' . h($title) . '" role="img" aria-label="' . h($title) . '">';
+
+        if (!empty($part['tick'])) {
+            $html .= '<i class="bi bi-check2 ws-tf-badge-tick" aria-hidden="true"></i>' . $name . '</span>';
+
+            continue;
+        }
+
+        $html .= $name;
+
+        if (!empty($part['status'])) {
+            $tone = (string) $part['tone'];
+            $html .= '<span class="ws-tf-dot"' . (preg_match('/^#[0-9a-f]{6}$/iD', $tone) ? ' style="--ws-tf-tone: ' . $tone . '"' : '') . '></span>';
+        } elseif (!empty($part['person'])) {
+            $html .= pg_avatar_markup(array('name' => '') + $part['person']);
+        }
+
+        if ((string) $part['type'] === 'person') {
+            // The first name; "Former member" is not a name to cut.
+            if (!empty($part['person']) && empty($part['person']['gone'])) {
+                $words = preg_split('/\s+/u', $text, 2, PREG_SPLIT_NO_EMPTY);
+                $text = empty($words) ? $text : $words[0];
+            }
+        } elseif (((string) $part['type'] === 'text') && (mb_strlen($text, 'UTF-8') > 32)) {
+            $text = mb_substr($text, 0, 32, 'UTF-8') . '…';
+        }
+
+        $html .= '<span class="ws-tf-badge-value' . ((mb_strlen($text, 'UTF-8') < 5) ? ' is-short' : '') . '" dir="auto">' . h($text) . '</span></span>';
+    }
+
+    return ($html === '') ? '' : '<div class="ws-tf-badges">' . $html . '</div>';
 }
 
 /**
@@ -1400,7 +1454,7 @@ function ws_task_field_panel_action($action, $request)
 }
 
 /**
- * The words of the task page's part "Fields", the window and the card's line
+ * The words of the task page's part "Fields", the window and the card's badges
  * (assets/js/workspace_task_fields.js).
  *
  * @return array key => text
@@ -1450,5 +1504,7 @@ function ws_task_field_js_strings()
         'tf_none_choice'   => lang('None'),
         'tf_clear'         => lang('Clear'),
         'tf_new_name'      => lang('New name'),
+        'tf_named'         => ws_js_template('{var:1}: {var:2}', 2),
+        'tf_ticked'        => lang('Ticked'),
     );
 }

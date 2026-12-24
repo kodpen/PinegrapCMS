@@ -232,6 +232,7 @@ switch ($_REQUEST['action'] ?? '') {
             ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
 
         $output_orders = '';
         $sent_orders = array();
@@ -383,6 +384,19 @@ switch ($_REQUEST['action'] ?? '') {
                     // the box for the whole line is a note, so its units and
                     // weight are not counted twice.
                     $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+
+                    // The box takes what is still to send: a line refunded
+                    // before it was sent is not on the list, one refunded in
+                    // part counts for what is left.
+                    $units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array();
+
+                    foreach ($order_items as $key => $order_item) {
+                        $order_items[$key]['quantity'] = $units[(int) $order_item['id']]['want'] ?? $order_item['quantity'];
+
+                        if ((int) $order_items[$key]['quantity'] <= 0) {
+                            unset($order_items[$key]);
+                        }
+                    }
 
                     foreach ($order_items as $order_item) {
                         $contents = array();
@@ -595,13 +609,20 @@ switch ($_REQUEST['action'] ?? '') {
         }
 
         // Update shipped quantity for all order items for this recipient
-        // to match the quantity ordered.
-        db(
-            "UPDATE order_items
-            SET
-                show_shipped_quantity = '1',
-                shipped_quantity = quantity
-            WHERE ship_to_id = '$ship_to_id'");
+        // to match the quantity ordered, less what was refunded before it
+        // was sent.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        $sent_items = pg_shipping_full_items(pg_pack_items_refunded((array) db_items(
+            "SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '$ship_to_id'"), $ship_to_id));
+
+        foreach ($sent_items as $sent_item) {
+            db(
+                "UPDATE order_items
+                SET
+                    show_shipped_quantity = '1',
+                    shipped_quantity = '" . $sent_item['shipped_quantity'] . "'
+                WHERE id = '" . $sent_item['id'] . "'");
+        }
 
         $tracking_number = isset($_REQUEST['tracking']) ? trim((string) $_REQUEST['tracking']) : '';
 

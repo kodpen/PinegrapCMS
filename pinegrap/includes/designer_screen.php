@@ -3626,7 +3626,7 @@ function pg_designer_publish_sheet()
                             <button type="button" class="sd-publish-btn-line" data-bs-toggle="menu" data-bs-placement="top-start" aria-expanded="false" aria-haspopup="menu"><span class="bi bi-three-dots" aria-hidden="true"></span>' . h(lang('More')) . '<span class="bi bi-chevron-up sd-publish-car" aria-hidden="true"></span></button>
                             <ul data-bs-theme="dark" class="menu sd-publish-more">
                                 <li class="d-none"><button type="button" class="menu-item" data-sdp-act="page-draft"><span class="bi bi-eye-slash" aria-hidden="true"></span><span>' . h(lang('Save this page as a draft')) . '</span></button></li>
-                                <li class="d-none" data-sdp-version><button type="button" class="menu-item" data-sdp-act="new-version"><span class="bi bi-layers" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><small class="d-block">' . h(lang('The page on the site stays as it is.')) . '</small></span></button></li>
+                                <li class="d-none" data-sdp-version><button type="button" class="menu-item" data-sdp-act="new-version"><span class="bi bi-layers" aria-hidden="true"></span><span><span class="d-block" data-sdp-version-label>' . h(lang('Save as a new version')) . '</span><small class="d-block">' . h(lang('The layout of the page on the site stays as it is. The design\'s styles (User Styles, theme, fonts, colours, scripts) go on the site as soon as they are saved.')) . '</small></span></button></li>
                                 <li class="d-none"><hr class="menu-divider"><button type="button" class="menu-item sd-menu-item-danger" data-sdp-act="all-draft"><span class="bi bi-cloud-slash" aria-hidden="true"></span><span>' . h(lang('Take every page of the design off the site')) . '</span></button></li>
                             </ul>
                         </div>
@@ -3908,7 +3908,7 @@ function pg_designer_screen_post($ctx)
         || !empty($_POST['ajax'])
     );
 
-    $fail = function ($errors) use ($liveform, $is_ajax, $mode, $style_id) {
+    $fail = function ($errors, $more = array()) use ($liveform, $is_ajax, $mode, $style_id) {
         $errors = array_values(array_filter((array)$errors));
         if ($is_ajax) {
             header('Content-Type: application/json; charset=utf-8');
@@ -3916,7 +3916,7 @@ function pg_designer_screen_post($ctx)
                 'status'  => 'error',
                 'message' => $errors ? implode(' ', $errors) : lang('An error occurred'),
                 'errors'  => $errors,
-            ));
+            ) + $more);
             exit();
         }
         foreach ($errors as $e) $liveform->add_error(h($e));
@@ -4123,6 +4123,28 @@ function pg_designer_screen_post($ctx)
     }
     if ($style_name === '' && empty($errors)) $errors[] = lang('Name is required.');
     if (!empty($errors)) $fail($errors);
+
+    // ── Questions with answers this save would delete ─────────────────────
+    // Asked before anything is written: the editor sends the save again with
+    // the fields' ids (`form_answers`) once the person said yes. A content
+    // editor cannot change a form, so nothing is asked of them and nothing
+    // is deleted by their save (pg_cf_sync_page_form() keeps the rows).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $form_answers = array();
+    if (pg_designer_is_full($user)) {
+        $form_answers = pg_form_answers_word(isset($_POST['form_answers']) ? $_POST['form_answers'] : null);
+        $answer_losses = array();
+        foreach ($pages as $p) {
+            $lpid = isset($p['page_id']) ? (int)$p['page_id'] : 0;
+            if ($lpid <= 0 || !empty($p['unchanged']) || isset($locked_pages[$lpid])) continue;
+            $ltree = json_decode(isset($p['tree_json']) ? (string)$p['tree_json'] : '', true);
+            foreach (pg_form_answers_page_losses($lpid, _pg_cf_page_form_widgets($lpid, $ltree)) as $loss) $answer_losses[] = $loss;
+        }
+        $answer_refusal = pg_form_answers_refusal($answer_losses, $form_answers);
+        if ($answer_refusal !== null) {
+            $fail(array($answer_refusal['message']), $answer_refusal);
+        }
+    }
     if ($tpl_link_map) {
         require_once(dirname(__FILE__) . '/designer_access.php');
         if (pg_designer_is_full($user)) pg_design_template_relink_rows($pages, $tpl_link_id, $tpl_link_map);
@@ -4384,6 +4406,7 @@ function pg_designer_screen_post($ctx)
     $cf_plan = $cf_jobs ? pg_cf_reconcile_plan(array_keys($cf_jobs)) : array('order' => array(), 'again' => array());
     foreach ($cf_plan['order'] as $cf_page_id) {
         $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
+        $cf_set['__delete_answers'] = $form_answers;
         $cf_res = pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
         if (!empty($cf_res['addresses'])) {
             $warnings[] = lang(array(
@@ -4400,9 +4423,25 @@ function pg_designer_screen_post($ctx)
                                   (int)$cf_res['lost_values'] === 1 ? '' : 's'),
             ));
         }
+        // An answer that came in after the question was asked, for one.
+        if (!empty($cf_res['kept']) && pg_designer_is_full($user)) {
+            $warnings[] = lang(array(
+                'string' => '{var:1} question{suffix:1} with answers stay{suffix:2} with the form of the page "{var:2}", because the save did not say that the answers may be deleted.',
+                'vars'   => array(count($cf_res['kept']), (string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$cf_page_id . "'")),
+                'suffix' => count($cf_res['kept']) === 1 ? array('', 's') : array('s', ''),
+            ));
+        }
     }
     foreach ($cf_plan['again'] as $cf_page_id) {
-        pg_cf_reconcile_page_form($cf_page_id, $user['id'], pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids));
+        $cf_set = pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids);
+        $cf_set['__delete_answers'] = $form_answers;
+        pg_cf_reconcile_page_form($cf_page_id, $user['id'], $cf_set);
+    }
+    if ($cf_refused = pg_cf_choice_mail_refused()) {
+        $warnings[] = lang(array(
+            'string' => 'These addresses for the choices of a form were not saved: {var:1}. Each has to be an e-mail address, and the addresses of one choice take at most 100 characters.',
+            'vars'   => array(strip_tags(implode(', ', $cf_refused))),
+        ));
     }
     foreach (pg_cf_quiz_refused() as $cf_label) {
         $warnings[] = lang(array(

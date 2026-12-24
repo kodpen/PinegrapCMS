@@ -1492,7 +1492,7 @@ $pages[] = array(
     'meta_description' => lang('One book a month, three groups to choose from and a discount on the book. Join the book club.'),
     'form'             => array(
         'form_name'            => lang('Book Club'),
-        'confirmation_message' => lang('Welcome to the book club! We have sent you an e-mail with the details.'),
+        'confirmation_message' => lang('Welcome to the book club! Your membership request has reached us.'),
         'notify_email'         => '{{site_email}}',
         'notify_subject'       => lang('New book club member: ^^first_name^^ ^^last_name^^'),
         'confirm_email'        => 1,
@@ -3279,6 +3279,7 @@ $widgets = array(
         'config' => array(
             'regionType'             => 'search_results',
             'search_scope'           => 'all',
+            'result_order'           => 'pages',
             'results_per_page'       => 10,
             'empty_message'          => lang('Nothing matched your search. Try fewer or different words.'),
             'product_group_id'       => '{{product_group:bookshop}}',
@@ -3541,7 +3542,6 @@ $catalog = array(
     'details' => array(
         lang('Ready to collect at the counter on the day you order.'),
         lang('Sent within one working day; delivered in 1–3 working days.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'bookshop' => array(
@@ -3698,7 +3698,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.0',
+    'version'     => '1.7.1',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

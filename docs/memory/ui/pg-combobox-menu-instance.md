@@ -1,6 +1,6 @@
 ---
 name: pg-combobox-menu-instance
-description: Why every Bootstrap 6 combobox logged "more than one instance per element" and built an unbound Menu on each arrow key, and the two guards in pg_fields.js that keep the console clean (#2520)
+description: Why every Bootstrap 6 combobox logged "more than one instance per element", lost its arrow keys and let Escape close the dialog, and the two guards in pg_fields.js (#2520, #19512)
 ---
 
 ## Where did the console error come from?
@@ -9,5 +9,9 @@ description: Why every Bootstrap 6 combobox logged "more than one instance per e
 
 ## What does pg_fields.js do about it?
 - `withoutInstanceNoise(fn)` wraps the one `pgUI.combobox.get()` call: `console.error` drops a message containing "doesn't allow more than one instance per element" for that call only and is restored in `finally`; everything else still prints.
-- `keepMenuKeysInCombobox(combobox, toggle)` adds a `keydown` listener on the combobox's menu that stops propagation of ArrowUp, ArrowDown, Home and End. The combobox handles those keys itself (`_handleMenuKeydown`), so nothing is lost, and the document handler never sees them. Escape and Tab are left alone: the combobox handles them too, and a dialog or other ancestor may want them.
-- Both are a workaround for the alpha library: when a Bootstrap 6 release binds the combobox's Menu elsewhere (or registers it), remove them. `tests/pg_fields_test.php` pins the two guards.
+- `comboboxKey()`, one `keydown` listener on the window in the capture phase for every combobox: Escape on an open list (in the list, its search box or on the toggle) closes the list, gives the focus to the toggle and goes no further, so the dialog around it stays; the next Escape is the dialog's. ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home and End on an item go straight to the combobox's own `_handleMenuKeydown()`. Tab, letters and the keys of the search box are left alone.
+- Both are a workaround for the alpha library: when a Bootstrap 6 release binds the combobox's Menu elsewhere (or registers it), remove them. Tests: `tests/pg_fields_test.php`, `tests/pg_combobox_keys_test.php`.
+
+## Why on the window and not on the list?
+- Bootstrap registers a delegated handler with `addEventListener(…, true)`: the document's `.menu` handler runs before any listener on the list. Until #19512 a listener on the list stopped the keys, too late: each still logged the error, and since the handler kept them the arrows, Home and End never moved past the first item.
+- A list without a search box (under eight options) leaves the focus on the toggle when it opens; no handler of Bootstrap's takes Escape there, so the dialog around it closed with what was typed in it.

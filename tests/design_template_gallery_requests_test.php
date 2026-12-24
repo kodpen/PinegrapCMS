@@ -93,7 +93,7 @@ function test_gallery_requests_pages_and_folders()
 		'staff_enquiries' => 'private', 'viewing' => 'public', 'book_online' => 'public', 'viewing_view' => 'registration', 'my_viewings' => 'registration',
 		'staff_viewings' => 'private', 'privacy' => 'public', 'email_enquiry_new' => 'private',
 		'email_enquiry_received' => 'private', 'email_viewing_new' => 'private', 'email_viewing_received' => 'private',
-		'email_reply' => 'private');
+		'email_reply' => 'private', 'email_comment' => 'private');
 	$keys = array_keys($pages);
 	sort($keys);
 	$expected = array_keys($want);
@@ -213,7 +213,7 @@ function test_gallery_requests_widgets_read_their_form()
 				}
 			}
 			pg_assert_true($read >= 3, "$key reads the request");
-			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true(in_array($s, $forms[$form], true), "$key: search field $s");
+			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || in_array($s, $forms[$form], true), "$key: search field $s");
 		}
 	}
 	pg_assert_same('submitter_only', $w['enquiry_detail']['config']['access_control'], 'the visitor\'s own enquiry');
@@ -222,7 +222,7 @@ function test_gallery_requests_widgets_read_their_form()
 	pg_assert_true($w['my_viewings_list']['config']['viewer_filter_submitter'], 'My Private Viewings shows the visitor\'s');
 	pg_assert_same('email_reply', $w['email_comment']['page'], 'the reply e-mail draws the comment');
 	foreach ($w as $key => $x) {
-		if ($key === 'email_comment') continue;
+		if ($key === 'email_comment' || $key === 'email_post_comment') continue;
 		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode(_test_glr_pages()[$x['page']]['tree']), "$key is placed on its page");
 	}
 }

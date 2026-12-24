@@ -4,7 +4,8 @@
  * Workspace - read receipts on the channel screen: the "I have read it"
  * button and the "N / M read" count under a message that asks for them, the
  * same in the bar of the pinned message, the list of who has read it and who
- * has not, and the overview's list of messages waiting for the reader.
+ * has not with its Ask again button, and the overview's list of messages
+ * waiting for the reader.
  *
  * assets/js/workspace.js draws the conversation and calls in here with its
  * own helpers. What may be done - ask, answer, see the list - is decided by
@@ -35,16 +36,22 @@
         return node;
     }
 
-    // Who has read the message and who has not, in a drawer.
-    function people(messageId, h) {
+    // Who has read the message and who has not, in a drawer; a receipt from
+    // before the message was edited says so. Ask again, for those and for who
+    // has not read it, where target.ack.can_again allows it; done(data) gets
+    // its answer.
+    function people(target, h, done) {
         var t = h.t;
         var el = h.el;
         var node = h.offcanvas('ws-ack-people', t('ack_people'));
         var body = h.clear(node.querySelector('.drawer-body'));
 
-        h.clear(node.querySelector('.drawer-footer')).classList.add('d-none');
+        var footer = h.clear(node.querySelector('.drawer-footer'));
+        footer.classList.add('d-none');
 
-        h.api('ws_ack_people', { message_id: messageId }).then(function (data) {
+        h.api('ws_ack_people', { message_id: target.id }).then(function (data) {
+            var older = (data.read || []).some(function (person) { return person.before_change; });
+
             [['read', t('ack_read')], ['unread', t('ack_unread')]].forEach(function (part) {
                 var list = data[part[0]] || [];
 
@@ -57,16 +64,42 @@
                 list.forEach(function (person) {
                     var row = el('div', 'ws-ack-person');
                     var face = h.avatar(person, '1.6rem');
+                    face.classList.add('flex-shrink-0');
                     row.appendChild(face);
                     row.appendChild(el('span', 'flex-grow-1', person.name));
 
                     if (person.time) {
-                        row.appendChild(el('small', 'fg-secondary', person.time));
+                        var when = el('small', 'fg-secondary text-end flex-shrink-0', person.time);
+
+                        if (person.before_change) {
+                            when.appendChild(el('span', 'd-block', t('ack_before_change')));
+                        }
+
+                        row.appendChild(when);
                     }
 
                     body.appendChild(row);
                 });
             });
+
+            if (target.ack.can_again && (older || (data.unread || []).length)) {
+                var again = lookButton(h, 'pg-button pg-button-fill', t('ack_again'), 'bi-arrow-repeat');
+
+                again.addEventListener('click', function () {
+                    again.disabled = true;
+
+                    h.api('ws_ack_request', { message_id: target.id, on: 1, again: 1 }).then(function (answer) {
+                        h.hideOffcanvas(node);
+                        h.toast(t('ack_again_done'), 'success');
+                        done(answer);
+                    }).catch(function (error) {
+                        again.disabled = false;
+                        h.fail(error);
+                    });
+                });
+                footer.appendChild(again);
+                footer.classList.remove('d-none');
+            }
         }).catch(function (error) {
             h.hideOffcanvas(node);
             h.fail(error);
@@ -113,7 +146,7 @@
             count.title = t('ack_people');
             count.addEventListener('click', function (event) {
                 event.stopPropagation();
-                people(target.id, h);
+                people(target, h, done);
             });
         }
 
@@ -173,7 +206,7 @@
                 }
             }
 
-            view.drawPinBar();
+            view.drawBar();
         };
 
         if (pin.ack) {

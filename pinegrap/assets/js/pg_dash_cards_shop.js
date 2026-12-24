@@ -43,6 +43,9 @@
             sub.appendChild(change);
         }
         box.appendChild(sub);
+        if (data.basis) {
+            box.appendChild(el("p", "pg-dash-shop-sub", data.basis));
+        }
         return box;
     }
 
@@ -356,6 +359,12 @@
                 var more = el("a", "pg-dash-card-more", lane.more);
                 more.href = lane.url;
                 item.appendChild(more);
+            }
+            // What waits from before the lane's window, in no count.
+            if (lane.older) {
+                var older = el("a", "pg-dash-older", lane.older.text);
+                older.href = lane.older.url;
+                item.appendChild(older);
             }
             box.appendChild(item);
         });

@@ -9,13 +9,13 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 - The rest, and every narrowed goal, are counted by `pg_dashboard_v2_goal_sql()` (`cards/goals.php`, pure, the base-currency expression passed in), read by `pg_dashboard_v2_goal_value()`.
 
 ## How are New customers, Average order value, Returns and New members counted?
-- New customers: customers whose first complete or exported order falls in the span, keyed as the Customers Report keys them (folded billing e-mail, else the contact; `commerce/customer-value-report.md`). Live: a GROUP BY over every complete order, nothing stored.
+- New customers: customers whose first complete or exported order falls in the span, keyed as the Customers Report keys them (folded billing e-mail, else the contact; `commerce/customer-value-report.md`); a customer who gives an address later is counted once (`goal-new-customers-once.md`). Live, nothing stored.
 - Average order value: base total of complete and exported orders over their count, in whole units (`pg_dashboard_v2_goal_average()`, 0 with no order); shown as money like Revenue.
 - Returns: return requests (`order_returns.requested_at`) made in the span, whatever became of them.
 - New members: accounts of the User role (3) made in the span (`user.user_created`, 0 on accounts older than the stamp, so never counted).
 
 ## What may "Only for" narrow?
-- `pg_dashboard_v2_goal_narrowing()`: Form entries to one form (`forms.page_id`); Orders, Revenue and Average order value to one product group (orders holding a line of a product in it, directly in the group, not its sub-groups; revenue is those lines' price times quantity, before tax and shipping); Visits to one page (its views in `visitor_content_hourly` from the span's first hour); Comments to one page.
+- `pg_dashboard_v2_goal_narrowing()`: Form entries to one form (`forms.page_id`); Orders, Revenue and Average order value to one product group (orders holding a line of a product in it, directly in the group, not its sub-groups; revenue is those lines' price times quantity, before tax and shipping, without gift card lines: `commerce/gift-card-sales-apart.md`); Visits to one page (its views in `visitor_content_hourly` from the span's first hour); Comments to one page.
 - Stored as `only` (the record's id) on the goal, only on those metrics. The save checks the record still exists (`pg_dashboard_v2_goal_only_known()`: a form page, a page outside the Recycle Bin, a product group not recycled) and drops a goal whose record is gone, as it drops one on a metric no longer counted.
 - Drawn under the goal's figure as "Only for {name}", on Visits "Only for {name}, in page views" (also in the ring's label); a record deleted since reads "Only for a record that was deleted" and counts 0.
 

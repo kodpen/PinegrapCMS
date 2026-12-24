@@ -238,6 +238,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $google_analytics_web_property_id = $row['google_analytics_web_property_id'];
     $cookie_consent = (int) ($row['cookie_consent'] ?? 0);
     $cookie_consent_policy_url = (string) ($row['cookie_consent_policy_url'] ?? '');
+    // Known video players wait for the answer (includes/fn/consent_players.php).
+    $cookie_consent_players = pg_config_text(pg_consent_players_setting_name()) === '1';
     // Product feeds (2026.11.0, 11.0.4; includes/fn/product_feeds.php). The
     // group list the card offers is read by the card itself
     // (pg_product_feed_screen_groups()): it walks the catalogs, which only the
@@ -544,6 +546,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Marketplace orders too (11.0.62), off by default.
     $erp_auto_invoice_marketplace_ready = $erp_auto_invoice_ready && array_key_exists('erp_auto_invoice_marketplace', $row);
     $erp_auto_invoice_marketplace_checked = ((int) ($row['erp_auto_invoice_marketplace'] ?? 0) === 1) ? ' checked' : '';
+    // The day the books start: orders placed before it wait for no invoice.
+    $erp_books_start_ready = pg_schema_has('config_text');
+    $erp_books_start_date = pg_config_text('erp_books_start_date');
     // Checkout legal documents (11.0.1): the switch and the two templates. An
     // empty template is shown as the built-in one, so it is edited rather than
     // written from nothing.

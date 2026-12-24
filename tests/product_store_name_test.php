@@ -136,3 +136,18 @@ function test_product_pair_name_in_the_classic_quick_add_lists()
 		pg_assert_same(0, preg_match("/\\\$output_name = h\\([^;]*' - ';/", $source), $file . ' joins no empty name');
 	}
 }
+
+// A quick add option of the cart widget: a name with quotes or markup is
+// escaped once, a product without a name box has no dash.
+function test_product_pair_name_in_the_widget_quick_add_option()
+{
+	$text = function ($name, $short) {
+		$html = pg_cart_quick_add_option_html(5, pg_product_pair_name($name, $short) . ' ($25.00)', 'quantity', 0, 1, true);
+
+		return substr($html, strpos($html, '>') + 1, -strlen('</option>'));
+	};
+	pg_assert_same('ONLYSKU ($25.00)', $text('ONLYSKU', ''));
+	pg_assert_same('Only &quot;name&quot; &lt;b&gt; ($25.00)', $text('', 'Only "name" <b>'));
+	pg_assert_same('SKU-1 - Mug &amp; cup ($25.00)', $text('SKU-1', 'Mug & cup'));
+	pg_assert_same('', pg_product_pair_name('', null));
+}

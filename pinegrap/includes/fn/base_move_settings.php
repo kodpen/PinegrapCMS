@@ -107,6 +107,7 @@ function pg_base_move_settings_texts()
         'referral_reward' => 'minor',
         'referral_smallest' => 'minor',
         'credit_points_smallest' => 'minor',
+        'erp_remainder_limit' => 'minor',
         'credit_points_per_unit' => 'points',
     );
 }
@@ -693,6 +694,7 @@ function pg_base_move_settings_names()
         'credit_points_per_unit' => lang('Reward points'),
         'erp_auto_invoice_min_total' => lang('Accounting bounds'),
         'erp_notify_collection_min' => lang('Accounting bounds'),
+        'erp_remainder_limit' => lang('Accounting bounds'),
         'erp_efatura_web_threshold' => lang('Accounting bounds'),
         'erp_efatura_general_threshold' => lang('Accounting bounds'),
         'merchant_shipping_rate' => lang('Shipping fee in search results'),

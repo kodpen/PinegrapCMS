@@ -99,7 +99,6 @@ $comments = db_items(
         page_id,
         item_id,
         item_type,
-        created_user_id,
         publish_date_and_time
     FROM comments
     WHERE
@@ -130,28 +129,7 @@ foreach ($comments as $comment) {
 
     send_comment_email_to_administrators($comment['id']);
 
-    // The record's submitter is mailed only when someone else wrote the
-    // comment, as on Edit Comment and the API.
-    $record_id = pg_comment_record_id($comment['item_type'], $comment['item_id']);
-
-    if ($record_id > 0) {
-        $submitter = db_item(
-            "SELECT
-                page.comments_submitter_email_page_id,
-                forms.user_id AS submitter_user_id
-            FROM page
-            LEFT JOIN forms ON forms.id = '" . $record_id . "'
-            WHERE page.page_id = '" . (int) $comment['page_id'] . "'");
-
-        if (
-            $submitter
-            && pg_comment_submitter_mail_due($comment['item_type'], $comment['item_id'], $submitter['comments_submitter_email_page_id'], (int) $comment['created_user_id'], (int) $submitter['submitter_user_id'])
-        ) {
-            send_comment_email_to_custom_form_submitter($comment['id']);
-        }
-    }
-
-    send_comment_email_to_watchers($comment['id']);
+    pg_comment_announce($comment['id']);
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it
@@ -170,6 +148,16 @@ if ($comments_published) {
     log_activity(lang(array('string' => 'general job published {var:1} scheduled comment(s)', 'vars' => array(pg_format_number($comments_published, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('comment_announcements');
+try {
+// Published comments whose announcement to the topic's author and followers
+// was cut off with the request that published them
+// (includes/fn/comment_announce.php).
+pg_comment_announce_missed();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -323,6 +311,18 @@ if (ECOMMERCE && function_exists('pg_eu_vat_rate_notice_run')) {
     pg_eu_vat_rate_notice_run();
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('automatic_mail_wait');
+try {
+// Automatic e-mails that wait for a campaign job switched off or not running:
+// one bell line for the managers (includes/fn/automatic_mail_wait.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+pg_automatic_mail_bell_run(time());
+
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -658,8 +658,9 @@ if (
     // order is left out by the query, so it never takes a place in the batch,
     // and so is a cash-on-delivery order: it expects no transfer. A restored
     // order counts its days from the restore, and a booking's deposit is paid
-    // on arrival.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'limit' => $cancel_limit);
+    // on arrival. An order invoiced outside Pinegrap has an invoice, as one
+    // invoiced here does.
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
@@ -2054,6 +2055,13 @@ if (
     // wait for the dispatcher's rotation. One small read when none is due.
     if (ws_enabled() && function_exists('ws_agent_wakes_due') && ws_agent_wakes_due()) {
         ws_agent_wakes_run();
+    }
+
+    // The messages that wait at an agent's hourly brake
+    // (includes/workspace/agent_wait.php): given to it once the hour has
+    // room, on every tick. One small read when none waits.
+    if (ws_enabled() && function_exists('ws_agent_waiting_run')) {
+        ws_agent_waiting_run();
     }
 
     // The tags of the notes and workflow table rows saved before ws_refs

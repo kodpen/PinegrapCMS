@@ -279,7 +279,8 @@ function pg_assistant_panel_place($asked)
  * head (a back arrow on a phone, the title, "Watch my screen" pressed as
  * the session keeps it, "Open in Workspace", the place of "More", Close),
  * the Context row, the about line, the talk with its reading line until
- * assistant_talk_open answers, and the foot the writing box is drawn in.
+ * assistant_talk_open answers, the place of a card that came from outside
+ * the talk (ai_screen_outside.php), and the foot the writing box is drawn in.
  *
  * @param bool   $open   open for this session
  * @param string $screen pg_assistant_panel_screen()
@@ -309,6 +310,7 @@ function pg_assistant_panel_column($open, $screen)
             <div class="pg-assistant-talk">
                 <p class="pg-text-meta pg-assistant-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>' . h(lang('Loading...')) . '</span></p>
             </div>
+            <div class="pg-assistant-outside" hidden></div>
             <div class="pg-assistant-foot" hidden></div>
         </aside>';
 }
@@ -1171,7 +1173,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('card' => $done['card']) + $job())
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1196,7 +1198,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'bulk', 'flow_url', 'left'))) + $job())
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 

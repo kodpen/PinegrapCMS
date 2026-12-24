@@ -331,7 +331,7 @@ function ws_events_catalog()
         $catalog += array(
             'booking.created'     => array('label' => lang('A booking is made'), 'when' => lang('When a booking is made'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.confirmed'   => array('label' => lang('A booking is confirmed'), 'when' => lang('When a booking is confirmed'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
-            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
+            'booking.rescheduled' => array('label' => lang('A booking is moved'), 'when' => lang('When a booking is moved to another time or staff member'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.cancelled'   => array('label' => lang('A booking is cancelled'), 'when' => lang('When a booking is cancelled'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
             'booking.completed'   => array('label' => lang('A booking is done'), 'when' => lang('When staff mark a booking done'), 'record' => 'booking', 'right' => 'member', 'filter' => ''),
         );
@@ -1884,10 +1884,12 @@ function ws_events_form_values($form_ids, $limit = 0)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
     $fields = array();
 
     foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data, form_data.file_id,
-            form_fields.label, form_fields.type, form_fields.office_use_only
+            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         WHERE form_data.form_id IN (" . implode(',', $form_ids) . ")
@@ -1907,7 +1909,14 @@ function ws_events_form_values($form_ids, $limit = 0)
         } elseif ($type === 'signature') {
             $value = lang('(signed)');
         } else {
-            $value = trim(preg_replace('/\s+/u', ' ', (string) $row['data']));
+            $value = (string) $row['data'];
+
+            // A rich text answer as text; a "<" typed into a plain field stays.
+            if (($type === 'text area') && pg_form_answer_is_rich($value, (string) ($row['data_type'] ?? ''), (int) ($row['wysiwyg'] ?? 0) === 1)) {
+                $value = pg_form_rich_answer_text($value);
+            }
+
+            $value = trim(preg_replace('/\s+/u', ' ', $value));
         }
 
         if (($value === '') || ($label === '')) {
@@ -2008,7 +2017,8 @@ function ws_form_cards_html($body, $refs)
 
 /**
  * The customer of an order, as the channels name customers: its contact,
- * the user who placed it, its current account.
+ * the account that bought it (pg_order_rights_user_id(): of a counter sale
+ * the buyer's, not the cashier's), its current account.
  *
  * @param int $order_id
  * @return array contact_id, user_id, erp_account_id
@@ -2016,11 +2026,12 @@ function ws_form_cards_html($body, $refs)
 function ws_watch_order_customer($order_id)
 {
     $erp = function_exists('pg_schema_has') && pg_schema_has('orders', 'erp_account_id');
-    $row = db_item("SELECT contact_id, user_id" . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
+    $row = db_item("SELECT contact_id, user_id" . ($type ? ', type' : ", '' AS type") . ($erp ? ', erp_account_id' : '') . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
     return array(
         'contact_id'     => is_array($row) ? (int) $row['contact_id'] : 0,
-        'user_id'        => is_array($row) ? (int) $row['user_id'] : 0,
+        'user_id'        => is_array($row) ? pg_order_rights_user_id($row) : 0,
         'erp_account_id' => (is_array($row) && $erp) ? (int) $row['erp_account_id'] : 0,
     );
 }

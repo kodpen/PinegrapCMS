@@ -4,16 +4,17 @@ description: custom_form field derivation on the server, per-page ids map and it
 ---
 
 ## Where is the field list derived?
-- **Only on the server.** `_pg_cf_controls($tree, $page_id)` produces the field list; `pg_cf_reconcile_page_form($page_id, $user_id, $settings)` reads the page's own form widgets on every page save, gives `pg_cf_sync_page_form()` the **complete list** (deletion included) and stamps dispatched ids back into the widget tree (`_pg_cf_stamp_ids`). The save response carries `forms[]`; the client writes it into its cache with `_cfAdoptIds` (does not dirty it).
+- **Only on the server.** `_pg_cf_controls($tree, $page_id)` produces the field list; `pg_cf_reconcile_page_form($page_id, $user_id, $settings)` reads the page's own form widgets on every page save.
+- It gives `pg_cf_sync_page_form()` the **complete list** (deletion included; a field with answers only with a word for it, `designed-form-answers-kept.md`) and stamps dispatched ids back into the widget tree (`_pg_cf_stamp_ids`). The save response carries `forms[]`; the client writes it into its cache with `_cfAdoptIds` (does not dirty it).
 - Client `_cfFieldsOf()` is the twin of the same read and **only feeds the panel**. Label, type and grouping rules must match on both sides; change one, change the other.
 - **Save order:** `_flushDirtyShared()` returns a promise and `_saveAjaxImpl` awaits it. Page save reads the widget tree from the server, so it cannot overtake the widget update.
-- A page without a form widget: its form is untouched (deleting it is not this function's job). Widget present but no controls => list empty and fields are deleted (with warning).
+- A page without a form widget: its form is untouched (deleting it is not this function's job). Widget present but no controls => list empty and fields are deleted (those with answers after a question).
 - Information and signature rows are never deleted by the sync: no designed control carries them, a classic layout beside the widget still prints them (W22b), and a signature's evidence stays.
 
 ## How does the per-page `ids` map work?
-- The widget is a shared component; it can stand in "new form" mode on two pages, each with its own rows: `_cf.ids[page_id]`. Ids not belonging to the page are ignored; matching is by name.
+- The widget is a shared component; it can stand in "new form" mode on two pages, each with its own rows: `_cf.ids[page_id]`. Ids not belonging to the page are ignored; matching is then by name. All stamped ids are read before any name (#19170): a new control given a renamed field's old name took that field's row and answers.
 - Its pages share one form name and the lists, the dashboard and the API hold them as one form by that name; each page keeps its own row, fields and submissions (`custom-form-shared-name.md`, owner 2026-12-04).
-- Rename keeps the id (submissions stay linked, `ui/form-changed-after-answers.md`) and moves the other fields' "Required when" / "Shown when" rules that name it (`_cfRenameField()`, #11453); a removed control's row is deleted with `deleted` / `lost_values`; a copied text control is renamed by `_cfEnsureNames` and drops its id.
+- Rename keeps the id (submissions stay linked, `ui/form-changed-after-answers.md`) and moves the other fields' "Required when" / "Shown when" rules that name it (`_cfRenameField()`, #11453); a removed control's row is deleted with `deleted` / `lost_values` (answers, not empty rows); a copied text control is renamed by `_cfEnsureNames` and drops its id.
 - **PHP round-trip trap:** `json_decode(..., true)` turns empty `{}` into an empty array, `json_encode` writes `[]`, and a key set on a JS `[]` is lost in stringify. `_cfRec()` and `_cfAdoptIds()` treat an array as empty and replace it with `{}`. Never leave `_cf` / `ids` empty.
 
 ## How are names and groups assigned (`_cfEnsureNames`)?

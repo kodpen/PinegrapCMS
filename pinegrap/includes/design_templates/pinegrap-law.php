@@ -202,7 +202,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.3.7',
+    'version'     => '1.3.9',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.

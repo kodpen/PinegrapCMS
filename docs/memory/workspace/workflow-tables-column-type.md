@@ -20,7 +20,7 @@ description: Changing a workflow table column's type (wtable_retype.php, PR #851
 
 ## How is it written?
 - `ws_wtable_column_retype()`: one transaction; rows and binned rows read once `FOR UPDATE`, checked, each changed row written with its revision moved on (so an open edit form answers `changed_meanwhile`), the column updated, `ws_wtable_columns_changed()`. Refused, `ROLLBACK`. No `workspace.wtable.row.*` event.
-- What flows typed for the column converts in the same transaction, or refuses the change: `workflow-tables-type-change-flows.md`.
+- What flows typed for the column converts in the same transaction, or refuses the change: `workflow-tables-type-change-flows.md`. So does the Filter of a Data widget on the site: `workflow-tables-type-change-widgets.md`.
 - Conditions of rollups that read the column are written in the new type (`ws_wtable_retype_rollups()`).
 
 ## Where is it offered?

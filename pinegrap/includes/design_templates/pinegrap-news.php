@@ -23,6 +23,9 @@
  * control panel (office-use-only fields). A record is public only while its
  * Status is "Live on the site" and its publication time is set and has come:
  * every public list and the article page carry those three filters ($live).
+ * Its "Updated at" field, filled for a change worth telling, shows beside
+ * the publication time; its "Video" field, an address, puts the video's
+ * play button on the article page (includes/fn/record_video_update.php).
  *
  * The look ships in the template's User Styles: a few of the ready-made
  * blocks' rules (pg_design_template_user_styles()) and the template's own
@@ -985,13 +988,26 @@ $card_dateline = function ($class = '', $sample = null) use ($el, $span, $bind) 
         $span($sample !== null ? $sample : lang('Denver'), 'pg-field-value', lang('Value'), $bind('dateline')),
     ));
 };
-// How long ago the article went live ("2 hours ago").
-$card_time = function ($class = '') use ($span, $bind_date) {
-    return $span(lang('2 hours ago'), $class, lang('Time'), $bind_date('publish_date', 'relative'));
-};
 // A dot between two details, silent to screen readers.
 $dot = function () use ($span, $attr) {
     return $span('·', 'mx-1', lang('Separator'), array('_attrs' => array($attr('aria-hidden', 'true'))));
+};
+// "· Updated: 5 minutes ago", gone unless an editor gave the article an
+// update time later than its publication. The article page ($exact) prints
+// the site's own date and time, as beside the publication.
+$updated_time = function ($exact = false) use ($el, $span, $dot, $bind, $bind_date) {
+    return $el('span', 'pg-hide-if-empty', lang('Updated'), array(
+        $dot(),
+        $span(lang('Updated:'), 'me-1', lang('Label')),
+        $span($exact ? lang('Date') : lang('5 minutes ago'), 'pg-field-value', lang('Value'), $exact ? $bind('updated_at') : $bind_date('updated_at', 'relative')),
+    ));
+};
+// How long ago the article went live ("2 hours ago"), and was updated.
+$card_time = function ($class = '') use ($el, $span, $bind_date, $updated_time) {
+    return $el('span', $class, lang('Time'), array(
+        $span(lang('2 hours ago'), '', lang('Publication time'), $bind_date('publish_date', 'relative')),
+        $updated_time(),
+    ));
 };
 // "· 4 min read", gone when the editors left the reading time empty: the
 // words around the value do not keep it on the page. The number and its
@@ -1134,6 +1150,10 @@ $desk_row = function ($with_writer, $public = false) use ($el, $span, $icon, $bi
         $span(lang('Goes live:'), '', lang('Label')),
         $span(lang('Date'), 'pg-field-value', lang('Value'), $bind('publish_date')),
     ), 'pg-hide-if-empty d-inline-flex align-items-center gap-1');
+    $details[] = $detail('bi-arrow-repeat', lang('Updated'), array(
+        $span(lang('Updated:'), '', lang('Label')),
+        $span(lang('Date'), 'pg-field-value', lang('Value'), $bind('updated_at')),
+    ), 'pg-hide-if-empty d-inline-flex align-items-center gap-1');
     $details[] = $detail('bi-chat-left-text', $public ? lang('Reader comments') : lang('Messages'), array(
         $span('2', 'fw-semibold', lang('Number'), $bind('number_of_comments')),
         $span($public ? lang('reader comments') : lang('messages'), '', lang('Label')),
@@ -1171,6 +1191,16 @@ $record_words = function ($label, $sample, $token) use ($el, $para, $bind) {
         $el('div', 'pg-field-value', lang('Value'), array(), array_merge(array('text' => $sample), $bind($token))),
     ));
 };
+// The record's video: a play button of the player's size (16:9 at every
+// width), which puts the service's player there when it is pressed; gone
+// without a video.
+$video_player = function ($class) use ($el, $bind) {
+    return $el('div', trim('rounded overflow-hidden pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
+        array('text' => lang('The video plays here.')), $bind('video__player')));
+};
+// What stands where a record has no video to play: the cover photo gives its
+// place to the player, its caption and credit stay.
+$without_video = array('_bindings' => array('show_if' => 'video__player'), '_bindParams' => array('show_if' => array('op' => 'empty', 'value' => '')));
 // The name of whoever sent the contact form.
 $person_name = function () use ($span, $bind) {
     return array(
@@ -2455,11 +2485,13 @@ $pages[] = array(
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Editors: under Content and Forms, tick the private folder and switch on Reach the data submitted through forms. Administrators, designers and managers need neither.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Tips and contact messages belong to the public folder. Editors read tips and open their attachments on this page; to open a tip in the control panel or to answer messages in the inbox, an editor also needs the public folder ticked, which lets them change the public pages too.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('To publish: open the article, press Change Status, choose "Live on the site" and a publication time, save, then write a message under the article. That message is the e-mail the author gets.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('To tell readers that a live article changed, fill in "Updated at" under Change Status: the article and the lists show it beside the publication time, and search engines read it as the date of the change. A corrected comma needs none.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('A video goes into the "Video" field, as the address of its YouTube or Vimeo page. A player pasted into the text is not printed. Watch the video before you set the article live.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Before you set an article live, check its text and the name on the byline: the byline decides which writer\'s page and feed the article joins.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The newest Lead Story is the large one on the front page.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('If you rename a status in the control panel, change the list filters with it; otherwise articles leave the site.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Site search changes only when the index is rebuilt: after a scheduled article goes live, and after you take an article off the site, run Update Search Index in the control panel. Until then search shows the old state, and an old headline also matches every page that showed it in the breaking strip, the most read box or the newest articles.'))),
-                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The article\'s structured data names the time it reached the desk, not the publication time, and the byline as the author; the RSS feeds date and order articles by the time they went live.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Search engines, shared links and the RSS feeds date an article by the time it went live; search engines read the byline as its author.'))),
                                 $el('li', '', lang('Note'), array(), array('text' => lang('A photo uploaded with an article opens only for the newsroom while the article is not live. Pictures that an author\'s text loads from other sites are fetched when you open the piece.'))),
                             )),
                         )),
@@ -2588,7 +2620,9 @@ $sample_articles = array(
             lang('The city council approved a plan to plant 10,000 street trees over the next five years, starting in the neighborhoods with the least shade.'),
             lang('Residents can ask for a tree in front of their home through the city\'s website. Crews will water each new tree for its first two years.'),
             lang('The plan is paid for from the parks budget and a state grant, council members said.'),
-        ), 'street-trees', lang('trees, city council')),
+        ), 'street-trees', lang('trees, city council'),
+        // Updated an hour and a half after it went live.
+        array('updated_at' => date('Y-m-d H:i', pg_design_template_now() - 1800))),
     $sample_article(1, 'us', 1, false, lang('Denver'), 'Jane Cooper', 5,
         lang('New light-rail line opens nine stations across downtown'),
         lang('Thousands rode the first trains on opening day, as the line links the river district with the university campus.'),
@@ -2645,8 +2679,11 @@ $sample_articles = array(
         array(
             lang('The city\'s book fair opened its doors with 600 publishers, the most in its history, and ten days of readings and talks.'),
             lang('Small presses have a hall of their own this year, and the children\'s floor offers drawing and writing workshops every morning.'),
+            lang('The children\'s floor also shows a short animated film every afternoon; the open film "Big Buck Bunny" starts the week.'),
             lang('Entry is free on weekdays before noon.'),
-        ), 'book-fair', lang('books, festivals')),
+        ), 'book-fair', lang('books, festivals'),
+        // Big Buck Bunny, the Blender Foundation's open film.
+        array('video' => 'https://www.youtube.com/watch?v=aqz-KE-bpKQ')),
     $sample_article(8, 'opinion', 0, false, '', 'Nora Whitfield', 5,
         lang('What a city remembers when the trains arrive'),
         lang('A new rail line is a timetable, but also a promise about who gets to be on time.'),
@@ -3192,6 +3229,7 @@ $widgets = array(
                                             $record_detail(lang('Name on the byline'), $writer_name('Jane Cooper'), 'byline', false, 'fw-semibold'),
                                             $record_detail(lang('Dateline (city)'), lang('Denver'), 'dateline', true),
                                             $record_detail(lang('Publication date and time'), lang('Date'), 'publish_date', true, 'fw-semibold'),
+                                            $record_detail(lang('Updated'), lang('Date'), 'updated_at', true, 'fw-semibold'),
                                             $record_detail(lang('Sent'), lang('Date'), 'submitted_date_and_time'),
                                             $record_detail(lang('Reference Code'), 'ABC123', 'reference_code', false, 'font-monospace'),
                                         )),
@@ -3199,6 +3237,8 @@ $widgets = array(
                                 )),
                                 $record_words(lang('Summary'), lang('Planting begins in the neighborhoods with the least shade, and residents can ask for a tree in front of their home.'), 'summary'),
                                 $record_words(lang('A note for the editors'), lang('I can add a photo of the council vote if you need one.'), 'note_to_editors'),
+                                // The address alone: the player waits for the live article.
+                                $record_words(lang('Video'), 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'video'),
                                 $record_words(lang('Correction'), lang('An earlier version of this article gave the wrong month for the survey\'s start.'), 'correction'),
                                 $para(lang('Article text'), 'small fw-semibold text-body-secondary mb-2'),
                                 $el('div', 'pn-body mw-100 p-4 border mb-4', lang('Article text'), array(), array_merge(
@@ -3333,7 +3373,7 @@ $widgets = array(
         array($el('div', 'list-group', lang('News Article List'), array($loop(array($desk_row(true)))))),
         array(
             'search_enabled' => true,
-            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags'),
+            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags', 'reference_code'),
             'search_width'   => 'full',
             'search_label'   => lang('Search by headline, writer, section or status…'),
         )),
@@ -3668,7 +3708,7 @@ $breaking_cfg = array_merge($pub, array(
     'empty_message'  => lang('No breaking news right now.'),
 ));
 unset($breaking_cfg['order_by_2_field'], $breaking_cfg['order_by_2_direction']);
-$ticker_tree = function ($copy) use ($el, $span, $icon, $attr, $bind, $bind_date, $widget_root, $loop) {
+$ticker_tree = function ($copy) use ($el, $span, $icon, $attr, $bind, $card_time, $widget_root, $loop) {
     $item_extra = array('href' => '#', '_bindings' => array('href' => 'form_item_view'));
     if ($copy) $item_extra['_attrs'] = array($attr('tabindex', '-1'));
     $group_extra = $copy ? array('_attrs' => array($attr('aria-hidden', 'true'))) : array();
@@ -3676,7 +3716,7 @@ $ticker_tree = function ($copy) use ($el, $span, $icon, $attr, $bind, $bind_date
         $el('div', 'pg-marquee-group gap-4 pe-4' . ($copy ? ' pg-marquee-copy' : ''), $copy ? lang('Marquee Copy') : lang('Marquee Group'), array(
             $loop(array(
                 $el('a', 'pn-breaking-item small fw-semibold text-nowrap text-reset text-decoration-none', lang('Headline Link'), array(
-                    $span(lang('2 hours ago'), 'pn-breaking-time me-2', lang('Time'), $bind_date('publish_date', 'relative')),
+                    $card_time('pn-breaking-time me-2'),
                     $span(lang('City council approves a plan to plant 10,000 street trees'), 'pn-breaking-title', lang('Headline'), $bind('title')),
                 ), $item_extra),
                 $icon('bi-dot', 'text-body-secondary'),
@@ -3876,9 +3916,8 @@ $widgets['author_list'] = $article_list('author', 12, 0, array($f('byline', 'is 
         $el('div', '', lang('News Stories'), array($loop(array($river('h3', 'section', $sample_articles[0]))))),
     ), $show_when('has_filter_value'))),
     array('filter_title' => lang('Articles by {value}')));
-// Under the article: the four newest live articles (the open one may be
-// among them: a list cannot leave the record of the page out).
-$widgets['article_more'] = $article_list('blog_post', 4, 4, array(),
+// Under the article: the four newest live articles but the one being read.
+$widgets['article_more'] = $article_list('blog_post', 4, 4, array($f('reference_code', 'is not equal to', '', 'shown record', '')),
     lang('No other articles yet.'),
     array($row(array($loop(array($col(array($story_card()), '', '3', '', '6')))), '3', '', 'g-lg-4')));
 
@@ -3935,14 +3974,18 @@ $widgets['blog_post'] = array(
                                 $dot(),
                                 $span(lang('Date'), 'pg-field-value text-body-secondary', lang('Value'), $bind('publish_date')),
                             )),
+                            $updated_time(true),
                             $reading_time(),
                         )),
                     )),
                     $listen(),
                     $el('figure', 'mb-4 pg-hide-if-empty', lang('Cover Image'), array(
-                        $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
-                            $image($photo('light-rail', 1200, 675), lang('New light-rail line opens nine stations across downtown'),
-                                'img-fluid w-100 rounded object-fit-cover pg-ratio-16x9', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                        $el('div', 'pg-field-value', lang('Photo or video'), array(
+                            $el('span', 'd-block', lang('Picture Frame'), array(
+                                $image($photo('light-rail', 1200, 675), lang('New light-rail line opens nine stations across downtown'),
+                                    'img-fluid w-100 rounded object-fit-cover pg-ratio-16x9', array('_bindings' => array('src' => 'cover_image', 'alt' => 'title'))),
+                            ), $without_video),
+                            $video_player(''),
                         )),
                         $el('figcaption', 'small text-body-secondary mt-2', lang('Caption'), array(
                             $el('span', 'pg-hide-if-empty', lang('Photo caption'), array(
@@ -4143,10 +4186,13 @@ $widgets['article_form'] = array(
             $field('nw-body', lang('Article text'), $textarea('nw-body', 'body', 18, true, '', array('wysiwyg' => true))),
             $field_help('nw-tags', lang('Topics'), $input('nw-tags', 'text', 'tags', 'off', false), lang('Separate them with commas.')),
         )),
-        $fieldset(lang('Photo'), array(
+        $fieldset(lang('Photo and video'), array(
             $field('nw-cover', lang('Cover Image'), pg_cf_with_role($file('nw-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('nw-caption', lang('Photo caption'), $input('nw-caption', 'text', 'image_caption', 'off', false)),
             $field('nw-credit', lang('Photo credit'), $input('nw-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
+            $field_help('nw-video', lang('Video'), $input('nw-video', 'text', 'video', 'off', false,
+                array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
+                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It takes the photo\'s place in the article; the lists keep the photo.')),
         )),
         $fieldset(lang('About you'), array(
             $field('nw-byline', lang('Name on the byline'), $input('nw-byline', 'text', 'byline', 'name', true, array(), array('placeholder' => lang('Your name as readers see it')))),
@@ -4160,6 +4206,8 @@ $widgets['article_form'] = array(
         // For the editors only.
         $field('nw-status', lang('Status'), $office($select('nw-status', 'status', '', $statuses, false, $statuses[0]))),
         $field('nw-publish', lang('Publication date and time (a future time schedules it)'), $office($input('nw-publish', 'datetime-local', 'publish_date', '', false))),
+        $field('nw-updated', lang('Updated at (for a change worth telling; shown beside the publication time)'), $office($input('nw-updated', 'datetime-local', 'updated_at', '', false,
+            array('rules' => array('kind' => array('is' => 'updated', 'after' => 'publish_date')))))),
         $field('nw-placement', lang('Front page placement'), $office($select('nw-placement', 'placement', '', $placements, false, $placements[0]))),
         $field('nw-breaking', lang('Breaking news (shown in the strip for two days)'), $office($select('nw-breaking', 'breaking', '', array(lang('No'), lang('Yes')), false, lang('No')))),
         $field('nw-reading-time', lang('Reading time (minutes)'), $office($input('nw-reading-time', 'text', 'reading_time', 'off', false, array(), array('inputmode' => 'numeric')))),
@@ -4549,7 +4597,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.5.5',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

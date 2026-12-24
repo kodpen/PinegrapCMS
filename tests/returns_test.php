@@ -22,7 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The seven statuses, in the order a return goes through them.
 function test_returns_statuses()
 {
-	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed'), pg_return_statuses());
+	pg_assert_same(array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back'), pg_return_statuses());
 
 	pg_assert_same('approved', pg_return_status(' Approved '), 'case and spaces');
 	pg_assert_same('', pg_return_status('cancelled'), 'not a return status');
@@ -36,10 +36,11 @@ function test_returns_staff_moves()
 		'requested' => array('approved', 'rejected', 'closed'),
 		'approved'  => array('shipped', 'received', 'closed'),
 		'shipped'   => array('received', 'closed'),
-		'received'  => array('refunded', 'closed'),
+		'received'  => array('refunded', 'closed', 'given_back'),
 		'refunded'  => array('closed'),
 		'rejected'  => array(),
-		'closed'    => array(),
+		'closed'    => array('given_back'),
+		'given_back' => array(),
 	);
 
 	foreach ($allowed as $from => $targets) {
@@ -162,6 +163,24 @@ function test_returns_window_from_ship_date()
 	$expected_only = pg_return_window(array('ship_date' => '0000-00-00', 'delivery_date' => '2026-10-08'), '2026-10-04');
 	pg_assert_same('2026-10-08', $expected_only['delivered'], 'only an expected date');
 	pg_assert_true($expected_only['estimated']);
+}
+
+// With no date at all the day the parcel was sent stands in for the ship
+// date; any other date goes before it, and a reported arrival replaces it.
+function test_returns_window_from_the_day_the_parcel_was_sent()
+{
+	$window = pg_return_window(array('ship_date' => '0000-00-00', 'delivery_date' => '0000-00-00', 'parcel_sent' => '2026-10-01'), '2026-10-04');
+
+	pg_assert_same('2026-10-04', $window['delivered'], 'three days after it was sent');
+	pg_assert_true($window['estimated'], 'estimated');
+	pg_assert_same('2026-10-18', $window['deadline']);
+
+	$dated = pg_return_window(array('ship_date' => '2026-09-20', 'parcel_sent' => '2026-10-01'), '2026-10-04');
+	pg_assert_same('2026-09-23', $dated['delivered'], 'a ship date goes first');
+
+	$arrived = pg_return_window(array('delivered' => '2026-10-20', 'parcel_sent' => '2026-10-01'), '2026-10-21');
+	pg_assert_same('2026-11-03', $arrived['deadline'], 'counted again from the reported day');
+	pg_assert_false($arrived['estimated'], 'known');
 }
 
 // The parcels of a delivery: delivered when every one of them arrived, on the

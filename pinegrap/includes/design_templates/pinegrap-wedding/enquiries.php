@@ -347,7 +347,7 @@ $mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_pa
     return $mail_box(array(
         $mail_line(lang('Package'), array($span($sample_package, '', lang('Package'), $bind('package')))),
         $mail_line(lang('Planning'), array($span($sample_service, '', lang('Service'), $bind('service')))),
-        $mail_line(lang('Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
+        $mail_line(lang('Venue Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
         $mail_line(lang('Wedding Date'), array($span($sample_date, '', lang('Wedding Date'), $bind('wedding_date')))),
         $mail_line(lang('Season'), array($span($sample_season, '', lang('Season'), $bind('season')))),
         $mail_line(lang('Guests'), array($span('120', '', lang('Guests'), $bind('guests')))),
@@ -413,7 +413,7 @@ $enquiry_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by name, e-mail, package, space, season or status...'),
         );
@@ -454,7 +454,7 @@ $enquiry_widgets = array(
                 $col(array($field('wd-enq-package', lang('Package'), $select('wd-enq-package', 'package', '', $package_choices, false, end($package_choices), array('url_param' => 'package')))), '6'),
                 $col(array($field('wd-enq-service', lang('Planning'), $select('wd-enq-service', 'service', '', $service_choices, false, end($service_choices), array('url_param' => 'service')))), '6'),
             ), '3'),
-            $field('wd-enq-space', lang('Space'), $select('wd-enq-space', 'space', '', $space_choices, false, end($space_choices), array('url_param' => 'space')), 'mb-3',
+            $field('wd-enq-space', lang('Venue Space'), $select('wd-enq-space', 'space', '', $space_choices, false, end($space_choices), array('url_param' => 'space')), 'mb-3',
                 lang('Where you would like the ceremony or the dinner; we suggest the rest at the consultation.')),
             $row(array(
                 $col(array($field('wd-enq-date', lang('Wedding Date'), $input('wd-enq-date', 'date', 'wedding_date', 'off', false, array('rules' => array('min_date' => 'today'))), 'mb-3',
@@ -540,7 +540,7 @@ $enquiry_widgets = array(
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Package'), '', lang('Package'), $bound($sample_package, 'package')),
                                         $detail(lang('Planning'), '', lang('Service'), $bound($sample_service, 'service')),
-                                        $detail(lang('Space'), '', lang('Space'), $bound($sample_space, 'space')),
+                                        $detail(lang('Venue Space'), '', lang('Space'), $bound($sample_space, 'space')),
                                         $detail(lang('Wedding Date'), '', lang('Wedding Date'), $bound($sample_date, 'wedding_date')),
                                         $detail(lang('Season'), '', lang('Season'), $bound($sample_season, 'season')),
                                         $detail(lang('Guests'), '', lang('Guests'), $bound('120', 'guests')),

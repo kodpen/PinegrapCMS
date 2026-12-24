@@ -266,11 +266,11 @@ function test_workspace_task_fields_card_line_has_no_limit()
 	pg_assert_same(12, count(ws_task_field_card_parts($fields, $values)), 'none is left out');
 
 	$owner = array('id' => 5, 'channel_id' => 5, 'name' => 'Owner', 'type' => 'person', 'options' => array('card' => true), 'position' => 5);
-	$ayse = array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'username' => 'ayse');
+	$ayse = array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'initials' => 'AK', 'tone' => 3, 'username' => 'ayse');
 	$parts = ws_task_field_card_parts(array($owner), array('5' => 12), array(12 => $ayse));
 
 	pg_assert_same(array(array('name' => 'Owner', 'text' => 'Ayşe Kaya', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'person', 'user_id' => 12,
-		'person' => array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'gone' => false))), $parts, 'a person with the id and the face');
+		'person' => array('id' => 12, 'name' => 'Ayşe Kaya', 'avatar' => '/a.png', 'avatar_kind' => 'photo', 'initials' => 'AK', 'tone' => 3, 'gone' => false))), $parts, 'a person with the id and the face');
 	pg_assert_same(true, ws_task_field_card_parts(array($owner), array('5' => 13), array(13 => array('id' => 13, 'name' => 'Former member', 'avatar' => '', 'gone' => true)))[0]['person']['gone'], 'a person who left is said so');
 }
 
@@ -330,7 +330,7 @@ function test_workspace_task_fields_line_on_every_read()
 
 	$brief = pg_test_function_source('ws_task_brief');
 	pg_assert_true(strpos($brief, "'field_line'") !== false, 'the brief');
-	pg_assert_true(strpos(pg_test_function_source('ws_tasks_list'), 'ws_tasks_with_field_lines($rows)') !== false, 'a list reads them for all its rows at once');
+	pg_assert_true(strpos(pg_test_function_source('ws_tasks_with_parts'), 'ws_tasks_with_field_lines($rows)') !== false, 'a list reads them for all its rows at once');
 
 	$part = array('name' => 'Client', 'text' => 'Secret client', 'tone' => '', 'status' => false, 'tick' => false, 'type' => 'text', 'user_id' => 0, 'person' => null);
 	$card = array('kind' => 'task', 'number' => 'T-1', 'title' => 'Write', 'open' => true, 'field_line' => array($part), 'fields' => array('1' => 'Secret client'));
@@ -460,9 +460,9 @@ function test_workspace_task_fields_rename_escape_gives_up()
 }
 
 // A long value (a status choice holds 60 characters) stays on its line: the
-// task page's choice pill and the card's value end in an ellipsis with the whole text
-// as their title, instead of running past the drawer at phone width or
-// wrapping into a narrow box on the card.
+// task page's choice pill ends in an ellipsis with the whole text as its
+// title, instead of running past the drawer at phone width. A card's badge:
+// tests/workspace_task_field_badges_test.php.
 function test_workspace_task_fields_long_value_stays_on_its_line()
 {
 	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_fields.js');
@@ -473,12 +473,8 @@ function test_workspace_task_fields_long_value_stays_on_its_line()
 
 	pg_assert_true(strpos($js, "'ws-tr-status ws-tf-status'") !== false, 'the task page\'s status is the head\'s choice pill with its own class');
 	pg_assert_true(strpos($js, "h.el('span', 'ws-tf-ellipsis', row.text)") !== false, 'the pill\'s words are cut with an ellipsis');
-	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-ellipsis', part.text)") !== false, 'the card\'s value is cut with an ellipsis');
-	pg_assert_true(strpos($js, "k.el('span', 'ws-tf-part-name ws-tf-ellipsis', part.name)") !== false, 'a long field name is cut on the card too');
 	pg_assert_true(strpos($rule('.ws-tf-ellipsis'), 'text-overflow: ellipsis') !== false, 'the ellipsis rule');
 	pg_assert_true(strpos($rule('.ws-tf-status.ws-tr-status'), 'max-width: 100%') !== false, 'the pill never runs past its cell');
-	pg_assert_true(strpos($rule('.ws-tf-part'), 'max-width: 100%') !== false, 'a card part never runs past the card');
-	pg_assert_true(strpos($rule('.ws-tf-part-value'), 'min-width: 0') !== false, 'the card\'s value may shrink');
 }
 
 // A date field with the time, its picker on the task page: the calendar drawn open under the

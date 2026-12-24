@@ -8,7 +8,7 @@ module: returns, store_credit_refunds
 - Debits on the customer's account, no till movement, written by `erp_store_credit_given()` (`includes/erp/settlement.php`), all `kind = adjustment`, so no schema change:
   - gift card part (`return_gift_card`): `doc_type = gift_card`, at most what is left of the invoice's gift card credit;
   - payment part (`return_credit`): `doc_type = store_credit`, at most the order's money on the account.
-- Currency and rate are the invoice's; the last piece of a gift card credit takes the rest of its base value (`erp_credit_take()`). `doc_id` is the invoice's latest standing return, else the invoice.
+- Currency and rate are the invoice's (an order paid in another one: erp-store-credit-other-currency.md); the last piece of a gift card credit takes the rest of its base value (`erp_credit_take()`). `doc_id` is the invoice's latest standing return, else the invoice.
 - The settlements stay: the invoice was paid, its return takes it back.
 - Why: the return document credited the whole sale while the gift card's and the receipt's credits stood, so the shop seemed to owe what the card had already given back. Symptom: the account in credit by the whole refund, and the order's Refund step offering the payment again.
 - `manual` and `driver` refunds post nothing here: their money out is recorded as a payment.

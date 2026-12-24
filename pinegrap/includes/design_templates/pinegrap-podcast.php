@@ -234,7 +234,7 @@ $podcast_css = implode("\n", array(
 
 return array(
     'name'        => lang('Podcast Network'),
-    'version'     => '2.2.4',
+    'version'     => '2.2.6',
     'framework'   => 'bootstrap5',
     'order'       => 141,
     'icon'        => 'bi-mic',

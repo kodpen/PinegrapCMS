@@ -371,18 +371,31 @@ $consultation_pages[] = array_merge($mail_settings, array(
     'title' => lang('Application Received E-mail'),
     'tree'  => $mail_page(array($widget('email_application_client'))),
 ));
-// A new message or reply: sent to the client of a consultation, the sender
-// of a conversation and the visitors watching a page. Its Comments widget
-// draws the comment in the card of mail.php; the System region after it
-// keeps the fixed comment for an e-mail the widget does not draw.
+// A new message or reply: sent to the client of a consultation and the
+// sender of a conversation. Its Comments widget draws the comment in the
+// card of mail.php; the System region after it keeps the fixed comment for
+// an e-mail the widget does not draw.
 $consultation_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your consultation, a conversation or an insight. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$consultation_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -736,7 +749,7 @@ $consultation_widgets = array(
             'order_by_field'      => 'submitted_date_and_time',
             'order_by_direction'  => 'DESC',
             'search_enabled'      => true,
-            'search_fields'       => array('first_name', 'last_name', 'company', 'other_party', 'practice_area', 'lawyer', 'status'),
+            'search_fields'       => array('first_name', 'last_name', 'company', 'other_party', 'practice_area', 'lawyer', 'status', 'reference_code'),
             'search_width'        => 'half',
             'search_label'        => lang('Search by client, other party, area, lawyer or status...'),
             'empty_message'       => lang('No consultation requests yet.'),
@@ -896,6 +909,20 @@ $consultation_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

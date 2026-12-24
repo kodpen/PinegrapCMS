@@ -360,6 +360,14 @@ function pg_dashboard_ops_shipping()
         $output_rows .= '<a class="pg-filter-more" href="' . h(pg_dashboard_ops_shipping_list_url($window_days, time())) . '">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
     }
 
+    // What waits from before the window: a quiet line, in no count.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    $older = pg_older_orders_line($scope['since']);
+
+    if ($older !== null) {
+        $output_rows .= '<a class="pg-filter-more fg-2" href="' . h($older['url']) . '">' . h($older['text']) . ' <i class="bi bi-arrow-right-short" aria-hidden="true"></i></a>';
+    }
+
     // Twelve slots is a readable meter at the narrowest column; past that the
     // count carries the magnitude and the meter just reads as full.
     $meter = '';
@@ -699,8 +707,8 @@ function pg_dashboard_ops_stock()
     // A picture deleted in the File Manager leaves image_name behind; the
     // badge then keeps its icon instead of an empty <img>.
     $thumb = function ($row, $icon) {
-        return (!empty($row['image_name']) && is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name'])))
-            ? '<img src="' . PATH . h($row['image_name']) . '" alt="">'
+        return (!empty($row['image_name']) && ((pg_product_picture_outside($row['image_name']) !== '') || is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name']))))
+            ? '<img src="' . h(pg_product_picture_url($row['image_name'], PATH)) . '" alt="">'
             : '<i class="bi ' . $icon . '"></i>';
     };
 

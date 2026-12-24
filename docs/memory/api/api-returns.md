@@ -1,6 +1,6 @@
 ---
 name: api-returns
-description: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, refund) through the return screen's write functions, the action check, codes, events
+description: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, give_back, refund) through the return screen's write functions, the action check, codes, events
 module: returns
 ---
 
@@ -11,7 +11,7 @@ module: returns
 - Every `UPDATE order_returns` in `includes/fn/returns.php` appends `pg_return_touch_sql()` (empty before the column exists), the INSERT stamps the request; the status stamps alone miss a refused refund and a label code. Only the refund reminder stamps leave it alone (not shown by the API).
 
 ## What does POST /returns/{id} do?
-- `action` approve, reject, ship, receive, close, refund: the buttons of `view_return.php` but the return label (it may cost money at the carrier). Writes only through `pg_return_staff_move()` and `pg_return_refund()`, so the decision and refund mails, the audit line and `order.return.approved|received|refunded` are the screen's.
+- `action` approve, reject, ship, receive, close, give_back, refund: the buttons of `view_return.php` but the return label (it may cost money at the carrier). Writes only through `pg_return_staff_move()` and `pg_return_refund()`, so the decision and refund mails, the audit line and `order.return.approved|received|refunded` are the screen's.
 - `api_return_action_check($row, $params, $context)` (pure) runs every check before `api_dry_run_stop()`: the action's starting status (`pg_return_staff_actions()`, refund only from received), a field the action does not read (422, not dropped), `status_was` (optional, 409 `return_changed`), the reject note, the refund's amount, method and `pg_return_refund_plan()` (driver present, more than 0 for a driver, at most `remaining`).
 - approve without carrier and code takes `pg_return_suggested_approval()`; a carrier alone takes its latest code (`pg_return_approval_codes()`), as the form swaps an untouched code. ship with an empty carrier keeps the approval's. A manual refund keeps `reference`; a driver refund the service's id.
 - The move passes the status it read as `status_was`, so `pg_return_move()` compares it again under the order's return lock (order-returns-stale-moves.md).

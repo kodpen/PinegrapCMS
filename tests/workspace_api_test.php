@@ -51,7 +51,7 @@ function test_ws_api_routes_reach_a_handler()
 		$ids[$route['id']] = true;
 
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ': ' . $route['handler'] . '() exists');
-		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans'), true), $route['id'] . ' asks for one of the module\'s scopes');
+		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen'), true), $route['id'] . ' asks for one of the module\'s scopes');
 	}
 }
 
@@ -313,7 +313,9 @@ function test_ws_api_change_proposals_are_tools()
 		}
 
 		// A channel's route also takes a scheduled action as a draft (data).
-		pg_assert_same($answer['of'], array_diff_key($changes['of'], array('data' => true)), $id . ' takes the answer\'s changes');
+		// An answer alone corrects a card of the person's talk (replaces).
+		pg_assert_same(array_diff_key($answer['of'], array('replaces' => true)), array_diff_key($changes['of'], array('data' => true)), $id . ' takes the answer\'s changes');
+		pg_assert_false(isset($changes['of']['replaces']), $id . ': an application sets no card aside');
 		pg_assert_same($id === 'workspace.changes.propose', isset($changes['of']['data']), $id . ': a scheduled draft in a channel only');
 		pg_assert_same(WS_CHANGES_PER_ANSWER, $changes['max_items'], $id . ' takes as many as an answer');
 

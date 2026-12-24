@@ -18,11 +18,11 @@ description: Bug hunt of a member of staff who also buys from the shop (2026-12-
 - Referrals: the cashier's sales opened their code and made them no first-time friend.
 
 ## What still reads `orders.user_id`?
-- My Account's order list (`widgets_account.php`, `get_my_account.php`) and a channel's watch of an order's customer (`ws_watch_order_customer()`): issue #19163.
 - The MailChimp sync, and the audience "Left a cart", which takes the cashier for a cart left on the till: issue #19236.
-- The store credit of a return (`returns.php`, `view_return.php`): a counter sale cannot be returned today (#19102). If that opens, both must ask the account above.
+- The decision mail of a return (`pg_return_mail_context()`) and the review request (`pg_review_request_start()`): no counter sale reaches them, as its return is written as received and it has no recipient to mark as shipped. If that changes, both must ask the account above.
+- A till's own cart, the saved carts and what the panel shows as the cashier: they ask who placed it, and stay.
 
 ## What was read and is in order?
 - The till and site checkout, points, offers per customer, staff left out of the visitor figures, the abandoned-order e-mail (`pg_abandoned_order_lines_sql()` leaves out the till).
 
-Related: docs/memory/commerce/orders-table-columns.md, docs/memory/commerce/guest-becomes-member-hunt.md, docs/memory/core/person-records-merge-census-links.md
+Related: docs/memory/commerce/counter-sale-order-history.md, docs/memory/commerce/orders-table-columns.md, docs/memory/commerce/guest-becomes-member-hunt.md, docs/memory/core/person-records-merge-census-links.md

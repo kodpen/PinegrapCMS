@@ -4,7 +4,7 @@ description: How a signed-in session is bound to its auth_tokens row (selector k
 ---
 
 ## What is the binding?
-- `pg_login_set_device_cookie()` mints the `software[auth]` token and calls `pg_session_bind_token($selector, $user_id)`: the selector and the account it was minted for are kept in `$_SESSION['software']['auth_selector']` / `auth_user_id`. The remember-me paths (`initialize_user()` in `includes/fn/auth.php` and in `get_file.php`) bind the selector they just verified.
+- `pg_login_set_device_cookie()` mints the sign-in cookie's token (`platform/sign-in-cookie-per-install.md`) and calls `pg_session_bind_token($selector, $user_id)`: the selector and the account it was minted for are kept in `$_SESSION['software']['auth_selector']` / `auth_user_id`. The remember-me paths (`initialize_user()` in `includes/fn/auth.php` and in `get_file.php`) bind the selector they just verified.
 - Helpers live in `includes/authentication.php` because `get_file.php` shares them; tests in `tests/session_token_binding_test.php`.
 
 ## What ends a session on the server?
@@ -17,7 +17,7 @@ description: How a signed-in session is bound to its auth_tokens row (selector k
 ## What must a new sign-in path do?
 - `pg_session_sign_in()` drops a binding made for another account (so `login_as_user.php` does not inherit the administrator's row) and keeps one made for the same account; mint with `pg_login_set_device_cookie()` before or after it, both orders work.
 - Never write `sessionuserid` without going through `pg_session_sign_in()`, and never mint a token outside `pg_login_set_device_cookie()`: a session with a user but no binding is accepted, but then a revoke cannot end it.
-- Sign-up too (`pg_member_register()`, `pg_member_activate()`): a ticked "Remember me" used to mint beside it, unbound.
+- Sign-up too (`pg_member_register()`, `pg_member_activate_write()`): a ticked "Remember me" used to mint beside it, unbound.
 
 ## What does a sign-out revoke?
 - `logout()` (`includes/fn/forms.php`) asks the pure `pg_logout_token_plan()` (`includes/fn/auth.php`): the session's bound token when it is the signed-in account's, whether or not the cookie still arrives, and the cookie's token only when `pg_auth_token_verify()` accepts its validator.

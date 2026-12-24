@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
 /** feedback_responses.status */
 define('PG_FEEDBACK_QUEUED', 0);
 define('PG_FEEDBACK_SENT', 1);
@@ -525,6 +527,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 {
     $id = (int) $id;
     $row = null;
+    // An order's kind, for its phone below.
+    $order_type = pg_schema_has('orders', 'type') ? ', orders.type' : '';
 
     switch ((string) $type) {
         case 'booking':
@@ -538,7 +542,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
         case 'ticket':
             $row = db_item(
                 "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.contact_id,
-                    event_tickets.calendar_event_id AS subject_id, event_tickets.state
+                    event_tickets.calendar_event_id AS subject_id, event_tickets.state" . $order_type . "
                 FROM event_tickets
                 JOIN orders ON orders.id = event_tickets.order_id
                 WHERE event_tickets.id = '" . $id . "'");
@@ -571,7 +575,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'order':
-            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, contact_id, 0 AS subject_id, status AS state FROM orders WHERE id = '" . $id . "'");
+            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($row)) {
                 $row['review_requested'] = (bool) db_value(
@@ -607,7 +611,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
         return array();
     }
 
-    $row['phone'] = pg_sms_number((string) ($row['phone'] ?? ''));
+    // A counter sale's buyer gave the phone at the till, for the sale.
+    $row['phone'] = pg_order_is_counter_sale($row) ? '' : pg_sms_number((string) ($row['phone'] ?? ''));
 
     if (empty($row['contact_id']) && ((string) ($row['email'] ?? '') !== '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');

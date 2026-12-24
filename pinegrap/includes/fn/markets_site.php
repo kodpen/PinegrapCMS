@@ -292,8 +292,8 @@ function pg_market_cache_note()
 
 /**
  * The smallest unit of the visitor's market currency in hundredths
- * (pg_currency_minor_step()), 1 for a market in the base currency, whose
- * prices are kept as typed, as the cart does (pg_market_cart_state_for()).
+ * (pg_currency_minor_step()), the shop's own for a market in the base
+ * currency, as the cart counts (pg_market_cart_state_for()).
  *
  * @return int
  */
@@ -301,11 +301,7 @@ function pg_market_visitor_step()
 {
     $code = pg_order_currency_code(defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '');
 
-    if (($code === '') || ($code === pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
-        return 1;
-    }
-
-    return pg_currency_minor_step($code);
+    return pg_currency_minor_step(($code !== '') ? $code : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
 }
 
 /**

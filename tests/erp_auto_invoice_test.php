@@ -260,7 +260,7 @@ function test_erp_auto_invoice_filters_before_the_step()
 		return;
 	}
 
-	pg_assert_same(array('tax_number_only' => false, 'min_total' => 0, 'marketplace' => false), erp_auto_invoice_filters());
+	pg_assert_same(array('tax_number_only' => false, 'min_total' => 0, 'marketplace' => false, 'books_start' => 0), erp_auto_invoice_filters());
 }
 
 // The contact card's tax number against the account's, as tax numbers are

@@ -95,17 +95,17 @@ function test_bakery_requests_pages_and_widgets()
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('cake_order', 'cake_order_view', 'my_cake_orders', 'staff_cake_orders',
 		'class_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
-		'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received', 'email_reply'), array_keys($d['pages']));
+		'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('cake_order_form', 'cake_order_detail', 'cake_order_messages', 'my_cake_orders_list', 'staff_cake_orders_list',
 		'class_booking_form', 'booking_detail', 'booking_messages', 'my_bookings_list', 'staff_bookings_list',
-		'email_cake_order_admin', 'email_cake_order_client', 'email_booking_admin', 'email_booking_client', 'email_comment'), array_keys($d['widgets']));
+		'email_cake_order_admin', 'email_cake_order_client', 'email_booking_admin', 'email_booking_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	$known = array_flip(_test_bk_page_keys());
 	foreach (array_keys($d['pages']) as $key) pg_assert_true(isset($known[$key]), "$key is a page of the finished template");
 	foreach (array('cake_order', 'class_booking', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('cake_order_view', 'my_cake_orders', 'booking_view', 'my_bookings') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
 	}
-	foreach (array('staff_cake_orders', 'staff_bookings', 'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received', 'email_reply') as $key) {
+	foreach (array('staff_cake_orders', 'staff_bookings', 'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true($d['pages'][$key]['search'] === false, "$key is out of the search");
 	}
@@ -258,7 +258,7 @@ function test_bakery_requests_record_and_mail()
 			pg_assert_true($read >= 3, "$key reads the record");
 		}
 		foreach ($d['widgets'][$staff]['config']['search_fields'] as $name) {
-			pg_assert_true(in_array($name, $fields, true), "$staff searches $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "$staff searches $name");
 		}
 		$json = json_encode($d['widgets'][$widgets[0]]['tree']);
 		pg_assert_contains('"eo_visible_if":"record_found"', $json, "$view: the record");

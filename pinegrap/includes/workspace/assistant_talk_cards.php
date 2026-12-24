@@ -502,7 +502,7 @@ function ws_talk_change_card($change, $icon)
         $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
 
         if (($from !== '') || ($action === 'update')) {
-            $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to);
+            $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
         }
     }
 
@@ -515,7 +515,8 @@ function ws_talk_change_card($change, $icon)
     } elseif ($status === 'applied') {
         $line = ($decided !== '') ? lang(array('string' => 'Applied · {var:1}', 'vars' => $decided)) : lang('Applied');
     } elseif ($status === 'dismissed') {
-        $line = lang('Dismissed');
+        // Set aside for its corrected proposal, or closed unanswered.
+        $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : lang('Dismissed');
     } elseif ($status === 'undone') {
         $line = ((string) ($change['undone'] ?? '') !== '') ? lang(array('string' => 'Undone · {var:1}', 'vars' => (string) $change['undone'])) : lang('Undone');
     } elseif ($status === 'failed') {
@@ -691,7 +692,8 @@ function ws_talk_change_table($change)
             foreach ((array) ($field['matrix']['rows'] ?? array()) as $row) {
                 $manual = !empty($row['manual']);
                 $note = $manual ? '* ' . (string) ($field['matrix']['manual'] ?? '') : $note;
-                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')));
+                $rows[] = array_merge(array_map('strval', (array) ($row['options'] ?? array())), array((string) ($row['sku'] ?? ''), (string) ($row['price'] ?? '') . ($manual ? ' *' : '')),
+                    isset($row['stock']) ? array_map('strval', array_merge(array($row['stock']), (array) ($row['more'] ?? array()))) : array());
             }
         }
 
@@ -955,7 +957,9 @@ function ws_talk_work_running($open)
  *                          slice of a bulk change the person applied) |
  *                          take_out:<product> (its row leaves a card of
  *                          pictures for many products)
- * @return array ok, error, card (ws_talk_change_card() as it stands after);
+ * @return array ok, error, card (ws_talk_change_card() as it stands after),
+ *               cards (all of the answer's, where another change names this
+ *               new record: change_new.php);
  *               after open also flow_url and left (what the flow did not
  *               keep of a drafted scheduled action)
  */
@@ -982,6 +986,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     }
 
     $card = null;
+    $linked = ws_change_new_named('change:' . (int) $row['id'], (int) $row['message_id']);
     $cards = ws_talk_answer_cards($viewer, (int) $row['message_id']);
 
     foreach ($cards as $one) {
@@ -990,7 +995,8 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards));
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards))
+        + ($linked ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
     if ($decision === 'open') {
         $out['flow_url'] = ws_talk_flow_url((int) ($done['data']['flow_id'] ?? 0));
@@ -1410,7 +1416,8 @@ function ws_talk_task_card($draft)
     } elseif ($card_status === 'applying') {
         $line = lang('Being applied…');
     } elseif ($card_status === 'dismissed') {
-        $line = lang(array('string' => 'Set aside by {var:1}', 'vars' => $by));
+        // By nobody: a later answer corrected it (change_new.php).
+        $line = ($by !== '') ? lang(array('string' => 'Set aside by {var:1}', 'vars' => $by)) : lang('Replaced');
     }
 
     $can = ($card_status === 'pending') && !empty($draft['can_decide']);
@@ -1496,7 +1503,8 @@ function ws_talk_answer_task_cards($viewer, $message_id)
  * @param array  $talk     the talk
  * @param int    $draft_id ws_ai_drafts id
  * @param string $decision open | dismiss
- * @return array ok, error, card (ws_talk_task_card() as it stands after)
+ * @return array ok, error, card (ws_talk_task_card() as it stands after);
+ *               cards and bulk where a change of the answer names the task
  */
 function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
 {
@@ -1521,5 +1529,12 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'card' => $card);
+    $out = array('ok' => true, 'error' => '', 'card' => $card);
+
+    if (ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
+        $out['cards'] = ws_talk_answer_all_cards($viewer, (int) $row['message_id']);
+        $out['bulk'] = ws_talk_bulk($out['cards']);
+    }
+
+    return $out;
 }

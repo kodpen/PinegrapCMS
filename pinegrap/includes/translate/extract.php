@@ -525,8 +525,11 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     $uses = array();
     $ids = array();
     $by_hash = array();
+    $strings = array();
 
     foreach ($segments as $segment) {
+        $strings[$segment['hash']] = array($segment['text'], $segment['format']);
+
         if (!isset($by_hash[$segment['hash']])) {
             $by_hash[$segment['hash']] = pg_tr_string_upsert($segment['text'], $segment['format'], $kind);
         }
@@ -542,13 +545,14 @@ function pg_tr_store_segments($owner_type, $owner_id, $segments, $kind = 'conten
     }
 
     pg_tr_uses_rewrite($owner_type, $owner_id, $uses);
+    pg_tr_addresses_hand_over($strings, $by_hash);
 
     return array_values(array_unique($ids));
 }
 
 /**
  * Extracts one page: its tree, its title and description, its comment label,
- * and - through the references the tree holds - the shared components and
+ * the order receipt it sends, and - through the references the tree holds - the shared components and
  * menus it shows, with the records of a form a widget on it includes.
  *
  * @param int        $page_id
@@ -597,6 +601,11 @@ function pg_tr_extract_page($page_id, &$memo = null)
                 'position' => $position++,
             );
         }
+    }
+
+    // The receipt a checkout page sends, drawn by pg_order_complete_receipt().
+    if (defined('ECOMMERCE') && ECOMMERCE) {
+        $segments = array_merge($segments, pg_tr_receipt_segments(pg_order_checkout_page_row($page_id), $position));
     }
 
     pg_tr_store_segments('page', $page_id, $segments);

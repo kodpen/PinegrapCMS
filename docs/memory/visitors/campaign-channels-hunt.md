@@ -27,9 +27,8 @@ module: seo, short_link_redirects, lead_touch
 - By reading: an e-mail opt-out also stops SMS campaigns; an SMS refusal is asked again at the send; excluded groups leave out by address and by number.
 
 ## What was left?
-- A second tracking code in an open session goes to the form entry, while the visit keeps the first; utm tags replace the visit's (#19057).
-- Visits by a campaign e-mail's own code are Direct in the channel split: the rule reads only `utm_medium` (`visitor-channel-rule.md`, #19058).
-- People behind one address with the same code within 30 minutes share a visit; all IPv6 visitors count as one address (#19059).
+- A second code in an open visit, and the channel of a campaign e-mail's visits: settled in `visit-last-campaign.md` (#19620).
+- People behind one address with the same code within 30 minutes share a visit; IPv6 visitors are told apart since #19059 (`visitor-counter-dedup-key.md`).
 - Not walked: a form sent with a differently written address, unsubscribing, a real send.
 
 Related: docs/memory/visitors/visitor-channel-rule.md, docs/memory/platform/short-link-redirects.md, docs/memory/platform/email-campaign-report-hunt.md

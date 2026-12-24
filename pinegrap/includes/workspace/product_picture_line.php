@@ -42,12 +42,20 @@ function ws_picture_line_new_text()
  */
 function ws_picture_line_product($record)
 {
-    if (!is_array($record) || empty($record['enabled']) || !empty($record['recycled']) || !pg_products_without_picture(array((int) $record['id']))) {
+    if (!is_array($record) || empty($record['enabled']) || !empty($record['recycled'])) {
+        return null;
+    }
+
+    $missing = pg_products_picture_missing(array((int) $record['id']));
+
+    if (!$missing) {
         return null;
     }
 
     return array(
-        'text' => lang('This product is on sale without a picture of its own.'),
+        'text' => (current($missing) === 'gone')
+            ? lang('This product is on sale without a picture: the file of its picture was deleted.')
+            : lang('This product is on sale without a picture of its own.'),
         'url'  => pg_product_pictures_url((int) $record['id']),
         'link' => lang('Add a picture'),
     );
@@ -69,11 +77,14 @@ function ws_picture_line_change($type, $action, $record_id, $values)
         return null;
     }
 
-    // The rows of a new set take no pictures.
+    // A row without pictures of its own shows the set's.
     if (($type === 'variant_set') && ($action === 'create')) {
-        $count = count((array) ($values['variants'] ?? array()));
+        $rows = (array) ($values['variants'] ?? array());
+        $bare = empty($values['images']) ? array_filter($rows, function ($row) {
+            return empty($row['images']);
+        }) : array();
 
-        return ws_picture_line_many($count, $count);
+        return $bare ? ws_picture_line_many(count($bare), count($rows)) : null;
     }
 
     if ($type !== 'product') {
@@ -81,20 +92,24 @@ function ws_picture_line_change($type, $action, $record_id, $values)
     }
 
     // The change's own pictures stand in place of those the product has.
-    $none = array_key_exists('images', $values)
-        ? pg_product_pictures_none($values['images'])
-        : (($action === 'create') || pg_products_without_picture(array((int) $record_id)));
+    if (array_key_exists('images', $values)) {
+        $missing = pg_product_pictures_missing($values['images']);
+    } else {
+        $missing = ($action === 'create') ? 'none' : (string) current(pg_products_picture_missing(array((int) $record_id)));
+    }
 
-    if (!$none) {
+    if ($missing === '') {
         return null;
     }
 
+    $gone = lang('It goes on sale without a picture: the file of its picture was deleted.');
+
     if ($action === 'create') {
-        return array('text' => ws_picture_line_new_text(), 'url' => '', 'link' => '');
+        return array('text' => ($missing === 'gone') ? $gone : ws_picture_line_new_text(), 'url' => '', 'link' => '');
     }
 
     return array(
-        'text' => lang('It goes on sale without a picture of its own.'),
+        'text' => ($missing === 'gone') ? $gone : lang('It goes on sale without a picture of its own.'),
         'url'  => pg_product_pictures_url((int) $record_id),
         'link' => lang('Add a picture'),
     );
@@ -106,16 +121,17 @@ function ws_picture_line_change($type, $action, $record_id, $values)
  *
  * @param int $without how many of them have no picture
  * @param int $count   how many it puts on sale
+ * @param int $gone    how many of those without had one whose file was deleted
  * @return array|null text, url, link
  */
-function ws_picture_line_many($without, $count)
+function ws_picture_line_many($without, $count, $gone = 0)
 {
     if ($without <= 0) {
         return null;
     }
 
     return array(
-        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count))),
+        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count))) . pg_product_pictures_gone_text($gone),
         'url'  => pg_product_no_picture_list_url(),
         'link' => lang('Products on sale without a picture'),
     );
@@ -146,12 +162,12 @@ function ws_picture_line_bulk($spec, $viewer = null)
         }
 
         // Asked once for the names of every row.
-        $tiles = array_map('mb_strtolower', pg_product_placeholder_names($names));
-        $without = array_filter($rows, function ($row) use ($tiles) {
-            return !array_diff(array_map('mb_strtolower', array_map('strval', (array) ($row['images'] ?? array()))), $tiles);
-        });
+        $read = pg_product_pictures_read($names);
+        $missing = array_filter(array_map(function ($row) use ($read) {
+            return pg_product_pictures_missing($row['images'] ?? array(), $read);
+        }, $rows));
 
-        return ws_picture_line_many(count($without), count($rows));
+        return ws_picture_line_many(count($missing), count($rows), count(array_keys($missing, 'gone', true)));
     }
 
     if ((($spec['action'] ?? '') !== 'update') || (($spec['field'] ?? '') !== 'enabled')) {
@@ -170,5 +186,7 @@ function ws_picture_line_bulk($spec, $viewer = null)
         $ids = array_values(array_intersect($ids, array_keys(array_filter($values))));
     }
 
-    return ws_picture_line_many(count(pg_products_without_picture($ids)), count($ids));
+    $missing = pg_products_picture_missing($ids);
+
+    return ws_picture_line_many(count($missing), count($ids), count(array_keys($missing, 'gone', true)));
 }

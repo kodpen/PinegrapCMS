@@ -5,8 +5,8 @@
  * What an order's receipt adds to its lines, on the receipt page, in its
  * plain text and in the receipt e-mail: for a line that sells a membership
  * the member number and where the membership is opened, and for a
- * subscription no card was saved for, that it will not renew by itself. The
- * second is told to the store too: a bell row, an activity log line and the
+ * subscription no card was saved for, that it will not renew by itself; for a
+ * booking's deposit the service, day and hour it holds. The second is told to the store too: a bell row, an activity log line and the
  * order screen's notice.
  *
  * Loaded where it is needed (require_once), not by functions.php.
@@ -233,18 +233,20 @@ function pg_order_receipt_no_renewal($order_id, $lines = null)
  * What an order's receipt adds to its lines.
  *
  * @param int $order_id
- * @return array members (pg_order_receipt_member_lines()), no_renewal (bool)
+ * @return array members (pg_order_receipt_member_lines()), no_renewal (bool),
+ *               booking (pg_booking_deposit_of_order(), null for none)
  */
 function pg_order_receipt_notes($order_id)
 {
     $order_id = (int) $order_id;
     $lines = pg_order_receipt_note_lines($order_id);
+    $notes = array('members' => array(), 'no_renewal' => false, 'booking' => pg_booking_deposit_of_order($order_id));
 
     if ($lines === array()) {
-        return array('members' => array(), 'no_renewal' => false);
+        return $notes;
     }
 
-    $notes = array('members' => array(), 'no_renewal' => pg_order_receipt_no_renewal($order_id, $lines));
+    $notes['no_renewal'] = pg_order_receipt_no_renewal($order_id, $lines);
 
     if (pg_order_access_membership_units($lines) === 0) {
         return $notes;
@@ -332,6 +334,49 @@ function pg_order_receipt_member_html(array $notes, $order_item_id)
 }
 
 /**
+ * The words of the booking a deposit's line holds, plain text.
+ *
+ * @param array $notes         pg_order_receipt_notes()
+ * @param int   $order_item_id
+ * @return string '' for any other line
+ */
+function pg_order_receipt_booking_words(array $notes, $order_item_id)
+{
+    $booking = $notes['booking'] ?? null;
+
+    return (is_array($booking) && ((int) $booking['order_item_id'] === (int) $order_item_id)) ? pg_booking_deposit_receipt_words($booking) : '';
+}
+
+/**
+ * Everything the notes write under a line, in plain text: the membership and
+ * the booking.
+ *
+ * @param array $notes         pg_order_receipt_notes()
+ * @param int   $order_item_id
+ * @return string '' for none, else lines with their line feeds
+ */
+function pg_order_receipt_line_text(array $notes, $order_item_id)
+{
+    $booking = pg_order_receipt_booking_words($notes, $order_item_id);
+
+    return pg_order_receipt_member_text($notes, $order_item_id) . (($booking !== '') ? '  ' . $booking . "\n" : '');
+}
+
+/**
+ * The same for the receipt page and the HTML e-mail.
+ *
+ * @param array $notes         pg_order_receipt_notes()
+ * @param int   $order_item_id
+ * @return string HTML, '' for none
+ */
+function pg_order_receipt_line_html(array $notes, $order_item_id)
+{
+    $booking = pg_order_receipt_booking_words($notes, $order_item_id);
+
+    return pg_order_receipt_member_html($notes, $order_item_id) . (($booking !== '') ? '<div class="pg-order-receipt-booking">' . h($booking) . '</div>' : '');
+}
+
+/**
  * The line's words, HTML. Pure.
  *
  * @param array $note number, where, url (pg_order_receipt_member_lines())
@@ -356,8 +401,8 @@ function pg_order_receipt_member_words(array $note)
 
 /**
  * What a custom layout prints above the order: the subscription's sentence,
- * and the member line when the page's own layout file does not print it
- * under the item ($item['member_line']). Pure.
+ * and the member and booking lines when the page's own layout file does not
+ * print them under the item ($item['member_line']). Pure.
  *
  * @param array       $notes    pg_order_receipt_notes()
  * @param string|null $own_code the page's own layout file; null when the
@@ -378,6 +423,10 @@ function pg_order_receipt_layout_messages(array $notes, $own_code)
         $messages['member_line'] = '<p>' . pg_order_receipt_member_words($notes['members'][key($notes['members'])]) . '</p>';
     }
 
+    if (is_array($notes['booking'] ?? null) && ($own_code !== null) && (strpos((string) $own_code, 'member_line') === false)) {
+        $messages['booking_line'] = '<p>' . h(pg_booking_deposit_receipt_words($notes['booking'])) . '</p>';
+    }
+
     return $messages;
 }
 
@@ -391,7 +440,7 @@ function pg_order_receipt_layout_messages(array $notes, $own_code)
  */
 function pg_order_receipt_page_messages(array $notes, $page_id)
 {
-    if ($notes['members'] === array()) {
+    if (($notes['members'] === array()) && !is_array($notes['booking'] ?? null)) {
         return pg_order_receipt_layout_messages($notes, null);
     }
 

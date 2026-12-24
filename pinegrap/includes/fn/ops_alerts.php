@@ -97,7 +97,9 @@ function pg_ops_alert_codes()
         'mail_failures' => array(
             'label' => lang('E-mails are not being sent'),
             'type'  => 'error',
-            'url'   => 'mail_queue.php',
+            // The month a failed message is kept (pg_mail_queue_sweep()); the
+            // list opens on its last 7 days otherwise.
+            'url'   => 'messages_sends.php?channel=email&period=30',
             'direct' => true,
         ),
         'mail_reputation' => array(
@@ -1533,6 +1535,59 @@ function pg_ops_cron_score_charge(array $jobs, array $runs, $now, array $dispatc
 }
 
 /**
+ * A moment as an alert's detail names it. The detail is stored once and read
+ * for months, by every reader, so it carries the day and hour in the site's
+ * zone, never a time counted from the day of the alert.
+ *
+ * @param int $timestamp
+ * @return string plain text
+ */
+function pg_ops_alert_moment($timestamp)
+{
+    return get_absolute_time(array('timestamp' => (int) $timestamp, 'format' => 'plain_text', 'timezone_type' => 'site'));
+}
+
+/**
+ * The detail of backup_stale.
+ *
+ * @param int $newest unix time of the newest backup
+ * @return string
+ */
+function pg_ops_backup_stale_text($newest)
+{
+    return lang(array(
+        'string' => 'The most recent backup was written {var:1}.',
+        'vars'   => array(pg_ops_alert_moment($newest)),
+    ));
+}
+
+/**
+ * The detail of cron_stalled: the stopped jobs, each with when it last
+ * finished.
+ *
+ * @param array $stalled job keys, pg_ops_cron_stalled()
+ * @param array $jobs    pg_cron_jobs()
+ * @param array $runs    key => unix time of the last finished run
+ * @return string
+ */
+function pg_ops_cron_stalled_text(array $stalled, array $jobs, array $runs)
+{
+    $names = array();
+
+    foreach ($stalled as $key) {
+        $names[] = lang(array(
+            'string' => '{var:1} (last finished {var:2})',
+            'vars'   => array($jobs[$key]['label'], pg_ops_alert_moment($runs[$key])),
+        ));
+    }
+
+    return lang(array(
+        'string' => 'Stopped: {var:1}.',
+        'vars'   => array(implode(', ', $names)),
+    ));
+}
+
+/**
  * Backups: a newest backup more than a month old.
  *
  * A failed run and a failed remote copy are told by the backup itself, at the
@@ -1555,10 +1610,7 @@ function pg_ops_alerts_check_backup($now)
         return '';
     }
 
-    pg_ops_alert('backup_stale', lang(array(
-        'string' => 'The most recent backup was written {var:1}.',
-        'vars'   => array(get_relative_time(array('timestamp' => $found['newest'], 'format' => 'plain_text'))),
-    )));
+    pg_ops_alert('backup_stale', pg_ops_backup_stale_text($found['newest']));
 
     return 'backup_stale';
 }
@@ -1597,22 +1649,7 @@ function pg_ops_alerts_check_cron($now)
         return '';
     }
 
-    $names = array();
-
-    foreach ($stalled as $key) {
-        $names[] = lang(array(
-            'string' => '{var:1} (last finished {var:2})',
-            'vars'   => array(
-                $jobs[$key]['label'],
-                get_relative_time(array('timestamp' => (int) $runs[$key], 'format' => 'plain_text')),
-            ),
-        ));
-    }
-
-    $detail = lang(array(
-        'string' => 'Stopped: {var:1}.',
-        'vars'   => array(implode(', ', $names)),
-    ));
+    $detail = pg_ops_cron_stalled_text($stalled, $jobs, $runs);
 
     // The general job names the part its last tick ended in, when one did
     // (includes/fn/job_parts.php).

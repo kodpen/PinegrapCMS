@@ -476,18 +476,31 @@ foreach (array(
         'tree'  => $mail_page(array($widget($sp_mail[3]))),
     ));
 }
-// A new message or reply: sent to the sender of an enquiry or a pitch, the
-// sender of a conversation and the visitors following a page. Its Comments
-// widget draws the comment in the card of mail.php; the System region after
-// it keeps the fixed comment for an e-mail the widget does not draw.
+// A new message or reply: sent to the sender of an enquiry or a pitch and
+// the sender of a conversation. Its Comments widget draws the comment in the
+// card of mail.php; the System region after it keeps the fixed comment for
+// an e-mail the widget does not draw.
 $sponsor_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your sponsorship enquiry, your guest pitch, a conversation, an episode or a news post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$sponsor_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -540,7 +553,7 @@ $pd_request_list = function ($page_key, $form_key, $view_key, $empty, $row_tree,
     use ($widget_root, $el, $loop, $pd_list_config) {
     $more = array('items_per_page' => 20);
     if ($search) {
-        $more += array('search_enabled' => true, 'search_fields' => $search, 'search_width' => 'half', 'search_label' => $search_label);
+        $more += array('search_enabled' => true, 'search_fields' => array_merge($search, array('reference_code')), 'search_width' => 'half', 'search_label' => $search_label);
     } else {
         $more += array('viewer_filter' => true, 'viewer_filter_submitter' => true, 'viewer_filter_watcher' => true, 'viewer_filter_editor' => true);
     }
@@ -953,6 +966,20 @@ $sponsor_widgets = array(
     // about, flat and alone.
     'email_comment' => array(
         'page'   => 'email_reply',
+        'slug'   => lang('comments'),
+        'config' => array(
+            'regionType' => 'comments',
+            'order'      => 'oldest',
+            'featured'   => 'none',
+            'layout'     => 'flat',
+            'max_depth'  => 1,
+            'per_page'   => 0,
+        ),
+        'tree'   => $mail_comment_tree,
+    ),
+    // The comment of the comment e-mail, drawn the same way.
+    'email_post_comment' => array(
+        'page'   => 'email_comment',
         'slug'   => lang('comments'),
         'config' => array(
             'regionType' => 'comments',

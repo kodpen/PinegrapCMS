@@ -603,9 +603,16 @@ if ($_POST) {
 		$hook = db_item("SELECT id, url, status FROM api_webhooks
 			WHERE id = '" . $webhook_id . "' AND app_id = '" . $app_id . "' LIMIT 1");
 
-		if ($hook) {
+		$new_status = ($hook && ($hook['status'] === 'disabled')) ? 'active' : 'disabled';
 
-			$new_status = ($hook['status'] === 'disabled') ? 'active' : 'disabled';
+		// Another one like it may have been made while this one was off.
+		$twin = $hook ? api_webhook_hold($app_id, array('status' => $new_status), (int)$hook['id']) : null;
+
+		if ($twin !== null) {
+
+			$liveform->add_error(h($twin['message']));
+
+		} elseif ($hook) {
 
 			db("UPDATE api_webhooks SET status = '" . escape($new_status) . "'
 				WHERE id = '" . (int)$hook['id'] . "'");
@@ -647,6 +654,10 @@ if ($_POST) {
 		if ($hook_off !== '') {
 
 			$liveform->add_error(api_settings_hooks_blocked_text($hook_off));
+
+		} elseif ($hook && (($twin = api_webhook_hold($app_id, array('status' => 'active'), (int)$hook['id'])) !== null)) {
+
+			$liveform->add_error(h($twin['message']));
 
 		} elseif ($hook) {
 
@@ -704,7 +715,7 @@ if ($_POST) {
 		// "New subscription" on the Events tab: an address a platform gives
 		// for incoming webhooks, subscribed with the checks, the limit and the
 		// row of POST /webhooks (api_webhook_create_check(),
-		// api_webhook_store()). What comes back opens the drawer on that tab
+		// api_webhook_hold(), api_webhook_store()). What comes back opens the drawer on that tab
 		// again: the form with its error, or the secret once.
 		$owner_app = db_item("SELECT id, name, scopes FROM api_apps WHERE id = '" . $app_id . "' AND kind = 'server' LIMIT 1");
 
@@ -721,6 +732,14 @@ if ($_POST) {
 		} else {
 
 			$checked = api_webhook_create_check($hook_url, $hook_events, api_webhook_held_count($app_id), json_decode((string)$owner_app['scopes'], true));
+
+			if (($checked['refusal'] === null) || ($checked['refusal']['code'] === 'too_many_webhooks')) {
+
+				$held = api_webhook_hold($app_id, array('url' => $checked['url'], 'events' => $checked['events']));
+
+				$checked['refusal'] = ($held !== null) ? $held : $checked['refusal'];
+
+			}
 
 			$made = ($checked['refusal'] === null)
 				? api_webhook_store($app_id, $checked['url'], $checked['events'])
@@ -1273,6 +1292,9 @@ if (is_array($hooks) && !empty($hooks)) {
 		// secret in the path, and only the form that stores it shows it whole.
 		$row = array(
 			'id'           => (int)$hook['id'],
+			'number'       => lang(array('string' => 'Subscription {var:1}', 'vars' => (int)$hook['id'])),
+			// Another one like it, made before the two were refused: named, not removed.
+			'twin'         => api_webhook_twin_text($hooks, $hook),
 			'url'          => pg_ops_alert_mask_url($hook['url']),
 			'events'       => $events,
 			'status'       => $hook['status'],
@@ -1714,7 +1736,7 @@ if (!empty($webhook_all)) {
 
 		}
 
-		$meta = array();
+		$meta = array($hook['number']);
 
 		if ($hook['last_success'] !== '') {
 
@@ -1787,6 +1809,9 @@ if (!empty($webhook_all)) {
 					. ($meta ? ' &middot; ' . h(implode(' · ', $meta)) : '') . '</div>'
 				. ($hook['error'] !== ''
 					? '<div class="api-hook-error"><i class="bi bi-exclamation-triangle me-1"></i>' . h($hook['error']) . '</div>'
+					: '')
+				. ($hook['twin'] !== ''
+					? '<div class="api-hook-error"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h($hook['twin']) . '</div>'
 					: '')
 				// A subscription of a row whose owner outranks the editor gets no
 				// buttons; the server refuses those actions anyway.
@@ -2449,7 +2474,7 @@ echo '
 			// A stopped subscription keeps its own word; any other of an
 			// application that is sent nothing reads as the site-wide card.
 			var held = off && (h.status !== "disabled");
-			var meta = [];
+			var meta = [esc(h.number)];
 			if (h.last_success) { meta.push(' . json_encode(lang('Last delivered'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_success); }
 			if (h.last_failure) { meta.push(' . json_encode(lang('Last failure'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_failure); }
 			if (h.waiting)      { meta.push(h.waiting + " " + ' . json_encode(lang('waiting'), JSON_UNESCAPED_UNICODE) . '); }
@@ -2465,6 +2490,7 @@ echo '
 				}).join("") + "</div>" +
 				(meta.length ? "<div class=\'api-hook-meta\'>" + meta.join(" &middot; ") + "</div>" : "") +
 				(h.error ? "<div class=\'api-hook-error\'><i class=\'bi bi-exclamation-triangle me-1\'></i>" + esc(h.error) + "</div>" : "") +
+				(h.twin ? "<div class=\'api-hook-error\'><i class=\'bi bi-exclamation-triangle me-1\' aria-hidden=\'true\'></i>" + esc(h.twin) + "</div>" : "") +
 				(held ? "<div class=\'api-hook-error\'><i class=\'bi bi-slash-circle me-1\' aria-hidden=\'true\'></i>" + esc(off) + "</div>" : "") +
 				// Events held back for a scope the application lacks, each
 				// scope with the way to give it.

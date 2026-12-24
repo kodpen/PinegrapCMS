@@ -91,7 +91,8 @@ function ws_quick_edit_field_meta($type, $name, $field)
     return array(
         'name'   => (string) $name,
         'kind'   => $kind,
-        'label'  => (string) $field[2],
+        // A weight or size with the unit its box takes.
+        'label'  => ws_change_measure_label($field),
         'limit'  => $limit,
         'values' => $values,
         'labels' => $labels,
@@ -113,6 +114,12 @@ function ws_quick_edit_field_meta($type, $name, $field)
  */
 function ws_quick_edit_moved($field, $sent, $current)
 {
+    // A weight or size as its box shows it: the box holds fewer places in
+    // kilograms and centimetres than the record does in pounds and inches.
+    if (ws_change_measure($field) !== '') {
+        return (string) ws_change_measure_box($field, $sent) !== (string) ws_change_measure_box($field, $current);
+    }
+
     $sent = ws_change_value($field, $sent);
 
     // A value the field cannot hold at all did not come from this record.
@@ -271,15 +278,17 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $fields = array();
 
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
-        // A product's pictures, options and prices by market are lists the
-        // drawer has no input for: the product screen and a change set them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices'), true)) {
+        // A product's pictures, options, prices by market and zones are lists
+        // the drawer has no input for: the product screen and a change set
+        // them.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
             continue;
         }
 
         $meta = ws_quick_edit_field_meta($type, $name, $field);
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
+        $meta['value'] = ws_change_measure_box($field, $meta['value']);
         $fields[] = $meta;
     }
 
@@ -295,7 +304,23 @@ function ws_quick_edit_fields($viewer, $type, $id)
         'stock'  => null,
         // On sale without a picture: said over the fields.
         'picture' => ($type === 'product') ? ws_picture_line_product($record) : null,
+        'notices' => array(),
     );
+
+    // Units of the order that went back to a stock location where they are
+    // not for sale: read here, so the drawer says it when it opens again
+    // after a cancel as well as later.
+    if ($type === 'order') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+        foreach (pg_stock_put_back_notes((int) $id) as $note) {
+            $out['notices'][] = array(
+                'text' => pg_stock_put_back_note_text($note),
+                'url'  => PATH . SOFTWARE_DIRECTORY . '/' . pg_stock_put_back_note_address($note),
+                'link' => lang('Transfer its units'),
+            );
+        }
+    }
 
     // The product's stock, one more field the drawer draws after the others.
     if (($type === 'product') && isset($types['stock']) && ws_change_allowed($viewer, 'stock', (int) $id)) {
@@ -369,8 +394,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         return $fail($check['error']);
     }
 
-    $fields = is_array($fields) ? $fields : array();
-    $from = is_array($from) ? $from : array();
+    // The drawer's boxes are in the site's Units.
+    $kind = ws_change_types()[$type] ?? null;
+    $fields = ws_change_measures_typed($kind, is_array($fields) ? $fields : array());
+    $from = ws_change_measures_typed($kind, is_array($from) ? $from : array());
 
     if (empty($fields)) {
         return $fail(lang('Nothing in it differs from what the record holds now.'));
@@ -865,7 +892,8 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
     }
 
     $types = ws_change_types();
-    $change = ws_quick_create_change($type, $fields);
+    // What the person typed is in the site's Units.
+    $change = ws_quick_create_change($type, ws_change_measures_typed($types[$type] ?? null, $fields));
 
     foreach (ws_quick_create_missing((array) ($types[$type]['required'] ?? array()), $change['fields']) as $name) {
         $field = ws_change_field($types[$type], $name);

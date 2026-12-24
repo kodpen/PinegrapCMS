@@ -202,7 +202,8 @@ function pg_search_score_terms($terms)
  * only while what it points to can still be opened: its page exists, sits in
  * a folder that exists, is not archived and is not in the Recycle Bin, and
  * is still in the site search; an item without a page (a file) is not in a
- * binned folder. The index is rebuilt once a day, so a page binned or
+ * binned folder, and there is a file of its name (the row's title) in its
+ * folder, which is not archived. The index is rebuilt once a day, so a page binned or
  * removed after a run was still found, with a link that answered 404, and a
  * page taken out of the site search was listed until then: the hourly delta
  * pass reads only searchable pages.
@@ -235,11 +236,65 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
     $sql = " AND (search_items.page_id = 0 OR EXISTS (SELECT 1 FROM page"
          . " INNER JOIN folder ON folder.folder_id = page.page_folder"
          . " WHERE page.page_id = search_items.page_id AND page.page_search = '1'"
-         . " AND folder.folder_archived = '0'" . $not_binned . $not_drafted . "))";
+         . " AND folder.folder_archived = '0'" . $not_binned . $not_drafted . "))"
+         . " AND (search_items.page_id <> 0 OR EXISTS (SELECT 1 FROM files"
+         . " INNER JOIN folder ON folder.folder_id = files.folder"
+         . " WHERE files.name = search_items.title AND files.folder = search_items.folder_id"
+         . " AND files.design = '0' AND folder.folder_archived = '0'))";
     if ($ids) {
         $sql .= " AND search_items.folder_id NOT IN (" . implode(',', $ids) . ")";
     }
     return $sql;
+}
+
+/**
+ * The files the hourly run reads again: those whose row (its title is the
+ * file's name) names another folder than the one the file lies in now, or is
+ * no newer than the file's last change. The file is read and its row written
+ * whole, as another file may have taken the name since. Pure.
+ *
+ * @return string
+ */
+function pg_search_index_changed_files_sql()
+{
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type, files.size"
+        . " FROM search_items INNER JOIN files ON files.name = search_items.title"
+        . " INNER JOIN folder ON folder.folder_id = files.folder"
+        . " WHERE search_items.page_id = 0"
+        . " AND (search_items.folder_id <> files.folder OR search_items.timestamp <= files.timestamp)"
+        . " AND files.design = '0' AND folder.folder_archived = '0'"
+        . " ORDER BY files.id ASC";
+}
+
+/**
+ * Keep the row of a file this run could not read, as pg_search_index_keep_item()
+ * does; a row written for another folder than the file's goes instead.
+ *
+ * @param string $url       the item's address, as stored
+ * @param int    $folder_id the file's folder now
+ * @param int    $timestamp the run's timestamp
+ */
+function pg_search_index_keep_file($url, $folder_id, $timestamp)
+{
+    db("DELETE FROM search_items WHERE url = '" . e((string) $url) . "' AND folder_id <> '" . (int) $folder_id . "'");
+    pg_search_index_keep_item($url, $timestamp);
+}
+
+/**
+ * The page or file name a link's address leads to, in small letters: its last
+ * part, without the place in the document ("#page=4") or the query behind it.
+ * Pure.
+ *
+ * @param string $href as the page's markup holds it
+ * @return string
+ */
+function pg_search_linked_item_name($href)
+{
+    $address = html_entity_decode(trim((string) $href), ENT_QUOTES, 'UTF-8');
+    $address = (string) substr($address, 0, strcspn($address, '?#'));
+    $slash = strrpos($address, '/');
+
+    return mb_strtolower(rawurldecode(trim(($slash === false) ? $address : (string) substr($address, $slash + 1))));
 }
 
 /**
@@ -990,7 +1045,7 @@ function pg_search_index_delta_named(array $rows, array $live, array $old)
         $name = mb_strtolower((string) $form['old_name'], 'UTF-8');
 
         // A name another record has today is that record's row.
-        if (!isset($rows[$name]) || isset($taken[$name]) || isset($out['moved'][$name]) || ((string) $form['address_name'] === '')) {
+        if (!isset($rows[$name]) || isset($taken[$name]) || isset($out['moved'][$name])) {
             continue;
         }
 
@@ -1127,11 +1182,14 @@ function pg_search_index_delta_records($rows, $forms)
  * The record lists of the visual editor whose records every visitor can
  * open: a list on a searchable page of an open folder whose detail page,
  * open and searchable too, shows the list's collection to everyone. Each
- * list of a detail page with the same filters counts once.
+ * list of a detail page with the same filters counts once. After them, one
+ * entry a record page for the records only tree lists lead to
+ * (pg_sw_tree_reach()).
  *
  * @return array[] page (page_id, page_name, page_title, page_folder: the
  *                 detail page), form (the collection's page id), list and
- *                 view (the two widgets' settings)
+ *                 view (the two widgets' settings), ids (of a tree lists'
+ *                 entry: its records)
  */
 function pg_search_open_lists()
 {
@@ -1174,12 +1232,45 @@ function pg_search_open_lists()
                 }
 
                 $key = $detail . '|' . $form . '|' . md5(serialize($list['filters'] ?? array()));
-                $lists[$key] = array('page' => $pages[$detail], 'form' => $form, 'list' => $list, 'view' => $views[$form]);
+                $lists[$key] = array('page' => $pages[$detail], 'page_id' => $detail, 'form' => $form, 'list' => $list, 'view' => $views[$form]);
             }
         }
     }
 
-    return array_values($lists);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_tree_reach.php');
+
+    $lists = array_values($lists);
+    $trees = array();
+
+    foreach (pg_sw_tree_reach($pages, $pages, $lists) as $id => $record) {
+        $key = $record['page_id'] . '|' . $record['form'];
+
+        if (!isset($trees[$key])) {
+            $trees[$key] = array(
+                'page'    => $pages[$record['page_id']],
+                'page_id' => $record['page_id'],
+                'form'    => $record['form'],
+                'list'    => array(),
+                'view'    => _pg_sw_list_tree_page($record['form'])['cfg'],
+                'ids'     => array(),
+            );
+        }
+
+        $trees[$key]['ids'][] = $id;
+    }
+
+    return array_merge($lists, array_values($trees));
+}
+
+/**
+ * The condition that keeps the records of a tree lists' entry. Pure.
+ *
+ * @param array $ids
+ * @return string starting with AND
+ */
+function pg_search_record_ids_sql(array $ids)
+{
+    return " AND (forms.id IN (" . implode(', ', array_map('intval', array_merge(array(0), $ids))) . "))";
 }
 
 /**
@@ -1197,6 +1288,10 @@ function pg_search_open_list_records(array $open, $limit, $where = '')
     $filter = pg_sw_list_record_filter_clause($open['form'], $open['list'], $open['view'], $page_id);
     $pretty = pg_sw_record_named_on_page($page_id, $open['form']);
     $records = array();
+
+    if (isset($open['ids'])) {
+        $where = pg_search_record_ids_sql($open['ids']) . $where;
+    }
 
     foreach ((array) db_items(
         "SELECT forms.id, forms.reference_code, forms.address_name
@@ -1219,8 +1314,9 @@ function pg_search_open_list_records(array $open, $limit, $where = '')
 /**
  * The records on the site that have no row in the index yet: one published
  * since the last full pass was found by no search until the next one, up to
- * a day later. The newest 500 of each list are looked at; the full pass
- * reads the rest.
+ * a day later. The newest 500 of each list are looked at, and every record
+ * only tree lists lead to (one under a category that came back on the site
+ * may be an old one); the full pass reads the rest.
  *
  * @return array reference code => true
  */
@@ -1229,15 +1325,16 @@ function pg_search_index_delta_new_targets()
     $codes = array();
 
     foreach (pg_search_open_lists() as $open) {
-        $records = pg_search_open_list_records($open, 500);
-        $urls = array();
+        foreach (array_chunk(pg_search_open_list_records($open, isset($open['ids']) ? max(1, count($open['ids'])) : 500), 500) as $records) {
+            $urls = array();
 
-        foreach ($records as $record) {
-            $urls[] = "'" . e($record['url']) . "'";
+            foreach ($records as $record) {
+                $urls[] = "'" . e($record['url']) . "'";
+            }
+
+            $rows = (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")");
+            $codes += pg_search_index_delta_new($records, $rows);
         }
-
-        $rows = $urls ? (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")") : array();
-        $codes += pg_search_index_delta_new($records, $rows);
     }
 
     return $codes;
@@ -1333,6 +1430,42 @@ function pg_search_index_delta_targets()
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
         'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets(),
     );
+}
+
+/**
+ * The records only tree lists lead to (pg_search_open_lists()) as hosts of
+ * update_search_index.php's record stage, read after the lists: one host a
+ * record page, which is its own host page, with the records' ids where a
+ * list has its filters.
+ *
+ * @param array[] $open pg_search_open_lists()
+ * @return array[] page (id, name, folder_id), lists (one)
+ */
+function pg_search_index_tree_hosts(array $open)
+{
+    $hosts = array();
+
+    foreach ($open as $entry) {
+        if (!isset($entry['ids'])) {
+            continue;
+        }
+
+        $hosts[] = array(
+            'page'  => array(
+                'id'        => (int) $entry['page']['page_id'],
+                'name'      => (string) $entry['page']['page_name'],
+                'page_name' => (string) $entry['page']['page_name'],
+                'folder_id' => (int) $entry['page']['page_folder'],
+            ),
+            'lists' => array(array(
+                'custom_form_page_id' => (int) $entry['form'],
+                'detail_page_id'      => (int) $entry['page']['page_id'],
+                'record_ids'          => array_values($entry['ids']),
+            )),
+        );
+    }
+
+    return $hosts;
 }
 
 /**

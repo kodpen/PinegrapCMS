@@ -17,7 +17,8 @@
  * And the prices the account has agreed (price_lists.php), as the store shows
  * and charges them to that customer when config.erp_storefront_account_prices
  * is on: erp_storefront_price() is the one rule, pg_erp_member_prices()
- * (includes/fn/ecommerce.php) applies it to the catalogue and the cart.
+ * (includes/fn/ecommerce.php) applies it to the catalogue and the cart, and
+ * erp_storefront_line_product() to the product an ERP sales line is given.
  *
  * And whether an order may go on the account at checkout
  * (config.erp_open_account_payment): erp_storefront_on_account() weighs it
@@ -34,21 +35,27 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 /**
- * How a document reads to the customer.
+ * How a document reads to the customer. Pure.
+ *
+ * An invoice nothing is owed on any more reads as returned only when its
+ * returns alone closed it. With anything settled on it, it reads as paid: a
+ * payment, and just as well a credit the customer had from elsewhere (a
+ * return of another invoice, money paid in advance), which they spent on it.
  *
  * @param string $doc_type  'invoice' | 'return'
  * @param int    $open      Still owed on it (kurus), from the aging module
  * @param int    $days      Days past due (positive when late)
- * @param int    $paid      What has been collected on it (kurus)
- * @return string  'return' | 'paid' | 'overdue' | 'partial' | 'open'
+ * @param int    $paid      What has been settled on it (kurus)
+ * @param int    $returned  What its own returns took off it (kurus)
+ * @return string  'return' | 'returned' | 'paid' | 'overdue' | 'partial' | 'open'
  */
-function erp_storefront_document_state($doc_type, $open, $days, $paid)
+function erp_storefront_document_state($doc_type, $open, $days, $paid, $returned = 0)
 {
     if ((string) $doc_type === 'return') {
         return 'return';
     }
     if ((int) $open <= 0) {
-        return 'paid';
+        return (((int) $paid <= 0) && ((int) $returned > 0)) ? 'returned' : 'paid';
     }
     if ((int) $days > 0) {
         return 'overdue';
@@ -122,6 +129,64 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
 }
 
 /**
+ * A product for an ERP sales line (erp_product_for_line()) with only the
+ * terms or the campaign that set its price in the store, by
+ * erp_storefront_price(): the line then starts at the price the shop charges
+ * the same account. Terms that do not win are taken off, so an own price
+ * left above a lowered list price is not written on the line; when they win,
+ * the campaign is, as the two never stack. A product without terms comes
+ * back as it is. Weighed in the main currency, which all three figures are
+ * in. A purchase line reads neither. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * @return array  The same product
+ */
+function erp_storefront_line_product($product)
+{
+    $terms = $product['account_terms'] ?? null;
+
+    if (!is_array($terms)) {
+        return $product;
+    }
+
+    $list = (int) $product['price'];
+    $offer = is_array($product['offer'] ?? null)
+        ? ($list - erp_apply_rate($list, (float) $product['offer']['rate']))
+        : null;
+
+    if (erp_storefront_price($list, $terms, $offer)['source'] === 'account') {
+        $product['offer'] = null;
+    } else {
+        $product['account_terms'] = null;
+    }
+
+    return $product;
+}
+
+/**
+ * The price, discount and campaign a sales line is written with for a product
+ * settled by erp_storefront_line_product(), where no line editor fills them:
+ * the server's side of pickFigures() (assets/js/erp_invoice_editor.js), for a
+ * document in the main currency. Pure.
+ *
+ * @param array|null $product  null for a line without a product
+ * @return array  unit_price (kurus), discount_rate, offer_id, offer_discount_rate
+ */
+function erp_storefront_line_figures($product)
+{
+    $terms = is_array($product['account_terms'] ?? null) ? $product['account_terms'] : null;
+    $offer = (($terms === null) && is_array($product['offer'] ?? null)) ? $product['offer'] : null;
+    $own = ($terms !== null) ? (int) $terms['price'] : 0;
+
+    return array(
+        'unit_price' => ($own > 0) ? $own : (int) ($product['price'] ?? 0),
+        'discount_rate' => (($terms !== null) && ($own <= 0)) ? (float) $terms['discount_rate'] : 0.0,
+        'offer_id' => ($offer !== null) ? (int) $offer['id'] : 0,
+        'offer_discount_rate' => ($offer !== null) ? (float) $offer['rate'] : 0.0,
+    );
+}
+
+/**
  * Whether an order may be put on the customer's account at checkout
  * (config.erp_open_account_payment), weighed against the account's credit
  * limit the way erp_credit_state() weighs an invoice: what the ledger says
@@ -162,6 +227,12 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  * invoiced. An order charged in a market's currency counts at its own rate,
  * since the limit and the balance are kept in the base currency.
  *
+ * An order invoiced outside Pinegrap is left out: no invoice of it will ever
+ * come here, so it would hold the limit for good. One placed before the day
+ * the books start is left out once the account's opening balance is struck on
+ * or after its day: the balance holds that debt then, and it would count
+ * twice.
+ *
  * @param int $account_id
  * @return int
  */
@@ -171,7 +242,32 @@ function erp_storefront_on_account_pending($account_id)
         WHERE erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
-          AND status IN ('complete', 'exported')");
+          AND status IN ('complete', 'exported')
+          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+}
+
+/**
+ * Leaves out the orders placed before the books start that the account's
+ * opening balance already holds: those of its day and before
+ * (erp_opening_covers_order()).
+ *
+ * @param int $account_id
+ * @return string  SQL, '' when no day is set or the account opened with nothing
+ */
+function erp_storefront_opened_sql($account_id)
+{
+    if (erp_books_start_date() === '') {
+        return '';
+    }
+
+    $opened = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
+        WHERE account_id = '" . (int) $account_id . "' AND kind = 'opening' AND amount <> 0");
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $opened)) {
+        return '';
+    }
+
+    return ' AND NOT (' . erp_order_before_books_sql('orders') . ' AND orders.order_date < ' . (int) strtotime($opened . ' +1 day') . ')';
 }
 
 /**
@@ -254,8 +350,11 @@ function erp_storefront_documents($account_id, $limit = 50)
 
     foreach ($rows as $index => $row) {
         $aged = isset($open[(int) $row['id']]) ? $open[(int) $row['id']] : null;
-        $future = ($aged === null) && ((string) $row['doc_type'] === 'invoice') && ((string) $row['issue_date'] > $today);
-        $returned = $future ? erp_invoice_returned_total((int) $row['id']) : 0;
+        // Its returns are asked for only where they tell something: on a
+        // future-dated invoice, and on one that is closed with nothing settled.
+        $asked = ($aged === null) && ((string) $row['doc_type'] === 'invoice')
+            && (((string) $row['issue_date'] > $today) || ((int) $row['paid_total'] <= 0));
+        $returned = $asked ? erp_invoice_returned_total((int) $row['id']) : 0;
 
         $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned) + $row;
     }
@@ -276,7 +375,8 @@ function erp_storefront_documents($account_id, $limit = 50)
  *                              grand_total, grand_total_base, paid_total
  * @param array|null $aged      Its erp_aging_invoices() row, null for none
  * @param string     $today     Y-m-d
- * @param int        $returned  erp_invoice_returned_total() of a future-dated invoice
+ * @param int        $returned  erp_invoice_returned_total() of an invoice
+ *                              without an aging row
  * @return array  open, open_base, days, state (erp_storefront_document_state())
  */
 function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
@@ -299,7 +399,7 @@ function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
         'open' => $open,
         'open_base' => $open_base,
         'days' => $days,
-        'state' => erp_storefront_document_state($row['doc_type'], $open, $days, (int) $row['paid_total']),
+        'state' => erp_storefront_document_state($row['doc_type'], $open, $days, (int) $row['paid_total'], $returned),
     );
 }
 
@@ -335,11 +435,13 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency.
+ * counts late, in the base currency. Money the account holds that no invoice
+ * has taken is named beside them and taken off neither.
  *
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
- *                currency, overdue (kurus, base currency), overdue_count
+ *                currency, overdue (kurus, base currency), overdue_count,
+ *                held (erp_held_money())
  */
 function erp_storefront_account_figures($account_id)
 {
@@ -350,14 +452,20 @@ function erp_storefront_account_figures($account_id)
     $overdue = 0;
     $count = 0;
 
-    foreach (erp_aging_invoices('sales', $today, array('account_id' => $account_id, 'overdue' => true)) as $aged) {
-        $overdue += (int) $aged['open_base'];
-        $count++;
+    // Both directions and every due date: what is held depends on all of them.
+    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+
+    foreach ($open_rows as $aged) {
+        if (((string) $aged['direction'] === 'sales') && ((int) $aged['days'] > 0)) {
+            $overdue += (int) $aged['open_base'];
+            $count++;
+        }
     }
 
     return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
+        'held' => erp_held_money($account_id, $today, 'sales', $open_rows),
     );
 }
 

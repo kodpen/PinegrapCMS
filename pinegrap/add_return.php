@@ -66,9 +66,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ship_to_id = is_scalar($_POST['ship_to_id'] ?? null) ? (int) $_POST['ship_to_id'] : 0;
     $back_url = $self_url . '?order_id=' . $order_id . '&ship_to_id=' . $ship_to_id;
 
-    // The boxes of the delivery's own lines; with no delivery (or before the
-    // tables exist) there are none, and the model refuses.
-    $lines = (($ship_to_id > 0) && pg_returns_ready()) ? pg_return_order_lines($order_id, $ship_to_id) : array();
+    // The boxes of the delivery's own lines, or a counter sale's (no
+    // delivery); before the tables exist there are none, and the model refuses.
+    $lines = pg_returns_ready() ? pg_return_order_lines($order_id, $ship_to_id) : array();
 
     $recorded = pg_return_staff_record(
         $order_id,
@@ -184,7 +184,7 @@ if ($order_id <= 0) {
     // -----------------------------------------------------------------------
 
     $order = db_item(
-        "SELECT id, order_number, status, payment_method, order_date,
+        "SELECT id, order_number, status, type, payment_method, order_date,
             billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number
         FROM orders
         WHERE id = '" . $order_id . "'");
@@ -215,7 +215,21 @@ if ($order_id <= 0) {
     $deliveries = pg_return_staff_deliveries($order_lines, $states, $today);
 
     if (empty($deliveries)) {
-        $leave('view_order', $order_url, lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.'));
+        // A closed return holds its goods until somebody says they went back
+        // to the customer (pg_return_can_give_back()): name the ones that may
+        // be what is in the way.
+        $kept = array();
+
+        foreach (pg_returns_of_order($order_id) as $row) {
+            if (((string) $row['status'] === 'closed') && pg_return_can_give_back($row)) {
+                $kept[] = '#' . (int) $row['id'];
+            }
+        }
+
+        $leave('view_order', $order_url, (((string) $order['type'] === 'local')
+                ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
+                : lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.'))
+            . ($kept ? ' ' . lang(array('string' => 'If the goods of a closed return went back to the customer, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $kept)))) : ''));
     }
 
     // The delivery asked for when it is one of them, else the first.
@@ -225,8 +239,16 @@ if ($order_id <= 0) {
     $state = $delivery['state'];
     $timing = $delivery['timing'];
 
+    // A counter sale: the goods are here, so the return is recorded as
+    // received and no request is confirmed to the customer.
+    $counter = !empty($state['counter']);
+
     $order_number = ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) $order_id;
     $customer = pg_return_customer_name($order);
+
+    if ($counter && ($customer === '')) {
+        $customer = lang('Walk-in customer');
+    }
 
     // The lines of the delivery, each with a box up to what is left on it.
     $output_lines = '';
@@ -268,16 +290,17 @@ if ($order_id <= 0) {
         : '';
 
     // The e-mail box only when the request-received e-mail can be sent: the
-    // order has an address and the site a sender (pg_return_mail_context()).
-    $mail_to = trim((string) $order['billing_email_address']);
-    $can_mail = ($mail_to !== '') && (strpos($mail_to, '@') !== false) && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+    // customer has an address and the site a sender (pg_return_mail_context()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $mail_to = pg_order_mail_address($order_id);
+    $can_mail = ($mail_to !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
 
-    $output_notify = $can_mail ? '
+    $output_notify = $counter ? '' : ($can_mail ? '
                         <div class="form-field">
                             ' . $liveform->output_field(array('type' => 'checkbox', 'name' => 'notify', 'id' => 'notify', 'value' => '1', 'class' => 'check')) . '
                             <label class="" for="notify">' . h(lang(array('string' => 'Send the customer the request-received e-mail ({var:1})', 'vars' => array($mail_to)))) . '</label>
                         </div>' : '
-                        <p class="small fg-secondary mb-0">' . h(lang('The customer cannot be told by e-mail: the order has no e-mail address, or the site has no sender address.')) . '</p>';
+                        <p class="small fg-secondary mb-0">' . h(lang('The customer cannot be told by e-mail: the order has no e-mail address, or the site has no sender address.')) . '</p>');
 
     // Several deliveries: one form at a time, switched in the toolbar.
     $output_switch = '';
@@ -303,8 +326,14 @@ if ($order_id <= 0) {
     }
 
     // When the return period ends, and whether a request recorded today
-    // comes within it.
-    if ($timing) {
+    // comes within it. A counter sale has none: only its day is shown.
+    if ($counter) {
+        $output_window = '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Handed over')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($state['ship_to']['delivery_date'])) . '</span>
+                        </div>';
+    } elseif ($timing) {
         $output_window = '
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
@@ -331,7 +360,9 @@ if ($order_id <= 0) {
             'extra classes'       => 'store pg-measure-edit',
             'icon'                => 'store',
             'heading'             => lang('Record a Return Request'),
-            'heading_description' => lang('For a return the customer asked for by phone, by e-mail or in the shop. It then follows the same steps as one asked for from their account.'),
+            'heading_description' => $counter
+                ? lang('For goods sold at the counter that the customer brought back. They are recorded as received; the money is given back next.')
+                : lang('For a return the customer asked for by phone, by e-mail or in the shop. It then follows the same steps as one asked for from their account.'),
             'cancel'              => array('enable' => 'true', 'url' => 'view_order.php?id=' . $order_id),
             'breadcrumb'          => array(
                 array('label' => lang('All Orders'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php'),
@@ -409,7 +440,7 @@ if ($order_id <= 0) {
                             <hr>
                             <div class="fw-semibold">' . h($customer) . '</div>
                             ' . (($mail_to !== '') ? '<div><a href="mailto:' . h($mail_to) . '">' . h($mail_to) . '</a></div>' : '') . '
-                            ' . (((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
+                            ' . (((string) $order['billing_phone_number'] !== '') ? '<div>' . pg_phone_call_link($order['billing_phone_number']) . '</div>' : '') . '
                         </div>
                     </div>
                     <div class="card mb-7">

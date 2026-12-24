@@ -13,7 +13,7 @@ description: The channel's "New" line (#11269, board C1): where it stands (newLi
 - Both are kept as `readMark` / `readMarkUpto` for the visit: a jump to a message in the same channel (`jumpTo()` reopens it after the server moved the mark) keeps them; opening another channel, or the same one without a message, takes the new ones, so the line is gone once the channel is left. Nothing is written.
 
 ## What does "Go to new messages" do?
-- The catch-up line's button (`catchupNode()`, `workspace-channel-catchup.md`) scrolls to the drawn "New" line; when the line is not on the screen (over 50 new messages), it jumps to the first unread message as before. "Go to where you were mentioned" is unchanged.
+- The catch-up part's button and the news pill's words (`catchupGo()`, `workspace-channel-bar.md`, `workspace-channel-news-pill.md`) scroll to the drawn "New" line; when the line is not on the screen (over 50 new messages), they jump to the first unread message as before. "Go to where you were mentioned" is unchanged.
 
 ## Why?
 - Owner (2026-11-22, `workflow/decisions-made-workspace-48.md`): nothing marked where a channel's unread messages began.

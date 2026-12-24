@@ -1115,6 +1115,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 return pg_legal_kvkk_signup_inject(_render_system_widget_registration($tree_json, $sid, $cfg, $mode), $kvkk_values);
             }
 
+            // An account's cart the browser names is drawn without anything
+            // of a person until that account signs in (cart_held.php).
+            if (($held_cart = pg_cart_held_page($region_type)) !== '') {
+                return $held_cart;
+            }
+
             // 'shopping_cart' — renders the active session cart with loop_area per item.
             // Static tokens: ^^__cart_total^^, ^^__cart_count^^, ^^__checkout_url^^.
             // Loop tokens: ^^__item_name^^, ^^__item_qty^^, ^^__item_price^^,
@@ -5490,7 +5496,7 @@ function _pg_widget_layout_css_once()
     $base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
           . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
           . '/assets/css/';
-    $v = '9';   // bump on layout css changes
+    $v = '10';  // bump on layout css changes
     return '<link rel="stylesheet" href="' . h($base) . 'pg_carousel_layout.css?v=' . $v . '">';
 }
 
@@ -9159,6 +9165,9 @@ function pg_design_templates_light()
         $tpl = _pg_tpl_builtin_load($file);
         if ($tpl) $light[$tpl['id']] = pg_design_template_thin($tpl);
         unset($tpl);
+        // A template read whole leaves circular references behind (some 4 MB
+        // each), which an older PHP keeps past its memory_limit.
+        gc_collect_cycles();
     }
     $custom = array();
     _pg_tpl_add_custom($custom);
@@ -9404,7 +9413,7 @@ function pg_design_template_suggestions_unknown($tpl)
  * dash ("menü" is "menu", "bilans de santé" is "bilans-de-sante"), so its
  * address reads the same when it is copied. A name in plain letters already
  * stays as it is, and the slashes of a name in parts are kept. '' for a name
- * with no letter the Latin alphabet has. Pure.
+ * in a script an address is not written from (Arabic, Chinese). Pure.
  *
  * @param mixed $name
  * @return string
@@ -9858,7 +9867,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         if (is_array($row) && (int)$row['id'] > 0) {
             $out['groups'][$key] = (int)$row['id'];
             $out['paths'][$key]  = (string)$row['address_name'];
-            if ((string)$row['image_name'] !== '') $out['images'][$key] = $base_path . encode_url_path((string)$row['image_name']);
+            if ((string)$row['image_name'] !== '') $out['images'][$key] = pg_product_picture_url($row['image_name'], $base_path);
             continue;
         }
 
@@ -9885,7 +9894,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         if ($gid <= 0) continue;
         $out['groups'][$key] = $gid;
         $out['paths'][$key]  = (string)db_value("SELECT address_name FROM product_groups WHERE id = '$gid' LIMIT 1");
-        if ($image !== '') $out['images'][$key] = $base_path . encode_url_path($image);
+        if ($image !== '') $out['images'][$key] = pg_product_picture_url($image, $base_path);
 
         // The group's products: made here only, with the group.
         $n = 0;
@@ -10715,6 +10724,8 @@ function pg_design_template_prepare_from($tpl, $user)
             'name'                 => $row['name'],
             'tree'                 => $starter ? null : $tree,
             'starter'              => $starter,
+            // Parts the template puts into the starter's layout.
+            'starter_add'          => ($starter && isset($w['starter_add'])) ? _pg_tpl_fill($w['starter_add'], $vars) : null,
             'system_region_config' => $row['system_region_config'],
         );
     }
@@ -11233,7 +11244,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
         $tree = ($kind !== '' && isset($starters[$kind]))
-            ? _pg_tpl_clean_starter($starters[$kind], 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
+            ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {

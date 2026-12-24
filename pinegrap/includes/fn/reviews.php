@@ -619,7 +619,7 @@ function pg_review_reply_html($reply, $when, $bootstrap)
             . '</div>';
     }
 
-    return '<div class="software_seller_reply" style="margin-top: 1em; padding-left: 1em; border-left: 3px solid #ccc">'
+    return '<div class="software_seller_reply" style="margin-top: 1em; padding-inline-start: 1em; border-inline-start: 3px solid #ccc">'
         . '<div class="seller_reply_heading" style="font-weight: bold">' . $heading
         . (((string) $when !== '') ? ' <span class="date_and_time" style="font-weight: normal">' . $when . '</span>' : '') . '</div>'
         . '<div class="message">' . $text . '</div>'
@@ -1178,6 +1178,13 @@ function pg_comment_copy_columns($comment, $copied, $replies_ready, $questions_r
         $columns['answer_of'] = ($columns['kind'] === 'answer')
             ? pg_comment_copy_parent_id(isset($comment['answer_of']) ? $comment['answer_of'] : 0, $copied)
             : 0;
+    }
+
+    // The copy was announced when the original was
+    // (includes/fn/comment_announce.php). The row has the column once the
+    // upgrade has added it.
+    if (array_key_exists('announced_timestamp', $comment)) {
+        $columns['announced_timestamp'] = pg_comment_announce_copy_stamp($comment);
     }
 
     return $columns;

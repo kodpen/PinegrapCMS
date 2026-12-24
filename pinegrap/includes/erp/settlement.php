@@ -703,20 +703,53 @@ function erp_gift_card_credits($invoice_id)
  *
  * @param int $order_id
  * @param int $account_id only what this account carries, 0 for all
- * @return array amount (the order's currency), base
+ * @return array amount (the order's currency), base (the differences in it),
+ *               difference (the exchange differences alone, above 0: a debit),
+ *               withdrawn (one was taken back and none stands). One taken back
+ *               is in none of the figures
  */
 function erp_store_credit_posted($order_id, $account_id = 0)
 {
     $order_id = (int) $order_id;
     $row = ($order_id > 0) ? db_item("SELECT
             COALESCE(SUM(CASE WHEN t.kind = 'fx_diff' THEN 0 ELSE t.amount END), 0) AS amount,
-            COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS base
+            COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS base,
+            COALESCE(SUM(CASE WHEN t.kind <> 'fx_diff' THEN 0 WHEN t.direction = 'debit' THEN t.amount_base ELSE -t.amount_base END), 0) AS difference
         FROM erp_account_transactions t
+        LEFT JOIN erp_account_transactions r ON t.kind = 'fx_diff' AND r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = t.id
         WHERE ((t.doc_type = 'store_credit' AND t.direction = 'debit' AND t.doc_id IN (SELECT i.id FROM erp_invoices i WHERE i.order_id = '" . $order_id . "'))
-            OR (t.doc_type = 'store_credit_order' AND t.doc_id = '" . $order_id . "'))"
+            OR (t.doc_type = 'store_credit_order' AND t.doc_id = '" . $order_id . "' AND r.id IS NULL))"
           . (((int) $account_id > 0) ? " AND t.account_id = '" . (int) $account_id . "'" : '')) : null;
 
-    return array('amount' => (int) ($row['amount'] ?? 0), 'base' => (int) ($row['base'] ?? 0));
+    return array('amount' => (int) ($row['amount'] ?? 0), 'base' => (int) ($row['base'] ?? 0),
+        'difference' => (int) ($row['difference'] ?? 0),
+        'withdrawn' => ($order_id > 0) && ((int) ($row['difference'] ?? 0) === 0) && ((int) db_value("SELECT COUNT(*) FROM erp_account_transactions d
+            INNER JOIN erp_account_transactions r ON r.kind = 'fx_diff' AND r.doc_type = 'cancel' AND r.doc_id = d.id
+            WHERE d.kind = 'fx_diff' AND d.doc_type = 'store_credit_order' AND d.doc_id = '" . $order_id . "'") > 0));
+}
+
+/**
+ * Take back the exchange difference of an order given back as store credit
+ * when one of the order's receipts or payments back is withdrawn: it was
+ * worked out with that money. The receipt recorded in its place brings a new
+ * one (erp_store_credit_catch_up()). Runs inside the caller's transaction.
+ *
+ * @param int    $ledger_id   the withdrawn movement's ledger row
+ * @param int    $created_by
+ * @param string $left        erp_fx_reverse_entries()
+ * @return bool
+ */
+function erp_store_credit_withdraw_difference($ledger_id, $created_by, $left)
+{
+    if (!erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
+        return true;
+    }
+
+    $order_id = (int) db_value("SELECT c.order_id FROM erp_account_transactions t
+        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+        WHERE t.id = '" . (int) $ledger_id . "' AND t.doc_type IN ('collection', 'payment') LIMIT 1");
+
+    return ($order_id <= 0) || erp_fx_reverse_entries('store_credit_order', $order_id, $created_by, $left);
 }
 
 /**
@@ -735,40 +768,179 @@ function erp_store_credit_refunded($order_id)
 }
 
 /**
- * The order's money on the account in the invoice's currency: receipts
- * allocated to the invoice or recorded for the order, and payments recorded
- * for the order. The gift card part is not in it.
+ * The money of one order as the ERP recorded it: its receipts, allocated to
+ * the invoice or recorded for the order, and the payments back. The one
+ * reader of the order card's Refund step and of a refund given as store
+ * credit. The gift card part is not in it.
  *
- * @param array $invoice id, order_id, currency, exchange_rate
- * @return array in, out
+ * @param array $invoice   id, currency, exchange_rate
+ * @param int   $order_id
+ * @return array receipts, refunds: rows with doc_date, amount, amount_base,
+ *               currency (erp_order_flow_money_currency()), exchange_rate
+ */
+function erp_order_money_rows($invoice, $order_id)
+{
+    $invoice_id = (int) $invoice['id'];
+    $order_id = (int) $order_id;
+    $not_reversed = "NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)";
+
+    $receipts = (array) db_items("SELECT s.doc_date, s.amount, s.amount_base,
+            COALESCE(t.currency, '" . escape((string) $invoice['currency']) . "') AS currency,
+            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate
+        FROM erp_settlements s
+        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
+        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
+
+    $refunds = array();
+
+    if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
+        // Less what of them has gone to other invoices: money a return left
+        // here and somebody put on a later invoice is not owed back again.
+        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.currency, c.exchange_rate,
+                c.amount - COALESCE(a.amount, 0) AS amount, c.amount_base - COALESCE(a.amount_base, 0) AS amount_base
+            FROM erp_cash_transactions c
+            LEFT JOIN (SELECT t.doc_id, SUM(s.amount) AS amount, SUM(s.amount_base) AS amount_base
+                FROM erp_cash_transactions o
+                INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
+                INNER JOIN erp_settlements s ON s.account_txn_id = t.id
+                WHERE o.order_id = '" . $order_id . "'
+                GROUP BY t.doc_id) a ON a.doc_id = c.id
+            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
+              AND NOT EXISTS (SELECT 1 FROM erp_settlements s
+                  INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
+                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)"));
+
+        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
+            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
+            ORDER BY c.doc_date ASC, c.id ASC");
+    }
+
+    foreach ($receipts as $key => $receipt) {
+        $receipts[$key]['currency'] = erp_order_flow_money_currency($receipt);
+    }
+    foreach ($refunds as $key => $refund) {
+        $refunds[$key]['currency'] = erp_order_flow_money_currency($refund);
+    }
+
+    return array('receipts' => $receipts, 'refunds' => $refunds);
+}
+
+/**
+ * The order's money on the account in the invoice's currency
+ * (erp_store_credit_money_count()).
+ *
+ * @param array $invoice id, order_id, currency, exchange_rate, grand_total
+ * @return array in, out, limit, base, gap
  */
 function erp_store_credit_order_money($invoice)
 {
-    $invoice_id = (int) $invoice['id'];
-    $money = array('in' => (int) db_value("SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')"), 'out' => 0);
-
-    if (!erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
-        return $money;
-    }
-
-    $currency = strtoupper(trim((string) $invoice['currency']));
+    $rows = erp_order_money_rows($invoice, (int) $invoice['order_id']);
+    $currency = erp_order_flow_money_currency($invoice);
     $rate = (float) $invoice['exchange_rate'];
 
-    foreach ((array) db_items("SELECT c.direction, c.currency, c.amount, c.amount_base FROM erp_cash_transactions c
-        WHERE c.order_id = '" . (int) $invoice['order_id'] . "'
-          AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
-          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-              INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-              WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)") as $row) {
-        $amount = ((strtoupper(trim((string) $row['currency'])) === $currency) || ($rate <= 0))
-            ? (int) $row['amount'] : (int) round((int) $row['amount_base'] / $rate);
-        $money[((string) $row['direction'] === 'in') ? 'in' : 'out'] += $amount;
+    return erp_store_credit_money_count($rows['receipts'], $rows['refunds'], $currency, $rate, (int) ($invoice['grand_total'] ?? 0), function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
+    });
+}
+
+/**
+ * An order's money counted for a refund given as store credit, in the
+ * invoice's currency: what came in another one counts at the rate of its own
+ * day.
+ *
+ * The refund is written at the invoice's rate, as the return is. What the
+ * rate did to the money in another currency is the gap; nothing else would
+ * write it, as that money is allocated to no invoice. The gap of the money in
+ * the invoice's own currency belongs to the invoice (erp_fx_post_difference())
+ * or to the account at zero (erp_fx_square_settle()). Paid above the invoice,
+ * only the invoice's share counts: the rest stays in the buyer's favour. Pure.
+ *
+ * @param array    $receipts  erp_order_money_rows()
+ * @param array    $refunds
+ * @param string   $currency  the invoice's
+ * @param float    $rate      the invoice's
+ * @param int      $total     the invoice's
+ * @param callable $rate_of   (code, date) => home units per unit
+ * @return array in, out (the payments back), limit (of in, the invoice's
+ *               share), base (the home value of limit less out at the
+ *               invoice's rate), gap (home currency, above 0: more came in)
+ */
+function erp_store_credit_money_count(array $receipts, array $refunds, $currency, $rate, $total, $rate_of)
+{
+    $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
+    $elsewhere = function ($row) use ($currency) {
+        return (string) $row['currency'] !== $currency;
+    };
+    $others = array_filter($receipts, $elsewhere);
+    $in = erp_fx_money_sum($receipts, $currency, $rate_of);
+    $other = erp_fx_money_sum($others, $currency, $rate_of);
+    $out = erp_fx_money_sum($refunds, $currency, $rate_of);
+    $came = $in['amount'];
+
+    if (($total > 0) && (abs($came - $total) <= $in['slack'])) {
+        $came = (int) $total;
     }
 
-    return $money;
+    $limit = ($total > 0) ? min($came, (int) $total) : $came;
+    $other_base = array_sum(array_map('intval', array_column($others, 'amount_base')));
+    $base = (($total > 0) && ($came >= $total)) ? (int) erp_to_base((int) $total, $rate) : (int) round($in['exact'] * $rate);
+    $out_base = (int) round($out['exact'] * $rate);
+    $gap = 0;
+
+    if (!empty($others) || !empty(array_filter($refunds, $elsewhere))) {
+        $own_base = (int) erp_to_base($in['amount'] - $other['amount'], $rate);
+        $over = min($other['amount'], $came - $limit);
+        $share = ($over > 0) ? (int) round($other_base * ($other['amount'] - $over) / $other['amount']) : $other_base;
+        $gap = (empty($others) ? 0 : $share - ($base - $own_base))
+            - (array_sum(array_map('intval', array_column($refunds, 'amount_base'))) - $out_base);
+    }
+
+    return array('in' => $came, 'out' => $out['amount'], 'limit' => $limit, 'base' => $base - $out_base, 'gap' => $gap);
+}
+
+/**
+ * What a refund given as store credit writes on the account of a standing
+ * invoice: the payment money not there yet, at the invoice's rate, the last
+ * of it with the rest of the home value so that the pieces add up. What the
+ * rate did (erp_store_credit_money_count()) goes with that last piece, or alone
+ * when a cancel took it back and the money is there again. Pure.
+ *
+ * @param int   $given  payment money given as store credit, in all
+ * @param array $posted erp_store_credit_posted()
+ * @param array $money  erp_store_credit_money_count()
+ * @param float $rate   the invoice's
+ * @return array amount (the invoice's currency), base, difference (home
+ *               currency, above 0: a debit)
+ */
+function erp_store_credit_entry($given, $posted, $money, $rate)
+{
+    $amount = erp_store_credit_payment_due($given, $posted['amount'], $money['in'], $money['out']);
+    $left = (int) $money['limit'] - (int) $money['out'] - (int) $posted['amount'];
+    $take = ($amount > $left)
+        ? array('amount' => $amount, 'base' => (int) erp_to_base($amount, (float) $rate))
+        : erp_credit_take($amount, $left, (int) $money['base'] - ((int) $posted['base'] - (int) $posted['difference']), (float) $rate);
+
+    return $take + array('difference' => ((($amount > 0) || !empty($posted['withdrawn'])) && ($amount >= $left)) ? (int) $money['gap'] - (int) $posted['difference'] : 0);
+}
+
+/**
+ * The day the money of an order given back as store credit was settled: the
+ * latest of its invoice, its receipts, its payments back and its store credit
+ * entries; the first open day when that one is locked (erp_fx_open_day()).
+ *
+ * @param array  $invoice  id, order_id, currency, exchange_rate, issue_date
+ * @param string $entry    the day of the entry just written, '' for none
+ * @return string  Y-m-d
+ */
+function erp_store_credit_settled_day($invoice, $entry)
+{
+    $rows = erp_order_money_rows($invoice, (int) $invoice['order_id']);
+    $given = (string) db_value("SELECT MAX(doc_date) FROM erp_account_transactions
+        WHERE doc_type = 'store_credit' AND direction = 'debit'
+          AND doc_id IN (SELECT id FROM erp_invoices WHERE order_id = '" . (int) $invoice['order_id'] . "')");
+
+    return erp_fx_open_day(max(array_merge(array((string) $invoice['issue_date'], (string) $entry, $given),
+        array_map('strval', array_column($rows['receipts'], 'doc_date')), array_map('strval', array_column($rows['refunds'], 'doc_date')))));
 }
 
 /**
@@ -802,7 +974,7 @@ function erp_store_credit_given($data)
         return false;
     }
 
-    $invoice = db_item("SELECT id, account_id, order_id, full_number, currency, exchange_rate, exchange_rate_date, exchange_rate_source
+    $invoice = db_item("SELECT id, account_id, order_id, full_number, currency, exchange_rate, exchange_rate_date, exchange_rate_source, grand_total, issue_date
         FROM erp_invoices
         WHERE id = '" . $invoice_id . "' AND direction = 'sales' AND doc_type = 'invoice' AND status NOT IN ('draft', 'cancelled')
         LIMIT 1");
@@ -814,6 +986,7 @@ function erp_store_credit_given($data)
     $returns = erp_invoice_returns($invoice_id);
     $document = empty($returns) ? $invoice : end($returns);
     $entries = array();
+    $day = date('Y-m-d');
     $wanted = max(0, (int) ($data['gift_card'] ?? 0));
 
     foreach (($wanted > 0) ? erp_gift_card_credits($invoice_id) : array() as $credit) {
@@ -827,20 +1000,17 @@ function erp_store_credit_given($data)
         ? $posted['amount'] + (int) $data['payment']
         : erp_store_credit_refunded((int) $invoice['order_id']);
 
-    if ($given > $posted['amount']) {
-        $money = erp_store_credit_order_money($invoice);
-        $payment = erp_store_credit_payment_due($given, $posted['amount'], $money['in'], $money['out']);
-        $entries[] = array('amount' => $payment, 'base' => (int) erp_to_base($payment, (float) $invoice['exchange_rate']), 'doc_type' => 'store_credit');
+    if (($given > $posted['amount']) || $posted['withdrawn']) {
+        $entries[] = erp_store_credit_entry($given, $posted, erp_store_credit_order_money($invoice), (float) $invoice['exchange_rate'])
+            + array('doc_type' => 'store_credit');
     }
 
     foreach ($entries as $entry) {
-        if ($entry['amount'] <= 0) {
-            continue;
-        }
+        $entry += array('difference' => 0);
 
-        if (erp_account_post(array(
+        if (($entry['amount'] > 0) && (erp_account_post(array(
             'account_id' => $account_id,
-            'doc_date' => date('Y-m-d'),
+            'doc_date' => $day,
             'kind' => 'adjustment',
             'direction' => 'debit',
             'amount' => $entry['amount'],
@@ -853,7 +1023,27 @@ function erp_store_credit_given($data)
             'doc_id' => (int) $document['id'],
             'description' => (string) $document['full_number'] . ' - ' . lang('Store credit'),
             'created_by' => $created_by,
-        )) === false) {
+        )) === false)) {
+            return false;
+        }
+
+        // Dated the last movement that settled the order's money. It names
+        // the order, as the one of a cancelled order does.
+        if (($entry['difference'] !== 0) && erp_fx_auto_diff() && (erp_account_post(array(
+            'account_id' => $account_id,
+            'doc_date' => erp_store_credit_settled_day($invoice, ($entry['amount'] > 0) ? $day : ''),
+            'kind' => 'fx_diff',
+            'direction' => ($entry['difference'] > 0) ? 'debit' : 'credit',
+            'amount' => abs($entry['difference']),
+            'currency' => erp_base_currency(),
+            'exchange_rate' => 1,
+            'exchange_rate_source' => 'base',
+            'amount_base' => abs($entry['difference']),
+            'doc_type' => 'store_credit_order',
+            'doc_id' => (int) $invoice['order_id'],
+            'description' => lang(array('string' => 'Exchange difference on {var:1}', 'vars' => (string) $document['full_number'])),
+            'created_by' => $created_by,
+        )) === false)) {
             return false;
         }
     }
@@ -895,7 +1085,8 @@ function erp_store_credit_order_due($wanted, $money, $rate)
  *
  * @param int    $order_id
  * @param string $currency the order's
- * @param float  $rate     the order's, for money in another currency
+ * @param float  $rate     the order's, for money in another currency on a day
+ *                         without a recorded rate
  * @return array account id => in, in_base, out, out_base
  */
 function erp_store_credit_receipts($order_id, $currency, $rate)
@@ -906,7 +1097,7 @@ function erp_store_credit_receipts($order_id, $currency, $rate)
         return $money;
     }
 
-    foreach ((array) db_items("SELECT c.account_id, c.direction, c.currency,
+    foreach ((array) db_items("SELECT c.account_id, c.direction, c.currency, c.doc_date,
             c.amount - COALESCE(s.amount, 0) AS amount, c.amount_base - COALESCE(s.amount_base, 0) AS amount_base
         FROM erp_cash_transactions c
         LEFT JOIN (SELECT t.doc_id, SUM(a.amount) AS amount, SUM(a.amount_base) AS amount_base
@@ -922,8 +1113,9 @@ function erp_store_credit_receipts($order_id, $currency, $rate)
         $account_id = (int) $row['account_id'];
         $side = ((string) $row['direction'] === 'in') ? 'in' : 'out';
         $money += array($account_id => array('in' => 0, 'in_base' => 0, 'out' => 0, 'out_base' => 0));
-        $money[$account_id][$side] += (strtoupper(trim((string) $row['currency'])) === $currency)
-            ? (int) $row['amount'] : (int) round((int) $row['amount_base'] / $rate);
+        $money[$account_id][$side] += erp_fx_money_sum(array(array('currency' => strtoupper(trim((string) $row['currency']))) + $row), $currency, function ($code, $date) use ($currency, $rate) {
+            return erp_fx_day_rate($code, $date, $currency, $rate);
+        })['amount'];
         $money[$account_id][$side . '_base'] += (int) $row['amount_base'];
     }
 
@@ -1314,6 +1506,25 @@ function erp_txn_unallocated($account_txn_id)
 }
 
 /**
+ * Why the period lock keeps the money on an invoice where it is, or '' when
+ * every allocation can be taken off. An allocation carries its receipt's
+ * date, so the oldest one answers for all. The gift card's goes with the
+ * invoice and is judged by the invoice's date.
+ *
+ * Asked before a step that takes several off, so none is taken when one of
+ * them would be refused.
+ *
+ * @param int $invoice_id
+ * @return string
+ */
+function erp_invoice_settlements_lock_refusal($invoice_id)
+{
+    return erp_lock_refusal((string) db_value("SELECT MIN(s.doc_date) FROM erp_settlements s
+        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
+        WHERE s.invoice_id = '" . (int) $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')"));
+}
+
+/**
  * Remove one allocation, as an operation of its own.
  *
  * The money stays on the account, unallocated; the invoice asks for it
@@ -1321,6 +1532,9 @@ function erp_txn_unallocated($account_txn_id)
  * for itself and is reversed with that invoice, not on its own. If the
  * invoice was foreign and no longer counts as paid, the exchange difference
  * that its closing posted is reversed too.
+ *
+ * One dated inside the locked books stays, as its receipt cannot be cancelled
+ * there: the invoice would read open again on the days already filed.
  *
  * A screen names the record the allocation must hang on ($owner: the
  * invoice it shows, or the receipt's ledger row); an allocation of another
@@ -1361,8 +1575,17 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return $fail(lang('A gift card allocation is removed with its invoice.'));
     }
 
+    // A closed remainder is no money: its entry goes with the allocation.
+    if ((string) $settlement['source_type'] === 'remainder') {
+        return erp_remainder_take_back($settlement_id, $created_by);
+    }
+
     if ((string) $settlement['status'] === 'cancelled') {
         return $fail(lang('That invoice has been cancelled.'));
+    }
+
+    if (($refusal = erp_lock_refusal((string) $settlement['doc_date'])) !== '') {
+        return $fail($refusal);
     }
 
     $invoice_id = (int) $settlement['invoice_id'];
@@ -1404,9 +1627,11 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
  * @param int    $invoice_id
  * @param string $currency  The invoice's currency
  * @param int    $created_by
+ * @param string $left      the date of the row that turned the movement behind
+ *                          it round, '' when only the allocation went
  * @return bool
  */
-function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
+function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0, $left = '')
 {
     if (erp_document_in_base(array('currency' => $currency, 'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
         return true;
@@ -1415,10 +1640,10 @@ function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
     $status = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if ($status === 'paid') {
-        return erp_fx_refresh_difference((int) $invoice_id, $created_by);
+        return erp_fx_refresh_difference((int) $invoice_id, $created_by, $left);
     }
 
-    return erp_fx_reverse_difference((int) $invoice_id, $created_by);
+    return erp_fx_reverse_difference((int) $invoice_id, $created_by, $left);
 }
 
 /**

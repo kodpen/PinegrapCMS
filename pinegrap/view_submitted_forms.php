@@ -33,7 +33,18 @@ if (pg_list_edit_requested()) {
         return ((int) $user['role'] < 3) || (($user['manage_forms'] ?? false) == true);
     });
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+    $stored_editor = db_value("SELECT user.user_username FROM forms INNER JOIN user ON user.user_id = forms.form_editor_user_id WHERE forms.id = '" . (int) $edit['id'] . "'");
+
     $saved = pg_submitted_form_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value'], $_GET['list_tab'] ?? '');
+
+    // Said beside the saved cell: a form editor somebody gave since the list
+    // was drawn has just been replaced.
+    $replaced_notice = ($saved['ok'] ?? false) ? pg_submitted_form_quick_replaced_notice($edit['field'], $edit['was'], (string) $stored_editor, (string) ($saved['value'] ?? '')) : '';
+
+    if ($replaced_notice !== '') {
+        $saved['notice'] = $replaced_notice;
+    }
 
     pg_list_edit_reply($saved, ($saved['ok'] ?? false) ? 200 : (((($saved['code'] ?? '') === 'denied')) ? 403 : 422));
 }
@@ -42,6 +53,77 @@ $user = validate_user();
 validate_forms_access($user);
 
 $liveform = new liveform('view_submitted_forms');
+
+// "Form Editor" and "Status" of the list's selection bar: the value picked in
+// their dialog is written to every selected record as its single change is.
+// Answered before anything below runs, so nothing of it is kept as a filter
+// of the list.
+if (isset($_POST['bulk_field'])) {
+    validate_token_field();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+
+    $bulk_list_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php';
+
+    // The filters the page was drawn with: a whole-list selection is read by
+    // them, not by a filter picked in another tab since.
+    $bulk_tab_state = pg_list_tab_state('view_submitted_forms', pg_list_tab_posted($_POST['selection'] ?? '', $_POST['list_params'] ?? ''));
+
+    if ($bulk_tab_state === null) {
+        $liveform->mark_error('list_tab', lang('The filters of this list are no longer known, so nothing was changed. Check the list and try again.'));
+        header('Location: ' . $bulk_list_url);
+        exit;
+    }
+
+    $_SESSION['software']['forms']['view_submitted_forms'] = $bulk_tab_state;
+
+    $bulk_change = pg_submitted_form_bulk_change($_POST);
+
+    // A username nobody has is said once, not for every record.
+    if (($bulk_change['error'] === '') && ($bulk_change['field'] === 'form_editor') && ($bulk_change['value'] !== '')
+        && (pg_submitted_form_quick_editor($bulk_change['value']) === null)) {
+        $bulk_change['error'] = lang('Please enter a valid username for the form editor.');
+    }
+
+    if ($bulk_change['error'] !== '') {
+        $liveform->add_error(h($bulk_change['error']));
+        header('Location: ' . $bulk_list_url);
+        exit;
+    }
+
+    $bulk_ids = pg_submitted_form_list_selected_ids($user, $_POST['selection'] ?? '');
+
+    if ($bulk_ids === false) {
+        output_error(lang('Query failed.'));
+    }
+
+    if ($bulk_ids === null) {
+        output_error(lang('Too many forms are selected. Select fewer forms and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
+
+    $bulk_gone = pg_bulk_result_gone_count($_POST['selection'] ?? '', $bulk_ids);
+
+    if (!$bulk_ids && ($bulk_gone === 0)) {
+        $liveform->add_error(h(lang('No form was changed because none were selected.')));
+        header('Location: ' . $bulk_list_url);
+        exit;
+    }
+
+    $bulk_texts = pg_submitted_form_bulk_texts(pg_submitted_form_bulk_apply($user, $bulk_ids, $bulk_change['field'], $bulk_change['value']), $bulk_gone);
+
+    if ($bulk_texts['notice'] !== '') {
+        $liveform->add_notice(h($bulk_texts['notice']));
+    }
+
+    pg_bulk_result_errors($liveform, $bulk_texts['errors']);
+
+    foreach ($bulk_texts['warnings'] as $bulk_warning) {
+        $liveform->add_warning(h($bulk_warning));
+    }
+
+    header('Location: ' . $bulk_list_url);
+    exit;
+}
 
 // These are only ever appended to further below, so they have to start out empty.
 $output = '';
@@ -263,14 +345,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         : (array) pg_submitted_form_list_narrowed_forms($export_state);
     $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
-    pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
-    pg_export_hold_start();
-
-    echo "\xEF\xBB\xBF";
-
-    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
-    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
-
     // check if custom form is a quiz
     $query =
         "SELECT quiz
@@ -280,11 +354,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $row = mysqli_fetch_assoc($result);
     // An export with no form chosen has no form row, and so no quiz column.
     $quiz = $row['quiz'] ?? '';
-
-    // if custom form is a quiz, then include quiz score column
-    if ($quiz == 1) {
-        print ',"quiz_score"';
-    }
 
     // The form's field columns, read once: every row below prints its values
     // in this order, so a value can never land under another field's heading
@@ -296,6 +365,19 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // answer out of the file.
     if (mysqli_errno(db::$con) !== 0) {
         pg_db_failed();
+    }
+
+    pg_list_excel_capture(pg_submitted_form_export_types($quiz == 1, $export_fields), lang('Forms'));
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
+
+    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
+    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
+
+    // if custom form is a quiz, then include quiz score column
+    if ($quiz == 1) {
+        print ',"quiz_score"';
     }
 
     foreach ($export_fields as $export_field) {
@@ -588,14 +670,23 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $answered_on = (pg_submitted_form_list_value($list_state, 'answered') === 'no');
     $output_answered_filter = $none_waits ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . h($summary_query) . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
 
-    if (!$none_waits && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
-        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
+    // 'older' is the other side of it, from the dashboard's line for older
+    // submissions.
+    $recent_labels = array('1' => lang('Last 24 hours'), 'older' => lang('Older than 24 hours'));
+    $recent = pg_submitted_form_list_value($list_state, 'recent');
+
+    if (!$none_waits && isset($recent_labels[$recent])) {
+        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
-    // On a site with Record rows fields the question names the rows that go
-    // too: the selection is counted by delete_submitted_forms.php (rows_count)
-    // and the script below puts the answer on the button.
-    $output_bulk_buttons = '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)'))))) . '"' . (pg_coll_rows_in_use() ? ' data-pg-rows-count="1"' : '') . '><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+    // The question names the contacts the selected forms made and, on a site
+    // with Record rows fields, the rows that go too: the selection is counted
+    // by delete_submitted_forms.php (rows_count) as the button is pressed, which
+    // answers with the switch "Delete them too".
+    // "Form Editor" and "Status" ask for their value in a dialog first.
+    $output_bulk_buttons = '<button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-bulk-open="form_editor"><i class="bi bi-person" aria-hidden="true"></i>' . h(lang('Form Editor')) . '</button>'
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" data-pg-bulk-open="status"><i class="bi bi-check2-circle" aria-hidden="true"></i>' . h(lang('Status')) . '</button>'
+        . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h(lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)'))))) . '" data-confirm-ask="rows_count" data-confirm-check-name="delete_contacts"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
 
     // if the advanced filters are off
     if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
@@ -771,6 +862,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
             </div>';
     }
 
+    // Built after the advanced filters, which print the field script with the
+    // date order their date fields read.
+    $output_bulk_dialogs = $summary_view ? '' : pg_submitted_form_bulk_dialogs($user, (string) json_encode($list_source['params_out']));
+
     // Prepare URL for the create submitted form button.  If the list is currently
     // filtered down to a single custom form, then pass that custom form along, so
     // that the user does not have to select the custom form again.
@@ -823,23 +918,35 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     // if mass deletion is allowed, then prepare to output delete forms button
     if (MASS_DELETION == true) {
-        // The rows that go with every form the filters match.
+        // The rows that go with every form the filters match, and the other
+        // forms that name one of them.
         $mass_rows_count = 0;
+        $mass_named_count = 0;
 
-        if (pg_coll_rows_in_use()) {
+        $reference_targets = pg_coll_reference_fields_by_target();
+
+        if (pg_coll_rows_in_use() || $reference_targets) {
             $mass_ids = array();
-            $mass_result = db_q("SELECT forms.id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
+            $mass_target_ids = array();
+            $mass_result = db_q("SELECT forms.id, forms.page_id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
 
             while ($mass_result && ($mass_row = mysqli_fetch_assoc($mass_result))) {
                 $mass_ids[] = (int) $mass_row['id'];
+
+                // Only a record of a form that a field points into is named.
+                if (isset($reference_targets[(int) $mass_row['page_id']])) {
+                    $mass_target_ids[] = (int) $mass_row['id'];
+                }
             }
 
-            $mass_rows_count = count((array) pg_coll_rows_held_ids($mass_ids));
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows_count = count($mass_rows);
+            $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
 
         $output_delete_forms_button = ' 
         <div class=" btn-group btn-group-sm flex-wrap">
-            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
+            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
 
@@ -976,60 +1083,48 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . (isset($list_source['columns']['seo']) ? pg_seo_render_run_script() : '') . '
             </div>
         </div>
+        ' . $output_bulk_dialogs . '
 </main>
 <script>
     // Delete Selected posts what the list has selected
     // (delete_submitted_forms.php resolves it with the list\'s own query and
-    // the user\'s rights). On a site with Record rows fields its question is
-    // asked again of the server as the selection changes, so it names the
-    // rows that go with the selected forms.
+    // the user\'s rights); as it is pressed, the same screen words its question
+    // (data-confirm-ask).
     (function () {
         var root = document.querySelector(\'.pg-list-table[data-pg-list-table="view_submitted_forms"]\');
-        var button = document.querySelector(\'button[value="Delete Selected"][data-pg-rows-count]\');
-        var question = button ? button.getAttribute(\'data-confirm-content\') : \'\';
-        var timer = null;
-        var asked = 0;
-
-        function countRows(count) {
-            if (!button || !window.fetch || !window.FormData) {
-                return;
-            }
-
-            button.setAttribute(\'data-confirm-content\', question);
-            clearTimeout(timer);
-            asked++;
-
-            if (!count) {
-                return;
-            }
-
-            var mine = asked;
-
-            timer = setTimeout(function () {
-                var body = new FormData();
-
-                body.append(\'token\', document.form.token.value);
-                body.append(\'selection\', document.form.selection.value);
-                body.append(\'list_params\', document.form.list_params.value);
-                body.append(\'rows_count\', \'1\');
-
-                fetch(\'delete_submitted_forms.php\', { method: \'POST\', body: body, credentials: \'same-origin\' })
-                    .then(function (response) { return response.ok ? response.json() : null; })
-                    .then(function (data) {
-                        if (mine === asked && data && typeof data.question === \'string\') {
-                            button.setAttribute(\'data-confirm-content\', data.question);
-                        }
-                    })
-                    .catch(function () {});
-            }, 300);
-        }
+        var selected = 0;
 
         if (root) {
             root.addEventListener(\'pg-list-table:selection\', function (event) {
                 document.form.selection.value = JSON.stringify(event.detail.payload);
-                countRows(event.detail.count);
+                selected = event.detail.count;
             });
         }
+
+        // Form Editor and Status: the dialog opens with an empty field, the
+        // number of rows and the selection its own form posts.
+        document.addEventListener(\'click\', function (event) {
+            var opener = event.target.closest(\'[data-pg-bulk-open]\');
+
+            if (!opener) {
+                return;
+            }
+
+            var field = opener.getAttribute(\'data-pg-bulk-open\');
+            var dialog = document.getElementById(\'submitted_forms_bulk_\' + field + \'_dialog\');
+            var input = document.getElementById(\'submitted_forms_bulk_\' + field);
+
+            dialog.querySelector(\'input[name="selection"]\').value = document.form.selection.value;
+            dialog.querySelector(\'[data-pg-bulk-count]\').textContent = ' . json_encode(lang(array('string' => 'Rows selected: {var:1}', 'vars' => array('%n'))), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '.replace(\'%n\', selected.toLocaleString(document.documentElement.lang || undefined));
+
+            if (input.hasAttribute(\'data-pg-combobox\') && window.pgCombobox) {
+                window.pgCombobox.set(input, \'\');
+            } else {
+                input.value = \'\';
+            }
+
+            window.pgUI.dialog.show(dialog);
+        });
     }());
 </script>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . '
@@ -1039,4 +1134,5 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     print $output;
     $liveform->unmark_errors();
     $liveform->clear_notices();
+    $liveform->clear_warnings();
 }

@@ -294,6 +294,10 @@
         // inside it rather than being cut off.
         var right = host.scrollLeft + host.clientWidth - (cal.offsetWidth || 0);
         cal.style.top = ((opensAbove(f, height) ? f.top - height : f.bottom) - h.top - host.clientTop + host.scrollTop) + 'px';
+        if (rightToLeft(box)) {
+            // From the field's start, which is its right edge.
+            left += f.width - (cal.offsetWidth || 0);
+        }
         cal.style.left = Math.max(0, Math.min(left, right)) + 'px';
     }
 
@@ -305,6 +309,12 @@
     /* @pg-site-output */
     function trapOf(box) {
         return box.closest ? (box.closest('.modal') || box.closest('.offcanvas')) : null;
+    }
+
+    // Whether the field reads from right to left: its popup then opens from the
+    // field's right edge.
+    function rightToLeft(box) {
+        return !!(window.getComputedStyle && window.getComputedStyle(box).direction === 'rtl');
     }
 
     // A popup on the page itself: the library put it under the box, in page
@@ -756,7 +766,7 @@
         };
         var calendarOptions = {
             inputMode: !inline,
-            positionToInput: 'left',
+            positionToInput: rightToLeft(box) ? 'right' : 'left',
             locale: o.locale || 'en',
             firstWeekday: o.firstWeekday || 0,
             selectionDatesMode: 'single',
@@ -903,6 +913,10 @@
             enableDateToggle: false,
             disableAllDates: true,
             enableDates: o.days || [],
+            // Without it the library takes the first and last day that can be
+            // picked as the calendar's ends and hides the arrows, so a month
+            // given its free days one at a time could never be left.
+            displayDisabledDates: true,
             onInit: function (self) {
                 syncTheme(el, self.context.mainElement);
             },

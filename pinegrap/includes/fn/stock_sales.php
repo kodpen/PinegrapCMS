@@ -299,9 +299,10 @@ function pg_stock_out_flag_sql($quantity_sql)
  * @param int    $location_id 0 = the default location
  * @param string $source      the writer, for pg_product_stock_changed()
  * @param string $ref         the order number, kept on the stock move
+ * @param string $note        the stock move's note
  * @return int the units put back, 0 when the write was refused
  */
-function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref)
+function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref, $note = '')
 {
     $product_id = (int) $product_id;
     $units = (int) $units;
@@ -314,7 +315,7 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
 
-    $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'cancel', (string) $ref);
+    $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'cancel', (string) $ref, array('note' => (string) $note));
     $location = null;
 
     if ($written === null) {
@@ -352,6 +353,38 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 }
 
 /**
+ * The units of a put-back that are still in the shop: what the row would
+ * give less what left with the sent units of its line. Pure.
+ *
+ * @param int $held the units the row would give (pg_stock_taken_put_back())
+ * @param int $each units of the product in one unit of the line (a bundle's
+ *                  component), 1 for a plain line
+ * @param int $sent units of the line that left
+ * @return int
+ */
+function pg_stock_put_back_here($held, $each, $sent)
+{
+    return max(0, (int) $held - max(1, (int) $each) * max(0, (int) $sent));
+}
+
+/**
+ * The FROM and WHERE of the order lines a put-back reads. A line whose
+ * product was deleted is read too, with no product columns: a bundle deleted
+ * after the sale still gives back the components it took, and a plain line
+ * has no stock to go to and gives nothing. Pure.
+ *
+ * @param array  $order_ids
+ * @param string $active    pg_order_item_active_sql()
+ * @return string
+ */
+function pg_stock_put_back_lines_sql(array $order_ids, $active)
+{
+    return "FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id IN (" . implode(',', array_map('intval', $order_ids)) . "))" . $active;
+}
+
+/**
  * Put back what a cancelled order took from the stock. Only the lines in
  * the order (pg_order_item_active_sql(): a line saved for later took
  * nothing); a product that does not track stock is skipped. Each line and
@@ -362,9 +395,13 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
  *
  * @param int    $order_id
  * @param string $source   the writer, for pg_product_stock_changed()
+ * @param string $note     the stock moves' note (a deleted order)
+ * @param array  $sent     order line id => units that left the shop and stay
+ *                         out (pg_order_delete_stock_offer()); a cancel
+ *                         gives none
  * @return int the units put back
  */
-function pg_order_stock_put_back($order_id, $source)
+function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = array())
 {
     $order_id = (int) $order_id;
 
@@ -375,9 +412,7 @@ function pg_order_stock_put_back($order_id, $source)
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
 
     $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, " . $taken_column . ", products.inventory
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
+        " . pg_stock_put_back_lines_sql(array($order_id), pg_order_item_active_sql()) . "
         ORDER BY order_items.id");
 
     if (!$items) {
@@ -387,13 +422,15 @@ function pg_order_stock_put_back($order_id, $source)
     $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
     $location_id = pg_stock_order_item_location($items[0]['id']);
     $put_back = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+    $mark = pg_stock_put_back_mark();
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
 
         // A bundle line puts back the components it took, as recorded when
         // it was sold.
-        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source);
+        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source, $note, $sent[(int) $item['id']] ?? 0);
 
         if ($bundle !== false) {
             $put_back += $bundle;
@@ -406,13 +443,19 @@ function pg_order_stock_put_back($order_id, $source)
 
         // Only what the sale took goes back; nothing taken, nothing written
         // and nothing announced.
-        $units = pg_stock_taken_put_back($item['stock_taken'], $quantity);
+        $units = pg_stock_put_back_here(pg_stock_taken_put_back($item['stock_taken'], $quantity), 1, $sent[(int) $item['id']] ?? 0);
 
         if ($units === 0) {
             continue;
         }
 
-        $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref);
+        $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref, $note);
+    }
+
+    // Units at a location that is turned off are for sale nowhere: the log
+    // says so for every cancel, also one nobody sits in front of.
+    if ($put_back > 0) {
+        pg_stock_put_back_log($order_id, $ref, $mark);
     }
 
     return $put_back;
@@ -454,21 +497,59 @@ function pg_order_stock_put_back_preview(array $rows)
  */
 function pg_order_stock_put_back_units($order_id)
 {
-    $order_id = (int) $order_id;
+    $units = pg_orders_stock_put_back_units(array($order_id));
 
-    if ($order_id <= 0) {
-        return 0;
+    return isset($units[(int) $order_id]) ? $units[(int) $order_id] : 0;
+}
+
+/**
+ * The same count for many orders, read together.
+ *
+ * @param int[] $order_ids
+ * @return array order id => units, orders with none left out
+ */
+function pg_orders_stock_put_back_units(array $order_ids)
+{
+    $order_ids = array_filter(array_unique(array_map('intval', $order_ids)), function ($id) {
+        return $id > 0;
+    });
+    $units = array();
+
+    foreach (array_chunk($order_ids, 500) as $chunk) {
+        foreach (pg_orders_stock_put_back_rows($chunk) as $order_id => $rows) {
+            $given = pg_order_stock_put_back_preview($rows);
+
+            if ($given > 0) {
+                $units[$order_id] = $given;
+            }
+        }
     }
+
+    return $units;
+}
+
+/**
+ * The rows pg_order_stock_put_back_preview() counts, by order.
+ *
+ * @param int[] $order_ids whole numbers above 0
+ * @return array order id => rows, each also with item (the order line's id)
+ *               and each (units of the product in one unit of the line)
+ */
+function pg_orders_stock_put_back_rows(array $order_ids)
+{
+    if (!$order_ids) {
+        return array();
+    }
+
+    $ids = implode(',', array_map('intval', $order_ids));
 
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
     $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
-    $items = (array) db_items("SELECT order_items.id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql());
+    $items = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
+        " . pg_stock_put_back_lines_sql($order_ids, pg_order_item_active_sql()));
 
     if (!$items) {
-        return 0;
+        return array();
     }
 
     $components = array();
@@ -479,7 +560,7 @@ function pg_order_stock_put_back_units($order_id)
             FROM order_item_components
             INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
             INNER JOIN products ON products.id = order_item_components.product_id
-            WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql());
+            WHERE (order_items.order_id IN (" . $ids . "))" . pg_order_item_active_sql());
 
         foreach ($component_rows as $component) {
             $components[(int) $component['order_item_id']][] = $component;
@@ -493,7 +574,9 @@ function pg_order_stock_put_back_units($order_id)
 
         if (isset($components[(int) $item['id']])) {
             foreach ($components[(int) $item['id']] as $component) {
-                $rows[] = array(
+                $rows[(int) $item['order_id']][] = array(
+                    'item'        => (int) $item['id'],
+                    'each'        => max(1, (int) $component['quantity']),
                     'inventory'   => $component['inventory'],
                     'stock_taken' => $component['stock_taken'],
                     'asked'       => max(1, (int) $component['quantity']) * $quantity,
@@ -502,10 +585,10 @@ function pg_order_stock_put_back_units($order_id)
             continue;
         }
 
-        $rows[] = array('inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
+        $rows[(int) $item['order_id']][] = array('item' => (int) $item['id'], 'each' => 1, 'inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
     }
 
-    return pg_order_stock_put_back_preview($rows);
+    return $rows;
 }
 
 /**

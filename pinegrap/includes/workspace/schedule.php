@@ -26,6 +26,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Who hears of a leave entered, changed or removed.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_told.php');
+
 /**
  * The days from one date to another, inclusive, as Y-m-d.
  *
@@ -790,6 +793,86 @@ function ws_assignment_told($current, $before, $task, $after)
 }
 
 /**
+ * Days as ranges: those that follow one another make one. Pure.
+ *
+ * @param string[] $dates Y-m-d
+ * @return array[] [first day, last day], oldest first
+ */
+function ws_day_ranges($dates)
+{
+    $dates = array_values(array_unique(array_map('strval', (array) $dates)));
+    $ranges = array();
+
+    sort($dates);
+
+    foreach ($dates as $date) {
+        $last = count($ranges) - 1;
+
+        // Counted on UTC's clock, where no day is shorter than another.
+        if (($last >= 0) && (gmdate('Y-m-d', strtotime($ranges[$last][1] . ' UTC') + 86400) === $date)) {
+            $ranges[$last][1] = $date;
+        } else {
+            $ranges[] = array($date, $date);
+        }
+    }
+
+    return $ranges;
+}
+
+/**
+ * A range of days in the site's date order: "Wed 12/23 – Tue 01/12", or the
+ * day alone.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @return string
+ */
+function ws_day_range_label($first, $last)
+{
+    return ws_day_label($first) . (((string) $first !== (string) $last) ? ' – ' . ws_day_label($last) : '');
+}
+
+/**
+ * Days as a sentence says them: a range for days in a row, a comma between
+ * those apart.
+ *
+ * @param string[] $dates Y-m-d
+ * @return string
+ */
+function ws_days_told($dates)
+{
+    return implode(', ', array_map(function ($range) {
+        return ws_day_range_label($range[0], $range[1]);
+    }, ws_day_ranges($dates)));
+}
+
+/**
+ * Days with how full each would be: a range names the lowest and the highest
+ * load of its days, once when they are the same.
+ *
+ * @param array $loads Y-m-d => percent
+ * @return string
+ */
+function ws_day_loads_told($loads)
+{
+    $told = array();
+
+    foreach (ws_day_ranges(array_keys((array) $loads)) as $range) {
+        $within = array_filter((array) $loads, function ($date) use ($range) {
+            return ($date >= $range[0]) && ($date <= $range[1]);
+        }, ARRAY_FILTER_USE_KEY);
+        $low = min($within);
+        $high = max($within);
+
+        $told[] = ws_day_range_label($range[0], $range[1]) . ' ' . (($low === $high)
+            ? lang(array('string' => '{var:1}%', 'vars' => $low))
+            : lang(array('string' => '{var:1}–{var:2}%', 'vars' => array($low, $high))));
+    }
+
+    return implode(', ', $told);
+}
+
+/**
  * What handing a piece of work to these people would do to their days. For a
  * task that exists, only what the change itself brings (ws_assignment_told()).
  *
@@ -868,14 +951,14 @@ function ws_assignment_check($viewer, $task, $user_ids)
             $verdict = ws_assignment_day_verdict($cell);
 
             if ($verdict === 'leave') {
-                $leave[] = ws_day_label($date);
+                $leave[] = $date;
                 continue;
             }
 
             if ($verdict === 'off') {
-                $off[] = ws_day_label($date);
+                $off[] = $date;
             } elseif ($verdict === 'over') {
-                $over[] = ws_day_label($date) . ' ' . lang(array('string' => '{var:1}%', 'vars' => $cell['load']));
+                $over[$date] = (int) $cell['load'];
             }
 
             $free += max(0, $cell['capacity'] - $cell['minutes']);
@@ -887,7 +970,7 @@ function ws_assignment_check($viewer, $task, $user_ids)
                 'user_id' => $user_id,
                 'type'    => 'leave',
                 'level'   => 'hard',
-                'message' => lang(array('string' => '{var:1} is away on {var:2}.', 'vars' => array($name, implode(', ', $leave)))),
+                'message' => lang(array('string' => '{var:1} is away on {var:2}.', 'vars' => array($name, ws_days_told($leave)))),
             );
         }
 
@@ -896,7 +979,7 @@ function ws_assignment_check($viewer, $task, $user_ids)
                 'user_id' => $user_id,
                 'type'    => 'day_off',
                 'level'   => 'warning',
-                'message' => lang(array('string' => 'Not a working day for {var:1}: {var:2}.', 'vars' => array($name, implode(', ', $off)))),
+                'message' => lang(array('string' => 'Not a working day for {var:1}: {var:2}.', 'vars' => array($name, ws_days_told($off)))),
             );
         }
 
@@ -905,7 +988,7 @@ function ws_assignment_check($viewer, $task, $user_ids)
                 'user_id' => $user_id,
                 'type'    => 'capacity',
                 'level'   => 'warning',
-                'message' => lang(array('string' => '{var:1} would be over their day: {var:2}.', 'vars' => array($name, implode(', ', $over)))),
+                'message' => lang(array('string' => '{var:1} would be over their day: {var:2}.', 'vars' => array($name, ws_day_loads_told($over)))),
             );
         }
     }
@@ -1160,6 +1243,16 @@ function ws_event_save_check($viewer, $data)
         if (!is_array($current) || !ws_can_edit_event($viewer, $current)) {
             return $fail(lang('You cannot change this item.'), '');
         }
+
+        // The person a leave is about and their lead correct that leave; they
+        // turn it into nothing else and give it to nobody else.
+        if (ws_event_edit_right_of($viewer, $current) === 'leave') {
+            $about = array_filter(ws_event_named_ids($event_id), 'ws_is_team_member');
+
+            if (!ws_leave_kept($kind, $scope, $people, $about)) {
+                return $fail(ws_leave_kept_reason(), ($kind !== 'leave') ? 'kind' : 'people');
+            }
+        }
     }
 
     // The customer of a visit (2026.11.0, 11.0.118): only a contact the
@@ -1202,7 +1295,8 @@ function ws_event_save_check($viewer, $data)
 /**
  * When a timed plan item ends. Without an end time it takes an hour, so a
  * start late in the evening ends on the next day; with a later end day named
- * it ends on that day, at the hour after the start's. Pure.
+ * it ends on that day, at the hour after the start's. An end at or before
+ * the start on one day is the next day's (ws_plan_end_day()). Pure.
  *
  * @param string $start_day  Y-m-d
  * @param string $end_day    Y-m-d, the start day when none was named
@@ -1213,7 +1307,7 @@ function ws_event_save_check($viewer, $data)
 function ws_event_ends_at($start_day, $end_day, $start_time, $end_time)
 {
     if (preg_match('/^[0-9]{1,2}:[0-9]{2}$/', (string) $end_time)) {
-        return strtotime($end_day . ' ' . $end_time . ':00');
+        return strtotime(ws_plan_end_day($start_day, $end_day, $start_time, (string) $end_time) . ' ' . $end_time . ':00');
     }
 
     $starts_at = strtotime($start_day . ' ' . $start_time . ':00');
@@ -1242,6 +1336,25 @@ function ws_event_contacts_ready()
     }
 
     return $ready;
+}
+
+/**
+ * The department a plan item is for, as its form names it. The departments in
+ * use are read by everybody on the team; the name of an archived one goes only
+ * to a person who may change the item, whose form sends it back. Pure.
+ *
+ * @param string     $scope    the item's
+ * @param array|null $row      ws_department()
+ * @param bool       $can_edit ws_can_edit_event()
+ * @return array|null id, name
+ */
+function ws_event_department_of($scope, $row, $can_edit)
+{
+    if (((string) $scope !== 'department') || !is_array($row) || (((int) $row['archived'] === 1) && !$can_edit)) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
 }
 
 /**
@@ -1335,6 +1448,8 @@ function ws_event_save($viewer, $data)
     $current = $check['item']['current'];
     $contact_set = ws_event_contacts_ready() ? ", contact_id = '" . (int) $check['item']['contact_id'] . "'" : '';
 
+    $before = ($current !== null) ? ws_leave_state($current, ws_event_named_ids($event_id)) : null;
+
     if ($current !== null) {
         db("UPDATE ws_events SET
                 kind = '" . $kind . "', scope = '" . $scope . "', department_id = '" . (($scope === 'department') ? $department_id : 0) . "',
@@ -1366,11 +1481,120 @@ function ws_event_save($viewer, $data)
         ws_meeting_link_set($event_id, $current, ($meeting_url !== null) ? $meeting_url : (string) ($current['meeting_url'] ?? ''), $all_day ? 0 : $starts_at);
     }
 
+    if (($event_id > 0) && (($before !== null) || ($kind === 'leave'))) {
+        $saved = db_item("SELECT * FROM ws_events WHERE id = '" . $event_id . "'");
+
+        ws_leave_tell($viewer, $event_id, $before, is_array($saved) ? ws_leave_state($saved, $people) : null);
+    }
+
     return array('ok' => true, 'error' => '', 'field' => '', 'event_id' => $event_id);
 }
 
 /**
- * May this person change or remove a plan item?
+ * The people a plan item names, on the team or no longer.
+ *
+ * @param int $event_id
+ * @return int[]
+ */
+function ws_event_named_ids($event_id)
+{
+    return array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $event_id . "'"));
+}
+
+/**
+ * The right a person has over a plan item. 'full': its maker, somebody who
+ * manages the workspace settings, and for a whole department's item the
+ * department's lead. 'leave': the person a leave names alone, and the lead
+ * of everybody it names; they correct or remove it (ws_leave_kept()). ''
+ * for nobody else. Pure.
+ *
+ * @param array $viewer      id, member, settings
+ * @param array $event       a ws_events row
+ * @param int[] $people      the people it names
+ * @param int[] $led         the people of the departments the viewer leads
+ * @param int[] $departments the departments they lead, archived ones left out
+ * @return string full, leave or ''
+ */
+function ws_event_edit_right($viewer, $event, $people, $led, $departments)
+{
+    $id = (int) $viewer['id'];
+
+    if (((int) $event['created_by'] === $id) || $viewer['settings']) {
+        return 'full';
+    }
+
+    if ($event['scope'] === 'department') {
+        return in_array((int) $event['department_id'], array_map('intval', (array) $departments), true) ? 'full' : '';
+    }
+
+    if (($event['kind'] !== 'leave') || ($event['scope'] !== 'people') || empty($viewer['member'])) {
+        return '';
+    }
+
+    $people = array_map('intval', (array) $people);
+
+    if ($people === array($id)) {
+        return 'leave';
+    }
+
+    $others = array_diff($people, array($id));
+
+    return (!empty($others) && !array_diff($others, array_map('intval', (array) $led))) ? 'leave' : '';
+}
+
+/**
+ * ws_event_edit_right() with what it asks read from the database.
+ *
+ * @param array $viewer
+ * @param array $event a ws_events row
+ * @return string full, leave or ''
+ */
+function ws_event_edit_right_of($viewer, $event)
+{
+    $leave = ($event['kind'] === 'leave') && ($event['scope'] === 'people')
+        && ((int) $event['created_by'] !== (int) $viewer['id']) && !$viewer['settings'];
+
+    return ws_event_edit_right($viewer, $event,
+        $leave ? ws_event_named_ids($event['id']) : array(),
+        $leave ? ws_led_people($viewer['id']) : array(),
+        ($event['scope'] === 'department') ? ws_lead_departments($viewer['id']) : array());
+}
+
+/**
+ * Is a leave saved by somebody whose right is over the leave alone still a
+ * leave of the same people? Pure.
+ *
+ * @param string $kind   the kind being saved
+ * @param string $scope  the scope being saved
+ * @param int[]  $people the people being saved
+ * @param int[]  $about  the people it is about now, those on the team
+ * @return bool
+ */
+function ws_leave_kept($kind, $scope, $people, $about)
+{
+    $people = array_map('intval', array_values((array) $people));
+    $about = array_map('intval', array_values((array) $about));
+
+    sort($people);
+    sort($about);
+
+    return ($kind === 'leave') && ($scope === 'people') && !empty($about) && ($people === $about);
+}
+
+/**
+ * What somebody whose right is over the leave alone may change: the refusal of
+ * a save, and the reason beside the fields the form keeps closed.
+ *
+ * @return string
+ */
+function ws_leave_kept_reason()
+{
+    return lang('You can change the days, the title and the note of this leave, not its kind or who it is about.');
+}
+
+/**
+ * May this person change or remove a plan item? The one place of the rule
+ * (ws_event_edit_right()).
  *
  * @param array $viewer
  * @param array $event
@@ -1378,15 +1602,7 @@ function ws_event_save($viewer, $data)
  */
 function ws_can_edit_event($viewer, $event)
 {
-    if ((int) $event['created_by'] === (int) $viewer['id']) {
-        return true;
-    }
-
-    if ($viewer['settings']) {
-        return true;
-    }
-
-    return ($event['scope'] === 'department') && in_array((int) $event['department_id'], ws_lead_departments($viewer['id']), true);
+    return ws_event_edit_right_of($viewer, $event) !== '';
 }
 
 /**
@@ -1410,8 +1626,12 @@ function ws_event_delete($viewer, $event_id)
         ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'");
     }
 
+    $before = ws_leave_state($event, ws_event_named_ids($event_id));
+
     db("DELETE FROM ws_event_people WHERE event_id = '" . (int) $event_id . "'");
     db("DELETE FROM ws_events WHERE id = '" . (int) $event_id . "'");
+
+    ws_leave_tell($viewer, (int) $event_id, $before, null);
 
     return array('ok' => true, 'error' => '');
 }

@@ -200,7 +200,7 @@ function ws_task_due_label($task, $today = '')
 
     // The time on the due date, where the task has one (reminders.php).
     if ((string) ($task['due_time'] ?? '') !== '') {
-        $label .= ' ' . substr((string) $task['due_time'], 0, 5);
+        $label .= ' ' . ws_scheduled_clock_text(substr((string) $task['due_time'], 0, 5));
     }
 
     if (($due < $today) && ws_task_is_open($task['status'] ?? 'todo')) {
@@ -315,6 +315,40 @@ function ws_task_day_in_zone($timestamp, $zone)
 function ws_task_reader_today()
 {
     return ws_task_day_in_zone(time(), pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : '');
+}
+
+/**
+ * Task rows with what ws_task_brief() reads beside the row handed in, read
+ * for all of them at once: the time spent, the open tasks they wait for,
+ * the proposals waiting, labels, files, fields and parents.
+ *
+ * @param array[] $rows ws_tasks rows
+ * @return array[]
+ */
+function ws_tasks_with_parts($rows)
+{
+    $rows = (array) $rows;
+    $ids = array_map('intval', array_column($rows, 'id'));
+    $times = ws_task_time_totals($ids);
+    $blockers = ws_task_links_open_map($ids);
+    $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
+    ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
+    $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_field_lines($rows);
+
+    foreach ($rows as $index => $row) {
+        $task_id = (int) $row['id'];
+        $rows[$index]['_ws_time'] = $times[$task_id] ?? 0;
+        $rows[$index]['_ws_blockers'] = $blockers[$task_id] ?? array();
+        $rows[$index]['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $rows[$index]['_ws_labels'] = $labels[$task_id] ?? array();
+        $rows[$index]['_ws_files'] = $files[$task_id] ?? 0;
+        $rows[$index]['_ws_parents'] = $parents;
+    }
+
+    return $rows;
 }
 
 /**
@@ -906,7 +940,8 @@ function ws_task_ref_tokens($refs)
 }
 
 /**
- * Replaces the people on a task and tells the ones who were added.
+ * Replaces the people on a task and tells the ones who were added, and in
+ * the bell those somebody else took off it (task_taken.php).
  *
  * @param array $viewer
  * @param int   $task_id
@@ -937,6 +972,8 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
             ws_notify($user_id, 'assigned', array('task_id' => $task_id, 'actor_id' => $viewer['id']));
         }
     }
+
+    ws_task_taken_note((int) $viewer['id'], $task_id, $removed, $added);
 
     if (!empty($added) && !$is_new) {
         $task = ws_task($task_id);
@@ -1755,10 +1792,12 @@ function ws_tasks_filters_sql($filters)
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
 
-    // Case and the dotted or dotless i ignored, as the messages' search
-    // finds them (ws_text_like_sql()).
-    if (!empty($filters['search'])) {
-        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
+    // Every word in the title, as the messages' search finds them
+    // (search_words.php), or the task whose number was typed.
+    if (trim((string) ($filters['search'] ?? '')) !== '') {
+        $number = ws_task_number_asked($filters['search']);
+        $titled = ws_search_words_sql((string) $filters['search'], array(array('sql' => 't.title')));
+        $where[] = ($number > 0) ? '(' . $titled . " OR t.id = '" . $number . "')" : $titled;
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
@@ -1836,7 +1875,7 @@ function ws_tasks_filters_sql($filters)
  *                       today (Y-m-d: the reader's day the due labels and
  *                       "overdue" read; the site's day when left out),
  *                       ids (int[]: these tasks alone; none when empty),
- *                       search (words of the title), priority (a priority
+ *                       search (words of the title, or a number: T-41), priority (a priority
  *                       or hot), label (a label id; -1 none), people
  *                       (int[]: user ids that are all on the task; -1
  *                       nobody is, 0 no condition), stage (a
@@ -1924,14 +1963,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
-    $times = ws_task_time_totals($ids);
-    $blockers = ws_task_links_open_map($ids);
-    $waiting = ws_task_delegation_waiting_map($ids);
-    $labels = ws_task_labels_map($ids);
-    ws_task_app_names(array_column($rows, 'app_id'));
-    $files = ws_task_files_count_map($ids);
-    $parents = ws_subtask_live_parents($rows);
-    $rows = ws_tasks_with_field_lines($rows);
+    $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
 
@@ -1943,12 +1975,6 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             continue;
         }
 
-        $row['_ws_time'] = $times[$task_id] ?? 0;
-        $row['_ws_blockers'] = $blockers[$task_id] ?? array();
-        $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
-        $row['_ws_labels'] = $labels[$task_id] ?? array();
-        $row['_ws_files'] = $files[$task_id] ?? 0;
-        $row['_ws_parents'] = $parents;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -2416,6 +2442,7 @@ function ws_task_card_html($viewer, $task, $assignees)
                 </div>
             </div>
             ' . ws_task_label_chips_html($brief['labels']) . '
+            ' . ws_task_field_badges_html($brief['field_line']) . '
             ' . $progress . '
             <div class="ws-card-pills">' . $status_pill . $priority_pill . '</div>
             <div class="ws-card-foot">' . $buttons . '</div>

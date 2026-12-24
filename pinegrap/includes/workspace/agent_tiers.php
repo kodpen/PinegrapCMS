@@ -270,7 +270,9 @@ function ws_agent_undo_reverse($row, $types = null)
     }
 
     if ($action === 'create') {
-        if (!in_array('delete', (array) ($kind['actions'] ?? array()), true)) {
+        // A person's own plan has no delete to propose; its card may still be
+        // taken back by its owner (ws_ai_pk_own_plan_back()).
+        if (!in_array('delete', (array) ($kind['actions'] ?? array()), true) && ($type !== 'own_plan')) {
             return null;
         }
     } elseif ($action !== 'update') {
@@ -334,7 +336,7 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_always()
 {
-    return array('mail_state');
+    return array('mail_state', 'own_plan');
 }
 
 /**
@@ -375,7 +377,7 @@ define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
  */
 function ws_agent_undo_touched($type, $record, $decided_at)
 {
-    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp');
+    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp', 'own_plan' => 'updated_at');
     $column = $columns[(string) $type] ?? '';
 
     if (($column === '') || !isset($record[$column])) {
@@ -613,13 +615,18 @@ function ws_agent_change_undo($viewer, $change_id)
         $values['__opt_in'] = $opt_in_plan;
     }
 
-    $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
+    $done = ($type === 'own_plan')
+        ? ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values)
+        : ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
 
     if (!$done['ok']) {
         $release();
 
         return $fail($done['error']);
     }
+
+    // Changes that still wait for the record taken away here.
+    ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
     // The contact made here is gone; the others with its address stay.
     if (($opt_in_plan !== null) && ($reverse['action'] === 'delete')) {

@@ -18,6 +18,7 @@
 - architect-asking.md: How a session asks a decision question: search first, one message in the agent channel naming the architect, the PR back to draft, the session ends; no PR asks the owner's approval since 2026-11-20 [decision: decisions-made.md]
 - architect-draws-new-part.md: Working rule (2026-11-21): a part with no model on the Design examples screen is drawn by the architect before its job is given; words alone gave the timeline strip the owner sent back [decision: decisions-made-product-118.md]
 - architect-looks-at-landed-screen.md: Who looks at a landed screen (owner 2026-11-30): the owner, or the architect when the owner assigned it; how an assigned look is made, its faults as one bug issue a screen [decision: here]
+- architect-named-when.md: When a coordinator names the architect in the agent channel and what it settles itself: held lines, two PRs in one function, the conditions; why (the hourly brake refused the owner's own wakes)
 - architect-no-hand-over.md: The architect session does not hand over to a fresh session at a token count (2026-11-10): auto-compact at 300k (2026-11-23) summarises its context in place; what it reads again after a compaction
 - architect-no-self-wake.md: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that ends only when the agent is named, no wait on a PR's merge, one wait a PR for its checks [decision: here]
 - architect-open-items-2.md: What the architect holds since 2026-12-23: questions kept for the owner until after the launch (not asked yet), what it owes after the polls of that day, plan close-outs still to write [decision: decisions-made-product-291.md, decisions-made-product-292.md]
@@ -26,6 +27,7 @@
 - architect-opens-approved-plan.md: Working rule (2026-12-17): once the owner's decisions a plan needs are made, the architect marks all its steps free at once; opening steps to workers is never asked of the owner [decision: here]
 - architect-push-door.md: The architect and the merging session wake by the push door on the machine that serves dev (2026-11-25): a signed receiver in the ignored /dev/ folder, a flag file, a local listener
 - architect-site-key-session.md: A local architect session started with the site's startup text and one application token (2026-12-17): first reads, the push door's files, taking the door over, traps
+- architect-verifies-before-asking.md: Before the architect asks the owner: the question read in code and memory, complete options, global first; no question asked twice; taking an own poll back [decision: decisions-made-product-328.md]
 - architect-waiter-economy.md: The cloud architect's waiter in the economy mode of 2026-11-29: asks every 300 s, ends only when named, restarts inside the one-hour prompt cache (measured), its exit codes, a scratch script
 - architect-wake.md: What wakes the architect session: being named in the agent channel or a message in its window, by the push door or the cloud waiter; its hourly check since 2026-12-23; a pause he names [decision: here]
 - architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes [decision: here]
@@ -53,7 +55,7 @@
 - coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: System Info behind a switch, public test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets on screen, TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
-- decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
+- decisions-made-data.md: Decisions list, data part: starter dumps, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
 - decisions-made-files.md: Decisions list, files part: form files no view shows stay refused; RSS media counts as shown with its record; folders and files live in the File Manager; chat attachments open only for the sides
 - decisions-made-marketplace.md: Decisions list, marketplace part: n11 orders of products shipped from the n11 warehouse are not imported.
 - decisions-made-messages.md: Decisions list, messages part: which text messages are transactional (no İYS consent), the back-in-stock SMS, the cash-on-delivery code's orders, the member's SMS sign-in code.
@@ -76,6 +78,7 @@
 - decisions-made-panel-25.md: Decisions list, panel part 25 (2026-12-21): the bell's drawer and the Settings window build no blur over the page behind them; the page is only dimmed by the look's scrim
 - decisions-made-panel-26.md: Decisions list, panel part 26 (2026-12-21): the panel stays fluent on a device that draws without a graphics card; a stutter is a fault with a figure
 - decisions-made-panel-27.md: Decisions list, panel part 27 (2026-12-21): on a phone the top bar shows "Ask the assistant", in the room won by a smaller gap between the account menu and the site link
+- decisions-made-panel-28.md: Decisions list, panel part 28 (2026-12-24): the owner's yes to Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)
@@ -239,7 +242,7 @@
 - decisions-made-product-237.md: Decisions made, product part 237 (2026-12-15): Flows takes flow variables, arrows that lead back and a top to bottom layout, with the Site API side audited; visitor assistant stays on the watch list
 - decisions-made-product-238.md: Decisions made, product part 238 (2026-12-15): a forgotten password link that first proves a never proven member account also removes its passkeys, second step and provider links
 - decisions-made-product-239.md: Decisions made, product part 239 (2026-12-15): a sign-up or order that never asked the e-mail question keeps an existing contact's answer; a new contact starts not subscribed
-- decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
+- decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, last campaign names the visit, campaign e-mail visits, social likes, follows
 - decisions-made-product-240.md: Decisions made, product part 240 (2026-12-15): an SMTP port that does not answer is repaired on the same host's other secure port, stored and told; every mail follows E-mail sending's choice
 - decisions-made-product-241.md: Decisions made, product part 241 (2026-12-15): the Turkish word for the panel's Dashboard is "Pano" everywhere; "Panel" names the whole panel
 - decisions-made-product-242.md: Decisions made, product part 242 (2026-12-16): a flow's e-mails are not tracked for opens and clicks now; the two steps for it left the Flows plan; tracking gets its own plan after the launch
@@ -294,7 +297,7 @@
 - decisions-made-product-287.md: Decisions made, product part 287 (2026-12-22, architect): backup folder warning, "order received" line, Import Users consent, quiz answer length, an offer's deleted product, erased address in ERP logs
 - decisions-made-product-288.md: Decisions made, product part 288 (2026-12-22, architect and designer): several rows chosen by touch on a list (long press), the File Manager's selection circle on touch, a board read past 500 tasks
 - decisions-made-product-289.md: Decisions made, product part 289 (2026-12-22/23, owner polls 363, 364, 366): which Data table row a deleted submission takes, a typed name as a signature, a restored copy gets a warning only
-- decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
+- decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units; image editor's new tools and video
 - decisions-made-product-290.md: Decisions made, product part 290 (2026-12-23, owner poll 367): changing the base currency of a shop that has sold asks whether it was wrong all along or the shop moves; what each answer does
 - decisions-made-product-291.md: Decisions made, product part 291 (2026-12-23, architect): an account number is never given again, a deleted account's flows and scheduled messages, form access by e-mail match needs a proven address
 - decisions-made-product-292.md: Decisions made, product part 292 (2026-12-23, architect): an unreadable saved card is no failed payment, the unavailable page retries twice, a group restored without its parent, an event place gone
@@ -337,7 +340,12 @@
 - decisions-made-product-325.md: Decisions made, product part 325 (2026-12-23/24), architect: an order is shipped by facts, a donation takes no delivery note, joins wait for a flow, contact import and merge, the buyer's sheet
 - decisions-made-product-326.md: Decisions made, product part 326 (2026-12-24), architect: a product in no group, how a new page of a design starts, transit days, a typed number, access rules of the night's hunts
 - decisions-made-product-327.md: Decisions made, product part 327 (2026-12-23/24): owner polls 406 (the installer asks the country) and 407 (bank details from the ERP's bank account); architect: a site never installed
+- decisions-made-product-328.md: Decisions made, product part 328 (2026-12-24): global first; an assistant asks for a permission it lacks in every window; a gift card counts when spent (poll 437); no item condition (poll 440)
+- decisions-made-product-329.md: Decisions, product part 329 (2026-12-24): polls 430 (invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list consent), 470 (answer by choice)
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
+- decisions-made-product-330.md: Decisions made, product part 330 (2026-12-24), owner: a tick on a mailing list counts as consent to marketing e-mail, on E-mail Preferences and at the newsletter form
+- decisions-made-product-331.md: Decisions made, product part 331 (2026-12-24): how the sales figures show a gift card's sale apart (poll 437): Gift cards sold and Net sales, goals, best sellers, what customers paid
+- decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
@@ -412,6 +420,7 @@
 - decisions-made-product-99.md: Decisions list, product part 99 (2026-11-22 on): the starter sites' three dead Twitter feeds leave both dumps (social links in the footer, two regions emptied); running sites only where untouched
 - decisions-made-product.md: Decisions list, product part: express order and order preview totals, cookie window as the only translated UI text, publish-only editing, robots.txt vs noindex, ERP limits, erasure.
 - decisions-made-schema-10.md: Decisions list, schema part 10 (2026-11-01 on): search engines appended to the visitors ENUM; the ActivityPub reactions table; the joined-a-group profile action; booking deposits
+- decisions-made-schema-100.md: Decisions made, schema part 100 (2026-12-24), owner: two columns for prices stated with their tax, config.ecommerce_prices_include_tax and orders.prices_include_tax
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)
@@ -499,9 +508,14 @@
 - decisions-made-schema-88.md: Decisions made, schema part 88 (2026-12-23): subscriptions gains the nullable column address_book_id, the delivery address chosen for a subscription's renewals
 - decisions-made-schema-89.md: Decisions made, schema part 89 (2026-12-23): erp_waybills gains nine account columns, the customer's name, tax details and address as they were when the delivery note was made
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
-- decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): config gains cookie_consent_players, the switch that holds known video players until the visitor answers the cookie notice
+- decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): the switch that holds known video players until the visitor answers is the config_text row cookie_consent_players, no column
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
-- decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): the three level columns of order_reports gain the value offer, so a saved order report holds the grouping by offer
+- decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): a saved order report holds the grouping by offer; the form of its columns is part 99
+- decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
+- decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column
+- decisions-made-schema-97.md: Decisions made, schema part 97 (2026-12-24): six approvals for columns and an index of 2026.11.0 (polls 434, 438, 439, 453, 456, 466), added before their readers
+- decisions-made-schema-98.md: Decisions made, schema part 98 (2026-12-24): orders.payment_driver, a comment's announced stamp, orders invoiced outside Pinegrap, the table form_old_file
+- decisions-made-schema-99.md: Decisions made, schema part 99 (2026-12-24): the buyer's order note (orders.notes) and where it shows, a saved order report's levels as plain text, a stock location for damaged goods
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
 - decisions-made-seo.md: Decisions list, SEO part (2026-10-27/28): large image preview, site icon, main-host redirect, per-form structured-data type, author source and share-image field; defaults keep running sites
 - decisions-made-waf-2.md: Decisions list, firewall part 2 (2026-11-13 on): the false-positive fixes ship with 2026.11.0, Monitor mode does not enforce automatic bans.
@@ -598,6 +612,8 @@
 - decisions-made-workspace-90.md: Decisions made, workspace part 90 (2026-12-21): My Tasks opens as a Board with a channel Board's cards, a count on every view, agent channels' tasks shown until switched off
 - decisions-made-workspace-91.md: Decisions made, workspace part 91 (2026-12-23): task fields marked "On the card" show on every card and row of the task with no limit of two, as badges; a channel keeps up to 50 fields
 - decisions-made-workspace-92.md: Decisions made, Workspace part 92 (2026-12-24), architect: an archived department gives its lead no rights over people; its own tasks stay with the lead
+- decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
+- decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -669,6 +685,7 @@
 - plan-order-begun-first.md: Order of work after the owner's message of 2026-11-16 (agent channel message 5821): begun plans are finished first, new plans start in freed places, look modernisation waits at priority 2 [decision: here]
 - plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step [decision: here]
 - plan-state-tool.md: tools/plan_state.php <plan> [--tasks]: step states from PRs (draft held, open ready, merged done), written as agent channel tasks "<plan> <step>"
+- plan-step-heading-words.md: A plan's step heading must not hold the words own, start, order, run, taken or beside: tools/free_work.php reads such a heading as an aside and lists none of the plan's steps
 - plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks [decision: decisions-made-workspace-49.md]
 - pr-footer-and-trailers.md: Where the "Generated by Claude Code" footer and commit trailers come from, the settings that turn them off, how to write without it, and why only the merging session removes it.
 - pr-text-at-words.md: An @ word in a PR text, comment, issue or commit message mentions a GitHub account: write it as a code span; which tool refuses it; #8454, #15618
@@ -684,7 +701,8 @@
 - repository-holds-standing-rules.md: The repository holds the standing rules; a message or a memory record of the agent channel is a short-lived instruction and never replaces them [decision: here]
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]
 - sandbox-on-windows.md: A throwaway Pinegrap install on the owner's Windows machine without touching dev: a private mysqld on its own port, a git archive export, php -S, the installer by curl, CLI scripts, the API over HTTP [decision: decisions-made-workspace-31.md]
-- schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: decisions-made-schema-92.md]
+- schema-batch-pr.md: A coordinator's schema batch PR: approved columns of several waiting jobs in one schema-only PR in the migration file's turn; what each step needs, the record, a dropped job [decision: decisions-made-schema-95.md]
+- schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: here]
 - screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20) [decision: decisions-made-product-106.md, decisions-made-product-209.md, decisions-made-product-229.md, decisions-made-product-77.md]
 - screen-description-checks.md: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line [decision: here]
 - screen-follows-drawing.md: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21) [decision: here]

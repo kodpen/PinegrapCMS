@@ -69,35 +69,15 @@ $query =
 $result = db_q($query, array((string) $ship_to['order_id'])) or output_error('Query failed.');
 $order = mysqli_fetch_assoc($result);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
 // The optional address lines below are only filled when there is something
 // to show; they start empty so a slip without them prints no notices.
-$output_organization_address_2 = '';
-$output_organization_country = '';
 $output_ship_to_salutation = '';
 $output_ship_to_company = '';
 $output_ship_to_address_2 = '';
 $output_ship_to_district = '';
 $output_ship_to_phone_number = '';
-
-// If there is an organization address 2, then output it.
-if (ORGANIZATION_ADDRESS_2 != '') {
-    $output_organization_address_2 = h(ORGANIZATION_ADDRESS_2) . '<br />';
-}
-
-// If there is an organization country, then output it.
-if (ORGANIZATION_COUNTRY != '') {
-    $output_organization_country = h(pg_order_view_country(ORGANIZATION_COUNTRY));
-}
-
-// The state follows the city after a comma only when there is one, so an
-// empty state does not leave "City,  Zip".
-$output_organization_city_line = h(ORGANIZATION_CITY);
-
-if (ORGANIZATION_STATE != '') {
-    $output_organization_city_line .= ', ' . h(ORGANIZATION_STATE);
-}
-
-$output_organization_city_line .= ' ' . h(ORGANIZATION_ZIP_CODE);
 
 // If there is a ship to salutation, then output it.
 if ($ship_to['salutation'] != '') {
@@ -219,10 +199,28 @@ $order_items = mysqli_fetch_items($result);
 // the pick list and Pack do.
 $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
 
+// The box holds what is still to send: a line refunded whole is not on the
+// slip, one refunded in part counts for what is left. The paper of an address
+// already sent shows what was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+$slip_units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']] ?? null;
+
 $output_order_item_rows = '';
+
+if ($slip_units && $slip_units['all_refunded']) {
+    $output_order_item_rows = '<tr><td colspan="' . $number_of_columns . '">' . h(lang('Everything on this address was refunded before sending: nothing is left to pack.')) . '</td></tr>';
+}
 
 // Loop through all order items in order to output them.
 foreach ($order_items as $order_item) {
+    // The buyer answered a form for each piece ordered.
+    $ordered_quantity = $order_item['quantity'];
+    $order_item['quantity'] = $slip_units['lines'][(int) $order_item['id']]['want'] ?? $ordered_quantity;
+
+    if ((int) $order_item['quantity'] <= 0) {
+        continue;
+    }
+
     $output_custom_field_1_cell = '';
 
     // If the first custom product field is active, then output cell for it.
@@ -280,7 +278,7 @@ foreach ($order_items as $order_item) {
     // buyer answered is still on the order, for each of its pieces.
     $number_of_answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item['id'] . "'");
     $number_of_forms = (($order_item['form'] == 1) || ($number_of_answered > 0))
-        ? pg_product_form_pieces($order_item['form_quantity_type'], $order_item['quantity'], $number_of_answered)
+        ? pg_product_form_pieces($order_item['form_quantity_type'], $ordered_quantity, $number_of_answered)
         : 0;
 
     if ($number_of_forms > 0) {
@@ -473,10 +471,7 @@ foreach ($order_items as $order_item) {
                     <td>
                         <h2>' . h(ORGANIZATION_NAME) . '</h2>
                         <div>
-                            ' . h(ORGANIZATION_ADDRESS_1) . '<br />
-                            ' . $output_organization_address_2 . '
-                            ' . $output_organization_city_line . '<br />
-                            ' . $output_organization_country . '
+                            ' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '
                         </div>
                     </td>
                 </tr>

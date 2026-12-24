@@ -6,6 +6,7 @@ module: config_text
 
 ## May a column be added to the `config` table?
 - No, since 11.0.145 (#5227): the stock row is 1 byte under the room `tests/innodb_test.php` keeps on MySQL 8.0, so a TINYINT breaks the test as much as a TEXT would. A new setting, a short flag included, goes to `config_text` or a table of its own.
+- Architect (2026-12-24): a column only with the architect's word, for a value a query must filter or join on. Reason: the row stands at the last byte the test allows (7,716 on MySQL 8.0); an INT for the ERP's remainder limit (#19118) broke it.
 - Before that, since 2026.4.8 (8.17): never a new VARCHAR, TEXT only (`TEXT DEFAULT NULL`, the `waf_exclusions` pattern); the 124 VARCHAR columns were converted to TEXT, and short fixed columns (TINYINT/INT/ENUM) were fine while the room lasted.
 
 ## Why?

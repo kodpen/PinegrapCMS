@@ -1,6 +1,6 @@
 ---
 name: error-page-widget
-description: The error page system widget: when it is shown, which block shows for 404, maintenance and other errors, its tokens, and the maintenance screen's title.
+description: The error page system widget: when it is shown, which block shows for 404, maintenance and other errors, its tokens, and the browser title of a 403, 429, 500 and 503.
 ---
 
 ## When is the designed error page shown?
@@ -8,16 +8,18 @@ description: The error page system widget: when it is shown, which block shows f
 - Never for a panel screen's error (a role 0-2 user on a script of the software directory, `pg_error_panel_link()`): `output_error()` draws that in the panel's own frame before it records anything (#9024, `core/error-screen-language-and-status.md`).
 
 ## Which page carrying the widget is chosen?
-- `pg_sw_error_page_id()` → `pg_sw_error_page_pick()`: only a page in a **public** folder (`get_access_control_type()`), since `get_error_screen()` draws it for every visitor without an access check; among those a page of the home page's design (`pg_sw_home_style_id()`, the published design) first, else the lowest page id. No such page: the legacy `error` page.
-- Why: the list came in title order with no folder check, so a design tried out as a draft (Drafts, a private folder) whose error page title sorted first became every error screen of the live site (issue #4477, PR #4530). The widget's panel note says the rule. Test: `tests/system_page_pick_test.php`.
+- `pg_sw_error_page_id()` → `pg_sw_error_page_pick()`: only a page in a **public** folder (`get_access_control_type()`): `get_error_screen()` draws it with no access check; among those a page of the home page's design (`pg_sw_home_style_id()`, the published design) first, else the lowest page id. No such page: the legacy `error` page.
+- Why: without the folder check a design tried out as a draft (a private folder) became every error screen of the live site. Test: `tests/system_page_pick_test.php`.
 
 ## Which block shows for which error?
 - Flags from `pg_sw_error_flags($code, $maintenance_block)` (`includes/fn/widgets_error.php`): `is_not_found` (404), `is_maintenance` (503; maintenance mode is the only sender), `is_other_error` (any other error), `has_error_code` (code 400 and up).
 - A page with an `is_maintenance` block shows maintenance only there. A page designed before PR #692 has no such block, so for it `is_other_error` still covers maintenance (its "503", "Something Went Wrong" and the maintenance sentence); `pg_sw_error_tree_shows()` looks for the block.
-- The starter tree (`case 'error_page'` in `style_designer.js`) has three blocks: Not Found, Maintenance (heading "Down for Maintenance", the software's sentence bound to `__error_message`, no links: every page answers with this screen until it ends) and Other Error. The canvas shows all three, with the generic message sample in both bound paragraphs.
+- The starter tree (`case 'error_page'` in `style_designer.js`) has three blocks: Not Found, Maintenance (heading "Down for Maintenance", the software's sentence, no links: every page answers with this screen until it ends) and Other Error.
 
-## What is the maintenance screen's title?
-- `get_page_content.php` asks `pg_sw_error_title()` before it writes `<title>`: "Down for Maintenance" for a 503, otherwise the page's own title, on the designed and the legacy error page alike. The starter sites title their error page "Page Not Found", which the maintenance screen showed before. 403 and 410 keep the page's title.
+## Which title does the error screen carry?
+- `get_page_content.php` asks `pg_sw_error_title()` before it writes `<title>` (the share title follows), on the designed and the legacy page alike: "Down for Maintenance" for a 503, "You do not have access" for a 403, "Too Many Requests" for a 429, "Something Went Wrong" for a 500 (PR #19781), otherwise the page's own title.
+- Why: the shipped error pages are titled "Page Not Found", which a refused reader read too (#19421). The refusal's title never names the page. `lang()` puts them in the visitor's language.
+- Every other code (400, 409, 410, 413, 502) keeps the page's title; no 401 is sent.
 
 ## Which tokens does it fill?
 - `__error_code`, `__error_message` (its words, and of its links only each `<a class="pg-error-link">`, `pg_sw_error_message_html()`), `__requested_url` (the visitor's address; in the editor's Preview and the search index pass the page's own, `pg_sw_error_requested_url()`), `__site_name`, `__home_url`, `__back_url`.

@@ -240,14 +240,68 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 }
 
 /**
+ * Whether a shipment reported for an address tells the store something it did
+ * not have, the only report that mails the customer: a number the address
+ * lacks, another carrier for one it has, or a bought label (told to nobody)
+ * whose box counts lines only now. An address with no number at all has its
+ * date and its carrier slot instead. Numbers compare as the tracking number
+ * file's do. Pure.
+ *
+ * @param  array $entries         the numbers reported, plain or as rows of
+ *                                number, carrier
+ * @param  array $stored          the address's parcels before the report:
+ *                                number, source, carrier (null where the
+ *                                store keeps none)
+ * @param  bool  $counts_more     the report raises a line's shipped quantity
+ * @param  bool  $address_changed it changes the ship date, or names the
+ *                                carrier of an address without one
+ * @return bool
+ */
+function pg_order_ship_report_new($entries, $stored, $counts_more, $address_changed)
+{
+    $by_key = array();
+
+    foreach ((array) $stored as $row) {
+        $by_key[pg_shipping_import_number_key($row['number'] ?? '')] = $row;
+    }
+
+    unset($by_key['']);
+
+    foreach ((array) $entries as $entry) {
+        $key = pg_shipping_import_number_key(is_array($entry) ? $entry['number'] : $entry);
+
+        if ($key === '') {
+            continue;
+        }
+
+        if (!isset($by_key[$key])) {
+            return true;
+        }
+
+        $row = $by_key[$key];
+
+        if (is_array($entry) && isset($row['carrier'])
+            && (mb_strtolower((string) $entry['carrier']) !== mb_strtolower((string) $row['carrier']))) {
+            return true;
+        }
+
+        if ($counts_more && !pg_order_ship_mark_told(array($row))) {
+            return true;
+        }
+    }
+
+    return !$entries && $address_changed && !pg_order_ship_mark_told($stored);
+}
+
+/**
  * What an address has sent already, for the packer who opens it again: the
  * numbers the customer was told of (a label's own number is not one: it is
  * bought before the box is packed, pg_order_ship_mark_told()), and whether
- * every line is marked shipped. Null when nothing has left. Pure.
+ * every line still wanted is marked shipped. Null when nothing has left. Pure.
  *
  * @param  array $parcels shipping_tracking_numbers rows: number, source
  * @param  array $items   the address's order_items rows: quantity,
- *                        shipped_quantity
+ *                        shipped_quantity, refunded (before sending)
  * @return array|null 'numbers' string[], 'full' bool
  */
 function pg_order_sent_already($parcels, $items)
@@ -260,7 +314,7 @@ function pg_order_sent_already($parcels, $items)
         }
     }
 
-    $full = $items && !pg_shipping_bulk_mark_left($items);
+    $full = $items && !pg_shipping_bulk_mark_left($items) && (array_sum(array_column((array) $items, 'shipped_quantity')) > 0);
 
     return ($numbers || $full) ? array('numbers' => $numbers, 'full' => (bool) $full) : null;
 }
@@ -275,9 +329,11 @@ function pg_order_sent_already_read($ship_to_id)
 {
     $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
     $parcels = db_items("SELECT number, " . $source . " FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
-    $items = db_items("SELECT quantity, shipped_quantity FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql());
+    $items = db_items("SELECT id, quantity, shipped_quantity FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "'" . pg_order_item_active_sql());
 
-    return pg_order_sent_already(is_array($parcels) ? $parcels : array(), is_array($items) ? $items : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+
+    return pg_order_sent_already(is_array($parcels) ? $parcels : array(), pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id));
 }
 
 /**
@@ -331,12 +387,14 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
 
 /**
  * What a mark needs of one address, read from the database: the address,
- * its lines and whether it is offered. Null when the address is not the
+ * its lines (with what was refunded before it was sent), whether it is
+ * offered, and the sentence to ask about first when refunded units stand in
+ * its packed box. Null when the address is not the
  * order's.
  *
  * @param  int $order_id
  * @param  int $ship_to_id
- * @return array|null recipient, items, offered
+ * @return array|null recipient, items, offered, ask ('' for nothing to ask)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -353,14 +411,62 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     $items = db_items(
         "SELECT id, quantity, shipped_quantity FROM order_items
         WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-    $items = is_array($items) ? $items : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+    $items = pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id);
     $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
+
+    $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
 
     return array(
         'recipient' => $recipient,
         'items'     => $items,
-        'offered'   => pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items),
+        'offered'   => $offered,
+        'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * The attribute that makes the "Mark as shipped" button ask first, '' when
+ * nothing is to be asked. Pure but for lang().
+ *
+ * @param  string $ask pg_order_ship_mark_read()'s
+ * @return string HTML attribute with a space before it
+ */
+function pg_order_ship_mark_ask_attribute($ask)
+{
+    return ((string) $ask === '') ? '' : ' data-confirm-content="' . h($ask . ' ' . lang('Mark it as shipped anyway?')) . '"';
+}
+
+/**
+ * Why the list's "mark shipped" passes an order over for what was refunded
+ * before it was sent, or its first reason: nothing of it was sent because
+ * all of it was refunded, or refunded units stand in a packed box, which a
+ * person is asked about on the order. Pure.
+ *
+ * @param  string $skip  pg_shipping_bulk_mark_skip()
+ * @param  array  $items ship_tos id => its lines (pg_pack_items_refunded())
+ * @param  array  $boxes ship_tos id => refunded units in its box
+ * @return string $skip, 'refunded' or 'refunded_in_box'
+ */
+function pg_order_bulk_ship_refunded($skip, $items, $boxes)
+{
+    $lines = $items ? array_merge(...array_values(array_map('array_values', $items))) : array();
+
+    if ($skip === 'shipped_in_full') {
+        $refunded = array_sum(array_column($lines, 'refunded')) > 0;
+
+        return ($refunded && (array_sum(array_column($lines, 'shipped_quantity')) <= 0)) ? 'refunded' : $skip;
+    }
+
+    if ($skip === '') {
+        foreach ($items as $ship_to_id => $rows) {
+            if (!empty($boxes[$ship_to_id]) && pg_shipping_bulk_mark_left($rows)) {
+                return 'refunded_in_box';
+            }
+        }
+    }
+
+    return $skip;
 }
 
 /** Seconds a mark waits for another mark of the same order to end. */

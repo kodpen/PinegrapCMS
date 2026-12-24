@@ -57,10 +57,11 @@ if ($preset_invoice_id > 0) {
 
 // Reached from an account (the list drawer): the account is chosen, the
 // amount is left to the operator. Reached from an order's documents card (a
-// refund to record), the amount, the method and the words come too, and the
-// operator is sent back to the order afterwards.
+// refund to record), the amount with its currency, the method and the words
+// come too, and the operator is sent back to the order afterwards.
 $preset_account_id = (($preset_invoice === null) && is_scalar($_REQUEST['account_id'] ?? null)) ? (int) $_REQUEST['account_id'] : 0;
 $preset_amount = max(0, is_scalar($_GET['amount'] ?? null) ? (int) $_GET['amount'] : 0);
+$preset_amount_currency = (is_string($_GET['currency'] ?? null) && preg_match('/^[A-Z]{3}$/D', $_GET['currency'])) ? $_GET['currency'] : '';
 $preset_method = is_string($_GET['method'] ?? null) ? $_GET['method'] : '';
 $preset_description = trim(mb_substr(is_string($_GET['description'] ?? null) ? $_GET['description'] : '', 0, 200));
 $back_order_id = is_scalar($_REQUEST['back_order'] ?? null) ? (int) $_REQUEST['back_order'] : 0;
@@ -109,10 +110,18 @@ if ($preset_refusal !== '') {
     // The currency the money is in: the invoice's when closing one, the base
     // otherwise, and only a choice at all with foreign currency switched on.
     // With it off an order's invoice may still be in another currency: the
-    // form then names that currency instead of asking for one.
+    // form then names that currency instead of asking for one. The refund of
+    // an order comes with its currency too; one the list does not offer is
+    // named the same way, so its figure never stands under another currency.
     $fx_on = erp_fx_enabled();
     $preset_currency = ($preset_invoice !== null) ? erp_fx_money_currency($preset_invoice) : erp_base_currency();
-    $preset_foreign = (!$fx_on && ($preset_currency !== erp_base_currency()));
+
+    if (($preset_invoice === null) && !$is_collection && ($back_order_id > 0) && ($preset_amount_currency !== '')) {
+        $preset_currency = $preset_amount_currency;
+    }
+
+    $preset_foreign = ($preset_currency !== erp_base_currency())
+        && (!$fx_on || (($preset_invoice === null) && !erp_fx_currency_allowed($preset_currency)));
 
     if ($liveform->field_in_session('doc_date') == false) {
         $liveform->assign_field_value('doc_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
@@ -329,7 +338,7 @@ if ($preset_refusal !== '') {
                                 </label>
                             </div>
                         </div>
-                        ' . ($fx_on
+                        ' . (($fx_on && !$preset_foreign)
                             ? '<div class="row">
                             <div class="col-12 md:col-6 my-3">
                                 <label for="' . (($preset_invoice !== null) ? 'currency_locked' : 'currency') . '" class="form-label">' . lang('Currency') . '</label>
@@ -503,9 +512,14 @@ if ($preset_refusal !== '') {
 
     $liveform->add_fields_to_session();
 
+    // A refused refund comes back in the currency it was entered in.
+    $posted_currency = strtoupper(trim((string) $liveform->get_field_value('currency')));
+    $posted_currency = preg_match('/^[A-Z]{3}$/D', $posted_currency) ? $posted_currency : '';
+
     $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_receipt.php?direction=' . $direction
         . (($preset_invoice_id > 0) ? '&invoice_id=' . $preset_invoice_id : '')
-        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '');
+        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '')
+        . (($back_order_id > 0) && !$is_collection && ($posted_currency !== '') ? '&currency=' . $posted_currency : '');
 
     $doc_date = trim((string) $liveform->get_field_value('doc_date'));
 
@@ -531,6 +545,12 @@ if ($preset_refusal !== '') {
 
         if ($currency === '') {
             $currency = erp_base_currency();
+        }
+
+        // Said before a rate is asked for a currency the ERP does not use.
+        if (!erp_fx_currency_allowed($currency)) {
+            $liveform->mark_error('currency', lang('That currency is not enabled for the ERP.'));
+            go($back);
         }
 
         if ($currency !== erp_base_currency()) {

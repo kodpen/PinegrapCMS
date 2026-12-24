@@ -1027,8 +1027,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     // allowed to do, and every anonymous request would leave a session file
     // behind. Those entry points set $_SESSION to an empty array first, so the
     // shared code that reads it finds nothing rather than warning.
+    //
+    // The cookie's name and path are set for those entry points too: they may
+    // ask for its name.
+    pg_session_install_cookie();
+
     if (!defined('PG_NO_SESSION')) {
-        session_start();
+        pg_session_install_open();
 
         // While the page cache is on, the pg_nc cookie follows the session
         // (includes/fn/page_cache.php).
@@ -1051,6 +1056,13 @@ define('PRIVATE_LABEL', $private_label);
 
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();
+
+// Numbers a visitor typed with an Arabic or Persian keyboard. The staff's own
+// texts are left as typed (a heading that is only a year).
+if (!empty($_POST) && !(defined('USER_ROLE') && ((int) USER_ROLE < 3) && USER_LOGGED_IN)) {
+    $_REQUEST = array_replace($_REQUEST, array_intersect_key(pg_posted_digits($_POST), $_REQUEST));
+    $_POST = pg_posted_digits($_POST);
+}
 
 // A form with more fields than max_input_vars, completed before the firewall
 // reads it (includes/fn/post_vars.php).
@@ -1140,6 +1152,14 @@ define('BASE_CURRENCY_EXCHANGE_RATE', 1);
 
 $visitor_currency = array();
 $visitor_market = array();
+
+// The visitor is back from a payment service with a payment started before this
+// install had a session of its own. Before the order in the session is checked
+// below, as it brings that order.
+if (isset($_GET['mode']) && !defined('PG_NO_SESSION') && (session_status() === PHP_SESSION_ACTIVE)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_payment_bridge.php');
+    pg_session_payment_carry();
+}
 
 // If ecommerce is enabled, then check order and find the visitor's currency.
 if (ECOMMERCE == true) {

@@ -1731,7 +1731,7 @@ $reply_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is a new reply to a topic you follow'),
     'attachments'    => false,
     'select_name'    => false,
@@ -1746,7 +1746,7 @@ $feedback_comments = array(
     'auto_publish'   => false,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is new feedback on a guide you follow'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
@@ -1805,7 +1805,7 @@ $blog_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is a new comment on a post you follow'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
@@ -3063,7 +3063,7 @@ $pages[] = array(
                     lang('Choose Start a topic at the top of any page, pick the board that fits and give the topic a title that says what happens. Your topic is public as soon as you post it.'),
                 ), lang('new topic, ask a question, post')),
                 $faq(3, lang('Will I know when someone replies?'), array(
-                    lang('Yes: every reply to a topic you started comes to you by e-mail. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: its new replies then come to you too.'),
+                    lang('Yes: you follow every topic you start, so each new reply comes to you by e-mail; choose Stop following this topic under the replies to end that. To follow another topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply.'),
                 ), lang('notifications, e-mail, follow, watch, replies')),
                 $faq(4, lang('Can I change or delete my topic?'), array(
                     lang('Once a topic is posted, only the moderators can change it. Add details or corrections in a reply to your own topic. To have a topic changed or removed, write to the moderators through the contact page.'),
@@ -3287,7 +3287,7 @@ $pages[] = array(
                         )),
                     ), 'pf-card mb-4'),
                     $side_card(lang('Replies to Your Topics'), lang('Waiting for a reply?'), array(
-                        $para(lang('You do not need the newsletter for that: replies to the topics you started or follow come to you by e-mail at once.'), 'small mb-3'),
+                        $para(lang('You do not need the newsletter for that: replies to the topics you follow, your own included, come to you by e-mail at once.'), 'small mb-3'),
                         $link(lang('My topics'), '{{page:my_topics}}', 'btn btn-sm btn-secondary'),
                     ), 'pf-card'),
                 ), '', '5'),
@@ -3493,7 +3493,7 @@ $pages[] = array(
                 $col(array(
                     $el('aside', '', lang('Side Column'), array(
                         $side_card(lang('Following'), lang('How following works'), array(
-                            $para(lang('Every reply to a topic you started comes to you by e-mail.'), 'small'),
+                            $para(lang('You follow every topic you start: its new replies come to you by e-mail until you choose Stop following this topic under them.'), 'small'),
                             $para(lang('To follow someone else\'s topic, choose Follow this topic under its replies, or tick the box under the reply form when you reply: the topic then appears here, and its new replies come to you by e-mail.'), 'small mb-0'),
                         ), 'pf-card pf-tint mb-4'),
                         $side_card(lang('Missing Topic'), lang('A topic is missing?'), array(
@@ -4023,18 +4023,31 @@ foreach ($mail_pages as $m) {
 // button for an e-mail the widget does not draw: a comment of a product or
 // an event, or a card edited so it lost its link to the comment.
 $mail_system = array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array());
-// Something new on a page the member follows: a reply under a topic they
-// started or follow, feedback a moderator published under a guide they
-// wrote or follow, a comment under a blog post they commented on or follow,
-// or an answer in their conversation with the moderators.
+// The moderators' answer in a conversation started from the contact page:
+// sent to the member who started it.
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
-        $mail_heading(lang('There is something new for you')),
-        $mail_para(lang('Someone wrote on a page you follow: a reply under a topic, feedback under a guide, a comment under a blog post or an answer from the moderators in your conversation. Read it below and answer on the page.')),
+        $mail_heading(lang('There is a new reply')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        $mail_system,
+    )),
+));
+// Something new on a page the member follows: a reply under a topic they
+// started or follow, feedback a moderator published under a guide they
+// wrote or follow, or a comment under a blog post they commented on or
+// follow.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is something new for you')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         $mail_system,
     )),
 ));
@@ -5593,8 +5606,8 @@ $own = function ($submitter, $watcher) {
 $widgets['my_topics_started'] = $topic_list('my_topics', 20, 0, array(),
     lang('You have not started a topic yet. Ask a question or start a discussion: the community will help.'),
     array($topic_rows($topic_sample(2))), $own(true, false));
-// The live topics the member follows: the ones under whose reply form they
-// ticked the box, the twenty most recently active. A follower is kept per
+// The live topics the member follows: their own and the ones under whose
+// reply form they ticked the box, the twenty most recently active. A follower is kept per
 // topic page, the list's detail page, whose record view shows the topics'
 // form (pg_sw_list_watcher_page_id()).
 $widgets['my_topics_followed'] = $topic_list('my_topics', 20, 20, array(),
@@ -6244,6 +6257,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // The site search: the whole site for ?query=, ten results a page. A
 // result that matches a part of a page links to that part.
@@ -6368,7 +6395,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.2',
+    'version'     => '1.5.4',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

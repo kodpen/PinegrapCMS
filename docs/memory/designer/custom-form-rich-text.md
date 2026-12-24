@@ -14,6 +14,9 @@ description: Rich-text text areas on designed forms: three-state _cf.wysiwyg, on
 - The editor is CKEditor 4.22.1 on every site (`page_editor_version` is read no more, `ui/rich-text-editor-library.md`). `pg_cf_rich_text_ids()` keeps only ids matching `^[A-Za-z][A-Za-z0-9_:.-]*$` (written into JS unescaped) that no other element carries (an editor takes the first element with the id).
 - Symptom fixed: "the designed form showed a plain textarea".
 
+## Has the editor a media button?
+- Not on a visitor's form or record edit form, designed or classic, nor on Edit Submitted Form: `get_wysiwyg_editor_code(…, $media = false)` leaves the button and the `oembed` plugin out. The text prints no player, so a video was lost, and the plugin loaded jQuery from ajax.googleapis.com on the visitor's page (#19356). A video goes into a field of its own ([[record-update-time-and-video]]).
+
 ## What happens to `required` and pre-filled values?
 - A rich textarea loses `required` and gets `aria-required="true"`: the editor writes the textarea only on submit, so `pg_cf_validation_script()` blocked it. The server's required check (`custom_form.php`) stays.
 - The starting value (from any source) goes through `pg_sanitize_rich_text()` (visitor profile, `rich-text-profiles.md`) before it becomes the textarea text, because the editor parses it as HTML.
@@ -24,7 +27,6 @@ description: Rich-text text areas on designed forms: three-state _cf.wysiwyg, on
 - Template sample records (`_pg_cf_seed_given_records()`, the `blog` path's `content`): a rich text area gets `pg_cf_seed_rich_value()` (blank line = `<p>`, single newline = `<br>`, markup filtered) stored as `html`. Symptom fixed: "sample articles were one run of text".
 
 ## What is open?
-- Owner question: CKEditor `oembed` loads unpinned jQuery 1.x from ajax.googleapis.com on visitor pages with a rich field (no global `jQuery` there; classic forms alike). Drop it for visitors or self-host jQuery?
-- CKEditor 4.20 is end-of-life; plain-text e-mail bodies show rich fields as raw HTML (#1097 area); the API writes rich fields as `standard`; the same widget twice on a page duplicates ids (neither textarea gets the editor).
+- CKEditor 4.20 is end-of-life; the same widget twice on a page duplicates ids (neither textarea gets the editor).
 
 Related: docs/memory/designer/custom-form-render.md, docs/memory/designer/rich-text-profiles.md
