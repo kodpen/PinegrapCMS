@@ -340,6 +340,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
+	upgrade_2026_11_0_session_install();        // 11.0.355
 
 }
 
@@ -12121,5 +12122,24 @@ function upgrade_2026_11_0_campaign_start_index() {
 	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
 
 	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
+
+}
+
+// 11.0.355 - When an install in a subfolder got a session of its own
+// (includes/fn/session_install.php): the config_text row
+// session_install_since, a UNIX time. For a day after it, a payment started
+// before the update is taken over when the visitor comes back from the
+// payment service (includes/fn/session_payment_bridge.php). The first time
+// stays, so a rerun does not begin the day again. No schema: config_text is
+// 11.0.48's.
+function upgrade_2026_11_0_session_install() {
+
+	if (!install_table_exists('config_text')) {
+		return;
+	}
+
+	db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('session_install_since', ?)", array((string) time()));
+
+	install_note(lang('A site in a subfolder now keeps a session of its own: people sign in there once more. A site at the root of its address is not affected.'));
 
 }

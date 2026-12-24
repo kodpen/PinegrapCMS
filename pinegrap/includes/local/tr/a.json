@@ -3823,6 +3823,7 @@
     "A site built for a customer": "Bir müşteri için yapılan site",
     "A site can have at most {var:1} MCP servers.": "Bir sitede en fazla {var:1} MCP sunucusu olabilir.",
     "A site from a description has {var:1} pages at most.": "Anlatımdan yapılan bir site en fazla {var:1} sayfa olur.",
+    "A site in a subfolder now keeps a session of its own: people sign in there once more. A site at the root of its address is not affected.": "Alt klasördeki bir site artık kendi oturumunu kullanıyor: orada herkes bir kez daha giriş yapar. Adresin kökündeki bir site etkilenmez.",
     "A site is already installed in the database that you entered. If you wish to reinstall please check to verify reinstallation.": "Girdiğiniz veritabanında zaten bir site kurulu. Yeniden yüklemek istiyorsanız, lütfen yeniden yüklemeyi doğrulamak için kontrol edin.",
     "A site is already installed in this database.": "Bu veritabanında kurulu bir site var.",
     "A site is being made already.": "Şu anda bir site yapılıyor.",

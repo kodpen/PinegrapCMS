@@ -287,3 +287,19 @@ function test_session_payment_a_wrong_discount_ends_in_another_total()
 
 	pg_assert_same(lang('The order total changed while the payment was being verified. The payment was cancelled. Please review your order and try again.'), $answer['error'] ?? '', 'another total');
 }
+
+// The update writes when it gave the install a session of its own. A second
+// run leaves the first time as it is, so the day is not begun again.
+function test_session_payment_the_update_step_writes_the_time_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_same(1, preg_match('/^\tupgrade_2026_11_0_session_install\(\);/m', $source), 'the step is called');
+
+	$start = strpos($source, 'function upgrade_2026_11_0_session_install() {');
+	pg_assert_true($start !== false, 'the step');
+	$step = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains("INSERT IGNORE INTO config_text (name, value) VALUES ('" . PG_SESSION_PAYMENT_SINCE . "', ?)", $step, 'the row the payment asks for');
+	pg_assert_contains('array((string) time())', $step, 'the time of the step');
+	pg_assert_contains("install_table_exists('config_text')", $step, 'only where the table is');
+}
