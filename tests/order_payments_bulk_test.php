@@ -258,6 +258,7 @@ function order_payments_bulk_test_fee($steps)
 		function pg_order_money($o, $a) { return $a . " " . $o["charged_currency"]; }
 		function pg_format_number($n) { return (string) $n; }
 		function pg_shipping_default_carrier() { return ""; }
+		function pg_shipment_methods($ids) { return array(); }
 		function pg_shipment_view($row, $method, $default) { return array("carrier_name" => $row["carrier"]); }
 		function db_items($sql) { return $GLOBALS["parcels"]; }
 		$parcels = array();
@@ -285,7 +286,7 @@ function test_order_payments_bulk_fee_is_refused_before_anything_is_recorded()
 function test_order_payments_bulk_fee_is_one_paid_expense_and_receipts_stay_full()
 {
 	order_payments_bulk_test_check(order_payments_bulk_test_fee('
-		$parcels = array(array("order_id" => 1, "carrier" => "UPS", "shipping_method_code" => ""), array("order_id" => 2, "carrier" => "UPS", "shipping_method_code" => ""));
+		$parcels = array(array("order_id" => 1, "carrier" => "UPS", "ship_to_id" => 0), array("order_id" => 2, "carrier" => "UPS", "ship_to_id" => 0));
 		$checked = $fee("0.30", $usd, array("payments_fee_tax_rate" => "20"));
 		$first = pg_order_payments_record(array(1 => 100, 2 => 200), $till);
 		$one = pg_order_payments_fee_record($checked["expense"], $first, array(1, 2), 9);
@@ -298,7 +299,7 @@ function test_order_payments_bulk_fee_is_one_paid_expense_and_receipts_stay_full
 function test_order_payments_bulk_fee_names_a_carrier_only_when_all_share_it()
 {
 	order_payments_bulk_test_check(order_payments_bulk_test_fee('
-		$row = function ($id, $carrier) { return array("order_id" => $id, "carrier" => $carrier, "shipping_method_code" => ""); };
+		$row = function ($id, $carrier) { return array("order_id" => $id, "carrier" => $carrier, "ship_to_id" => 0); };
 		$out = array();
 		foreach (array(array($row(1, "UPS"), $row(2, "UPS")), array($row(1, "UPS")), array($row(1, "UPS"), $row(2, "DHL")), array($row(1, "UPS"), $row(2, "")), array()) as $parcels) {
 			$out[] = pg_order_payments_carrier(array(1, 2));

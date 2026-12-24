@@ -7,7 +7,8 @@ description: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort
 - `_render_system_widget_form_list()`'s order resolver reads the field's `collection_kind`; a number field (`pg_coll_field_kind()`) sorts by `pg_coll_number_order_sql()`: empty values last in either direction, then `CAST(data AS DECIMAL(65,15))`. The stored text is plain decimal (`pg_coll_number_value()`, `collection-inputs.md`), so the cast is exact. Other fields keep the text order.
 
 ## How does a list filter on a reference?
-- `pg_sw_form_list_filter_sql()`: a reference field (kind and `reference_page_id` from `pg_sw_filter_form_fields()`) compared with "is equal to" / "is not equal to" looks the value up with `pg_coll_reference_lookup()`: a complete record of the target form whose address name or reference code is the value byte for byte (address name first). Found: the code is compared; not found: the value as given (matches nothing, so the page is `empty` and noindex).
+- `pg_sw_form_list_filter_sql()`: a reference field (kind and `reference_page_id` from `pg_sw_filter_form_fields()`) compared with "is equal to" / "is not equal to" looks the value up with `pg_coll_reference_lookup()`: a complete record of the target form whose address name or reference code is the value byte for byte (address name first).
+- Found: the code is compared. Not found: the value as given; a deleted record's code in the address: [[collection-dead-reference]].
 - Pick list, radio button: one row, compared with the code. Check box, multiple pick list: one row per code, counted as before. Text box (codes joined by ", "): membership, `pg_coll_reference_holds_sql()` (`FIND_IN_SET`, no space, #4650).
 - A fixed filter value is looked up too, so a list may name an address name.
 
@@ -22,7 +23,7 @@ description: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort
 
 ## What does a feed print as a reference's category?
 - The RSS `<category>` of a reference, product or page field prints the label, not the stored code (C5a, #2910): `pg_sw_feed_category_xml()` in `pg_sw_form_feed_parts()` and in the legacy form list `?rss=true` (`get_page.php`). `pg_sw_feed_categories()` splits each row at `||` and then as `pg_coll_ref_codes()`; labels from `pg_coll_reference_lookup()` (Title, else code) or `pg_coll_kind_options()` (product, page), cached per request. Each category once; other fields print their text.
-- A code that names no complete record, or one with no title, prints nothing, never the code (#19063). JSON-LD `articleSection` reads the same function.
+- A code of no complete record, or of one without a title, prints nothing (#19063). `articleSection` reads the same function.
 
 ## Image output?
 - Every system widget's output passes `pg_img_responsive_html()` (`pg_designer_render_system_widgets`, `designer.php`), so a bound image field gets its `srcset`.
