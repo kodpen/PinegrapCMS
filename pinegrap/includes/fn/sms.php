@@ -945,7 +945,9 @@ function pg_sms_opt_in_label()
 /**
  * The contacts a marketing message to a number is about, from the rows the
  * lookup found: each contact whose phone pg_sms_number() reads as the number,
- * once, with its İYS status. Pure.
+ * once, with its İYS status. İYS is Turkey's register, so a status it holds
+ * counts for a Turkish mobile number only: a contact whose number is now one
+ * of another country is judged by the answers given on the site. Pure.
  *
  * @param array[] $rows   id, phone, iys
  * @param string  $number E.164 digits
@@ -954,10 +956,11 @@ function pg_sms_opt_in_label()
 function pg_sms_marketing_contacts_pick($rows, $number)
 {
     $contacts = array();
+    $iys_number = (strpos((string) $number, '905') === 0);
 
     foreach ((array) $rows as $row) {
         if (is_array($row) && isset($row['id'], $row['phone']) && (pg_sms_number((string) $row['phone']) === (string) $number)) {
-            $contacts[(int) $row['id']] = isset($row['iys']) ? (string) $row['iys'] : '';
+            $contacts[(int) $row['id']] = ($iys_number && isset($row['iys'])) ? (string) $row['iys'] : '';
         }
     }
 
@@ -978,10 +981,31 @@ function pg_sms_marketing_contacts_pick($rows, $number)
  */
 function pg_sms_marketing_contacts($number)
 {
-    $variants = pg_sms_number_variants($number);
+    $contacts = pg_sms_marketing_contacts_of(array($number));
+
+    return $contacts[(string) $number];
+}
+
+/**
+ * pg_sms_marketing_contacts() of several numbers with one read of each table:
+ * neither read can use an index, so a campaign's audience asked number by
+ * number would read both tables once for each.
+ *
+ * @param array $numbers E.164 digits
+ * @return array number => array(contact_id => contacts.iys_sms_status)
+ */
+function pg_sms_marketing_contacts_of($numbers)
+{
+    $contacts = array();
+    $variants = array();
+
+    foreach ((array) $numbers as $number) {
+        $contacts[(string) $number] = array();
+        $variants = array_merge($variants, pg_sms_number_variants($number));
+    }
 
     if (!$variants) {
-        return array();
+        return $contacts;
     }
 
     $in = "('" . implode("', '", array_map('e', $variants)) . "')";
@@ -1009,7 +1033,19 @@ function pg_sms_marketing_contacts($number)
                     AND (consent_log.channel = 'sms')
                     AND (consent_log.source = 'checkout'))"));
 
-    return pg_sms_marketing_contacts_pick($found, $number);
+    $rows = array();
+
+    foreach ($found as $row) {
+        $rows[pg_sms_number((string) $row['phone'])][] = $row;
+    }
+
+    foreach (array_keys($contacts) as $number) {
+        if (isset($rows[$number])) {
+            $contacts[$number] = pg_sms_marketing_contacts_pick($rows[$number], $number);
+        }
+    }
+
+    return $contacts;
 }
 
 /**
@@ -1022,25 +1058,51 @@ function pg_sms_marketing_contacts($number)
  */
 function pg_sms_marketing_permission($number)
 {
-    if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
-        return pg_sms_marketing_refusal(array(), array());
+    $refusals = pg_sms_marketing_permissions(array($number));
+
+    return $refusals[(string) $number];
+}
+
+/**
+ * pg_sms_marketing_permission() of several numbers, read in groups.
+ *
+ * @param array $numbers E.164 digits
+ * @return array number => why a marketing message may not go to it, '' when
+ *               it may
+ */
+function pg_sms_marketing_permissions($numbers)
+{
+    $refusals = array();
+    $ready = function_exists('pg_consent_log_ready') && pg_consent_log_ready();
+
+    foreach (array_chunk((array) $numbers, 1000) as $chunk) {
+        $contacts = $ready ? pg_sms_marketing_contacts_of($chunk) : array_fill_keys($chunk, array());
+        $contact_ids = array();
+
+        foreach ($contacts as $iys) {
+            $contact_ids += $iys;
+        }
+
+        $answers = array();
+
+        if ($contact_ids) {
+            $rows = db_items(
+                "SELECT id, created_at, contact_id, channel, purpose, status
+                FROM consent_log
+                WHERE
+                    (channel = 'sms')
+                    AND (purpose = 'marketing')
+                    AND (contact_id IN ('" . implode("', '", array_keys($contact_ids)) . "'))");
+
+            $answers = pg_sms_marketing_answers(is_array($rows) ? $rows : array());
+        }
+
+        foreach ($contacts as $number => $iys) {
+            $refusals[$number] = pg_sms_marketing_refusal(array_intersect_key($answers, $iys), $iys);
+        }
     }
 
-    $iys = pg_sms_marketing_contacts($number);
-
-    if (!$iys) {
-        return pg_sms_marketing_refusal(array(), array());
-    }
-
-    $rows = db_items(
-        "SELECT id, created_at, contact_id, channel, purpose, status
-        FROM consent_log
-        WHERE
-            (channel = 'sms')
-            AND (purpose = 'marketing')
-            AND (contact_id IN ('" . implode("', '", array_keys($iys)) . "'))");
-
-    return pg_sms_marketing_refusal(pg_sms_marketing_answers(is_array($rows) ? $rows : array()), $iys);
+    return $refusals;
 }
 
 /**
@@ -1460,6 +1522,24 @@ function pg_sms_queue_row($check, $kind, $options, $now)
 }
 
 /**
+ * Why the site queues no text message at all, whoever it is for.
+ *
+ * @return string '' when it does
+ */
+function pg_sms_site_refusal()
+{
+    if (function_exists('pg_demo') && pg_demo()) {
+        return lang('No text message is sent from a demonstration site.');
+    }
+
+    if (!pg_sms_queue_ready()) {
+        return lang('The SMS queue is not available yet; run the upgrade.');
+    }
+
+    return pg_sms_ready() ? '' : lang('SMS is not set up.');
+}
+
+/**
  * Puts one message in the queue for the general job (pg_sms_queue_run()).
  * This is what a request calls: it makes no network call and does not wait
  * for the provider. What pg_sms_send() would refuse is refused here, and so
@@ -1502,18 +1582,10 @@ function pg_sms_enqueue($to, $text, $kind, $options = array())
         }
     }
 
-    if (function_exists('pg_demo') && pg_demo()) {
-        $refused['error'] = lang('No text message is sent from a demonstration site.');
-        return $refused;
-    }
+    $refusal = pg_sms_site_refusal();
 
-    if (!pg_sms_queue_ready()) {
-        $refused['error'] = lang('The SMS queue is not available yet; run the upgrade.');
-        return $refused;
-    }
-
-    if (!pg_sms_ready()) {
-        $refused['error'] = lang('SMS is not set up.');
+    if ($refusal !== '') {
+        $refused['error'] = $refusal;
         return $refused;
     }
 

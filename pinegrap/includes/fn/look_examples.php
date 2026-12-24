@@ -417,7 +417,7 @@ function pg_look_examples_round_section($p)
         'id'      => 'round',
         'title'   => lang('Rounder parts (Workspace)'),
         'phone'   => true,
-        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-list-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
         'html'    => '<div class="pg-round pg-look-stack">'
             . '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
@@ -430,7 +430,7 @@ function pg_look_examples_round_section($p)
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . '</button>'
             . '</span></div>'
-            . '<div class="pg-look-line"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
+            . '<div class="pg-look-line"><span class="pg-seg pg-list-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
             . '<div class="pg-look-line">'
             . $icon('bi-search', lang('Search'))
             . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')
@@ -704,6 +704,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns = array_merge($patterns, pg_look_examples_ws_screen_patterns($p));
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_channel_bar_pattern();
+    $patterns[] = pg_look_examples_question_stack_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
@@ -1502,6 +1503,66 @@ function pg_look_examples_channel_bar_pattern()
 }
 
 /**
+ * The agent questions that wait for the reader, still: the card in front
+ * over the layers of three more, the stack folded to its line, and the line
+ * an answer leaves in the conversation, closed and opened (drawQuestions()
+ * and answerLineNode() in workspace.js).
+ *
+ * @return array{id: string, title: string, classes: string[], html: string}
+ */
+function pg_look_examples_question_stack_pattern()
+{
+    $icon = function ($name) {
+        return '<i class="bi ' . $name . '" aria-hidden="true"></i>';
+    };
+    $tool = function ($name, $label, $off = false) use ($icon) {
+        return '<button type="button" class="pg-icon-button pg-icon-button-sm" title="' . h($label) . '" aria-label="' . h($label) . '"' . ($off ? ' disabled' : '') . '>' . $icon($name) . '</button>';
+    };
+    $waits = function ($words) {
+        return '<span class="pg-pill pg-tone-amber">' . h($words) . '</span>';
+    };
+    $option = function ($number, $label, $description, $recommended = false) {
+        return '<div class="ws-poll-option ws-qs-row"><button type="button" class="ws-qs-mark" aria-label="' . h($label) . '">' . (int) $number . '</button>'
+            . '<span class="ws-poll-text"><span class="ws-poll-line"><span class="ws-poll-label">' . h($label) . '</span>'
+            . ($recommended ? '<span class="pg-pill pg-tone-blue">' . h(lang('Recommended')) . '</span>' : '') . '</span>'
+            . '<span class="ws-poll-desc">' . h($description) . '</span></span></div>';
+    };
+    $question = lang('Which courier takes the parcels to the islands?');
+    $answer = lang('The one with a boat every day');
+    $why = lang('It costs more and arrives two days earlier.');
+    $agent = lang('Shipping agent');
+    $tile = '<span class="ws-card-tile">' . $icon('bi-robot') . '</span>';
+    $line = function ($open) use ($icon, $question, $answer, $why, $agent) {
+        return '<div class="ws-answered' . ($open ? ' ws-answered-on' : '') . '"><div class="ws-answered-line"><button type="button" class="ws-answered-go" title="' . h(lang('Go to the question')) . '">'
+            . '<span class="ws-answered-mark">' . $icon('bi-check-lg') . '</span><span class="ws-answered-who">' . h(lang(array('string' => '{var:1} answered', 'vars' => 'Ayşe Demir'))) . '</span>'
+            . '<span class="ws-answered-question">' . h($question) . '</span><span class="ws-answered-answer">' . h($answer) . '</span></button>'
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm ws-answered-open" aria-expanded="' . ($open ? 'true' : 'false') . '" title="' . h(lang('Show the question and the answer')) . '" aria-label="' . h(lang('Show the question and the answer')) . '">' . $icon('bi-chevron-down') . '</button></div>'
+            . ($open ? '<div class="ws-answered-body"><div class="ws-answered-whole">' . h($question) . '</div>'
+                . '<div class="ws-poll-answer">' . $icon('bi-check-lg') . '<span class="ws-poll-text"><span class="ws-poll-label">' . h($answer) . '</span><span class="ws-poll-desc">' . h($why) . '</span></span></div>'
+                . '<div class="ws-answered-foot"><span>' . h(lang(array('string' => '{var:1} asked', 'vars' => $agent)) . ' · 10:24 · ' . lang('The answer cannot be changed.')) . '</span>'
+                . '<button type="button" class="pg-button pg-button-ghost pg-button-sm">' . h(lang('Open in the conversation')) . '</button></div></div>' : '') . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-question-stack',
+        'title'   => lang('Question stack'),
+        'classes' => array('.ws-qs', '.ws-qs-layer', '.ws-qs-card', '.ws-qs-pager', '.ws-qs-words', '.ws-qs-row', '.ws-qs-mark', '.ws-qs-send', '.ws-qs-foot', '.ws-qs-fold', '.ws-answered', '.ws-answered-body'),
+        'html'    => '<div class="d-grid gap-5" style="max-width:34rem"><div class="ws-qs" style="--ws-qs-n:4">'
+            . '<div class="ws-qs-layer" style="--ws-qs-k:3"></div><div class="ws-qs-layer" style="--ws-qs-k:2"></div><div class="ws-qs-layer" style="--ws-qs-k:1"></div>'
+            . '<div class="ws-qs-card"><div class="ws-card-head">' . $tile . '<div class="ws-card-heading"><div class="ws-card-title">' . h(lang('Agent question')) . $waits(lang('Waiting for you')) . '</div>'
+            . '<div class="ws-card-sub"><span>' . h(lang(array('string' => '{var:1} asks you', 'vars' => $agent))) . '</span><span>10:20</span></div></div>'
+            . '<div class="ws-qs-pager">' . $tool('bi-chevron-left', lang('Previous question'), true) . '<span class="ws-qs-place">1 / 6</span>' . $tool('bi-chevron-right', lang('Next question')) . '</div>' . $tool('bi-chevron-down', lang('Fold the questions')) . '</div>'
+            . '<div class="ws-qs-asks"><div class="ws-qs-words">' . h($question) . '</div></div>'
+            . '<div class="ws-poll-options ws-qs-rows">' . $option(1, $answer, $why, true) . $option(2, lang('The one we use on the mainland'), lang('One contract; the islands wait for the weekly ship.')) . '</div>'
+            . '<div class="ws-qs-send"><input type="text" class="pg-input pg-input-sm" placeholder="' . h(lang('Write your own answer')) . '" aria-label="' . h(lang('Write your own answer')) . '"><button type="button" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
+            . '<div class="ws-card-foot ws-qs-foot"><span class="ws-card-count">' . h(lang(array('string' => 'Only {var:1} can answer.', 'vars' => 'Ayşe Demir'))) . '</span><button type="button" class="pg-button pg-button-ghost pg-button-sm ws-card-push">' . h(lang('Open in the conversation')) . '</button></div></div></div>'
+            . '<div class="ws-qs"><button type="button" class="ws-qs-fold" aria-expanded="false" title="' . h(lang('Open the questions')) . '">' . $tile . '<span class="ws-qs-fold-title">' . h(lang('Agent questions')) . '</span>' . $waits(lang(array('string' => '{var:1} questions wait for you', 'vars' => 6))) . $icon('bi-chevron-up') . '</button></div>'
+            . '<div>' . $line(false) . $line(true) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: what an agent asks the reader stands over the message box, the oldest question in front and a thin layer for each further one, four in all at most. An answer leaves the stack and falls into the conversation as a line.')) . '</p></div>',
+    );
+}
+
+/**
  * The rows of the Workspace list in the main menu (workspace_side.js, board
  * L3 of plans/workspace-interface), live: pointing at a pinnable row shows
  * its pin and menu in the place of its marks.
@@ -1660,12 +1721,35 @@ function pg_look_examples_reach_pattern($p)
         . $row('update', 'bi-pencil', lang('Update'), 3, 2, pg_data_site_price('update', 2))
         . '</div>';
 
+    // One rail for several values that differ, and one without its middle stop.
+    $choices = array(
+        array('value' => '', 'label' => lang('None'), 'icon' => 'bi-lock-fill'),
+        array('value' => 'read', 'label' => lang('Read'), 'icon' => 'bi-eye-fill'),
+        array('value' => 'write', 'label' => lang('Write'), 'icon' => 'bi-pencil-fill'),
+    );
+    $id = $p . '_look_reach_mixed';
+    $head = '';
+
+    foreach ($choices as $choice) {
+        $head .= '<span>' . h($choice['label']) . '</span>';
+    }
+
+    $grid .= pg_reach_style() . '<div class="pg-card-inner pg-access mt-3">'
+        . '<div class="pg-access-head" aria-hidden="true"><span></span><span class="pg-access-stops">' . $head . '</span></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-shop" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '">' . h(lang('Store')) . '</span></span>'
+        . pg_reach_scale($id . '_level', $choices, null, $id, $id . '_line')
+        . '<p class="pg-access-line" id="' . $id . '_line">' . h(lang(array('string' => 'Custom · {var:1} of {var:2}', 'vars' => array(3, 11)))) . '</p></div>'
+        . '<div class="pg-access-row"><span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi bi-plus-square" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '_gap">' . h(lang('Add')) . '</span></span>'
+        . pg_reach_scale($id . '_gap_level', array($choices[0], null, $choices[2]), 'write', $id . '_gap')
+        . '</div></div>';
+
     return array(
         'id'      => 'pattern-reach-scale',
         'title'   => lang('Reach scale'),
         'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
         'html'    => $grid
-            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
+            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>'
+            . '<p class="pg-text-meta"><code>pg_reach_style()</code> <code>.is-mixed</code> <code>.pg-reach-gap</code> ' . h(lang('One rail over several values that differ has no stop chosen and is striped, with the mix in words under it. A stop that is not offered leaves its column empty.')) . '</p>',
     );
 }
 

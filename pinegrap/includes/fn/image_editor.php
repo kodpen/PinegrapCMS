@@ -306,7 +306,9 @@ function pg_image_editor_includes()
 
     $printed = true;
 
-    return '<script>window.pgImageEditorConfig = ' . pg_code_editor_json(pg_image_editor_config()) . ';
+    // A site page in Edit mode has no panel head to say how dates are written.
+    return '<script>' . pg_site_dates_js() . '
+window.pgImageEditorConfig = ' . pg_code_editor_json(pg_image_editor_config()) . ';
 (function () {
     var loading = null;
     function load() {

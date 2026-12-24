@@ -141,13 +141,8 @@ function pg_transfer_cancel_limit_find($now)
 function pg_transfer_cancel_reason_texts()
 {
     $english = 'Cancelled automatically: bank transfer not received within {var:1} days.';
-    $texts = array($english);
 
-    foreach (array_keys(pg_software_languages()) as $code) {
-        $texts[] = (string) (pg_lang_map($code)[$english] ?? '');
-    }
-
-    return $texts;
+    return pg_lang_wordings($english);
 }
 
 /**

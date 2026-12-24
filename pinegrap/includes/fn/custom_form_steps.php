@@ -408,7 +408,7 @@ function pg_cf_steps_script()
          // submit button and skip the steps between. A text area keeps its
          // new line, a control that takes Enter itself (a suggestion list)
          // keeps it, and with no shown step after it the form is sent.
-         . 'form.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.defaultPrevented||e.isComposing)return;'
+         . 'form.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.defaultPrevented||e.isComposing||e.keyCode===229)return;'
          . 'var c=e.target;if(!c||c.tagName!=="INPUT"||["submit","button","reset","image","file"].indexOf((c.type||"").toLowerCase())!==-1)return;'
          . 'var k=index(c);if(k<0||k!==cur||place(k).next<0)return;e.preventDefault();next(k);});'
          . 'form.addEventListener("submit",function(){var bad=Array.prototype.filter.call(form.elements,function(c){'

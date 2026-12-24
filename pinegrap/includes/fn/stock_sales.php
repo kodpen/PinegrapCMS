@@ -32,10 +32,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Which location an order takes its units from. The location already stored
- * on the order while it is an enabled location, else the first enabled
- * location a recipient's shipping method names, else the default.
+ * on the order while it sells (it is on and open to sale), else the first
+ * such location a recipient's shipping method names, else the default.
  *
- * @param array $locations           rows with id, enabled, is_default (pg_stock_locations())
+ * @param array $locations           rows with id, enabled, is_default, closed_to_sale (pg_stock_locations())
  * @param int   $stored              orders.stock_location_id
  * @param array $method_location_ids shipping_methods.stock_location_id per recipient, in order
  * @return int 0 when there are no locations
@@ -49,7 +49,7 @@ function pg_stock_pick_order_location(array $locations, $stored, array $method_l
     $enabled = array();
 
     foreach ($locations as $location) {
-        if (!isset($location['enabled']) || ((int) $location['enabled'] === 1)) {
+        if (pg_stock_location_sells($location)) {
             $enabled[(int) $location['id']] = true;
         }
     }
@@ -452,7 +452,7 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
         $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref, $note);
     }
 
-    // Units at a location that is turned off are for sale nowhere: the log
+    // Units at a location turned off or closed to sale are for sale nowhere: the log
     // says so for every cancel, also one nobody sits in front of.
     if ($put_back > 0) {
         pg_stock_put_back_log($order_id, $ref, $mark);
@@ -645,12 +645,20 @@ function pg_order_cancel_puts_stock_back($asked, $shipped)
  * @param string $order_log_number pg_order_log_number()
  * @param int    $taken
  * @param int    $short
+ * @param string $closed           the location the units stay at because it
+ *                                 is closed to sale, '' for none
  * @return string
  */
-function pg_order_restore_stock_line($order_log_number, $taken, $short)
+function pg_order_restore_stock_line($order_log_number, $taken, $short, $closed = '')
 {
     $taken = max(0, (int) $taken);
     $short = max(0, (int) $short);
+
+    if (((string) $closed !== '') && ($short > 0)) {
+        return pg_log_lang(array(
+            'string' => 'Order #{var:1} restored: {var:2} units stay at {var:3}, which is closed to sale, and were not taken for the order.',
+            'vars'   => array((string) $order_log_number, $short, (string) $closed)));
+    }
 
     if (($taken === 0) && ($short === 0)) {
         return '';
@@ -693,12 +701,14 @@ function pg_stock_take_again_amount($returned, $stock)
  * @param string $source   the writer: a key of pg_stock_reasons() for the
  *                         stock move ('panel' otherwise), and the source the
  *                         announcement carries
- * @return array taken (units taken again), short (units the stock could not give)
+ * @return array taken (units taken again), short (units the stock could not
+ *               give), closed (the order's location when it is closed to
+ *               sale and so gives none, else '')
  */
 function pg_order_stock_take_again($order_id, $source)
 {
     $order_id = (int) $order_id;
-    $result = array('taken' => 0, 'short' => 0);
+    $result = array('taken' => 0, 'short' => 0, 'closed' => '');
 
     if (($order_id <= 0) || !pg_stock_returned_ready('order_items')) {
         return $result;
@@ -729,6 +739,11 @@ function pg_order_stock_take_again($order_id, $source)
 
     $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
     $location_id = pg_stock_order_item_location($rows[0]['order_item_id']);
+
+    if (in_array((int) $location_id, pg_stock_closed_ids(pg_stock_locations()), true)) {
+        $result['closed'] = pg_stock_location_name($location_id);
+    }
+
     $reason = in_array((string) $source, pg_stock_reasons(), true) ? (string) $source : 'panel';
 
     foreach ($rows as $row) {
@@ -1090,7 +1105,8 @@ function pg_stock_order_location_save($order_id)
 
 /**
  * A product's units at a location as the checkout counts them, or null when
- * the site has no locations (the checkout then counts the total).
+ * the site has no locations (the checkout then counts the total). A location
+ * closed to sale has none for sale.
  *
  * @param int $product_id
  * @param int $location_id
@@ -1101,6 +1117,10 @@ function pg_stock_quantity_at($product_id, $location_id, $total)
 {
     if (!$location_id || !pg_stock_has_locations()) {
         return null;
+    }
+
+    if (in_array((int) $location_id, pg_stock_closed_ids(pg_stock_locations()), true)) {
+        return 0;
     }
 
     return pg_stock_available_at(pg_stock_rows($product_id), $location_id, pg_stock_default_location(), $total);
@@ -1142,7 +1162,8 @@ function pg_stock_change_from_row($product_id, $location_id, $delta_for, $reason
 /**
  * Take a sale's units off a product at the order's location. Answers null
  * when the site has no locations: the caller then runs its own decrement of
- * the total, as before.
+ * the total, as before. A location closed to sale gives none, whatever the
+ * reason: a restored order names a person's one.
  *
  * @param int    $product_id
  * @param int    $quantity
@@ -1163,7 +1184,7 @@ function pg_stock_sale_take($product_id, $quantity, $location_id, $reason, $ref 
         function ($at_location) use ($quantity) {
             return -pg_stock_sale_amount($quantity, $at_location);
         },
-        $reason, $ref);
+        $reason, $ref, array('sells' => true));
 
     $taken = $result['ok'] ? -$result['delta'] : 0;
 
@@ -1279,12 +1300,26 @@ function pg_stock_scan($product_id, $location_id, $quantity)
 }
 
 /**
- * The location picker of a barcode scan screen: a select of the enabled
- * locations, the default first and chosen. '' without locations.
+ * Why no units are taken out of a location closed to sale, and what to do
+ * instead. Plain text.
  *
+ * @param string $name the location
+ * @return string
+ */
+function pg_stock_closed_take_text($name)
+{
+    return lang(array('string' => '{var:1} is closed to sale, so no units are taken from it. Transfer them to an open location first.', 'vars' => array((string) $name)));
+}
+
+/**
+ * The location picker of a barcode scan screen: a select of the enabled
+ * locations, the default first and chosen. '' without locations. A scan
+ * that takes units out is not offered the ones closed to sale.
+ *
+ * @param bool $takes the screen takes units out
  * @return string HTML
  */
-function pg_stock_scan_location_field()
+function pg_stock_scan_location_field($takes = false)
 {
     if (!pg_stock_has_locations()) {
         return '';
@@ -1293,7 +1328,11 @@ function pg_stock_scan_location_field()
     $options = '';
 
     foreach (pg_stock_locations(true) as $location) {
-        $options .= '<option value="' . (int) $location['id'] . '"' . ((int) $location['is_default'] === 1 ? ' selected' : '') . '>' . h($location['name']) . '</option>';
+        if ($takes && pg_stock_location_is_closed($location)) {
+            continue;
+        }
+
+        $options .= '<option value="' . (int) $location['id'] . '"' . ((int) $location['is_default'] === 1 ? ' selected' : '') . '>' . h(pg_stock_location_label($location)) . '</option>';
     }
 
     return '<label class="form-control form-adorn my-3">

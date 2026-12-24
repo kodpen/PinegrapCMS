@@ -23,6 +23,7 @@ module: vat_check
 
 ## Where is it wired?
 - At checkout (billing information, express order) by `includes/fn/vat_checkout.php`: `eu-vat-checkout.md`. The order keeps the id, check time and consultation number in `orders.vat_id`, `vat_checked_at`, `vat_request_id` (#5559). The order screen, printout, API and the order's ERP invoice show them (`eu-vat-checkout.md`); the ERP account card checks its tax number on save (`erp/erp-account-vat-check.md`).
+- A subscription's id is asked again before its renewals: `subscriptions-renewal-vat-id.md`.
 
 ## Which tests cover it?
 - `tests/vat_check_test.php`: every prefix's pattern, wrong shapes, prefix from country (GR/EL), the request with and without requester, valid/invalid/unavailable mapping, every decision reason, no call for a malformed id, the cache's day and no caching of `unavailable`.

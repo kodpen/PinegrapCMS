@@ -3471,6 +3471,7 @@ function pg_pb_render_image_picker_assets()
                 token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
                 uploadLimits: ' . str_replace('</', '<\/', encode_json(pg_pb_upload_limits())) . ',
                 moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
+                moneyDecimals: ' . pg_currency_decimals(BASE_CURRENCY_CODE) . ',
                 labels: ' . str_replace('</', '<\/', encode_json($labels)) . '
             };
         </script>
@@ -3951,6 +3952,7 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             <label for="inventory_quantity_total" class="form-label">' . lang('Total') . '</label>
             <input type="number" id="inventory_quantity_total" class="form-control" value="' . h((int) $total) . '" readonly />
             ' . $held_line . '
+            ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
         </div>';
 }
 
@@ -5164,6 +5166,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $pg_recycled = ($pg_mode === 'edit') && !empty($context['recycled']);
     $pg_bin_link = '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
     // What a new product starts as. Written as values rather than as markup
     // defaults so that the create screen and the edit screen read from the same
     // place: a switch is on because a value says so, never because of which
@@ -5171,7 +5175,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     if ($pg_mode !== 'edit') {
         $values = array_merge(array(
             'enabled'   => TRUE,
-            'taxable'   => (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == TRUE),
+            'taxable'   => pg_new_product_taxable(pg_tax_switched_on(), !empty($values['gift_card'])),
             'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
         ), $values);
     }
@@ -5662,9 +5666,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
     // What a product with no rate of its own is charged at. Shown as the
     // placeholder so the operator can see what leaving the field empty costs
-    // before deciding to override it. False when the site's own country sits in
-    // no tax zone, in which case there is no figure to show.
-    $pg_default_tax_rate = function_exists('get_default_tax_rate') ? get_default_tax_rate() : false;
+    // before deciding to override it. False when the shop has no rate of its own
+    // (pg_shop_own_rate()), in which case there is no figure to show.
+    $pg_default_tax_rate = pg_shop_own_rate((string) $v('tax_class', 'standard'));
 
     // The box, its placeholder and the sentence write a rate with the panel
     // language's decimal mark; the save reads a comma or a point.
@@ -6164,6 +6168,14 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // nothing in the checkout knows how to sell.
     $gift_cards_enabled = (defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD == TRUE);
 
+    // Beside the Taxable box while the Email Gift Card switch is on
+    // (product_builder.js); the switch is far below the box, so the change is
+    // told to a screen reader too. Only where both take effect.
+    $output_gift_card_tax_note = ($gift_cards_enabled && pg_tax_switched_on())
+        ? '<span role="status"><span id="pg_pb_giftcard_tax" class="d-none" data-pg-new="' . (($pg_mode === 'edit') ? '0' : '1') . '">'
+            . h(lang('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate')) . '</span></span>'
+        : '';
+
     // The "Gives tickets" switch, only while Tickets is on in Site Settings.
     $tickets_mark_drawn = pg_pb_tickets_mark_drawn();
 
@@ -6327,6 +6339,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'id'      => 'taxable',
                                                 'name'    => 'taxable',
                                                 'label'   => lang('Taxable'),
+                                                'help'    => $output_gift_card_tax_note,
                                                 'panel'   =>
                                                     '<div class="col-12 pg-field-span-3">
                                                         <label for="tax_rate" class="form-label">' . lang('Tax Rate (%)') . '</label>
@@ -7203,6 +7216,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             currencySymbol: ' . str_replace('</', '<\/', encode_json(BASE_CURRENCY_SYMBOL)) . ',
             // The separators the catalog, the cart and the receipt write with.
             moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
+            moneyDecimals: ' . pg_currency_decimals(BASE_CURRENCY_CODE) . ',
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.
             siteUrl: ' . str_replace('</', '<\/', encode_json(HOSTNAME . PATH)) . ',
@@ -7717,6 +7731,9 @@ function pg_pb_update_product($product_id)
     if ($stock_delta) {
         pg_product_stock_changed($product_id, $stock_delta[0], $stock_delta[1], 'panel');
     }
+
+    // Pre-order switched off or stock put in: the files sold on it open now.
+    pg_preorder_files_open($product_id);
 
     // The operator may have changed the price or the stock on this screen, and
     // there is no cheap way to know which - so it is queued either way. A

@@ -198,6 +198,41 @@ function pg_search_score_terms($terms)
 }
 
 /**
+ * What a visitor's text becomes over search_items: the condition and the
+ * score of the featured items (their keywords) and of the other results
+ * (their text), as SQL with ? placeholders and the values of each, those of
+ * the score first. null when nothing searchable is left, then no query runs.
+ *
+ * A text in a script without blanks, or a Korean one, is looked for with
+ * LIKE (pg_search_unspaced_match()): the fulltext index holds the run
+ * between two blanks as one word, so "京都" found no page that says
+ * "京都旅行の案内". Any other text is a fulltext search. Pure.
+ *
+ * @param string $query
+ * @return array|null featured_score, featured_where, featured_params, score,
+ *                    where, params
+ */
+function pg_search_index_match($query)
+{
+    if (pg_text_unspaced($query)) return pg_search_unspaced_match($query);
+    // Boolean operators a word does not carry are dropped, so no input is a
+    // syntax error. The score is a natural language search even for a boolean
+    // one, whose own relevance is poor.
+    $filter = pg_search_boolean_terms($query);
+    if ($filter === '') return null;
+    $score = pg_search_score_terms($filter);
+    $mode = pg_search_needs_boolean_mode($filter) ? ' IN BOOLEAN MODE' : '';
+    return array(
+        'featured_score' => 'MATCH(keywords) AGAINST (?)',
+        'featured_where' => 'MATCH(keywords) AGAINST(?' . $mode . ')',
+        'featured_params' => array($score, $filter),
+        'score' => '((3 * (MATCH(title) AGAINST (?))) + (2 * (MATCH(description) AGAINST (?))) + (1 * (MATCH(content) AGAINST (?))))',
+        'where' => 'MATCH(content) AGAINST(?' . $mode . ')',
+        'params' => array($score, $score, $score, $filter),
+    );
+}
+
+/**
  * SQL conditions (each starting with " AND ") that keep a search_items row
  * only while what it points to can still be opened: its page exists, sits in
  * a folder that exists, is not archived and is not in the Recycle Bin, and
@@ -309,7 +344,8 @@ function pg_search_linked_item_name($href)
 function pg_search_query_text($raw, $max = 100)
 {
     if (!is_string($raw)) return '';
-    $text = trim($raw);
+    // The full-width blank a Japanese input method types is one.
+    $text = trim(str_replace("\u{3000}", ' ', $raw));
     if (mb_strlen($text, 'UTF-8') > $max) $text = rtrim(mb_substr($text, 0, $max, 'UTF-8'));
     return $text;
 }
@@ -1880,8 +1916,9 @@ define('PG_ARTICLE_SUGGEST_ROWS', 5);
 
 /**
  * The text a form's subject field sent to article_suggest.php: as the site
- * search reads it (pg_search_query_text()), '' under three characters, which
- * match too much to help. Pure.
+ * search reads it (pg_search_query_text()), '' under three characters (two in
+ * a script without blanks, pg_search_text_length()), which match too much to
+ * help. Pure.
  *
  * @param mixed $raw
  * @return string
@@ -1889,7 +1926,7 @@ define('PG_ARTICLE_SUGGEST_ROWS', 5);
 function pg_article_suggest_query($raw)
 {
     $text = pg_search_query_text($raw);
-    return (mb_strlen($text, 'UTF-8') < 3) ? '' : $text;
+    return (pg_search_text_length($text) < 3) ? '' : $text;
 }
 
 /**

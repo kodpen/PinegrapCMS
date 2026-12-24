@@ -215,6 +215,9 @@ if ($_POST) {
         ? lang(array('string' => 'The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.', 'vars' => array((int) $result['stock_kept'])))
         : '';
 
+    // Tracking switched off: what a location closed to sale held.
+    $stock_warning = trim($stock_warning . ' ' . h(pg_stock_closed_forgotten_text()));
+
     // Units that went to orders that already waited: the count now shown is
     // lower than the one typed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');

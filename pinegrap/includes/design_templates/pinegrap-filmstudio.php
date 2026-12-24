@@ -222,7 +222,7 @@ $filmstudio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Film Studio'),
-    'version'     => '2.1.6',
+    'version'     => '2.1.7',
     // Switched on at the first Publish where they are off: the forms the
     // projects, the requests and the contact page are, and the map on the
     // studio page.

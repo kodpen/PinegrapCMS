@@ -1326,12 +1326,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity. They win over a form field of the same name, as a
-// standard field does in pg_sw_apply_tokens(). style_designer.js keeps the
-// same list in _SW_FORM_ORDER_COUNTERS.
+// newest activity and star rating. They win over a form field of the same
+// name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
+// keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1368,6 +1368,9 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     $page = is_scalar($detail_page_id) ? (int)$detail_page_id : 0;
     if ($page <= 0) return '';
 
+    // An average is read by a join: pg_sw_counter_order().
+    if ($field === 'comment_rating_average') return '';
+
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
@@ -1392,6 +1395,33 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     $column = ($field === 'number_of_comments') ? 'number_of_comments' : 'number_of_views';
     return "IFNULL((SELECT MAX(pg_ord_i.$column) FROM submitted_form_info pg_ord_i"
          . " WHERE pg_ord_i.submitted_form_id = forms.id AND pg_ord_i.page_id = '$page'), 0) $dir";
+}
+
+// A record statistic as a list's order: the terms (`sql`), the join they read
+// and `last`, the terms that settle a tie after the list's second order.
+// null when $field is none of them, array() when it is but gives no order.
+//
+// The star rating (pg_comment_record_ratings_sql()) is worked out once for
+// all records and joined, one row a record: a member's newest rating alone
+// counts, which one subquery a record could only find by reading its thread
+// again for every comment. A record nobody rated stands last in both
+// directions; equal averages go by the number of ratings, then the newest
+// record.
+function pg_sw_counter_order($field, $direction, $detail_page_id, $recent_days, $stats_ready, $alias)
+{
+    $sql = pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_days, $stats_ready);
+    if ($sql === null) return null;
+    if ($field !== 'comment_rating_average') return ($sql === '') ? array() : array('sql' => $sql, 'join' => '', 'last' => '');
+
+    $page = is_scalar($detail_page_id) ? (int)$detail_page_id : 0;
+    if ($page <= 0) return array();
+
+    $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+    return array(
+        'sql'  => "($alias.average IS NULL) ASC, $alias.average $dir, $alias.number DESC",
+        'join' => "LEFT JOIN (" . pg_comment_record_ratings_sql($page) . ") AS $alias ON $alias.item_id = forms.id",
+        'last' => 'forms.submitted_timestamp DESC, forms.id DESC',
+    );
 }
 
 // The record a form_item_view widget showed on this request, for
@@ -2074,9 +2104,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               form_fields.name (the record statistics need
+//                               comment_rating_average | form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
-//                               comment they read: pg_sw_counter_order_sql())
+//                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
 //   order_by_2_field, order_by_2_direction — the second order, same values
 //   order_recent_days   int 1-180 (default 7): the recent_views window,
@@ -2332,14 +2362,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         // list's detail page. It wins over a form field of the same name;
         // without a detail page it gives no order (the date order then
         // applies) and no form field is tried.
-        $counter = pg_sw_counter_order_sql(
+        $counter = pg_sw_counter_order(
             $field,
             $direction,
             isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0,
             isset($cfg['order_recent_days']) ? $cfg['order_recent_days'] : null,
-            pg_sfv_stats_ready()
+            pg_sfv_stats_ready(),
+            $alias
         );
-        if ($counter !== null) return ($counter === '') ? null : array('sql' => $counter, 'join' => '');
+        if ($counter !== null) return $counter ? $counter : null;
         $row = db_item(
             "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind") . "
              FROM form_fields
@@ -2373,6 +2404,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             if ($secondary['join']) $order_join .= ' ' . $secondary['join'];
         }
     }
+    if ($primary && !empty($primary['last'])) $order_parts[] = $primary['last'];
     // Final tie-breaker so identical primary/secondary values don't reorder
     // mid-page on subsequent loads.
     $order_parts[] = "forms.id $order_by_direction";
@@ -3970,7 +4002,9 @@ function pg_sw_record_by_address($form_page_id, $address_name)
  *   $_GET['r'], where the widget, its comments and the page's canonical
  *   address read it. A name that matches no record, or one the widget's
  *   filters keep out, leaves an empty reference and the widget shows its
- *   not-found state.
+ *   not-found state, unless another live page shows the record
+ *   (pg_record_moved_target()): then its code stays, and the page sends the
+ *   visitor there.
  *
  *   /<list page>/<name>, the classic shape: a list widget whose detail page
  *   shows the same form sends the visitor on to the record's own address,
@@ -4023,6 +4057,10 @@ function pg_sw_route_record_address($page_id, $segment)
                 // today, never drawn here.
                 $address = pg_sw_route_old_record_address($page_id, $item_view['cfg'], $form_page_id, $segment);
                 if ($address !== '') return $address;
+                // A record another page shows now keeps its code: get_page.php
+                // sends the visitor on (pg_record_moved_redirect()).
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+                $record = pg_record_moved_by_name($page_id, $form_page_id, $segment);
             }
             $_GET['r'] = $record ? (string)$record['reference_code'] : '';
         }
@@ -7290,6 +7328,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     // Items that open a page a signed-out visitor may not read are teasers,
     // whoever asks: no description and no media.
     $teaser = pg_sw_feed_teaser_access(pg_sw_feed_page_access($pick['detail_page_id']));
+    // The page cache keeps no such feed, nor one whose filters (the detail
+    // page's among them) compare a field with the viewer.
+    if ($teaser) pg_page_cache_personal('teaser');
+    if (pg_sw_filters_compare_viewer($pick['filters'])) pg_page_cache_personal('viewer');
 
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().
@@ -8421,12 +8463,9 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
             if (!$folders) return $out;
             $sql_folders = "(search_items.folder_id IN (" . implode(',', array_map('intval', $folders)) . ")) AND ";
         }
-        // Boolean operators a word does not carry are dropped
-        // (pg_search_boolean_terms()); nothing searchable left finds nothing.
-        $filter = pg_search_boolean_terms($query);
+        // Nothing searchable left (null) finds nothing.
+        $match = pg_search_index_match($query);
         $featured = $results = array();
-        $score   = pg_search_score_terms($filter);
-        $mode    = pg_search_needs_boolean_mode($filter) ? ' IN BOOLEAN MODE' : '';
         // Pages since binned, archived or removed stay out until the index
         // is rebuilt.
         $sql_live = pg_search_items_live_sql(pg_recycle_bin_folder_ids());
@@ -8437,27 +8476,25 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 $tr_pages[] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             }
         }
-        if ($filter !== '') $featured = pg_search_fulltext_items(
+        if ($match !== null) $featured = pg_search_fulltext_items(
             "SELECT search_items.id, url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    MATCH(keywords) AGAINST (?) AS score
+                    {$match['featured_score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders (MATCH(keywords) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $filter));
+             WHERE $sql_folders ({$match['featured_where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['featured_params']);
         $not_featured = '';
         foreach ($featured as $item) {
             $out['featured'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             $not_featured .= "(search_items.id != '" . (int)$item['id'] . "') AND ";
         }
-        if ($filter !== '') $results = pg_search_fulltext_items(
+        if ($match !== null) $results = pg_search_fulltext_items(
             "SELECT url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    ((3 * (MATCH(title) AGAINST (?)))
-                   + (2 * (MATCH(description) AGAINST (?)))
-                   + (1 * (MATCH(content) AGAINST (?)))) AS score
+                    {$match['score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders $not_featured (MATCH(content) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $score, $score, $filter));
+             WHERE $sql_folders $not_featured ({$match['where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['params']);
         foreach ($results as $item) {
             $out['pages'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
         }
@@ -9450,7 +9487,7 @@ function pg_ov_stamp_payment_card(&$node)
 
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
-// the PO number, tax exemption, gift card discount and custom fields of
+// the PO number, tax exemption and its note, gift card discount and custom fields of
 // $order (the orders row with the columns of pg_sw_entity_order_read()
 // merged in), and whether a line shows its shipped quantity ($shipped).
 // Pure.
@@ -9465,6 +9502,7 @@ function pg_ov_layout_flags(array $order, $shipped)
         'billing_has_fax'        => $text('billing_fax_number') !== '',
         'has_po_number'          => $text('po_number') !== '',
         'is_tax_exempt'          => !empty($order['tax_exempt']),
+        'has_vat_note'           => $text('vat_note') !== '',
         'has_gift_card_discount' => (int)$text('gift_card_discount') > 0,
         'shows_custom_field_1'   => $text('custom_field_1_label') !== '' && $text('custom_field_1') !== '',
         'shows_custom_field_2'   => $text('custom_field_2_label') !== '' && $text('custom_field_2') !== '',
@@ -9504,7 +9542,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__order_surcharge^^       formatted (card surcharge)
 //   ^^__order_item_count^^      # of distinct line items
 //   ^^__order_unit_count^^      total units across all items
-//   ^^__order_notes^^           visitor's notes (nl2br'd)
+//   ^^__order_notes^^           the buyer's note (nl2br'd)
 //
 //   ^^__payment_method^^        raw key (Credit/Debit Card / PayPal Express / Offline)
 //   ^^__payment_method_pretty^^ localised label
@@ -9719,12 +9757,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // Security: verify the order belongs to the current logged-in user
     // (orders.user_id is the FK to users — initialize_order() maintains it).
     //
-    // Note on optional columns: `notes` is NOT in the legacy DB schema (only
-    // added in some upgrade installs); `member_id` lives on `contacts` not
-    // `orders`. Both are queried defensively via a separate query that
-    // tolerates missing columns / no contact row — so the order view widget
-    // never fatals on a vanilla install. The base SELECT below contains
-    // ONLY columns guaranteed by the legacy schema (data/backups/*/sql.sql).
+    // `notes` (pg_order_note()) and `member_id`, which lives on `contacts`,
+    // are read on their own, so the widget also draws while an update has yet
+    // to run its steps, and without a contact row. The base SELECT below
+    // contains ONLY columns guaranteed by the legacy schema
+    // (data/backups/*/sql.sql).
     // The visitor's own orders only: the sample account of a Preview (id 0)
     // owns none.
     $current_user_id = pg_preview_as_viewer()['id'];
@@ -9773,20 +9810,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $member_id = (string)db_value("SELECT member_id FROM contacts WHERE id = '" . (int)$order['contact_id'] . "' LIMIT 1");
     }
 
-    // Resolve order notes — the column doesn't exist on every install.
-    // No migration creates orders.notes (or orders.tracking_company) yet;
-    // they exist only where they were added by hand. Both are reserved
-    // for the ERP module, which will add them through its own migration;
-    // once that ships this probe becomes unnecessary. Until then, probe
-    // with pg_schema_has() so the SELECT never hard-fails.
-    static $_order_view_has_notes_col = null;
-    if ($_order_view_has_notes_col === null) {
-        $_order_view_has_notes_col = pg_schema_has('orders', 'notes');
-    }
-    $order_notes = '';
-    if ($_order_view_has_notes_col) {
-        $order_notes = (string)db_value("SELECT notes FROM orders WHERE id = '$oid_esc' LIMIT 1");
-    }
+    // The buyer's note.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    $order_notes = pg_order_note($order['id']);
 
     // Money formatter — reused everywhere so currency symbol + locale are consistent.
     // VISITOR_CURRENCY_SYMBOL is sometimes stored as an HTML entity (e.g. "&#8378;"
@@ -10460,6 +10486,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'billing_has_fax'        => false,
         'has_po_number'          => false,
         'is_tax_exempt'          => false,
+        'has_vat_note'           => false,
         'has_gift_card_discount' => false,
         'shows_custom_field_1'   => false,
         'shows_custom_field_2'   => false,
@@ -10484,7 +10511,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     foreach ($items as $_ov_key => $_ov_item) {
         $items[$_ov_key]['contents'] = pg_bundle_contents_line($_ov_told['contents'], $_ov_item['id']);
     }
-    pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
+    $_ov_tree_told = pg_order_view_told_html($_ov_told, json_encode($tree_decoded));
+    // The order e-mail, whose copy the shop reads, always carries the note.
+    if (!empty($sw_ctx['email'])) {
+        $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes');
+    }
+    pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10696,7 +10728,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             ? $fmt_money((int)round((int)$order['total'] / (int)$order['payment_installment']))
             : ''),
         // Notes/member_id resolved separately (legacy schema may lack them).
-        '__order_notes'           => nl2br(h($order_notes)),
+        '__order_notes'           => pg_order_note_html($order_notes),
         '__member_id'             => h($member_id),
 
         // ── Billing — individual fields + pre-built composite ─────────

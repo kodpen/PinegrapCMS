@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-record-new
-description: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, never published, price tier 3, undo, the drawer
+description: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, published by a person alone, price tier 3, undo, the drawer
 ---
 
 ## Where is it?
@@ -14,9 +14,9 @@ description: New records and products of the assistant box (AB27): kinds record_
 - Undo or a delete (tier 3): `pg_submitted_form_delete()` while the record is not complete; a published one is refused. It returns the names of the deleted files, so only `=== false` is a failure (#17545). Who: whoever may edit the collection's folder (`ws_assist_rn_allowed()`).
 
 ## What is a new product?
-- Kind `product_new` (tag `product`, table `products`): the `product` kind's fields without `enabled`, `track_stock`, `backorder`, `notes`. Written by `ws_change_write_product()` create (`pg_pb_create_product()`, the starting row is not on sale). A job never puts a product on sale.
-- `price` and `extra_shipping_cost` are money fields: tier 3, so refused unless the box's "Changes that cannot be undone" is on. The name must be free (`ws_assist_rn_check()`).
-- `ws_assist_rn_check()` asks `ws_pr_check()` as the product kind does: `images` on a create, each a file the applying person may pick; options, compare-at price, prices by market and catalog name are refused. A field outside the kind is refused by name. The writer asks it all again (#17838).
+- Kind `product_new` (tag `product`, table `products`): the `product` kind's fields without `group_ids` and `quantity`. Written by `ws_change_write_product()` create (`pg_pb_create_product()`, the starting row is not on sale). A job never puts a product on sale without a person's Apply: `new-product-options-prices-address.md`.
+- Money fields, prices by market, `track_stock` and `backorder` are tier 3, so refused unless the box's "Changes that cannot be undone" is on. The name must be free (`ws_assist_rn_check()`).
+- `ws_assist_rn_check()` asks `ws_pr_check()` as the product kind does: `images` on a create, each a file the applying person may pick, options, prices and catalog name. A field outside the kind is refused by name. The writer asks it all again (#17838).
 - Undo bins it as the product kind deletes.
 
 ## What does the job call?
@@ -24,5 +24,5 @@ description: New records and products of the assistant box (AB27): kinds record_
 - The whole is checked first on a copy of the conversation (`ws_assist_rn_refusal()`), each field's permission too (`ws_assist_rn_outside_field()`): refused, nothing is kept half made. Then each field goes as `propose_change` (gate, limit, log). One new record of each kind per turn: `ws_ai_propose_change()` keys a create by `type:create:new`.
 
 ## What does the drawer show?
-- `ws_assist_rn_diff()`, called from `ws_assist_diff()` after the new form's: the first value as title, "New record · <collection> · not made yet" ("New product · not on sale · …", then "made, not published"), pill "New"; "The record to make" / "The product to make" as Field, Value; "Why:", the drawer's `notes`, "Publishing:", where it looked, the rule; foot "Approve and make", "Dismiss", once applied the `open` link. No "Edit" yet.
+- `ws_assist_rn_diff()`, called from `ws_assist_diff()` after the new form's: the first value as title, "New record · <collection> · not made yet" ("New product · not on sale · …" or "on sale", then "made, not published"), pill "New"; "The record to make" / "The product to make" as Field, Value; "Why:", the drawer's `notes`, "Publishing:", where it looked, the rule; foot "Approve and make", "Dismiss", once applied the `open` link. No "Edit" yet.
 - Undone, the meta line says "Undone" and the foot has no link: the record is deleted (#14514).

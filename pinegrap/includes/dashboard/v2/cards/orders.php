@@ -53,7 +53,7 @@ function pg_dashboard_v2_order_row($order, $shipping, $symbols = array())
         $amount = pg_dashboard_v2_money($order['total']);
     } else {
         $parts = pg_order_money_parts($code, $base, '', (array) $symbols);
-        $amount = pg_money_text(round((float) $order['total']) / 100, $parts['symbol'], $parts['suffix']);
+        $amount = pg_money_text(round((float) $order['total']) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
     }
 
     return array(

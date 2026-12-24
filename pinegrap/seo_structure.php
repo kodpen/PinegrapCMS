@@ -238,28 +238,11 @@ function pg_seo_collect_text($node, &$parts)
     }
 }
 
-// Word count of a text string. Turkish is space separated like English, so
-// splitting on whitespace is the right measure here.
+// Word count of a text string: the pieces between blanks, and an estimate
+// for the scripts that write none (pg_text_word_count()).
 function pg_seo_count_words($text)
 {
-    $text = (string) $text;
-    $normalized = preg_replace('/\s+/u', ' ', $text);
-
-    // The /u modifier makes preg_replace return NULL on invalid UTF-8, and a
-    // single stray byte in an imported description is enough. Falling back to
-    // the byte-wise pattern keeps the count honest instead of reporting a
-    // fully written product as having no words at all.
-    if ($normalized === NULL) {
-        $normalized = preg_replace('/\s+/', ' ', $text);
-    }
-
-    $normalized = trim((string) $normalized);
-
-    if ($normalized === '') {
-        return 0;
-    }
-
-    return count(explode(' ', $normalized));
+    return pg_text_word_count($text);
 }
 
 // Whether the page keeps the place of this <img>, so the text does not jump

@@ -81,6 +81,8 @@ function test_form_photo_is_an_image_field_and_nothing_else()
 	pg_assert_contains("form_fields.collection_kind = 'image'", $source);
 	pg_assert_contains("form_fields.type = 'file upload'", $source, 'no signature');
 	pg_assert_contains('form_data.form_id > 0', $source, 'no product form answer');
+	pg_assert_contains('INNER JOIN files ON comments.file_id = files.id', $source, 'a comment\'s');
+	pg_assert_contains("files.type IN ('" . implode("', '", pg_review_photo_extensions()) . "')", $source, 'and of those the photos alone');
 	pg_assert_same(array(), pg_record_file_photo_ids(array()));
 	pg_assert_same(array(), pg_record_file_photo_ids(array(0, 'x')));
 	pg_assert_contains("(!empty(\$row['attachment']) && !\$row['form_photo'])", pg_test_function_source('pg_img_responsive'), 'the markup asks the same');
@@ -262,4 +264,36 @@ function test_form_photo_in_a_reviewers_entry()
 	pg_assert_true(strpos($send, 'pg_application_review_file($mr, $file_id)') < strpos($send, 'pg_image_derivative_waited('), 'the review opens the photo first');
 	pg_assert_contains("\$file['photo'] ? pg_image_derivative_request(\$_GET) : null", $send, 'an image field\'s photo alone');
 	pg_assert_contains("header('Cache-Control: private, no-store')", $send);
+}
+
+// A list asks for the copy; a click opens the photo as it was sent.
+function test_comment_photo_is_drawn_from_its_copy()
+{
+	$html = pg_comment_image_thumbnail_html('a photo.jpg');
+
+	pg_assert_same(1, preg_match('/href="([^"]+)".*src="([^"]+)"/', $html, $found));
+	pg_assert_same($found[1] . '?w=480', $found[2]);
+	pg_assert_same('', pg_comment_image_thumbnail_html('letter.pdf'), 'no picture of a document');
+	pg_assert_contains('?w=320"', pg_comment_image_thumbnail_html('a.png', 50, 'float-start', 'width: 50px', 320));
+
+	foreach (array('includes/fn/comment_list_edit.php', 'edit_comment.php', 'get_page_content.php') as $screen) {
+		pg_assert_contains('pg_comment_image_thumbnail_html(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
+// Every door that deletes a comment's file takes its copies away, once the
+// file itself is off the disk.
+function test_comment_photo_copies_go_with_the_photo()
+{
+	$doors = array(
+		'edit_comment.php' => 2, 'edit_page.php' => 1, 'edit_pages.php' => 1, 'includes/explorer/recycle_bin.php' => 2,
+		'includes/api/resources/comments.php' => 1, 'includes/fn/comment_delete.php' => 1, 'includes/fn/comment_own.php' => 1,
+		'includes/fn/comments.php' => 1, 'includes/workspace/assist_upkeep.php' => 1,
+	);
+
+	foreach ($doors as $file => $count) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same($count, preg_match_all('/@unlink\(FILE_DIRECTORY_PATH[^\n]+\n(?:\s*\}\n)?\s*pg_image_derivative_forget\(/', $source), $file);
+	}
 }

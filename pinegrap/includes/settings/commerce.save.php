@@ -56,13 +56,23 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             'default'     => post_value('stock_location_default'),
             'new_name'    => post_value('stock_location_new_name'),
             'new_address' => post_value('stock_location_new_address'),
-        ), pg_stock_locations());
+            'closed'      => (array_key_exists('stock_location_closed_card', $_POST) && pg_stock_closed_ready())
+                ? (isset($_POST['stock_location_closed']) ? $_POST['stock_location_closed'] : array())
+                : null,
+        ), pg_stock_locations(), pg_stock_location_methods());
 
         foreach ($stock_locations_plan['errors'] as $stock_locations_field => $stock_locations_error) {
             if ($stock_locations_error === 'default_disabled') {
                 $stock_locations_text = lang('The default location cannot be turned off. Make another location the default first.');
             } elseif ($stock_locations_error === 'name_taken') {
                 $stock_locations_text = lang('Another stock location has this name. Give each location its own name.');
+            } elseif (($stock_locations_error === 'default_closed') || ($stock_locations_error === 'method_closed')) {
+                $stock_locations_id = (int) preg_replace('/\D+/', '', $stock_locations_field);
+                $stock_locations_id = $stock_locations_id ? $stock_locations_id : (int) post_value('stock_location_default');
+                $stock_locations_text = h(pg_stock_close_refusal_text(
+                    substr($stock_locations_error, 0, -strlen('_closed')),
+                    pg_stock_location_name($stock_locations_id),
+                    pg_stock_location_methods()[$stock_locations_id] ?? array()));
             } else {
                 $stock_locations_text = lang('Enter a name of at most 100 characters.');
             }

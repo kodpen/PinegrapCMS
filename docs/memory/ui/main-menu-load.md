@@ -33,6 +33,6 @@ module: output, messages_area
 ## What is open?
 - `functions.php` loads every module on every request: 407 files, about 295 ms with no opcode cache, 40 to 55 ms warm. Loading by feature would be a plan of its own (`core/functions-php-split-rules.md`).
 - Forms, ERP, booking services and the Workspace count on every page (Orders and Products keep theirs a minute): a count that lags is a change a person sees, so not done.
-- Whether PHP runs an opcode cache is not shown on System Status: the owner's to ask for.
+- System Status says when PHP runs no opcode cache: `platform/request-memory-limit.md`.
 
 Related: docs/memory/workspace/frame-file.md, docs/memory/ui/main-menu-counts.md, docs/memory/ui/panel-stale-token-callers.md

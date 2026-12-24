@@ -307,7 +307,7 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
     $id = (int) $booking['id'];
 
     pg_booking_agenda_audit('update', $id, $booking, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
-    log_activity('booking #' . $id . ' was moved', (string) $by);
+    log_activity(pg_log_lang(array('string' => 'booking #{var:1} was moved', 'vars' => array($id))), (string) $by);
     pg_booking_changed($id, 'rescheduled', (bool) $tell, $booking);
 
     return 'ok';

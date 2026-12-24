@@ -143,20 +143,11 @@ function erp_fiscal_year_places_test_list()
 			// year (24 December 2026). A caller that offers one decides it here.
 			'includes/erp/files.php' => array('erp_files_list' => 1, 'erp_files_expense_list' => 1),
 		),
-		// The year a document number is counted in (issue_year).
-		'number' => array(
-			'includes/erp/edoc/service.php' => array('erp_edoc_invoice_redate_allowed' => 1),
-			'includes/erp/invoice_manual.php' => array('erp_invoice_issue' => 1),
-			'includes/erp/numbering.php' => array('erp_number_styles' => 1, 'erp_number_years' => 1),
-			'includes/erp/order_bridge.php' => array('erp_invoice_from_order_locked' => 1),
-			'includes/erp/purchase_orders.php' => array('erp_purchase_order_save' => 1),
-			'includes/erp/quotes.php' => array('erp_quote_save' => 1),
-			'includes/erp/returns.php' => array('erp_invoice_return' => 1),
-			'includes/erp/waybills.php' => array('erp_waybill_create_locked' => 1),
-		),
-		// The calendar year by law: the e-Fatura threshold of Türkiye.
+		// The calendar year by law: the e-Fatura threshold of Türkiye, and the
+		// year a number of the GİB shape carries.
 		'law' => array(
 			'includes/erp/efatura_threshold.php' => array('erp_efatura_threshold_years' => 1, 'erp_efatura_threshold_sales' => 2, 'erp_efatura_threshold_cache_fresh' => 1),
+			'includes/erp/numbering.php' => array('erp_number_years' => 1),
 		),
 		// The first and the last day a date field takes.
 		'bounds' => array(

@@ -371,7 +371,12 @@ if (!$_POST) {
         $new_user_notice .= pg_new_user_notice_link_box($set_password_url);
     }
 
-    if ($notify_user && empty($sent)) {
+    $no_way_in = pg_set_password_no_way_in_html($set_password_url, $notify_user ? $sent : null);
+
+    // Said in one message, without the notice's "Forgot password".
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning(h(lang('The user has been created. ')) . $no_way_in);
+    } elseif ($notify_user && empty($sent)) {
         $liveform_view_users->add_warning($new_user_notice);
     } else {
         $liveform_view_users->add_notice($new_user_notice);

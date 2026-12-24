@@ -1597,8 +1597,10 @@ function ws_flow_graph_check($graph)
             }
         }
 
-        if (($node['kind'] === 'start_flow') && ((int) ($node['config']['flow_id'] ?? 0) <= 0)) {
-            $problems[] = ws_flow_problem('bad_config', $id, null, lang(array('string' => 'The box {var:1} needs the flow to start.', 'vars' => $name)));
+        if ($node['kind'] === 'start_flow') {
+            foreach (ws_flow_chain_problems($node['config'], $name) as $text) {
+                $problems[] = ws_flow_problem('bad_config', $id, null, $text);
+            }
         }
     }
 
@@ -2796,7 +2798,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'field'     => '',
         'sets'      => $sets,
         'graph'     => $graph,
-        'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id'])), ws_flow_workspace_problems(ws_enabled(), $graph),
+        'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'warnings'  => ws_flow_warnings($graph),
         'draft_rev' => $draft_rev,
@@ -2906,7 +2908,7 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
 
     $graph = ws_flow_graph_of($flow);
     // With the Workspace off a box that needs it is a problem too.
-    $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer), ws_flow_workspace_problems(ws_enabled(), $graph));
+    $problems = array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, $viewer, 'ws_flow_list_refusal', null, (int) $flow['id']), ws_flow_workspace_problems(ws_enabled(), $graph));
     $names = ws_flow_box_names($graph['nodes']);
 
     if (!empty($problems)) {
@@ -4026,7 +4028,7 @@ function ws_flow_js_strings()
         'fl_kind_list_records' => lang('Read the records of a list'),
         'fl_records_page'      => lang('List page'),
         'fl_records_page_pick' => lang('Choose a list page'),
-        'fl_records_page_help' => lang('A page everybody may open that lists records: the box reads what its RSS feed gives, 50 at most.'),
+        'fl_records_page_help' => lang('A page everybody may open that lists records: the box reads what its RSS feed gives, 50 at most.') . ' ' . lang('A page that shows a single record too is not offered.'),
         'fl_records_only_new'  => lang('Only records new since the last run'),
         'fl_records_only_new_help' => function_exists('ws_flow_records_left_out_note') ? ws_flow_records_left_out_note() : '',
         'fl_records_none'      => lang('No list page chosen'),

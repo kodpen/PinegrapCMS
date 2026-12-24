@@ -61,7 +61,7 @@ function get_set_password($properties) {
                 WHERE token = '" . e($token_hash) . "'" . pg_user_enabled_sql());
 
             // If query to database return no results for token
-            if (!is_array($user) || !$user['id']) {
+            if (!is_array($user) || !$user['id'] || pg_set_password_token_refused($token)) {
 
                 log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
 

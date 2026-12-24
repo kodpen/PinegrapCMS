@@ -17,7 +17,7 @@ description: The news pill over a channel's conversation (CT2): what came while 
 
 ## What does it do where something else stands?
 - `newsPlace()`: scrolled less than 52 px the first lines and "Earlier messages" are there, and it steps aside; when the conversation is shorter than its pane it stands under the last line instead. A channel of agents is such a one: its application lines are folded, 300 of them take three rows.
-- It steps aside too under the open panel, where a call's window covers its place (a phone: the window stands at the top) and on a pane under 120 px. The day chip is a line of the conversation and scrolls under it; the jump to the newest message and the Workspace's toasts stand at the bottom, the panel's own toast over the head.
+- It steps aside too under the open panel, where a call's window covers its place (a phone: the window stands at the top) and on a pane under 200 px (120 before the stack of agent questions took height under the conversation: opened by hand in a low window it leaves 160). The day chip is a line of the conversation and scrolls under it; the jump to the newest message and the Workspace's toasts stand at the bottom, the panel's own toast over the head.
 
 ## What was met?
 - On a phone the row gets 3 px lower when its last chip leaves. That grown pane took the conversation back to its end and stopped the jump of Go just begun: `catchupGo()` jumps 60 ms later, once the row stands.

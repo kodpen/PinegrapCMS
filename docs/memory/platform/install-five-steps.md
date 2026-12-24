@@ -10,14 +10,15 @@ module: install_first_day
 
 ## What does the Language step ask?
 - The language (`default_software_language`): the panel's language and the new site's words, region and template content. Not chosen yet, it is the language the screen is shown in.
-- Under it "A new site or a backup": the card "A new site", "A backup on the server" and, on an unlocked screen, "Upload a backup from my computer"; the unfinished restore notice stays there.
+- Under it the country of a new site (`install-country-field.md`).
+- Then "A new site or a backup": the card "A new site", "A backup on the server" and, on an unlocked screen, "Upload a backup from my computer"; the unfinished restore notice stays there.
 - The new-site card carries the classic sample site's folder (`english_default`) and the chosen language; a template or "later" loads the baseline instead (`install-baseline-path.md`). No folder name is shown.
 
 ## What does a backup skip?
 - The Design step: `pg_install_steps()` gives [1, 2, 3, 5], Continue and Back step over 4, the step line hides `#pg_rail_design`, the phone line reads "Step x of 4" (`pg_install_show_count()`).
 
 ## What does the Summary name?
-- Language, database, administrator and design; for a backup "Restored backup" with its folder instead of the design.
+- Language, country with its currency and time zone, database, administrator and design; for a backup "Restored backup" with its folder instead of the design.
 
 ## What else changed?
 - The screen's frame and its steps since ND4: `install-screen-frame.md`.

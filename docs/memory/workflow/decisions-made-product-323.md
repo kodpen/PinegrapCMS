@@ -11,7 +11,7 @@ description: Decisions made, product part 323 (2026-12-23): the shop moves or ha
 - Owner: "Tek tek taşınsın ve devredilsin". On Edit Booking, "Move or hand over": another staff member who gives the service, another day or time, or both. The booking keeps its number and its deposit; the moved-booking mail goes to the customer, ticked by default; the calendars follow. The API, MCP and the assistants do the same.
 - Not chosen: handing over all of a member's bookings in one action; leaving it as it was.
 - Architect's readings: the free times are the agenda's, as "New booking" reads them, not the visitor's lead time and horizon; a member who sees only their own bookings moves them in time and hands none over; a booking of a member who no longer takes bookings moves only together with a hand-over.
-- Plan: `plans/booking-move-hand-over.md`.
+- Built: `commerce/booking-move.md`, `api/api-booking-move.md` and the assistants' change card (PRs #19436, #19731, #19950).
 
 ## Does an offer on a product group count the groups under it? (owner, 2026-12-23, agent channel poll 404, message 6469)
 - Why asked: #18975. An offer and the condition "Cart contains a product from these groups" read only the products placed in the group itself, so 20% on "Spring", whose products stand in variant sets below it, discounted nothing.
@@ -25,4 +25,4 @@ description: Decisions made, product part 323 (2026-12-23): the shop moves or ha
 - Owner: "Kaydedilebilsin, şema adımıyla". The step: `decisions-made-schema-92.md`.
 - Not chosen: a ready report that cannot be saved; no grouping by offer.
 
-Related: docs/memory/plans/booking-move-hand-over.md, docs/memory/workflow/decisions-made-schema-92.md, docs/memory/commerce/booking-manage.md
+Related: docs/memory/commerce/booking-move.md, docs/memory/workflow/decisions-made-schema-92.md, docs/memory/commerce/booking-manage.md

@@ -83,7 +83,7 @@ $automated_upgrade_requested = false;
 // screen starts by itself and applies one version per request.
 $install_autostart = false;
 
-// php install/index.php install: a starter site installed without the screen, from the
+// php install/index.php install: a site installed without the screen, from the
 // PG_INSTALL_* environment variables (includes/install_cli.php). The fields the screen would
 // post are filled in before anything reads them, the installation below runs as the screen's
 // does, and its steps are printed as lines of text.
@@ -295,6 +295,16 @@ if(defined('EDITION')){
 }else{
 	define('EDITION', 'CE');
 }
+
+// The installer comes without init.php, which raises PHP's memory limit for
+// every other request before the code is read.
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
+
 require (dirname(__FILE__) . '/../functions.php');
 
 // The "Site name" field of the Administrator step.
@@ -307,6 +317,9 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
 require_once(dirname(__FILE__) . '/../includes/fn/install_seed.php');
 
 require_once(dirname(__FILE__) . '/../includes/fn/install_region.php');
+
+// The country the first step asks, and what a site starts with in each.
+require_once(dirname(__FILE__) . '/../includes/fn/install_country.php');
 
 // What a copy of a site sends out, and what waits on it.
 require_once(dirname(__FILE__) . '/../includes/fn/site_outside.php');
@@ -1191,6 +1204,17 @@ function get_install_system_checks() {
 	}
 
 	$checks[] = array('label' => lang('PHP version'), 'value' => PHP_VERSION, 'state' => $php_state);
+
+	// Advice only: Pinegrap runs without OPcache and under PHP's default memory limit.
+	$memory_raised = pg_memory_limit_raise();
+	$memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+	$checks[] = array(
+		'label' => lang('PHP memory'),
+		'value' => (pg_memory_limit_given() > 0) ? get_install_size_label(pg_memory_limit_given()) : lang('No limit'),
+		'state' => ($memory_advice === '') ? 'ok' : 'warning',
+		'detail' => $memory_advice
+	);
 
 	$database_value = lang('Not available');
 
@@ -2897,6 +2921,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		}
 
+		if ($liveform->check_field_error('install_country') == true) {
+
+			$install_error_step = 1;
+
+		}
+
 	}
 
 	// the question about replacing an existing site belongs to the last step
@@ -2942,7 +2972,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	print
 
-	get_header() . '' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
+	get_header() . '' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . pg_fields_script() . '
   	<main id="content" class="xl:container pg-install">
 		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
 		<div class="pg-install-column">
@@ -2983,6 +3013,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								'id' => 'install_from_folder',
 								'name' => 'install_from_folder'
 							)),
+							'country' => pg_install_ui_country_field(
+								pg_install_country_page($install_languages, (string) $liveform->get_field_value('default_software_language'), $_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '', $liveform->get_field_value('install_country')),
+								(($install_source_type == 'starter') && ($install_new_site_folder !== '')),
+								($liveform->check_field_error('install_country') == true) ? pg_install_country_refusal('', true) : ''
+							),
 							'sources' => $output_restore_unfinished . $output_source_warning . $output_starter_sites . $output_backup_source . $output_upload_area
 						)) . '
 						' . pg_install_ui_database_step($liveform) . '
@@ -3145,6 +3180,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = true;
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 			$("#pg_run_result").html(html);
+			if ($("#pg_run_result .pg-install-result").length > 0) { PGInstall.forgetCountry(); }
 			pg_install_run_heading($("#pg_run_result .pg-install-fault").length > 0);
 			pg_install_focus_result();
 			pg_install_apply_design();
@@ -3700,6 +3736,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				if (!$("#default_software_language").val()) {
 					problems.push({ field: "default_software_language", message: "' . escape_javascript(lang('Default Language is required.')) . '" });
 				}
+				if ((pg_install_source_is_starter()) && (!$("#install_country").val())) {
+					problems.push({ field: "install_country", message: "' . escape_javascript(pg_install_country_refusal('', true)) . '" });
+				}
 				if (!$("#install_from_folder").val()) {
 					problems.push({ field: "", message: "' . escape_javascript(lang('Please choose what the site should be installed from.')) . '" });
 				}
@@ -3880,6 +3919,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		function pg_install_update_review() {
 			var starter = pg_install_source_is_starter();
 			$("#pg_review_language").text($.trim($("input[name=pg_language_choice]:checked").closest(".form-field").find("strong").text()) || "-");
+			// only a new site from the baseline takes the country: a backup and the classic
+			// sample site bring their own
+			var country = ((starter) && ($("#design_template").val() !== "standard")) ? PGInstall.countryStart() : null;
+			$("#pg_review_country_row, #pg_review_currency_row, #pg_review_timezone_row").toggleClass("d-none", !country);
+			$("#pg_review_country").text(country ? country.name : "-");
+			$("#pg_review_currency").text(country ? country.currency : "-");
+			$("#pg_review_timezone").text(country ? country.place : "-");
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
@@ -4217,6 +4263,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			} else {
 				$("#install_from_folder").val("");
 			}
+			$("#pg_country_row").toggleClass("d-none", source !== "starter");
 			pg_install_update_design();
 			pg_install_show_count();
 		}
@@ -4329,6 +4376,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 
 			$("#default_software_language").on("change", pg_install_update_new_site);
+
+			// the language and the country chosen before a reload, and the browser\'s time zone
+			PGInstall.openCountry();
 
 			// Each card holds a visually hidden radio, so Tab reaches the chosen card of a
 			// group and Space or the arrow keys choose one; the card follows its radio.
@@ -4546,6 +4596,23 @@ else {
 	$_POST = pg_install_fill_confirm_fields($_POST);
 
 	$_REQUEST = pg_install_fill_confirm_fields($_REQUEST);
+
+	// The tile is the language the person sees chosen. The page's script copies it into the
+	// field; without a script only the tile says it.
+	if ((isset($_POST['pg_language_choice'])) && (pg_software_language_offered($_POST['pg_language_choice']))) {
+
+		$_POST['default_software_language'] = $_REQUEST['default_software_language'] = $_POST['pg_language_choice'];
+
+	}
+
+	// Without a script nothing chooses a design, and an empty one is the classic sample site,
+	// which brings its own country. The person was asked for one, so the site starts from the
+	// baseline, as with "I will choose the design later in the panel".
+	if ((isset($_POST['install_country'], $_POST['design_template'])) && ($_POST['design_template'] === '')) {
+
+		$_POST['design_template'] = $_REQUEST['design_template'] = 'later';
+
+	}
 
 	$liveform->add_fields_to_session();
 
@@ -4949,7 +5016,8 @@ else {
 		// The language of the new site's content, '' for a backup. A new site with a design
 		// template or "later" starts from the baseline, its words and region written in the
 		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
-		// starter folder whatever the language; the command line loads the folder it posts.
+		// starter folder whatever the language; the command line without
+		// PG_INSTALL_DESIGN loads the folder it posts.
 		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
 
 		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
@@ -4973,6 +5041,21 @@ else {
 			}
 
 		}
+
+		// The country a new site from the baseline starts in: one that is not in the list is
+		// refused here, before anything is written. A backup and the classic sample site bring
+		// their own, and a request without the field takes the language's home country.
+		$install_country_refusal = pg_install_country_refusal($_POST['install_country'] ?? null, $install_baseline);
+
+		if ($install_country_refusal !== '') {
+
+			$liveform->mark_error('install_country', h($install_country_refusal));
+
+		}
+
+		$install_country = is_string($_POST['install_country'] ?? null) ? $_POST['install_country'] : '';
+
+		$install_timezone = is_string($_POST['install_timezone'] ?? null) ? $_POST['install_timezone'] : '';
 
 		// if an error does not exist for the database fields
 		if (($liveform->check_field_error('db_host') == false) && ($liveform->check_field_error('db_username') == false) && ($liveform->check_field_error('db_password') == false) && ($liveform->check_field_error('db_database') == false)) {
@@ -6141,6 +6224,7 @@ else {
 		if (!pg_write_config_file($config_data)) {
 
 			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+			$liveform->mark_error('', pg_encryption_key_install_help());
 
 			return_to_form();
 
@@ -6205,13 +6289,13 @@ else {
 
 			$install_words_written = pg_install_seed_write($install_new_site_language, pg_install_site_name_clean(isset($_POST['site_name']) ? $_POST['site_name'] : ''));
 
-			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language) == true);
+			$install_region_written = ($install_words_written == true) && (pg_install_region_write($install_new_site_language, $install_country, $install_timezone) == true);
 
 			$install_expected_steps++;
 
 			if ($install_region_written == true) {
 
-				add_install_step(lang('Words and region'), pg_install_words_region_detail($install_new_site_language));
+				add_install_step(lang('Words and region'), pg_install_words_region_detail($install_new_site_language, $install_country, $install_timezone));
 
 			} else {
 
@@ -6249,7 +6333,7 @@ else {
 		$install_restore['owed']['chosen_language'] = pg_install_owed_chosen_language($install_new_site_language, (string) $liveform->get_field_value('default_software_language'));
 
 		// A site from the baseline (a template or "later") is owed the "Sample pictures"
-		// folder; the classic sample site, a backup and the command line are not.
+		// folder; the classic sample site and a backup are not.
 		$install_restore['owed']['baseline'] = ($install_baseline == true);
 
 		// The address the backup was taken at, when this is another one: the last steps and
@@ -6461,10 +6545,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The command line has printed the steps; its last line says what is where.
 		if ($install_cli == true) {
 
-			$install_cli_summary = 'installed ' . $install_directory_path . ' ' . $software_version .
+			// A site from the baseline has no starter folder to name.
+			$install_cli_name = ($install_baseline == true) ? 'a new site' : $install_directory_path;
+
+			$install_cli_summary = 'installed ' . $install_cli_name . ' ' . $software_version .
 				' into ' . $liveform->get_field_value('db_database') . '@' . $liveform->get_field_value('db_host') .
 				'; administrator ' . $liveform->get_field_value('admin_username') . ' (' . $liveform->get_field_value('admin_email_address') . ')' .
-				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' .
+				(($install_baseline == true) ? '; closed to visitors until its first design is on it' : '');
 
 			$liveform->remove_form('install');
 

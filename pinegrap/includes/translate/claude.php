@@ -31,7 +31,7 @@ define('PG_TR_CLAUDE_STALE', 1800);
  */
 function pg_tr_claude_boot()
 {
-    if (!function_exists('ws_claude_ready') && is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
+    if (is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 }
@@ -45,6 +45,17 @@ function pg_tr_claude_state()
 {
     pg_tr_claude_boot();
 
+    return pg_tr_claude_state_read();
+}
+
+/**
+ * pg_tr_claude_state() with the module, or its part 'assistant' (ws_part()),
+ * loaded by the caller.
+ *
+ * @return array as pg_tr_claude_state()
+ */
+function pg_tr_claude_state_read()
+{
     if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('ws_claude_ready')) {
         return array('ready' => false, 'reason' => lang('Claude is set up in the Workspace module, which this site has not switched on.'));
     }
