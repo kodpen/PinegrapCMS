@@ -15,7 +15,7 @@ module: market_prices
 - Called from `add_order_item()` and `update_order_item_prices()`; a member's agreed price still wins over both.
 - An offer prices the product at the same fixed price: `pg_market_cart_offer_row()` passes `pg_market_fixed_price()`, so `product_price` / `add_product_price` of an offer row take the row's product (`product_id`, else `add_product_id` / `add_product_product_id`). Before #15001 a discounted or added line was worked from the converted base price, so a 10% offer on a product fixed at 25.00 charged 27.89.
 - Not yet in the printed catalog prices: `pg_visitor_price()` and `prepare_price_for_output()` take a base amount without a product, so a catalog, search or product page still shows the converted price while the cart charges the fixed one. Issue #18974.
-- A marketplace is sent the base price; nothing is queued on a fixed price write. A product feed priced in a market gives the fixed price (`market-product-feed.md`).
+- A marketplace is sent the base price; nothing is queued on a fixed price write. A product feed priced in a market gives the fixed price and the cart's sale price on it (`market-product-feed.md`).
 
 ## Where is it set?
 - Edit Product, card "Prices by market" (`pg_market_prices_card()`), drawn in the edit mode on a site with a market: one field per market (name, currency code, Off pill), the currency's symbol beside it, placeholder "Converted".

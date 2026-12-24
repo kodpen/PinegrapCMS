@@ -586,9 +586,11 @@ function pg_market_visitor_state()
 
 /**
  * The offers on each product that get_discounted_product_prices() last read
- * in this request, product id => rows of amount and percentage. It keeps
- * them here for a visitor in a market, whose price is worked out on the
- * market's list price. Reads them itself when a page has not.
+ * in this request, product id => rows of amount, percentage and end_date.
+ * It keeps them here on every site with an enabled market, whoever asks: a
+ * visitor's price and a product feed's (a job is in no market itself) are
+ * worked out on the market's list price. The rows are base figures, the same
+ * for every market. Reads them itself when a page has not.
  *
  * @param bool       $for_member the signed-in visitor's view, or everybody's
  * @param array|null $set        what get_discounted_product_prices() found
