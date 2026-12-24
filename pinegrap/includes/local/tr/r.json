@@ -758,6 +758,7 @@
     "Record the Return Request": "İade Talebini Kaydet",
     "Record the payment all the same?": "Ödeme yine de kaydedilsin mi?",
     "Record the refund": "Geri ödemeyi kaydet",
+    "Record the refund all the same?": "Para iadesi yine de kaydedilsin mi?",
     "Record the {var:1} suggested line(s)": "Önerilen {var:1} satırı kaydet",
     "Record this run, so the next one can leave these out": "Bu çalıştırmayı kaydet; sonraki çalıştırma bunları dışarıda bıraksın",
     "Record title": "Kayıt başlığı",

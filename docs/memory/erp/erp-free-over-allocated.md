@@ -16,6 +16,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 ## What does the press write?
 - The allocation is lowered, or deleted when nothing is left of it, and one audit line. No ledger row, no balance, no till.
 - An invoice in another currency: its exchange difference is reversed and posted again for what is left (`erp_settlement_after_reopen()`), as after "Remove allocation". When the receipt came at another rate, the home currency balance moves by that rate's gap on the freed part; the balance in the document's currency does not.
+- A receipt freed whole keeps the invoice's order (`erp_cash_transactions.order_id`) when all of it stood there and it named none: a refund of the order still finds where the money went (`commerce/refund-money-used-elsewhere.md`).
 - An invoice returned in full and freed in full reads Issued with nothing open, as one never paid.
 
 ## When is it refused?

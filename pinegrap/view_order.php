@@ -3651,10 +3651,26 @@ if (!$_POST) {
         $refund_shown = $liveform->get_field_value('refund_owed_was');
         $refund_shown = is_numeric($refund_shown) ? (int) $refund_shown : -1;
 
+        // Part of the money pays another invoice by now: nothing was given or
+        // recorded, and the screen asks once more.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+        $refund_ask = function ($refused) use ($liveform, $order_id) {
+            pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refused['elsewhere'], array(
+                'title'  => lang('Record the refund all the same?'),
+                'button' => lang('Record the refund'),
+            ));
+            $liveform->add_warning(h($refused['error']) . ' ' . h(lang('Nothing has been recorded yet.')));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        };
+
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
         if ($liveform->get_field_value('refund_as') == 'credit') {
-            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown);
+            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown, pg_refund_elsewhere_posted($_POST));
+
+            if (($refund_credit['code'] ?? '') === 'money_elsewhere') {
+                $refund_ask($refund_credit);
+            }
 
             if (!$refund_credit['ok']) {
                 $liveform->mark_error('_error', h($refund_credit['error']));
@@ -3684,7 +3700,11 @@ if (!$_POST) {
 
         // The one writer of the record, the Site API's too.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
-        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown);
+        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown, pg_refund_elsewhere_posted($_POST));
+
+        if ($refund_marked['code'] === 'money_elsewhere') {
+            $refund_ask($refund_marked);
+        }
 
         if (!$refund_marked['ok']) {
             $liveform->mark_error('_error', h($refund_marked['error']));

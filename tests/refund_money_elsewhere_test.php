@@ -164,6 +164,8 @@ function test_refund_elsewhere_every_door_asks()
 		'view_order.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
 		'includes/fn/ecommerce.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
 		'add_erp_receipt.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
+		'includes/fn/store_credit_refunds.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
+		'includes/fn/order_refund_processed.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
 		'includes/payments/callback.php' => 'pg_payment_notify_elsewhere($outcome, $answer, $order)',
 	);
 

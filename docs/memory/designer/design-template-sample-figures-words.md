@@ -17,6 +17,11 @@ description: Booking prices per base currency in every design template, words th
 - The clinic writes its price list as translated text (`lang('$80')`, `₺2.500` in Turkish), so the list follows the site's language and the booking its base currency: a Turkish site with a dollar base shows ₺2.500 in the list and $80 in the booking. The two agree where language and currency go together.
 - The law firm and the realestate cards write text prices in the same way.
 
+## Which texts name no amount?
+- The shop's own promises and the help lines of a record form (#19906): no amount, no currency sign. The Online Store promised "Free shipping on orders over $50" while no such offer comes with it; it says now that orders leave the same working day and that the checkout shows the shipping cost. Test: `tests/design_template_text_amounts_test.php`.
+- Sample prices of a menu, a service or a listing stay, as above. The budget and income choices of the Mobile App Developer, Portfolio and Car Dealership request forms ("Under $5,000") stay too: without amounts they ask nothing.
+- Sites made earlier keep their texts.
+
 ## Which services does each of these offer?
 
 - Coworking: The Boardroom and The Huddle Room by the hour, the Day desk at the day pass's price. "Meeting room" at $25 matched no room card.
