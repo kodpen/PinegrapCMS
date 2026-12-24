@@ -6,6 +6,23 @@ description: The one list of the windows a person asks an assistant in and the t
 ## Where can a person ask an assistant, and what can it do there?
 - Owner (2026-12-24, `plans/flow-draft-in-assistant.md`): "asistan penceresi aslında tek tip sadece kanaldaki direkt mesaj alanı farklı o da ekranı görmesi vs. gereksiz olacağı için ancak asistanın diğer kabiliyetleri genel olarak ortak olmalı"
 - So the assistant is one: a tool group is offered in every window, and a window that lacks one has a row with the reason in the list.
-- The list is code, `includes/workspace/assistant_windows.php`: the windows, the groups each lacks and why. A window or a tool group that is not in it fails `tests/assistant_windows_test.php`.
+- The list is code, `includes/workspace/assistant_windows.php`, and `tests/assistant_windows_test.php` holds it against what each window is really given.
+
+## Which windows are there?
+- `ws_assistant_windows()`: the Assistant column of the panel, the dashboard's box, the Workspace talk, the Artifact Canvas's Assistant tab, the Studio's Assistant tab, a channel (a discussion and a direct message too), a task, a note.
+- They start six kinds of request (`ws_assistant_window_kinds()`): `talk` (the first three), `canvas`, `studio`, `channel`, `task`, `note`. Windows of one kind have the same tools.
+- `ws_assistant_window_starters()` names every function that writes a request, with its kinds or why nobody asks it in a window (a flow's job, the digest, an agent's wake).
+
+## How is a missing ability written?
+- `ws_assistant_abilities()` sorts every tool into an ability. A kind lists only what it lacks: `left_out: <reason>` where the window has nothing for it, `owed: <reason>` where a person misses it.
+- Left out: the look at the screen and the open canvas where none is behind the window; the person's own plans, a message to Kodpen and the talk's earlier lines outside their own talk, because others read the answer there.
+- Owed: in the Studio, the reading tools, find_screen and every proposal; in a channel, a picture, a video and a document; in a task and a note, find_screen, the proposals, the page and canvas tools (a note also propose_change).
+
+## What does the test find?
+- A new place of `ws_talk_place_origins()`, a new function that writes into `ws_ai_requests`, a new tool, and a window that is given more or less than its lines say.
+- Claude's half goes through the Site API, the same from every window; the routes that serve some windows alone are `ws_assistant_claude_routes()`, checked against their handlers.
+
+## How do I close an owed line?
+- Open the gate in `ws_ai_tools()`, repeat it where `ws_ai_tool_run()` refuses the tool, and delete the line: the test is red until both are done.
 
 Related: assistant-permission-card.md, assistant-talk-overview.md, workspace-ai-step-size.md, pinegrap-ai-parity-register.md

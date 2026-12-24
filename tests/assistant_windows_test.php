@@ -1,0 +1,342 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the one list of the windows a person asks an assistant in and
+ * the tools each offers (includes/workspace/assistant_windows.php). The list
+ * is held against the code: every place of ws_talk_place_origins(), every
+ * function that starts a request, every tool and tool group, and, with
+ * ws_ai_tools() run for a request of each kind on a site where every module,
+ * right and permission is there, what each window really offers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+if (!class_exists('db')) {
+	eval('class db { public static $con; }');
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * ws_ai_tools() and the gates it asks, copied under the prefix awt_: what a
+ * gate asks of the database, the site or a permission is answered yes, what
+ * it asks of the request is asked as it is. Defined once.
+ */
+function assistant_windows_load()
+{
+	if (function_exists('awt_ws_ai_tools')) {
+		return;
+	}
+
+	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
+		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
+		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
+		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel');
+
+	$answers = array(
+		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
+		'ws_ai_viewer'                 => 'return array("id" => 3, "member" => 1, "role" => 0, "ecommerce" => 1, "erp" => 1, "calendars" => 1, "translate" => 1);',
+		'ws_task'                      => 'return array("id" => 9, "channel_id" => 5);',
+		'ws_ai_app'                    => 'return array("id" => 1, "scopes" => pg_design_ai_scopes());',
+		'ws_talk_canvas_asked'         => 'return (int) func_get_arg(0) === 2 ? array("file" => 1) : null;',
+		'ws_talk_work_file'            => 'return array("own_plans" => true);',
+		'ws_team_ids'                  => 'return array(3);',
+		'ws_ai_readable_types'         => 'return array("order" => "x", "product" => "x", "contact" => "x");',
+		'ws_report_ai_keys_for'        => 'return array_keys(ws_report_ai_catalogue());',
+		'ws_talk_channel_read'         => 'return array(null, "not_remembered");',
+		'ws_ai_change_tool_guide'      => 'return "";',
+		'ws_bulk_guide'                => 'return "";',
+		'ws_record_ai_kinds'           => 'return array();',
+		'ws_ai_channel_request_words'  => 'return "";',
+	);
+
+	foreach (array('ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
+		'ws_scheduled_draft_ready', 'pg_file_versions_ready', 'ws_assistant_writer', 'pg_design_ai_ready', 'pg_design_ai_user_may', 'ws_design_ai', 'ws_ai_vision',
+		'ws_bulk_ready', 'ws_voice_speech_ready', 'ws_change_allowed', 'ws_personal_plans_ready', 'ws_ai_screen_watching', 'ws_ai_feedback_shown', 'ws_ai_channel_asked',
+		'ws_ai_loop_channel_allowed', 'ws_can_read_channel', 'ws_report_ai_erp_on') as $yes) {
+		$answers[$yes] = 'return true;';
+	}
+
+	foreach (array('ws_approval_agent_request_of', 'ws_ai_answer_takes_emoji', 'ws_digest_ai_is_request', 'pg_design_ai_fix_of') as $no) {
+		$answers[$no] = 'return false;';
+	}
+
+	$code = '';
+
+	foreach ($answers as $name => $body) {
+		$code .= 'function awt_' . $name . '() { ' . $body . " }\n";
+	}
+
+	foreach ($copied as $name) {
+		$code .= pg_test_function_source($name) . "\n";
+	}
+
+	$names = array_merge($copied, array_keys($answers));
+
+	// Calls and definitions alone: a name in a string stays, and so does the
+	// function_exists() that asks for it.
+	$code = preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', $names) . ')\(/', 'awt_$1(', $code);
+	$code = str_replace('SUBSCRIPTION_KEY', 'AWT_KEY', $code);
+
+	define('AWT_KEY', 'key');
+
+	$GLOBALS['awt_channels'] = array(
+		5 => array('id' => 5, 'kind' => 'channel', 'created_by' => 4),
+		6 => array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3),
+		7 => array('id' => 7, 'kind' => 'dm', 'created_by' => 4),
+	);
+
+	eval($code);
+}
+
+/**
+ * A request of each kind, as its row stands.
+ *
+ * @return array kind => row
+ */
+function assistant_windows_rows()
+{
+	$row = array('id' => 1, 'requested_by' => 3, 'channel_id' => 0, 'message_id' => 11, 'note_id' => 0, 'task_id' => 0, 'page_id' => 0, 'node_id' => '',
+		'mcp_server_id' => 0, 'assist_job_id' => 0, 'agent' => 'ai', 'status' => 'running');
+
+	return array(
+		'talk'    => array('channel_id' => 6) + $row,
+		'canvas'  => array('id' => 2, 'channel_id' => 6) + $row,
+		'studio'  => array('channel_id' => 6, 'page_id' => 40) + $row,
+		'channel' => array('channel_id' => 5) + $row,
+		'task'    => array('channel_id' => 5, 'task_id' => 9) + $row,
+		'note'    => array('note_id' => 8) + $row,
+	);
+}
+
+// The names of a list of tools.
+function assistant_windows_names($tools)
+{
+	return array_map(function ($tool) {
+		return (string) $tool['function']['name'];
+	}, $tools);
+}
+
+// Every place a line is asked from, and every kind of request, has its row.
+function test_assistant_windows_places()
+{
+	$windows = ws_assistant_windows();
+	$kinds = ws_assistant_window_kinds();
+	$places = array();
+
+	foreach ($windows as $key => $window) {
+		pg_assert_true(isset($kinds[$window['request']]), $key . ' starts a request of a known kind');
+
+		if ($window['place'] !== '') {
+			$places[] = $window['place'];
+		}
+	}
+
+	sort($places);
+	$origins = array_keys(ws_talk_place_origins());
+	sort($origins);
+
+	pg_assert_same($origins, $places, 'a new place of ws_talk_place_origins() needs a window in ws_assistant_windows()');
+	pg_assert_same(array_keys($kinds), array_values(array_intersect(array_keys($kinds), array_column($windows, 'request'))), 'no kind without a window');
+	pg_assert_same(array_keys(assistant_windows_rows()), array_keys($kinds), 'each kind is tried below');
+}
+
+// Every function that starts a request is named: of a window, or of none.
+function test_assistant_windows_starters()
+{
+	$found = array();
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS));
+
+	foreach ($files as $file) {
+		if (substr($file->getFilename(), -4) !== '.php') {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (stripos($source, 'INTO ws_ai_requests') === false) {
+			continue;
+		}
+
+		$function = '';
+
+		foreach (preg_split('/\R/', $source) as $line) {
+			// A sentence of a comment starts nothing.
+			if (preg_match('/^\s*(\*|\/\/|\/\*)/', $line)) {
+				continue;
+			}
+
+			if (preg_match('/^\s*function\s+([a-z0-9_]+)\s*\(/i', $line, $match)) {
+				$function = $match[1];
+			}
+
+			if (preg_match('/(INSERT|REPLACE)\s+(IGNORE\s+)?INTO\s+ws_ai_requests\b/i', $line)) {
+				$found[$function] = true;
+			}
+		}
+	}
+
+	$found = array_keys($found);
+	$listed = array_keys(ws_assistant_window_starters());
+	sort($found);
+	sort($listed);
+
+	pg_assert_true(count($found) > 10, 'the starters are found');
+	pg_assert_same($listed, $found, 'a function that starts a request needs its line in ws_assistant_window_starters()');
+
+	foreach (ws_assistant_window_starters() as $function => $kinds) {
+		if (is_array($kinds)) {
+			pg_assert_same(array(), array_diff($kinds, array_keys(ws_assistant_window_kinds())), $function . ' names known kinds');
+		} else {
+			pg_assert_true(strlen((string) $kinds) > 20, $function . ' says why it is no window');
+		}
+	}
+}
+
+// Every tool and every tool group stands in one ability.
+function test_assistant_windows_abilities()
+{
+	$abilities = ws_assistant_abilities();
+	$count = array_count_values(array_merge(...array_values($abilities)));
+
+	foreach ($count as $name => $times) {
+		pg_assert_same(1, $times, $name . ' stands once');
+	}
+
+	$names = array_merge(ws_ai_tool_names(), array_keys(ws_ai_parity_tools()), assistant_windows_names(pg_design_ai_tools()), assistant_windows_names(pg_design_ai_site_tools()));
+
+	foreach (ws_ai_tool_groups() as $group) {
+		$names = array_merge($names, $group['tools']);
+	}
+
+	foreach (array_unique($names) as $name) {
+		pg_assert_true(isset($count[$name]), $name . ' needs an ability in ws_assistant_abilities()');
+	}
+}
+
+// What a window lacks is an ability there is, with its reason.
+function test_assistant_windows_reasons()
+{
+	$abilities = ws_assistant_abilities();
+
+	foreach (ws_assistant_window_kinds() as $kind => $lacks) {
+		foreach ($lacks as $ability => $reason) {
+			pg_assert_true(isset($abilities[$ability]), $kind . ': ' . $ability . ' is an ability');
+			pg_assert_true((bool) preg_match('/^(left_out|owed): .{20,}$/', $reason), $kind . ': ' . $ability . ' has its reason');
+		}
+	}
+}
+
+// What each kind of request is really given is what the list says: every
+// ability but the ones it lacks. Red both for a tool a window lost and for
+// one it was given.
+function test_assistant_windows_offered()
+{
+	assistant_windows_load();
+	$abilities = ws_assistant_abilities();
+
+	foreach (assistant_windows_rows() as $kind => $row) {
+		$names = assistant_windows_names(awt_ws_ai_tools($row));
+		$offered = array();
+
+		foreach ($abilities as $ability => $tools) {
+			if (array_intersect($tools, $names)) {
+				$offered[] = $ability;
+			}
+		}
+
+		$listed = array_values(array_diff(array_keys($abilities), array_keys(ws_assistant_window_kinds()[$kind])));
+
+		pg_assert_same(array(), array_values(array_diff($listed, $offered)), $kind . ' is said to have, and is not given');
+		pg_assert_same(array(), array_values(array_diff($offered, $listed)), $kind . ' is given, and is said to lack');
+		pg_assert_same($names, assistant_windows_names(ws_assistant_window_tools(awt_ws_ai_tools($row), $kind)), $kind . ' loses nothing at the list');
+	}
+
+	// A direct message is a channel.
+	pg_assert_same(
+		assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])),
+		assistant_windows_names(awt_ws_ai_tools(array('channel_id' => 7) + assistant_windows_rows()['channel']))
+	);
+}
+
+// The list is the last gate: a tool a window lacks does not pass it.
+function test_assistant_windows_gate()
+{
+	$tool = function ($name) {
+		return array('type' => 'function', 'function' => array('name' => $name));
+	};
+	$tools = array_map($tool, array('answer', 'look_at_screen', 'read_report', 'a_new_tool'));
+
+	pg_assert_same(array('answer', 'read_report', 'a_new_tool'), assistant_windows_names(ws_assistant_window_tools($tools, 'channel')));
+	pg_assert_same(array('answer', 'look_at_screen', 'read_report', 'a_new_tool'), assistant_windows_names(ws_assistant_window_tools($tools, 'talk')));
+	pg_assert_same(4, count(ws_assistant_window_tools($tools, '')), 'a request of no window keeps its own list');
+}
+
+// Which kind a row is.
+function test_assistant_windows_kind_of()
+{
+	$talk = array('kind' => 'assistant');
+
+	foreach (assistant_windows_rows() as $kind => $row) {
+		$channel = in_array($kind, array('talk', 'canvas', 'studio'), true) ? $talk : array('kind' => 'channel');
+
+		pg_assert_same($kind, ws_assistant_window_kind($row, $channel, $kind === 'studio', $kind === 'canvas'));
+	}
+
+	pg_assert_same('', ws_assistant_window_kind(array('assist_job_id' => 3, 'channel_id' => 5), null, false, false), 'a flow\'s job');
+	pg_assert_same('', ws_assistant_window_kind(array('mcp_server_id' => 3, 'channel_id' => 5), null, false, false), 'an MCP server\'s alias');
+}
+
+// Claude's half: the routes that serve one kind of window alone.
+function test_assistant_windows_claude()
+{
+	$routes = ws_assistant_claude_routes();
+	$abilities = ws_assistant_abilities();
+	$handlers = array();
+	$sources = array();
+
+	foreach (ws_claude_api_routes() as $route) {
+		if (strpos($route['id'], 'workspace.claude.requests.') === 0) {
+			$source = pg_test_function_source($route['handler']);
+			$sources[$route['id']] = $source;
+			$handlers[$route['id']] = (strpos($source, 'ws_api_claude_talk_request(') !== false) || (strpos($source, "'not_talk'") !== false);
+		}
+	}
+
+	$talk_only = array_keys(array_filter($handlers));
+	$listed = array_keys($routes);
+	sort($talk_only);
+	sort($listed);
+
+	pg_assert_true(count($talk_only) >= 6, 'the routes are found');
+	pg_assert_same($talk_only, $listed, 'a route that refuses the other windows needs its line in ws_assistant_claude_routes()');
+
+	foreach ($routes as $id => $route) {
+		pg_assert_true(($route['ability'] === '') || isset($abilities[$route['ability']]), $id . ' names an ability');
+		pg_assert_same(array(), array_diff($route['kinds'], array_keys(ws_assistant_window_kinds())), $id . ' names known kinds');
+
+		// ws_api_claude_talk_request() refuses the Studio, a note and a task.
+		if (strpos($sources[$id], 'ws_api_claude_talk_request(') !== false) {
+			$open_canvas = strpos($sources[$id], "'not_canvas'") !== false;
+			pg_assert_same($open_canvas ? array('canvas') : array('talk', 'canvas'), $route['kinds'], $id . ' is served in these windows');
+		}
+	}
+}
