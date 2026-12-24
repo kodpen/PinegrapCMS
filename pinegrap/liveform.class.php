@@ -1690,13 +1690,6 @@ class liveform {
                 $name = mb_substr($name, 0, -2);
             }
 
-            // The form token is the session's own: a sign-in since the form was
-            // sent has changed it. The one kept with the fields only tells the
-            // screens that the form was sent.
-            if ($name === 'token') {
-                continue;
-            }
-
             $field = $this->get_field($name);
 
             // If we don't have any info for this field,
