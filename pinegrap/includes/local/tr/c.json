@@ -4441,6 +4441,7 @@
     "Contacts became hot": "Kişiler sıcak oldu",
     "Contacts deleted with them: {var:1}, an account that was never used included.": "Formlarla birlikte silinecek kişiler: {var:1}. Hiç kullanılmamış hesapları da silinir.",
     "Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}": "E-posta adresi daha önce ileti almayı bıraktığı için izinsiz içe aktarılan kişi sayısı: {var:1}",
+    "Contacts may not be changed with this account: it lacks the right to contacts. An administrator gives it on the account's screen.": "Bu hesapla kişiler değiştirilemez: hesabın rehber yetkisi yok. Yetkiyi bir yönetici hesabın ekranından verir.",
     "Contacts of these forms that stay: {var:1}.": "Bu formların silinmeyecek kişileri: {var:1}.",
     "Contacts that match": "Şunlara uyan kişiler:",
     "Contacts that stay: {var:1}, because of: {var:2}.": "Kalan kişiler: {var:1}. Nedeni: {var:2}.",
