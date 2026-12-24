@@ -2865,7 +2865,8 @@ function pg_cart_restore_unavailable($order_item_id)
         }
     }
 
-    $at_location = pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
+    $at_location = pg_bundle_quantity_at($line['product_id'], $location_id)
+        ?? pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
     $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
     $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
         WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());

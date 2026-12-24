@@ -5047,7 +5047,13 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
     $today = pg_preorder_today();
     $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
-    foreach (pg_bundle_items($product_id) as $item) {
+    $items = pg_bundle_items($product_id);
+
+    // Sets the stock locations hold and the shop does not sell.
+    $apart = pg_bundle_parts_apart_note($items);
+    $apart = ($apart !== '') ? '<div class="alert theme-info" role="status">' . $apart . '</div>' : '';
+
+    foreach ($items as $item) {
         $label = pg_bundle_item_label($item);
         $rows .= pg_pb_render_bundle_row($item['product_id'], $label, $item['quantity']);
 
@@ -5112,7 +5118,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                         <div class="invalid-feedback">' . h(pg_pb_bundle_discount_problem('-')) . '</div>
                                                     </div>
                                                     <div class="col-12 my-3">
-                                                        ' . $refused . $waits . '
+                                                        ' . $refused . $waits . $apart . '
                                                         <div class="alert theme-info" role="status" id="pg_pb_bundle_price_gaps"' . ((($pricing === 'sum') && ($price_gaps !== '')) ? '' : ' hidden') . '>' . $price_gaps . '</div>
                                                         <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
                                                         <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
