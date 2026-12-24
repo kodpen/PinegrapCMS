@@ -11243,6 +11243,7 @@
     "There is no column “{var:1}” on this task's board. Its columns are: {var:2}.": "Bu görevin panosunda “{var:1}” adlı sütun yok. Sütunları: {var:2}.",
     "There is no connection now. Your choice will be sent when the connection is back.": "Şu anda bağlantı yok. Seçiminiz bağlantı kurulduğunda gönderilecek.",
     "There is no connection. This page starts again as soon as it is back.": "Bağlantı yok. Bağlantı geri gelince bu sayfa kendiliğinden yeniden başlar.",
+    "There is no connection. What you typed is still here; send it again when the connection is back.": "Bağlantı yok. Yazdıklarınız duruyor; bağlantı geri gelince yeniden gönderin.",
     "There is no contact group with the id {var:1}.": "{var:1} kimlikli bir iletişim grubu yok.",
     "There is no contact group yet.": "Henüz rehber grubu yok.",
     "There is no contact group {var:1} that you may use.": "Kullanabileceğiniz {var:1} numaralı bir kişi grubu yok.",

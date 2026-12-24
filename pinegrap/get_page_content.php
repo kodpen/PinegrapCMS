@@ -1405,7 +1405,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ' . $output_jquery . '
         ' . $output_edit_region_code . '
         <script  src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/frontend.' . ENVIRONMENT_SUFFIX . '.js?v=' . @filemtime(dirname(__FILE__) . '/frontend.' . ENVIRONMENT_SUFFIX . '.js') . '"></script>
-        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '"></script>
+        <script defer src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_send_once.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_send_once.js') . '" data-text="' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '" data-offline="' . h(lang('There is no connection. What you typed is still here; send it again when the connection is back.')) . '"></script>
         ' . $output_lightbox_includes . '
         <!-- End Pinegrap dynamic code -->';
 
