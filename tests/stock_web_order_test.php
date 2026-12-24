@@ -263,6 +263,11 @@ function test_stock_web_source_pin_of_the_readers()
 		pg_assert_same(0, preg_match('/(?:SELECT|,)\s+(?:(?:products|p)\.)?inventory_quantity\s*(?:,|\n\s*FROM|\n\s*(?:products\.)?backorder)/', $source), $relative . ' reads the total nowhere');
 	}
 
+	// Asked by the cart and by the counter, which sells from its own stock.
+	foreach (array('includes/fn/product_form_pieces.php', 'includes/fn/order_completion.php') as $relative) {
+		pg_assert_contains("(\$reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative);
+	}
+
 	foreach (array('includes/fn/product_feeds.php', 'includes/fn/stock_notify.php', 'includes/fn/preorder.php', 'includes/fn/preorder_access.php', 'includes/fn/access_ending_mails.php', 'includes/fn/cart_recovery.php',
 		'includes/fn/cart_recovery_weak.php', 'includes/fn/customer_rhythm_pass.php', 'mailchimp.php', 'get_page.php', 'includes/fn/widgets_catalog.php',
 		'includes/api/outbound/connectors/merchant_center.php', 'includes/api/resources/products.php') as $relative) {
