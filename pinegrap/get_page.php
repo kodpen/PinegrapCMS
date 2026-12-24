@@ -1315,12 +1315,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						if (($submitted_form['description'] ?? '') != '')
 						{
 							$output_rss_description = h($submitted_form['description']);
-							// Otherwise there is not a description, so output notice.
-							
-						}
-						else
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
 						}
 						
 						// Every media field's picture; a teaser carries none.
@@ -1357,7 +1351,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
             <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
             ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . pg_feed_item_content_xml($submitted_form['id'], $rss_content_field_id, $rss_teaser, URL_SCHEME . HOSTNAME_SETTING) . '
@@ -1570,11 +1564,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						{
 							$output_rss_title = lang('There is not an RSS title specified in the form.');
 						}
-						// if there is not an rss description from the database, then output error in XML
-						if ($output_rss_description == '')
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
-						}
 						$output_form_item_view_page_link = '';
 						$output_rss_guid = '';
 						// if there is a form item view page, then add link to it
@@ -1605,7 +1594,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
             <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
             <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
