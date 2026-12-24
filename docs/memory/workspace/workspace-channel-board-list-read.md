@@ -16,6 +16,9 @@ description: What a channel's Board tab reads (Board, figures, List) and the Tas
 - Before issue #17649 the List ended at 200 tasks, and a person's, the reader's own or a label's tasks past them were missing though the Board had them.
 - Before issue #17682 the Board and its figures picked the three out of the first 500 tasks, so those a filter named past them were missing.
 
+## How does "Field" narrow it?
+- One field of the channel at a time, of the types status (a choice), checkbox (Ticked, Not ticked) and person (a person, Nobody), as a condition of the same read, in Board and List.
+
 ## What is left?
 - Nothing for a channel's own views: past 500 tasks they count them all and show more on a press (`workspace-channel-board-over-limit.md`).
 
