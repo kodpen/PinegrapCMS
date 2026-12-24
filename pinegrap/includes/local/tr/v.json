@@ -850,6 +850,8 @@
     "visitor{suffix:1} wait{suffix:2} for an answer": "ziyaretçi yanıt bekliyor",
     "vitamins, skin care, sun cream, baby, first aid, blood pressure monitor": "vitaminler, cilt bakımı, güneş kremi, bebek, ilk yardım, tansiyon aleti",
     "volunteer": "gonullu-ol",
+    "volunteer \"{var:1}\" of programme \"{var:2}\" moved to \"{var:3}\" by themselves": "\"{var:2}\" programının gönüllüsü \"{var:1}\" kendisi şu duruma geçti: \"{var:3}\"",
+    "volunteer \"{var:1}\" of programme \"{var:2}\" was moved to \"{var:3}\"": "\"{var:2}\" programının gönüllüsü \"{var:1}\" şu duruma alındı: \"{var:3}\"",
     "volunteer form, sign up, apply": "gönüllü formu, kayıt, başvuru",
     "volunteer shifts, apply, approved, check in, QR code, hours": "gönüllü vardiyaları, başvuru, onay, giriş, QR kod, saatler",
     "volunteer, help, field trip, events, skills": "gönüllü, yardım, saha gezisi, etkinlikler, beceriler",

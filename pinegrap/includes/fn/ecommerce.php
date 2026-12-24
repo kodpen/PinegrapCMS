@@ -2023,10 +2023,10 @@ function pg_order_paid_steps(int $order_id)
 function pg_order_paid_log_text(string $order_number, int $user_id): string
 {
     if ($user_id > 0) {
-        return lang(array('string' => 'Order (#{var:1}) was marked paid.', 'vars' => array($order_number)));
+        return pg_log_lang(array('string' => 'Order (#{var:1}) was marked paid.', 'vars' => array($order_number)));
     }
 
-    return lang(array('string' => 'Order (#{var:1}) was marked paid automatically.', 'vars' => array($order_number)));
+    return pg_log_lang(array('string' => 'Order (#{var:1}) was marked paid automatically.', 'vars' => array($order_number)));
 }
 
 /**

@@ -2697,7 +2697,7 @@ function email($properties)
     // Anyone can sign in to a demonstration site, so it sends nothing: the
     // server it shares with other sites is not turned into a mail relay.
     if (pg_demo()) {
-        log_activity(lang('An e-mail was not sent because this is a demonstration site.'));
+        log_activity(pg_log_lang(array('string' => 'An e-mail was not sent because this is a demonstration site.')));
         return true;
     }
 
@@ -2776,8 +2776,10 @@ function email($properties)
 
     $mail = new PHPMailer(true);
 
-    // PHPMailer's own error messages in the panel language.
-    $phpmailer_language = pg_mail_phpmailer_language((string) lang(array('info' => '')), PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
+    // Why a message did not go is read by staff (the log, the mail queue, the
+    // bell), also when a visitor's request sends it: every reason below is
+    // worded in the panel language, PHPMailer's own messages too.
+    $phpmailer_language = pg_mail_phpmailer_language((string) pg_log_lang(array('info' => '')), PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
     if ($phpmailer_language !== '') {
         $mail->setLanguage($phpmailer_language, PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
     }
@@ -2813,7 +2815,7 @@ function email($properties)
             if (!is_array($connection) || !in_array('mail_read', (array) $connection['purposes'], true)) {
                 $permanent = true;
 
-                throw new Exception(lang('The connected account answers are sent through is gone or must be connected again.'));
+                throw new Exception(pg_log_lang(array('string' => 'The connected account answers are sent through is gone or must be connected again.')));
             }
         } else {
             $connection = (!$smtp && ($route['kind'] !== '')) ? pg_mail_connection($route['kind']) : null;
@@ -2835,7 +2837,7 @@ function email($properties)
             if (!isset($smtp_secret['password'])) {
                 $permanent = true;
 
-                throw new Exception(lang('The password of the sending server cannot be read; enter it again.'));
+                throw new Exception(pg_log_lang(array('string' => 'The password of the sending server cannot be read; enter it again.')));
             }
 
             $mail->isSMTP();
@@ -2875,8 +2877,8 @@ function email($properties)
         } elseif (!function_exists('mail')) {
             // No way to send at all until an SMTP server is set up: the queue
             // gives the message up instead of trying it again.
-            log_activity(lang('Email could not be sent because the PHP mail() function is disabled.'));
-            pg_mail_last_error(lang('Email could not be sent because the PHP mail() function is disabled.'));
+            log_activity(pg_log_lang(array('string' => 'Email could not be sent because the PHP mail() function is disabled.')));
+            pg_mail_last_error(pg_log_lang(array('string' => 'Email could not be sent because the PHP mail() function is disabled.')));
             pg_mail_last_error_permanent(true);
             return false;
         }
@@ -2905,8 +2907,8 @@ function email($properties)
             $permanent = true;
 
             throw new Exception(($problem === 'no_recipient')
-                ? lang('The message has no recipient.')
-                : lang('The message has no content.'));
+                ? pg_log_lang(array('string' => 'The message has no recipient.'))
+                : pg_log_lang(array('string' => 'The message has no content.')));
         }
 
         // Addresses: PHPMailer throws on one it refuses.
@@ -3066,7 +3068,9 @@ function email($properties)
         }
 
         if ($connection) {
-            $delivery = pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
+            $delivery = pg_staff_lang(function () use ($connection, $mail) {
+                return pg_mail_connection_deliver($connection, pg_mail_connection_mime($mail));
+            });
 
             if ($delivery['error'] !== '') {
                 // A message too large for the account is given up by the
@@ -3080,7 +3084,9 @@ function email($properties)
         }
 
         if ($transport !== 'smtp') {
-            $delivery = pg_mail_transport_deliver($transport, pg_mail_transport_message($mail, $type, pg_mail_transport_raw($transport)));
+            $delivery = pg_staff_lang(function () use ($transport, $mail, $type) {
+                return pg_mail_transport_deliver($transport, pg_mail_transport_message($mail, $type, pg_mail_transport_raw($transport)));
+            });
 
             if (!$delivery['ok']) {
                 $permanent = $delivery['permanent'];
@@ -3112,7 +3118,9 @@ function email($properties)
             // Otherwise the error says what is wrong with the certificate,
             // or that both ports were tried.
             $repair = ($smtp_route !== '')
-                ? pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile)
+                ? pg_staff_lang(function () use ($mail, $smtp_route, $smtp_box, $e, $smtp_cafile) {
+                    return pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile);
+                })
                 : null;
 
             if ($repair === null) {
@@ -3186,7 +3194,7 @@ function email($properties)
                 'to_name' => $from_name,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
-                'subject' => lang('Email delivery failed') . ' (' . $subject . ')',
+                'subject' => pg_log_lang(array('string' => 'Email delivery failed')) . ' (' . $subject . ')',
                 'body' => $log,
                 'notify_sender' => false
             ]);

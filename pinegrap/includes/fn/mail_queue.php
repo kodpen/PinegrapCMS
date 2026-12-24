@@ -111,7 +111,7 @@ function pg_mail_last_error_permanent($set = null)
 // the cause or the remedy, and its Turkish translation is wrong.
 function pg_mail_transport_failure_sentence()
 {
-    return lang('The server cannot send e-mail with PHP mail(). Set up an SMTP server in SMTP Settings.');
+    return pg_log_lang(array('string' => 'The server cannot send e-mail with PHP mail(). Set up an SMTP server in SMTP Settings.'));
 }
 
 // What email() records for a failure: the reason, whether a later attempt
