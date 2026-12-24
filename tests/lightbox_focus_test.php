@@ -69,6 +69,19 @@ function test_lightbox_focus_tab_wraps_inside()
 	pg_assert_contains("button:not([disabled])", lightbox_focus_function($js, 'focusables'), 'disabled buttons are skipped');
 }
 
+// Everything outside an open modal dialog is inert and drawn under it.
+function test_lightbox_focus_stands_in_the_open_dialog()
+{
+	$js = lightbox_focus_source('assets/js/pg_lightbox.js');
+	$place = lightbox_focus_function($js, 'placeOverlay');
+
+	pg_assert_true(strpos(lightbox_focus_function($js, 'open'), 'placeOverlay();') !== false, 'placed at every opening');
+	pg_assert_contains("opener.closest('dialog[open]')", $place);
+	pg_assert_contains('|| document.body;', $place, 'without a dialog it stands in the page');
+	pg_assert_contains("host.addEventListener('cancel'", $place, 'Back closes the viewer before the dialog');
+	pg_assert_contains("host.addEventListener('close'", $place, 'a dialog that goes leaves nothing locked');
+}
+
 function test_lightbox_focus_close_returns_focus()
 {
 	$close = lightbox_focus_function(lightbox_focus_source('assets/js/pg_lightbox.js'), 'close');

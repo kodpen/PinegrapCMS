@@ -195,6 +195,8 @@ function erp_return_lines_left(array $lines)
  *
  * A sale in a currency without decimals ($step 100) whose lines are whole is
  * worked out in whole units, every rounding and what is left over included.
+ * The unit price alone may have a fraction there (19.99 typed): it stays as
+ * it is, and a piece's amount is rounded once, on price x quantity.
  *
  * @param array $parent_lines  from erp_returnable_lines()
  * @param array $quantities    line id => quantity
@@ -209,11 +211,15 @@ function erp_return_build($parent_lines, $quantities, $step = null)
     }
 
     if ((int) $step > 1) {
-        $fields = array('unit_price', 'line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
+        $fields = array('line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
         $units = erp_money_in_units($parent_lines, array_merge($fields,
             array('returned_line_total', 'returned_discount', 'returned_tax', 'returned_tax2', 'returned_withholding')), (int) $step);
 
         if ($units !== null) {
+            foreach (array_keys($units) as $key) {
+                $units[$key]['price_step'] = (int) $step;
+            }
+
             $built = erp_return_build($units, $quantities, 1);
             $built['lines'] = erp_money_from_units($built['lines'], $fields, (int) $step);
             $built['totals'] = erp_money_from_units(array($built['totals']), array_keys($built['totals']), (int) $step)[0];
@@ -269,7 +275,8 @@ function erp_return_build($parent_lines, $quantities, $step = null)
 
         $share = ($sold > 0) ? ($wanted / $sold) : 0;
 
-        $line_total = erp_line_total((int) $parent['unit_price'], $wanted);
+        // price_step: the amounts are in whole units, the price in hundredths.
+        $line_total = erp_multiply_units((int) $parent['unit_price'], erp_decimal_units($wanted, 4), 10000 * (int) ($parent['price_step'] ?? 1));
         $discount = (int) round((int) $parent['discount_amount'] * $share);
 
         // Each piece is rounded on its own: two halves of 10.01 off both

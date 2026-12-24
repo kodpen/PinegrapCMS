@@ -21,6 +21,7 @@ module: lead_score
 - On a catalogue page the product's groups replace the folder (a product in several groups shares its seconds evenly); a product group page counts that group. Never the catalogue's top group (`parent_id` 0). An item gone from the catalogue falls back to the folder (`pg_lead_interest_categories()`). The item comes from the visit's page row (`visitors/lead-journey-store.md`).
 
 ## How does the pass run?
+- It reads the journey with its own rights, forms and every booking included, never a person's: the figure is the same whoever opens the screen.
 - `job.php` calls `pg_lead_score_run()`; which contacts it works out, what it writes and what marks a row for work: `visitors/lead-score-pass.md`.
 
 ## Where is it shown?

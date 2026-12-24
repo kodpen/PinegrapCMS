@@ -3626,6 +3626,8 @@ function connections_carrier_page($page, $id, $may_manage) {
 						h($labels['id']),
 						h($labels['secret'])))) . '</p>';
 
+		$lines .= pg_carrier_origin_notice($id, 'small py-3 mb-4');
+
 		$page['details'] = '
 		<section class="pg-card p-5 mb-6" id="connections-details" aria-labelledby="connections-page-details">
 			<h2 class="pg-title-section mb-1" id="connections-page-details">' . h(lang('Connection details')) . '</h2>
