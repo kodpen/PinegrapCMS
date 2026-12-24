@@ -1,7 +1,7 @@
 ---
 name: checkout-terms-checkbox
-description: When submit_order.php asks for the terms checkbox (terms or the designer express order's agree_terms): a checkout page with a Terms Page whose last draw carried a box
-module: legal_documents
+description: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on
+module: legal_documents, widgets_cart
 ---
 
 ## When is the terms checkbox required?
@@ -16,7 +16,12 @@ module: legal_documents
 - Only a draw with a `submit_purchase_now` button is kept: an empty cart leaves the last record.
 - The record is in the session, not a posted marker like `opt_in_displayed`, so removing a field from the form cannot skip a drawn control.
 
-## What is left open?
-- Whether the old terms control should step aside by itself when Legal documents are on (it links to a page, the distance sales contract boxes are added beside it) is a product question, not decided.
+## When does the designer express order leave its own terms row out?
+- Owner (2026-12-24, poll 421): "Belgeler açıkken kalksın". While **Legal documents** are on, the express order draws no terms row of its own (`agree_terms` and its link to the starter's "Order Terms" text): the pre-information form and the distance sales contract are the terms. Before, a buyer of a new Turkish shop ticked three required boxes, the third for a text nobody at the shop had written.
+- A page with a **Terms Page** keeps its box and its rule; with the documents off every page draws the row. `pg_eo_draws_terms_row()` decides, and reads the Terms Page as `submit_order.php` does (`pg_order_checkout_page_sql()`).
+- The saved tree is never written: `pg_eo_leave_out_terms_row()` takes the row out of the copy being drawn, and `pg_checkout_terms_note()` then records a draw without the box. On the designer's canvas the row stays, so it can be edited for the day the documents are off.
+- What goes: the box, the label around it or naming it, and a block left empty by that (`_pg_member_drop_control()`). The `eo_terms` section draws nothing and the `has_terms` flag is false.
+- The hidden "Order Terms" window of the tree stays in the page: a link the shop placed itself still opens it, and its "I Have Read and Accept" button only closes it when there is no box.
+- The classic pages and the order preview widget draw their `terms` box only with a Terms Page, so nothing changes there.
 
 Related: checkout-legal-checkboxes.md
