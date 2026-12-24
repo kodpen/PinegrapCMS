@@ -2317,6 +2317,8 @@
     "The account has no password yet (signs in with Google)": "Hesabın henüz parolası yok (Google ile giriş yapıyor)",
     "The account has passkeys": "Hesabın geçiş anahtarları var",
     "The account has to be connected again.": "Hesabın yeniden bağlanması gerekiyor.",
+    "The account holds money no invoice has taken": "Hesapta hiçbir faturaya tahsis edilmemiş para var",
+    "The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.": "Hesapta hiçbir faturayla eşleştirilmemiş {var:1} bulunuyor. Bu gecikme bedelinin hiçbir gününü azaltmaz: hesaplanan son gün gelmiştir veya vadesi geçen tutardan başka bir para birimindedir.",
     "The account holds {var:1} that is not tied to an invoice yet.": "Hesapta henüz bir faturaya bağlanmamış {var:1} var.",
     "The account is being renewed by another request. Please try again in a moment.": "Hesap başka bir istek tarafından yenileniyor. Lütfen biraz sonra yeniden deneyin.",
     "The account is connected for {var:1} only; reading mail needs one more sign-in, for {var:2}.": "Hesap yalnızca {var:1} için bağlı; postayı okumak için bir oturum açma daha gerekir: {var:2}.",

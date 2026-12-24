@@ -425,11 +425,13 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency.
+ * counts late, in the base currency. Money the account holds that no invoice
+ * has taken is named beside them and taken off neither.
  *
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
- *                currency, overdue (kurus, base currency), overdue_count
+ *                currency, overdue (kurus, base currency), overdue_count,
+ *                held (erp_held_money())
  */
 function erp_storefront_account_figures($account_id)
 {
@@ -440,14 +442,20 @@ function erp_storefront_account_figures($account_id)
     $overdue = 0;
     $count = 0;
 
-    foreach (erp_aging_invoices('sales', $today, array('account_id' => $account_id, 'overdue' => true)) as $aged) {
-        $overdue += (int) $aged['open_base'];
-        $count++;
+    // Both directions and every due date: what is held depends on all of them.
+    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+
+    foreach ($open_rows as $aged) {
+        if (((string) $aged['direction'] === 'sales') && ((int) $aged['days'] > 0)) {
+            $overdue += (int) $aged['open_base'];
+            $count++;
+        }
     }
 
     return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
+        'held' => erp_held_money($account_id, $today, 'sales', $open_rows),
     );
 }
 

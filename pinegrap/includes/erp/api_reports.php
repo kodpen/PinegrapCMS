@@ -599,6 +599,21 @@ function erp_api_late_fee_line_present($line)
 }
 
 /**
+ * @param array $held  currency => minor units, from erp_late_fee_account()
+ * @return array  one entry per currency, as they are never added together
+ */
+function erp_api_late_fee_held_present($held)
+{
+    $list = array();
+
+    foreach ($held as $code => $amount) {
+        $list[] = array('currency' => (string) $code, 'amount' => api_money($amount));
+    }
+
+    return $list;
+}
+
+/**
  * @param int    $account_id
  * @param array  $fee         erp_late_fee_account()
  * @param string $charged     erp_late_fee_charged_through(), '' for never
@@ -619,6 +634,8 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
         'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
+        'unallocated' => erp_api_late_fee_held_present($fee['held']),
+        'unallocated_off' => api_money($fee['held_off']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
     );
@@ -639,6 +656,11 @@ function erp_api_late_fee_schema()
         'uncharged_from' => 'date?',
         'uncharged_to' => 'date?',
         'uncharged_total' => 'integer',
+        'unallocated' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'unallocated_off' => 'integer',
         'lines' => array(array(
             'invoice_id' => 'integer',
             'number' => 'string',
@@ -744,6 +766,8 @@ function erp_api_accounts_late_fee_invoice($params)
         'uncharged_from' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['from'],
         'uncharged_to' => ($fee['left_out'] === null) ? null : (string) $fee['left_out']['to'],
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
+        'unallocated' => erp_api_late_fee_held_present($fee['held']),
+        'unallocated_off' => api_money($fee['held_off']),
         'invoice_count' => count($fee['lines']),
     ));
 
