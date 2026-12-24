@@ -1246,14 +1246,17 @@ function pg_mail_query_has_tracking_code($query)
  * site, a mailto: link, the mail's own #anchor and one whose address is a
  * mail-merge field (its address is known only once the field is filled, and
  * a code added now would land behind its #fragment) are left as they are.
- * Pure.
+ * With $email_medium, utm_medium=email follows the code: a mail program sends
+ * no referring site, so without it the visit counts as Direct. A link with a
+ * medium of its own, an empty one too, keeps it. Pure.
  *
  * @param string $body
- * @param string $code     pg_mail_page_tracking_code()
- * @param string $hostname this site's host name (HOSTNAME_SETTING)
+ * @param string $code         pg_mail_page_tracking_code()
+ * @param string $hostname     this site's host name (HOSTNAME_SETTING)
+ * @param bool   $email_medium
  * @return string
  */
-function pg_mail_page_tracking_codes($body, $code, $hostname)
+function pg_mail_page_tracking_codes($body, $code, $hostname, $email_medium = false)
 {
     $body = (string) $body;
     $host = mb_strtolower(str_replace('www.', '', (string) $hostname));
@@ -1283,6 +1286,7 @@ function pg_mail_page_tracking_codes($body, $code, $hostname)
             . (!empty($parts['path']) ? $parts['path'] : '')
             . '?' . (!empty($parts['query']) ? $parts['query'] . '&amp;' : '')
             . 't=' . h(urlencode($code))
+            . (($email_medium && !preg_match('/(?:^|&|;)utm_medium=/', $parts['query'] ?? '')) ? '&amp;utm_medium=email' : '')
             . (!empty($parts['fragment']) ? '#' . $parts['fragment'] : '');
 
         $body = str_replace($link, $links[1][$key] . $new_url . $links[3][$key], $body);
@@ -1565,7 +1569,7 @@ function create_auto_email_campaigns($properties)
             // If the campaign is commercial, then add tracking codes to links and prepare
             // commercial content for footer.
             if ($email_campaign_profile['purpose'] == 'commercial') {
-                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING);
+                $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING, true);
                 // The preferences and unsubscribe links for every address,
                 // a guest's without a contact too: the send fills the
                 // placeholder per address, as the plain text footer does.
