@@ -32139,7 +32139,7 @@
                 // The count on My Tasks in the list, read with the counts.
                 due: (counts && !self.isThread) ? 1 : 0,
                 board: (((self.tab === 'board') || (self.tab === 'tasks')) && !self.isThread) ? 1 : 0,
-                cards: self.cardsToAsk(),
+                cards: self.cardsAsked ? self.cardsToAsk() : undefined,
                 panel: self.isThread ? 1 : 0,
                 // The discussion's follow as its head shows it: a follow
                 // that started or ended since brings the head again.
@@ -32469,10 +32469,6 @@
         // The tasks whose cards this look brings whatever their last change:
         // the newest of the conversation's, once after followFields().
         cardsToAsk: function () {
-            if (!this.cardsAsked) {
-                return undefined;
-            }
-
             this.cardsAsked = false;
 
             return this.messages.filter(function (message) { return !!message.task_html && !message.deleted; }).slice(-CARDS_ASKED_MAX).map(function (message) { return message.task_id; });
