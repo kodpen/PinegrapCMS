@@ -1884,10 +1884,12 @@ function ws_events_form_values($form_ids, $limit = 0)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
     $fields = array();
 
     foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data, form_data.file_id,
-            form_fields.label, form_fields.type, form_fields.office_use_only
+            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         WHERE form_data.form_id IN (" . implode(',', $form_ids) . ")
@@ -1907,7 +1909,14 @@ function ws_events_form_values($form_ids, $limit = 0)
         } elseif ($type === 'signature') {
             $value = lang('(signed)');
         } else {
-            $value = trim(preg_replace('/\s+/u', ' ', (string) $row['data']));
+            $value = (string) $row['data'];
+
+            // A rich text answer as text; a "<" typed into a plain field stays.
+            if (($type === 'text area') && pg_form_answer_is_rich($value, (string) ($row['data_type'] ?? ''), (int) ($row['wysiwyg'] ?? 0) === 1)) {
+                $value = pg_form_rich_answer_text($value);
+            }
+
+            $value = trim(preg_replace('/\s+/u', ' ', $value));
         }
 
         if (($value === '') || ($label === '')) {
