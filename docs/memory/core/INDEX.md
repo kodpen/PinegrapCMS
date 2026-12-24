@@ -311,6 +311,7 @@
 - personal-data-export-role.md: Who may export whom in the personal data export: pg_privacy_export_allowed() over pg_privacy_export_check_users(), the accounts holding the person's addresses too (bug hunt 2026-12-03)
 - personal-data-export-support-requests.md: The personal data export's "Support requests" section (help centre HC6): which conversations are a person's requests, what each row carries, the mails in and out, what is never read
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
+- personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it [decision: here]
 - personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
