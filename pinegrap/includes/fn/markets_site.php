@@ -343,36 +343,45 @@ function pg_currency_choice_shown()
 }
 
 /**
- * Prices sent to a page's script in the visitor's currency, so a script
- * that multiplies by pg_market_js_rate() shows each one as the server does.
- * Outside a market, as they are.
+ * Product rows and their reduced prices for a page's script, in the visitor's
+ * currency, so a script that multiplies by pg_market_js_rate() shows each
+ * price as the server does (pg_product_price_shown()). Outside a market, as
+ * they are.
  *
- * @param array  $prices Rows or figures (minor units, base)
- * @param string $field  The price's key in a row; '' when $prices are figures
- * @return array
+ * @param array $products   rows with id and price (minor units, base)
+ * @param array $discounted get_discounted_product_prices()
+ * @return array  products, discounted
  */
-function pg_market_js_prices(array $prices, $field = '')
+function pg_market_js_products(array $products, array $discounted)
 {
     pg_market_cache_note();
 
     if (!pg_market_pricing()) {
-        return $prices;
+        return array('products' => $products, 'discounted' => $discounted);
     }
 
-    foreach ($prices as $key => $value) {
-        if ($field === '') {
-            $prices[$key] = pg_market_price_minor($value, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
-        } elseif (is_array($value) && isset($value[$field])) {
-            $prices[$key][$field] = pg_market_price_minor($value[$field], VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
+    $discounted = array();
+    pg_market_prices_read($products);
+
+    foreach ($products as $key => $product) {
+        if (!is_array($product) || !isset($product['id'], $product['price'])) {
+            continue;
+        }
+
+        $shown = pg_product_price_shown($product['id'], $product['price']);
+        $products[$key]['price'] = $shown['list'];
+
+        if ($shown['price'] < $shown['list']) {
+            $discounted[$product['id']] = $shown['price'];
         }
     }
 
-    return $prices;
+    return array('products' => $products, 'discounted' => $discounted);
 }
 
 /**
  * The rate a page's script multiplies prices by: 1 in a market, whose
- * prices pg_market_js_prices() sent already converted.
+ * prices pg_market_js_products() sent already converted.
  *
  * @return string
  */

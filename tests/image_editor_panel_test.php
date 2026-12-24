@@ -198,3 +198,14 @@ function test_image_editor_panel_hex_code()
 	pg_assert_same('', $r['rgba'], 'a colour that is not a hex code shows an empty field');
 	pg_assert_same('', $r['blank'], 'no colour shows an empty field');
 }
+
+// A focused number field has one ring, its wrapper's: the input inside
+// drops the editor's shared ring, by a rule that outranks it.
+function test_image_editor_panel_number_field_one_ring()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+
+	pg_assert_true(preg_match('/\n\.pgie \.pgie-num > input:focus-visible \{\s*outline: 0;\s*\}/', $css) === 1, 'the input draws no ring');
+	pg_assert_true(preg_match('/\.pgie-num:focus-within,\s*\.pgie-num\.is-focus \{\s*box-shadow: 0 0 0 2px var\(--pgie-sel\);/', $css) === 1, 'the wrapper draws it');
+	pg_assert_true(preg_match('/forced-colors: active\) \{\s*\.pgie-num:focus-within \{\s*outline: 2px solid Highlight;/', $css) === 1, 'forced colours, which drop a shadow, keep a ring');
+}

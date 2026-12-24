@@ -24,7 +24,7 @@ description: News template publishing: who may submit, the three-row live rule, 
 
 ## What do the structured data and the feeds reveal?
 - BlogPosting `author` is the byline (`schema_author = field:byline`; empty: the account's name); `datePublished` is the desk-arrival time. The desk note says so (#4584).
-- RSS feeds order and date items by `submitted_timestamp`: a piece set live days later has the old pubDate. Open: #18887.
+- RSS feeds date and order a piece by the moment it went live ([[form-feed-item-dates]]).
 
 ## What can an author's rich HTML still do?
 - Sanitizing keeps `class` and `style`; `.pn-body{position:relative;contain:paint}` keeps a `stretched-link` or a fixed overlay inside the body box. An `<img>` from another site still loads for the editor.

@@ -1431,6 +1431,35 @@ function pg_short_link_location($link, $captures, $query, $origin, $base = '/', 
 }
 
 /**
+ * The query a link to an address takes along when it sends the visitor on
+ * without their query string: the tracking code (t=) the visitor came with,
+ * when the address is on this site. A campaign e-mail writes its code on
+ * every link to the site, a short link's too; without it the visit counted as
+ * nobody's. Nothing is told to another site. Pure.
+ *
+ * @param string $url      the link's address
+ * @param mixed  $code     the visitor's t, decoded
+ * @param string $hostname this site's host name
+ * @return string '' or 't=…'
+ */
+function pg_short_link_carried_query($url, $code, $hostname)
+{
+    if (!is_string($code) || (trim($code) === '')) {
+        return '';
+    }
+
+    $name = function ($host) {
+        return preg_replace(array('/:\d+$/', '/^www\./'), '', strtolower((string) $host));
+    };
+
+    if ((preg_match('#^https?://#i', (string) $url) === 1) && ($name(parse_url((string) $url, PHP_URL_HOST)) !== $name($hostname))) {
+        return '';
+    }
+
+    return 't=' . rawurlencode(trim($code));
+}
+
+/**
  * The query string of a request target, without its question mark.
  *
  * @param string $request_url

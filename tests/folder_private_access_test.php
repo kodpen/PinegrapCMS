@@ -119,3 +119,39 @@ function test_folder_private_access_unrelated_rows_open_nothing()
 	pg_assert_same(_folder_private_access_answer(false, false), $other['another user'], 'another user');
 	pg_assert_same(_folder_private_access_answer(true, false), $other['manager'], 'a manager needs no row');
 }
+
+// A view right opens nothing while the folder is in the Recycle Bin, and is
+// not told as ended; an edit right, held or inherited, and a manager stay.
+function test_folder_private_access_in_the_recycle_bin()
+{
+	$run = _folder_private_access_run();
+	$wrong = array();
+
+	pg_assert_same(98, count($run['binned']), 'combinations');
+
+	foreach ($run['binned'] as $case => $answer) {
+		$edits = in_array('edit', explode(' ', $case), true);
+
+		if (($answer['private'] !== _folder_private_access_answer($edits, false)) || ($answer['view'] !== $edits)) {
+			$wrong[] = $case;
+		}
+	}
+
+	pg_assert_same(array(), $wrong, 'answered wrongly');
+	pg_assert_same(_folder_private_access_answer(true, false), $run['other']['manager in the bin']['private'], 'a manager');
+	pg_assert_true($run['other']['manager in the bin']['view'], 'a manager views');
+}
+
+// Every reader of a private folder asks the one rule.
+function test_folder_private_access_readers_ask_one_rule()
+{
+	foreach (array(
+		'get_file.php'                => 'check_private_access($file[\'folder_id\'])',
+		'get_page.php'                => 'check_private_access($folder_id)',
+		'get_photo_gallery.php'       => 'check_private_access($folder_id)',
+		'includes/fn/course_blocks.php' => 'check_private_access((int) $folder_id)',
+		'includes/fn/panel_entry.php' => 'pg_folder_private_access($folder_id, (int) $user_id, 3)',
+	) as $file => $call) {
+		pg_assert_contains($call, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

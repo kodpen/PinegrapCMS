@@ -18,6 +18,7 @@ module: image_editor
 - `M.lookMap()`: the largest ground takes the palette's ground, every text colour its text, the other grounds and accents by area in turn over the three accents, started `shuffle` places on.
 - `M.lookApply(doc, look)` answers a new document: each text checked against what it stands on (its background, else the top solid or gradient shape under its centre, else the board); under 4.5:1 (`M.lookContrast()`, WCAG) it takes the palette's darkest or lightest, whichever stands out more.
 - The texts of the largest size take the pair's heading font, the others its body font (`g:<family>` and the weight).
+- The canvas's own colour under a see-through ground: `image-editor-looks-canvas-colour.md`.
 
 ## How does Shuffle know where to start?
 - The editor keeps `lookState` (the look, the document it was applied to, the result). When the document is still the result, Shuffle applies again from that document; after another edit it applies to the document as it is now.
