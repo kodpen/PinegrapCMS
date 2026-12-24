@@ -98,7 +98,7 @@ function test_classic_catalog_drop_downs_ask_the_helper()
 function test_classic_catalog_set_off_sale_answers_like_a_product()
 {
 	$detail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
-	pg_assert_same(1, preg_match('/if \(!\$item\[\'enabled\'\] \|\| \(\(\$item\[\'type\'\] == \'product group\'\) && pg_catalog_set_off_sale\(\$item\[\'id\'\]\)\)\) \{\s*return error\(lang\(\'This product is not on sale at the moment\.\'\), 410\)/', $detail), 'the product page');
+	pg_assert_same(1, preg_match('/if \(!\$item\[\'enabled\'\] \|\| \(\(\$item\[\'type\'\] == \'product group\'\) && pg_catalog_set_off_sale\(\$item\[\'id\'\]\)\)\) \{\s*return pg_catalog_gone_answer_html\(\$form, error\(lang\(\'This product is not on sale at the moment\.\'\), 410\)\)/', $detail), 'the product page');
 
 	$shop = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog.php');
 	pg_assert_same(2, preg_match_all('/pg_catalog_set_off_sale\(\$current_product_group_id, true\)\) \{\s*return error\(lang\(\'This product is not on sale at the moment\.\'\), 410\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $shop), 'the shop page, both layouts');
