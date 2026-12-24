@@ -793,10 +793,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         AND completed_at > '" . $since . "' AND completed_by <> '" . $me . "' AND " . ws_task_live_sql());
 
     if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
-        $out['approvals'] = (int) db_value("SELECT COUNT(*) FROM ws_approval_people p
-            INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0 AND a.channel_id = '" . $channel_id . "'
-            INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
-            WHERE p.user_id = '" . $me . "' AND p.decision = 'pending'");
+        $out['approvals'] = (int) db_value("SELECT COUNT(*) " . ws_approvals_waiting_from_sql($me, time()) . "
+            AND a.channel_id = '" . $channel_id . "'");
     }
 
     return $out;

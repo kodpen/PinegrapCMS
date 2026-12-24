@@ -146,3 +146,12 @@ function test_workspace_recap_leaves_out_messages_deleted_for_oneself()
 	pg_assert_true(strpos(pg_test_function_source('ws_recap_channel'), 'ws_unread_hidden_sql($me)') !== false, 'the count');
 	pg_assert_true(strpos(pg_test_function_source('ws_recap_transcript'), "ws_unread_hidden_sql(\$viewer['id'])") !== false, 'the lines the model reads');
 }
+
+// A request whose deadline went by refuses the answer, so it waits for nobody.
+function test_workspace_recap_approvals_as_the_overview_reads_them()
+{
+	$source = pg_test_function_source('ws_recap_channel');
+
+	pg_assert_true(strpos($source, 'ws_approvals_waiting_from_sql($me, time())') !== false, 'the overview\'s condition');
+	pg_assert_false(strpos($source, 'FROM ws_approval_people'), 'no condition of its own');
+}
