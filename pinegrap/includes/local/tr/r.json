@@ -666,6 +666,7 @@
     "Recipient order (1, 2, …)": "Alıcı sırası (1, 2, …)",
     "Recipient picker": "Alıcı seçici",
     "Recipient picker (ship_to) — catalog_item_view": "Alıcı seçici (ship_to) — catalog_item_view",
+    "Recipient {var:1}": "Alıcı {var:1}",
     "Recipient's E-mail Address": "Alıcının E-posta Adresi",
     "Recipient's E-mail Address is invalid.": "Alıcının e-posta adresi geçersiz.",
     "Recipient's E-mail Address is required.": "Alıcının e-posta adresi gereklidir.",

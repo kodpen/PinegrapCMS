@@ -70,6 +70,15 @@ validate_token_field();
 // string and quick_add_product_id[] no longer reads as product 1.
 pg_request_single_values(array('special_offer_code', 'offline_payment_allowed', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name', 'save_item_id', 'checkout_to'));
 
+// The account's cart shown before the sign-in has a form of its own, and no
+// order of the session stands behind it.
+if (isset($_POST['held_cart'])) {
+    pg_cart_held_post($_POST);
+    session_write_close();
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path((isset($_POST['send_to']) && is_string($_POST['send_to'])) ? $_POST['send_to'] : '/'));
+    exit;
+}
+
 // Resolve the active session order. initialize_order creates one when
 // missing, so $oid is always > 0 after this call.
 initialize_order();

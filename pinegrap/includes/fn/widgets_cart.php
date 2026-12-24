@@ -5944,6 +5944,9 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
     if ($order_id > 0) {
         pg_market_cart_sync();
     }
+    // An account's cart shown before the sign-in (cart_held.php).
+    $held_id = ($background || ($order_id > 0)) ? 0 : pg_cart_held_in_header();
+    $order_id = ($held_id > 0) ? $held_id : $order_id;
     $display = pg_order_display_begin($order_id);
 
     $count     = 0;
@@ -5989,9 +5992,10 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
     // A mini cart: the lines of a cart list (widgets_lists_cart.php), read
     // only when the tree drew one.
     if (pg_sw_list_wanted('cart')) {
-        pg_sw_list_publish('cart', pg_sw_list_cart_rows(pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
+        $lines = pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
             return pg_visitor_money((int)$cents / 100, $symbol);
-        })));
+        });
+        pg_sw_list_publish('cart', pg_sw_list_cart_rows(($held_id > 0) ? pg_cart_held_list_items($lines) : $lines));
     }
     pg_order_display_end($display);
     // A header and an offcanvas menu may both carry it.
