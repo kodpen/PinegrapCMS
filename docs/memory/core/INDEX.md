@@ -209,7 +209,7 @@
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
-- form-rich-answer-in-plain-text.md: How a form's rich text answer reads in a plain text e-mail, a subject line and a flow's value (tags gone, links with the site's whole address), and which other plain texts carry one
+- form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
@@ -424,6 +424,7 @@
 - sealed-values-daily-reseal.md: The general job's daily re-seal: values still in an older sealed form are sealed again in the authenticated form with the key unchanged, a few hundred a day, its place in config_text reseal_daily
 - sealed-values-hunt.md: Bug hunt of the sealed values and cryptography (2026-12-17, PR #15879): what was fixed, what read clean
 - sealed-values-places.md: Every file that seals or opens a value with the site's encryption key, by sealed form and the table and column it keeps; checked by a test
+- secure-screen-direction.md: lang and dir of the screens output_header_secure() draws (feedback, jurors, launch summary, confirmations) and secure_rtl.css, linked on a right-to-left one only
 - security-helpers-and-secret-storage.md: CSRF helpers; secret config fields (one encrypted blob, never a constant, never shown back, the written exception); session cookie flags and sign-in renewal; the install unlock throttle. [decision: decisions-made-access.md]
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-row-kind.md: auth_tokens.kind (11.0.352): which code reads only website sessions (kind web), which reads every row of the person, how each works before the upgrade step, what the customer sign-in step finds
@@ -458,6 +459,7 @@
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
+- submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]
