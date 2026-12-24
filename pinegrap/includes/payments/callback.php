@@ -1035,7 +1035,7 @@ function pg_payment_callback_receive()
             $answer['amount'] = 0;
         }
 
-        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
+        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'card_last4' => $answer['card_last4'], 'card_exp_month' => $answer['card_exp_month'], 'card_exp_year' => $answer['card_exp_year'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
 
         if ($completion['status'] === 'completed') {
             // The visitor may never come back from the payment page: the
@@ -1043,7 +1043,11 @@ function pg_payment_callback_receive()
             // the card the message carries.
             pg_subscription_checkout_record((int) $order['id'], $key, $answer);
             $outcome['status'] = 'completed';
-            $outcome['log'] = array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], 'completed', array('number' => $completion['order_number'])));
+            // The driver's further lines (a saved card whose digits could not
+            // be read) go with it.
+            $outcome['log'] = array_merge(
+                array(pg_payment_notify_line($key, $outcome['source'], (int) $order['id'], 'completed', array('number' => $completion['order_number']))),
+                array_slice($answer['log'], 1));
         } elseif ($completion['status'] === 'nothing') {
             $outcome['status'] = 'nothing';
             $outcome['log'] = array();

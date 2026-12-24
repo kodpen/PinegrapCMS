@@ -2516,6 +2516,32 @@ function pg_card_number_cleared($stored, $key = null): string
 }
 
 /**
+ * The card number a checkout writes on its order. With a payment gateway the
+ * card is the gateway's to charge: the last four digits, whether or not
+ * anything was charged. Without one, staff charge the card by hand: the
+ * number sealed, cleared once the order is processed
+ * (pg_order_card_data_clear()), never in clear.
+ *
+ * @param string|null $card_number the digits typed; '' or null for none
+ * @param bool        $gateway     a payment gateway is chosen, or took the payment
+ * @return string
+ */
+function pg_card_number_kept($card_number, $gateway): string
+{
+    $card_number = (string) $card_number;
+
+    if ($card_number === '') {
+        return '';
+    }
+
+    if ($gateway) {
+        return protect_credit_card_number($card_number);
+    }
+
+    return credit_card_encryption_is_available() ? (string) encrypt_credit_card_number($card_number, ENCRYPTION_KEY) : '';
+}
+
+/**
  * Clear an order's card data: the number masked to its last four digits, the
  * security code emptied. Used once the order is processed (exported, cancelled,
  * or the panel's Remove Card Data).
