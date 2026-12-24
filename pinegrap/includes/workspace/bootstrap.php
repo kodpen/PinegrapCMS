@@ -176,6 +176,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_trial.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_counts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_no_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_start_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_start.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mention.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');

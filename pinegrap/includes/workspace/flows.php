@@ -1911,16 +1911,19 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
 /**
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
- * pass the run's box limit. Pure.
+ * pass the run's box limit, and a start on a record that is in the Recycle
+ * Bin (ws_flow_start_gone_problems()).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
  */
 function ws_flow_warnings($graph)
 {
-    return array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
+    $warnings = array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
         return !empty($problem['warning']);
     }));
+
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1929,9 +1932,10 @@ function ws_flow_warnings($graph)
 
 /**
  * What stops a graph from being published, the site's own records included:
- * ws_flow_graph_check() without its warnings (ws_flow_warnings()), and a
+ * ws_flow_graph_check() without its warnings (ws_flow_warnings()), a
  * start box about a kind of record the
- * Workspace does not know (ws_scheduled_record_types()).
+ * Workspace does not know (ws_scheduled_record_types()), and one that starts
+ * on a record that was deleted (ws_flow_start_gone_problems()).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text
@@ -1943,7 +1947,7 @@ function ws_flow_problems($graph)
         return empty($problem['warning']);
     }));
     $types = function_exists('ws_scheduled_record_types') ? ws_scheduled_record_types() : array();
-    $problems = array_merge($problems, ws_flow_leave_problems($graph));
+    $problems = array_merge($problems, ws_flow_leave_problems($graph), ws_flow_start_gone_problems($graph));
 
     foreach ($graph['nodes'] as $node) {
         if (($node['kind'] === 'manual') && ($node['config']['subject'] !== '') && !isset($types[$node['config']['subject']])) {
@@ -3478,13 +3482,14 @@ function ws_flow_brief($viewer, $flow, $n, $start = '')
  * person reads it (ws_flows_channel_names()). The flow's own answer carries
  * them so that its row in the list keeps them once the flow has been opened,
  * published, paused or resumed; and what it says instead of a last run
- * (ws_flows_no_run_texts()), '' while it has one.
+ * (ws_flows_no_run_texts()), '' while it has one; and the record it starts
+ * on that is not there (ws_flow_start_gone_text()), '' for none.
  *
  * @param array  $viewer
  * @param array  $flow  ws_flows row with access
  * @param array  $graph the graph it starts from (ws_flow_start_graph())
  * @param string $start ws_flow_start_kind() of that graph
- * @return array start_text, channel_name, no_run
+ * @return array start_text, channel_name, no_run, start_gone
  */
 function ws_flow_list_words($viewer, $flow, $graph, $start)
 {
@@ -3496,6 +3501,7 @@ function ws_flow_list_words($viewer, $flow, $graph, $start)
         'start_text'   => ws_flow_start_with_next(ws_flow_start_sentence($viewer, $graph), isset($next[$id]) ? ws_scheduled_moment($next[$id]) : ''),
         'channel_name' => $channels[(int) $flow['channel_id']] ?? '',
         'no_run'       => ws_flows_no_run_texts(array($flow), ws_flow_last_runs($viewer, array($flow)))[$id] ?? '',
+        'start_gone'   => ws_flows_start_gone_texts(array($flow))[$id] ?? '',
     );
 }
 

@@ -2234,6 +2234,15 @@
         }
 
         starts.appendChild(el('span', '', opens ? startSentence(flow) : '—'));
+
+        // The record it starts on is not there any more: it never starts.
+        if (opens && flow.start_gone) {
+            var gone = startCell.appendChild(el('div', 'wsf-flow-gone small fg-danger'));
+
+            gone.appendChild(K.icon('bi-exclamation-triangle'));
+            gone.appendChild(el('span', '', flow.start_gone));
+        }
+
         stateCell.appendChild(statusBadge(flow, true));
 
         if (flow.gone_bin) {
@@ -2376,7 +2385,7 @@
     // gives the list's start words and home channel name too); what an answer
     // does not carry stays as the list had it.
     function keepEntry(flow) {
-        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, last_run: null };
+        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, last_run: null };
         var found = false;
 
         state.flows = state.flows.map(function (item) {
@@ -2384,7 +2393,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name', 'owner_gone', 'no_run'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone', 'no_run', 'start_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }

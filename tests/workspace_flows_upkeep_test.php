@@ -46,3 +46,76 @@ function test_workspace_flows_upkeep_no_run_text()
 	pg_assert_contains("flow.no_run || t('fl_list_never')", $js);
 	pg_assert_contains('none: noRunText()', $js);
 }
+
+// #19187: the records a start's rule names, the holder before what it holds.
+function test_workspace_flows_upkeep_start_records()
+{
+	$named = function ($rule) {
+		return array_map(function ($record) {
+			return $record['what'] . ':' . $record['id'] . ':' . $record['in'];
+		}, ws_flow_start_records($rule));
+	};
+
+	pg_assert_same(array('form:12:0'), $named(array('type' => 'event', 'event' => 'form.submitted', 'page_id' => 12, 'status' => '')));
+	pg_assert_same(array(), $named(array('type' => 'event', 'event' => 'form.submitted', 'page_id' => 0)), 'any form');
+	pg_assert_same(array('group:7:0'), $named(array('type' => 'event', 'event' => 'contact_group.joined', 'status' => '7')));
+	pg_assert_same(array('channel:3:0', 'stage:9:3'), $named(array('type' => 'event', 'event' => 'workspace.task.column_changed', 'status' => '9', 'channel_id' => 3)));
+	pg_assert_same(array(), $named(array('type' => 'event', 'event' => 'order.status_changed', 'status' => '5')), 'a status that is no record');
+	pg_assert_same(array('table:4:0', 'table_column:8:4'), $named(array('type' => 'row', 'event' => 'workspace.table.row_updated', 'table_id' => 4, 'column_id' => 8)));
+	pg_assert_same(array('channel:3:0'), $named(array('type' => 'join', 'channel_id' => 3)));
+	pg_assert_same(array(), $named(array('type' => 'at', 'date' => '2026-12-24')));
+	pg_assert_same(array(), $named(array()));
+}
+
+function test_workspace_flows_upkeep_start_gone()
+{
+	$rule = array('type' => 'event', 'event' => 'workspace.task.column_changed', 'status' => '9', 'channel_id' => 3);
+	$answers = function ($states) {
+		return function ($record) use ($states) {
+			return $states[$record['what']];
+		};
+	};
+
+	pg_assert_same(null, ws_flow_start_gone($rule, $answers(array('channel' => 'there', 'stage' => 'there'))));
+	pg_assert_same('stage', ws_flow_start_gone($rule, $answers(array('channel' => 'there', 'stage' => 'gone')))['what']);
+	pg_assert_same('channel', ws_flow_start_gone($rule, $answers(array('channel' => 'gone', 'stage' => 'gone')))['what'], 'the channel that held the column');
+	pg_assert_same(null, ws_flow_start_gone($rule, $answers(array('channel' => '', 'stage' => ''))), 'a read that failed is no record gone');
+	pg_assert_same(null, ws_flow_start_gone(null));
+
+	// In the Recycle Bin is said differently: it can come back.
+	foreach (array('form', 'table') as $what) {
+		$gone = ws_flow_start_gone_text(array('what' => $what, 'state' => 'gone'));
+		$binned = ws_flow_start_gone_text(array('what' => $what, 'state' => 'binned'));
+
+		pg_assert_contains('was deleted', $gone);
+		pg_assert_contains('starts again once', $binned);
+	}
+
+	// Named on the canvas and refused by Publish; a warning while it can come back.
+	pg_assert_contains('ws_flow_start_gone_problems($graph)', workspace_flows_upkeep_test_source('ws_flow_problems'));
+	pg_assert_contains('ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true)', workspace_flows_upkeep_test_source('ws_flow_warnings'));
+	pg_assert_contains("'start_gone'", workspace_flows_upkeep_test_source('ws_flow_list_words'));
+	pg_assert_contains('flow.start_gone', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'));
+}
+
+// Told once for a record and its state, not every hour or every day.
+function test_workspace_flows_upkeep_start_gone_is_told_once()
+{
+	$gone = array(5 => array('mark' => 'form:12:gone', 'live' => true));
+	$first = ws_flow_starts_gone_news($gone, array());
+
+	pg_assert_same(array('tell' => array(5), 'keep' => array(5 => 'form:12:gone')), $first);
+	pg_assert_same(array(), ws_flow_starts_gone_news($gone, $first['keep'])['tell'], 'the next look');
+	pg_assert_same(array(), ws_flow_starts_gone_news($gone, json_decode((string) json_encode((object) $first['keep']), true))['tell'], 'as it is kept');
+
+	pg_assert_same(array('tell' => array(), 'keep' => array()), ws_flow_starts_gone_news(array(), $first['keep']), 'the record is back: forgotten');
+	pg_assert_same(array(5), ws_flow_starts_gone_news($gone, array(5 => 'form:12:binned'))['tell'], 'deleted from the Recycle Bin is news');
+
+	$paused = array(5 => array('mark' => 'form:12:gone', 'live' => false));
+	pg_assert_same(array('tell' => array(), 'keep' => array()), ws_flow_starts_gone_news($paused, array()), 'a paused flow starts on nothing anyway; told once it is resumed');
+	pg_assert_same(array(5 => 'form:12:gone'), ws_flow_starts_gone_news($paused, $first['keep'])['keep']);
+
+	$look = workspace_flows_upkeep_test_source('ws_flow_starts_gone_look');
+	pg_assert_true(strpos($look, 'pg_config_text_claim(') < strpos($look, 'ws_flow_start_missed('), 'one job tells, after its write was the one that counted');
+	pg_assert_contains('ws_flow_starts_gone_look(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_recurring_job.php'));
+}
