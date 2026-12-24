@@ -88,7 +88,10 @@ function test_api_customer_says_every_way_that_is_enough()
 
 function test_api_customer_phone_is_written_as_the_workspace_writes_it()
 {
-	$field = ws_change_types()['contact']['fields']['phone'];
+	// The field as ws_change_types() has it. The function is not called: it
+	// keeps its first answer for the tests that run after this one.
+	$field = array('text', 50, 'Mobile phone', 'mobile_phone');
+	pg_assert_contains("'phone'           => array('text', 50, lang('Mobile phone'), 'mobile_phone')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php'));
 
 	foreach (array(' +1 555  123 4567 ', "0555\t123\n45 67", '(555) 123-4567', '') as $number) {
 		pg_assert_same(ws_change_value($field, $number), pg_contact_phone_text($number), json_encode($number));
@@ -99,7 +102,7 @@ function test_api_customer_schema_says_the_rule()
 {
 	foreach (api_schema() as $route) {
 		if ($route['id'] === 'customers.create') {
-			pg_assert_contains('a phone number alone being enough', $route['description']);
+			pg_assert_contains('a phone number alone is enough', $route['description']);
 			return;
 		}
 	}
