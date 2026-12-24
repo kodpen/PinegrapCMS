@@ -10239,9 +10239,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
     // The first recipient's own dates; $ship_to is the first of $st_addresses.
     $_st_first = reset($st_addresses);
-    if (is_array($_st_first) && pg_shipment_parcels_returned($_st_first['parcels'])) {
-        $ship_to = pg_sw_order_returned_recipient($ship_to);
-        $arrival_date_str = '';
+    if (is_array($_st_first)) {
+        $ship_to = pg_sw_order_recipient_days($ship_to, $_st_first);
+        if (empty($ship_to['arrival_date'])) $arrival_date_str = '';
     }
     // Format helper — same date logic as $order_date above, plus HH:MM
     // for events that have a real time component (cancellation, order
@@ -10603,7 +10603,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
-                if (pg_shipment_parcels_returned($st_parcels[(int)$_ov_st['id']] ?? array())) $_ov_st = pg_sw_order_returned_recipient($_ov_st);
+                $_ov_st = pg_sw_order_recipient_days($_ov_st, $st_addresses[(int)$_ov_st['id']] ?? array());
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }

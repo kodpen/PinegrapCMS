@@ -674,13 +674,17 @@ function pg_sw_order_returned_step($name, $date)
     );
 }
 
-// A recipient's ship_tos row whose parcels all come back: without the days
-// it was to arrive, which the order view would name as a delivery to come.
-// Pure.
-function pg_sw_order_returned_recipient($ship_to)
+// A recipient's ship_tos row with the days that are true now. While something
+// is on its way or left to ship ($address, as pg_shipment_timeline_steps()
+// takes one) arrival_date stays, "Estimated delivery date"; after that no
+// estimate is left. delivery_date, stored as the checkout's estimate, becomes
+// the day the last parcel arrived, "Delivered date", or ''. Pure.
+function pg_sw_order_recipient_days($ship_to, $address)
 {
-    foreach (array('arrival_date', 'delivery_date') as $column) {
-        if (isset($ship_to[$column])) $ship_to[$column] = '';
+    $progress = pg_shipment_address_progress($address);
+    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['delivery_date'])) {
+        $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }
     return $ship_to;
 }

@@ -319,3 +319,34 @@ function test_shipment_timeline_estimate_is_of_what_is_on_its_way()
 
 	pg_assert_same(strtotime('2026-06-13'), pg_shipment_timeline_steps(array($here, $other))['delivered']['ts']);
 }
+
+// The recipient's "Estimated delivery date" and "Delivered date" follow the
+// same rule: the stored delivery_date is the checkout's estimate, no arrival.
+function test_order_view_recipient_days_are_true()
+{
+	$sent = mktime(8, 0, 0, 6, 8, 2026);
+	$here = mktime(10, 0, 0, 6, 11, 2026);
+	$row = array('first_name' => 'Ann', 'arrival_date' => '2026-06-19', 'delivery_date' => '2026-06-20', 'ship_date' => '2026-06-08');
+	$days = function ($parcels, $lines = null) use ($row) {
+		$out = pg_sw_order_recipient_days($row, _shipment_timeline_mixed($parcels, $lines));
+		pg_assert_same(array('Ann', '2026-06-08'), array($out['first_name'], $out['ship_date']), 'the rest is left');
+		return array($out['arrival_date'], $out['delivery_date']);
+	};
+	$back = array('shipped_at' => $sent, 'delivered_at' => 0, 'status' => 'returned');
+	$way = array('shipped_at' => $sent, 'delivered_at' => 0, 'status' => 'in_transit');
+	$arrived = array('shipped_at' => $sent, 'delivered_at' => $here, 'status' => 'delivered');
+
+	pg_assert_same(array('2026-06-19', ''), $days(array()), 'not sent');
+	pg_assert_same(array('2026-06-19', ''), $days(array($way)), 'on its way');
+	pg_assert_same(array('2026-06-19', ''), $days(array($way, $arrived)), 'one of two arrived');
+	pg_assert_same(array('2026-06-19', ''), $days(array($arrived), array(_shipment_timeline_line(3, 1))), 'the rest is still to be sent');
+	pg_assert_same(array('', '2026-06-11'), $days(array($arrived)), 'arrived');
+	pg_assert_same(array('', '2026-06-11'), $days(array($back, $arrived)), 'one back, one arrived');
+	pg_assert_same(array('', ''), $days(array($back)), 'back');
+
+	pg_assert_same(array('first_name' => 'Ann'), pg_sw_order_recipient_days(array('first_name' => 'Ann'), array()), 'no column is added');
+	pg_assert_same('', pg_sw_entity_values('ship_to', pg_sw_order_recipient_days($row, _shipment_timeline_mixed(array($way))))['__shipping_delivered_date']);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_same(2, substr_count($source, 'pg_sw_order_recipient_days('), 'the first recipient and the recipients list');
+}
