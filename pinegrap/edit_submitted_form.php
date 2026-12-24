@@ -1019,11 +1019,12 @@ if (!$_POST) {
             $untouched_answers = pg_submitted_form_untouched_by_hook($liveform, $untouched_answers, $values_before_hook);
         }
         
-        // A draft of an application programme is finished until the
-        // programme closes (includes/fn/application_programs.php); the forms'
-        // managers may still complete it.
+        // Completing a draft of an application programme's form is refused
+        // outside the programme's period, as a new entry is
+        // (includes/fn/application_programs.php); the forms' managers may
+        // always complete it.
         if (!$submitted_forms_manager && !$complete && $liveform->field_in_session('complete_button')) {
-            $application_refusal = pg_application_submit_refusal($custom_form_page_id, true);
+            $application_refusal = pg_application_submit_refusal($custom_form_page_id);
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));
