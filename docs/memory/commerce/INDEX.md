@@ -116,6 +116,7 @@
 - card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep [decision: decisions-made-product-39.md]
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
+- card-to-be-charged.md: An order whose card no gateway charged reads "Card to be charged", waits like an unpaid bank transfer until Payment Received; how older orders are told apart [decision: decisions-made-product-320.md]
 - carrier-api-hunt.md: The third carrier API bug hunt (2026-12-08): UPS, FedEx and USPS tokens and requests in carrier_api.php; one fault fixed (the UPS shipper ZIP+4), what read clean and what was left
 - carrier-api-rates-and-tokens.md: UPS, FedEx and USPS REST calls (carrier_api.php): package sides sorted longest first, the access token cache and how a 401 is retried without a second fetch
 - carrier-label-aras.md: Aras Kargo label driver (2026.11.0, #3259), the first direct Turkish carrier: SOAP from its WSDL, integration code as reference, Aras's own ZPL/PDF label, cancel, waybill status, unverified points [decision: decisions-made-product-2.md]
@@ -194,6 +195,7 @@
 - catalog-search-term.md: Which search term a legacy catalog page uses (Clear button, page query, general ?query=, custom layouts) and why its RSS link asks the same helper
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
+- catalogue-reorganised-hunt.md: Bug hunt along one path: a shop renames, moves, merges and takes off product groups before the season (2026-12-24, #19326); featured marks, Undo, marketplace prices, webhooks, the save notice
 - checkout-arrival-date-offered.md: Which arrival dates the checkout offers (pg_arrival_dates_offered_sql()): status, Start and End Date, the arrival day itself; who reads it; which shipping cut-off counts
 - checkout-cart-and-order-next-page.md: Classic cart, placed order and the cart's Remove link: where they go when the next page is not set, deleted or in the Recycle Bin (next live step, receipt page, cart)
 - checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card [decision: here]
@@ -865,6 +867,7 @@
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
 - sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
+- spare-parts-shop-hunt.md: Bug hunt of a shop that sells spare parts (2026-12-24): codes with dashes, slashes and blanks in the searches, parts and machines, a replaced part; what was fixed, read clean, left
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
 - stock-holds-hunt.md: The first bug hunt of stock holds (2026-12-17): the completion that counted taken units twice, what read clean, what was left
 - stock-holds-placing.md: Where submit_order.php places the stock hold before the payment (SH3), the way back when units are not free, a payment's return, and the releases on a failed payment and at the cart [decision: decisions-made-product-292.md]
