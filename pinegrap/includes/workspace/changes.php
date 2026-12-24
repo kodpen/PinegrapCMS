@@ -269,6 +269,9 @@ function ws_change_types()
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
                 'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
+                // Whether the booking whose deposit the order holds goes with
+                // a cancellation (change_order_booking.php).
+                'cancel_booking'      => array('bool', 0, lang('Also cancel the booking'), ''),
                 'po_number'           => array('text', 50, lang('PO Number'), 'po_number'),
                 'custom_field_1'      => array('text', 255, lang('Custom field 1'), 'custom_field_1'),
                 'custom_field_2'      => array('text', 255, lang('Custom field 2'), 'custom_field_2'),
@@ -2819,6 +2822,14 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return ws_ai_mk_allowed($viewer, $record_id);
     }
 
+    // A message: whoever may write in its channel; an approval: a member
+    // (talk_work.php).
+    $talk = ws_ai_tw_allowed($viewer, $type, $record_id);
+
+    if ($talk !== null) {
+        return $talk;
+    }
+
     // A person's own plan: its owner alone, a member for a new one.
     if ($type === 'own_plan') {
         return ws_personal_plan_is_own($viewer, $record_id);
@@ -3290,6 +3301,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'board_field':
         case 'board_import':
             return function_exists('ws_ai_bk_check') ? ws_ai_bk_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A message marked, its item made a task, an approval (talk_work.php).
+        case 'message_mark':
+        case 'message_task':
+        case 'approval':
+            return ws_ai_tw_check($viewer, $type, $action, $record, (array) $values);
         // A note kept, copied, written or sent, a group of notes (ai_note_kinds.php).
         case 'note_keep':
         case 'note_copy':
@@ -3957,6 +3973,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_ship_fill($record, $list);
         }
 
+        // The booking a cancelled order is the deposit of is on the card.
+        if (($type === 'order') && ($action === 'update')) {
+            $list = ws_order_booking_fill($asker, $record_id, $list);
+        }
+
         // Whether the customer is told of a booking's move is on the card.
         if ($type === 'booking') {
             $list = ws_booking_move_fill($action, $list);
@@ -3992,6 +4013,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             foreach ($list as $item) {
                 if (($item['name'] === 'cancellation_reason') && ($status !== 'cancelled')) {
                     return $refuse(lang('cancellation_reason goes only with status cancelled.'));
+                }
+
+                if (($item['name'] === 'cancel_booking') && ($status !== 'cancelled')) {
+                    return $refuse(lang('cancel_booking goes only with status cancelled.'));
                 }
             }
         }
@@ -4815,6 +4840,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'html'  => '',
             );
 
+            // An item made a task names the people it goes to.
+            if ((ws_change_moves()[$type] ?? array()) === array('item') && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
+                $entry['to'] = ws_plain_text($viewer, $item['from']);
+            }
+
             if (($field[0] === 'ids') && ($action !== 'delete') && !empty($types[$field[1]]['tag'])) {
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
@@ -4892,17 +4922,22 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
+        $pending = ($row['status'] === 'pending');
+
         // How the customer hears of a booking's move (change_booking_move.php).
         $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
         if ($sees && $cancels) {
-            $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
+            $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
+                . (($row['status'] === 'pending') ? ' ' . ws_order_booking_warning($viewer, (int) $row['record_id']) : ''));
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
             $warning = lang('The product goes on sale in the shop as soon as this is applied.');
+        } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
+            $warning = ws_ai_tw_warning($type);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -4913,7 +4948,6 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     : lang('This deletes the record for good. What it held stays on this card.'));
         }
 
-        $pending = ($row['status'] === 'pending');
         $record_html = '';
 
         // Applied at once within the tier the channel allows the agent, or
@@ -5394,7 +5428,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $warnings = ($notice !== '') ? explode("\n", $notice) : array();
 
     // So is what a task's change altered (task_whole.php).
-    if (($by_kind !== '') && !empty($done['undo'])) {
+    if (!empty($done['undo']) && (($by_kind !== '') || in_array($type, ws_ai_tw_undone(), true))) {
         $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array($change['snapshot'], (int) $change['id']));
     }
@@ -6481,7 +6515,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
             };
         }
 
-        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false);
+        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false,
+            array_key_exists('cancel_booking', $values) ? (bool) $values['cancel_booking'] : null);
 
         // A card has no place for the second question: the order's screen
         // asks it.
@@ -6497,6 +6532,11 @@ function ws_change_write_order($viewer, $action, $record, $values)
         if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
             $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
+        }
+
+        // A booking that could not be cancelled with it is not left unsaid.
+        foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
+            $notice = trim($notice . ' ' . $booking_notice['text']);
         }
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {

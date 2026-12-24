@@ -9,7 +9,7 @@ description: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, ca
 - Translations (`translations:read`): languages, one page's progress, strings, glossary, updates (every engine's jobs; `/translations/jobs` is Claude's own queue, no kind). Calendars: calendars, events, locations, an event's reservations. Bookings, their free times (`booking_times`). Volunteers (`customers:read`): programmes, shifts, hours.
 - Forms (`forms:read`): forms (one with its fields), fields, submissions, a submission's replies and revisions (`of_id` form + `id` submission), the record view, application programmes and entries. Campaigns (`campaigns:read`): e-mail campaigns, recipients, SMS campaigns, campaign profiles.
 - Workspace: plan_items (`tasks:read`, today and 14 days by default, 62 at most) and memory (`workspace:read`, the request's channel or `of_id`'s).
-- Area `plans` (PP3d), each its GET route's row function with the asker as viewer: my_day, departments, commands, meeting_link (the asker's own; `workspace:read`); time_entries (`from`/`to`), plan_board (`from`, `of_id` a department; `tasks:read`).
+- Area `plans` (PP3d), each its GET route's row function for the asker: my_day, departments, commands, decisions, meeting_link (the asker's own; `workspace:read`); time_entries (`from`/`to`), plan_board (`from`, `of_id` a department; `tasks:read`).
 - `to` is the last day, counted whole: a `…_before` parameter is sent the day after it.
 - A list route whose path has `{id}` takes `of_id` there (`ws_ai_module_reads_path()`); a path with two ids takes `of_id` first and `id` second; limit and cursor go only to a route that declares them.
 - Tool group `module` (`ws_ai_module_reads_group()`), loaded by its words or `load_tools`.

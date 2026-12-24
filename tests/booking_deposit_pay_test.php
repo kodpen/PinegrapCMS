@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
 // Paid, owed, or no deposit order at all.
 function test_booking_deposit_pay_view()
 {
-	pg_assert_same(array('state' => 'none', 'paid_at' => 0, 'order_id' => 0, 'order_number' => ''),
+	pg_assert_same(array('state' => 'none', 'paid_at' => 0, 'order_id' => 0, 'order_number' => '', 'back' => array()),
 		pg_booking_deposit_view(array('id' => 4, 'status' => 'confirmed')), 'before the columns');
 	pg_assert_same('none', pg_booking_deposit_view(array('order_id' => '0', 'paid_at' => '0'))['state']);
 

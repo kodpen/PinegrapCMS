@@ -47,7 +47,7 @@ if ($_POST) {
             $errors['name'] = $name_error;
         }
 
-        $errors += pg_zone_form_rate_errors($values);
+        $errors += pg_zone_form_rate_errors($values, (array) db_item("SELECT * FROM zones WHERE id = '" . (int) $id . "'"));
 
         if ($errors) {
             $selected = $values;
@@ -64,10 +64,10 @@ if (!$_POST || $errors) {
 
         $values = array(
             'name' => $row['name'],
-            'base_rate' => pg_format_input_amount($row['base_rate'] / 100),
-            'primary_weight_rate' => pg_format_input_amount($row['primary_weight_rate'] / 100),
-            'secondary_weight_rate' => pg_format_input_amount($row['secondary_weight_rate'] / 100),
-            'item_rate' => pg_format_input_amount($row['item_rate'] / 100),
+            'base_rate' => pg_money_box($row['base_rate'], pg_shop_currency_code()),
+            'primary_weight_rate' => pg_money_box($row['primary_weight_rate'], pg_shop_currency_code()),
+            'secondary_weight_rate' => pg_money_box($row['secondary_weight_rate'], pg_shop_currency_code()),
+            'item_rate' => pg_money_box($row['item_rate'], pg_shop_currency_code()),
         );
     }
 

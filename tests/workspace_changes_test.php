@@ -171,7 +171,8 @@ function test_workspace_changes_order_writer_uses_the_helpers()
 
 	pg_assert_contains('$move = ($status === null) ? \'none\' : pg_order_status_move((string) $record[\'status\'], (string) $status);', $writer, 'the move is the rule\'s');
 	pg_assert_contains("if (\$move === 'refuse') {", $writer, 'a refused move fails');
-	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false);', $writer, 'a cancel through the cancellation');
+	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false,', $writer, 'a cancel through the cancellation');
+	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null)", $writer, 'the booking goes with it only when the change says so');
 	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal)', $writer, 'a restore through the restore');
 
 	preg_match_all('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=[^;]*;/', $writer, $writes);

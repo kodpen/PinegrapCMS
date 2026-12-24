@@ -169,3 +169,13 @@ function test_form_address_limit_templates_promise_no_sent_mail()
 		}
 	}
 }
+
+// Forty people at a stand fill the form in on one tablet: the setting's help
+// says that they share the limit, or the eleventh of an hour is refused and
+// nobody knows why.
+function test_form_limits_help_names_a_shared_device()
+{
+	pg_assert_contains(
+		"lang('People who use one device or one connection, at a stand, in a shop or in an office, share the visitor address limit: raise it, or turn it off, for the days when many of them fill in a form.')",
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.php'));
+}

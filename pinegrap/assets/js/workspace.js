@@ -8304,7 +8304,7 @@
             || message.file || message.file_gone || message.poll || message.approval || message.ack || message.status_card || message.has_list
             || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
-            || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
+            || (message.list_tasks || []).length || (message.made_tasks || []).length || (pinId && (message.id === pinId))) {
             return 0;
         }
 
@@ -20433,7 +20433,7 @@
                 }
             }
 
-            if (message.list_tasks && message.list_tasks.length) {
+            if ((message.list_tasks || []).length || (message.made_tasks || []).length) {
                 main.appendChild(self.listTasksNode(message));
             }
 
@@ -24192,7 +24192,8 @@
             var self = this;
             var row = el('div', 'ws-list-tasks');
 
-            message.list_tasks.forEach(function (task) {
+            // The tasks its checklist became, then those made from it.
+            (message.list_tasks || []).concat(message.made_tasks || []).forEach(function (task) {
                 var chip = button('ws-list-task' + (task.open ? '' : ' ws-list-task-closed'), '', 'bi-list-check');
 
                 chip.appendChild(el('span', 'ws-list-task-number', task.number));
