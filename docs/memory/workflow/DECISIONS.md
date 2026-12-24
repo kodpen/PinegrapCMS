@@ -754,6 +754,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-335.md: Can a person point at a place on the Artifact Canvas and tell the assistant what to change there? (owner, 2026-12-24)
 - decisions-made-product-335.md: How did the architect read it? (2026-12-24)
 - decisions-made-product-335.md: What was left out?
+- decisions-made-product-336.md: Does the Artifact Canvas get pictures with the look of a 3D render? (owner, 2026-12-24)
+- decisions-made-product-336.md: What of it is inside the software?
+- decisions-made-product-336.md: Do words stand inside a drawing? (owner, 2026-12-24)
+- decisions-made-product-336.md: Is every drawing made to turn? (owner, 2026-12-24)
+- decisions-made-product-336.md: Is the model behind Pinegrap AI good enough for it? (owner, 2026-12-24)
+- decisions-made-product-336.md: Who may draw, and how much?
+- decisions-made-product-336.md: Not decided here
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1005,6 +1012,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-103.md: How many named taxes does a line carry? (owner, 2026-12-24, agent channel poll 477, message 7500)
 - decisions-made-schema-103.md: Which tables? (architect's shape, 2026-12-24)
 - decisions-made-schema-103.md: How is a line's tax split? (architect, 2026-12-24)
+- decisions-made-schema-104.md: What happens to an allocation of a closed period that changes later? (owner, 2026-12-24, agent channel poll 480, message 7540)
+- decisions-made-schema-104.md: Which schema? (architect's shape, 2026-12-24)
+- decisions-made-schema-104.md: Which rules go with it? (architect, 2026-12-24)
+- decisions-made-schema-105.md: Which of the three missing booking features become plans? (owner, 2026-12-24, agent channel poll 478, message 7528)
+- decisions-made-schema-105.md: How many rooms and devices may a service need? (owner, 2026-12-24, agent channel poll 479, message 7532)
+- decisions-made-schema-105.md: Which tables? (architect's shape, 2026-12-24)
+- decisions-made-schema-105.md: Which rules go with it? (architect, 2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1572,6 +1586,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused
 - commerce/booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
+- commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
 - commerce/card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep
 - commerce/cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart
 - commerce/cart-link-order-owner.md: Whose account an order belongs to when a saved-cart link (?r=) is opened by someone else: whoever completes it (pg_cart_link_take_over(), PR #11463, #11435)
@@ -1834,6 +1849,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
+- core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651)
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
 - core/user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
@@ -2167,7 +2183,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
-- erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders waiting to be sent), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
+- erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
+- erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders not sent yet), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
+- erp/erp-stock-count-value.md: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it
 - erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
@@ -2414,6 +2432,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames
 - ui/image-editor-clip-mask.md: Artifact Canvas clipping mask: a group whose top layer (l.clipMask) clips the others; Make and Release, picking, the layers list mark, stage, PNG/JPEG, SVG <clipPath>, server draw
 - ui/image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b)
+- ui/image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva)
 - ui/image-editor-content.md: The Artifact Canvas's ready content (AC4 to AC13): Site colours, text styles, Elements, Start from a design, Resize, frames, Unsplash, Tabler, Openverse; the rules and files
 - ui/image-editor-design-file.md: Open a design file (.pptx from Canva) in the Artifact Canvas as editable layers: why the .pptx, the rules, action design_file, pictures into Files, refusals, Import's "A design file (.pptx)"
 - ui/image-editor-design-pictures-folder.md: A .pptx opened as a design keeps its pictures in a folder named after the file inside the folder it opens into; found or made, access, refusals, the canvases stay beside the file
