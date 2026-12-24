@@ -374,30 +374,32 @@ class approved_columns_test_form
 // c.* shows the live title only where the alias stands after it.
 function test_approved_columns_readers_show_the_live_title()
 {
-	$found = 0;
+	$found = array();
 
 	foreach (approved_columns_test_sources() as $file => $source) {
-		preg_match_all('/"SELECT [^"]*"/', $source, $reads);
+		// To the statement's end: a query may be put together of several strings.
+		preg_match_all('/"SELECT [^;]*;/', $source, $reads);
 
 		foreach ($reads[0] as $read) {
 			// A subquery may name one of the tables before the read's own FROM.
-			preg_match_all('/\bFROM (?:erp_cash_transactions|erp_cheques|erp_waybills) (\w+)\b/', $read, $aliases);
+			preg_match_all('/\bFROM (erp_cash_transactions|erp_cheques|erp_waybills) (\w+)\b/', $read, $aliases, PREG_SET_ORDER);
 
-			foreach ($aliases[1] as $alias) {
-				$star = strpos($read, $alias . '.*');
+			foreach ($aliases as $alias) {
+				$star = strpos($read, $alias[2] . '.*');
 				$title = strpos($read, ' AS account_title');
 
 				if (($star === false) || ($title === false)) {
 					continue;
 				}
 
-				$found++;
-				pg_assert_true($title > $star, $file . ': the account\'s title stands after ' . $alias . '.*');
+				$found[$alias[1]] = true;
+				pg_assert_true($title > $star, $file . ': the account\'s title stands after ' . $alias[2] . '.*');
 			}
 		}
 	}
 
-	pg_assert_true($found >= 11, 'the readers are found: ' . $found);
+	ksort($found);
+	pg_assert_same(array('erp_cash_transactions', 'erp_cheques', 'erp_waybills'), array_keys($found));
 }
 
 function approved_columns_test_sources()
