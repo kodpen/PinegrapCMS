@@ -26,7 +26,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## What is left out, and why?
 - A gift card or store credit: no money comes in when it is spent (`erp_settle_gift_card()`).
-- The customer's account: the order is a debt, nobody has paid yet.
+- The customer's account: a debt, nobody has paid yet.
 - A counter sale: the cashier picks the till and the receipt is written there (`includes/fn/local_order.php`).
 - A marketplace order: its money comes with the marketplace's payout.
 
