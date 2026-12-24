@@ -73,14 +73,17 @@ function test_error_page_tree_shows_a_flag()
 	pg_assert_false(pg_sw_error_tree_shows(null, 'is_maintenance'), 'no tree');
 }
 
-// The screen of maintenance mode is titled for maintenance; every other error
-// keeps the title of the page that shows it.
+// The screen of maintenance mode is titled for maintenance and a refusal for
+// a refusal; every other error keeps the title of the page that shows it.
 function test_error_page_title()
 {
 	pg_assert_same(lang('Down for Maintenance'), pg_sw_error_title(503, 'Page Not Found'), 'maintenance');
 	pg_assert_same('Page Not Found', pg_sw_error_title(404, 'Page Not Found'), 'a missing page');
 	pg_assert_same('Oops', pg_sw_error_title(500, 'Oops'), 'another error');
-	pg_assert_same('', pg_sw_error_title(403, ''), 'a page without a title keeps looking elsewhere');
+	pg_assert_same(lang('You do not have access'), pg_sw_error_title(403, 'Page Not Found'), 'a refusal');
+	pg_assert_same(lang('You do not have access'), pg_sw_error_title('403', ''), 'a refusal on a page without a title');
+	pg_assert_same('Gone', pg_sw_error_title(410, 'Gone'), 'a page that is gone');
+	pg_assert_same('', pg_sw_error_title(404, ''), 'a page without a title keeps looking elsewhere');
 }
 
 // The page renderer asks for the error screen's title before it writes the
