@@ -920,6 +920,13 @@ function pg_rec_edit_save_locked($user, $form_id, $changes)
         return array('status' => 'unchanged', 'message' => '', 'record' => pg_rec_edit_record_out($record, $fields), 'fields' => pg_rec_edit_fields_out($fields));
     }
 
+    // The names of a formatted text's marks are stored as they were typed.
+    foreach ($plan['write'] as $id => $value) {
+        if ($fields[$id]['control'] === 'rich') {
+            $plan['write'][$id] = pg_rich_text_marks_typed($value);
+        }
+    }
+
     $checked = pg_rec_edit_check($record, $fields, $plan['write']);
 
     if ($checked['errors']) {

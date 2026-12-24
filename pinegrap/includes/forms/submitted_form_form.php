@@ -201,7 +201,7 @@ function pg_submitted_form_not_asked($posted, $stored)
 function pg_submitted_form_shown_answer($field, $data)
 {
     if (($field['type'] == 'text area') && ($field['wysiwyg'] == 1) && is_string($data)) {
-        $data = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($data, 'staff'));
+        $data = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($data, 'editor'));
     }
 
     if (pg_submitted_form_unreadable_answer($field['type'], $data)) {
