@@ -1994,7 +1994,9 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 
 		$items[] = array(
 			'order_item_id' => (int)$item['order_item_id'],
-			'quantity'      => (int)$item['quantity']
+			'quantity'      => (int)$item['quantity'],
+			// Which pieces of the line, null while it was not said.
+			'pieces'        => !empty($item['pieces']) ? $item['pieces'] : null
 		);
 
 	}
@@ -2171,16 +2173,21 @@ function api_orders_returns($params) {
 // model's to judge (pg_return_check_lines()), so the API and My Account meet
 // one set of refusals. An empty list is the model's too.
 //
-// Returns ok, error and quantities.
+// pieces, when given, is a list of the line's unit numbers; which of them may
+// come back is the model's too (pg_return_pieces_check()).
+//
+// Returns ok, error, quantities and pieces (order item id => numbers).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array());
 
 	};
 
 	$quantities = array();
+
+	$pieces = array();
 
 	foreach ((array)$items as $item) {
 
@@ -2209,9 +2216,21 @@ function api_order_returns_lines($items) {
 
 		$quantities[(int)$line] = $item['quantity'];
 
+		if (isset($item['pieces'])) {
+
+			$pieces[(int)$line] = pg_return_pieces_list($item['pieces']);
+
+			if (!is_array($item['pieces']) || (count($pieces[(int)$line]) !== count($item['pieces']))) {
+
+				return $refuse(lang('pieces is a list of different whole numbers of 1 or more.'));
+
+			}
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces);
 
 }
 
@@ -2360,6 +2379,7 @@ function api_orders_returns_create($params) {
 	$options = array(
 		'source'         => 'api',
 		'user_id'        => (int)$app['owner']['id'],
+		'pieces'         => $lines['pieces'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules'])
 	);
 
@@ -2462,7 +2482,8 @@ function api_order_return_schema() {
 		'tracking_number' => 'string',
 		'items'           => array(array(
 			'order_item_id' => 'integer',
-			'quantity'      => 'integer'
+			'quantity'      => 'integer',
+			'pieces'        => 'integer[]?'
 		)),
 		'requested_at'    => 'datetime',
 		'decided_at'      => 'datetime?',

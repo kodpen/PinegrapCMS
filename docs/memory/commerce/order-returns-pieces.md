@@ -28,6 +28,9 @@ module: return_pieces, customer_order_switches
 ## What does it not change?
 - The refund of an event ticket line still voids the highest unit (`event-tickets-returns.md`); the webhooks name lines and quantities.
 
+## What does the external API do with it?
+- `POST /orders/{id}/returns` takes `pieces` in an item (the `unit` of the line's answers) and OrderReturn gives it back, null while not said. The texts are not repeated: they are the line's answers in `GET /orders/{id}`.
+
 Tests: `tests/return_pieces_test.php`, `tests/customer_order_switches_test.php`.
 
 Related: docs/memory/commerce/order-returns.md, docs/memory/commerce/order-returns-customer.md, docs/memory/commerce/personalised-goods-hunt.md
