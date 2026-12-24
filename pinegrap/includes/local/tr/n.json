@@ -304,6 +304,7 @@
     "Net sales and costs by month": "Aylara göre net satış ve maliyetler",
     "Net sales is the subtotal less the discount and the gift cards sold, without tax and shipping. A gift card counts there when it is spent. Gift cards sold is after the cards' share of the discount.": "Net satış, ara toplamdan indirim ve satılan hediye kartları düşülünce kalandır; vergi ve kargo içinde değildir. Hediye kartı orada harcandığında sayılır. Satılan hediye kartları, kartlara düşen indirim payı çıkarılmış tutardır.",
     "Net sales this month": "Bu ayki net satış",
+    "Net value of the difference": "Farkın net değeri",
     "Net, plus the tax that is not taken back.": "KDV hariç tutar ve indirilemeyen vergi.",
     "Netgsm accepted the request but returned no job id.": "Netgsm isteği kabul etti ama iş numarası döndürmedi.",
     "Netgsm answered with code {var:1}. {var:2}": "Netgsm {var:1} koduyla cevap verdi. {var:2}",
