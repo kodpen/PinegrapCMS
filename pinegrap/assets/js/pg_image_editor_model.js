@@ -2534,9 +2534,111 @@
         }).filter(Boolean).slice(0, TEXT_MARK_MAX);
     }
 
+    // The letters written from right to left (Hebrew, Arabic and their
+    // kin), those from left to right, and the digits, which run from left to
+    // right inside either.
+    var TEXT_RTL = /^[\u05be-\u05f4\u0608-\u065f\u066e-\u06ef\u06fa-\u08ff\u200f\ufb1d-\ufdff\ufe70-\ufefc]|^\ud802|^\ud803|^\ud83a|^\ud83b/;
+    var TEXT_LTR = /^[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02b8\u0370-\u058f\u0900-\u1fff\u200e\u2c00-\u2dff\u3021-\ud7ff\uf900-\ufb1c\uff21-\uff3a\uff41-\uff5a\uff66-\uffdc]/;
+    var TEXT_DIGIT = /^[0-9\u0660-\u0669\u06f0-\u06f9]/;
+
+    // The stretches of a line's characters (list) drawn from right to left,
+    // each [from, to, numbers], numbers the stretches inside it that run
+    // from left to right. A stretch starts at a letter of such a script and
+    // goes on over the spaces, the signs and the digits up to its last
+    // letter or digit before a letter written from left to right; the line
+    // itself runs from left to right, as the stage and the typing box do.
+    function textRtlRuns(list) {
+        var runs = [], run = null;
+
+        list.forEach(function (c, i) {
+            var last;
+
+            if (TEXT_DIGIT.test(c)) {
+                if (!run) {
+                    return;
+                }
+
+                last = run[2][run[2].length - 1];
+
+                // One separator between two digits belongs to the number.
+                if (last && ((last[1] === i) || ((last[1] === i - 1) && /[.,:\/]/.test(list[i - 1])))) {
+                    last[1] = i + 1;
+                } else {
+                    run[2].push([i, i + 1]);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_RTL.test(c)) {
+                if (!run) {
+                    run = [i, i, []];
+                    runs.push(run);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_LTR.test(c)) {
+                run = null;
+            }
+        });
+
+        return runs;
+    }
+
+    // Where the characters a to b of a line are drawn: [[x0, x1]] from the
+    // line's left, one for each piece that stands apart. A spaced line puts
+    // every character at its own place from the left (line.chars).
+    function textSpans(line, a, b) {
+        var stops = line.stops, runs = line.chars ? [] : textRtlRuns(Array.from(line.text || '')), out = [], at = a;
+        var put = function (x0, x1) { if (x1 > x0) { out.push([x0, x1]); } };
+
+        runs.forEach(function (run) {
+            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + stops[end];
+            var turned = function (from, to) { put(turn - stops[to], turn - stops[from]); };
+
+            if (hi <= lo) {
+                return;
+            }
+
+            if (lo > at) {
+                put(stops[at], stops[lo]);
+            }
+
+            at = lo;
+            run[2].forEach(function (n) {
+                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - stops[Math.min(n[1], end)];
+
+                if (to > from) {
+                    turned(at, from);
+                    put(left + stops[from] - stops[n[0]], left + stops[to] - stops[n[0]]);
+                    at = to;
+                }
+            });
+            turned(at, hi);
+            at = hi;
+        });
+
+        if (b > at) {
+            put(stops[at], stops[b]);
+        }
+
+        // Pieces that touch are one.
+        return out.sort(function (p, q) { return p[0] - q[0]; }).reduce(function (list, p) {
+            var last = list[list.length - 1];
+
+            if (last && (p[0] - last[1] < 0.01)) {
+                last[1] = Math.max(last[1], p[1]);
+            } else {
+                list.push(p);
+            }
+
+            return list;
+        }, []);
+    }
+
     // The rectangles a layout's marks draw, in the box's frame: one per
     // line a range touches, from the first character's left edge to the
-    // last one's right (textLayout() measures them as stops). A marker
+    // last one's right (textLayout() measures them as stops); one for each
+    // piece where a text of both directions draws the range apart
+    // (textSpans()). A marker
     // covers the letters' middle and lower part, a brush the whole line a
     // little past the letters, an underline a band under the baseline.
     // Each: { x, y, w, h, kind, color, seed } (seed for brushPath()). A
@@ -2555,14 +2657,11 @@
                 }
 
                 var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
-                var size = lay.size, x0, x1, reach, top, h;
+                var size = lay.size, reach, top, h;
 
                 if (b <= a) {
                     return;
                 }
-
-                x0 = line.x + line.stops[a];
-                x1 = line.x + line.stops[b];
 
                 if (m.kind === 'underline') {
                     reach = 0;
@@ -2578,7 +2677,9 @@
                     h = size * 0.72;
                 }
 
-                out.push({ x: textRound(x0 - reach), y: textRound(top), w: textRound(x1 - x0 + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                textSpans(line, a, b).forEach(function (p) {
+                    out.push({ x: textRound(line.x + p[0] - reach), y: textRound(top), w: textRound(p[1] - p[0] + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                });
             });
         });
 
@@ -2661,6 +2762,36 @@
         return Array.from(String(text || '').slice(0, Math.max(0, Math.floor(Number(unit) || 0)))).length;
     }
 
+    // The other way: a place counted in characters as a text box's caret
+    // counts it, never inside a character of two units (an emoji).
+    function textUnitAt(text, at) {
+        return Array.from(String(text || '')).slice(0, Math.max(0, Math.floor(Number(at) || 0))).join('').length;
+    }
+
+    // What a press of Highlight works on with the characters from to to
+    // selected (from = to: the caret): { from, to, marked }, marked when
+    // they meet a mark, so the press takes it away (marksToggle()). At a
+    // caret it is the word there; where that word is bare, the mark the
+    // caret is in or at the end of, so a mark just made with the space or
+    // the sign after its word is the one met. null with no word.
+    function textMarkAt(text, marks, from, to) {
+        var list = textMarks(marks), at, range;
+        var meets = function (r) { return list.some(function (m) { return (m.to > r[0]) && (m.from < r[1]); }); };
+
+        if (to > from) {
+            return { from: from, to: to, marked: meets([from, to]) };
+        }
+
+        range = textWordAt(text, from);
+
+        if (!range || !meets(range)) {
+            at = list.filter(function (m) { return (m.from < from) && (m.to >= from); })[0];
+            range = at ? [at.from, at.to] : range;
+        }
+
+        return range ? { from: range[0], to: range[1], marked: meets(range) } : null;
+    }
+
     // A rough brush stroke over rect ({ x, y, w, h }) as an SVG path: its
     // edges wander a little and its ends are torn, from a seeded generator,
     // so the same seed draws the same stroke on the stage and the save.
@@ -2690,7 +2821,7 @@
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
         textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
         TEXT_MARK_KINDS: TEXT_MARK_KINDS, TEXT_MARK_COLORS: TEXT_MARK_COLORS, TEXT_MARK_MAX: TEXT_MARK_MAX, textMarks: textMarks, marksRects: marksRects,
-        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, brushPath: brushPath
+        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, textUnitAt: textUnitAt, textMarkAt: textMarkAt, brushPath: brushPath
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --

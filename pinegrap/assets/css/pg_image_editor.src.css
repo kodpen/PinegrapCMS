@@ -2085,6 +2085,14 @@
   background: var(--pgie-field);
 }
 
+/* The Text panel's Highlight on marked words: its next press takes the
+   highlight away. */
+.pgie-btn.pgie-markact.on {
+  border-color: var(--pgie-pline);
+  background: var(--pgie-pw);
+  color: var(--pgie-ink);
+}
+
 /* A folded part (Adjust's Details, Text's More) and a row button: a
    label across the panel, a chevron or an icon at its end. */
 .pgie .pgie-fold,

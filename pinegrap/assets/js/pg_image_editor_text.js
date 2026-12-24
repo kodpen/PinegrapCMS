@@ -679,6 +679,12 @@
                 e.stopPropagation();
                 self.endTextEdit();
                 self.stage.focus({ preventScroll: true });
+            } else if ((e.key === 'Tab') && !e.shiftKey && self.textTabStop()) {
+                // Tab goes to the panel of the text, past the stage's other
+                // controls, where it would end the typing.
+                e.preventDefault();
+                e.stopPropagation();
+                self.textTabStop().focus();
             }
         });
         // A press in the box places the caret, not a new text.
@@ -688,11 +694,30 @@
         if (this.panel && !this.textPanelWatch) {
             this.textPanelWatch = true;
             this.panel.addEventListener('pointerdown', function () { self.textKeep = !!self.textEdit; }, true);
+            // Shift+Tab on the panel's first control goes back to the text.
+            this.panel.addEventListener('keydown', function (e) {
+                if ((e.key === 'Tab') && e.shiftKey && self.textEdit && (e.target === self.textTabStop())) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    self.textCaretBack();
+                }
+            });
         }
 
-        area.addEventListener('blur', function () {
+        // The Highlight button follows the caret and the selection, moved by
+        // the mouse, the keys or a phone's handles. Browsers tell it on the
+        // document or on the box itself, from where it bubbles.
+        document.addEventListener('selectionchange', this.textEdit.moved = function () { self.showMarkAct(); });
+
+        area.addEventListener('blur', function (e) {
             if (self.textKeep) {
                 self.textKeep = false;
+                return;
+            }
+
+            // The focus moved into the panel by a key keeps the typing on as
+            // a press there does: its buttons work on the selected words.
+            if (self.panel && e.relatedTarget && self.panel.contains(e.relatedTarget)) {
                 return;
             }
 
@@ -755,6 +780,7 @@
         }
 
         ed.layer = this.layer(ed.id) || ed.layer;
+        this.showMarkAct();
     };
 
     // The end of typing: a text left empty goes away.
@@ -766,6 +792,7 @@
         }
 
         this.textEdit = null;
+        document.removeEventListener('selectionchange', ed.moved);
         // A panel press that ended no blur must not swallow the next
         // typing's blur.
         this.textKeep = false;
@@ -1297,33 +1324,53 @@
         return out;
     };
 
-    // The characters Highlight works on while typing: the selection, else
-    // the word at the caret; null for none.
-    Editor.prototype.textMarkRange = function () {
-        var ed = this.textEdit, a = ed && ed.area, text, from, to;
+    // What Highlight works on while typing (M.textMarkAt()): the selection,
+    // else the word at the caret, and whether it is marked; null for none.
+    Editor.prototype.textMarkNow = function () {
+        var ed = this.textEdit, a = ed && ed.area, l = ed && ed.id && this.layer(ed.id);
 
-        if (!a) {
-            return null;
-        }
-
-        text = a.value;
-        from = M.textCharAt(text, a.selectionStart);
-        to = M.textCharAt(text, a.selectionEnd);
-
-        return (to > from) ? [from, to] : M.textWordAt(text, from);
+        return l ? M.textMarkAt(a.value, l.marks, M.textCharAt(a.value, a.selectionStart), M.textCharAt(a.value, a.selectionEnd)) : null;
     };
 
-    // New marks for the text being typed, one undo step; the caret and
-    // the selection stay where they were.
-    Editor.prototype.setTextMarks = function (marks) {
+    // The Highlight button as its next press acts: pressed and "Remove
+    // highlight" where the selection or the word at the caret is marked.
+    Editor.prototype.showMarkAct = function () {
+        var b = this.markButton, now, on, label;
+
+        if (!b) {
+            return;
+        }
+
+        now = this.textMarkNow();
+        on = !!(now && now.marked);
+        label = t(on ? 'textMarkRemove' : 'textHighlight');
+
+        // Told on every move of the caret: written only when it changed.
+        if (b.on !== on) {
+            b.on = on;
+            b.node.classList.toggle('on', on);
+            b.node.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.label.textContent = label;
+
+            if (!b.node.disabled) {
+                b.node.title = label;
+            }
+        }
+    };
+
+    // New marks for the text being typed, one undo step. caret is where the
+    // caret goes (in the text box's units) with nothing selected, as the
+    // selection's colour would cover a mark just made; without it the caret
+    // and the selection stay where they were.
+    Editor.prototype.setTextMarks = function (marks, caret) {
         var ed = this.textEdit, a = ed && ed.area, start, end;
 
         if (!ed || !ed.id) {
             return;
         }
 
-        start = a.selectionStart;
-        end = a.selectionEnd;
+        start = (caret === undefined) ? a.selectionStart : caret;
+        end = (caret === undefined) ? a.selectionEnd : caret;
         this.change(function (doc) {
             var l = find(doc, ed.id);
 
@@ -1343,14 +1390,15 @@
         if (this.textEdit === ed) {
             a.focus({ preventScroll: true });
             a.setSelectionRange(start, end);
+            this.showMarkAct();
         }
     };
 
     // The Highlight part: the kinds (Highlighter, Brush, Underline) as an
     // icon row, the colour control and the Highlight button. While typing
-    // the button marks the selection or the word at the caret, and clears
-    // the marks a range meets; otherwise it is off with its hint as the
-    // tooltip. A kind or a colour chosen is kept for the next mark; a mark
+    // the button marks the selection or the word at the caret, or clears
+    // the marks it meets, and reads which of the two (showMarkAct());
+    // otherwise it is off with its hint as the tooltip. A kind or a colour chosen is kept for the next mark; a mark
     // is restyled by clearing it and marking again. Not on a curved text.
     Editor.prototype.textHighlightParts = function (l) {
         var self = this, ed = this.textEdit, style = this.markStyle, colorPart;
@@ -1379,20 +1427,30 @@
             }
         });
 
-        var press = el('button', { type: 'button', class: 'pgie-btn pgie-soft', disabled: !typing, title: typing ? t('textHighlight') : t('textMarkHint'), onclick: function () {
-            var r = self.textMarkRange(), now = (self.textEdit && self.layer(self.textEdit.id)) || {};
+        var label = el('span', { text: t('textHighlight') });
+        var press = el('button', { type: 'button', class: 'pgie-btn pgie-soft pgie-markact', disabled: !typing, 'aria-pressed': 'false', title: typing ? t('textHighlight') : t('textMarkHint'), onclick: function () {
+            var r = self.textMarkNow(), now = (self.textEdit && self.layer(self.textEdit.id)) || {};
 
             if (!r) {
                 self.textCaretBack();
                 return;
             }
 
-            self.setTextMarks(M.marksToggle(now.marks, r[0], r[1], style.kind, style.color || M.TEXT_MARK_COLORS[style.kind]));
-        } }, [icon('markMarker'), el('span', { text: t('textHighlight') })]);
+            self.setTextMarks(M.marksToggle(now.marks, r.from, r.to, style.kind, style.color || M.TEXT_MARK_COLORS[style.kind]),
+                r.marked ? undefined : M.textUnitAt(now.text, r.to));
+        } }, [icon('markMarker'), label]);
 
+        this.markButton = { node: press, label: label, on: false };
+        this.showMarkAct();
         colorPart.appendChild(press);
 
         return [part(t('textHighlight'), [kinds], t({ marker: 'textMarkMarker', brush: 'textMarkBrush', underline: 'textMarkUnderline' }[style.kind])), colorPart];
+    };
+
+    // The panel's first control the Tab key stops at; null with none in
+    // sight (a phone's closed sheet).
+    Editor.prototype.textTabStop = function () {
+        return this.panelControls().nodes.filter(function (n) { return !n.disabled && (n.tabIndex >= 0) && n.getClientRects().length; })[0] || null;
     };
 
     // A panel button pressed while typing gives the caret back to the text.
@@ -1467,6 +1525,8 @@
         this.textStyle = M.textDefaults();
         // The kind and colour (null: the kind's own) of the next mark.
         this.markStyle = { kind: 'marker', color: null };
+        // The panel's Highlight button (showMarkAct()).
+        this.markButton = null;
 
         // On a blank canvas a text starts dark; a caller's mini bar marks in
         // red on a white box.
