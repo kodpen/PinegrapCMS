@@ -145,6 +145,24 @@ function test_company_papers_day_accountant_line()
 	pg_assert_same(array(), $run[3], 'only the address changed');
 }
 
+// A company that moved from Australia to Germany: the old address keeps the
+// order of the country it stood in, not that of today's.
+function test_company_papers_day_address_moved_to_another_country()
+{
+	$run = company_papers_day_run('function pg_transliterate_to_ascii($text) { return (string) $text; } function pg_geo_country_name($code) { return $code; }'
+		. ' foreach (array("list_paging", "address_order", "organization_address", "order_summary_sheet") as $module) { require_once PG_FUNCTIONS_DIR . "/includes/fn/" . $module . ".php"; }'
+		. ' $old = array("address_1" => "5 Pitt St", "city" => "Sydney", "state" => "NSW", "zip_code" => "2000", "country" => "AU") + pg_company_at($before);'
+		. ' $out = array(pg_organization_address_lines($old, "Australia", "receipt"), pg_order_summary_seller_lines($old), pg_organization_address_lines(pg_company_at(0), "Germany", "receipt"));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('5 Pitt St', 'Sydney NSW 2000', 'Australia'), $run[0], 'in the order of its own country, without the name');
+	pg_assert_same('Sydney NSW 2000', $run[1][1], 'the order\'s sheet writes it the same way');
+	pg_assert_same(array('Neue Str. 5', 'Hof 2', 'Berlin 10115', 'Germany'), $run[2], 'today\'s in that of today\'s');
+}
+
 // The sheets ask the helper and no longer print the constants themselves.
 function test_company_papers_day_sheets_ask_for_their_day()
 {

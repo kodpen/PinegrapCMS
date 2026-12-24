@@ -956,7 +956,8 @@ function erp_invoice_pdf($html)
  * character of the whole document into two wrong ones. Comments never reach the
  * page, so they are dropped, and the one charset declaration is put first in
  * <head>, ahead of anything an edited template may carry there.
- * An emoji is left out: the PDF would show empty boxes in its place.
+ * An emoji is left out: the PDF would show empty boxes in its place. So would
+ * it for a currency sign its font lacks: the currency's code is written there.
  *
  * @param string $html
  * @return string
@@ -964,6 +965,11 @@ function erp_invoice_pdf($html)
 function erp_invoice_pdf_prepare_html($html)
 {
     $html = preg_replace('/<!--.*?-->/s', '', pg_pdf_drawable_text($html));
+
+    if (class_exists('db', false) && isset(db::$con) && db::$con) {
+        $html = pg_pdf_currency_signs($html, (array) db_items("SELECT code, symbol FROM currencies"));
+    }
+
     $html = preg_replace('/<meta\s[^>]*charset[^>]*>/i', '', $html);
 
     if (preg_match('/<head\b[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE)) {

@@ -72,44 +72,8 @@ $order = mysqli_fetch_assoc($result);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
-// The optional address lines below are only filled when there is something
-// to show; they start empty so a slip without them prints no notices.
-$output_ship_to_salutation = '';
-$output_ship_to_company = '';
-$output_ship_to_address_2 = '';
-$output_ship_to_district = '';
+$output_ship_to_address = pg_address_html(array('country_label' => pg_order_view_country($ship_to['country'])) + $ship_to, 'slip');
 $output_ship_to_phone_number = '';
-
-// If there is a ship to salutation, then output it.
-if ($ship_to['salutation'] != '') {
-    $output_ship_to_salutation = h($ship_to['salutation']) . ' ';
-}
-
-// If there is a ship to company, then output it.
-if ($ship_to['company'] != '') {
-    $output_ship_to_company = h($ship_to['company']) . '<br />';
-}
-
-// If there is a ship to address 2, then output it.
-if ($ship_to['address_2'] != '') {
-    $output_ship_to_address_2 = h($ship_to['address_2']) . '<br />';
-}
-
-// The district, when it differs from the city, before the city (as the order
-// screen prints it). The column is missing on sites not yet upgraded.
-$ship_to_district = pg_order_view_district(isset($ship_to['district']) ? $ship_to['district'] : '', $ship_to['city']);
-
-if ($ship_to_district !== '') {
-    $output_ship_to_district = h($ship_to_district) . ', ';
-}
-
-$output_ship_to_city_line = $output_ship_to_district . h($ship_to['city']);
-
-if ($ship_to['state'] != '') {
-    $output_ship_to_city_line .= ', ' . h($ship_to['state']);
-}
-
-$output_ship_to_city_line .= ' ' . h($ship_to['zip_code']);
 
 // If there is a ship to phone number, then output it.
 if ($ship_to['phone_number'] != '') {
@@ -491,7 +455,7 @@ foreach ($order_items as $order_item) {
                     <td>
                         <h2>' . h($company['name']) . '</h2>
                         <div>
-                            ' . pg_organization_address_html($company, h(pg_order_view_country($company['country']))) . '
+                            ' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '
                         </div>
                     </td>
                 </tr>
@@ -499,12 +463,7 @@ foreach ($order_items as $order_item) {
                     <td style="padding-right: 1em">
                         <h2 style="margin-top: .5em">' . lang('Ship to') . ':</h2>
                         <div style="margin-bottom: 1em">
-                            ' . $output_ship_to_salutation . h($ship_to['first_name']) . ' ' . h($ship_to['last_name']) . '<br />
-                            ' . $output_ship_to_company . '
-                            ' . h($ship_to['address_1']) . '<br />
-                            ' . $output_ship_to_address_2 . '
-                            ' . $output_ship_to_city_line . '<br />
-                            ' . h(pg_order_view_country($ship_to['country'])) . '
+                            ' . $output_ship_to_address . '
                             ' . $output_ship_to_phone_number . '
                         </div>
                     </td>

@@ -10,7 +10,7 @@ module: designer_messages
 - Dismiss button shows the close button every box always carried hidden (`style="display:none;"`).
 
 ## Does a published page change?
-- No. With neither setting the boxes are byte for byte what `liveform::output_errors()` prints (`tests/designer_messages_settings_test.php`). A stored node without the props reads as the defaults.
+- Not by the settings: with neither, the boxes are the standard alert (`tests/designer_messages_settings_test.php`). The last line of a box carries `mb-0` (`pg_messages_last_line()`): without it the paragraph's bottom margin was an empty strip under the text (#20198). A stored node without the props reads as the defaults.
 
 ## Where is the markup written?
 - `pg_messages_form_alerts($lf_data, $settings, $extra_class)` builds one liveform index's boxes: errors, notices, warnings; a field marked without a sentence still shows the error heading; one sentence is read once (#14624).

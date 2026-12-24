@@ -430,13 +430,13 @@
     }
 
     // One CSV field. A text a spreadsheet would take as a formula (=, +, -,
-    // @, a tab or a return first) gets an apostrophe in front, unless it is
+    // @, their full-width forms, a tab or a return first) gets an apostrophe in front, unless it is
     // a number as shown (-12,50 or -₺1.234); a field holding the comma, a
     // quote or a line break is quoted.
     function csvField(text) {
         text = String(text);
 
-        if (/^[=+\-@\t\r]/.test(text) && !/^[+-]?[^\d=+\-@|!()]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()]{0,3}$/.test(text)) {
+        if (/^'*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !/^[+-]?[^\d=+\-@|!()'\uFF1D\uFF0B\uFF0D\uFF20]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()\uFF1D\uFF0B\uFF0D\uFF20]{0,3}$/.test(text)) {
             text = '\'' + text;
         }
 

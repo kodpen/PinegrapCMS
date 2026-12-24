@@ -322,7 +322,7 @@ function pg_js_bundles()
     // The visual designer. Loaded without defer, before the inline script
     // that starts it and the scripts that extend it. Its block family files
     // come after the core, whose registration call they use.
-    $bundles['assets/js/style_designer.min.js'] = array_merge(array('assets/js/pg_google_fonts.js', 'assets/js/pg_widget_switch.js', 'assets/js/pg_choice_mail.js'), pg_designer_js_sources());
+    $bundles['assets/js/style_designer.min.js'] = array_merge(array('assets/js/pg_google_fonts.js', 'assets/js/pg_widget_switch.js', 'assets/js/pg_choice_mail.js', 'assets/js/pg_duration_kind.js'), pg_designer_js_sources());
 
     // The designer's parts not needed to open a page, each built from the
     // sources its file under includes/designer_parts/ lists.

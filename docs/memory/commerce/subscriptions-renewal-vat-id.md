@@ -26,12 +26,12 @@ module: subscription_vat
 - So one run writes at most the notices of 300 ids; a site with more spreads them over days, and what was not asked renews as before.
 
 ## Where is the reason read?
-- The `price_notice` detail is `Y-m-d vat_ended` or `Y-m-d vat_confirmed` (`pg_subscription_notice_parts()`); every reader gets the date alone and `reason`.
+- The `price_notice` detail is `Y-m-d vat_ended` or `Y-m-d vat_confirmed`, in another currency than the base followed by it and the net price (`pg_subscription_notice_parts()`); every reader gets the date alone and `reason`.
 - Mail: `^^subscription_change_reason^^`; a profile that does not use it gets the sentence at the end of its text (`create_auto_email_campaigns()`, `unless_named`).
 - The Subscriptions screen: a "Tax" row and the history; My Account under the new amount; API and webhooks `new_amount_reason`.
 
 ## What does it not reach?
-- A subscription in another currency than the base keeps its amount and stays without tax; the "Tax" row says so. The older gateways' own profiles are charged by the gateway and have no row here.
+- The older gateways' own profiles are charged by the gateway and have no row here.
 - The billing address stays the first order's (`decisions-made-product-316.md`): a buyer who moved is taxed by it once the old id ends.
 
 Tests: `tests/subscriptions_renewal_vat_id_test.php`.

@@ -809,31 +809,7 @@ function api_inventory_level_present(array $product, array $rows, array $locatio
 // pg_bundle_items() rows, $rows product id => (location id => units). Pure.
 function api_inventory_bundle_rows(array $components, array $rows, array $location_ids, $default_id) {
 
-	$out = array();
-
-	foreach ($location_ids as $location_id) {
-
-		$there = array();
-
-		foreach ($components as $component) {
-
-			$product_id = (int)$component['product_id'];
-
-			$component['inventory_quantity'] = pg_stock_available_at(
-				isset($rows[$product_id]) ? $rows[$product_id] : array(),
-				$location_id, $default_id, $component['inventory_quantity']);
-
-			$there[] = $component;
-
-		}
-
-		$stock = pg_bundle_stock($there);
-
-		$out[(int)$location_id] = $stock['inventory_quantity'];
-
-	}
-
-	return $out;
+	return pg_bundle_stock_by_location($components, $rows, $location_ids, $default_id);
 
 }
 
@@ -998,17 +974,11 @@ function api_inventory_list($params) {
 
 		}
 
-		foreach (array_keys(pg_bundle_ids_among($ids)) as $bundle_id) {
+		$contents = pg_bundle_items_of(array_keys(pg_bundle_ids_among($ids)));
 
-			$components = pg_bundle_items($bundle_id);
+		$component_rows = pg_bundle_part_rows($contents);
 
-			$component_rows = array();
-
-			foreach ($components as $component) {
-
-				$component_rows[(int)$component['product_id']] = pg_stock_rows((int)$component['product_id']);
-
-			}
+		foreach ($contents as $bundle_id => $components) {
 
 			$rows[(int)$bundle_id] = api_inventory_bundle_rows($components, $component_rows, $location_ids, $default_id);
 

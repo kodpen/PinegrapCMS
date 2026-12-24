@@ -4,7 +4,7 @@ description: The stack of open agent questions above the message box (AQS2): who
 ---
 
 ## What is the stack of question cards?
-- The agent questions that wait for the reader (`question_stack`, `agent-question-stack-server.md`) stand as cards above the message box of the channel, oldest first, from 576 px (AQS2, #19991). The question's own box in the conversation stays; both give the same answer by the same call (`ws_poll_vote`). Under 576 px nothing is drawn: the box, the bar's chip and the plain system line.
+- The agent questions that wait for the reader (`question_stack`, `agent-question-stack-server.md`) stand as cards above the message box of the channel, oldest first, from 576 px (AQS2, #19991); under it as a line and a sheet (`agent-question-stack-sheet.md`). The question's own box in the conversation stays; both give the same answer by the same call (`ws_poll_vote`).
 - None in a discussion's panel, a direct message, an earlier version, on the other tabs, for a guest or a reader who is not asked.
 - `questionHolder()`, `drawQuestions()`, `questionCardNode()`, `fitQuestions()`, `answerLineNode()` in `workspace.js`; `.ws-qs-*`, `.ws-answered-*`. Pure: `questionStackRoom()`, `questionStackNext()`, `questionStackKey()`, `openItemsBesideStack()`.
 
@@ -16,11 +16,12 @@ description: The stack of open agent questions above the message box (AQS2): who
 
 ## How high is it, and when is it folded?
 - At most half the conversation's height, never leaving it under 160 px; the question and the rows scroll. Room = pane + stack, so folding never changes the rule's answer.
+- What is said about a question that left stands over the folded line too; folding takes a word without the reader's own away.
 - Under about 472 px of room it starts folded. The reader's own choice is kept for the channel in `sessionStorage` and wins.
 - The first question that comes while the reader is further up comes folded, so it covers nothing being read.
 
 ## What does a look change?
-- The stamp is sent only where the stack is drawn. The card in front stays; a new question joins at the end; the card is drawn again only when it changed, with the focus and the caret put back, never while an input method composes.
+- The stamp is sent only where the stack is drawn, line or card. The card in front stays; a new question joins at the end; the card is drawn again only when it changed, with the focus and the caret put back, never while an input method composes.
 - While the conversation scrolls the drawing waits 250 ms: a pane that changes height during a jump is taken back to its end (`followEnd()`).
 - An answer asks a look without `scroll`: a reader further up is not taken to the end.
 - A new question is said once: by the conversation's own line when its message came with the look, else "… asks you a question: …" (a discussion's).

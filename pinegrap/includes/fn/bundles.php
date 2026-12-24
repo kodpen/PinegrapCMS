@@ -10,7 +10,9 @@
  * something when it is sold: bundle_parts.php).
  *
  * The bundle's inventory, inventory_quantity, out_of_stock and backorder are
- * a cache of what its components allow (pg_bundle_stock()); the merchant's
+ * a cache of what its components allow (pg_bundle_stock_now()): on a site with
+ * stock locations the most sets that one place of pg_stock_web_places() can
+ * give, since an order takes its units from one location; the merchant's
  * own back order choice is kept apart in bundle_backorder, so the cached
  * backorder can go up again (pg_bundle_backorder()). Every reader
  * of products.inventory_quantity keeps working unchanged. With
@@ -19,7 +21,9 @@
  * refreshed by pg_bundle_refresh_for(), which pg_marketplace_product_changed()
  * calls: every stock and price writer already calls that after its write,
  * pg_product_stock_changed() included. A product import calls neither and
- * ends with pg_bundle_refresh_all().
+ * ends with pg_bundle_refresh_all(). A transfer between two locations and a
+ * change of the locations themselves move no total, so they refresh the
+ * bundles on their own (pg_stock_transfer(), pg_stock_web_places_changed()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +40,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
 // The most components one bundle holds, and the most of one component.
 define('PG_BUNDLE_MAX_ITEMS', 50);
 define('PG_BUNDLE_MAX_QUANTITY', 9999);
+
+// The config_text row that keeps the places the bundles were last counted by.
+define('PG_BUNDLE_COUNTED', 'bundle_stock_by_location');
+
+// The bundles compared with one set of reads.
+define('PG_BUNDLE_REFRESH_BATCH', 200);
 
 /**
  * Whether the bundle schema is in place: the code lands before the upgrade
@@ -169,7 +179,10 @@ function pg_bundle_component_problem($product, $held = false)
 }
 
 /**
- * The stock a bundle's components allow.
+ * The stock a bundle's components allow, counted from the inventory_quantity
+ * the rows carry: a location's units (pg_bundle_stock_by_location()) or the
+ * totals of a site without locations. What the shop may sell is
+ * pg_bundle_stock_now().
  *
  * Each tracked component allows floor(its stock / quantity) bundles; the
  * bundle has the least of them. An untracked component sets no limit, and
@@ -212,6 +225,244 @@ function pg_bundle_stock($components)
     }
 
     return array('inventory' => 1, 'inventory_quantity' => $least, 'backorder_allowed' => $backorder);
+}
+
+/**
+ * How many sets each location can give from what is kept there. Pure.
+ *
+ * @param array $components   pg_bundle_items() rows
+ * @param array $rows         product id => (location id => units)
+ *                            (pg_stock_rows_by_product())
+ * @param array $location_ids
+ * @param int   $default_id   holds the total of a product without rows
+ * @return array location id => sets, in the order of $location_ids
+ */
+function pg_bundle_stock_by_location($components, array $rows, array $location_ids, $default_id)
+{
+    $sets = array();
+
+    foreach ($location_ids as $location_id) {
+        $there = array();
+
+        foreach ((array) $components as $component) {
+            $component['inventory_quantity'] = pg_stock_available_at($rows[(int) $component['product_id']] ?? array(), $location_id, $default_id, $component['inventory_quantity']);
+            $there[] = $component;
+        }
+
+        $sets[(int) $location_id] = pg_bundle_stock($there)['inventory_quantity'];
+    }
+
+    return $sets;
+}
+
+/**
+ * The most sets any ONE place the shop sells from can give. Parts in two
+ * locations are never added up: an order takes its units from one. Without
+ * locations the totals count. Pure.
+ *
+ * @param array $components pg_bundle_items() rows
+ * @param array $places     pg_stock_web_places(), empty without locations
+ * @param array $rows       product id => (location id => units)
+ * @return array as pg_bundle_stock()
+ */
+function pg_bundle_stock_of_one_location($components, array $places, array $rows)
+{
+    $stock = pg_bundle_stock($components);
+
+    if ($places && $stock['inventory']) {
+        $stock['inventory_quantity'] = max(pg_bundle_stock_by_location($components, $rows, array_column($places, 'id'), pg_stock_pick_default($places)));
+    }
+
+    return $stock;
+}
+
+/**
+ * The stock of some bundles as it stands: the one place their figure is
+ * worked out. A few reads, however many bundles, components and locations.
+ *
+ * @param array $contents bundle id => pg_bundle_items() rows
+ * @return array bundle id => as pg_bundle_stock()
+ */
+function pg_bundle_stock_now(array $contents)
+{
+    $places = pg_stock_web_places();
+    $rows = $places ? pg_bundle_part_rows($contents) : array();
+    $stock = array();
+
+    foreach ($contents as $bundle_id => $components) {
+        $stock[$bundle_id] = pg_bundle_stock_of_one_location($components, $places, $rows);
+    }
+
+    return $stock;
+}
+
+/**
+ * Where the components of some bundles are kept, in one read.
+ *
+ * @param array $contents bundle id => pg_bundle_items() rows
+ * @return array product id => (location id => units)
+ */
+function pg_bundle_part_rows(array $contents)
+{
+    $ids = array();
+
+    foreach ($contents as $components) {
+        foreach ($components as $component) {
+            $ids[(int) $component['product_id']] = (int) $component['product_id'];
+        }
+    }
+
+    return pg_stock_rows_by_product($ids);
+}
+
+/**
+ * How many sets of a product a location can give, for a reader that sells
+ * from that location alone (the till, a saved cart line): a bundle's own
+ * product_stock rows were seeded once and are never kept up.
+ *
+ * @param int $product_id
+ * @param int $location_id
+ * @return int|null null for a product that is no bundle, and without locations
+ */
+function pg_bundle_quantity_at($product_id, $location_id)
+{
+    if (!$location_id || !pg_stock_has_locations() || !pg_bundle_ids_among(array($product_id))) {
+        return null;
+    }
+
+    $components = pg_bundle_items($product_id);
+    $here = array();
+
+    foreach (pg_stock_locations() as $location) {
+        if (((int) $location['id'] === (int) $location_id) && !pg_stock_location_is_closed($location)) {
+            $here[] = (int) $location_id;
+        }
+    }
+
+    return pg_bundle_stock_by_location($components, pg_bundle_part_rows(array($components)), $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+}
+
+/**
+ * What bringing the parts together would add: the sets every location's
+ * units allow beyond what the shop sells, the place that would need the
+ * fewest units brought to it, and the units each part lacks there. Pure.
+ *
+ * @param array $components pg_bundle_items() rows
+ * @param array $places     pg_stock_web_places()
+ * @param array $rows       product id => (location id => units)
+ * @return array empty when nothing would be gained, else more (sets),
+ *               location (the place's row), missing (product id => units)
+ */
+function pg_bundle_parts_apart($components, array $places, array $rows)
+{
+    $whole = pg_bundle_stock($components)['inventory_quantity'];
+    $more = $whole - pg_bundle_stock_of_one_location($components, $places, $rows)['inventory_quantity'];
+    $best = array();
+
+    if ($more <= 0) {
+        return array();
+    }
+
+    foreach ($places as $place) {
+        $missing = array();
+
+        foreach ($components as $component) {
+            $product_id = (int) $component['product_id'];
+            $lacks = $whole * max(1, (int) $component['quantity'])
+                - pg_stock_available_at($rows[$product_id] ?? array(), $place['id'], pg_stock_pick_default($places), $component['inventory_quantity']);
+
+            if (!empty($component['inventory']) && ($lacks > 0)) {
+                $missing[$product_id] = $lacks;
+            }
+        }
+
+        if (!$best || (array_sum($missing) < array_sum($best['missing']))) {
+            $best = array('more' => $more, 'location' => $place, 'missing' => $missing);
+        }
+    }
+
+    return $best;
+}
+
+/**
+ * The location that holds the most whole sets among those that are on and
+ * open to sale but that no order of the web shop can use. Pure.
+ *
+ * @param array $components pg_bundle_items() rows
+ * @param array $locations  pg_stock_locations()
+ * @param array $places     pg_stock_web_places()
+ * @param array $rows       product id => (location id => units)
+ * @return array empty for none, else sets and location (its row)
+ */
+function pg_bundle_sets_unsold($components, array $locations, array $places, array $rows)
+{
+    $best = array();
+
+    if (!pg_bundle_stock($components)['inventory']) {
+        return $best;
+    }
+
+    foreach ($locations as $location) {
+        if (!pg_stock_location_sells($location) || in_array((int) $location['id'], array_map('intval', array_column($places, 'id')), true)) {
+            continue;
+        }
+
+        $sets = pg_bundle_stock_by_location($components, $rows, array($location['id']), pg_stock_pick_default($locations))[(int) $location['id']];
+
+        if ($sets > ($best['sets'] ?? 0)) {
+            $best = array('sets' => $sets, 'location' => $location);
+        }
+    }
+
+    return $best;
+}
+
+/**
+ * Where a bundle's sets wait, in one line for the Bundle card: whole at a
+ * location the shop does not sell from (pg_bundle_sets_unsold()), else in
+ * parts that lie apart (pg_bundle_parts_apart()).
+ *
+ * @param array $components pg_bundle_items() rows
+ * @return string HTML, '' when the shop sells every set there is
+ */
+function pg_bundle_parts_apart_note($components)
+{
+    if (!pg_stock_has_locations()) {
+        return '';
+    }
+
+    $locations = pg_stock_locations();
+    $places = pg_stock_web_places($locations);
+    $rows = pg_bundle_part_rows(array($components));
+    $unsold = pg_bundle_sets_unsold($components, $locations, $places, $rows);
+
+    if ($unsold) {
+        return lang(array(
+            'string' => ($unsold['sets'] === 1)
+                ? '{var:1} set lies at {var:2}, which no shipping method sells from.'
+                : '{var:1} sets lie at {var:2}, which no shipping method sells from.',
+            'vars' => array(pg_format_number($unsold['sets'], 0), h($unsold['location']['name']))));
+    }
+
+    $apart = pg_bundle_parts_apart($components, $places, $rows);
+
+    if (!$apart) {
+        return '';
+    }
+
+    $parts = array();
+
+    foreach ($components as $component) {
+        if (isset($apart['missing'][(int) $component['product_id']])) {
+            $parts[] = pg_format_number($apart['missing'][(int) $component['product_id']], 0) . ' × ' . h(pg_bundle_item_label($component));
+        }
+    }
+
+    return lang(array(
+        'string' => ($apart['more'] === 1)
+            ? '{var:1} more set could be made if the parts were brought together: {var:2} lacks {var:3}.'
+            : '{var:1} more sets could be made if the parts were brought together: {var:2} lacks {var:3}.',
+        'vars' => array(pg_format_number($apart['more'], 0), h($apart['location']['name']), pg_bundle_names_cut($parts))));
 }
 
 /**
@@ -275,14 +526,32 @@ function pg_bundle_discount_bp_from_input($value)
  */
 function pg_bundle_items($bundle_id)
 {
-    $bundle_id = (int) $bundle_id;
+    return pg_bundle_items_of(array($bundle_id))[(int) $bundle_id] ?? array();
+}
 
-    if (($bundle_id <= 0) || !pg_bundles_ready()) {
+/**
+ * pg_bundle_items() of several bundles in one read.
+ *
+ * @param array $bundle_ids
+ * @return array bundle id => rows; a bundle with no contents has an empty list
+ */
+function pg_bundle_items_of($bundle_ids)
+{
+    $items = array();
+
+    foreach ((array) $bundle_ids as $bundle_id) {
+        if ((int) $bundle_id > 0) {
+            $items[(int) $bundle_id] = array();
+        }
+    }
+
+    if (!$items || !pg_bundles_ready()) {
         return array();
     }
 
-    $rows = db_q(
+    $rows = db_items(
         "SELECT
+            product_bundle_items.bundle_id,
             product_bundle_items.product_id,
             product_bundle_items.quantity,
             products.name,
@@ -298,18 +567,11 @@ function pg_bundle_items($bundle_id)
             products.recycled' : '') . "
         FROM product_bundle_items
         INNER JOIN products ON products.id = product_bundle_items.product_id
-        WHERE product_bundle_items.bundle_id = ?
-        ORDER BY product_bundle_items.sort_order, product_bundle_items.id",
-        array($bundle_id));
+        WHERE product_bundle_items.bundle_id IN (" . implode(',', array_keys($items)) . ")
+        ORDER BY product_bundle_items.bundle_id, product_bundle_items.sort_order, product_bundle_items.id");
 
-    if (!$rows) {
-        return array();
-    }
-
-    $items = array();
-
-    while ($row = mysqli_fetch_assoc($rows)) {
-        $items[] = $row;
+    foreach ($rows as $row) {
+        $items[(int) $row['bundle_id']][] = $row;
     }
 
     return $items;
@@ -484,37 +746,89 @@ function pg_bundle_sold_out_flips($was_flagged, $inventory, $quantity)
 }
 
 /**
+ * Some bundles' rows with what they should hold now: the four cached
+ * columns, worked out from the components. A product that is no bundle is
+ * left out.
+ *
+ * @param int[] $bundle_ids
+ * @return array bundle id => row, with now: price, inventory,
+ *               inventory_quantity, backorder
+ */
+function pg_bundle_rows_now(array $bundle_ids)
+{
+    $bundle_ids = array_filter(array_map('intval', $bundle_ids));
+
+    if (!$bundle_ids || !pg_bundles_ready()) {
+        return array();
+    }
+
+    $bundles = db_items(
+        "SELECT id, name, short_description, price, inventory, inventory_quantity, out_of_stock, backorder, bundle_pricing, bundle_discount_bp"
+            . (pg_bundle_backorder_ready() ? ', bundle_backorder' : '') . "
+        FROM products
+        WHERE (id IN (" . implode(',', $bundle_ids) . ")) AND (bundle = '1')", 'id');
+
+    if (!$bundles) {
+        return array();
+    }
+
+    $contents = pg_bundle_items_of(array_keys($bundles));
+    $stock = pg_bundle_stock_now($contents);
+
+    foreach ($bundles as $id => $bundle) {
+        $bundles[$id]['now'] = array(
+            'price'              => pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $contents[$id], $bundle['bundle_discount_bp']),
+            'inventory'          => $stock[$id]['inventory'],
+            'inventory_quantity' => $stock[$id]['inventory_quantity'],
+            'backorder'          => pg_bundle_backorder($bundle, $stock[$id]['backorder_allowed']),
+        );
+    }
+
+    return $bundles;
+}
+
+/**
+ * Whether a bundle's stored row holds something else than it should. Pure.
+ *
+ * @param array $bundle a row of pg_bundle_rows_now()
+ * @return bool
+ */
+function pg_bundle_row_is_old($bundle)
+{
+    foreach ($bundle['now'] as $column => $value) {
+        if ((int) $bundle[$column] !== $value) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Recompute one bundle's cached stock and price from its components and
  * write what changed. A stock change is announced like any other
  * (pg_product_stock_changed(), source 'bundle'); a price change is recorded
  * in the price history and queued for the marketplaces.
  *
+ * The write matches only the row that was read, so of two refreshes at the
+ * same moment one writes and announces; the other reads again.
+ *
  * @param int $bundle_id
+ * @param int $attempt   reads so far that another refresh overtook
  * @return bool whether the row changed
  */
-function pg_bundle_refresh($bundle_id)
+function pg_bundle_refresh($bundle_id, $attempt = 0)
 {
     $bundle_id = (int) $bundle_id;
+    $bundle = pg_bundle_rows_now(array($bundle_id))[$bundle_id] ?? null;
 
-    if (($bundle_id <= 0) || !pg_bundles_ready()) {
+    if (!$bundle) {
         return false;
     }
 
-    $bundle = db_item(
-        "SELECT name, short_description, price, inventory, inventory_quantity, out_of_stock, backorder, bundle, bundle_pricing, bundle_discount_bp"
-            . (pg_bundle_backorder_ready() ? ', bundle_backorder' : '') . "
-        FROM products
-        WHERE id = '" . $bundle_id . "'
-        LIMIT 1");
-
-    if (!$bundle || empty($bundle['bundle'])) {
-        return false;
-    }
-
-    $components = pg_bundle_items($bundle_id);
-    $stock = pg_bundle_stock($components);
-    $price = pg_bundle_price($bundle['bundle_pricing'], $bundle['price'], $components, $bundle['bundle_discount_bp']);
-    $backorder = pg_bundle_backorder($bundle, $stock['backorder_allowed']);
+    $stock = $bundle['now'];
+    $price = $stock['price'];
+    $backorder = $stock['backorder'];
 
     $stock_changed = ((int) $bundle['inventory'] !== $stock['inventory'])
         || ((int) $bundle['inventory_quantity'] !== $stock['inventory_quantity']);
@@ -531,8 +845,16 @@ function pg_bundle_refresh($bundle_id)
             inventory_quantity = '" . $stock['inventory_quantity'] . "',
             backorder = '" . $backorder . "',
             " . pg_product_out_of_stock_sql((bool) $stock['inventory'], $stock['inventory_quantity'], (string) $bundle['out_of_stock']) . "
-        WHERE id = '" . $bundle_id . "'
+        WHERE (id = '" . $bundle_id . "')
+            AND (price = '" . (int) $bundle['price'] . "')
+            AND (inventory = '" . (int) $bundle['inventory'] . "')
+            AND (inventory_quantity = '" . (int) $bundle['inventory_quantity'] . "')
+            AND (backorder = '" . (int) $bundle['backorder'] . "')
         LIMIT 1");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return ($attempt < 3) && pg_bundle_refresh($bundle_id, $attempt + 1);
+    }
 
     if ($price_changed) {
         pg_audit('update', 'product', $bundle_id, array('price' => $bundle['price']), array('price' => (string) $price), pg_audit_label_of('products', $bundle));
@@ -559,6 +881,29 @@ function pg_bundle_refresh($bundle_id)
 }
 
 /**
+ * Refresh several bundles: all are compared with a few reads for each
+ * PG_BUNDLE_REFRESH_BATCH, and only one whose row is old is refreshed, from
+ * its own fresh read.
+ *
+ * @param array $bundle_ids
+ * @return int the bundles that changed
+ */
+function pg_bundle_refresh_many($bundle_ids)
+{
+    $changed = 0;
+
+    foreach (array_chunk((array) $bundle_ids, PG_BUNDLE_REFRESH_BATCH) as $batch) {
+        foreach (array_filter(pg_bundle_rows_now($batch), 'pg_bundle_row_is_old') as $bundle) {
+            if (pg_bundle_refresh((int) $bundle['id'])) {
+                $changed++;
+            }
+        }
+    }
+
+    return $changed;
+}
+
+/**
  * Refresh the bundles a product is a component of, after its stock or price
  * was written. Called from pg_marketplace_product_changed(); the refresh of a
  * bundle calls that again for the bundle itself, which holds no bundle, so
@@ -576,14 +921,7 @@ function pg_bundle_refresh_for($product_id)
     }
 
     $running = true;
-    $changed = 0;
-
-    foreach (pg_bundle_ids_containing($product_id) as $bundle_id) {
-        if (pg_bundle_refresh($bundle_id)) {
-            $changed++;
-        }
-    }
-
+    $changed = pg_bundle_refresh_many(pg_bundle_ids_containing($product_id));
     $running = false;
 
     return $changed;
@@ -617,7 +955,8 @@ function pg_bundle_summed($product_id)
 
 /**
  * Refresh every bundle: after a product import, which writes stock and
- * prices without the per-product hooks.
+ * prices without the per-product hooks, and after a change of the stock
+ * locations.
  *
  * @return int the bundles that changed
  */
@@ -627,13 +966,35 @@ function pg_bundle_refresh_all()
         return 0;
     }
 
-    $changed = 0;
+    return pg_bundle_refresh_many(db_values("SELECT id FROM products WHERE bundle = '1'"));
+}
 
-    foreach (db_values("SELECT id FROM products WHERE bundle = '1'") as $bundle_id) {
-        if (pg_bundle_refresh($bundle_id)) {
-            $changed++;
-        }
+/**
+ * The general job's look at the places the web shop sells from
+ * (pg_stock_web_places()): when they are others than the bundles were last
+ * counted by, every bundle is worked out again. That is once after the
+ * update that counts by location, and when a shipping method's start or end
+ * date passes, which no writer sees. Else four small reads and nothing done;
+ * a site without locations has one.
+ *
+ * @return int the bundles that changed
+ */
+function pg_bundle_refresh_due()
+{
+    if (!pg_bundles_ready() || !pg_stock_has_locations() || !pg_schema_has('config_text')) {
+        return 0;
     }
+
+    $ids = array_map('intval', array_column(pg_stock_web_places(), 'id'));
+    sort($ids);
+    $places = implode(',', $ids);
+
+    if ((string) db_value("SELECT value FROM config_text WHERE name = '" . PG_BUNDLE_COUNTED . "'") === $places) {
+        return 0;
+    }
+
+    $changed = pg_bundle_refresh_all();
+    pg_config_text_save(PG_BUNDLE_COUNTED, $places);
 
     return $changed;
 }

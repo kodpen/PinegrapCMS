@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -49,11 +50,17 @@ $query =
     WHERE order_form_pages.page_id = ?";
 $result = db_q($query, array((int) $liveform->get_field_value('page_id'))) or output_error('Query failed.');
 
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('The page, for the order form you submitted, can no longer be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($liveform->get_field_value('page_id'), 'order form', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to submit order form ({var:1}) because visitor does not have access to view order form', 'vars' => array($row['page_name']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $product_group_id = $row['product_group_id'];
 $product_layout = $row['product_layout'];
@@ -153,6 +160,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
 
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], pg_product_default_quantity($product['default_quantity']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
+
                             // if the product is available, then add product
                             } elseif ($available == TRUE) {
                                 $selected = true;
@@ -198,6 +209,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                             } elseif (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
                                 $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
+                            // A pre-order takes no more than its limit.
+                            } elseif (($available == TRUE) && (($preorder_refusal = pg_preorder_add_refusal($product['id'], (int) $liveform->get_field_value('product_' . $product['id']))) !== '')) {
+                                $liveform->mark_error('product_' . $product['id'], $preorder_refusal);
 
                             // if the product is available, then add quantity
                             } elseif ($available == TRUE) {
@@ -627,6 +642,15 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     // back orders is refused, as on the product page.
                     if (pg_cart_add_stock_refusal($product, (int) $quantity) === 'short') {
                         $liveform->mark_error('quantity', lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
+
+                    // A pre-order takes no more than its limit.
+                    $preorder_refusal = pg_preorder_add_refusal($liveform->get_field_value('product_id'), (int) $quantity);
+
+                    if ($preorder_refusal !== '') {
+                        $liveform->mark_error('quantity', $preorder_refusal);
                         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                         exit();
                     }

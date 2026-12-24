@@ -151,14 +151,16 @@ function pg_credit_points_settings_moved(array $settings, $moved, $code)
  * customer. Rounding half up here would let a customer split a conversion
  * into small pieces that each round up and get more than the points are
  * worth. Under the smallest conversion (or one minor unit) nothing is
- * converted.
+ * converted. In a currency without decimals the value is in whole units: a
+ * card of 2.33 yen cannot be spent.
  *
  * @param int       $points
  * @param int|float $rate      points per unit of money
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  value (minor units), points (spent)
  */
-function pg_credit_points_take($points, $rate, $smallest = 0)
+function pg_credit_points_take($points, $rate, $smallest = 0, $step = 1)
 {
     $points = (int) $points;
     // The rate is stored with at most four decimals
@@ -173,6 +175,7 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
     }
 
     $value = intdiv($points * 1000000, $rate);
+    $value -= $value % max(1, (int) $step);
 
     if ($value < max(1, (int) $smallest)) {
         return $none;
@@ -191,9 +194,10 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
  * @param int       $balance   user.user_reward_points
  * @param int|float $rate      points per unit, 0 = conversion off
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return string  '', 'off', 'points', 'balance' or 'small'
  */
-function pg_credit_points_check($points, $balance, $rate, $smallest)
+function pg_credit_points_check($points, $balance, $rate, $smallest, $step = 1)
 {
     if ((float) $rate <= 0) {
         return 'off';
@@ -211,7 +215,7 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
         return 'balance';
     }
 
-    if (pg_credit_points_take((int) $points, $rate, $smallest)['value'] <= 0) {
+    if (pg_credit_points_take((int) $points, $rate, $smallest, $step)['value'] <= 0) {
         return 'small';
     }
 
@@ -224,9 +228,10 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
  *
  * @param int|float $rate
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int  0 when conversion is off
  */
-function pg_credit_points_minimum($rate, $smallest)
+function pg_credit_points_minimum($rate, $smallest, $step = 1)
 {
     $rate = (float) $rate;
 
@@ -234,14 +239,15 @@ function pg_credit_points_minimum($rate, $smallest)
         return 0;
     }
 
-    $target = max(1, (int) $smallest);
+    $step = max(1, (int) $step);
+    $target = max($step, intdiv((int) $smallest + $step - 1, $step) * $step);
     $points = max(1, (int) ceil(($target * $rate / 100) - 1e-9));
 
-    while (pg_credit_points_take($points, $rate, $smallest)['value'] < $target) {
+    while (pg_credit_points_take($points, $rate, $smallest, $step)['value'] < $target) {
         $points++;
     }
 
-    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest)['value'] >= $target)) {
+    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest, $step)['value'] >= $target)) {
         $points--;
     }
 
@@ -264,8 +270,8 @@ function pg_credit_points_offer($balance)
     return array(
         'enabled' => $enabled,
         'points'  => $balance,
-        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'])['value'] : 0,
-        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest']) : 0,
+        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'], pg_shop_money_step())['value'] : 0,
+        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest'], pg_shop_money_step()) : 0,
     );
 }
 
@@ -292,14 +298,14 @@ function pg_credit_points_convert($user_id, $points)
 
     $settings = pg_credit_points_settings();
     $balance = (int) db_value("SELECT user_reward_points FROM user WHERE user_id = " . $user_id);
-    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest']);
+    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest'], pg_shop_money_step());
 
     if ($error !== '') {
         $answer['error'] = $error;
         return $answer;
     }
 
-    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest']);
+    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest'], pg_shop_money_step());
     $points = $take['points'];
     $value = $take['value'];
 
@@ -452,15 +458,17 @@ function pg_credit_points_marked(array $notes)
  * never below zero; the points the customer no longer has were converted, so
  * their worth at today's rate comes off the store credit, rounded up to the
  * minor unit (a conversion rounds down, so the customer never keeps more
- * than the points were worth). With no rate nothing can be valued. Pure.
+ * than the points were worth): the whole unit in a currency without
+ * decimals. With no rate nothing can be valued. Pure.
  *
  * @param int       $balance  user.user_reward_points
  * @param int       $points   the points to take back
  * @param int|float $rate     points per unit of money, 0 = off
+ * @param int       $step     the smallest unit the cards count in, in hundredths
  * @return array  points (off the balance), short (points not there), value
  *                (minor units off the credit)
  */
-function pg_credit_points_take_back_plan($balance, $points, $rate)
+function pg_credit_points_take_back_plan($balance, $points, $rate, $step = 1)
 {
     $points = max(0, (int) $points);
     $from_balance = min(max(0, (int) $balance), $points);
@@ -469,6 +477,8 @@ function pg_credit_points_take_back_plan($balance, $points, $rate)
     // the rounding up is exact on large values too.
     $rate = (int) round((float) $rate * 10000);
     $value = (($short > 0) && ($rate > 0)) ? intdiv($short * 1000000 + $rate - 1, $rate) : 0;
+    $step = max(1, (int) $step);
+    $value = intdiv($value + $step - 1, $step) * $step;
 
     return array('points' => $from_balance, 'short' => $short, 'value' => $value);
 }
@@ -650,12 +660,18 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
             "SELECT id, balance FROM gift_cards
             WHERE " . pg_credit_open_sql($user_id, time()) . " AND kind = 'points'
             ORDER BY id DESC");
+        $cards = is_array($cards) ? $cards : array();
+
+        // In whole units of a currency without decimals, unless a card was
+        // given in hundredths before: it goes back as it was given.
+        $plan = pg_credit_points_take_back_plan((int) $balance, $points, $settings['rate'],
+            pg_money_step_kept(pg_shop_money_step(), array_column($cards, 'balance')));
 
         $note = pg_log_lang(array(
             'string' => '{var:1} taken off on {var:2}: the reward points of order #{var:3} were taken back after they had been converted.',
             'vars'   => array(pg_order_log_money($plan['value']), date('Y-m-d'), $order_number)));
 
-        foreach (pg_credit_points_card_cuts(is_array($cards) ? $cards : array(), $plan['value']) as $card_id => $cut) {
+        foreach (pg_credit_points_card_cuts($cards, $plan['value']) as $card_id => $cut) {
             $taken['value'] += pg_credit_reduce($card_id, $cut, $note);
         }
     }

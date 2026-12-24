@@ -92,7 +92,7 @@ function erp_accountant_save_settings($input)
         return array('success' => false, 'error' => lang('The accountant pack comes with the software update; run the update to use it.'));
     }
 
-    $email = trim((string) ($input['email'] ?? ''));
+    $email = pg_email_address_pasted(trim((string) ($input['email'] ?? '')));
 
     if (($email !== '') && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address for the accountant.'));
@@ -1860,7 +1860,7 @@ function erp_accountant_count_download($id)
  */
 function erp_accountant_send($id, $to, $user_id = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address for the accountant.'));
@@ -2047,8 +2047,7 @@ function erp_accountant_access_holder($value)
         return null;
     }
 
-    $result = db_q("SELECT user_id, user_username FROM user WHERE (user_email = ?) OR (user_username = ?) ORDER BY user_id LIMIT 1",
-        array((string) $value, (string) $value));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE (" . pg_email_address_sql('user_email', $value) . ") OR (" . pg_email_address_sql('user_username', $value) . ") ORDER BY user_id LIMIT 1");
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
     return $row ? array('id' => (int) $row['user_id'], 'username' => (string) $row['user_username']) : null;
@@ -2087,7 +2086,7 @@ function erp_accountant_access_invite($name, $email, $editor_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
 
     $name = trim((string) $name);
-    $email = trim((string) $email);
+    $email = pg_email_address_pasted(trim((string) $email));
     $email_holder = erp_accountant_access_holder($email);
     $name_holder = erp_accountant_access_holder($name);
     $problem = erp_accountant_access_invite_problem($name, $email, (bool) validate_email_address($email), $email_holder, $name_holder);

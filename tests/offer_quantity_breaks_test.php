@@ -165,6 +165,8 @@ function pg_market_cart_step_for($market) { return 1; }
 function db($sql) { return true; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php';
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 
 PHP
