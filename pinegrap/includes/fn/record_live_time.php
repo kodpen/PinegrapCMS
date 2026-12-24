@@ -11,7 +11,11 @@
  * (job.php) looks on every tick whether a value of such a field was passed
  * since its last look, and makes every kept page old when one was.
  *
- * Loaded on demand (job.php, the tests).
+ * Also when a record went on the site by such a field: the date its share
+ * card, structured data and sitemap line name.
+ *
+ * Loaded on demand (job.php, get_page_content.php, get_sitemap_info.php, the
+ * tests).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -166,4 +170,78 @@ function pg_record_live_run($now = null)
     pg_config_text_save('record_live_looked', (string) $now);
 
     return $passed;
+}
+
+/**
+ * When a record went on the site: the Fediverse posts' own rule
+ * (pg_ap_record_published(): when it was sent, or the later moment its
+ * record page first shows it), its module loaded for a record that is held
+ * back by a date only.
+ *
+ * @param int    $submitted forms.submitted_timestamp
+ * @param string $value     the date field's value, '' for none
+ * @param array  $filters   the record page's filters
+ * @return int
+ */
+function pg_record_published($submitted, $value, $filters)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    return pg_ap_record_published($submitted, $value, $filters);
+}
+
+/**
+ * The id of the date field pg_record_published() reads for a form's records,
+ * 0 when the filters hold them back by none or by several.
+ *
+ * @param int   $form_page_id
+ * @param array $filters the record page's filters
+ * @return int
+ */
+function pg_record_published_field_id($form_page_id, $filters)
+{
+    if (!$filters) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_records.php');
+
+    return ws_flow_records_live_field_id((int) $form_page_id, ws_flow_records_live_field($filters));
+}
+
+/**
+ * When a record went on the site (pg_record_published()), its date field read.
+ *
+ * @param int   $form_id      the record (forms.id)
+ * @param int   $form_page_id its form (forms.page_id)
+ * @param int   $submitted    forms.submitted_timestamp
+ * @param array $filters      the record page's filters
+ * @return int
+ */
+function pg_record_published_at($form_id, $form_page_id, $submitted, $filters)
+{
+    $field_id = pg_record_published_field_id($form_page_id, $filters);
+
+    if ($field_id <= 0) {
+        return (int) $submitted;
+    }
+
+    return pg_record_published(
+        $submitted,
+        (string) db_value("SELECT data FROM form_data WHERE form_id = '" . (int) $form_id . "' AND form_field_id = '" . $field_id . "' LIMIT 1"),
+        $filters);
+}
+
+/**
+ * The change date told beside a publication date: never before it. A post
+ * written ahead was last saved before it went live. A date not known (0)
+ * stays unknown. Pure.
+ *
+ * @param int $modified
+ * @param int $published
+ * @return int
+ */
+function pg_record_modified_after($modified, $published)
+{
+    return ((int) $modified > 0) ? max((int) $modified, (int) $published) : (int) $modified;
 }

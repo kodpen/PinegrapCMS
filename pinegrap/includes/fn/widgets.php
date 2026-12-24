@@ -1915,6 +1915,11 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
                 if ($reference !== null) {
                     $value = $reference['code'];
                     if ($url_param !== '') $out['labels'][$url_param] = $reference['label'];
+                } elseif ($url_param !== '' && $operator === 'is equal to' && pg_coll_reference_code_shaped($value)) {
+                    // The code of a deleted or incomplete record, which the
+                    // records here still store: the address lists nothing, as
+                    // one that never existed, and no code becomes a title.
+                    $out['where'] .= ' AND (TRUE = FALSE)';
                 }
             }
 
