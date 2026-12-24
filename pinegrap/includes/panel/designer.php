@@ -2204,6 +2204,7 @@ function pg_panel_designer_file($request, $action)
                     respond(array('status' => 'error', 'message' => 'Could not delete file from disk.'));
                 }
             }
+            pg_cloudflare_note_files(array($df_row['id']));
             db("DELETE FROM files WHERE id = '" . (int)$df_row['id'] . "' LIMIT 1");
             log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => $df_name_safe)), $_SESSION['sessionusername']);
             respond(array('status' => 'success', 'name' => $df_name_safe));

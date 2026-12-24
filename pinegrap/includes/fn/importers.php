@@ -717,6 +717,128 @@ function pg_import_item_id($import_ids, $kind, $source_key)
         LIMIT 1");
 }
 
+/**
+ * What an earlier item with this item's source key made: its id and whether
+ * it is gone from the site since, null when nothing did. A shop's export
+ * names no shop, so two shops with a product of one handle share its key: a
+ * product another import made counts only when its SKU or its title is this
+ * item's too (pg_import_product_differs()).
+ *
+ * @param array $import
+ * @param int[] $related pg_import_related_ids()
+ * @param array $item
+ * @return array{id:int,gone:bool}|null
+ */
+function pg_import_seen($import, $related, $item)
+{
+    $kind = (string) ($item['kind'] ?? '');
+    $key = mb_substr(trim((string) ($item['source_key'] ?? '')), 0, 191);
+    $id = pg_import_item_id($related, $kind, $key);
+
+    if ($id <= 0) {
+        return null;
+    }
+
+    if (($kind === 'product') && (pg_import_item_id(array((int) $import['id']), $kind, $key) === 0)
+        && pg_import_product_differs(db_item("SELECT name, short_description FROM products WHERE id = '" . $id . "'"), $item)) {
+        return null;
+    }
+
+    return array('id' => $id, 'gone' => !pg_import_item_there($kind, $id));
+}
+
+/**
+ * Whether a product an earlier import made is another product than the
+ * item's: neither its SKU (one of the item's variations' too) nor its title
+ * is the same, case ignored. A variation's title starts with its product's.
+ * False for a product that is gone: nothing is left to compare. Pure.
+ *
+ * @param array|null $product name (the SKU), short_description
+ * @param array      $item
+ * @return bool
+ */
+function pg_import_product_differs($product, $item)
+{
+    if (!is_array($product) || !$product) {
+        return false;
+    }
+
+    $data = (array) ($item['data'] ?? array());
+    $skus = array((string) ($data['sku'] ?? ''));
+
+    foreach ((array) ($data['variants'] ?? array()) as $variant) {
+        $skus[] = (string) ($variant['sku'] ?? '');
+    }
+
+    $title = mb_strtolower(mb_substr(trim((string) ($item['title'] ?? '')), 0, 100));
+
+    return !in_array(mb_strtolower((string) $product['name']), array_map('mb_strtolower', array_filter($skus, 'strlen')), true)
+        && (($title === '') || (mb_strpos(mb_strtolower((string) $product['short_description']), $title) !== 0));
+}
+
+/**
+ * Whether the row an item made is still on the site; one in the Recycle Bin
+ * is.
+ *
+ * @param string $kind
+ * @param int    $id
+ * @return bool
+ */
+function pg_import_item_there($kind, $id)
+{
+    $tables = array(
+        'record'   => array('forms', 'id'),
+        'page'     => array('page', 'page_id'),
+        'file'     => array('files', 'id'),
+        'comment'  => array('comments', 'id'),
+        'contact'  => array('contacts', 'id'),
+        'product'  => array('products', 'id'),
+        'redirect' => array('short_links', 'id'),
+        'user'     => array('user', 'user_id'),
+    );
+
+    if (!isset($tables[$kind])) {
+        return true;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM " . $tables[$kind][0] . " WHERE " . $tables[$kind][1] . " = '" . (int) $id . "'") > 0;
+}
+
+/**
+ * The words for an item imported before. Pure.
+ *
+ * @param array $seen pg_import_seen()
+ * @return string
+ */
+function pg_import_seen_reason($seen)
+{
+    return !empty($seen['gone']) ? lang('Imported already, and deleted on this site since.') : lang('Imported already.');
+}
+
+/**
+ * A skipped item's answer with what its kind's writer adds to the reason
+ * (pg_import_skipped_<kind>()): what the row said and the site keeps, or
+ * what the skip leaves open.
+ *
+ * @param array $answer
+ * @param array $item
+ * @param array $import
+ * @return array{result:string,id:int,reason:string}
+ */
+function pg_import_skipped_answer($answer, $item, $import)
+{
+    $after = 'pg_import_skipped_' . (string) ($item['kind'] ?? '');
+
+    // A product's part is about its old addresses, the redirect writer's.
+    pg_import_writer_load('redirect');
+
+    if (($answer['result'] === 'skipped') && function_exists($after)) {
+        $answer['reason'] = trim($answer['reason'] . ' ' . call_user_func($after, $item, $import));
+    }
+
+    return $answer;
+}
+
 // ---- The run ---------------------------------------------------------------
 
 /**
@@ -741,12 +863,13 @@ function pg_import_write($import, $related, $item)
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('This site cannot write this kind of item yet.'));
     }
 
-    if (pg_import_item_id($related, $kind, $key) > 0) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang('Imported already.'));
-    }
+    $seen = pg_import_seen($import, $related, $item);
 
     try {
-        $answer = pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        $answer = ($seen !== null)
+            ? array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen))
+            : pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
+        $answer = pg_import_skipped_answer($answer, $item, $import);
     } catch (\Throwable $error) {
         $answer = array('result' => 'failed', 'id' => 0, 'reason' => $error->getMessage());
     }
@@ -939,7 +1062,8 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         }
 
         $item_kind = (string) ($item['kind'] ?? '');
-        $seen = pg_import_item_id($related, $item_kind, (string) ($item['source_key'] ?? '')) > 0;
+        $before = pg_import_seen($import, $related, (array) $item);
+        $seen = ($before !== null);
         $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
 
         // The dry run's tally: made is new, skipped imported already, and
@@ -950,6 +1074,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);
             $line['kind'] = $item_kind;
             $line['seen'] = $seen;
+            $line['gone'] = $seen && $before['gone'];
             $line['refusal'] = $refusal;
             $dry['lines'][] = $line;
         }
@@ -1093,9 +1218,30 @@ function pg_import_undo($import_id, $budget = 10)
 }
 
 /**
+ * The kinds whose import_items rows go 30 days after the import: their
+ * writers find what is on the site by itself (a contact's or an author's
+ * address, a product's SKU, a link's name), and a contact's key holds an
+ * address. A record, page, file or comment is known by its key alone, so its
+ * row stays: without it a later upload of the same export made all of them
+ * a second time. Pure.
+ *
+ * @return string[]
+ */
+function pg_import_swept_kinds()
+{
+    return array('contact', 'product', 'redirect', 'user');
+}
+
+function pg_import_sweep_sql($import_id)
+{
+    return "DELETE FROM import_items WHERE import_id = '" . (int) $import_id . "' AND kind IN ('" . implode("','", pg_import_swept_kinds()) . "') LIMIT 5000";
+}
+
+/**
  * The general job's part: a running import is worked for the tick's budget,
- * and import_items rows of imports finished more than 30 days ago go with
- * their source file. A site with no import reads one small table.
+ * and the source file and swept rows (pg_import_swept_kinds()) of imports
+ * finished more than 30 days ago go. A site with no import reads one small
+ * table.
  *
  * @param int $budget
  * @return array{worked:int,swept:int}
@@ -1120,7 +1266,7 @@ function pg_import_job_tick($budget)
     foreach ((array) db_items("SELECT id, file_name FROM imports
         WHERE status IN ('done', 'failed') AND finished_at > 0 AND finished_at < '" . (int) $cutoff . "'") as $old) {
 
-        db("DELETE FROM import_items WHERE import_id = '" . (int) $old['id'] . "' LIMIT 5000");
+        db(pg_import_sweep_sql($old['id']));
         $answer['swept'] += (int) mysqli_affected_rows(db::$con);
         @unlink(pg_import_source_path($old['id'], $old['file_name']));
     }

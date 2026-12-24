@@ -98,7 +98,7 @@ function test_erp_closed_wrongly_screen()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
 
-	pg_assert_contains("'edoc', 'closed')", $source, 'the view is part of the address');
+	pg_assert_contains("'edoc', 'closed', 'search')", $source, 'the view is part of the address');
 	pg_assert_contains("if (!empty(\$same_figure['ids'])) {", $source, 'no row without such an invoice');
 	pg_assert_contains("erp_locked(\$same_figure['first_date'])", $source, 'the period lock is named when it holds a receipt');
 	pg_assert_contains("array('closed' => 'other_currency')", $source, 'the link');

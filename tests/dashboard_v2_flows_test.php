@@ -134,3 +134,15 @@ function test_dashboard_v2_flow_today_counts_reached_runs()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/flows.php');
 	pg_assert_same(0, preg_match('/SELECT COUNT\(\*\) AS runs/', $source), 'the figure is not counted over every run of the flows');
 }
+
+function test_dashboard_v2_flow_old_runs_still_ask()
+{
+	$card = pg_test_function_source('pg_dashboard_v2_card_flows');
+
+	pg_assert_contains("status IN ('running', 'waiting') ORDER BY id DESC LIMIT 40", $card, 'the run going on now is looked for among the open ones');
+	pg_assert_contains('pg_dashboard_v2_flow_approvals((int) $rights[\'id\'], $asked_ids)', $card, 'approvals from the runs that ask the person');
+
+	$asked = pg_test_function_source('pg_dashboard_v2_flow_asked_runs');
+	pg_assert_contains("p.decision = 'pending'", $asked, 'found from their own open requests');
+	pg_assert_same(array(), pg_dashboard_v2_flow_asked_runs(3, array()), 'no flow, no read');
+}

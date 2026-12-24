@@ -433,6 +433,35 @@ function mp_matches_send($account, $product_ids = null) {
 
 }
 
+// An account saved as active after a pause, or with its stock or price switched
+// on again: what changed meanwhile was not sent, so every listing already sent
+// once goes out again. One matched and never sent is left to "Send now".
+// Returns how many were queued.
+function mp_matches_send_again($before, $after) {
+
+	$resumed = ($before['status'] !== 'active');
+
+	foreach (array('push_stock', 'push_price') as $switch) {
+
+		if (empty($before[$switch]) && !empty($after[$switch])) {
+
+			$resumed = true;
+
+		}
+
+	}
+
+	if (!$resumed || ($after['status'] !== 'active') || (empty($after['push_stock']) && empty($after['push_price']))) {
+
+		return 0;
+
+	}
+
+	return mp_matches_send($after, array_map('intval', (array) db_values("SELECT product_id FROM marketplace_product_map
+		WHERE (account_id = '" . e((int)$after['id']) . "') AND (status = 'active') AND (last_pushed > 0)")));
+
+}
+
 /* --------------------------------------------- matches of products gone */
 
 // The WHERE fragment of an account's matches whose product was deleted, or

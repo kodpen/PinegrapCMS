@@ -186,6 +186,9 @@ function test_restaurant_data_hangs_together()
 		pg_assert_true($dish['badge'] === '' || in_array($dish['badge'], $d['badges'], true), "dish $key: known badge");
 		pg_assert_true(isset($dish['price']['USD']) && $dish['price']['USD'] > 0, "dish $key: a price");
 		foreach (array('name', 'text') as $f) pg_assert_true(trim($dish[$f]) !== '', "dish $key: $f");
+		if (in_array(lang('Vegan'), $dish['diet'], true)) {
+			pg_assert_same(0, preg_match('/butter|cheese|cream|crème|yoghurt|egg|honey/i', $dish['text']), "dish $key: nothing of an animal in a vegan dish");
+		}
 		$served[$dish['course']] = true;
 		$names[] = $dish['name'];
 	}
