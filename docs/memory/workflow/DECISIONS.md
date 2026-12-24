@@ -281,7 +281,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-167.md: Does robots.txt list the pages marked noindex? (owner, 2026-12-05, agent channel poll 51, message 641)
 - decisions-made-product-168.md: How many times may a calendar event repeat? (owner, 2026-12-05, agent channel poll 52, message 646)
 - decisions-made-product-169.md: Does a walk-in queue number called a second time get the "it is your turn" message again? (owner, 2026-12-05, agent channel poll 54, message 685)
-- decisions-made-product-169.md: What stays as it was?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
 - decisions-made-product-17.md: Address place lists: the Turkish district list, an unknown district, other countries (2026-11-01)
@@ -487,7 +486,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-248.md: What did the form do with the pattern? (seen 2026-12-17)
 - decisions-made-product-248.md: What follows? (owner, 2026-12-17)
 - decisions-made-product-249.md: Does a browser's prefetch request count a page experiment's view or its page goal? (architect, 2026-12-18, agent channel message 3422)
-- decisions-made-product-249.md: What stays as it was?
 - decisions-made-product-249.md: Why, and what was not chosen?
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
@@ -753,6 +751,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-333.md: How do other shop systems do it? (read on 2026-12-24)
 - decisions-made-product-333.md: What is the rule? (architect, 2026-12-24)
 - decisions-made-product-334.md: Does a new gift card product carry tax? (owner, 2026-12-24, agent channel poll 471)
+- decisions-made-product-335.md: Can a person point at a place on the Artifact Canvas and tell the assistant what to change there? (owner, 2026-12-24)
+- decisions-made-product-335.md: How did the architect read it? (2026-12-24)
+- decisions-made-product-335.md: What was left out?
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1001,6 +1002,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-102.md: On what does a tax exemption rest? (owner, 2026-12-24, agent channel poll 475, message 7469)
 - decisions-made-schema-102.md: Which schema did he approve?
 - decisions-made-schema-102.md: What did the architect read into it? (2026-12-24)
+- decisions-made-schema-103.md: How many named taxes does a line carry? (owner, 2026-12-24, agent channel poll 477, message 7500)
+- decisions-made-schema-103.md: Which tables? (architect's shape, 2026-12-24)
+- decisions-made-schema-103.md: How is a line's tax split? (architect, 2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1613,6 +1617,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-tickets-series.md: Series tickets (#10755): a repeating event with shared places, one ticket for the series, entered once per date in event_ticket_checkins (11.0.267); page, .ics, API, export
 - commerce/event-tickets-waiting-list.md: Event tickets TK4: a cancelled order's places back (tickets on), taken again on restore; the waiting list of a full date in stock_notify (11.0.248), its line, request, send and the product/event split
 - commerce/event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out
+- commerce/four-tax-countries-hunt.md: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits
 - commerce/gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
 - commerce/gift-card-product-tax.md: The Taxable box of a gift card product: off on a new card (Add Product, products sheet), kept when sent, saved or duplicated, the sentence beside it, the Site health hint Taxed Gift Cards
@@ -1731,6 +1736,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-market-currency.md: A store-run subscription of a market's order is charged in the order's currency, and each renewal order is kept in that currency at the rate of its own day
 - commerce/subscriptions-number-of-payments.md: What a product's Number of Payments (recurring_number_of_payments) counts on store-run subscriptions (#4623): N charges in all, the order's own charge included; legacy gateway profiles differ
 - commerce/subscriptions-renewal-keeps.md: What a subscription's renewal keeps: an announced price decrease on its date whatever the price does in between, the first order's language and tax details; what it does not keep
+- commerce/subscriptions-renewal-not-sent.md: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer
 - commerce/subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426)
 - commerce/subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting"
 - commerce/supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes

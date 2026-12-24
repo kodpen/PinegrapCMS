@@ -232,6 +232,7 @@
 - checkout-requested-arrival-date.md: Requested arrival date at checkout: which one a visitor may post, how the designed checkout refills and bounds the custom date box, where an unusable date is reported
 - checkout-state-list.md: The checkout's state as a text box and a pick list (_eo_fit_state_lists(), #6146), one state script per address (data-pg-sa-for)
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on [decision: here]
+- classic-catalog-pages.md: How the classic Catalog page (get_catalog.php) shows a group with thousands of products: 120 a page with links; order, address, title and canonical of a later page (#19914)
 - classic-catalog-search-limit.md: How many matches the classic Catalog page with Search on (get_catalog.php) prints: the best 100, the total found and a sentence that says so, in the system and in a custom layout (#19702)
 - classic-detail-sold-out-word.md: What the classic catalog detail page (get_catalog_detail.php) says about a sold-out product without an Out of Stock Message: "Out of stock" (#19342)
 - classic-order-page-kept-facts.md: What the classic receipt and My Account order pages say of a placed order later: its struck-through price, cancelled and refunded, no thanks for a cart, a receipt page with no order
@@ -389,6 +390,7 @@
 - first-parcels-abroad-hunt.md: Bug hunt of a shop that sends its first parcels abroad (2026-12-23): customs value after an order discount, a long street on the classic shipping page; what read clean, what was left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
+- four-tax-countries-hunt.md: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits [decision: here]
 - gateway-masked-keys.md: Legacy gateway keys kept plain, never drawn back on their Connections pages; a blank box keeps them; the Givex password kept only for its saved hostnames
 - geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address limit of 200 characters, what read clean against both public references, what was left [decision: decisions-made-product-258.md]
 - gift-card-balance-edit.md: Edit Gift Card writes the balance only over the one it opened with, the notes and date only over the notes it opened with; why, and what a stale save sees
@@ -1036,6 +1038,7 @@
 - subscriptions-product-name.md: Which product name a subscription shows (panel, My Account, e-mails): pg_subscription_product_name_sql(), the short description before the code; the panel keeps the code under it (#19219)
 - subscriptions-provider-keys.md: Subscriptions of a payment service without working keys: the renewal waits (no try, no customer mail), the alert names it, one period is charged once the keys are back; the old provider shown
 - subscriptions-renewal-keeps.md: What a subscription's renewal keeps: an announced price decrease on its date whatever the price does in between, the first order's language and tax details; what it does not keep [decision: here]
+- subscriptions-renewal-not-sent.md: A renewal that never reached the payment service waits (no try, no customer mail); one sent without an answer is asked about before anything else; what Stripe and iyzico answer [decision: here]
 - subscriptions-renewal-tax-rate.md: Which tax rate a subscription renewal takes: today's, as the cart would for the address it goes to, told 14 days ahead as a price change; how the renewal order's line is split [decision: decisions-made-product-316.md]
 - subscriptions-renewal-vat-id.md: A subscription sold under the reverse charge: the daily job asks VIES again about its VAT id before each charge; an id no longer confirmed is told 14 days ahead, then the renewals carry tax (#19878)
 - subscriptions-renewal.md: Renewals of store-run subscriptions (PR #3290, decided in #3183): job branch, per-row lock, renewal order, next date, 1/3/7 ladder, held rows and Stripe's paid report [decision: decisions-made-product-316.md, decisions-made-product-5.md]

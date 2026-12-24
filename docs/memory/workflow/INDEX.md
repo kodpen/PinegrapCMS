@@ -348,6 +348,7 @@
 - decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it (polls 408 to 474)
 - decisions-made-product-333.md: Decisions made, product part 333 (2026-12-24, poll 476): the owner left the tax inside a shipping charge to the architect; a buyer who pays no tax pays the charge without it, as net-base systems do
 - decisions-made-product-334.md: Decisions made, product part 334 (2026-12-24): a new gift card product starts without tax (poll 471), the sentence beside its Taxable box, the Site health hint, a saved product keeps its box
+- decisions-made-product-335.md: Decisions made, product part 335 (2026-12-24): the owner on notes pinned on the Artifact Canvas for the assistant: a pin or an area with a note, chips above the writing box, a message under them
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
@@ -425,6 +426,7 @@
 - decisions-made-schema-100.md: Decisions made, schema part 100 (2026-12-24), owner: prices stated with their tax; orders.prices_include_tax is built, the setting is a config_text row, no config column
 - decisions-made-schema-101.md: Decisions made, schema part 101 (2026-12-24), owner: a table the open version adds is created in its last shape, a beta database too is brought to it; no create-then-change inside one version
 - decisions-made-schema-102.md: Decisions made, schema part 102 (2026-12-24, poll 475), owner: a tax exemption is a certificate on the contact card, by country and state, with a last day; table contact_tax_exemptions
+- decisions-made-schema-103.md: Decisions made, schema part 103 (2026-12-24, poll 477), owner: a tax zone holds any number of named taxes and an order keeps each one's amount; tables tax_zone_taxes and order_tax_parts
 - decisions-made-schema-11.md: Decisions list, schema part 11 (2026-11-05 on): the access_scopes column of api_devices for a narrower scope asked on an OAuth refresh
 - decisions-made-schema-12.md: Decisions list, schema part 12 (2026-11-07 on): note groups, places, shares and PIN locks for Workspace notes (step N0); the agent registry and channel-agent tables (agent channel A3)
 - decisions-made-schema-13.md: Decisions list, schema part 13 (2026-11-08 on): agent channel switch (AC); channel memory and agent mark (A5); A7 undo; GitHub channel links (G2); carrier service on a shipping method (R2)

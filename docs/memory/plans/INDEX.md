@@ -53,6 +53,7 @@
 - canvas-drawing-quality-steps.md: CQ1-CQ4 of plans/canvas-drawing-quality.md: an svg layer painted whole, a save that names lost layers, words apart for agents, an agent's save into Files that keeps its words
 - canvas-drawing-quality-trials.md: What the Artifact Canvas made of one scene on 2026-12-23: an SVG in one layer, split, words added after, own layers only, a 3D render; the words' way into another language, with the figures
 - canvas-drawing-quality.md: Plan (owner 2026-12-23): drawings of a Claude artifact's quality on the Artifact Canvas, their words text layers a translation reaches; whole saves, words apart, a drawing recipe; steps CQ1-CQ15
+- canvas-notes-for-assistant.md: Plan (owner 2026-12-24): notes pinned on the Artifact Canvas for the assistant: a pin, an area or the chosen layers with a note, chips above the writing box, told to both assistants; steps CN1-CN4
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-connect-page.md: Plan claude-site-skills, steps KS8b and KS8c: the address box on pinegrap.com/claude that takes a person to Claude with their own site's address, the answer of the site it reads
@@ -105,6 +106,7 @@
 - merge-candidates-census.md: Plan (owner 2026-12-22): six censuses of features built twice: the two searches, log screens, submissions and Data tables, two calendars, the person card, tasks; MC1-MC6, memory only
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
+- named-tax-parts.md: Plan (owner 2026-12-24, poll 477): a tax zone holds any number of named taxes (GST + QST, CGST + SGST), an order keeps each one's amount, every paper and report names them; steps NT1-NT8
 - open-version-final-shape.md: Plan (owner 2026-12-24): 2026.11.0 creates each of its tables in its last shape; the 28 tables its own later steps change are folded into their creating steps, a check keeps it so; steps FS1-FS3
 - open-version-schema-census.md: Plan (owner 2026-12-15): before the launch, every table, column, index and row that only 2026.11.0's migration adds and nothing uses any more leaves the step that adds it
 - panel-fluent-drawing.md: Plan (2026-12-21): the panel stays fluent in a browser without graphics acceleration; steps FL1 a covered page stands still, FL2 the light drawing, FL3 the census and its test
