@@ -246,6 +246,21 @@ function test_returns_goods_left()
 	pg_assert_false(pg_return_goods_left(false, 0, '0000-00-00', '2026-10-04'), 'nothing');
 }
 
+// Within the return window the reader of sent units says "known, nothing
+// sent" of a shop that records nothing, and its buyer holds the goods: the
+// ship date that has passed lets them ask.
+function test_returns_goods_left_where_nothing_was_recorded()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+	$now = strtotime('2026-10-14 12:00:00');
+	$units = pg_units_to_send(array('type' => 'online', 'order_date' => $now - 10 * 86400), array(array('id' => 1, 'quantity' => 2)), $now, 90);
+
+	pg_assert_same(array(0, true), array($units[1]['sent'], $units[1]['known']), 'the reader does not say that it does not know');
+	pg_assert_true(pg_return_goods_left(false, $units[1]['sent'], '2026-10-06', '2026-10-14'), 'the estimate has passed: they may ask');
+	pg_assert_false(pg_return_goods_left(false, $units[1]['sent'], '2026-10-15', '2026-10-14'), 'the estimate is ahead: not yet');
+}
+
 // What is left to return on a line.
 function test_returns_returnable()
 {

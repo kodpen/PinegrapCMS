@@ -64,7 +64,10 @@ function test_merchant_push_item_in_feed_market()
 		'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0');
 	$market = array('id' => 2, 'currency' => 'EUR', 'rate' => '0.5', 'rounding' => 'none');
 
-	$item = pg_merchant_push_item($product, 8000, 'TRY', null, $market);
+	$end = date('Y-m-d', strtotime('+3 days'));
+	$offers = array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end));
+
+	$item = pg_merchant_push_item($product, 8000, 'TRY', null, $market, '', $offers);
 	pg_assert_same('EUR', $item['currency']);
 	pg_assert_same(5000, $item['price']);
 	pg_assert_same(4000, $item['sale_price'], 'the offer keeps its discount in the market');
@@ -73,7 +76,14 @@ function test_merchant_push_item_in_feed_market()
 	pg_assert_same(5500, $fixed['price'], 'the product\'s fixed price in the market wins');
 	pg_assert_same(null, $fixed['sale_price']);
 
-	pg_assert_same(pg_product_feed_market_prices(10000, 8000, null, $market)['price'], $item['price'], 'the same figure the feed writes');
+	// 20% off the fixed price, not the converted 10.00 off it, and the day
+	// that offer ends: what the feed writes for the same product.
+	$sale = pg_merchant_push_item($product, 8000, 'TRY', 5500, $market, '', $offers);
+	pg_assert_same(4400, $sale['sale_price']);
+	pg_assert_same(pg_product_feed_sale_window($end, time()), $sale['sale_window']);
+
+	$feed = pg_product_feed_priced(10000, 8000, '', 5500, $market, $offers, time());
+	pg_assert_same($feed, array_intersect_key($sale, $feed), 'the same figures the feed writes');
 }
 
 // The offer's last day goes with its price, so Merchant Center ends the sale

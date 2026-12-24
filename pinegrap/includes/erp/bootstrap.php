@@ -95,3 +95,4 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/account_sync.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settings_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_back.php');

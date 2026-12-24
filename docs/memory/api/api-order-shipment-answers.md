@@ -15,7 +15,7 @@ module: recipient_answers
 ## Which shape has an answer?
 - That of a line's `answers` (docs/memory/commerce/product-form-upload-api-csv-completion.md), declared once in `api_order_answer_schema()`. `unit` is always 1 and `file` always null: the form is filled in once per address and takes no upload.
 - The form stores a row for a field left empty; `api_order_shipment_answers_present()` leaves it out. A line's `answers` do list an empty field, with `value` "".
-- `label` is null once the field is deleted, `name` stays. A rich text answer is given as its stored markup, as on a line.
+- `label` is null once the field is deleted, `name` stays. A rich text answer is given as its markup, as on a line, with `{path}` in its links and pictures filled with the site's address (`api_order_answer_out()`, #20020).
 - The rows come from `pg_recipient_answers_rows()`, the reader of the packing slip, once per address.
 
 Tests: `tests/api_order_shipment_answers_test.php`. Related: docs/memory/commerce/gift-for-another-hunt.md, docs/memory/api/api-order-money-fields.md

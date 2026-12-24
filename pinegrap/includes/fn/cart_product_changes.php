@@ -69,6 +69,27 @@ function pg_cart_gone_line_notices($order_id)
 }
 
 /**
+ * Whether a line leaves the order because its product can no longer be sold:
+ * the product was deleted, or it is switched off (in the Recycle Bin too)
+ * and the line is in the cart. A line saved for later outlives a product that
+ * is only switched off: it can be brought back once the product is on sale
+ * again (pg_cart_restore_unavailable()). Pure.
+ *
+ * @param int|string|null $product_id products.id, null when deleted
+ * @param int|string|null $enabled    products.enabled
+ * @param int|string      $saved      order_items.saved_for_later
+ * @return bool
+ */
+function pg_cart_line_gone($product_id, $enabled, $saved)
+{
+    if ((int) $product_id <= 0) {
+        return true;
+    }
+
+    return ((int) $enabled !== 1) && ((int) $saved === 0);
+}
+
+/**
  * Takes the lines whose product can no longer be sold off a cart and keeps
  * their names, as update_order_item_prices() does when it meets one. An offer
  * and a gift card that ended are looked for with them (pg_cart_ended_look()).
@@ -86,7 +107,8 @@ function pg_cart_take_gone_lines($order_id)
     pg_cart_ended_look($order_id);
 
     $lines = (array) db_items(
-        "SELECT order_items.id, order_items.product_name, products.short_description
+        "SELECT order_items.id, order_items.product_name, products.short_description, products.id AS product_id, products.enabled,
+            " . (pg_schema_has('order_items', 'saved_for_later') ? 'order_items.saved_for_later' : '0') . " AS saved
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE
@@ -95,6 +117,10 @@ function pg_cart_take_gone_lines($order_id)
         ORDER BY order_items.id");
 
     foreach ($lines as $line) {
+        if (!pg_cart_line_gone($line['product_id'], $line['enabled'], $line['saved'])) {
+            continue;
+        }
+
         pg_cart_gone_line_keep($order_id, $line);
         remove_order_item($line['id']);
     }

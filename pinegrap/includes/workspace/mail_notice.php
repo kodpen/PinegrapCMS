@@ -114,8 +114,10 @@ function ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, $
     $holder = (int) $conversation['assignee_id'];
 
     if (($holder > 0) && ws_can_read_channel(ws_rights_for_id($holder), $channel)) {
-        // One a rule just gave them is told as given (mail_rules.php).
-        if ($opened) {
+        // One a rule just gave them is told as given (mail_rules.php). An
+        // automatic answer, a list's mail or one from an address nobody reads
+        // is not the customer writing: it stands in the conversation unread.
+        if ($opened || !empty($facts['automatic'])) {
             return array();
         }
 
@@ -174,15 +176,17 @@ function ws_mail_notice_answered($conversation)
 }
 
 /**
- * The person opened the conversation on the E-mails screen or in an app, or
- * marked all e-mails read: its line is read, as opening its channel reads it.
+ * The person opened the conversation on the Incoming e-mail screen or in an
+ * app, or marked all e-mails read: its lines are read, as opening its channel
+ * reads them. mail_unheld is about the card; mail_customer, the holder's, is
+ * one a message and about the new mail.
  *
  * @param int $user_id
  * @param int $conversation_id 0 for every conversation
  */
 function ws_mail_notice_read($user_id, $conversation_id)
 {
-    $where = "user_id = '" . (int) $user_id . "' AND read_at = 0 AND kind = 'mail_unheld'";
+    $where = "user_id = '" . (int) $user_id . "' AND read_at = 0 AND kind IN ('mail_unheld', 'mail_customer')";
 
     // The person's unread lines are few, and most often there is none.
     if ((int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE " . $where) === 0) {
@@ -190,7 +194,8 @@ function ws_mail_notice_read($user_id, $conversation_id)
     }
 
     if ((int) $conversation_id > 0) {
-        $where .= " AND message_id = '" . (int) db_value("SELECT message_id FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'") . "'";
+        $where .= " AND ((kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation_id . "'))
+            OR (kind = 'mail_unheld' AND message_id = '" . (int) db_value("SELECT message_id FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'") . "'))";
     }
 
     db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE " . $where);

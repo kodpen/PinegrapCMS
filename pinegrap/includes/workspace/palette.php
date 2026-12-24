@@ -957,14 +957,14 @@ function ws_palette_search($viewer, $q, $options = array())
     if ($read['mode'] === 'records') {
         $asked = ws_palette_record_type(ws_ref_types($viewer), $query);
 
-        if (mb_strlen($asked['query']) >= (($asked['type'] !== '') ? 1 : 2)) {
+        if (pg_search_text_length($asked['query']) >= (($asked['type'] !== '') ? 1 : 2)) {
             $out['groups'][] = ws_palette_group('records', $known['records'], ws_palette_records($viewer, $asked['query'], $limit + 1, $asked['type'], $record_kinds), $limit);
         }
 
         return $out;
     }
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return $out;
     }
 

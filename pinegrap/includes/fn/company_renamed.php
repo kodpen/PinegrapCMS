@@ -226,6 +226,46 @@ function pg_company_history_at($json, $time)
 }
 
 /**
+ * The company's name in force at a moment, for a paper drawn again that has a
+ * day of its own. Pure.
+ *
+ * @param string $json   what is kept
+ * @param int    $time
+ * @param string $today  the name of today, also given when the older one is not known
+ * @return string
+ */
+function pg_company_name_then($json, $time, $today)
+{
+    $company = pg_company_history_at($json, $time);
+    $name = ($company === null) ? '' : trim((string) $company['organization_name']);
+
+    return ($name !== '') ? $name : (string) $today;
+}
+
+/**
+ * The last second of a day by the site's clock. A paper that names only its
+ * day carries the company's details as they stood when that day ended.
+ *
+ * @param string $day  YYYY-MM-DD
+ * @return int  0 for no day
+ */
+function pg_company_day_end($day)
+{
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/D', (string) $day) ? (int) strtotime($day . ' 23:59:59') : 0;
+}
+
+/**
+ * The company's name in force at a moment, from what this site keeps.
+ *
+ * @param int $time
+ * @return string
+ */
+function pg_company_name_at($time)
+{
+    return pg_company_name_then(pg_config_text('company_history'), $time, defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '');
+}
+
+/**
  * The old texts worth looking for after a change: the name, the first address
  * line, the tax number and the e-mail address, each only when it changed and
  * is long enough not to be found in every word. The tax office is left out:

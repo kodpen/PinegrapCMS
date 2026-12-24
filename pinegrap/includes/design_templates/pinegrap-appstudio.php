@@ -204,7 +204,7 @@ $appstudio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Mobile App Developer'),
-    'version'     => '1.2.8',
+    'version'     => '1.2.9',
     'framework'   => 'bootstrap5',
     'order'       => 73,
     'icon'        => 'bi-phone',

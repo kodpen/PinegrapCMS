@@ -431,7 +431,7 @@ function erp_api_document_check($data, $names = array())
         api_fail_validation($header['error'], erp_api_document_field($header['field'], $names));
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']));
 
     if ($built['error'] !== '') {
         api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
@@ -782,7 +782,7 @@ function erp_api_invoices_issue($params)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows);
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], erp_api_document_field($built['field']));

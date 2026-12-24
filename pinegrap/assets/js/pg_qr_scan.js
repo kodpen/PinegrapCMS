@@ -2,7 +2,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * QR codes read with the camera, for any screen: a video element in, each
- * new text out. pg_qr_scan_script() (includes/fn/qr.php) prints this file.
+ * new text out; and the code in a picture that is already on the page
+ * (PgQrScan.picture() below). pg_qr_scan_script() (includes/fn/qr.php)
+ * prints this file.
  *
  *   var scanner = PgQrScan.on(video, {
  *       found: function (code) { ... },
@@ -43,6 +45,22 @@
  * reads where it can, else PgQrRead (pg_qr_read.js), loaded when the camera
  * is first opened. No picture leaves the page.
  *
+ *   PgQrScan.picture(source, why).then(function (found) { ... });
+ *
+ *   source        An image element (one still loading is waited for), a
+ *                 canvas or a file (Blob).
+ *   found         What PgQrRead.read() gives, { text, corners, ... }, the
+ *                 corners in the picture's own pixels (an image's
+ *                 naturalWidth and naturalHeight, turned as the browser
+ *                 shows it), or null. The promise is never refused.
+ *   why(reason)   Optional: called before a null. 'none' (no code was read),
+ *                 'origin' (a picture of another site, whose pixels the
+ *                 browser keeps), 'broken' (no picture, or one that did not
+ *                 load) or 'reader' (the reader's file did not load).
+ *
+ * It always reads with PgQrRead, so that the answer is the same in every
+ * browser. What is transparent counts as white.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -66,6 +84,11 @@
     var LOAD_LIMIT = 15000;
     // A locked phone ends the camera a moment before it says it is hidden.
     var ENDED_WAIT = 500;
+    // The longest side PgQrRead reads without reducing it. A larger picture
+    // is cut into squares of this side, each lying this far over the next,
+    // so that a small code is whole in one of them.
+    var CUT = 1400;
+    var OVER = 450;
 
     var REASONS = {
         NotAllowedError: 'refused',
@@ -494,5 +517,180 @@
         };
     }
 
-    window.PgQrScan = { on: on };
+    // An image element that has its picture. One the page has put off until
+    // it is scrolled to is fetched now.
+    function loaded(image) {
+        return new Promise(function (resolve, reject) {
+            var over = function () {
+                image.removeEventListener('load', over);
+                image.removeEventListener('error', over);
+
+                if (image.naturalWidth && image.naturalHeight) {
+                    resolve({ from: image, width: image.naturalWidth, height: image.naturalHeight });
+                } else {
+                    reject(new Error('broken'));
+                }
+            };
+
+            if (image.complete) {
+                over();
+
+                return;
+            }
+
+            image.addEventListener('load', over);
+            image.addEventListener('error', over);
+
+            if (image.loading === 'lazy') {
+                image.loading = 'eager';
+            }
+        });
+    }
+
+    // What can be drawn of a source, with its own size.
+    function drawable(source) {
+        if (source && (source.naturalWidth !== undefined)) {
+            return loaded(source);
+        }
+
+        if (source && source.getContext && source.width && source.height) {
+            return Promise.resolve({ from: source, width: source.width, height: source.height });
+        }
+
+        if (source && source.slice && (source.size !== undefined)) {
+            var image = new window.Image();
+            var url = window.URL.createObjectURL(source);
+            var free = function () {
+                window.URL.revokeObjectURL(url);
+            };
+
+            image.src = url;
+
+            return loaded(image).then(function (shown) {
+                shown.free = free;
+
+                return shown;
+            }, function (error) {
+                free();
+                throw error;
+            });
+        }
+
+        return Promise.reject(new Error('broken'));
+    }
+
+    // Where the cuts of a side begin, spread evenly.
+    function cuts(side) {
+        var steps = Math.ceil(Math.max(0, side - CUT) / (CUT - OVER));
+        var out = [0];
+
+        for (var i = 1; i <= steps; i++) {
+            out.push(Math.round((side - CUT) * i / steps));
+        }
+
+        return out;
+    }
+
+    // Reads one part of the picture, drawn on the canvas at this size.
+    function readPart(canvas, shown, part, width, height) {
+        canvas.width = width;
+        canvas.height = height;
+
+        var context = canvas.getContext('2d', { willReadFrequently: true });
+
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.imageSmoothingQuality = 'high';
+        // The whole picture, moved so that the part lies on the canvas: browsers
+        // do not agree in which pixels a cut of a srcset image is measured.
+        context.drawImage(shown.from, -part.x * width / part.width, -part.y * height / part.height,
+            shown.width * width / part.width, shown.height * height / part.height);
+
+        var found = window.PgQrRead.read(context.getImageData(0, 0, width, height).data, width, height);
+
+        if (found) {
+            found.corners = found.corners.map(function (corner) {
+                return { x: part.x + (corner.x * part.width / width), y: part.y + (corner.y * part.height / height) };
+            });
+        }
+
+        return found;
+    }
+
+    // The whole picture, reduced where it is large, then its cuts at full
+    // size, with a breath for the page before each.
+    function readPicture(shown) {
+        var canvas = document.createElement('canvas');
+        var scale = Math.min(1, CUT / Math.max(shown.width, shown.height));
+        var found = readPart(canvas, shown, { x: 0, y: 0, width: shown.width, height: shown.height },
+            Math.max(1, Math.round(shown.width * scale)), Math.max(1, Math.round(shown.height * scale)));
+
+        if (found || (scale === 1)) {
+            return found;
+        }
+
+        var parts = [];
+
+        cuts(shown.height).forEach(function (y) {
+            cuts(shown.width).forEach(function (x) {
+                parts.push({ x: x, y: y, width: Math.min(CUT, shown.width), height: Math.min(CUT, shown.height) });
+            });
+        });
+
+        return new Promise(function (resolve, reject) {
+            var next = function () {
+                var part = parts.shift();
+
+                try {
+                    found = readPart(canvas, shown, part, part.width, part.height);
+                } catch (error) {
+                    reject(error);
+
+                    return;
+                }
+
+                if (found || !parts.length) {
+                    resolve(found);
+                } else {
+                    window.setTimeout(next, 0);
+                }
+            };
+
+            window.setTimeout(next, 0);
+        });
+    }
+
+    function picture(source, why) {
+        var free = function () {};
+
+        return drawable(source).then(function (shown) {
+            free = shown.free || free;
+
+            return loadReader().then(function () {
+                return readPicture(shown);
+            });
+        }).then(function (found) {
+            return found || 'none';
+        }, function (error) {
+            if (error && (error.message === 'reader')) {
+                return 'reader';
+            }
+
+            return (error && (error.name === 'SecurityError')) ? 'origin' : 'broken';
+        }).then(function (found) {
+            free();
+
+            if (typeof found !== 'string') {
+                return found;
+            }
+
+            if (why) {
+                why(found);
+            }
+
+            return null;
+        });
+    }
+
+    window.PgQrScan = { on: on, picture: picture };
 }());

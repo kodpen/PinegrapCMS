@@ -100,7 +100,8 @@ function test_transfer_order_is_not_on_account_or_on_delivery()
 	$order = 'transfer_buyer_account_test_order';
 
 	pg_assert_same(true, pg_transfer_order_is_one($order(), false));
-	pg_assert_same(false, pg_transfer_order_is_one($order(), true), 'cash on delivery');
+	pg_assert_same(false, pg_transfer_order_is_one($order(array('hands_over' => 1)), true), 'cash on delivery');
+	pg_assert_same(true, pg_transfer_order_is_one($order(array('hands_over' => 0)), true), 'no goods: paid by transfer');
 	pg_assert_same(false, pg_transfer_order_is_one($order(array('erp_on_account' => 1)), false));
 	pg_assert_same(false, pg_transfer_order_is_one($order(array('payment_method' => 'Credit/Debit Card')), false));
 }

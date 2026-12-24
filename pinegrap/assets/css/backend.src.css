@@ -5326,6 +5326,7 @@ textarea.pg-fit-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #notifications .pg-bell-run .pg-gather-line-end {
   display: flex;
@@ -6824,6 +6825,9 @@ body.toolbar {
 }
 .pg-assistant-card-take > .pg-icon-button {
   flex: none;
+}
+.pg-assistant-card-take > .pg-assistant-card-row {
+  flex: 1;
 }
 .pg-assistant-card-fold {
   justify-self: start;
@@ -18372,7 +18376,8 @@ html[data-bs-theme="dark"] .ws-group-icon {
   align-items: center;
   gap: 6px;
   width: fit-content;
-  max-width: 44rem;
+  /* Never past the conversation: fit-content alone keeps the longest words. */
+  max-width: min(44rem, calc(100% - 24px));
   margin-inline: auto;
   padding: 5px;
   border-radius: var(--pg-radius-round);
@@ -18385,6 +18390,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
 /* Clear of the rail at the conversation's edge. */
 .ws-has-rail > .ws-news > .ws-news-pill {
   right: calc(12px + 34px);
+  max-width: min(44rem, calc(100% - 58px));
 }
 [dir="rtl"] .ws-has-rail > .ws-news > .ws-news-pill {
   right: 12px;
@@ -18439,10 +18445,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-news-pill > .pg-icon-button {
   flex: none;
 }
+/* The name gives way first; on a narrow conversation, where it is not
+   drawn, the button's word does. */
+.ws-news-pill > .pg-button > .ws-news-narrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ws-news-pill .ws-news-narrow {
   display: none;
 }
 @container (max-width: 575.98px) {
+  .ws-news-pill > .ws-news-go {
+    flex: none;
+  }
+  .ws-news-pill > .pg-button {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .ws-news-pill .ws-news-wide {
     display: none;
   }
@@ -18478,6 +18497,13 @@ html[data-bs-theme="dark"] .ws-group-icon {
   grid-column: 1 / -1;
   justify-self: end;
   width: min(380px, 100%);
+}
+/* fitBar() in workspace.js takes the chips' words away where the bar is
+   narrow; the still example has no script. */
+@media (max-width: 575.98px) {
+  .pg-look-example .ws-chbar-word {
+    display: none;
+  }
 }
 /* Under 576 px the tabs track takes what the chips leave and its tabs share
    the width (.pg-round). */
@@ -27356,6 +27382,7 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-pp {
   display: block;
   flex: none;
+  max-width: 100%;
   max-height: none;
   overflow: hidden;
   padding: 0;
@@ -32419,7 +32446,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   display: none;
 }
 .ws-bulk-take > .ws-change-to {
+  flex: 1;
   min-width: 0;
+}
+/* What a row of a card of work came to, in both places the card is drawn. */
+.ws-bulk-mark {
+  display: block;
+  font-weight: 400;
+  color: var(--pg-fg-2);
+}
+.ws-bulk-mark:is(.is-failed, .is-lost, .is-refused, .is-kept) {
+  color: var(--pg-danger-fg-emphasis);
+}
+.ws-bulk-mark.is-done {
+  color: var(--pg-success-fg-emphasis);
 }
 .ws-bulk-take > .pg-icon-button {
   flex: none;
@@ -43373,6 +43413,12 @@ body.pg-measure-edit .row > .order-2 > .position-sticky > .card,
   gap: 13px;
   padding: 13px 16px;
 }
+/* A row's name is read whole: a long one breaks under itself. The title's own
+   ellipsis needs a box, and an inline title ran past the card instead. */
+.pg-card-inner-row > * > .pg-list-row-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-card-inner-row + .pg-card-inner-row {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
@@ -43862,6 +43908,49 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   text-decoration: none;
   cursor: pointer;
 }
+/* Under a finger every segment is at least 44 px high, and one with an icon
+   at least 44 px wide, as its word may be hidden. The repeated class goes
+   past the lower heights a screen gives its own strip for a mouse. */
+@media (hover: none), (pointer: coarse) {
+  .pg-seg-item.pg-seg-item.pg-seg-item.pg-seg-item {
+    min-height: 44px;
+  }
+  .pg-seg-item:has(> .bi) {
+    flex-shrink: 0;
+    min-width: 44px;
+  }
+  /* The flow canvas's strip with the layout in it is higher by the segments'
+     frame, and the map standing above it as much further up. */
+  .wsf-strip:has(.wsf-layout) {
+    height: 52px;
+  }
+  .wsf-strip-lift:has(.wsf-layout) ~ .wsf-map {
+    bottom: 76px;
+  }
+  /* Beside the open side card the wider strip ends before it, its tools
+     scrolling in their row. */
+  @media (min-width: 768px) {
+    .wsf-app.wsf-side-open .wsf-strip:has(.wsf-layout) {
+      max-width: calc(100% - 350px);
+    }
+  }
+  /* My calendar's bar stays one row on a 375 px phone: the chosen view shows
+     its icon alone as the others do, its word kept for screen readers. */
+  @container ws-bar (max-width: 400px) {
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* Forced colours drop the thumb and paint this border in its place. */
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-item[aria-pressed="true"] {
+      border: 2px solid transparent;
+    }
+  }
+}
 .pg-seg-item.is-active,
 .pg-seg-item[aria-pressed="true"],
 .pg-seg-item[aria-selected="true"],
@@ -44244,10 +44333,23 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
-/* A long word breaks inside the line rather than running past its card. */
+/* What does not fit breaks inside the line rather than running past its
+   card: the text between first; the start only past 60% of the line. */
+.pg-gather-line > b,
+.pg-gather-line > strong {
+  flex: none;
+  max-width: 60%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-gather-line > .text-break {
   min-width: 0;
   white-space: normal;
+}
+.pg-gather-line > span:not(.pg-gather-line-end) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pg-gather-line-end {
   margin-left: auto;
@@ -45859,6 +45961,16 @@ textarea.pg-campaign-text {
 .pg-messages-note {
   margin-bottom: 16px;
 }
+/* On a phone the note's button goes under its sentence, which it would press
+   into a narrow column. */
+@media (max-width: 575.98px) {
+  .pg-messages-note .pg-card-inner-row {
+    flex-wrap: wrap;
+  }
+  .pg-messages-note .pg-text-2 {
+    flex-basis: calc(100% - 60px);
+  }
+}
 /* Channels: inner cards two to a row, every row as high as the highest;
    the whole card is the link to its settings. */
 .pg-messages-channels {
@@ -47197,10 +47309,12 @@ textarea.pg-campaign-text {
   gap: 6px;
   margin-top: 6px;
 }
+/* The field gives way before the button beside it leaves the card. */
 .pg-wa-own {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 .pg-wa-own > .pg-input {
   width: 12rem;

@@ -229,7 +229,7 @@ function ws_step_sms_person($owner, $run)
 
     switch ($kind) {
         case 'order':
-            $row = db_item("SELECT billing_phone_number, type FROM orders WHERE id = '" . (int) $id . "'");
+            $row = db_item("SELECT billing_phone_number, billing_country, type FROM orders WHERE id = '" . (int) $id . "'");
 
             if (ws_flow_marketplace_buyer($kind, $row)) {
                 return array('number' => '', 'error' => ws_flow_marketplace_buyer_line());
@@ -246,10 +246,11 @@ function ws_step_sms_person($owner, $run)
             break;
 
         default:
-            $row = ((int) $id > 0) ? db_item("SELECT mobile_phone FROM contacts WHERE id = '" . (int) $id . "'") : null;
+            $row = ((int) $id > 0) ? db_item("SELECT mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $id . "'") : null;
     }
 
-    $number = pg_sms_number(ws_step_sms_phone_of($kind, is_array($row) ? $row : null));
+    $countries = array_merge(array(is_array($row) ? (string) ($row['billing_country'] ?? '') : ''), pg_sms_contact_countries($row));
+    $number = pg_sms_number(ws_step_sms_phone_of($kind, is_array($row) ? $row : null), $countries);
 
     if ($number === '') {
         return array('number' => '', 'error' => lang('The person of the record the run is about has no mobile number an SMS can be sent to.'));

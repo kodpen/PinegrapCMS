@@ -166,11 +166,12 @@ function api_webhook_event_payloads() {
 		'product_name'    => array('string', 'The product\'s name.'),
 		'order_number'    => array('string', 'The renewal order\'s number, empty for none.'),
 		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
-		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.')
+		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
+		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id is the cause: vat_id_not_confirmed (VAT is charged) or vat_id_confirmed (no VAT any more); null for a changed price or tax rate.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
-		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null);
+		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null, 'new_amount_reason' => null);
 	};
 
 	$credit = array(
@@ -241,7 +242,12 @@ function api_webhook_event_payloads() {
 
 	return array(
 
-		'order.created' => array('fields' => $order, 'sample' => $order_sample),
+		'order.created' => array(
+			'fields' => $order + array(
+				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
+			),
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+		),
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
@@ -471,9 +477,9 @@ function api_webhook_event_payloads() {
 		'inventory.changed' => array(
 			'fields' => array(
 				'product_id'   => array('integer', 'The product (GET /products/{id}).'),
-				'quantity'     => array('integer', 'The stock left, all locations together.'),
+				'quantity'     => array('integer', 'The stock left, all locations open to sale together.'),
 				'out_of_stock' => array('boolean', 'Whether nothing is left.'),
-				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit or bundle.')
+				'source'       => array('string', 'Only from the site\'s own writers: checkout, local_sale, cancel (a cancelled order\'s stock put back), marketplace (put back for an order the marketplace cancelled), panel (a screen, or an order restored), barcode, bulk_edit, transfer (to or from a location closed to sale), api (a location closed to sale or opened) or bundle.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'quantity' => 4, 'out_of_stock' => false, 'source' => 'checkout') + $location_sample
 		),
@@ -482,7 +488,7 @@ function api_webhook_event_payloads() {
 			'fields' => array(
 				'product_id' => array('integer', 'The product (GET /products/{id}).'),
 				'name'       => array('string', 'The product\'s name.'),
-				'quantity'   => array('integer', 'The stock left, all locations together.'),
+				'quantity'   => array('integer', 'The stock left, all locations open to sale together.'),
 				'threshold'  => array('integer', 'The low-stock threshold it fell to or below.')
 			) + $location,
 			'sample' => array('product_id' => 215, 'name' => 'Ceramic mug', 'quantity' => 4, 'threshold' => 5) + $location_sample
@@ -653,6 +659,15 @@ function api_webhook_event_payloads_site() {
 				'consent' => array('object', 'The answer: id, channel, purpose, status, source and created_at (UTC).')
 			),
 			'sample' => array('id' => 884, 'consent' => array('id' => 3120, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted', 'source' => 'checkout', 'created_at' => '2026-11-17T09:12:00Z'))
+		),
+
+		'affiliate.applied' => array(
+			'fields' => array(
+				'id'             => array('integer', 'The contact who applied (POST /affiliates/{id}/approve approves it).'),
+				'affiliate_code' => array('string', 'The code applied with.'),
+				'affiliate_name' => array('string?', 'The affiliate name applied with, null for none.')
+			),
+			'sample' => array('id' => 884, 'affiliate_code' => 'ayse10', 'affiliate_name' => 'Ayşe Demir')
 		),
 
 		'affiliate.approved' => array(

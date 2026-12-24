@@ -64,6 +64,12 @@
  * __reference_price / __reference_label tokens and the legacy catalog page
  * (pg_price_reference_catalog_items()).
  *
+ * A product's fixed price in a market is a price of its own as well: its rows
+ * have the channel 'market:<market id>' and the market's currency, queued by
+ * the one writer of market_prices (pg_price_history_market_queue()) and, for
+ * offers, written by the same pass. There 'initial' says that the price
+ * before the row is not in the channel.
+ *
  * Once a day the general job trims the history to thirteen months
  * (pg_price_history_trim_run()): older rows go, except, in each product and
  * channel, the newest one before that point, which says what the price was
@@ -114,7 +120,8 @@ function pg_price_history_ready()
 /**
  * The source labels a history row can carry.
  *
- * initial: the price the product had when the history began (the upgrade);
+ * initial: the price the product had when the history began (the upgrade; in
+ * a market's channel also a price set where there was no fixed one);
  * panel: a screen of the panel, the Workspace included; import: a product
  * import file; api: the external API and the MCP tools; offer: the general
  * job's record of what the open offers made the price; erp is kept for a
@@ -151,8 +158,8 @@ function pg_price_history_source($source)
 }
 
 /**
- * The channel name to store, or null when it is not one: 'web', 'pos' or
- * 'marketplace:<code>' with a lower-case code. Only names of this shape reach
+ * The channel name to store, or null when it is not one: 'web', 'pos',
+ * 'market:<market id>' or 'marketplace:<code>' with a lower-case code. Only names of this shape reach
  * a statement, so they are written into it without escaping.
  *
  * @param mixed $channel
@@ -164,7 +171,7 @@ function pg_price_history_channel($channel)
         return null;
     }
 
-    return (preg_match('/^(web|pos|marketplace:[a-z0-9_-]{1,40})$/', $channel) === 1) ? $channel : null;
+    return (preg_match('/^(web|pos|market:[1-9][0-9]{0,9}|marketplace:[a-z0-9_-]{1,40})$/D', $channel) === 1) ? $channel : null;
 }
 
 /**
@@ -552,13 +559,13 @@ function pg_price_history_record($product_ids, $source)
 
 /**
  * The products queued by bulk writers and not written yet, per source label,
- * and whether the end-of-request flush is registered.
+ * the changed prices in markets (pg_price_history_market_queue()), and whether the end-of-request flush is registered.
  *
  * @return array
  */
 function &pg_price_history_queue_state()
 {
-    static $state = array('ids' => array(), 'shutdown' => false);
+    static $state = array('ids' => array(), 'markets' => array(), 'shutdown' => false);
 
     return $state;
 }
@@ -581,13 +588,7 @@ function pg_price_history_queue($product_ids, $source)
         $state['ids'][$source][$id] = true;
     }
 
-    // exit() and output_error() end the request inside a loop; the functions
-    // registered here still run, and so does the end of a request that ran
-    // out of time.
-    if (!$state['shutdown']) {
-        $state['shutdown'] = true;
-        register_shutdown_function('pg_price_history_flush');
-    }
+    pg_price_history_flush_at_end();
 
     if (isset($state['ids'][$source]) && (count($state['ids'][$source]) >= PG_PRICE_HISTORY_CHUNK)) {
         pg_price_history_flush();
@@ -595,7 +596,173 @@ function pg_price_history_queue($product_ids, $source)
 }
 
 /**
- * Record every queued product and empty the queue.
+ * Register the flush for the end of the request, once: exit() and
+ * output_error() end the request inside a loop; the functions registered here
+ * still run, and so does the end of a request that ran out of time.
+ *
+ * @return void
+ */
+function pg_price_history_flush_at_end()
+{
+    $state = &pg_price_history_queue_state();
+
+    if (!$state['shutdown']) {
+        $state['shutdown'] = true;
+        register_shutdown_function('pg_price_history_flush');
+    }
+}
+
+/**
+ * Queue a product's changed fixed price in a market, written with the queue
+ * (pg_price_history_flush()) as rows of the channel 'market:<market id>'. The
+ * history keeps what a visitor is charged, so a price typed with decimals in
+ * a currency that has none is taken in whole units.
+ *
+ * @param int      $product_id
+ * @param int      $market_id
+ * @param int|null $old        the fixed price before, null for none
+ * @param int      $price      minor units of the market's currency
+ * @param string   $currency   the market's currency code
+ * @param string   $source     one of pg_price_history_sources()
+ * @param bool     $new        the product is being made: it had no price before
+ * @return void
+ */
+function pg_price_history_market_queue($product_id, $market_id, $old, $price, $currency, $source, $new = false)
+{
+    $step = pg_currency_minor_step($currency);
+    $old = ($old === null) ? null : (int) pg_round_to_step((int) $old, $step);
+    $price = (int) pg_round_to_step((int) $price, $step);
+
+    if ($old === $price) {
+        return;
+    }
+
+    $state = &pg_price_history_queue_state();
+    $state['markets'][] = array(
+        'product_id' => (int) $product_id,
+        'channel' => 'market:' . (int) $market_id,
+        'old' => $old,
+        'price' => $price,
+        'currency' => $currency,
+        'changed_at' => time(),
+        'source' => pg_price_history_source($source),
+        'new' => (bool) $new,
+    );
+
+    pg_price_history_flush_at_end();
+
+    if (count($state['markets']) >= PG_PRICE_HISTORY_CHUNK) {
+        pg_price_history_flush();
+    }
+}
+
+/**
+ * The history rows of changed fixed prices. A price that stood before its
+ * channel had a row is written first, as 'initial'. So is a price set where
+ * the product was sold at its converted price: what it cost before is not in
+ * the channel, and no window may read over it. Only a product made with its
+ * price has its whole life there. Pure.
+ *
+ * @param array $moves pg_price_history_market_queue() entries, in order
+ * @param array $known 'product id channel' => true for a channel with rows
+ * @return array  rows of product_id, channel, price, currency, changed_at, source
+ */
+function pg_price_history_market_rows(array $moves, array $known)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        $key = $move['product_id'] . ' ' . $move['channel'];
+        $row = array_intersect_key($move, array('product_id' => 1, 'channel' => 1, 'price' => 1, 'currency' => 1, 'changed_at' => 1, 'source' => 1));
+
+        if (($move['old'] !== null) && !isset($known[$key])) {
+            $rows[] = array('price' => $move['old'], 'source' => 'initial') + $row;
+        } elseif (($move['old'] === null) && !$move['new']) {
+            $row['source'] = 'initial';
+        }
+
+        $rows[] = $row;
+        $known[$key] = true;
+    }
+
+    return $rows;
+}
+
+/**
+ * The statement that writes history rows of several channels, '' when one is
+ * not a row the history keeps or there is none.
+ *
+ * @param array $rows pg_price_history_market_rows()
+ * @return string
+ */
+function pg_price_history_rows_sql(array $rows)
+{
+    $values = array();
+
+    foreach ($rows as $row) {
+        $channel = pg_price_history_channel($row['channel']);
+
+        if (($channel === null) || !in_array($row['source'], pg_price_history_sources(), true)) {
+            return '';
+        }
+
+        $values[] = "('" . (int) $row['product_id'] . "', '" . $channel . "', '" . (int) $row['price'] . "', '"
+            . pg_price_history_currency_code($row['currency']) . "', '" . (int) $row['changed_at'] . "', '" . $row['source'] . "')";
+    }
+
+    return !$values ? '' : "INSERT INTO product_price_history (product_id, channel, price, currency, changed_at, source) VALUES "
+        . implode(', ', $values);
+}
+
+/**
+ * Write the queued changes of fixed prices, two statements for all of them.
+ *
+ * @param array $moves
+ * @return int  the rows written
+ */
+function pg_price_history_market_write(array $moves)
+{
+    if (!$moves || !class_exists('db', false) || empty(db::$con) || !pg_price_history_ready()) {
+        return 0;
+    }
+
+    $known = array();
+    $ids = array();
+
+    foreach ($moves as $move) {
+        if ($move['old'] !== null) {
+            $ids[$move['product_id']] = true;
+        }
+    }
+
+    if ($ids) {
+        $result = @mysqli_query(db::$con, "SELECT DISTINCT product_id, channel
+            FROM product_price_history
+            WHERE (product_id IN (" . implode(',', array_keys($ids)) . ")) AND (channel LIKE 'market:%')");
+
+        if (!$result) {
+            pg_price_history_log_failure('reading the markets\' channels');
+            return 0;
+        }
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $known[(int) $row['product_id'] . ' ' . $row['channel']] = true;
+        }
+    }
+
+    $rows = pg_price_history_market_rows($moves, $known);
+    $sql = pg_price_history_rows_sql($rows);
+
+    if (($sql === '') || !@mysqli_query(db::$con, $sql)) {
+        pg_price_history_log_failure('writing the markets\' channels');
+        return 0;
+    }
+
+    return count($rows);
+}
+
+/**
+ * Record every queued product and changed fixed price, and empty the queue.
  *
  * @return int the rows written
  */
@@ -603,8 +770,10 @@ function pg_price_history_flush()
 {
     $state = &pg_price_history_queue_state();
     $queued = $state['ids'];
+    $markets = $state['markets'];
     $state['ids'] = array();
-    $written = 0;
+    $state['markets'] = array();
+    $written = pg_price_history_market_write($markets);
 
     foreach ($queued as $source => $ids) {
         $written += pg_price_history_record(array_keys($ids), $source);
@@ -888,6 +1057,8 @@ function pg_price_history_offer_pass_run($seconds)
                 $result['written'] += count($changes);
             }
 
+            $result['written'] += pg_price_history_offer_markets($prices);
+
             $ids = array_keys($prices);
             $state['after_id'] = (int) end($ids);
         }
@@ -898,6 +1069,115 @@ function pg_price_history_offer_pass_run($seconds)
     db("SELECT RELEASE_LOCK(" . $lock . ")");
 
     return $result;
+}
+
+/**
+ * The rows the offer pass owes one market's channel: the price an offer
+ * leaves on each fixed price where it is not the newest row's. A fixed price
+ * with no row yet is written first, as 'initial', so the offer's row is
+ * never read as the first price the product had. Pure.
+ *
+ * @param string $channel  'market:<market id>'
+ * @param string $currency the market's currency code
+ * @param array  $prices   product id => array('list' => the fixed price, 'price' => with the offers)
+ * @param array  $newest   product id => array('price', 'currency'), the newest row of each
+ * @param int    $now
+ * @return array  pg_price_history_rows_sql() rows
+ */
+function pg_price_history_offer_market_rows($channel, $currency, array $prices, array $newest, $now)
+{
+    $rows = array();
+    $row = array('channel' => $channel, 'currency' => $currency, 'changed_at' => (int) $now);
+
+    foreach ($prices as $id => $price) {
+        if (!isset($newest[$id])) {
+            $rows[] = array('product_id' => $id, 'price' => $price['list'], 'source' => 'initial') + $row;
+            $newest[$id] = array('price' => $price['list'], 'currency' => $currency);
+        }
+
+        if (pg_price_history_changes(array($id => $price['price']), array($id => $newest[$id]), $currency)) {
+            $rows[] = array('product_id' => $id, 'price' => $price['price'], 'source' => 'offer') + $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The offer pass for the fixed prices of one chunk of products, in every
+ * market that is on: what an offer leaves there is worked out as the market's
+ * pages do (pg_market_product_price_for()).
+ *
+ * @param array $prices product id => products.price
+ * @return int  the rows written
+ */
+function pg_price_history_offer_markets($prices)
+{
+    if (!$prices || !function_exists('pg_market_prices_ready') || !pg_market_prices_ready()) {
+        return 0;
+    }
+
+    $base = pg_price_history_currency();
+    $offers = pg_market_visitor_offers(false);
+    $markets = array();
+    $written = 0;
+
+    foreach ((array) db_items("SELECT fixed.market_id, fixed.product_id, fixed.price, markets.currency_code, markets.rounding,
+            (SELECT exchange_rate FROM currencies WHERE currencies.code = markets.currency_code ORDER BY currencies.id LIMIT 1) AS exchange_rate
+        FROM market_prices AS fixed
+        INNER JOIN markets ON markets.id = fixed.market_id
+        WHERE (markets.enabled = 1) AND (fixed.product_id IN (" . implode(',', pg_price_history_ids(array_keys($prices))) . "))") as $row) {
+        $market_id = (int) $row['market_id'];
+        $id = (int) $row['product_id'];
+
+        if (!isset($markets[$market_id])) {
+            $markets[$market_id] = array(
+                'state' => pg_market_cart_state_for($market_id, $row['currency_code'], $row['exchange_rate'], $row['rounding'], $base),
+                'currency' => pg_market_price_currency($row),
+                'prices' => array(),
+            );
+        }
+
+        // A currency without a rate: its market is sold in the base one.
+        if ($markets[$market_id]['state'] !== null) {
+            $markets[$market_id]['prices'][$id] = pg_market_product_price_for($markets[$market_id]['state'], $prices[$id], (int) $row['price'], $offers[$id] ?? array());
+        }
+    }
+
+    foreach ($markets as $market_id => $market) {
+        if (!$market['prices']) {
+            continue;
+        }
+
+        $channel = 'market:' . $market_id;
+        $result = @mysqli_query(db::$con, pg_price_history_newest_sql(array_keys($market['prices']), $channel));
+
+        if (!$result) {
+            pg_price_history_log_failure('reading a market\'s channel for the offer pass');
+            continue;
+        }
+
+        $newest = array();
+
+        while ($row = mysqli_fetch_assoc($result)) {
+            $newest[(int) $row['product_id']] = $row;
+        }
+
+        $rows = pg_price_history_offer_market_rows($channel, $market['currency'], $market['prices'], $newest, time());
+
+        if (!$rows) {
+            continue;
+        }
+
+        if (!@mysqli_query(db::$con, pg_price_history_rows_sql($rows))) {
+            pg_price_history_log_failure('writing the offer prices of a market');
+            continue;
+        }
+
+        $written += count($rows);
+    }
+
+    return $written;
 }
 
 /* ------------------------------------------------------------------ *
@@ -1786,7 +2066,10 @@ function pg_price_history_page_since_sql($ids, $channel, $now)
  * are grouped by product here.
  *
  * For a visitor in a market an item's 'list' (products.price) tells what the
- * page shows there, and pg_market_reference_for() settles the figure.
+ * page shows there. A product with a fixed price there has its history on the
+ * market's own channel, in the market's currency; a compare-at price is a
+ * base figure and is left out beside it. The others keep the base figures
+ * (pg_market_reference_for()).
  *
  * @param array    $items product id => array('price' => minor units shown, 'reduced' => bool, 'list' => minor units before the offer)
  * @param int|null $now   unix time; null for the request's time
@@ -1799,6 +2082,7 @@ function pg_price_reference_page($items, $now = null)
     }
 
     $market = array();
+    $fixed = array();
 
     pg_market_prices_read(array_keys($items));
 
@@ -1806,6 +2090,11 @@ function pg_price_reference_page($items, $now = null)
         if (isset($item['list'])) {
             $market[$id] = pg_product_price_shown($id, $item['list']);
             $items[$id]['reduced'] = $market[$id]['price'] < $market[$id]['list'];
+
+            if (pg_market_fixed_price(VISITOR_MARKET_ID, $id) !== null) {
+                $fixed[$id] = array('price' => $market[$id]['price']) + $items[$id];
+                unset($items[$id]);
+            }
         }
     }
 
@@ -1813,11 +2102,18 @@ function pg_price_reference_page($items, $now = null)
 
     foreach (pg_price_reference_page_base($items, $now) as $id => $reference) {
         if (isset($market[$id])) {
-            $reference = pg_market_reference_for($reference, $market[$id]['price'], pg_market_fixed_price(VISITOR_MARKET_ID, $id) !== null);
+            $reference = pg_market_reference_for($reference, $market[$id]['price']);
         }
 
-        if ($reference !== null) {
-            $out[$id] = $reference;
+        $out[$id] = $reference;
+    }
+
+    if ($fixed && (pg_price_reference_rule() !== 'manual')) {
+        $state = pg_market_visitor_state();
+        $currency = ($state['code'] !== '') ? $state['code'] : pg_price_history_currency();
+
+        foreach (pg_price_reference_lowest($fixed, pg_price_reference_rule(), $now, 'market:' . (int) VISITOR_MARKET_ID, $currency) as $id => $reference) {
+            $out[$id] = $reference + array('market' => true);
         }
     }
 
@@ -1866,6 +2162,25 @@ function pg_price_reference_page_base($items, $now = null)
         return $out;
     }
 
+    return pg_price_reference_lowest($items, $rule, $now, PG_PRICE_HISTORY_WEB, pg_price_history_currency());
+}
+
+/**
+ * The reference prices of a page under a lowest_* rule, from one channel's
+ * rows: product id => pg_price_history_reference(), only for the products
+ * shown at a reduced price.
+ *
+ * @param array    $items    product id => array('price' => the price shown, in $currency, 'reduced' => bool)
+ * @param string   $rule
+ * @param int|null $now
+ * @param string   $channel  'web' or 'market:<market id>'
+ * @param string   $currency the currency the channel's prices are in now
+ * @return array
+ */
+function pg_price_reference_lowest($items, $rule, $now, $channel, $currency)
+{
+    $now = ($now === null) ? time() : (int) $now;
+    $out = array();
     $reduced = array();
 
     foreach ($items as $id => $item) {
@@ -1881,18 +2196,24 @@ function pg_price_reference_page_base($items, $now = null)
     }
 
     $days = pg_price_history_reference_rules();
-    $currency = pg_price_history_currency();
-    $since = db_value(pg_price_history_page_since_sql($reduced, 'web', $now));
+    $since = db_value(pg_price_history_page_since_sql($reduced, $channel, $now));
     $start = min(is_numeric($since) ? (int) $since : $now, $now) - $days[$rule] * 86400;
     $by_product = array();
-    $move = pg_price_history_move();
+    // The shop's move to another base currency carried products.price over; a
+    // market's prices stayed in its own.
+    $move = ($channel === PG_PRICE_HISTORY_WEB) ? pg_price_history_move() : null;
 
-    foreach ((array) db_items(pg_price_history_window_sql($reduced, 'web', $start, $now + 1)) as $row) {
+    foreach ((array) db_items(pg_price_history_window_sql($reduced, $channel, $start, $now + 1)) as $row) {
         $by_product[(int) $row['product_id']][] = pg_price_history_rebased($row, $move, $currency);
     }
 
     foreach ($reduced as $id) {
         $rows = isset($by_product[$id]) ? $by_product[$id] : array();
+
+        if ($channel !== PG_PRICE_HISTORY_WEB) {
+            $rows = pg_price_history_since_initial($rows);
+        }
+
         $end = pg_price_history_reference_window_end($rows, $now, $items[$id]['price'], $currency);
         $reference = pg_price_history_reference($rows, $items[$id]['price'], $rule, $end, null, $currency);
 
@@ -1902,6 +2223,32 @@ function pg_price_reference_page_base($items, $now = null)
     }
 
     return $out;
+}
+
+/**
+ * A product's rows on a market's channel from the newest 'initial' one on. A
+ * fixed price taken off leaves no row, and one set again begins with an
+ * 'initial' row: the product sold at its converted price in between, so the
+ * rows before it say nothing about a window that reaches over the gap. Pure.
+ *
+ * @param array $rows id, changed_at, source, any order
+ * @return array
+ */
+function pg_price_history_since_initial(array $rows)
+{
+    $from = null;
+
+    foreach ($rows as $row) {
+        $at = array('time' => (int) $row['changed_at'], 'id' => (int) $row['id']);
+
+        if (($row['source'] === 'initial') && (($from === null) || pg_price_history_row_before($from, $at))) {
+            $from = $at;
+        }
+    }
+
+    return ($from === null) ? $rows : array_values(array_filter($rows, function ($row) use ($from) {
+        return !pg_price_history_row_before(array('time' => (int) $row['changed_at'], 'id' => (int) $row['id']), $from);
+    }));
 }
 
 /**

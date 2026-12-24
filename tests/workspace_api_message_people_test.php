@@ -102,11 +102,11 @@ function test_ws_api_message_read_receipts()
 {
 	$hidden = ws_api_message_read_receipts(null);
 
-	pg_assert_same(array('listed' => false, 'read' => array(), 'unread' => array()), $hidden, 'somebody who may not list them');
+	pg_assert_same(array('listed' => false, 'read' => array(), 'unread' => array(), 'joined_later' => array()), $hidden, 'somebody who may not list them');
 
 	$shown = ws_api_message_read_receipts(array(
 		'read'   => array(array('id' => 4, 'name' => 'Ayla', 'avatar' => 'x', 'time' => 'now', 'at' => 1700000000)),
-		'unread' => array(array('id' => 5, 'name' => 'Bora', 'avatar' => 'y')),
+		'unread' => array(array('id' => 5, 'name' => 'Bora', 'avatar' => 'y'), array('id' => 6, 'name' => 'Cem', 'joined_later' => true)),
 	));
 
 	pg_assert_same(array_keys(ws_api_message_read_receipts_schema()), array_keys($shown));
@@ -118,7 +118,8 @@ function test_ws_api_message_read_receipts()
 
 	$older = ws_api_message_read_receipts(array('read' => array(array('id' => 4, 'name' => 'Ayla', 'at' => 1700000000, 'before_change' => true))));
 	pg_assert_same(true, $older['read'][0]['before_change'], 'a receipt older than the last edit');
-	pg_assert_same(array(array('user_id' => 5, 'name' => 'Bora')), $shown['unread']);
+	pg_assert_same(array(array('user_id' => 5, 'name' => 'Bora'), array('user_id' => 6, 'name' => 'Cem')), $shown['unread']);
+	pg_assert_same(array(6), $shown['joined_later'], 'who nothing reminds, as they joined after an old request');
 }
 
 // ws_ack_people() keeps each receipt's moment, which read_at gives: the

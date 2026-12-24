@@ -221,7 +221,7 @@ $support_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your support request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your support request'), 'subject'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('ticket_detail'),

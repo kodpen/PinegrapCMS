@@ -685,26 +685,24 @@ function ws_digest_sheet_mail($asker, $now, $agent = 'ai')
  * @param array $known paid (orders.paid_at is there), short
  *                     (orders.gift_card_short is there), cod
  *                     (pg_cod_event_on()), on_account
- *                     (orders.erp_on_account is there), scope
+ *                     (orders.erp_on_account is there), parcels
+ *                     (pg_shipment_rows_ready()), scope
  *                     (pg_dashboard_ops_shipping_scope(), null when the shop
  *                     ships nothing)
  * @return array awaiting (its payment is waited for as the orders list says),
- *               cod (its money comes with the parcel), parcel (one of its
- *               parcels is not shipped yet, as the Operations Desk counts)
+ *               cod (its money comes with the parcel), parcel (it is to
+ *               ship, as the orders list and the Operations Desk count)
  */
 function ws_digest_sheet_order_conditions($now, $known)
 {
-    $parcel = '(0 = 1)';
-
-    if (!empty($known['scope'])) {
-        $parcel = "(orders.status IN ('complete', 'exported') AND orders.type = 'online' AND EXISTS (SELECT 1 FROM ship_tos
-                INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-                WHERE ship_tos.order_id = orders.id AND ship_tos.complete = '1'
-                    AND order_items.quantity > order_items.shipped_quantity" . $known['scope']['sql'] . "))";
-    }
+    $paid = !empty($known['paid']);
+    $today = date('Y-m-d', (int) $now);
+    $parcel = !empty($known['scope'])
+        ? pg_order_list_quick_sql('to_ship', $today, $paid, !empty($known['parcels']), !empty($known['short']), !empty($known['cod']), !empty($known['on_account']))
+        : '(0 = 1)';
 
     return array(
-        'awaiting' => pg_order_list_quick_sql('awaiting_payment', date('Y-m-d', (int) $now), !empty($known['paid']), false, !empty($known['short'])),
+        'awaiting' => pg_order_list_quick_sql('awaiting_payment', $today, $paid, false, !empty($known['short'])),
         'cod'      => pg_order_is_cod_sql(!empty($known['cod']), !empty($known['on_account'])),
         'parcel'   => $parcel,
     );
@@ -796,6 +794,7 @@ function ws_digest_sheet_orders($asker, $now)
         'short'      => pg_order_gift_card_short_ready(),
         'cod'        => pg_cod_event_on(),
         'on_account' => pg_schema_has('orders', 'erp_on_account'),
+        'parcels'    => pg_shipment_rows_ready(),
         'day_off'    => 'ws_day_off',
         'scope'      => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING) ? pg_dashboard_ops_shipping_scope() : null,
     );

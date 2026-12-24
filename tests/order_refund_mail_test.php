@@ -77,11 +77,11 @@ function test_order_refund_mail_reads_the_dialog()
 
 function test_order_refund_mail_needs_an_address()
 {
-	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'online', 'billing_email_address' => ' ')) !== '', 'no address');
-	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'local')) !== '', 'a counter sale');
-	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'marketplace', 'billing_email_address' => 'relay@example.com')) !== '', 'the marketplace tells its buyer');
+	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'online'), '') !== '', 'no address');
+	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'local'), '') !== '', 'a walk-in counter sale');
+	pg_assert_true(pg_order_refund_mail_refusal(array('type' => 'marketplace'), 'relay@example.com') !== '', 'the marketplace tells its buyer');
 
-	$fields = pg_order_refund_mail_fields('', pg_order_refund_mail_refusal(array('type' => 'online', 'billing_email_address' => '')));
+	$fields = pg_order_refund_mail_fields('', pg_order_refund_mail_refusal(array('type' => 'online'), ''));
 	pg_assert_same(false, strpos($fields, 'refund_tell_buyer'), 'the box is not offered');
 	pg_assert_contains(h(lang('The order has no e-mail address, so the buyer cannot be told by e-mail.')), $fields, 'the reason stands there');
 }

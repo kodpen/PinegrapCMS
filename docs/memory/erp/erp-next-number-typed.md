@@ -28,7 +28,7 @@ description: "The Next invoice number box in Site Settings › Accounting › Do
 - A number typed earlier goes along to an unused series or shape chosen in a later save; a new year begins at 1.
 
 ## What is left?
-- A document dated in an earlier year counts in that year's own row, which the box does not show. A fiscal year that does not start in January is a plan of its own; the year comes from `erp_number_years()` alone.
+- A document dated in an earlier year counts in that year's own row, which the box does not show. The box is for the current fiscal year in the `year` shape (`erp-fiscal-year-numbers.md`).
 - The API and MCP do not set the series, so not the number either.
 
 Tests: `tests/erp_next_number_typed_test.php`. Related: docs/memory/erp/erp-document-numbering.md, docs/memory/erp/erp-series-clash.md, docs/memory/erp/erp-start-mid-year-hunt.md

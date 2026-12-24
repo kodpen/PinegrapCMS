@@ -73,7 +73,8 @@ foreach ($sales as $id => $sale) {
 function db_items($sql) { global $pdo; return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
-function pg_schema_has($table, $column = '') { return true; }
+// This shop sells nothing on pre-order: its order lines have no such columns.
+function pg_schema_has($table, $column = '') { return !in_array($column, array('preorder', 'preorder_date', 'access_from'), true); }
 function pg_page_type_live_row($type) { return array('page_id' => 1); }
 function get_page_type_url($type) { return '/my-order'; }
 function prepare_form_data_for_output($data) { return $data; }
@@ -81,6 +82,8 @@ function pg_folder_private_access($folder_id, $user_id, $role) {
 	$until = pg_order_access_ended_until($folder_id, $user_id);
 	return array('expired' => ($until !== '') && ($until < '2026-12-24'));
 }
+// functions.php loads it for a page or a mail, a file request goes without.
+if (!$file_request) { require_once PG_FUNCTIONS_DIR . '/includes/fn/preorder.php'; }
 require PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_paid_mail.php';

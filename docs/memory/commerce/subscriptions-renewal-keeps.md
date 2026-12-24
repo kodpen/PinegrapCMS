@@ -17,7 +17,7 @@ module: subscription_renewal
 - No legal documents are copied to it: the customer accepted them on the first order (`decisions-made-product-83.md`).
 
 ## Which tax details does it take over?
-- `tax_exempt` and the VAT id with its check (`pg_subscription_renewal_tax_columns()`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
+- The ticked tax-exempt box, and the VAT id with its latest check while VIES confirms it (`subscriptions-renewal-vat-id.md`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
 
 ## What does it not keep?
 - The card's type and last digits, the campaign and affiliate codes and the newsletter tick: they belong to the visit of the first order.

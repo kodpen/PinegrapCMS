@@ -203,7 +203,7 @@ function test_sms_consent_checkout_screens()
 	foreach (array('billing_information.php', 'express_order.php', 'submit_order.php') as $file) {
 		$source = $read($file);
 		pg_assert_true(strpos($source, "'opt_in_sms', 'opt_in_sms_shown'") !== false, $file . ': reads the box and its mark');
-		pg_assert_true(strpos($source, "pg_consent_checkout_sms_answers(\$liveform->get_field_value('opt_in_sms_shown'), \$ghost, \$liveform->get_field_value('billing_phone_number'), \$liveform->get_field_value('opt_in_sms'))") !== false, $file . ': written with the e-mail answer');
+		pg_assert_true(strpos($source, "pg_consent_checkout_sms_answers(\$liveform->get_field_value('opt_in_sms_shown'), \$ghost, \$liveform->get_field_value('billing_phone_number'), \$liveform->get_field_value('opt_in_sms'), \$liveform->get_field_value('billing_country'))") !== false, $file . ': written with the e-mail answer');
 	}
 
 	$bi = $read('includes/fn/widgets_billing_information.php');

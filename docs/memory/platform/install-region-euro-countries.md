@@ -23,6 +23,6 @@ module: install_region
 - Spain: the Canary Islands (Las Palmas, Santa Cruz de Tenerife), Ceuta and Melilla. The tax zone names the other 48 provinces, so an address there pays 0. With "Rates by the buyer's country" on they would take 21 %: the shop then needs a zone of 0 for them.
 - France's overseas departments (GP, MQ, RE, GF, YT) are countries of their own in the list and are in neither zone: no order is shipped there until the shop adds a shipping zone, and a tax zone for GP, MQ and RE (8.5 %; GF and YT have no VAT).
 - Germany: Büsingen and Heligoland are outside the VAT area but have no code of their own, and pay the German rate. No zone can tell them apart (a zone knows no postal code), and adding them as states would make every German buyer pick a state: the shop settles such an order by hand.
-- The shipping zone holds the whole country, the islands at the same sample price: the shop checks it.
+- The shipping zone holds the whole country, the islands at the same sample price: All Shipping Methods says it is a sample until the shop saves it (`ui/launch-journey-taxes-shipping.md`).
 
 Related: docs/memory/platform/install-region-files.md, docs/memory/platform/install-region-built.md, docs/memory/commerce/tax-eu-standard-rate.md, docs/memory/commerce/zone-whole-country.md

@@ -12,6 +12,7 @@ description: Start file for the gift-card-* files: what a gift card is, the scre
 - Add / Edit Gift Card, one shared Gift Card Options card: `ui/gift-card-shared-form.md`; the balance written only over the one the screen opened with: `gift-card-balance-edit.md`; store credit on these screens: `gift-card-screens-store-credit.md`.
 - Site Log names a card by its last four characters: `gift-card-code-in-site-log.md`.
 - The product screen's Email Gift Card variables: `gift-card-email-variables.md`.
+- The product screen's Taxable box for a gift card and the Site health hint: `gift-card-product-tax.md`.
 
 ## Which rules bind a gift card on a cart and an order?
 - At most 100 units a line: `gift-card-line-quantity-limit.md`.

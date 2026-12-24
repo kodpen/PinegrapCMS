@@ -170,7 +170,7 @@
         <?php if ($quick_add['quantity']): ?>
             <div id="quick_add_quantity_row" class="form-group col-sm-3">
                 <label for="quick_add_quantity">Qty</label>
-                <input type="number" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
+                <input type="text" inputmode="numeric" autocomplete="off" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
             </div>
         <?php endif ?>
 
@@ -925,7 +925,7 @@
                                                                 Qty
                                                             </label>
 
-                                                            <input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
 
                                                         </div>
 
@@ -1821,7 +1821,7 @@
                                                                 Qty
                                                             </label>
 
-                                                            <input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" class="form-control" style="min-width: 5em">
 
                                                         </div>
 

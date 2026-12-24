@@ -1,0 +1,177 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The record a comment e-mail is about, by name: in the subject the page's
+ * comment settings give it, and in the e-mail's text (^^__comments_item_name^^
+ * of a comments widget). The name is typed by a member, so what goes into the
+ * subject is one line without direction marks, cut at a word.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+// A module of functions.php: comment_mail_subject.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The longest subject of a comment e-mail, and the longest name in its text.
+const PG_COMMENT_MAIL_LINE_MAX = 150;
+
+/**
+ * A design template's subject for a page's comment e-mail: its sentence, then
+ * the record's field ("There is a new reply: ^^title^^"), with the colon as
+ * the language writes it. An empty field leaves the sentence alone, or names
+ * the record by $fallback. Pure but for the translation.
+ *
+ * @param string $sentence translated
+ * @param string $field    name of a field of the page's form
+ * @param string $fallback name of another field, for a $field that may be empty
+ * @return string
+ */
+function pg_comment_mail_subject($sentence, $field, $fallback = '')
+{
+    $named = function ($name) {
+        return lang(array('string' => '{var:1}: {var:2}', 'vars' => array('', '^^' . $name . '^^')));
+    };
+
+    return $sentence . '[[' . $named($field) . (($fallback !== '') ? '||' . $named($fallback) : '') . ']]';
+}
+
+/**
+ * A text as one line of at most $max characters. Line breaks, tabs, control
+ * characters and runs of blanks are one space; the marks that turn the
+ * direction of what follows them go, as the cut could leave one open. A
+ * longer text ends at the last whole word with "…"; a word too long for the
+ * line is cut between two characters as they are read, never inside an emoji
+ * or a letter and its accent. Pure.
+ *
+ * @param mixed $text
+ * @param int   $max
+ * @return string
+ */
+function pg_comment_mail_line($text, $max = PG_COMMENT_MAIL_LINE_MAX)
+{
+    $text = is_scalar($text) ? (string) $text : '';
+    $line = preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', '', $text);
+
+    // Not UTF-8: only the bytes a header may not hold are taken out.
+    if (!is_string($line)) {
+        return trim((string) preg_replace('/[\x00-\x20\x7F]+/', ' ', $text));
+    }
+
+    $line = trim((string) preg_replace('/[\p{Z}\p{Cc}]+/u', ' ', $line));
+
+    if (mb_strlen($line, 'UTF-8') <= $max) {
+        return $line;
+    }
+
+    // One character more than fits tells whether the last word is whole.
+    $cut = mb_substr($line, 0, $max, 'UTF-8');
+    $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+
+    if (($space !== false) && ($space >= $max / 2)) {
+        $cut = mb_substr($cut, 0, $space, 'UTF-8');
+    } else {
+        $cut = '';
+        $length = 0;
+        // A flag's two halves or one character, with its accents, its skin
+        // tone and what a joiner ties to it. PCRE's \X takes a run of emoji
+        // for one character.
+        preg_match_all('/(?:[\x{1F1E6}-\x{1F1FF}]{2}|.)(?:\p{M}|[\x{1F3FB}-\x{1F3FF}]|\x{200D}.?)*/us', mb_substr($line, 0, $max * 2, 'UTF-8'), $read);
+
+        foreach ($read[0] as $character) {
+            $length += mb_strlen($character, 'UTF-8');
+
+            if ($length > $max - 1) {
+                break;
+            }
+
+            $cut .= $character;
+        }
+    }
+
+    return preg_replace('/[\s,.;:\-]+$/u', '', $cut) . "\u{2026}";
+}
+
+/**
+ * The subject of a record's comment e-mail: its fields filled in, as one line.
+ *
+ * @param int    $page_id the page the thread belongs to
+ * @param int    $form_id the record
+ * @param string $subject as the page's comment settings keep it
+ * @return string
+ */
+function pg_comment_mail_subject_filled($page_id, $form_id, $subject)
+{
+    return pg_comment_mail_line(get_variable_submitted_form_data_for_content($page_id, $form_id, $subject, false));
+}
+
+/**
+ * The part of a subject that names the record, as a text to fill in: the
+ * field of its first [[…]], with the field after || when it has one, else its
+ * first field. '' for a subject without a field. Pure.
+ *
+ * @param mixed $subject
+ * @return string
+ */
+function pg_comment_mail_name_fields($subject)
+{
+    $subject = is_string($subject) ? $subject : '';
+
+    if (preg_match('/\[\[[^\]]*?\^\^([^\^\]|]+)\^\^[^\]|]*(?:\|\|[^\]]*?\^\^([^\^\]|]+)\^\^[^\]]*)?\]\]/u', $subject, $match)) {
+        return '[[^^' . $match[1] . '^^' . (isset($match[2]) ? '||^^' . $match[2] . '^^' : '') . ']]';
+    }
+
+    return preg_match('/\^\^([^\^]+)\^\^/u', $subject, $match) ? '^^' . $match[1] . '^^' : '';
+}
+
+/**
+ * What a comment e-mail's text calls the thread it is about: a product, group
+ * or event by its name; a record by what the page's comment subject names it
+ * by, else by the title its record page gives it; a page by its title. ''
+ * when it has none.
+ *
+ * @param int    $page_id
+ * @param string $item_type comments.item_type
+ * @param int    $item_id
+ * @return string
+ */
+function pg_comment_mail_item_name($page_id, $item_type, $item_id)
+{
+    if (($item_type !== '') && ($item_type !== 'submitted_form')) {
+        return pg_comment_item_name($item_type, $item_id);
+    }
+
+    $page = db_item("SELECT page_title, comments_watcher_email_subject FROM page WHERE page_id = '" . (int) $page_id . "'");
+
+    if (!is_array($page)) {
+        return '';
+    }
+
+    if ($item_type === '') {
+        return pg_comment_mail_line(pg_tr_data_text((string) $page['page_title'], 'text', 'seo'));
+    }
+
+    $fields = pg_comment_mail_name_fields($page['comments_watcher_email_subject']);
+    $name = ($fields === '') ? '' : pg_comment_mail_subject_filled($page_id, $item_id, $fields);
+
+    // A field the form does not have stays as it was written.
+    if (($name !== '') && ($name !== $fields)) {
+        return $name;
+    }
+
+    $view = pg_sw_page_widget($page_id, 'form_item_view');
+
+    if (!$view) {
+        return '';
+    }
+
+    $title_field = (isset($view['cfg']['title_field']) && is_scalar($view['cfg']['title_field'])) ? $view['cfg']['title_field'] : '';
+    $rows = db_items(pg_comments_recent_titles_sql(array((int) $item_id), array($title_field)));
+
+    return pg_comment_mail_line(pg_comments_recent_title($view['cfg'], $rows, '', '', ''));
+}

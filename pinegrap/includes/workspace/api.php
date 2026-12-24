@@ -376,6 +376,7 @@ function ws_openapi_objects()
         'WorkspaceChannelKindChange'    => 'ws_api_channel_kind_change_schema',
         'WorkspaceChannelEraWrite'      => 'ws_api_channel_era_write_schema',
         'WorkspaceChange'         => 'ws_api_change_schema',
+        'WorkspaceChangeApplied'  => 'ws_api_change_applied_schema',
         'WorkspaceProposal'       => 'ws_api_proposal_schema',
         'WorkspaceAssistJob'        => 'ws_assist_api_job_schema',
         'WorkspaceAssistJobUndo'    => 'ws_assist_api_job_undo_schema',
@@ -1452,8 +1453,8 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Ask for read receipts on a message, or stop asking',
-            'description' => 'Asks the members of the message\'s channel to say they read it; those who have not answered are reminded once. Only its writer, or an owner who is staff, may ask, and only while they may write in the channel (403 otherwise). on false stops asking and drops the answers. again true asks once more those whose receipt is from before an edit and those without one; 409 when nobody asked yet or everybody has read it. ack on the message counts the readers.',
-            'details'     => 'Members see a button under the message, as with the message menu. A message written by an application is asked about by staff only. The reminder goes a day after the request, or a day after joining the channel when that is later. again drops the receipts from before the edit and tells everybody without a receipt once.',
+            'description' => 'Asks the members of the message\'s channel to say they read it; those who have not answered are reminded once (late joiners within 14 days). Only its writer, or an owner who is staff, may ask, and only while they may write in the channel (403 otherwise). on false stops asking and drops the answers. again true asks once more those whose receipt is from before an edit and those without one; 409 when nobody asked yet or nobody is left to ask. ack on the message counts the readers.',
+            'details'     => 'Members see a button under the message, as with the message menu. A message written by an application is asked about by staff only. The reminder goes a day after the request, or a day after joining the channel when that is later. again drops the receipts from before the edit and tells everybody without a receipt once, the one who asks left out; a dry run names them in detail.user_ids. Somebody who joined after the request and never answered it is told of it, by the reminder or by again, only while it is no older than 14 days; an older one they may still answer. Who answered before the edit is asked again whenever they joined.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'on', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'true (the default) asks for read receipts, false stops asking.'),
@@ -1777,7 +1778,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceMessageReaders',
             'summary'     => 'Who has seen a message, and who said they read it',
             'description' => 'Who of the channel\'s members has seen as far as the message and who not yet, as Seen by in the message menu shows it. agents are the channel\'s assistants and agents, state saying what the message made each do. ack is null unless read receipts were asked on the message (POST /workspace/messages/{id}/ack-request); then read lists who said they read it, with when, and unread who has not, for the writer, whoever asked and staff only. The message must be one of a channel the owner reads and not deleted (404 otherwise).',
-            'details'     => 'seen is a member whose screen had this message or a later one; the writer is left out, and in a public channel only its members count. Agent states: answered, reacted, claimed, running, failed, waiting (woken, not yet taken), quiet (not woken); no agents are listed in a room with a guest. Anybody but the writer, whoever asked and staff gets listed false and empty read and unread lists.',
+            'details'     => 'seen is a member whose screen had this message or a later one; the writer is left out, and in a public channel only its members count. Agent states: answered, reacted, claimed, running, failed, waiting (woken, not yet taken), quiet (not woken); no agents are listed in a room with a guest. ack.joined_later holds the ids among unread who joined after the request was asked and are not reminded of it, as it is older than 14 days. Anybody but the writer, whoever asked and staff gets listed false and empty lists.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2064,9 +2065,9 @@ function ws_api_routes()
             // applies a change, its own proposal included.
             'mcp'         => false,
             'dry_run' => true,
-            'returns'     => 'WorkspaceChange',
+            'returns'     => 'WorkspaceChangeApplied',
             'summary'     => 'Apply a change an assistant proposed',
-            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done.',
+            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done. warnings is what the write has to say beside the change, plain sentences in the panel\'s language, as the decision in the channel says it: after a new company name or address, which waiting e-mail campaigns and product feeds took it and in which settings and places the old one is still written, by kind and number. It is an empty list when there is nothing to say; a dry run has no warnings.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

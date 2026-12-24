@@ -27,6 +27,7 @@ pg_upload_refuse_discarded_body();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -35,6 +36,16 @@ validate_token_field();
 pg_upgrade_member_post_gate('shopping_cart.php');
 
 require_cookies();
+
+// The form names the cart page it was posted from, and the visitor goes back
+// to it: a cart page they may open, or may once signed up. Anything else is
+// one "not found" screen, before anything of the cart is read or written.
+$cart_page = pg_page_for_visitor($_POST['page_id'] ?? '', 'shopping cart', true);
+
+if ($cart_page === null) {
+    pg_page_not_found();
+}
+
 initialize_order();
 
 $liveform = new liveform('shopping_cart');
@@ -76,7 +87,7 @@ if (!$page) {
 
 // Nothing is added while the shop's prices are carried over to another base currency.
 if ((!empty($_POST['pending_offers']) || !empty($_POST['quick_add'])) && pg_base_move_sale_refuse($liveform, 'quick_add_product_id')) {
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($_POST['page_id'] ?? '')));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($cart_page['page_name']));
     exit();
 }
 
@@ -225,7 +236,7 @@ if (!empty($_POST['quick_add'])) {
         $liveform->mark_error('quick_add_product_id', lang('Please select an item to add.'));
     }
     
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path($cart_page['page_name']));
     exit();
 }
 
@@ -973,7 +984,7 @@ if ((ECOMMERCE_OFFLINE_PAYMENT == TRUE) && (isset($_SESSION['sessionusername']) 
 
 // If the visitor clicked the update button or hit enter.
 if ((isset($_POST['submit_update']) == true) || (isset($_POST['submit_checkout']) == false)) {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
     exit;
 }
     
@@ -1088,7 +1099,7 @@ if (
     ($liveform->check_form_errors() == true)
     || ($liveform->check_form_notices() == true)
 ) {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['page_id'] ?? ''));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
     exit;
 }
 
@@ -1122,18 +1133,12 @@ if ($express_order_name !== '') {
 
     // Sends the shopper to the page of the next step, with ?ship_to_id= for a recipient.
     // None: the checkout cannot go on, so the shopper comes back to the cart and is told why.
-    $pg_cart_go = function ($next_page_id, $ship_to_id = 0) use ($liveform) {
+    $pg_cart_go = function ($next_page_id, $ship_to_id = 0) use ($liveform, $cart_page) {
         $next_page_name = ($next_page_id > 0) ? (string) get_page_name($next_page_id) : '';
 
         if ($next_page_name === '') {
-            $back_page_name = pg_live_page_name($_POST['page_id'] ?? 0);
-
-            if ($back_page_name === '') {
-                output_error(pg_checkout_next_page_missing_message());
-            }
-
             $liveform->mark_error('', pg_checkout_next_page_missing_message());
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($back_page_name));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($cart_page['page_name']));
             exit();
         }
 

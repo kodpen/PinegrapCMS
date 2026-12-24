@@ -19,7 +19,7 @@ module: widgets_shipping_address
 - No `ship_to_id` (or `from=control_panel`): the `no_recipient` block, no form. The editor's Preview (`edit`) draws the empty form instead.
 
 ## In which language are the handler's errors?
-- Every message the handler marks goes through `lang()`, the required-field ones included; before the shipping step's bug hunt they were English on every site.
+- Every message the handler marks goes through `lang()`, the required-field ones included.
 
 ## How are the controls filled?
 - By name, as the account widgets do (`_pg_acct_fill_values()`): typed values after a refused post, else the address book entry of the same ship-to name (signed in, not ghost), else the `ship_tos` row; the default country.
@@ -33,7 +33,7 @@ module: widgets_shipping_address
 - Static flags are applied with `arrival_is_custom => true`, so the row flag is decided per row.
 
 ## Where is the verified addresses box?
-- In [[shipping-address-verified-box]] (#3177).
+- In [[shipping-address-verified-box]] (#3177); as elements: [[shipping-address-verified-open]].
 
 ## What is left out?
 - The staff edit grid around the custom shipping form; the form's rows are the classic markup in the `custom_shipping_form` section (only a classic page has `form = 1`).

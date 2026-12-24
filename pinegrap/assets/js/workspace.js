@@ -630,6 +630,31 @@
         return wrap;
     }
 
+    // A line of words and links in turn, such as where a product switched
+    // off goes on being sold (includes/workspace/product_off_sale_line.php):
+    // the links to lists stand after the sentence, a dot between them.
+    function linePieces(pieces) {
+        var line = document.createDocumentFragment();
+        var lists = 0;
+
+        pieces.forEach(function (piece) {
+            if (piece.list) {
+                line.appendChild(document.createTextNode(lists ? ' · ' : ' '));
+                lists += 1;
+            }
+
+            if (piece.url) {
+                var link = el('a', '', piece.text);
+                link.href = piece.url;
+                line.appendChild(link);
+            } else {
+                line.appendChild(document.createTextNode(piece.text));
+            }
+        });
+
+        return line;
+    }
+
     // The line of a product on sale without a picture of its own
     // (includes/workspace/product_picture_line.php): its words and, once
     // there is a screen to add one on, the link there.
@@ -637,7 +662,7 @@
         var node = el('div', 'ws-change-warning');
 
         node.appendChild(icon('bi-exclamation-triangle', 'me-1'));
-        node.appendChild(document.createTextNode(line.text));
+        node.appendChild(line.pieces ? linePieces(line.pieces) : document.createTextNode(line.text));
 
         if (line.url) {
             var link = el('a', '', line.link);
@@ -8146,18 +8171,10 @@
         }
     }
 
-    // The hour and minute of a moment, in the site's time zone like the
-    // labels the server writes; a zone the browser does not know falls back
-    // to its own.
+    // The hour and minute of a moment, on the site's clock and in its time
+    // zone like the labels the server writes.
     function clockText(timestamp) {
-        var date = new Date(timestamp * 1000);
-        var shape = { hour: '2-digit', minute: '2-digit' };
-
-        try {
-            return date.toLocaleTimeString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleTimeString(CFG.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(timestamp, 'time', CFG.timezone);
     }
 
     // A file of a group sent together (ws_file_groups.php) that is not its
@@ -23053,8 +23070,10 @@
         // The rows of a card of pictures for many products
         // (bulk_pictures.php): every one of them, those past the first six
         // folded until they are opened, each with a button that takes its
-        // product out for the person who may apply the card. Answers the
-        // button that opens the folded ones, null where all of them show.
+        // product out for the person who may apply the card. A card of work
+        // (bulk_work.php) says beside each row what it came to, and applies
+        // one alone. Answers the button that opens the folded ones, null
+        // where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -23066,24 +23085,46 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                value.appendChild(el('span', 'ws-change-to', field.to));
+                var says = value.appendChild(el('span', 'ws-change-to'));
 
-                if (change.bulk.take_out) {
-                    var out = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('bulk_take_out', field.label));
+                if (field.state !== 'refused') {
+                    if (field.from) {
+                        says.appendChild(el('span', 'ws-change-from', field.from));
+                        says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                    }
 
-                    out.addEventListener('click', function () {
-                        takes.forEach(function (one) { one.disabled = true; });
+                    says.appendChild(document.createTextNode(field.to));
+                }
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: 'take_out', value: field.row }).then(function () {
+                if (field.mark) {
+                    says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                var act = function (icon, label, what) {
+                    var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
+
+                    one.addEventListener('click', function () {
+                        takes.forEach(function (other) { other.disabled = true; });
+
+                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
                             self.sync();
                         }).catch(function (error) {
-                            takes.forEach(function (one) { one.disabled = false; });
+                            takes.forEach(function (other) { other.disabled = false; });
                             fail(error);
                             self.sync();
                         });
                     });
-                    takes.push(out);
-                    value.appendChild(out);
+                    takes.push(one);
+                    value.appendChild(one);
+                };
+                var waits = field.row && !field.state;
+
+                if (change.bulk.each && waits) {
+                    act('bi-check2', t('bulk_apply_row', field.label), 'apply_row');
+                }
+
+                if (change.bulk.take_out && waits) {
+                    act('bi-x-lg', t('bulk_take_out', field.label), 'take_out');
                 }
 
                 if (index >= 6) {
@@ -23615,7 +23656,7 @@
 
                 // Many records at once (bulk.php): how many, a few of them
                 // below, and while it is applied how far it has got.
-                if (change.bulk) {
+                if (change.bulk && !change.bulk.work) {
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
@@ -23631,7 +23672,7 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && change.bulk.pictures);
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23756,7 +23797,7 @@
                     meter.appendChild(fill);
                     card.appendChild(meter);
                     card.appendChild(el('div', 'ws-draft-meta', (change.status === 'applying' ? t('bulk_running') + ' ' + t('bulk_progress', progress.done + progress.skipped + progress.failed, progress.total) + ' · ' : '')
-                        + t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed)));
+                        + (change.bulk.work ? change.bulk.said : t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed))));
 
                     (progress.errors || []).forEach(function (error) {
                         card.appendChild(el('div', 'small fg-emphasis-danger', error));
@@ -23779,13 +23820,17 @@
                     card.appendChild(pictureLine(change.picture));
                 }
 
+                if (change.off_sale) {
+                    card.appendChild(pictureLine(change.off_sale));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {
                     var apply = button('pg-button pg-button-fill pg-button-sm', t('change_apply'), 'bi-check2');
 
                     apply.addEventListener('click', function () {
-                        var question = change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -23939,7 +23984,7 @@
                         card.appendChild(undo);
                     }
                 } else if (change.status === 'undone') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone)));
+                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
@@ -31713,7 +31758,7 @@
                 return;
             }
 
-            if ((type === 'all') && (query.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(query.trim()) < 2)) {
                 self.drawPicker([], t('type_to_search'));
                 return;
             }
@@ -32116,7 +32161,7 @@
 
             // Before a word: the recent picks and every kind as a cell;
             // every kind at once needs a couple of letters to go on.
-            if ((type === 'all') && (search.trim().length < 2)) {
+            if ((type === 'all') && (window.pgTyping.length(search.trim()) < 2)) {
                 clearTimeout(self.pickerTimer);
                 self.drawPicker(people.concat(hashHome(hashKindsHere)));
                 return;
@@ -33751,7 +33796,7 @@
         search: function (query) {
             var self = this;
 
-            if (query.trim().length < 2) {
+            if (window.pgTyping.length(query.trim()) < 2) {
                 return;
             }
 
@@ -38709,7 +38754,8 @@
         // or give it to somebody else (ws_leave_kept()) sees its kind and its
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), kept ? event.people : undefined);
+        var closed = !!event && !event.can_edit;
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -38859,6 +38905,24 @@
                 // In a row of its own at its own width, as a field.
                 body.appendChild(el('div', 'ws-plan-field')).appendChild(noteButton);
             }
+        }
+
+        // An item the reader may not change (closed): the sentence a save would
+        // answer, and nothing to type into. Join and the meeting note stay.
+        body.classList.toggle('ws-plan-readonly', closed);
+
+        if (closed) {
+            // In the place of the line that says where a new item goes.
+            whereLine.id = nextId('ws-plan-');
+            whereLine.replaceChild(icon('bi-lock', 'me-1'), whereLine.firstChild);
+            whereText.textContent = event.closed_reason;
+            footer.classList.add('d-none');
+            Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, button'), function (control) {
+                if (control !== noteButton) {
+                    control.disabled = true;
+                    control.setAttribute('aria-describedby', whereLine.id);
+                }
+            });
         }
 
         // The footer: Delete at the left, Save at the right; the header's
@@ -39037,7 +39101,11 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        var reopen = function () { openRecord(type, id, label, options); };
+        // said: a line of the save just made, shown until the drawer is drawn
+        // again.
+        var reopen = function (said) {
+            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+        };
 
         node.classList.add('ws-record-drawer');
         node.querySelector('.drawer-title').textContent = t('workspace') + (label ? ' · ' + label : '');
@@ -39049,7 +39117,7 @@
         // A kind the drawer cannot edit (a page, an invoice) has no fields
         // section; asking would print the refusal under an empty title.
         if (!BOOT || !BOOT.quick_edit || BOOT.quick_edit.indexOf(type) !== -1) {
-            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen);
+            quickEditLoad(fieldsBox, type, id, !!(options && options.edit), reopen, (options && options.said) || null);
         }
 
         var newTask = button('pg-button pg-button-fill pg-button-sm', t('new_task'), 'bi-check2-square');
@@ -39211,9 +39279,14 @@
     // between. What the server lists is drawn as inputs; a save sends only
     // what changed, with the values the drawer was given, so a record
     // somebody else wrote meanwhile is not written over.
-    function quickEditLoad(box, type, id, open, reopen) {
+    function quickEditLoad(box, type, id, open, reopen, said) {
         api('ws_record_fields', { type: type, id: id }).then(function (data) {
             clear(box);
+
+            if (said) {
+                data.notices = [said].concat(data.notices || []);
+            }
+
             box.appendChild(quickEditSection(type, id, data, open, reopen));
         }).catch(function (error) {
             clear(box);
@@ -39522,9 +39595,9 @@
             api('ws_record_fields_save', {
                 type: type, id: id, fields: changed, from: from,
                 channel_id: channelId, decision: !!(decision && decision.checked)
-            }).then(function () {
+            }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen();
+                reopen(saved && saved.off_sale);
             }).catch(function (error) {
                 save.disabled = false;
 

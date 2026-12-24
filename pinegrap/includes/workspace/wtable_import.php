@@ -843,6 +843,20 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     $handle = @fopen($csv, 'rb');
 
+    // A CSV in the code page of Japan, China, Korea or Thailand, too: told
+    // from the whole file, as one value of it says nothing.
+    if ($handle && !$copy && (($country = pg_csv_handle_country_encoding($handle)) !== '')) {
+        $text = pg_csv_country_utf8((string) stream_get_contents($handle), $country);
+        fclose($handle);
+        $handle = @fopen('php://temp', 'w+');
+        $written = $handle && pg_stream_write_all($handle, $text);
+        $handle && rewind($handle);
+
+        if (!$written) {
+            return $fail(lang('The file could not be read.'));
+        }
+    }
+
     if (!$handle) {
         $copy && @unlink($csv);
 

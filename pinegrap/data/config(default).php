@@ -37,7 +37,7 @@ define('DB_DATABASE', 'cmsdb');     // Example: 'pinegrap_cms'
    General Settings
 ------------------------------ */
 define('CDN', true);                  // Use Google CDN for assets
-define('ENCRYPTION_KEY', 'my-secret'); // Auto-generated during install, do not change
+define('ENCRYPTION_KEY', ''); // Auto-generated during install, do not change
 // Automated upgrade from a cron job over the web:
 //   install/index.php?automated_upgrade=true&secret=<this value>
 // Optional. Undefined or shorter than 16 characters means the key path is closed.

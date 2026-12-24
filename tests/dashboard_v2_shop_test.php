@@ -484,6 +484,7 @@ function test_dashboard_v2_shop_cards_share_the_widget_queries()
 	};
 
 	pg_assert_contains('$orders = pg_dashboard_recent_orders(50);', $read('includes/dashboard/widgets/widget_8.php'));
+	pg_assert_contains("pg_order_list_quick_sql('sent'", $read('includes/dashboard/widgets/widget_8.php'), 'Shipped as the orders list says it');
 	pg_assert_contains('pg_dashboard_recent_orders(3)', $read('includes/dashboard/v2/cards/orders.php'));
 	pg_assert_contains('$offer_lists = pg_dashboard_offer_lists($today, $deadline);', $read('includes/dashboard/widgets/widget_15.php'));
 	pg_assert_contains('pg_dashboard_offer_lists(', $read('includes/dashboard/v2/cards/offers.php'));

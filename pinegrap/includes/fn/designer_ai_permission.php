@@ -137,7 +137,7 @@ function pg_design_ai_permission($agent, $user = null)
 {
     // The assistants are connected in the Workspace, which the editor's
     // door does not load by itself.
-    if (!function_exists('ws_claude_app') && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 

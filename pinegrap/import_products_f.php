@@ -426,6 +426,212 @@ function pg_products_import_shortened_numbers($row, $positions, $stored = array(
     return $shortened;
 }
 
+// The site's labels of the four custom product fields, by number.
+function pg_products_import_custom_labels()
+{
+    return array(
+        1 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
+        2 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
+        3 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL,
+        4 => (string) ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL);
+}
+
+// The weight and size columns of a file and the unit each heading names.
+//
+// $headings is the file's first row, $column_names what
+// pg_products_import_headings() read from it, $labels the custom fields'
+// labels by number. Answers 'units' (column => unit, '' for a heading without
+// one: pounds or inches), 'headings' (column => heading as written),
+// 'column_names', and 'problem', the text that refuses the file: a heading
+// whose unit is not known, or two columns of the same measure.
+//
+// A custom field labelled "Length (cm)" stands beside the bare "length" in a
+// file exported before the headings named a unit; it is the custom field
+// there, as it was.
+function pg_products_import_measures($headings, $column_names, $labels)
+{
+    $positions = array();
+    $read = array('units' => array(), 'headings' => array(), 'column_names' => $column_names, 'problem' => '');
+    $headings = array_values((array) $headings);
+    $labels = array_map(function ($label) {
+        return mb_strtolower((string) $label);
+    }, (array) $labels);
+
+    foreach ($headings as $position => $heading) {
+        $measure = pg_measure_heading((string) $heading);
+
+        if ($measure === null) {
+            continue;
+        }
+
+        if ($measure['unit'] !== null) {
+            $positions[$measure['field']][$position] = $measure['unit'];
+
+        // A custom field's label may read as one; the import knows it then.
+        } elseif (($column_names[$position] ?? false) === false) {
+            $read['problem'] = lang(array('string' => 'The unit in the heading "{var:1}" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).', 'vars' => array(trim((string) $heading))));
+
+            return $read;
+        }
+    }
+
+    foreach ($positions as $field => $units) {
+        if ((count($units) > 1) && in_array('', $units, true)) {
+            foreach ($units as $position => $unit) {
+                $slot = ($unit !== '') ? array_search(mb_strtolower((string) $headings[$position]), $labels, true) : false;
+
+                if ($slot !== false) {
+                    $read['column_names'][$position] = 'custom_field_' . $slot;
+                    unset($units[$position]);
+                }
+            }
+        }
+
+        if (count($units) > 1) {
+            $twice = array_map('trim', array_intersect_key($headings, $units));
+            $read['problem'] = lang(array('string' => 'The file has more than one column for the same measure, so it was not imported: {var:1}. Keep one of them.', 'vars' => array(implode(', ', $twice))));
+
+            return $read;
+        }
+
+        $read['units'][$field] = (string) reset($units);
+        $read['headings'][$field] = trim((string) $headings[key($units)]);
+    }
+
+    return $read;
+}
+
+// The units a chosen file is read in, as the import screen shows them before
+// the import: one line a sheet, and on a site in kilograms and centimetres
+// how to name the unit where a heading names none. HTML, '' for a file
+// without a weight or size column. $sheets is sheet name => heading row (''
+// for a file of one), $convert a heading's products column.
+function pg_products_import_units_html($sheets, $convert, $labels, $metric)
+{
+    $names = array('weight' => lang('Weight'), 'length' => lang('Length'), 'width' => lang('Width'), 'height' => lang('Height'));
+    $output = '';
+
+    foreach ($sheets as $sheet => $headings) {
+        $columns = pg_products_import_headings($headings, $convert);
+        $read = pg_products_import_measures($headings, $columns['column_names'], $labels);
+        $title = ((string) $sheet !== '') ? '<div class="fw-bold">' . h($sheet) . '</div>' : '';
+
+        if ($read['problem'] !== '') {
+            $output .= '<div class="alert theme-danger py-3 px-5 small my-3">' . $title . h($read['problem']) . '</div>';
+            continue;
+        }
+
+        if (!$read['units']) {
+            continue;
+        }
+
+        $units = array();
+        $bare = array();
+
+        foreach (array_intersect_key($names, $read['units']) as $field => $name) {
+            $unit = $read['units'][$field];
+            $units[] = $name . ': ' . (($unit !== '') ? $unit : pg_measure_unit_code($field, false));
+
+            // One line for the weight, one for the sizes.
+            if ($metric && ($unit === '')) {
+                $bare += array(($field === 'weight') ? 'weight' : 'size' => ucfirst($field) . ' (' . pg_measure_unit_code($field, true) . ')');
+            }
+        }
+
+        $output .= '<div class="alert theme-primary py-3 px-5 small my-3">' . $title .
+            '<div><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Units read from the headings: {var:1}', 'vars' => array(implode(', ', $units))))) . '</div>';
+
+        if (isset($bare['weight'])) {
+            $output .= '<div>' . h(lang(array('string' => 'Read as pounds. Name the unit in the heading, as in {var:1}, to change it.', 'vars' => array($bare['weight'])))) . '</div>';
+        }
+
+        if (isset($bare['size'])) {
+            $output .= '<div>' . h(lang(array('string' => 'Read as inches. Name the unit in the heading, as in {var:1}, to change it.', 'vars' => array($bare['size'])))) . '</div>';
+        }
+
+        $output .= '</div>';
+    }
+
+    return $output;
+}
+
+// Answers the screen's question about the chosen file in JSON and ends the
+// request. The token is checked here, as a refusal must be JSON as well.
+function pg_products_import_units_answer($convert)
+{
+    $session_token = (string) ($_SESSION['software']['token'] ?? '');
+    $token = (isset($_POST['token']) && is_string($_POST['token'])) ? $_POST['token'] : '';
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (($session_token === '') || !hash_equals($session_token, $token)) {
+        http_response_code(403);
+        echo json_encode(array('status' => 'error', 'code' => 'token', 'message' => lang('Your session expired. Reload the page and try again.')));
+        exit();
+    }
+
+    $upload = (isset($_FILES['file']) && is_array($_FILES['file'])) ? $_FILES['file'] : array();
+
+    if (!is_string($upload['tmp_name'] ?? null) || !is_uploaded_file($upload['tmp_name'])) {
+        http_response_code(400);
+        echo json_encode(array('status' => 'error', 'code' => 'file', 'message' => lang('Please select a file.')));
+        exit();
+    }
+
+    // pg_contact_import_headings(): functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import.php');
+
+    // A workbook's sheet is chosen after the upload, so with more than one
+    // sheet each is named with its units.
+    $kind = pg_sheet_import_content_kind($upload['tmp_name'], (string) $upload['name']);
+    $names = ($kind === '') ? array() : pg_sheet_import_question_sheets($upload['tmp_name'], $kind);
+    $sheets = array();
+
+    foreach (pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']) as $sheet => $headings) {
+        $sheets[(string) ($names[$sheet] ?? '')] = $headings;
+    }
+
+    echo json_encode(array(
+        'status' => 'success',
+        'html' => pg_products_import_units_html($sheets, $convert, pg_products_import_custom_labels(), pg_site_metric_units())));
+    exit();
+}
+
+// The script that asks it, printed after the form. Of a CSV file only the
+// start is sent; a workbook is read whole. Without an answer nothing is
+// shown, and the import itself still refuses a unit it does not know.
+function pg_products_import_units_script($url)
+{
+    return '<script>
+                (function () {
+                    var box = document.getElementById("file");
+                    var line = $("#import_units");
+                    var asked = 0;
+                    var ask = function () {
+                        var turn = ++asked;
+                        var file = (box.files && box.files.length) ? box.files[0] : null;
+                        line.empty();
+                        if (!file) { return; }
+                        file.slice(0, 4).arrayBuffer().then(function (head) {
+                            var bytes = new Uint8Array(head);
+                            var workbook = (bytes[0] === 0x50 && bytes[1] === 0x4B) || (bytes[0] === 0xD0 && bytes[1] === 0xCF);
+                            var data = new FormData();
+                            data.append("token", box.form.elements.token.value);
+                            data.append("read_units", "1");
+                            data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
+                            return fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" });
+                        }).then(function (response) {
+                            return response.json();
+                        }).then(function (answer) {
+                            if (turn === asked) { line.html(answer.html || ""); }
+                        }).catch(function () {});
+                    };
+                    box.addEventListener("change", ask);
+                    // A file the browser put back on return to the page.
+                    window.addEventListener("pageshow", ask);
+                })();
+            </script>';
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more

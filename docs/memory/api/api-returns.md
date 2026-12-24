@@ -17,7 +17,7 @@ module: returns
 - The move passes the status it read as `status_was`, so `pg_return_move()` compares it again under the order's return lock (order-returns-stale-moves.md).
 
 ## Which answers?
-- 409 `return_not_movable`, `return_changed`, `return_in_progress` (lock busy), `refund_driver_unavailable`, `refund_refused` (the service's words; the return stays received). An unclear driver answer is 200 with `refund.unclear` true, the return stays refunded, as on the screen.
+- 409 `return_not_movable`, `return_changed`, `return_in_progress` (lock busy), `refund_driver_unavailable`, `refund_money_elsewhere`, `refund_refused` (the service's words; the return stays received). An unclear driver answer is 200 with `refund.unclear` true, the return stays refunded, as on the screen.
 - The write functions return `code` (`pg_return_staff_move()`: note_required, busy, changed; `pg_return_refund()`: not_installed, not_found, busy, not_received, no_driver, amount, amount_exceeds, changed, refused, unclear); `api_return_write_refuse()` maps the code, never the sentence.
 - Option `log_user` on both: the activity log line names the application's owner (no signed-in person in the API); `pg_return_staff_move()` removes it before `pg_return_move()`.
 

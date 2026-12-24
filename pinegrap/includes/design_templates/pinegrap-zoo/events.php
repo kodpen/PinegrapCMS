@@ -266,12 +266,12 @@ $event_widgets = array(
 );
 
 // A fact of the event page: an icon, the label and the bound value.
-$zev_fact = function ($icon_name, $label, $token, $sample, $extra = array()) use ($el, $icon, $span, $bind) {
+$zev_fact = function ($icon_name, $label, $token, $sample) use ($el, $icon, $span, $bind) {
     return $el('div', 'd-flex align-items-start gap-3', $label, array(
         $icon($icon_name, 'fs-4 text-primary'),
         $el('div', '', lang('Text'), array(
             $span($label, 'd-block small text-body-secondary', lang('Label')),
-            $span($sample, 'd-block fw-semibold', lang('Value'), array_merge($bind($token), $extra)),
+            $span($sample, 'd-block fw-semibold', lang('Value'), $bind($token)),
         )),
     ));
 };
@@ -315,7 +315,7 @@ $event_widgets['event_detail'] = array(
                         $heading('h1', $event_sample['title'], 'pzo-display display-5 fw-bold mb-3', $bind('title')),
                         $para($event_sample['summary'], 'lead mb-4', $bind('summary')),
                         $el('div', 'd-grid gap-3 p-4 rounded-4 bg-body-tertiary mb-4', lang('Fact Sheet'), array(
-                            $zev_fact('bi-calendar-event', lang('Date'), 'event_date', date('d.m.Y', strtotime($event_sample_date)), array('_bindFormats' => array('text' => 'd.m.Y'))),
+                            $zev_fact('bi-calendar-event', lang('Date'), 'event_date', date(pg_sw_default_date_format('date'), strtotime($event_sample_date))),
                             $zev_fact('bi-clock', lang('Time'), 'event_time', $event_sample['time']),
                             $zev_fact('bi-geo-alt', lang('Place'), 'place', $event_sample['place']),
                             $zev_fact('bi-ticket', lang('Price'), 'price', $event_sample['price']),

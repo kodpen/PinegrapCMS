@@ -832,6 +832,12 @@ if (!$_POST) {
         $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . $delete_confirmation . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>';
     }
 
+    // Each folder names who may open its pages: the help under the submitter
+    // e-mail page follows the folder chosen (bindPageCommentReaders()).
+    $output_folder_options = preg_replace_callback('~<option value="(\d+)"~', function ($option) {
+        return $option[0] . ' data-access="' . h(get_access_control_type((int) $option[1])) . '"';
+    }, pg_page_select_folder($form_values['folder'], $kept_form_folder));
+
     // "Write with AI" beside the browser title and description
     // (includes/fn/ai_write.php): the model reads them and the page's name
     // from the form, the page's folder, headings and text from the site.
@@ -943,7 +949,7 @@ if (!$_POST) {
                                             <div class="row">
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="folder" class="form-label">' . lang('Folder') . '</label>
-                                                    <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $kept_form_folder) . '</select>
+                                                    <select class="form-control" id="folder" name="folder">' . $output_folder_options . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
                                                     ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
                                                     ' . ($page_binned ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
@@ -1118,6 +1124,7 @@ if (!$_POST) {
                                                                     <div class="col-12 lg:col-6 my-3">
                                                                         <label for="comments_submitter_email_page_id" class="form-label">' . lang('Page') . '</label>
                                                                         ' . pg_picker_field('page', 'comments_submitter_email_page_id', $comments_submitter_email_page_id) . '
+                                                                        <div class="form-text' . (pg_comment_mails_past_access(get_access_control_type($form_values['folder']), $comments_submitter_email_page_id) ? '' : ' d-none') . '" id="comments_submitter_email_reads">' . lang('The sender of the form gets the comment\'s text by e-mail even if they cannot open this page.') . '</div>
                                                                     </div>
                                                                     <div class="col-12 md:col-6 lg:col-8 my-3">
                                                                         <label for="comments_submitter_email_subject" class="form-label">' . lang('Subject') . '</label>
@@ -1179,6 +1186,9 @@ if (!$_POST) {
 
     // Page type rows and the comments switch — logic in assets/js/backend.src.js
     bindPageTypePicker();
+
+    // Who reads the comments by e-mail — logic in assets/js/backend.src.js
+    bindPageCommentReaders();
 
     // The old address of a renamed page — logic in assets/js/backend.src.js
     bindPageRenameRedirect();
@@ -1424,6 +1434,7 @@ if (!$_POST) {
                 
                 // delete file on file system
                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment['name']);
+                pg_image_derivative_forget(array($attachment['id']));
                 
                 // log that the file was deleted
                 log_activity(lang(array('string'=>'file attachment ({var:1}) for a comment was deleted because the page ({var:2}) was deleted','vars'=>array($attachment['name'],$current_shown_name))), $_SESSION['sessionusername']);
