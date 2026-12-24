@@ -81,11 +81,14 @@ if (!$pg_panel_preview)
 	pg_ad_click_ids_capture($_GET);
 }
 
-// if visitor tracking is on, initialize tracking; a member a short link sends
-// on is seen at the page itself
-if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame && !$pg_link_passes && !(pg_short_link_answer_waits() && pg_session_signed_in()))
+// if visitor tracking is on, initialize tracking
+if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame)
 {
-	init_tracking();
+	// A visitor a short link sends on is seen at the page itself.
+	if (!$pg_link_passes && !(pg_short_link_answer_waits() && pg_session_signed_in()))
+	{
+		init_tracking();
+	}
 }
 
 // If user is logged into software, then initialize user and view page mode.
