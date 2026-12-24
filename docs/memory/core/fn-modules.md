@@ -837,7 +837,7 @@ description: Generated from the module field of the memory files: each includes/
 - `waf_log_list`: [[log-screens-one-search]], [[waf-log-paging]], [[waf-log-screen-hunt]], [[waf-log-unread]]
 - `waf_notice`: [[waf-ban-notice]], [[waf-ban-notice-hunt]]
 - `waf_rescue`: [[waf-save-own-address-guard]], [[waf-self-rescue]], [[waf-self-rescue-hunt]], [[waf-settings-save-and-release]]
-- `walk_in_queue`: [[walk-in-overview]], [[walk-in-queue]], [[walk-in-queue-rules]]
+- `walk_in_queue`: [[walk-in-overview]], [[walk-in-queue]], [[walk-in-queue-day]], [[walk-in-queue-rules]]
 - `walk_in_queue_arrivals`: [[walk-in-queue-arrivals]]
 - `walk_in_queue_desk`: [[walk-in-desk-report-hunt]], [[walk-in-queue-desk]]
 - `walk_in_queue_places`: [[walk-in-queue-desk-services]], [[walk-in-queue-places]]
