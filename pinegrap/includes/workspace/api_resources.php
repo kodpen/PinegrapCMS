@@ -6350,8 +6350,13 @@ function ws_api_task_input($params)
     if (array_key_exists('refs', $params)) {
         $refs = array();
 
-        foreach ((array) $params['refs'] as $ref) {
+        foreach (array_values((array) $params['refs']) as $index => $ref) {
             if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_record_type_keys(), true)) {
+                // "500-BLK" is not record 500: refused before anything is written.
+                if (!in_array($ref['id'] ?? null, array(null, ''), true) && !pg_is_whole_number($ref['id'])) {
+                    api_fail_validation(lang(array('string' => '{var:1} must be a whole number.', 'vars' => 'refs[' . $index . '].id')), 'refs');
+                }
+
                 $refs[] = array('type' => $ref['type'], 'id' => (int) ($ref['id'] ?? 0));
             }
         }

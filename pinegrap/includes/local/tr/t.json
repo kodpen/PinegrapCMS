@@ -8098,6 +8098,7 @@
     "The proposal was changed. It still waits for a decision.": "Öneri değiştirildi. Hâlâ karar bekliyor.",
     "The proposal was edited": "Öneri düzenlendi",
     "The proposal was not found.": "Öneri bulunamadı.",
+    "The proposed task “{var:1}” is shown without these assignees, who are not members of the team: {var:2}.": "Önerilen “{var:1}” görevi, ekip üyesi olmayan şu kişiler olmadan gösteriliyor: {var:2}.",
     "The prototype cannot be drawn because the site has no encryption key.": "Sitenin şifreleme anahtarı olmadığı için prototip çizilemiyor.",
     "The prototype view could not be loaded. Reload the page and try again.": "Prototip görünümü yüklenemedi. Sayfayı yenileyip yeniden deneyin.",
     "The provider answered the test with no suggestions. Try more of the address.": "Sağlayıcı denemeye öneri olmadan yanıt verdi. Adresin daha fazlasını deneyin.",

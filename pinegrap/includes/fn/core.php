@@ -1084,6 +1084,19 @@ function pg_schema_column_type($table, $column)
 }
 
 /**
+ * Whether a value a program sent is a whole number as it stands: 500, 500.0
+ * and " 500 ", not "500-BLK", "0500", 501.9, "1e3", true or a list, which
+ * (int) reads as the records 500, 501, 1000 and 1. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_is_whole_number($value)
+{
+    return is_scalar($value) && !is_bool($value) && ((string) (int) $value === trim((string) $value));
+}
+
+/**
  * The digits of a whole number as typed in a panel field, its separators
  * dropped. A separator (point, comma, space, no-break space) is read only
  * between groups of three digits, so "1000.5" or "50,00" is no whole number
