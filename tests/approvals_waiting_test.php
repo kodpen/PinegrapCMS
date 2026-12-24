@@ -110,11 +110,12 @@ class db { public static $con = null; }
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table) { return true; }
-function ws_eras_ready() { return $GLOBALS['ready']; }
-function ws_message_in_past($message) { return (int) $message['id'] <= $GLOBALS['floor']; }
+function waf_table_has_column($table, $column) { return $GLOBALS['ready']; }
+function db_value($sql) { return $GLOBALS['floor']; }
 function db_items($sql) { $GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql); return $GLOBALS['answers'][count($GLOBALS['asked']) - 1] ?? array(); }
 function ws_channel($id) { return array('id' => (int) $id, 'kind' => 'public', 'archived_at' => 0); }
 
+require PG_FUNCTIONS_DIR . '/includes/workspace/eras.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php';
 PHP
 	. "\n" . $script);
@@ -132,8 +133,8 @@ function test_approvals_waiting_leaves_out_a_cleared_conversation()
 	}
 
 	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
-	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['sql'], 'the list');
-	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['from'], 'the shared part');
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = a.channel_id AND a.message_id > live.era_floor', (string) $result['sql'], 'the list');
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = a.channel_id AND a.message_id > live.era_floor', (string) $result['from'], 'the shared part');
 }
 
 // A database without the versions of a conversation has no such column.
