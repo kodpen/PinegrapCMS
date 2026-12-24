@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-100
-description: Decisions made, schema part 100 (2026-12-24), owner: two columns for prices stated with their tax, config.ecommerce_prices_include_tax and orders.prices_include_tax
+description: Decisions made, schema part 100 (2026-12-24), owner: prices stated with their tax; orders.prices_include_tax is built, the setting is a config_text row, no config column
 ---
 
 ## Where are the rules and the other parts?
@@ -9,8 +9,8 @@ description: Decisions made, schema part 100 (2026-12-24), owner: two columns fo
 ## May the open version add the two columns of prices with tax? (owner, 2026-12-24, agent channel poll 414)
 - Owner (2026-12-24): "İki sütun eklensin".
 - Approved: `config.ecommerce_prices_include_tax` and `orders.prices_include_tax`, both TINYINT(3) UNSIGNED NOT NULL DEFAULT 0. 0 is today's rule: the tax is added to the price.
-- Nothing is filled: every running site and every placed order reads 0.
-- Built by step PT1 of `plans/shop-prices-with-tax.md`, in the open version's migration file with the idempotent helpers and in `baseline.sql`.
+- Built: `orders.prices_include_tax` alone, by step PT1 of `plans/shop-prices-with-tax.md`, in the open version's migration file with the idempotent helpers and in `baseline.sql`. Nothing is filled: every placed order reads 0.
+- Architect (2026-12-24): the `config` column is not built. `config` takes no new column (`data/config-table-no-varchar.md`) and no query filters on this setting, so it is the `config_text` row `ecommerce_prices_include_tax`: '1' is on, no row is today's rule. One function reads it; no step reads the row itself.
 
 ## Why does an order keep the rule beside the setting?
 - Architect: an order's lines mean something else under each rule (the tax inside the line, or on top of it). A setting changed later must not change how a placed order, its invoice or its refund reads.
