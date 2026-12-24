@@ -188,6 +188,52 @@ function ws_ai_new_pick($proposals, $type, $field, $value, $name, $required, $la
 }
 
 /**
+ * The person a proposed task names: an id as it stands, or the tag of one a
+ * model copied from the conversation (<@user:5>). "5-x" names nobody; taking
+ * its digits read it as person 5. Pure.
+ *
+ * @param mixed $value
+ * @return int 0 when it names nobody
+ */
+function ws_ai_person_id($value)
+{
+    if (is_string($value) && preg_match('/^\s*<@user:([0-9]{1,10})>\s*$/D', $value, $match)) {
+        $value = $match[1];
+    }
+
+    return (int) pg_whole_number_digits($value);
+}
+
+/**
+ * The people of a proposed task: the members of the team among those named,
+ * and what is no person's id at all, for the refusal. Pure.
+ *
+ * @param mixed $assignees
+ * @param int[] $team
+ * @return array people (int[]), unread (string[])
+ */
+function ws_ai_assignees_read($assignees, $team)
+{
+    $out = array('people' => array(), 'unread' => array());
+
+    foreach ((array) $assignees as $person) {
+        if (($person === null) || ($person === '')) {
+            continue;
+        }
+
+        $id = ws_ai_person_id($person);
+
+        if ($id === 0) {
+            $out['unread'][] = mb_substr((string) json_encode($person, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR), 0, 40);
+        } elseif (in_array($id, $team, true) && !in_array($id, $out['people'], true)) {
+            $out['people'][] = $id;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A proposed task as it is compared with another: what the card holds, read
  * the way a person reads it. Pure.
  *
@@ -196,9 +242,7 @@ function ws_ai_new_pick($proposals, $type, $field, $value, $name, $required, $la
  */
 function ws_ai_new_task_mark($task)
 {
-    $people = array_unique(array_map(function ($person) {
-        return (int) preg_replace('/[^0-9]/', '', (string) $person);
-    }, array_filter((array) ($task['assignees'] ?? array()), 'is_scalar')));
+    $people = array_unique(array_map('ws_ai_person_id', array_filter((array) ($task['assignees'] ?? array()), 'is_scalar')));
     sort($people);
     $text = function ($name) use ($task) {
         return is_scalar($task[$name] ?? '') ? trim(preg_replace('/\s+/u', ' ', (string) ($task[$name] ?? ''))) : '';
