@@ -233,6 +233,9 @@ function pg_privacy_address_owners()
         // A request is tied to a contact by its address, so the name the
         // person gave says more; an unproven one names nobody.
         'privacy_requests'      => array('email' => 'email', 'contact' => 'contact_id', 'user' => 'user_id', 'name' => array('name'), 'name_first' => true, 'where' => '(received_at > 0)'),
+        // Found by an answer: the account and the name are read by
+        // _pg_privacy_form_rows(), the address by pg_privacy_form_sender().
+        'forms'                 => array('contact' => 'contact_id'),
         'watchers'              => array('user' => 'user_id'),
         'stock_notify'          => array('user' => 'user_id'),
         'consent_log'           => array('contact' => 'contact_id', 'user' => 'user_id'),

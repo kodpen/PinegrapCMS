@@ -13144,6 +13144,7 @@
     "This submission has a conversation on the site.": "Bu gönderimin sitede bir yazışması var.",
     "This submission has a conversation on the site; answer it there.": "Bu gönderimin sitede bir yazışması var; oradan yanıtlayın.",
     "This submission has no e-mail address.": "Bu gönderimin e-posta adresi yok.",
+    "This submission is not this person's: only the field that holds their address is given.": "Bu form gönderimi bu kişiye ait değil: yalnız adresinin yazdığı alan verilir.",
     "This subscription does not listen to {var:1}.": "Bu abonelik {var:1} olayını dinlemiyor.",
     "This subscription is collected at a pickup location, so it has no delivery address.": "Bu abonelik bir teslim alma noktasından alındığından teslimat adresi yoktur.",
     "This subscription no longer runs, so its card cannot be changed.": "Bu abonelik artık sürmüyor, bu yüzden kartı değiştirilemez.",
