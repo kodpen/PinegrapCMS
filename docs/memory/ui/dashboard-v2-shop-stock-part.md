@@ -6,7 +6,6 @@ description: The Stock part of the new dashboard's Ecommerce Summary card (DP2):
 ## Where does the Stock part read from?
 - `shop`'s part `stock` ("Stock", on at first, `every` 0: read with the card): `pg_dashboard_stock_summary()` in `includes/dashboard/widgets/widget_9.php`, beside `pg_dashboard_ops_stock_counts()`. It is widget 3's one query moved out; widget 3 calls it, so both dashboards show the same figures.
 - The row is cleaned by the pure `pg_dashboard_stock_summary_from_row()`: products tracked, their pieces, the stock value (`products.price` times `inventory_quantity`, minor units, rounded never cut), out of stock. A failed query reads as zero.
-- Bundles are left out of products tracked, pieces and value: a bundle's stock is worked out from its parts, which are counted (#20264). Out of stock counts them.
 - Out of stock is not filtered on inventory and leaves the Recycle Bin out, as the products list and the Operations Desk lane count it.
 - The figures are now, whatever the card's period. A part off reads nothing: the answer has no `stock`.
 
@@ -17,5 +16,8 @@ description: The Stock part of the new dashboard's Ecommerce Summary card (DP2):
 
 ## Which tests hold it?
 - `tests/dashboard_v2_shop_test.php`: the summary row cleaned and rounded, the tiles from a fixed summary, zero, no link without the gate, the part in the registry. `tests/dashboard_counts_match_lists_test.php` counts the live filter in widget 9 now, none in widget 3.
+
+## Are bundles counted?
+- Not in products tracked, pieces and value: a bundle's stock is worked out from its parts, which are counted (#20264). Out of stock counts them.
 
 Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-edit-mode.md, docs/memory/ui/dashboard-card-parts-drawing.md
