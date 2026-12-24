@@ -598,6 +598,7 @@
     "You may not delete this page style because it is used by: {var:1}.": "Sie dürfen diesen Seitenstil nicht löschen, da er verwendet wird von: {var:1}.",
     "You may not edit a completed campaign.": "Sie dürfen eine abgeschlossene Kampagne nicht bearbeiten.",
     "You may not edit that folder.": "Sie dürfen diesen Ordner nicht bearbeiten.",
+    "You may not edit the contact with the member ID \"{var:1}\", so the row was not imported.": "Sie dürfen den Kontakt mit der Mitglieds-ID „{var:1}“ nicht bearbeiten, daher wurde die Zeile nicht importiert.",
     "You may not erase this person: they hold a role equal to or above yours.": "Sie dürfen diese Person nicht löschen: Sie hat eine Rolle gleich oder über Ihrer.",
     "You may not hand this task to an assistant.": "Sie dürfen diese Aufgabe keinem Assistenten übergeben.",
     "You may not publish calendar events.": "Sie dürfen keine Kalenderveranstaltungen veröffentlichen.",

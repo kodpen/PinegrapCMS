@@ -15,7 +15,7 @@ module: contact_group_joined_once, contact_merged_into, audiences
 
 ## What read clean?
 - After 271 merges no "no" had become a yes. The group's members, the rule count, the recipient pick and the campaign screen's two counts agreed (366 members, 271 with an address, 181 opted in).
-- A second import in "unique addresses" mode mails only the corrected people.
+- A second import in "unique addresses" mode mails only the corrected people and known contacts that join a ticked group for the first time.
 - Kiosk mode starts each visitor afresh at the form's address with its campaign.
 - Two leads with an ERP account each, so with a quote each, are not merged and it is said (`contact-merge-refused.md`).
 
@@ -23,7 +23,7 @@ module: contact_group_joined_once, contact_merged_into, audiences
 - #19145 a Workspace text about a merged contact reads "Deleted record".
 - #19148 the note of the merged contact is lost when both have one (a decision).
 - #19150 of several hundred joins at once only 60 start a flow (a decision).
-- #19151 "unique addresses" leaves known people out of the chosen group and adds rows without an address again (a decision).
+- #19151, fixed in #19645: in "unique addresses" mode known people join the chosen groups and rows without an address are counted (`contact-import-member-update.md`).
 - #19152 an address typed into Create Campaign becomes an opted-in contact; after #19003.
 - The contact list has no column or filter for leads nobody follows: "Followed by" is on Hot Contacts only.
 

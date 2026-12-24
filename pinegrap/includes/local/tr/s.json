@@ -3078,6 +3078,7 @@
     "Several TikTok Shop shipping providers match {var:1}: {var:2}. Report this shipment in TikTok Shop Seller Center.": "{var:1} ile birden fazla TikTok Shop kargo sağlayıcısı eşleşiyor: {var:2}. Bu gönderiyi TikTok Shop Seller Center'da bildirin.",
     "Several accounts carry this number; link the card to the right one by hand.": "Bu numarayı birden çok cari taşıyor; kartı doğru cariye elle bağlayın.",
     "Several choices (1 or empty)": "Birden çok seçim (1 veya boş)",
+    "Several contacts have the member ID \"{var:1}\", so the row was not imported.": "\"{var:1}\" üye kimliği birden çok kişide var, bu yüzden satır içe aktarılmadı.",
     "Several countries": "Birden çok ülke",
     "Several files": "Birden çok dosya",
     "Several people are typing…": "Birkaç kişi yazıyor…",

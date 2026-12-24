@@ -12,11 +12,11 @@ module: contact_import
 
 ## What does an update write?
 - The filled cells only (`pg_contact_import_update_values()`): an empty cell clears nothing, and a cell that cannot be used leaves the stored value and is named. Then what the contact form does on a save (`pg_contact_import_update()`): audit line, waiting mail to the new address, membership group on a restart, affiliate key codes. A code with commissions stays.
-- The opt-in is never raised. A no in a filled Opt In cell opts out every contact of the address; an empty one says nothing, unlike in a row that makes a contact.
+- The opt-in is never raised. A no in a filled Opt In cell opts out every contact of the address, and so does a word that is neither yes nor no, which is named; an empty one says nothing, unlike in a row that makes a contact.
 
 ## Who joins the ticked groups?
 - New contacts, updated ones and, in "Only import contacts with unique email addresses", the contact that has the address already: the oldest one the user may edit, unless a contact of the address is in the group.
-- An existing contact is not put back into a list its address left (`pg_contact_import_known_joins()`).
+- An existing contact is not put back into a list its address left (`pg_contact_import_known_joins()`). #19645, #19151.
 - A row without an e-mail address is not compared by phone or name; the unique mode's result counts the ones it added.
 
 Related: docs/memory/core/contact-import-opt-in.md, docs/memory/core/contact-import-group-joins.md, docs/memory/core/contact-import-cells.md
