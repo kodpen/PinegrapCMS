@@ -275,7 +275,8 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * neither does. The product's total is the same afterwards, so nothing is
  * announced and no marketplace is queued (they read the total); between a
  * location closed to sale and an open one the total changes, and the change
- * is announced as any other.
+ * is announced as any other. An order that waits at the receiving location
+ * takes its units first; one announcement follows, with what is left.
  *
  * @param int    $product_id
  * @param int    $from_id
@@ -344,17 +345,31 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
 
     db("COMMIT");
 
-    // One of the two is closed to sale: units came on sale, or went off it.
-    if ((int) $given['total'] !== (int) $taken['total_before']) {
-        $open = ((int) $given['total'] > (int) $taken['total_before']) ? $given : $taken;
+    // Units an order at the receiving location already waits for are taken
+    // there first, never at a location closed to sale. One announcement
+    // follows, when the total is another than before: by that take, or
+    // because one of the two locations is closed to sale.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+    $before = (int) $taken['total_before'];
+
+    if (pg_stock_waiting_serve($product_id, $before <= 0) > 0) {
+        $rows = pg_stock_rows($product_id);
+        $given['after'] = (int) ($rows[$check['to']] ?? 0);
+        $taken['after'] = (int) ($rows[$check['from']] ?? 0);
+        $given['total'] = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'");
+    }
+
+    if ((int) $given['total'] !== $before) {
+        // The open one of the two; the receiving one when both are.
+        $open = in_array($check['to'], pg_stock_closed_ids(pg_stock_locations()), true) ? $taken : $given;
 
         pg_stock_refresh_out_of_stock($product_id);
 
-        if ((((int) $given['total'] <= 0) !== ((int) $taken['total_before'] <= 0)) && function_exists('pg_page_cache_mark_dirty')) {
+        if ((((int) $given['total'] <= 0) !== ($before <= 0)) && function_exists('pg_page_cache_mark_dirty')) {
             pg_page_cache_mark_dirty();
         }
 
-        pg_product_stock_changed($product_id, (int) $taken['total_before'], (int) $given['total'], 'transfer', array(
+        pg_product_stock_changed($product_id, $before, (int) $given['total'], 'transfer', array(
             'id'       => (int) $open['location_id'],
             'name'     => pg_stock_location_name($open['location_id']),
             'quantity' => (int) $open['after'],

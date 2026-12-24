@@ -1004,6 +1004,9 @@ if (!$_POST) {
                     
                     $audit_before = pg_audit_fetch('products', $product_id);
                     $side_before = pg_products_import_side_state($product_id);
+                    $stock_before = $stock_columns_in_file
+                        ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "'")
+                        : null;
 
                     // Update row into products table
                     $query = "
@@ -1041,6 +1044,13 @@ if (!$_POST) {
 
                     if ($stock_columns_in_file) {
                         pg_products_import_stock_flag($product_id);
+
+                        // A higher count is goods that came in: the orders
+                        // that already wait take their units first.
+                        if ($stock_before && ((string) $stock_before['inventory'] === '1')) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+                            pg_stock_give_waiting($product_id, $stock_before['inventory_quantity']);
+                        }
                     }
 
                     pg_price_history_queue($product_id, 'import');

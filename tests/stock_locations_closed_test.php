@@ -78,9 +78,28 @@ function test_stock_closed_transfer_over_the_line_moves_the_total()
 	pg_assert_same('', pg_stock_transfer_total_html(array('from' => array('total_before' => 10), 'to' => array('total' => 10))), 'two open ones say nothing more');
 
 	$transfer = stock_closed_test_function('includes/fn/stock_moves.php', 'pg_stock_transfer');
-	$announced = strpos($transfer, "pg_product_stock_changed(\$product_id, (int) \$taken['total_before'], (int) \$given['total'], 'transfer'");
-	pg_assert_true(($announced !== false) && ($announced > strrpos($transfer, 'db("COMMIT")')), 'announced, and only after the commit');
-	pg_assert_contains("if ((int) \$given['total'] !== (int) \$taken['total_before']) {", $transfer, 'only when the total moved');
+	$served = strpos($transfer, 'pg_stock_waiting_serve($product_id,');
+	$announced = strpos($transfer, "pg_product_stock_changed(\$product_id, \$before, (int) \$given['total'], 'transfer'");
+	pg_assert_true(($served !== false) && ($served > strrpos($transfer, 'db("COMMIT")')) && ($announced > $served),
+		'after the commit waiting orders are served first, then what is left is announced');
+	pg_assert_same(1, substr_count($transfer, 'pg_product_stock_changed('), 'once');
+	pg_assert_contains("if ((int) \$given['total'] !== \$before) {", $transfer, 'only when the total is another than before');
+}
+
+function test_stock_closed_waiting_orders_come_first_and_take_nothing_there()
+{
+	$plan = stock_closed_test_function('includes/fn/stock_waiting.php', 'pg_stock_waiting_plan_now');
+	$left_out = strpos($plan, 'array_diff_key($available, array_flip(pg_stock_closed_ids($locations)))');
+	pg_assert_true(($left_out !== false) && ($left_out < strpos($plan, 'return pg_stock_waiting_plan($lines, $available);')), 'a closed location has nothing for a waiting order');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+	$line = array('owed' => 2, 'location_id' => 3);
+	pg_assert_same(array(), pg_stock_waiting_plan(array($line), array_diff_key(array(7 => 5, 3 => 5), array_flip(pg_stock_closed_ids(stock_closed_test_locations())))),
+		'an order whose location was closed since takes neither there nor elsewhere');
+
+	$set = stock_closed_test_function('includes/fn/stock_locations_closed.php', 'pg_stock_location_set_closed');
+	$served = strpos($set, 'pg_stock_closed_serve_waiting($held);');
+	pg_assert_true(($served > strpos($set, 'db_q("COMMIT")')) && ($served < strpos($set, 'pg_stock_closed_announce(')), 'opening a location serves the waiting orders before the announcement');
 }
 
 function test_stock_closed_what_may_lower_a_closed_location()

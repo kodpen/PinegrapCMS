@@ -9861,7 +9861,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         if (is_array($row) && (int)$row['id'] > 0) {
             $out['groups'][$key] = (int)$row['id'];
             $out['paths'][$key]  = (string)$row['address_name'];
-            if ((string)$row['image_name'] !== '') $out['images'][$key] = $base_path . encode_url_path((string)$row['image_name']);
+            if ((string)$row['image_name'] !== '') $out['images'][$key] = pg_product_picture_url($row['image_name'], $base_path);
             continue;
         }
 
@@ -9888,7 +9888,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
         if ($gid <= 0) continue;
         $out['groups'][$key] = $gid;
         $out['paths'][$key]  = (string)db_value("SELECT address_name FROM product_groups WHERE id = '$gid' LIMIT 1");
-        if ($image !== '') $out['images'][$key] = $base_path . encode_url_path($image);
+        if ($image !== '') $out['images'][$key] = pg_product_picture_url($image, $base_path);
 
         // The group's products: made here only, with the group.
         $n = 0;

@@ -259,7 +259,7 @@ function test_filmstudio_enquiries_record_and_mail()
 			pg_assert_same('{{tab:' . $view . '}}', $d['widgets'][$w]['config']['detail_page_id'], "$w opens the record");
 		}
 		foreach ($d['widgets'][$staff]['config']['search_fields'] as $name) {
-			pg_assert_true(in_array($name, $fields, true), "$staff searches $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "$staff searches $name");
 		}
 		$json = json_encode($d['widgets'][$key . '_detail']['tree']);
 		pg_assert_contains('"eo_visible_if":"record_found"', $json, "$view: the record");

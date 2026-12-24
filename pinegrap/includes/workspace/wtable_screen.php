@@ -197,7 +197,10 @@ function ws_wtable_screen_error_text($code)
         case 'currency_other':
             return lang('It is in another currency than the column.');
         case 'choices_held':
-            return lang('Rows still hold a choice this would take away: give those rows another choice first.');
+            return lang('Nothing was changed yet: rows hold a choice you take away. Say which choice they take.');
+        case 'choice_target_unknown':
+        case 'choice_targets_invalid':
+            return lang('The rows can only take a choice the column keeps.');
         case 'not_saved':
             return lang('That could not be saved.');
         case 'unknown_column':
@@ -484,7 +487,7 @@ function ws_wtable_screen_refusal_text($result)
 
     // The status choices rows still hold, with how many do.
     if (!empty($result['choices'])) {
-        return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_lost_text($result['choices'])));
+        return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'])));
     }
 
     if (((string) ($result['error'] ?? '') !== 'key_not_unique') || empty($result['rows'])) {

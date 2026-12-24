@@ -38,6 +38,7 @@ $GLOBALS['answers'] = $answers;
 function lang($text) { return $text; }
 function pg_tr_google_key() { return 'key'; }
 function pg_tr_keep_patterns() { return array(); }
+function pg_tr_token_patterns() { return array('\^\^[^\^]+\^\^'); }
 
 require $pg_dir . '/includes/translate/engine_google.php';
 

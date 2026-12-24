@@ -1404,11 +1404,12 @@ if ($liveform->check_form_errors() == false) {
     if ($sql_update_contact) {
         // if contact does not exist, create new contact
         if (!$contact_id) {
-            $query = "INSERT INTO contacts (
-                        description,
-                        user,
-                        timestamp)
-                     VALUES ('', ?, UNIX_TIMESTAMP())";
+            $query = "INSERT INTO contacts
+                     SET
+                        description = '',
+                        " . pg_cf_new_contact_opt_in_sql((int) $contact_group_id) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()";
             $result = db_q($query, array((int) $user_id)) or output_error('Query failed.');
             $contact_id = mysqli_insert_id(db::$con);
             $new_contact_id = $contact_id;
@@ -1839,6 +1840,9 @@ if ($liveform->check_form_errors() == false) {
         }
     }
     
+    // The sender follows the public thread their record opens, and can stop.
+    pg_comment_author_follow_sent((int) $_POST['page_id'], (int) $form_id);
+
     // store send to before we remove form
     $send_to = $liveform->get_field_value('send_to');
     

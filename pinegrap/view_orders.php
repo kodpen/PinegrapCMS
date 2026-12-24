@@ -1059,7 +1059,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     } else {
         for ($i = 0; $i < max(1, $period_days); $i++) {
             $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
-            $spark_keys[date('Y-m-d', $spark_time)] = date('d.m', $spark_time);
+            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
         }
     }
 

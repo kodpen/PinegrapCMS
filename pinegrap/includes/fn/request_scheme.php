@@ -36,8 +36,9 @@
  * waf.php for the address matching and the Cloudflare ranges, when it is
  * asked and the firewall is not loaded yet (a script that loads functions.php
  * without init.php); that file is guarded and only defines. The parser needs
- * nothing. The session's own cookie and mark (session_install.php) come along
- * with this file: every one of these entry points asks for the session.
+ * nothing. The session's own cookie and mark (session_install.php) and the
+ * sign-in cookie (sign_in_cookie.php) come along with this file: every one of
+ * these entry points asks for the session or for who is signed in.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -50,6 +51,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sign_in_cookie.php');
 
 /**
  * Whether a proxy in front says the visitor's connection is HTTPS. One

@@ -230,11 +230,35 @@ function pg_stock_location_set_closed($location_id, $closed, $source = 'panel')
             pg_page_cache_mark_dirty();
         }
 
+        if (!$closed) {
+            pg_stock_closed_serve_waiting($held);
+        }
+
         pg_stock_closed_refresh_bundles($location_id);
         pg_stock_closed_announce($location_id, PG_STOCK_CLOSED_ANNOUNCE_SECONDS);
     }
 
     return array('ok' => true, 'changed' => true, 'products' => count($held)) + $answer;
+}
+
+/**
+ * A location was opened: its units came in as goods do, so the orders that
+ * already wait take theirs before anything is announced as on sale.
+ *
+ * @param int[] $product_ids the products kept there
+ * @return void
+ */
+function pg_stock_closed_serve_waiting(array $product_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    foreach (array_chunk($product_ids, PG_STOCK_CLOSED_BATCH) as $batch) {
+        $lines = pg_stock_waiting_lines($batch);
+
+        foreach (array_unique(array_column($lines ? $lines : array(), 'product_id')) as $product_id) {
+            pg_stock_waiting_serve((int) $product_id, false);
+        }
+    }
 }
 
 /**
@@ -347,9 +371,15 @@ function pg_stock_closed_announce($location_id, $seconds)
             }
 
             foreach ($rows as $row) {
-                pg_product_stock_changed((int) $row['product_id'],
-                    pg_stock_closed_total_before($row['inventory_quantity'], $row['quantity'], $at['closed']),
-                    null, $at['source'],
+                $before = pg_stock_closed_total_before($row['inventory_quantity'], $row['quantity'], $at['closed']);
+
+                // Waiting orders the opening request did not get to.
+                if (!$at['closed']) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+                    pg_stock_give_waiting((int) $row['product_id'], $before);
+                }
+
+                pg_product_stock_changed((int) $row['product_id'], $before, null, $at['source'],
                     array('id' => $location_id, 'name' => pg_stock_location_name($location_id), 'quantity' => (int) $row['quantity']));
 
                 $next = pg_stock_closed_announce_value($at['source'], $at['closed'], (int) $row['product_id']);

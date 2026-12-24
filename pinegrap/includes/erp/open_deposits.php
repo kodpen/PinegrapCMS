@@ -164,7 +164,8 @@ function erp_open_deposits_answer($credit, array $named)
  *
  * @param array $invoice id, account_id, direction, doc_type, status, currency,
  *                       exchange_rate, grand_total, paid_total
- * @return array  erp_account_open_deposits()
+ * @return array  erp_account_open_deposits(), with invoices, those some of it
+ *                stands on (erp_over_allocated_invoices())
  */
 function erp_open_deposits($invoice)
 {
@@ -172,7 +173,13 @@ function erp_open_deposits($invoice)
         return erp_open_deposits_answer(0, array());
     }
 
-    return erp_account_open_deposits((int) ($invoice['account_id'] ?? 0), erp_fx_money_currency($invoice), (string) $invoice['direction'] === 'sales');
+    $currency = erp_fx_money_currency($invoice);
+    $is_sales = ((string) $invoice['direction'] === 'sales');
+    $held = erp_account_open_deposits((int) ($invoice['account_id'] ?? 0), $currency, $is_sales);
+
+    // Some of it may stand on another invoice that asks for less after a
+    // return, where it can be freed (over_allocated.php).
+    return $held + array('invoices' => erp_over_allocated_invoices((int) ($invoice['account_id'] ?? 0), $currency, $is_sales, $held['total'] - $held['named']));
 }
 
 /**
@@ -337,13 +344,14 @@ function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = nu
     }
 
     // After the line about allocating, which speaks of the receipts alone.
-    $rest = (int) $held['total'] - (int) $held['named'];
-    $output_rest = ($rest > 0)
+    $on_invoices = (array) ($held['invoices'] ?? array());
+    $rest = (int) $held['total'] - (int) $held['named'] - (int) array_sum(array_column($on_invoices, 'over'));
+    $output_rest = erp_over_allocated_lines($on_invoices, $currency) . (($rest > 0)
         ? '
                             <div class="mt-3" id="erp_open_deposits_rest">'
-            . (!empty($held['rows']) ? '<b class="text-nowrap">' . h(erp_money_out_currency($rest, $currency)) . '</b>' : '')
+            . ((!empty($held['rows']) || !empty($on_invoices)) ? '<b class="text-nowrap">' . h(erp_money_out_currency($rest, $currency)) . '</b>' : '')
             . '<div class="small">' . h(lang('From a return, an opening balance or another entry on the account, without a receipt or payment to allocate')) . '</div></div>'
-        : '';
+        : '');
 
     return '
                     <div class="alert theme-primary d-flex align-items-start gap-3 mt-3 mb-0" id="erp_open_deposits">

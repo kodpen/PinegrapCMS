@@ -914,6 +914,64 @@ function pg_shipment_rows($ship_to_id)
 }
 
 /**
+ * What an address's shipping method says about its carrier, as
+ * pg_shipment_view() reads it: the carrier chosen on the method when the store
+ * knows it, else the method's code, which may spell one. Pure.
+ *
+ * @param  string|null $carrier shipping_methods.carrier, null when the method
+ *                              was deleted since
+ * @param  string|null $code    ship_tos.shipping_method_code
+ * @return string a carrier key or the method's code
+ */
+function pg_shipment_method($carrier, $code)
+{
+    $carrier = trim((string) $carrier);
+
+    return pg_shipping_carrier_exists($carrier) ? $carrier : trim((string) $code);
+}
+
+/**
+ * The methods of the given addresses for pg_shipment_view(), read with one
+ * query for all of them. Every place that shows a parcel's carrier or link
+ * reads the method here, so all name the same carrier. The marketplace link
+ * (mp_sync_shipment_link()) is the exception and reads the code alone.
+ *
+ * @param  int[] $ship_to_ids
+ * @return array ship_to id => pg_shipment_method(), in the order asked; ''
+ *               for an address without a method or one that is gone. 0 (the
+ *               goods that are not shipped) has no entry.
+ */
+function pg_shipment_methods($ship_to_ids)
+{
+    $methods = array();
+
+    foreach ((array) $ship_to_ids as $ship_to_id) {
+        if ((int) $ship_to_id > 0) {
+            $methods[(int) $ship_to_id] = '';
+        }
+    }
+
+    if (!$methods) {
+        return $methods;
+    }
+
+    // The method's carrier came with the parcel columns; before them only the
+    // code is there. By the method's id: two methods may share a code.
+    $sql = pg_shipment_rows_ready()
+        ? "SELECT ship_tos.id, ship_tos.shipping_method_code, shipping_methods.carrier AS method_carrier
+            FROM ship_tos
+            LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id"
+        : "SELECT ship_tos.id, ship_tos.shipping_method_code, '' AS method_carrier
+            FROM ship_tos";
+
+    foreach ((array) db_items($sql . " WHERE ship_tos.id IN (" . implode(', ', array_keys($methods)) . ")") as $row) {
+        $methods[(int) $row['id']] = pg_shipment_method($row['method_carrier'], $row['shipping_method_code']);
+    }
+
+    return $methods;
+}
+
+/**
  * What a parcel row looks like to the people reading it: the carrier and the
  * link the row names, or else the ones worked out from the shipping method,
  * the site's default and the number's shape, the way every screen has always
@@ -925,7 +983,7 @@ function pg_shipment_rows($ship_to_id)
  * a carrier that never had the parcel.
  *
  * @param  array  $row     a row of pg_shipment_rows()
- * @param  string $method  ship_tos.shipping_method_code
+ * @param  string $method  the address's method (pg_shipment_methods())
  * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array number, carrier (key or ''), named (the row holds the carrier),
  *               carrier_name, url, status, warning (bool)
@@ -976,7 +1034,7 @@ function pg_shipment_view($row, $method, $default)
  * is not known is null, not an empty string.
  *
  * @param  array  $row     a row of pg_shipment_rows()
- * @param  string $method  ship_tos.shipping_method_code
+ * @param  string $method  the address's method (pg_shipment_methods())
  * @param  string $default the site's default carrier (pg_shipping_default_carrier())
  * @return array number, carrier (key), carrier_name, tracking_url, status,
  *               shipped_at, delivered_at
@@ -1008,8 +1066,8 @@ function pg_shipment_api_parcel($row, $method, $default)
  * it, oldest first.
  *
  * @param  int         $ship_to_id
- * @param  string|null $method ship_tos.shipping_method_code when the caller
- *                             has it; null reads it
+ * @param  string|null $method the address's method (pg_shipment_methods())
+ *                             when the caller has it; null reads it
  * @param  string|null $number only the parcel with this number
  * @return array
  */
@@ -1022,7 +1080,7 @@ function pg_shipment_api_parcels($ship_to_id, $method = null, $number = null)
     }
 
     if ($method === null) {
-        $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . $ship_to_id . "'");
+        $method = pg_shipment_methods(array($ship_to_id))[$ship_to_id];
     }
 
     $default = pg_shipping_default_carrier();
@@ -1176,13 +1234,7 @@ function pg_shipment_mail_fields($ship_to_ids)
     $default = pg_shipping_default_carrier();
     $views = array();
 
-    foreach (array_unique(array_map('intval', (array) $ship_to_ids)) as $ship_to_id) {
-        if ($ship_to_id <= 0) {
-            continue;
-        }
-
-        $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . $ship_to_id . "'");
-
+    foreach (pg_shipment_methods($ship_to_ids) as $ship_to_id => $method) {
         foreach (pg_shipment_rows($ship_to_id) as $row) {
             $views[] = pg_shipment_view($row, $method, $default);
         }

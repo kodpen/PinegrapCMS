@@ -117,7 +117,7 @@ function pg_application_repeat_rows(array $program)
         LEFT JOIN user ON user.user_id = forms.user_id
         LEFT JOIN form_fields ON (form_fields.page_id = forms.page_id) AND ((form_fields.contact_field = 'email_address') OR (form_fields.type = 'email address'))
         LEFT JOIN form_data ON (form_data.form_id = forms.id) AND (form_data.form_field_id = form_fields.id)
-        WHERE application_entries.program_id = ?
+        WHERE application_entries.program_id = ? AND " . pg_application_entry_counts_sql() . "
         ORDER BY application_entries.id, form_data.id", array((int) $program['id']));
 
     // The rows come entry by entry, so only one entry's answers are held.

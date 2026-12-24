@@ -495,7 +495,8 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    // The question names what stops or stays closed with the account, and what
+    // The question names what stops or stays closed with the account, where
+    // its stored address is still a recipient of the site's e-mails, and what
     // the person still has with the shop.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
     $left_behind = pg_user_left_behind($id);
@@ -503,7 +504,9 @@ if (!$_POST) {
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_delete_question_button($output_delete_button, pg_user_left_behind_text($left_behind), $still_has);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+        $left_text = trim(pg_user_left_behind_text($left_behind) . ' ' . implode(' ', pg_mail_recipients_left_lines(pg_mail_recipients_left(array($row['user_email'] ?? '')))));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, $left_text, $still_has);
     }
 
     // Save asks the same before it disables the account, when there is
@@ -763,12 +766,7 @@ if (!$_POST) {
     $edit_user_session_rows   = '';
     $edit_user_session_latest = 0;
 
-    $edit_user_current_selector = '';
-
-    if (isset($_COOKIE['software']['auth'])) {
-        $edit_user_cookie_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $edit_user_current_selector = (string) $edit_user_cookie_parts[0];
-    }
+    $edit_user_current_selector = pg_sign_in_cookie_selector();
 
     $edit_user_pin_column = pg_schema_has('auth_tokens', 'pinned');
 
@@ -1499,6 +1497,7 @@ if (!$_POST) {
         $username = $_POST['username'];
 
         $was_in_panel = pg_panel_entry_open($audit_user_id);
+        $was_disabled = pg_user_id_is_disabled($audit_user_id);
 
         pg_user_update($audit_user_id, $_POST, array('id' => $user['id'], 'role' => $user['role']));
 
@@ -1567,7 +1566,17 @@ if (!$_POST) {
             exit();
         }
 
-        $liveform_view_users->add_notice(lang('The user has been saved.'));
+        // A save that disabled the account says in the same notice what stops
+        // meanwhile and where its address still gets the site's e-mails.
+        $disabled_text = '';
+
+        if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+        }
+
+        $liveform_view_users->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
 
         if ($past_expiry_folders) {
             $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));

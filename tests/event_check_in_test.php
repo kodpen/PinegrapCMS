@@ -333,7 +333,7 @@ function test_check_in_guest_name_is_the_tickets_page_name()
 	pg_assert_same('Mehmet Kaya', $named[2]['guest_name'], 'else the buyer');
 
 	// The name search finds the same names.
-	$sql = pg_check_in_search_sql(pg_check_in_pick_parse('e-12-4'));
+	$sql = pg_check_in_search_where('Ayşe', '');
 	pg_assert_contains('REGEXP', $sql['sql'], 'the search reads a field named for the guest too');
 	pg_assert_contains(PG_EVENT_TICKET_GUEST_FIELD_PATTERN, implode(' ', array_map('strval', $sql['params'])) . $sql['sql'], 'with the page\'s rule');
 }
@@ -413,30 +413,18 @@ function test_check_in_pick_change_reads_the_same_code_again()
 }
 
 // A scan answered after the pick changed showed its answer and the old
-// pick's "N of M checked in" under the new pick; a name search's results
+// pick's "N of M checked in" under the new pick; the guest list
 // likewise. Each answer is drawn only while its pick is still chosen.
 function test_check_in_answer_of_an_old_pick_is_dropped()
 {
 	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
 
-	foreach (array('function check(', 'function runSearch(', 'function readCounts(') as $start) {
+	foreach (array('function check(', 'function loadList(', 'function press(', 'function readCounts(') as $start) {
 		$body = substr($script, strpos($script, $start), 1200);
 
 		pg_assert_contains('var asked = pick.value;', $body, $start . ' notes its pick');
 		pg_assert_same(1, preg_match('/pick\.value (!==|===) asked/', $body), $start . ' drops an answer of another pick');
 	}
-}
-
-// A name search left open kept "Check in" on a ticket just scanned, and
-// "Checked in" on one just undone: the list is read again after either.
-function test_check_in_search_list_follows_a_scan_and_an_undo()
-{
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
-	$show = substr($script, strpos($script, 'function showAnswer('), 1600);
-	$undo = substr($script, strpos($script, "post('undo'"), 1400);
-
-	pg_assert_contains('refreshSearch();', $show, 'after an answer');
-	pg_assert_contains('refreshSearch();', $undo, 'after an undo');
 }
 
 // Undoing a series ticket's entry on one date cancelled the satisfaction
@@ -489,19 +477,19 @@ function test_check_in_search_by_full_name_phone_and_order_number()
 	pg_assert_same('', pg_check_in_search_phone('1001'), 'an order number is not a phone');
 	pg_assert_same('', pg_check_in_search_phone('Ali 5321112233'), 'nor is a text with letters');
 
-	$name = pg_check_in_search_sql($pick, 'Mehmet Çelik', false, '');
+	$name = pg_check_in_list_sql($pick, array('q' => 'Mehmet Çelik'), false, '');
 	pg_assert_same(2, substr_count($name['sql'], 'FROM form_data'), 'each word of the name is looked for on the unit\'s form');
 	pg_assert_false(strpos($name['sql'], 'orders.order_number = ?') !== false, 'a name reads no order number');
 	pg_assert_same(substr_count($name['sql'], '?'), count($name['params']), 'a value for each mark');
 	pg_assert_same(4, count(array_intersect($name['params'], array('%Mehmet%', '%Çelik%'))), 'buyer and guest, both words');
 
-	$phone = pg_check_in_search_sql($pick, '0532 111 22 33', false, '');
+	$phone = pg_check_in_list_sql($pick, array('q' => '0532 111 22 33'), false, '');
 	pg_assert_contains('orders.billing_phone_number', $phone['sql'], 'the buyer\'s phone');
 	pg_assert_contains("'mobile_phone'", $phone['sql'], 'and the guest\'s on the form');
 	pg_assert_true(in_array('%5321112233%', $phone['params'], true), 'by its digits');
 	pg_assert_same(substr_count($phone['sql'], '?'), count($phone['params']), 'a value for each mark');
 
-	pg_assert_contains('LIMIT ' . (PG_CHECK_IN_SEARCH_LIMIT + 1), $name['sql'], 'one row more than is shown tells that there are more');
+	pg_assert_contains('LIMIT ' . (PG_CHECK_IN_LIST_PAGE + 1), $name['sql'], 'one row more than is shown tells that there are more');
 }
 
 // One survey waits per person, on the first ticket of the order checked in.

@@ -1345,6 +1345,76 @@ function pg_user_agent_label($ua)
     return implode(' · ', $parts);
 }
 
+/**
+ * This browser's own row of auth_tokens: the selector its cookie names, or
+ * the one its session is bound to when the browser keeps no cookie or got it
+ * with this very answer. '' for a session without a row.
+ *
+ * @param string $cookie_selector '' without a cookie
+ * @return string
+ */
+function pg_account_current_selector($cookie_selector)
+{
+    return ($cookie_selector !== '') ? (string) $cookie_selector : (string) ($_SESSION['software']['auth_selector'] ?? '');
+}
+
+/**
+ * The statement that reads the sessions of a person that still run, and this
+ * browser's own whatever its time says, the last used first. Pure.
+ *
+ * @param int      $user_id
+ * @param string   $current_selector '' for a session without a row
+ * @param int      $now
+ * @param string[] $columns          what auth_tokens has beside the usual ones
+ * @return string
+ */
+function pg_account_devices_sql($user_id, $current_selector, $now, $columns = array())
+{
+    $own = (preg_match('/^[a-f0-9]{24}$/', (string) $current_selector) === 1) ? " OR (selector = '" . $current_selector . "')" : '';
+
+    return "SELECT " . implode(', ', array_merge(array('selector', 'user_agent', 'ip_address', 'created_at', 'last_used_at', 'expires_at'), $columns)) . "
+        FROM auth_tokens
+        WHERE (user_id = '" . (int) $user_id . "') AND ((expires_at > '" . (int) $now . "')" . $own . ")
+        ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC";
+}
+
+/**
+ * The devices a person is signed in on, for the lists of My Account, as All
+ * Sessions shows them. Ended rows stay in the table until a sign-in happens
+ * to sweep them (pg_auth_token_sweep()), so they are left out here.
+ *
+ * @param int    $user_id
+ * @param string $current_selector pg_account_current_selector()
+ * @return array[] auth_tokens rows
+ */
+function pg_account_devices($user_id, $current_selector)
+{
+    if (!pg_auth_tokens_table_exists()) {
+        return array();
+    }
+
+    $columns = array_keys(array_filter(array(
+        'pinned'     => pg_auth_tokens_have_pin(),
+        'passkey_id' => pg_auth_tokens_have_passkey(),
+        'kind'       => pg_auth_tokens_have_kind(),
+    )));
+    $rows = db_items(pg_account_devices_sql($user_id, $current_selector, time(), $columns));
+
+    return is_array($rows) ? $rows : array();
+}
+
+/**
+ * Whether the one device listed is the browser that asks. Pure.
+ *
+ * @param array[] $devices          pg_account_devices()
+ * @param string  $current_selector
+ * @return bool
+ */
+function pg_account_only_this_device($devices, $current_selector)
+{
+    return (count($devices) === 1) && ($current_selector !== '') && hash_equals((string) $devices[0]['selector'], (string) $current_selector);
+}
+
 // The "sign-in and devices" block on the my-account screen: the Google,
 // Microsoft and Apple link status (with a disconnect that is withheld when the
 // provider is the only way in, and a "Connect" button for each provider that
@@ -1363,11 +1433,7 @@ function pg_account_security_section()
     $token = get_token_field();
 
     // The selector of this very browser's token, to mark "this device".
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        $current_selector = (string) $auth_parts[0];
-    }
+    $current_selector = pg_sign_in_cookie_selector();
 
     $algo = (int) db_value("SELECT user_password_algo FROM user WHERE user_id = '" . $user_id . "'");
 
@@ -1428,67 +1494,64 @@ function pg_account_security_section()
         }
     }
 
-    $result = db_q(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at, expires_at"
-         . ($pin_column ? ", pinned" : "") . ($passkey_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
-         FROM auth_tokens WHERE user_id = ?
-         ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC", array((string) $user_id));
-    if ($result) {
-        while ($r = mysqli_fetch_assoc($result)) {
-            $count++;
-            $is_current = ($current_selector !== '' && hash_equals((string) $r['selector'], $current_selector));
-            $fresh = max((int) $r['last_used_at'], (int) $r['created_at']);
-            // get_relative_time() returns a <time> element, not plain text.
-            $last = ((time() - $fresh) < 300)
-                ? '<span class="badge bg-success fw-light">' . h(lang('Online')) . '</span>'
-                : get_relative_time(array('timestamp' => $fresh));
-            // Two installs of the same browser on the same machine produce the
-            // same label and the same address; the raw string and the moment
-            // this session began are what still tell them apart, so both are
-            // on the row as a tooltip rather than in another column.
-            $device_title = trim((string) $r['user_agent']);
-            $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
-                . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
+    $current_selector = pg_account_current_selector($current_selector);
+    $devices = pg_account_devices($user_id, $current_selector);
 
-            $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
-            $passkey_html = '';
+    foreach ($devices as $r) {
+        $count++;
+        $is_current = ($current_selector !== '' && hash_equals((string) $r['selector'], $current_selector));
+        $fresh = max((int) $r['last_used_at'], (int) $r['created_at']);
+        // get_relative_time() returns a <time> element, not plain text.
+        $last = ((time() - $fresh) < 300)
+            ? '<span class="badge bg-success fw-light">' . h(lang('Online')) . '</span>'
+            : get_relative_time(array('timestamp' => $fresh));
+        // Two installs of the same browser on the same machine produce the
+        // same label and the same address; the raw string and the moment
+        // this session began are what still tell them apart, so both are
+        // on the row as a tooltip rather than in another column.
+        $device_title = trim((string) $r['user_agent']);
+        $device_title = (($device_title !== '') ? ($device_title . "\n") : '')
+            . lang('First seen') . ': ' . date('Y-m-d H:i', (int) $r['created_at']);
 
-            if (isset($passkey_names[$passkey_id])) {
-                $passkey_html = '<div style="margin-top:.25em">' . h(lang(array(
-                    'string' => 'Signed in with the passkey {var:1}',
-                    'vars'   => $passkey_names[$passkey_id]))) . '</div>';
+        $passkey_id = $passkey_column ? (int) $r['passkey_id'] : 0;
+        $passkey_html = '';
 
-                if ($passkey_proofs !== null) {
-                    $passkey_html .= '<details style="margin-top:.25em"><summary style="cursor:pointer">' . h(lang('Sign out and remove the passkey')) . '</summary>'
-                        . pg_passkey_remove_form($passkey_id, $passkey_proofs, $action_url, $token,
-                            'pg_session_passkey_' . $count . '_', lang('Sign out and remove the passkey'))
-                        . '</details>';
-                }
+        if (isset($passkey_names[$passkey_id])) {
+            $passkey_html = '<div style="margin-top:.25em">' . h(lang(array(
+                'string' => 'Signed in with the passkey {var:1}',
+                'vars'   => $passkey_names[$passkey_id]))) . '</div>';
+
+            if ($passkey_proofs !== null) {
+                $passkey_html .= '<details style="margin-top:.25em"><summary style="cursor:pointer">' . h(lang('Sign out and remove the passkey')) . '</summary>'
+                    . pg_passkey_remove_form($passkey_id, $passkey_proofs, $action_url, $token,
+                        'pg_session_passkey_' . $count . '_', lang('Sign out and remove the passkey'))
+                    . '</details>';
             }
-
-            $rows_html .=
-                '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_account_session_label($r)) . '</span>'
-                . ($is_current ? ' <span class="badge bg-success fw-light">' . h(lang('This device')) . '</span>' : '')
-                . $passkey_html
-                . '</td><td style="padding:.4em .6em">' . h((string) $r['ip_address'])
-                . '</td><td style="padding:.4em .6em">' . $last
-                . '</td><td style="padding:.4em .6em;text-align:right">'
-                // A locked device shows why it has no button instead of
-                // offering one that would only refuse.
-                . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1) && pg_auth_token_row_is_web($r))
-                    ? '<span class="badge bg-secondary fw-light"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>'
-                    : ('<form method="post" action="' . h($action_url) . '" style="margin:0">' . $token
-                        . '<input type="hidden" name="pg_security_action" value="revoke_device"/>'
-                        . '<input type="hidden" name="pg_selector" value="' . h((string) $r['selector']) . '"/>'
-                        . '<button type="submit" class="software_input_submit_secondary">' . h(lang('Sign out')) . '</button>'
-                        . '</form>'))
-                . '</td></tr>';
         }
+
+        $rows_html .=
+            '<tr><td style="padding:.4em .6em"><span title="' . h($device_title) . '">' . h(pg_account_session_label($r)) . '</span>'
+            . ($is_current ? ' <span class="badge bg-success fw-light">' . h(lang('This device')) . '</span>' : '')
+            . $passkey_html
+            . '</td><td style="padding:.4em .6em">' . h((string) $r['ip_address'])
+            . '</td><td style="padding:.4em .6em">' . $last
+            . '</td><td style="padding:.4em .6em;text-align:right">'
+            // A locked device shows why it has no button instead of
+            // offering one that would only refuse.
+            . (($pin_column && isset($r['pinned']) && (((int) $r['pinned']) === 1) && pg_auth_token_row_is_web($r))
+                ? '<span class="badge bg-secondary fw-light"><i class="bi bi-pin-angle-fill"></i> ' . h(lang('Locked')) . '</span>'
+                : ('<form method="post" action="' . h($action_url) . '" style="margin:0">' . $token
+                    . '<input type="hidden" name="pg_security_action" value="revoke_device"/>'
+                    . '<input type="hidden" name="pg_selector" value="' . h((string) $r['selector']) . '"/>'
+                    . '<button type="submit" class="software_input_submit_secondary">' . h(lang('Sign out')) . '</button>'
+                    . '</form>'))
+            . '</td></tr>';
     }
 
     if ($count > 0) {
         $devices_html =
-            '<table style="width:100%;border-collapse:collapse" class="table">'
+            (pg_account_only_this_device($devices, $current_selector) ? '<p>' . h(lang('No other device is signed in to your account.')) . '</p>' : '')
+            . '<table style="width:100%;border-collapse:collapse" class="table">'
             . '<thead><tr>'
             . '<th style="text-align:left;padding:.4em .6em">' . h(lang('Device')) . '</th>'
             . '<th style="text-align:left;padding:.4em .6em">' . h(lang('IP address')) . '</th>'
@@ -1835,8 +1898,6 @@ function pg_login_set_device_cookie($user_id, $remember)
         return '';
     }
 
-    $secure = pg_request_is_https();
-
     if ($remember) {
         $lifetime = pg_remember_me_lifetime();
         $cookie_expiry = time() + $lifetime;
@@ -1863,11 +1924,7 @@ function pg_login_set_device_cookie($user_id, $remember)
         }
     }
 
-    if (version_compare(PHP_VERSION, '5.2.0', '>=') == TRUE) {
-        setcookie('software[auth]', $auth_cookie, $cookie_expiry, '/', '', $secure, true);
-    } else {
-        setcookie('software[auth]', $auth_cookie, $cookie_expiry, '/', '', $secure);
-    }
+    pg_sign_in_cookie_set($auth_cookie, $cookie_expiry);
 
     // The session is bound to the row just minted (pg_session_bind_token()),
     // so revoking the row ends the session whether or not the browser keeps
@@ -2531,6 +2588,9 @@ function pg_auth_token_revoke_user($user_id, $respect_pin = false)
         }
     }
 
+    // Asked while the rows are still there; the cookie is cleared by its answer.
+    pg_sign_in_cookie_former_here();
+
     db("DELETE FROM auth_tokens WHERE " . $where);
 
     // Devices signed in to the external API are sessions of the same person.
@@ -2803,12 +2863,12 @@ function pg_logout_login_as_return()
 {
     if (empty($_SESSION['software']['logged_in_as_different_user'])
         || !defined('REMEMBER_ME') || (REMEMBER_ME != true)
-        || !isset($_COOKIE['software']['auth'])
-        || !pg_auth_tokens_table_exists()) {
+        || !pg_auth_tokens_table_exists()
+        || (pg_sign_in_cookie() === '')) {
         return array();
     }
 
-    $operator_id = pg_auth_token_verify($_COOKIE['software']['auth']);
+    $operator_id = pg_auth_token_verify(pg_sign_in_cookie());
 
     if (!$operator_id || pg_user_id_is_disabled($operator_id)) {
         return array();
@@ -2825,7 +2885,7 @@ function pg_logout_login_as_return()
 }
 /**
  * Which remember-me tokens a sign-out revokes, and whether it clears the
- * browser's software[auth] cookie. Pure.
+ * browser's sign-in cookie. Pure.
  *
  * The session's own binding (pg_session_bind_token()) is revoked when it is
  * the signed-in account's: a browser that stopped sending the cookie keeps no
@@ -2834,7 +2894,7 @@ function pg_logout_login_as_return()
  * cookie is the operator's own and stays, unless it names the session's
  * binding (a token minted for the account left).
  *
- * @param string $cookie_selector the selector of the software[auth] cookie
+ * @param string $cookie_selector the selector of the sign-in cookie
  * @param int    $cookie_owner    pg_auth_token_verify() of the cookie, 0 when not asked or refused
  * @param string $bound_selector  $_SESSION['software']['auth_selector']
  * @param int    $bound_user      $_SESSION['software']['auth_user_id']
@@ -2905,7 +2965,7 @@ function validate_user()
         session_destroy();
         pg_session_end_clear_cache();
         if ($logged_in_as_different_user == false) {
-            setcookie('software[auth]', '', time() - 1000, '/');
+            pg_sign_in_cookie_clear();
         }
         output_error('<a href="javascript:history.go(-1)">' . lang('Invalid login') . '</a>');
     }
@@ -4419,9 +4479,13 @@ function get_fake_captcha_answer($real_answer)
  * and expires after an hour; the store holds at most twenty pending
  * questions and drops the oldest first.
  *
+ * The entry names the form it was drawn for ($form, "name/index"): a form
+ * emptied right after it was drawn (the comment and the sign-up form) then
+ * still reads as one nobody sent (pg_page_cache_session_captcha_drawn()).
+ *
  * Returns the key to put in the hidden field.
  */
-function pg_form_captcha_issue($answer)
+function pg_form_captcha_issue($answer, $form = '')
 {
     $pending = array();
 
@@ -4445,9 +4509,16 @@ function pg_form_captcha_issue($answer)
 
     $key = bin2hex(random_bytes(16));
 
-    $pending[$key] = array('answer' => (int) $answer, 'issued' => $now);
+    $pending[$key] = array('answer' => (int) $answer, 'issued' => $now, 'form' => (string) $form);
 
     $_SESSION['software']['form_captcha'] = $pending;
+
+    // The question is this visitor's: the page that prints it is never kept,
+    // though the session that holds it stays anonymous until a form is sent
+    // (pg_page_cache_session_captcha_drawn()).
+    if (function_exists('pg_page_cache_personal')) {
+        pg_page_cache_personal('captcha');
+    }
 
     return $key;
 }
@@ -4458,6 +4529,10 @@ function pg_form_captcha_issue($answer)
  */
 function pg_form_captcha_check($key, $answer)
 {
+    // Somebody sent a form: from here on the session is a person's for the
+    // page cache, whatever is left in it (pg_page_cache_session_anonymous()).
+    $_SESSION['software']['form_sent'] = 1;
+
     // A key or an answer posted as a list (captcha_submitted_answer[]=) is no
     // key or answer: the string casts logged "Array to string conversion".
     $key = is_scalar($key) ? (string) $key : '';
@@ -4541,7 +4616,7 @@ function get_captcha_fields($liveform)
         $first_number = rand(0, 9);
         $second_number = rand(0, 9);
         // The hidden field carries only the key the session stores the answer under.
-        $liveform->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number));
+        $liveform->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $liveform->form . '/' . $liveform->index));
         // store incorrect, fake answer in hidden form field
         $liveform->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
         // set the value for the submitted answer field to blank
@@ -4619,7 +4694,7 @@ function get_captcha_info($form)
     $first_number = rand(0, 9);
     $second_number = rand(0, 9);
     // The hidden field carries only the key the session stores the answer under.
-    $form->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number));
+    $form->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $form->form . '/' . $form->index));
     // store incorrect, fake answer in hidden form field
     $form->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
     $question = lang(array('string' => 'What is {var:1} + {var:2} ?', 'vars' => array($first_number, $second_number)));
@@ -4647,6 +4722,10 @@ function validate_captcha_answer($liveform)
 {
     // Everyone but staff must answer the question (pg_user_has_panel_access()).
     if (!pg_user_has_panel_access()) {
+        // A form was sent, also when its answer is empty and never compared
+        // (pg_form_captcha_check()): the session is a person's from here on.
+        $_SESSION['software']['form_sent'] = 1;
+
         // If the honeypot field was filled out, then that means the submitter is a bot,
         // because the field is hidden with CSS, so add error.
         if ($liveform->get_field_value('body') != '') {
@@ -5041,7 +5120,7 @@ function initialize_user()
     // Same migration on the cookie side. A pre-token release left the old
     // remember-me pair (software[username] / software[password]) in the browser;
     // nothing reads it now, but software[password] is the password hash sitting
-    // in the browser, so expire both once. software[auth] (the new token) and
+    // in the browser, so expire both once. The sign-in cookie (the new token) and
     // software[remember_me] (a preference) are left alone.
     //
     // Again not while the database is behind the code: an administrator whose
@@ -5057,8 +5136,8 @@ function initialize_user()
         unset($_COOKIE['software']['password']);
     }
 
-    // Token-bound session. A signed-in session that carries a software[auth]
-    // token must be backed by a live auth_tokens row: a row that is gone was
+    // Token-bound session. A signed-in session that carries a sign-in
+    // cookie's token must be backed by a live auth_tokens row: a row that is gone was
     // revoked - another device's confirm, a password change, sign-out from the
     // device list, an administrator - and the session ends NOW, with or
     // without the device limit; that is what makes a revoke authoritative.
@@ -5094,9 +5173,8 @@ function initialize_user()
 
         if ($auth_bind_reason !== '') {
             $auth_bind_kick = true;
-        } elseif (isset($_COOKIE['software']['auth'])) {
-            $auth_bind_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-            $auth_bind_selector = isset($auth_bind_parts[0]) ? $auth_bind_parts[0] : '';
+        } elseif (pg_sign_in_cookie() !== '') {
+            $auth_bind_selector = pg_sign_in_cookie_selector();
 
             if (($auth_bind_selector !== '') && preg_match('/^[a-f0-9]{24}$/', $auth_bind_selector)) {
                 $auth_bind_row = db_item(
@@ -5197,8 +5275,7 @@ function initialize_user()
             session_unset();
             session_destroy();
             pg_session_end_clear_cache();
-            setcookie('software[auth]', '', time() - 1000, '/');
-            unset($_COOKIE['software']['auth']);
+            pg_sign_in_cookie_clear();
 
             // A form POST would now fail the CSRF check (the token lived in the
             // session we just ended) and the visitor would get a confusing
@@ -5218,7 +5295,7 @@ function initialize_user()
 
     $user = null;
 
-    // 1) Remember-me: a selector:validator token in software[auth]. Only when no
+    // 1) Remember-me: a selector:validator token in the sign-in cookie. Only when no
     // session user exists yet, and never during an anonymous run
     // (pg_auth_anonymous_run(): it must not adopt the caller's identity from
     // the cookie).
@@ -5233,13 +5310,13 @@ function initialize_user()
     // that there is nothing to verify against, and the cookie is left alone
     // rather than cleared - after the upgrade it is checked for real.
     if ((REMEMBER_ME == true)
-        && isset($_COOKIE['software']['auth'])
         && (isset($_SESSION['sessionuserid']) == false)
         && !defined('API_USERNAME')
         && !pg_auth_anonymous_run()
-        && pg_auth_tokens_table_exists()) {
+        && pg_auth_tokens_table_exists()
+        && (pg_sign_in_cookie() !== '')) {
 
-        $token_user_id = pg_auth_token_verify($_COOKIE['software']['auth']);
+        $token_user_id = pg_auth_token_verify(pg_sign_in_cookie());
 
         // What refuses a remembered device, asked from the one function
         // get_file.php asks too (includes/authentication.php), so a file
@@ -5271,16 +5348,15 @@ function initialize_user()
             // the sign-in screens do.
             if (is_array($user) && isset($user['id']) && ($remembered_refusal === 'factor')) {
 
-                pg_auth_token_revoke((string) strtok((string) $_COOKIE['software']['auth'], ':'));
-                setcookie('software[auth]', '', time() - 1000, '/');
-                unset($_COOKIE['software']['auth']);
+                pg_auth_token_revoke(pg_sign_in_cookie_selector());
+                pg_sign_in_cookie_clear();
 
                 pg_mfa_gate($user['id'], $user['username'], get_request_uri(), true, 'remember_me');
             }
 
             if (is_array($user) && isset($user['id'])) {
                 pg_session_sign_in($user['id'], $user['username']);
-                pg_session_bind_token((string) strtok((string) $_COOKIE['software']['auth'], ':'), $user['id']);
+                pg_session_bind_token(pg_sign_in_cookie_selector(), $user['id']);
                 log_activity(pg_log_lang(array('string' => 'user logged in')), $user['username']);
             } else {
                 $user = null;
@@ -5288,7 +5364,7 @@ function initialize_user()
 
         } else {
             // Not a valid token: clear the cookie so the browser stops sending it.
-            setcookie('software[auth]', '', time() - 1000, '/');
+            pg_sign_in_cookie_clear();
         }
 
     // 2) An API request (raw password), or a session that already carries a

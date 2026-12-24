@@ -17,7 +17,7 @@ description: "If User has already submitted form in the past, then show" (custom
 
 ## Which records count as sent?
 - Only `forms.complete = 1` of that page with the visitor's own `user_id` (`pg_cf_answers_where()`). A staff edit writes `last_modified_user_id`, never `user_id`, and adds no record.
-- A record whose fee was never paid does not count: the visitor can send the form again and pay.
+- A record whose fee was never paid (`forms.paid_at` 0) does not count, also once its order is cancelled: the visitor can send the form again and pay (#19635, PR #19706). A fee paid and refunded goes on counting.
 - A draft saved for later (`complete = 0`) is no answer for the message, for a designed form or for the post. The one exception is the classic page with Page chosen: a draft leads to that page too, as it always did, because running sites continue a draft from a form item view there.
 
 ## Who still sees the form?

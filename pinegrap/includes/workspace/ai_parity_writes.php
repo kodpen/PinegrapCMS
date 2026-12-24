@@ -315,6 +315,9 @@ function ws_ai_parity_writes()
             'orders.create'         => 'owed:a counter sale recorded',
             'orders.update'         => 'propose_change:order',
             'orders.ship'           => 'propose_change:order',
+            'orders.payment.record' => 'owed:a payment that arrived recorded on an order',
+            'orders.payment.undo'   => 'owed:a payment recorded by mistake taken back',
+            'orders.refund.record'  => 'owed:a cancelled order\'s refund recorded',
             'orders.labels.create'  => 'owed:a carrier label made for an order',
             'orders.returns.create' => 'owed:a return request opened for a customer',
             'returns.update'        => 'propose_change:return',
@@ -491,6 +494,7 @@ function ws_ai_parity_writes()
             'calendars.location_delete' => 'propose_change:event_location',
             'bookings.create'           => 'propose_change:booking',
             'bookings.status'           => 'propose_change:booking',
+            'bookings.move'             => 'owed:a booking moved to another time or handed to another staff member',
             'bookings.cancel'           => 'propose_change:booking',
         ),
         'campaigns' => array(

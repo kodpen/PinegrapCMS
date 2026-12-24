@@ -201,7 +201,7 @@ function test_event_ticket_series_counts_sql()
 	pg_assert_same(array(12, 3), $plain['params'], 'a date of its own reads its rows');
 	pg_assert_false(strpos($plain['sql'], 'event_ticket_checkins') !== false, 'and no entries');
 
-	$search = pg_check_in_search_sql($pick, 'Ayşe', true);
+	$search = pg_check_in_list_sql($pick, array('q' => 'Ayşe'), true);
 	pg_assert_same(array(12, 0), array_slice($search['params'], 0, 2), 'the name search reads the series tickets');
 }
 

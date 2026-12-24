@@ -8,8 +8,8 @@
  * that places it - so a stop half way leaves what was made and "Try again"
  * makes only what is missing. The widget layouts come from the editor,
  * built by the code that builds them when a widget is dropped
- * (assets/js/style_designer_collection.js); the page around the widget is
- * built here. Nothing new is stored: a collection is a designer form with
+ * (assets/js/style_designer_collection.js); the page around the widget, in
+ * the design's header and footer, is built here. Nothing new is stored: a collection is a designer form with
  * the collection flag (includes/fn/collections.php).
  *
  * Loaded by the designer endpoint's sub action collection_pages
@@ -162,6 +162,57 @@ function pg_coll_pages_page_tree($what, $sid, $sname, $heading)
     $children[] = array('_id' => 'sd_3', 'type' => 'shared_ref', 'props' => array('sharedId' => (int) $sid, 'sharedName' => (string) $sname), 'children' => array());
 
     return array('_id' => 'root', 'type' => 'root', 'props' => array(), 'children' => $children);
+}
+
+/**
+ * pg_coll_pages_page_tree() with the design's header and footer round it:
+ * what the Pages window's collection and the Workspace assistant's new form
+ * both save. Pure.
+ *
+ * The widget stands in a container, or it would touch the screen's edge
+ * under the header; one whose own tree brings a container, as the editor's
+ * layouts do, gets no second one. A design without a frame gives the page
+ * as pg_coll_pages_page_tree() makes it.
+ *
+ * @param array  $frame   pg_design_frame(), array() for none
+ * @param string $what    pg_coll_pages_widget_kinds() key
+ * @param int    $sid     the widget's shared_components id
+ * @param string $sname   the widget's name
+ * @param string $heading the list page's heading
+ * @param array  $widget  the widget's own tree
+ * @return array the page's tree
+ */
+function pg_coll_pages_framed_tree($frame, $what, $sid, $sname, $heading, $widget)
+{
+    $tree = pg_coll_pages_page_tree($what, $sid, $sname, $heading);
+
+    if (empty($frame['before']) && empty($frame['after'])) {
+        return $tree;
+    }
+
+    if (!_pg_design_frame_contained(isset($widget['children']) ? $widget['children'] : array())) {
+        $tree['children'][] = array('type' => 'container', 'props' => array('fluid' => false, 'cssClass' => 'py-5'), 'children' => array(array_pop($tree['children'])));
+    }
+
+    // The main element is made here: pg_design_frame_around() sees the page
+    // alone, and would put a container round a widget that has its own.
+    $framed = pg_feature_pages_framed_tree(array(), $tree['children']);
+    $tree['children'] = $framed['children'];
+    $tree = pg_design_frame_around($frame, $tree);
+
+    // The frame's parts come without ids; the page is numbered as a whole.
+    $count = 0;
+    $number = function (&$nodes) use (&$number, &$count) {
+        foreach ($nodes as &$node) {
+            $node['_id'] = 'sd_' . (++$count);
+            $number($node['children']);
+        }
+
+        unset($node);
+    };
+    $number($tree['children']);
+
+    return $tree;
 }
 
 /**
@@ -542,7 +593,9 @@ function pg_coll_pages_make($req, $user)
         return $fail(lang('The operation failed.'), '');
     }
 
-    $tree = pg_coll_pages_page_tree($what, $sid, $sname, $title);
+    // The collection's own page is closed to visitors, so it has no frame.
+    $frame = ($what === 'collection') ? array() : pg_design_frame($style_id);
+    $tree = pg_coll_pages_framed_tree($frame, $what, $sid, $sname, $title, $check['tree']);
     $fields = pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft);
     $saved = pg_designer_save_page($style_id, $fields, $user, false);
 

@@ -224,8 +224,8 @@ function pg_application_category_choices(array $program)
 function pg_application_reviewers(array $program)
 {
     $rows = _pg_application_rows("SELECT application_reviewers.*, user.user_username AS username, contacts.first_name, contacts.last_name,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2)) AS assigned,
-            (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status = 2) AS done
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2)) AS assigned,
+            (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status = 2) AS done
         FROM application_reviewers
         LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -329,7 +329,7 @@ function pg_application_assignment_read(array $program, $random = true)
 {
     $round = max(1, (int) $program['round']);
     $n = (int) ($program['rounds'][$round - 1]['reviewers'] ?? $program['reviewers_per_entry']);
-    $entries = _pg_application_rows("SELECT id, category FROM application_entries WHERE program_id = ? AND round = ? AND eligible IN (1, 3) ORDER BY id", array((int) $program['id'], $round));
+    $entries = _pg_application_rows("SELECT id, category FROM application_entries WHERE program_id = ? AND round = ? AND eligible IN (1, 3) AND " . pg_application_entry_counts_sql() . " ORDER BY id", array((int) $program['id'], $round));
     $reviewers = array();
 
     // A panel user whose account was deleted or disabled cannot open "My
@@ -394,7 +394,7 @@ function pg_application_conflicts(array $program)
         LEFT JOIN forms ON forms.id = application_entries.form_id
         LEFT JOIN user ON user.user_id = application_reviewers.user_id AND application_reviewers.user_id > 0
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE application_reviews.program_id = ? AND application_reviews.status = 3
+        WHERE application_reviews.program_id = ? AND application_reviews.status = 3 AND " . pg_application_entry_counts_sql() . "
         ORDER BY application_reviews.id DESC", array((int) $program['id']));
 
     foreach ($rows as &$row) {

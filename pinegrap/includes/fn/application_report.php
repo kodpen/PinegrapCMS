@@ -295,10 +295,12 @@ function pg_application_report(array $program, $round)
 {
     $round = (int) $round;
     $reviewers = pg_application_reviewers($program);
-    $reviews = _pg_application_rows("SELECT reviewer_id, status, total, scores FROM application_reviews WHERE program_id = ? AND round = ?", array((int) $program['id'], $round));
+    $reviews = _pg_application_rows("SELECT application_reviews.reviewer_id, application_reviews.status, application_reviews.total, application_reviews.scores
+        FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id
+        WHERE application_reviews.program_id = ? AND application_reviews.round = ? AND " . pg_application_entry_counts_sql(), array((int) $program['id'], $round));
     $entries = _pg_application_rows("SELECT application_entries.round, application_entries.category, application_entries.eligible, application_entries.shortlisted, application_entries.decision,
             (SELECT COUNT(*) FROM application_reviews WHERE application_reviews.entry_id = application_entries.id AND application_reviews.round = application_entries.round AND application_reviews.status = 2) AS sent
-        FROM application_entries WHERE application_entries.program_id = ?", array((int) $program['id']));
+        FROM application_entries WHERE application_entries.program_id = ? AND " . pg_application_entry_counts_sql(), array((int) $program['id']));
 
     return array(
         'reviewers' => pg_application_report_reviewers($reviewers, $reviews),

@@ -33,7 +33,7 @@ function test_workspace_find_old_group_says_others_follow()
 	$source = pg_test_function_source('ws_palette_search');
 
 	pg_assert_contains('$read_limit = $limit + 1;', $source, 'one line more is read than shown');
-	pg_assert_same(0, preg_match('/ws_palette_\w+\([^;]*, \$limit\)[;,]/', str_replace('$items, $limit);', '', preg_replace('/ws_palette_group\([^\n]*/', '', $source))), 'by every group');
+	pg_assert_same(0, preg_match('/ws_palette_\w+\([^;]*, \$limit\)[;,]/', preg_replace('/\$items, \$limit\);|ws_palette_message_rows\([^\n]*/', '', preg_replace('/ws_palette_group\([^\n]*/', '', $source))), 'by every group');
 }
 
 // The messages are read without the decisions, which have a group of their
@@ -42,7 +42,7 @@ function test_workspace_find_old_messages_leave_no_place_to_decisions()
 {
 	$source = pg_test_function_source('ws_palette_search');
 
-	pg_assert_contains("\"kind <> 'decision' AND (\"", $source);
+	pg_assert_contains("\$messages(\"kind <> 'decision'\", ", $source);
 	pg_assert_false(strpos($source, 'ws_message_search('), 'not the newest fifty with the decisions among them');
 }
 
@@ -101,12 +101,12 @@ function test_workspace_find_old_words_over_a_line_end()
 		pg_assert_contains($part, $columns[1]);
 	}
 
-	$sql = ws_palette_text_sql('body', 'agreed price', '');
+	$sql = ws_search_phrase_sql('agreed price', array(array('sql' => 'body', 'text' => true)), array(), '');
 
-	pg_assert_same("((body LIKE '%agreed price%') OR (" . $columns[1] . " LIKE '%agreed price%'))", $sql);
-	pg_assert_contains("ws_palette_text_columns('n.body', ", pg_test_function_source('ws_notes_filter_sql'), 'the notes too');
-	pg_assert_contains("ws_palette_text_columns('body', ", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
-	pg_assert_contains("ws_palette_text_sql('body', ", pg_test_function_source('ws_message_search'), 'the # list of messages');
+	pg_assert_same("((((body LIKE '%agreed price%') OR (" . $columns[1] . " LIKE '%agreed price%'))))", $sql);
+	pg_assert_contains("array('sql' => 'n.body', 'text' => true", pg_test_function_source('ws_notes_filter_sql'), 'the notes too');
+	pg_assert_contains("array('sql' => 'body', 'text' => true", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
+	pg_assert_contains('ws_search_message_fields()', pg_test_function_source('ws_message_search'), 'the # list of messages');
 }
 
 // An archived channel is found by its name, after the open ones, and says
@@ -117,10 +117,11 @@ function test_workspace_find_old_archived_channel()
 define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p");
 function lang($text) { return $text; }
 function ws_time_label($time) { return ""; }
-function ws_text_contains($text, $words) { return stripos($text, $words) !== false; }
-function ws_text_position($text, $words) { return stripos($text, $words); }
+function ws_fold($text) { return mb_strtolower($text, "UTF-8"); }
+function pg_list_search_bare($text) { return $text; }
 function row($id, $name, $topic) { return array("id" => $id, "name" => $name, "topic" => $topic, "last_message_at" => 0, "icon" => "", "icon_badge" => "", "joined" => true); }
 function ws_channels_for($viewer, $archived = false) { return $archived ? array(row(2, "north 2024", "The fair")) : array(row(5, "north", "")); }
+require $pg_dir . "/includes/workspace/search_words.php";
 require $pg_dir . "/includes/workspace/palette.php";
 echo json_encode(array_map(function ($item) { return array($item["id"], $item["title"], $item["sub"]); }, ws_palette_channels(array("id" => 1), "north", 8)));');
 
@@ -142,7 +143,7 @@ function test_workspace_find_old_task_by_number()
 	$source = pg_test_function_source('ws_palette_tasks');
 
 	pg_assert_contains("'ids'        => array(\$number),", $source, 'the search box asks for it, through the list that keeps hidden tasks out');
-	pg_assert_contains("array_column(\$tasks, null, 'id')", $source, 'once, when its title holds the number too');
+	pg_assert_contains("\$tasks += array_column(ws_tasks_list(", $source, 'once, when its title holds the number too');
 }
 
 // The Tasks group reads on past the tasks the person may not see.

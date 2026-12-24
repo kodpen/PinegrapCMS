@@ -90,7 +90,7 @@ function api_inventory_item_target($item) {
 
 	}
 
-	if (($id <= 0) && ctype_digit($text('sku'))) {
+	if (($id <= 0) && ctype_digit($text('sku')) && ((string)(int)$text('sku') === $text('sku'))) {
 
 		$id = (int)$text('sku');
 
@@ -555,6 +555,21 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 			LIMIT 1", 'exec', $db);
 
 		$changed = (mysqli_affected_rows(db::$con) > 0);
+
+	}
+
+	// Units that came in go to the orders that already wait for them first; the
+	// answer and the events carry what is left. A supplier's feed says what the
+	// supplier holds, so nothing came into the shop.
+	if ($reason !== 'supplier_feed') {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+		if ((pg_stock_give_waiting($id, ((int)$product['inventory'] === 1) ? (int)$product['inventory_quantity'] : null) > 0) && ($stock_location !== null)) {
+
+			$stock_location['quantity'] = (int)(pg_stock_rows($id)[$stock_location['id']] ?? 0);
+
+		}
 
 	}
 

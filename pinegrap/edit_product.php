@@ -82,6 +82,10 @@ if (!$product) {
 // Restoring it in the Catalog Manager is the way back to editing it.
 $product_binned = pg_catalog_product_binned($product_id);
 
+// Opening the product reads its bell rows for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('product_id', $product_id, $user);
+
 
 /* ------------------------------------------------------------------ *
  * Save
@@ -213,6 +217,11 @@ if ($_POST) {
     // Tracking switched off: what a location closed to sale held.
     $stock_warning = trim($stock_warning . ' ' . h(pg_stock_closed_forgotten_text()));
 
+    // Units that went to orders that already waited: the count now shown is
+    // lower than the one typed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+    $waiting_notice = h(implode(' ', pg_stock_waiting_texts()));
+
     // Switched off with this save: where the product goes on being sold.
     $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
 
@@ -222,8 +231,11 @@ if ($_POST) {
     // A kept stock count, or a product switched off that is still sold
     // elsewhere, stays on the screen too when the save would land where no
     // panel notice is drawn: the operator has to see it.
-    if (!empty($_POST['submit_save_and_stay']) || ((($stock_warning !== '') || ($off_sale_warning !== '')) && !$send_to_list)) {
+    if (!empty($_POST['submit_save_and_stay']) || ((($stock_warning !== '') || ($waiting_notice !== '') || ($off_sale_warning !== '')) && !$send_to_list)) {
         $liveform->add_notice($notice);
+        if ($waiting_notice !== '') {
+            $liveform->add_notice($waiting_notice);
+        }
         if ($stock_warning !== '') {
             $liveform->add_warning($stock_warning);
         }
@@ -236,6 +248,9 @@ if ($_POST) {
     if ($send_to_list) {
         $liveform_target = new liveform('view_products');
         $liveform_target->add_notice($notice);
+        if ($waiting_notice !== '') {
+            $liveform_target->add_notice($waiting_notice);
+        }
         if ($stock_warning !== '') {
             $liveform_target->add_warning($stock_warning);
         }

@@ -46,6 +46,17 @@ function pg_session_install_folder($script_name, $software_directory)
 }
 
 /**
+ * The folder of the install that answers this request.
+ *
+ * @return string
+ */
+function pg_session_install_current_folder()
+{
+    return defined('PATH') ? PATH : pg_session_install_folder(
+        isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', basename(PG_FUNCTIONS_DIR));
+}
+
+/**
  * The name of the session cookie. The address keeps the letter case it was
  * typed in, so the folder is read without regard to it. Pure.
  *
@@ -148,8 +159,7 @@ function pg_session_install_cookie()
     }
 
     $done = true;
-    $folder = defined('PATH') ? PATH : pg_session_install_folder(
-        isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', basename(PG_FUNCTIONS_DIR));
+    $folder = pg_session_install_current_folder();
     $name = pg_session_install_name(session_name(), $folder);
 
     if ($name === session_name()) {

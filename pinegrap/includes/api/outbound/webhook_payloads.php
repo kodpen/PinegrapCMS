@@ -352,7 +352,14 @@ function api_webhook_event_payloads() {
 
 		'booking.created'     => array('fields' => $booking, 'sample' => $booking_sample('requested', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.confirmed'   => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
-		'booking.rescheduled' => array('fields' => $booking, 'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z')),
+		'booking.rescheduled' => array(
+			'fields' => $booking + array(
+				'previous_start_at'   => array('string', 'The start before the move (UTC); the same as start_at when only the staff member changed.'),
+				'previous_staff_id'   => array('integer', 'The staff member before the move; the same as staff_id when only the time changed.'),
+				'previous_staff_name' => array('string', 'That staff member\'s name, empty when not known.')
+			),
+			'sample' => $booking_sample('confirmed', '2026-11-21T11:00:00Z', '2026-11-21T11:45:00Z') + array('previous_start_at' => '2026-11-20T07:00:00Z', 'previous_staff_id' => 5, 'previous_staff_name' => 'Ece')
+		),
 		'booking.cancelled'   => array('fields' => $booking, 'sample' => $booking_sample('cancelled', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 		'booking.completed'   => array('fields' => $booking, 'sample' => $booking_sample('done', '2026-11-20T07:00:00Z', '2026-11-20T07:45:00Z')),
 

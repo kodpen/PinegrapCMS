@@ -19,7 +19,7 @@ module: mail, editor
 - The reply to a form submission (`pg_form_reply_answer_text()`): it prints a link's words and leaves the address out.
 - The other callers write no mail: product feeds, page titles and descriptions, out of stock words, the search index, visitor records.
 
-## Which are wrong?
-- #19676: a form's plain text mails print a rich text answer as HTML with `{path}` (`get_variable_submitted_form_data_for_content()` in `fn/content.php`), and a flow's form answer keeps `{path}` in its links (`ws_flow_form_answer_text()`).
+## And a form's e-mails and a flow's values?
+- They take the same road through `pg_form_rich_answer_text()` ([[form-rich-answer-in-plain-text]]).
 
 Related: docs/memory/designer/custom-form-rich-text.md

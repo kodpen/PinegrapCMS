@@ -169,7 +169,7 @@ function test_recruitment_employers_record_and_mail()
 		pg_assert_same('{{tab:enquiry_view}}', $d['widgets'][$key]['config']['detail_page_id'], "$key opens the staff request");
 	}
 	foreach ($d['widgets']['staff_enquiries_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search $name, a field of the form");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search $name, a field of the form");
 	}
 	$json = json_encode($d['widgets']['enquiry_detail']['tree']);
 	foreach (array('record_found', 'record_not_found', 'submitted_this_session', 'has_new_account', 'can_edit') as $flag) {

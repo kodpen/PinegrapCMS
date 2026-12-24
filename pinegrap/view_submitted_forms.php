@@ -345,14 +345,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         : (array) pg_submitted_form_list_narrowed_forms($export_state);
     $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
-    pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
-    pg_export_hold_start();
-
-    echo "\xEF\xBB\xBF";
-
-    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
-    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
-
     // check if custom form is a quiz
     $query =
         "SELECT quiz
@@ -362,11 +354,6 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     $row = mysqli_fetch_assoc($result);
     // An export with no form chosen has no form row, and so no quiz column.
     $quiz = $row['quiz'] ?? '';
-
-    // if custom form is a quiz, then include quiz score column
-    if ($quiz == 1) {
-        print ',"quiz_score"';
-    }
 
     // The form's field columns, read once: every row below prints its values
     // in this order, so a value can never land under another field's heading
@@ -378,6 +365,19 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // answer out of the file.
     if (mysqli_errno(db::$con) !== 0) {
         pg_db_failed();
+    }
+
+    pg_list_excel_capture(pg_submitted_form_export_types($quiz == 1, $export_fields), lang('Forms'));
+    pg_export_hold_start();
+
+    echo "\xEF\xBB\xBF";
+
+    // The import recognises these leading columns (pg_submitted_form_import_fixed_columns()).
+    echo '"' . implode('","', pg_submitted_form_export_columns()) . '"';
+
+    // if custom form is a quiz, then include quiz score column
+    if ($quiz == 1) {
+        print ',"quiz_score"';
     }
 
     foreach ($export_fields as $export_field) {
@@ -917,23 +917,35 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     // if mass deletion is allowed, then prepare to output delete forms button
     if (MASS_DELETION == true) {
-        // The rows that go with every form the filters match.
+        // The rows that go with every form the filters match, and the other
+        // forms that name one of them.
         $mass_rows_count = 0;
+        $mass_named_count = 0;
 
-        if (pg_coll_rows_in_use()) {
+        $reference_targets = pg_coll_reference_fields_by_target();
+
+        if (pg_coll_rows_in_use() || $reference_targets) {
             $mass_ids = array();
-            $mass_result = db_q("SELECT forms.id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
+            $mass_target_ids = array();
+            $mass_result = db_q("SELECT forms.id, forms.page_id " . $list_filter['from'] . " " . $list_filter['where'], $list_filter['params']);
 
             while ($mass_result && ($mass_row = mysqli_fetch_assoc($mass_result))) {
                 $mass_ids[] = (int) $mass_row['id'];
+
+                // Only a record of a form that a field points into is named.
+                if (isset($reference_targets[(int) $mass_row['page_id']])) {
+                    $mass_target_ids[] = (int) $mass_row['id'];
+                }
             }
 
-            $mass_rows_count = count((array) pg_coll_rows_held_ids($mass_ids));
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows_count = count($mass_rows);
+            $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
 
         $output_delete_forms_button = ' 
         <div class=" btn-group btn-group-sm flex-wrap">
-            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
+            <button type="submit" name="submit_data" value="Delete Forms" class="pg-button pg-button-ghost fg-emphasis-danger" data-confirm-content="' . h(pg_coll_rows_delete_question(lang('WARNING: All forms that match the filters will be permanently deleted. This includes forms from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to delete. An update will allow you to see which forms will be deleted before you actually delete them. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.'), $mass_rows_count, true, $mass_named_count)) . '"><span class="bi bi-trash3-fill" aria-hidden="true"></span>' . lang(array('string'=>'Delete All Forms') ) . '</button>
         </div>';
     }
 

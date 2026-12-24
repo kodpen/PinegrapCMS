@@ -201,19 +201,19 @@ function ws_assist_rd_line($fields)
 }
 
 /**
- * A date as the catalogue shows one (ws_change_show()): day.month.year,
- * "(empty)" for none. Pure but for lang().
+ * A date as the catalogue shows one (ws_change_show()): in the site's date
+ * order, "(empty)" for none. Pure but for lang() and the site's setting.
  *
  * @param string $date Y-m-d or ''
  * @return string
  */
 function ws_assist_rd_date_text($date)
 {
-    $parts = explode('-', (string) $date);
-
     if ((string) $date === '') {
         return lang('(empty)');
     }
 
-    return (count($parts) === 3) ? $parts[2] . '.' . $parts[1] . '.' . $parts[0] : (string) $date;
+    $day = ws_customer_date_text($date);
+
+    return ($day !== '') ? $day : (string) $date;
 }

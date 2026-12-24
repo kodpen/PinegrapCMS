@@ -3042,7 +3042,8 @@ function pg_image_derivative_page_widths()
  * The address a panel list draws a picture's thumbnail from: its 320 px
  * derivative, as WebP for a JPEG or PNG, instead of the original a list used
  * to load for every tile. A GIF (it may move), a vector or an address that
- * already asks for a width or format stays as it is. With $frames, an MP4
+ * already asks for a width or format stays as it is, and so does a picture on
+ * another site, which makes no copies. With $frames, an MP4
  * or WebM gets its frame at that width as WebP (includes/fn/video_frame.php);
  * the caller passes it only where pg_video_list_frames() says the host reads
  * one. The JavaScript twin is thumbUrl() in view_folders.php.
@@ -3053,7 +3054,14 @@ function pg_image_derivative_page_widths()
  */
 function pg_image_panel_thumb_url($url, $frames = false)
 {
+    require_once(__DIR__ . '/fn/asset_version.php');
+
     $url = (string) $url;
+
+    if (pg_address_is_outside($url)) {
+        return $url;
+    }
+
     $fragment = '';
     $hash = strpos($url, '#');
 
@@ -4995,12 +5003,66 @@ function pg_image_derivative($file_id, $source_path, $request, $directory, $sett
         return $busy;
     }
 
+    // The picture was deleted while its copy was made, and its copies with it
+    // (pg_image_derivative_forget()): this one goes too, or it would outlive
+    // the picture until the daily sweep.
+    clearstatcache(true, $source_path);
+
+    if (!@is_file($source_path)) {
+        @unlink($path);
+        pg_image_derivative_unlock($lock, $path);
+        @rmdir($folder);
+        return $original;
+    }
+
     pg_image_derivative_prune($folder, $width, $extension, $name);
     pg_image_derivative_unlock($lock, $path);
 
     $made['made'] = true;
 
     return $made;
+}
+
+
+/**
+ * pg_image_derivative(), waiting up to $limit_ms for another request's copy or
+ * for an encode slot instead of answering busy at once. For a photo sent
+ * through a form: no job makes its copies ahead (they are made only for a
+ * visitor who may open the photo), so the first visit of a list of new photos
+ * asks for more copies at once than the server encodes, and each busy answer
+ * is an original of several megabytes. A cache folder that cannot be written
+ * is answered at once.
+ *
+ * @param int           $file_id
+ * @param string        $source_path
+ * @param array         $request   pg_image_derivative_request()
+ * @param string        $directory pg_image_derivative_directory()
+ * @param array|null    $settings  pg_image_delivery_settings(); null for the defaults
+ * @param int           $limit_ms  how long it may wait in all
+ * @param callable|null $pause     called with the ms to wait (usleep)
+ * @return array pg_image_derivative()'s answer; busy once the time is up
+ */
+function pg_image_derivative_waited($file_id, $source_path, $request, $directory, $settings = null, $limit_ms = 4000, $pause = null)
+{
+    $folder = rtrim((string) $directory, '/\\') . '/' . (int) $file_id;
+    $step = 200;
+    $waited = 0;
+
+    while (true) {
+        $derivative = pg_image_derivative($file_id, $source_path, $request, $directory, $settings);
+
+        if (($derivative['status'] !== 'busy') || (($waited + $step) > (int) $limit_ms) || !pg_dir_writable($folder)) {
+            return $derivative;
+        }
+
+        if ($pause === null) {
+            usleep($step * 1000);
+        } else {
+            call_user_func($pause, $step);
+        }
+
+        $waited += $step;
+    }
 }
 
 

@@ -105,7 +105,7 @@ function pg_picker_kinds()
     $kinds['page_form'] = array_merge($kinds['page'], array('forms' => true));
 
     foreach (pg_picker_page_type_kinds() as $name => $types) {
-        $kinds[$name] = array_merge($kinds['page'], array('types' => $types));
+        $kinds[$name] = array_merge($kinds['page'], array('types' => $types, 'widget' => pg_picker_page_widget_kinds()[$name] ?? ''));
     }
 
     $kinds['product'] = pg_picker_product_kind();
@@ -135,6 +135,86 @@ function pg_picker_page_type_kinds()
         'page_calendar_event_view' => array('calendar event view'),
         'page_affiliate_confirmation' => array('affiliate sign up confirmation'),
     );
+}
+
+/**
+ * The page type kinds a page made in the visual designer joins by the system
+ * widget it carries: such a page keeps the type standard, and its widget does
+ * the work of the type. Pure.
+ *
+ * @return array kind name => the widget's regionType
+ */
+function pg_picker_page_widget_kinds()
+{
+    return array(
+        'page_catalog' => 'catalog_listing',
+        'page_catalog_detail' => 'catalog_item_view',
+    );
+}
+
+/**
+ * The designed pages a kind lists beside its page types: those carrying its
+ * widget, found by the reader the product links use
+ * (pg_sw_auto_catalog_detail_page()), so binned pages are left out. The
+ * reader goes through the page trees once per request.
+ *
+ * @param array $kind one of pg_picker_kinds()
+ * @return int[]
+ */
+function pg_picker_widget_page_ids($kind)
+{
+    $widget = (string) ($kind['widget'] ?? '');
+
+    return ($widget === '') ? array() : pg_picker_ids(array_column(pg_sw_widget_pages($widget), 'page_id'));
+}
+
+/**
+ * The page type a page does the work of: 'catalog' for a designed page with
+ * the Catalog widget, 'catalog detail' for one with the Catalog Detail widget,
+ * else its own type. A page with both is a catalog.
+ *
+ * @param mixed $page_id
+ * @param mixed $page_type page.page_type, '' when unknown
+ * @return string
+ */
+function pg_picker_page_works_as($page_id, $page_type)
+{
+    $page_id = is_scalar($page_id) ? (int) $page_id : 0;
+    $kinds = pg_picker_kinds();
+
+    foreach (array_keys(pg_picker_page_widget_kinds()) as $name) {
+        if (in_array((string) $page_type, $kinds[$name]['types'], true)) {
+            return (string) $page_type;
+        }
+    }
+
+    foreach (array_keys(pg_picker_page_widget_kinds()) as $name) {
+        if (($page_id > 0) && in_array($page_id, pg_picker_widget_page_ids($kinds[$name]), true)) {
+            return $kinds[$name]['types'][0];
+        }
+    }
+
+    return (string) $page_type;
+}
+
+/**
+ * Whether a page kind has a page the user can choose: one it lists, not in an
+ * archived folder.
+ *
+ * @param string $kind_name
+ * @param array  $user validate_user()
+ * @return bool
+ */
+function pg_picker_has_page($kind_name, $user)
+{
+    $kind = pg_picker_kinds()[$kind_name];
+
+    return (bool) db_value(
+        "SELECT page.page_id
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id
+        WHERE " . pg_picker_where_for($kind, $user) . " AND (folder.folder_archived = '0')
+        LIMIT 1");
 }
 
 /**
@@ -575,9 +655,10 @@ function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder
  * @param int[]|null $folders the folders a role 3 user may edit; null for all
  * @param int|null   $folder  one folder to list; null for every folder
  * @param string     $forms   pg_form_page_sql() for a forms kind
+ * @param int[]      $widget_pages pg_picker_widget_page_ids(), listed beside the kind's types
  * @return string
  */
-function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '')
+function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array())
 {
     $where = array("(page.page_name != '')");
 
@@ -593,7 +674,9 @@ function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms
     $types = pg_picker_kind_types($kind);
 
     if ($types) {
-        $where[] = "(page.page_type IN ('" . implode("', '", $types) . "'))";
+        $by_type = "page.page_type IN ('" . implode("', '", $types) . "')";
+        $designed = pg_picker_ids($widget_pages);
+        $where[] = $designed ? '((' . $by_type . ') OR (page.page_id IN (' . implode(', ', $designed) . ')))' : '(' . $by_type . ')';
     }
 
     $bin = pg_picker_ids($bin_ids);
@@ -1307,7 +1390,7 @@ function pg_picker_select($kind, $where)
 function pg_picker_where_for($kind, $user, $folder = null)
 {
     if ($kind['source'] === 'pages') {
-        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '');
+        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind));
     }
 
     // A language's picture of a Design Canvas file is never offered.

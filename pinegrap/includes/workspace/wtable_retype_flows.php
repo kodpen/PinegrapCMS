@@ -49,7 +49,8 @@ function ws_wtable_retype_moves($from, $to)
 
     return ($type !== (string) ($to['type'] ?? ''))
         || (($type === 'list') && (ws_wtable_list_of($from) !== ws_wtable_list_of($to)))
-        || (($type === 'money') && (ws_wtable_retype_unit($from) !== ws_wtable_retype_unit($to)));
+        || (($type === 'money') && (ws_wtable_retype_unit($from) !== ws_wtable_retype_unit($to)))
+        || (($type === 'status') && !empty(array_filter($to['moves'] ?? array(), 'is_string')));
 }
 
 /**
@@ -83,15 +84,21 @@ function ws_wtable_retype_typed_text($value)
  * @param array $from
  * @param array $to
  * @param array $condition ws_wtable_where_list() item
- * @return array op, value, error ('' when it converts), run (the value is known only as the flow runs)
+ * @return array op, value, error ('' when it converts), run (the value is known only as the flow runs),
+ *               left (it names a status choice that goes and nothing takes its place)
  */
 function ws_wtable_retype_condition($from, $to, $condition)
 {
     $op = (string) ($condition['op'] ?? '');
     $value = trim((string) ($condition['value'] ?? ''));
     $give = function ($op, $value, $error = '', $run = false) {
-        return array('op' => $op, 'value' => $value, 'error' => $error, 'run' => $run);
+        return array('op' => $op, 'value' => $value, 'error' => $error, 'run' => $run, 'left' => false);
     };
+
+    if (ws_wtable_choice_change($from, $to)) {
+        return ws_wtable_choice_condition($to['moves'] ?? array(), $op, $value) + $give($op, $value);
+    }
+
     $same = $give($op, (string) ($condition['value'] ?? ''));
 
     if (($op === '') || (ws_wtable_where_takes_value($op) && ($value === ''))) {
@@ -169,13 +176,20 @@ function ws_wtable_retype_condition($from, $to, $condition)
  * @param array  $to
  * @param mixed  $value as written in the cells
  * @param string $kind  row_add | row_set
- * @return array value, error, run
+ * @return array value, error, run, left
  */
 function ws_wtable_retype_typed_cell($from, $to, $value, $kind)
 {
     $give = function ($value, $error = '', $run = false) {
-        return array('value' => $value, 'error' => $error, 'run' => $run);
+        return array('value' => $value, 'error' => $error, 'run' => $run, 'left' => false);
     };
+
+    if (ws_wtable_choice_change($from, $to)) {
+        $moves = $to['moves'] ?? array();
+        $named = is_scalar($value) && array_key_exists((string) $value, $moves);
+
+        return array('left' => $named && ($moves[(string) $value] === null)) + $give($named ? ($moves[(string) $value] ?? $value) : $value);
+    }
 
     if (($value === null) || ($value === '')) {
         return $give($value);
@@ -239,14 +253,14 @@ function ws_wtable_retype_reads($text, $column_id)
  * @param array $to       type, options
  * @param int   $table_id
  * @param array $node     kind, config
- * @return array config, changed, faults (value, error), run (value)
+ * @return array config, changed, faults (value, error), run (value), left (value)
  */
 function ws_wtable_retype_node($from, $to, $table_id, $node)
 {
     $config = (array) ($node['config'] ?? array());
     $kind = (string) ($node['kind'] ?? '');
     $column_id = (int) $from['id'];
-    $out = array('config' => $config, 'changed' => false, 'faults' => array(), 'run' => array());
+    $out = array('config' => $config, 'changed' => false, 'faults' => array(), 'run' => array(), 'left' => array());
     $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $key = '';
 
@@ -271,12 +285,14 @@ function ws_wtable_retype_node($from, $to, $table_id, $node)
             }
 
             $converted = ws_wtable_retype_condition($from, $to, $condition);
-            $said = trim((ws_wtable_where_operators()[$condition['op']] ?? '') . ' ' . $condition['value']);
+            $said = trim((ws_wtable_where_operators()[$condition['op']] ?? '') . ' ' . ws_wtable_choice_said($from, $condition['value']));
 
             if ($converted['error'] !== '') {
                 $out['faults'][] = array('value' => $said, 'error' => $converted['error']);
             } elseif ($converted['run']) {
                 $out['run'][] = $said;
+            } elseif ($converted['left']) {
+                $out['left'][] = $said;
             } elseif (($converted['op'] !== $condition['op']) || ($converted['value'] !== $condition['value'])) {
                 $kept[$place]['op'] = $converted['op'];
                 $kept[$place]['value'] = $converted['value'];
@@ -298,6 +314,8 @@ function ws_wtable_retype_node($from, $to, $table_id, $node)
                 $out['faults'][] = array('value' => $value, 'error' => $converted['error']);
             } elseif ($converted['run']) {
                 $out['run'][] = $value;
+            } elseif ($converted['left']) {
+                $out['left'][] = ws_wtable_choice_said($from, $value);
             } elseif ($converted['value'] !== $value) {
                 $cells[(string) $column_id] = $converted['value'];
                 $text = (string) json_encode((object) $cells, $flags);
@@ -309,7 +327,7 @@ function ws_wtable_retype_node($from, $to, $table_id, $node)
     if ($out['changed']) {
         // A text past its limit would be cut as the settings are next read.
         if (ws_wtable_length($text) > (($key === 'where') ? WS_STEP_WHERE_TEXT_MAX : WS_STEP_ROW_CELLS_MAX)) {
-            return array('config' => $config, 'changed' => false, 'run' => $out['run'],
+            return array('config' => $config, 'changed' => false, 'run' => $out['run'], 'left' => $out['left'],
                 'faults' => array_merge($out['faults'], array(array('value' => '', 'error' => 'too_long'))));
         }
 
@@ -342,7 +360,7 @@ function ws_wtable_retype_node($from, $to, $table_id, $node)
 function ws_wtable_retype_graph($from, $to, $table_id, $json)
 {
     $graph = json_decode((string) $json, true);
-    $out = array('json' => null, 'faults' => array(), 'run' => array());
+    $out = array('json' => null, 'faults' => array(), 'run' => array(), 'left' => array());
 
     if (!is_array($graph) || !is_array($graph['nodes'] ?? null)) {
         return $out;
@@ -363,7 +381,7 @@ function ws_wtable_retype_graph($from, $to, $table_id, $json)
             $changed = true;
         }
 
-        if (empty($converted['faults']) && empty($converted['run'])) {
+        if (empty($converted['faults']) && empty($converted['run']) && empty($converted['left'])) {
             continue;
         }
 
@@ -374,8 +392,10 @@ function ws_wtable_retype_graph($from, $to, $table_id, $json)
             $out['faults'][] = array('box' => $box, 'value' => ws_wtable_retype_shown($fault['value']), 'error' => $fault['error']);
         }
 
-        foreach ($converted['run'] as $value) {
-            $out['run'][] = array('box' => $box, 'value' => ws_wtable_retype_shown($value), 'error' => '');
+        foreach (array('run', 'left') as $list) {
+            foreach ($converted[$list] as $value) {
+                $out[$list][] = array('box' => $box, 'value' => ws_wtable_retype_shown($value), 'error' => '');
+            }
         }
     }
 
@@ -409,7 +429,7 @@ function ws_wtable_retype_graph($from, $to, $table_id, $json)
  */
 function ws_wtable_retype_flow($from, $to, $table_id, $draft, $versions)
 {
-    $out = array('draft' => null, 'versions' => array(), 'faults' => array(), 'run' => array());
+    $out = array('draft' => null, 'versions' => array(), 'faults' => array(), 'run' => array(), 'left' => array());
     $parts = array(array('id' => 0, 'graph' => $draft, 'counts' => true));
 
     foreach (array_merge($parts, array_values((array) $versions)) as $part) {
@@ -424,7 +444,7 @@ function ws_wtable_retype_flow($from, $to, $table_id, $draft, $versions)
         }
 
         if (!empty($part['counts'])) {
-            foreach (array('faults', 'run') as $list) {
+            foreach (array('faults', 'run', 'left') as $list) {
                 foreach ($converted[$list] as $entry) {
                     $out[$list][implode("\n", $entry)] = $entry;
                 }
@@ -434,6 +454,7 @@ function ws_wtable_retype_flow($from, $to, $table_id, $draft, $versions)
 
     $out['faults'] = array_values($out['faults']);
     $out['run'] = array_values($out['run']);
+    $out['left'] = array_values($out['left']);
 
     return $out;
 }
@@ -490,7 +511,7 @@ function ws_wtable_retype_flows_stop($plan, $input)
         return 'run_values_left';
     }
 
-    return (!empty($input['ask_flows']) && (!empty($plan['run']) || !empty($plan['flows']))) ? 'flows_carried' : '';
+    return (!empty($input['ask_flows']) && (!empty($plan['run']) || !empty($plan['flows']) || !empty($plan['left']))) ? 'flows_carried' : '';
 }
 
 /**
@@ -619,7 +640,7 @@ function ws_wtable_retype_flows_state($result, $post)
 {
     $fields = array();
 
-    if (in_array((string) $result['error'], array('flows_carried', 'filters_carried', 'run_values_left'), true)) {
+    if (in_array((string) $result['error'], array('flows_carried', 'filters_carried', 'run_values_left', 'choices_held'), true)) {
         foreach (array('wt_action', 'wt_table', 'wt_column', 'to', 'decimals', 'name') as $name) {
             if (isset($post[$name]) && is_scalar($post[$name])) {
                 $fields[$name] = (string) $post[$name];
@@ -635,7 +656,54 @@ function ws_wtable_retype_flows_state($result, $post)
 
     return array('flows' => (array) ($result['flows'] ?? array()), 'faults' => (array) ($result['flow_faults'] ?? array()),
         'run' => (array) ($result['flow_run'] ?? array()), 'pages' => (array) ($result['pages'] ?? array()), 'page_faults' => (array) ($result['page_faults'] ?? array()),
-        'post' => $fields);
+        'left' => (array) ($result['flow_left'] ?? array()), 'page_left' => (array) ($result['page_left'] ?? array()),
+        'choices' => (array) ($result['choices'] ?? array()), 'kept' => (array) ($result['choices_kept'] ?? array()), 'post' => $fields);
+}
+
+/**
+ * A title over a list of lines; '' for no line.
+ *
+ * @param string   $title
+ * @param string[] $lines
+ * @return string HTML
+ */
+function ws_wtable_retype_list_html($title, $lines)
+{
+    if (empty($lines)) {
+        return '';
+    }
+
+    $items = '';
+
+    foreach ($lines as $line) {
+        $items .= '<li class="text-break">' . h($line) . '</li>';
+    }
+
+    return '<p class="fw-semibold mb-2">' . h($title) . '</p><ul>' . $items . '</ul>';
+}
+
+/**
+ * The flows and pages a change concerns, as lists: what is converted with
+ * the cells, what follows the rows of a status choice taken away, and what
+ * is left as it is for the person to look at.
+ *
+ * @param array $state  ws_wtable_retype_flows_state()
+ * @param bool  $choice a status choice is taken away
+ * @return string HTML
+ */
+function ws_wtable_retype_named_html($state, $choice)
+{
+    $flows = ws_wtable_retype_flow_lines($state['flows']);
+    $pages = ws_wtable_retype_page_lines($state['pages']);
+
+    return ws_wtable_retype_list_html($choice ? lang('These flows name what you take away: their conditions and values follow the rows.')
+            : lang('These flows go with the column: their conditions and values are converted with its cells.'), $flows)
+        . ws_wtable_retype_list_html($choice ? lang('The Data widget on these pages filters by what you take away: its Filter follows the rows.')
+            : lang('The Data widget on these pages filters by the column: its Filter is converted with the cells, so the pages go on showing the same rows.'), $pages)
+        . ws_wtable_retype_list_html($choice ? lang('These flows read the column as they run. A choice typed in one of their conditions is not changed: look at them after the save.')
+            : lang('These flows use the column with a value known only as they run. It cannot be converted: look at them after the change.'), ws_wtable_retype_flow_lines($state['run']))
+        . ws_wtable_retype_list_html(lang('These flows name a choice that goes and that no row holds. Nothing takes its place: look at them after the save.'), ws_wtable_retype_flow_lines($state['left']))
+        . ws_wtable_retype_list_html(lang('The Filter of the Data widget on these pages names a choice that goes and that no row holds. Nothing takes its place, so the widget shows nothing until its Filter is changed.'), ws_wtable_retype_page_lines($state['page_left']));
 }
 
 /**
@@ -650,24 +718,15 @@ function ws_wtable_retype_flows_state($result, $post)
  */
 function ws_wtable_retype_flows_html($state, $column, $self_url)
 {
-    $list = function ($title, $lines) {
-        if (empty($lines)) {
-            return '';
-        }
-
-        $items = '';
-
-        foreach ($lines as $line) {
-            $items .= '<li class="text-break">' . h($line) . '</li>';
-        }
-
-        return '<p class="fw-semibold mb-2">' . h($title) . '</p><ul>' . $items . '</ul>';
-    };
+    if (!empty($state['choices']) && !empty($state['post'])) {
+        return '<div class="alert theme-warning small mt-3" role="alert"><p class="mb-3">' . h(ws_wtable_screen_error_text('choices_held')) . '</p>'
+            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-wt-ask-again="1">' . h(lang('Choose for the rows')) . '</button></div>';
+    }
 
     if (!empty($state['faults']) || !empty($state['page_faults'])) {
         return '<div class="alert theme-danger small mt-3" role="alert">'
-            . $list(lang('What these flows typed for the column does not fit the new type. Change it there first:'), ws_wtable_retype_flow_lines($state['faults']))
-            . $list(lang('The Filter of the Data widget on these pages does not fit the new type. It has to be changed there first:'), ws_wtable_retype_page_lines($state['page_faults'], true)) . '</div>';
+            . ws_wtable_retype_list_html(lang('What these flows typed for the column does not fit the new type. Change it there first:'), ws_wtable_retype_flow_lines($state['faults']))
+            . ws_wtable_retype_list_html(lang('The Filter of the Data widget on these pages does not fit the new type. It has to be changed there first:'), ws_wtable_retype_page_lines($state['page_faults'], true)) . '</div>';
     }
 
     if (empty($state['post'])) {
@@ -689,9 +748,7 @@ function ws_wtable_retype_flows_html($state, $column, $self_url)
 
     return '<div class="alert theme-warning small mt-3" role="alert">'
         . (empty($asked) ? '' : '<p>' . h(implode(' · ', $asked)) . '</p>')
-        . $list(lang('These flows go with the column: their conditions and values are converted with its cells.'), ws_wtable_retype_flow_lines($state['flows']))
-        . $list(lang('The Data widget on these pages filters by the column: its Filter is converted with the cells, so the pages go on showing the same rows.'), ws_wtable_retype_page_lines($state['pages']))
-        . $list(lang('These flows use the column with a value known only as they run. It cannot be converted: look at them after the change.'), ws_wtable_retype_flow_lines($state['run']))
+        . ws_wtable_retype_named_html($state, ws_wtable_choice_change($column, $column))
         . '<form method="post" action="' . h($self_url) . '" class="disable_shortcut">' . get_token_field() . $fields
         . '<input type="hidden" name="flows_seen" value="1">'
         . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Go on with the change')) . '</button></form></div>';
@@ -715,7 +772,7 @@ function ws_wtable_retype_flows_html($state, $column, $self_url)
  */
 function ws_wtable_retype_flows_plan($viewer, $table_id, $from, $to, $lock = false)
 {
-    $plan = array('flows' => array(), 'faults' => array(), 'run' => array(), 'writes' => array());
+    $plan = array('flows' => array(), 'faults' => array(), 'run' => array(), 'left' => array(), 'writes' => array());
 
     if (!ws_flows_ready()) {
         return $plan;
@@ -761,7 +818,7 @@ function ws_wtable_retype_flows_plan($viewer, $table_id, $from, $to, $lock = fal
             $flow['owner_left'] = empty(ws_rights_for_id((int) $flow['owner_id'])['member']);
         }
 
-        foreach (array('faults', 'run') as $list) {
+        foreach (array('faults', 'run', 'left') as $list) {
             // A flow the person does not reach is one entry, whatever it holds.
             foreach (($access === '') ? array_slice($carried[$list], 0, 1) : $carried[$list] as $entry) {
                 $plan[$list][] = ws_wtable_retype_flow_shown($flow, $access, $entry);
@@ -808,7 +865,10 @@ function ws_wtable_retype_flows_write($writes)
 function ws_wtable_retype_flows_logged($writes, $table, $column)
 {
     foreach ((array) $writes as $write) {
-        log_activity(lang(array('string' => 'workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column\'s new type',
-            'vars' => array($write['name'], (string) $column['name'], (string) $table['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
+        $vars = array($write['name'], (string) $column['name'], (string) $table['name']);
+
+        log_activity(((string) $column['type'] === 'status')
+            ? lang(array('string' => 'workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} follow the rows of a choice taken away', 'vars' => $vars))
+            : lang(array('string' => 'workspace flow ({var:1}): its conditions and values on the column {var:2} of the table {var:3} were converted to the column\'s new type', 'vars' => $vars)), (string) ($_SESSION['sessionusername'] ?? ''));
     }
 }
