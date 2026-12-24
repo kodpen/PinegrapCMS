@@ -1708,7 +1708,7 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         files.id,
         files.name,
         files.folder AS folder_id,
-        files.description,
+        " . pg_search_index_file_description_sql() . ",
         files.type,
         files.size
     FROM files

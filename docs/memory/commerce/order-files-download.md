@@ -19,6 +19,7 @@ module: order_files
 
 ## Where is the name the customer's file had?
 - `files.name` and the answer's text hold the stored name only. `pg_pfu_place()` writes the name it was sent with into `files.description`, when it says more than the stored one (`pg_pfu_name_given()`); View Order shows it in grey under the link ("The customer's file: …"), no print, page or e-mail does. Files uploaded before #20282 have none. Someone who edits the file's description in Files changes that line.
+- It is read by nobody who may open neither order nor file: the public lists, galleries and the API leave attachments out, the site search indexes no attachment's description (`pg_search_index_file_description_sql()`), and Files shows it only with the commerce right (`pg_order_file_description()`). It goes with the file's row when the person is erased.
 
 ## Do an order and the form record it made name each other?
 - No: nothing stores it. `forms.order_id` is the order that pays the form's fee (`designer/custom-form-payment.md`), and putting the maker there would show "Unpaid" and announce `form.paid`; `form_data.order_id` on the record's answers would print them as the order's own form and delete them with it; the audit trail is pruned. It needs a column of its own, which is a schema decision.

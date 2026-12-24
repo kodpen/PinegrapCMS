@@ -337,3 +337,24 @@ function pg_order_files_zip(array $files, $zip_path, $path_of)
 
     return array('ok' => ($added > 0) && $written && is_file($zip_path), 'added' => $added, 'left_out' => $left_out);
 }
+
+/**
+ * A file's description as Files shows it to this person: that of a product
+ * form's file holds the name the customer's own file had, so someone who may
+ * open neither the order nor the file reads none. Such files are asked for
+ * only for a person without the commerce right.
+ *
+ * @param array $file id, attachment, description
+ * @param array $user role, manage_ecommerce
+ * @return string
+ */
+function pg_order_file_description(array $file, array $user)
+{
+    $description = (string) $file['description'];
+
+    if (($description === '') || ((int) ($file['attachment'] ?? 0) !== 1) || ((int) $user['role'] < 3) || !empty($user['manage_ecommerce'])) {
+        return $description;
+    }
+
+    return ((int) db_value("SELECT COUNT(*) FROM form_data WHERE (file_id = '" . (int) $file['id'] . "') AND (form_id = '0') AND (order_item_id > 0)") > 0) ? '' : $description;
+}

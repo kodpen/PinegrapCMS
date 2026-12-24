@@ -283,6 +283,18 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
 }
 
 /**
+ * The description column of a file the index reads: none for an upload of a
+ * form or an order, whose description can hold the name the customer's own
+ * file had, and whose readers its folder does not say. Pure.
+ *
+ * @return string
+ */
+function pg_search_index_file_description_sql()
+{
+    return "IF(files.attachment = 1, '', files.description) AS description";
+}
+
+/**
  * The files the hourly run reads again: those whose row (its title is the
  * file's name) names another folder than the one the file lies in now, or is
  * no newer than the file's last change. The file is read and its row written
@@ -292,7 +304,7 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
  */
 function pg_search_index_changed_files_sql()
 {
-    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type, files.size"
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, " . pg_search_index_file_description_sql() . ", files.type, files.size"
         . " FROM search_items INNER JOIN files ON files.name = search_items.title"
         . " INNER JOIN folder ON folder.folder_id = files.folder"
         . " WHERE search_items.page_id = 0"

@@ -122,7 +122,7 @@ function pg_explorer_handle_paste($type, $request, $user)
 
                 $new_id = pg_file_record_new($new_path, $new_name, $file_extension, array(
                     'folder'               => (int) $target_id,
-                    'description'          => (string) $file['description'],
+                    'description'          => pg_order_file_description($file, $user),
                     'size'                 => (int) filesize($new_path),
                     'design'               => (string) $file['design'],
                     'attachment'           => (int) $file['attachment'],

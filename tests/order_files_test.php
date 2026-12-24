@@ -148,6 +148,22 @@ function test_order_files_door_asks_what_the_file_door_asks()
 	pg_assert_true(strpos($source, 'register_shutdown_function(') < strpos($source, 'pg_order_files_zip('), 'the temporary file goes however the request ends');
 }
 
+function test_order_files_customers_own_name_stays_with_the_order()
+{
+	$file = array('id' => 0, 'attachment' => 1, 'description' => '見本.pdf');
+
+	pg_assert_same('見本.pdf', pg_order_file_description($file, array('role' => 2)), 'a manager reads it in Files');
+	pg_assert_same('見本.pdf', pg_order_file_description($file, array('role' => 3, 'manage_ecommerce' => true)), 'and so does who manages orders');
+	pg_assert_same('Our logo', pg_order_file_description(array('attachment' => 0, 'description' => 'Our logo') + $file, array('role' => 3, 'manage_ecommerce' => false)), 'any other file as before');
+
+	$explorer = pg_test_read_source('pinegrap/view_folder_and_files_f.php') . pg_test_read_source('pinegrap/includes/explorer/handle_files.php');
+	pg_assert_same(3, substr_count($explorer, 'pg_order_file_description($file, $user)'), 'the lists and both copies of Files');
+	pg_assert_same(0, preg_match("/'description'\s*=> \(string\) \\\$file\['description'\]/", $explorer));
+
+	pg_assert_contains("IF(files.attachment = 1, '', files.description)", pg_search_index_changed_files_sql(), 'the site search never indexes it');
+	pg_assert_contains('pg_search_index_file_description_sql()', pg_test_read_source('pinegrap/update_search_index.php'));
+}
+
 function test_order_files_customers_own_name_is_kept_and_shown()
 {
 	pg_assert_same('見本.pdf', pg_pfu_name_given('見本.pdf', 'file.pdf'));
