@@ -1959,6 +1959,8 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
         pg_order_paid_steps($order_id);
     }
 
+    pg_order_paid_mail($order_id);
+
     return true;
 }
 

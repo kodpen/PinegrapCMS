@@ -18,6 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The mail a buyer gets once the whole payment is recorded.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_paid_mail.php');
+
 /**
  * What came in of an Offline Payment order and what did not, null when no
  * receipt was recorded on it or the receipts cover it. Pure.

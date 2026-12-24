@@ -7378,6 +7378,8 @@
     "The payment of this order cannot be refunded from here. Refund it another way and record it.": "Bu siparişin ödemesi buradan iade edilemiyor. Başka bir yolla iade edip kaydedin.",
     "The payment of this order is not recorded as received, so there is no payment to give back. If the money has arrived, press Payment Received on the order first.": "Bu siparişin ödemesi alındı olarak kaydedilmemiş, bu yüzden geri verilecek bir ödeme yok. Para geldiyse önce siparişte Ödeme Alındı düğmesine basın.",
     "The payment of this order was refunded in full, so it cannot be restored. Open a new order to sell it again.": "Bu siparişin ödemesi tamamen iade edildi, bu yüzden geri yüklenemez. Yeniden satmak için yeni bir sipariş açın.",
+    "The payment of your order #{var:1} has been received": "#{var:1} numaralı siparişinizin ödemesi alındı",
+    "The payment of your order #{var:1} has been received.": "#{var:1} numaralı siparişinizin ödemesi alındı.",
     "The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.": "Ödeme hizmeti en fazla {var:1} iade edebilir; kalanı hediye kartı veya mağaza kredisiyle ödendi. Bunu mağaza kredisi olarak verin ya da kaydedin.",
     "The payment service could not be reached.": "Ödeme sağlayıcısına ulaşılamadı.",
     "The payment service did not forget the card of cancelled subscription {var:1}.": "Ödeme servisi, iptal edilen {var:1} numaralı aboneliğin kartını silmedi.",
