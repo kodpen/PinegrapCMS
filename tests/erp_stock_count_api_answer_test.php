@@ -119,6 +119,64 @@ function test_erp_stock_count_api_open_count_names_the_held_pieces()
 	pg_assert_same(null, $line['kept_for_orders'], 'not stored once applied');
 }
 
+// A product deleted since has no row to join: its line keeps the figures of the
+// apply, as on the count's screen, and has no name, code or stock of its own.
+function test_erp_stock_count_api_line_of_a_deleted_product()
+{
+	$row = array('product_id' => 7, 'counted' => '9', 'scan_stock' => '10', 'system_before' => '4');
+
+	$line = erp_api_stock_count_item_present($row, true, erp_stock_count_api_answer_context());
+	pg_assert_same(array(
+		'product_id' => 7, 'sku' => null, 'name' => null, 'counted' => 9, 'stock_before' => 4, 'stock_now' => null,
+		'difference' => -1, 'difference_value' => -1250, 'currency' => 'USD', 'kept_for_orders' => null,
+	), $line);
+
+	$line = erp_api_stock_count_item_present($row, true, erp_stock_count_api_answer_context(array('moved' => array(7 => -3))));
+	pg_assert_same(-3, $line['difference'], 'what the stock history says was written');
+
+	$held = array('held' => array(7 => array('sending' => 4, 'paying' => 2)));
+	$line = erp_api_stock_count_item_present($row, false, erp_stock_count_api_answer_context($held));
+	pg_assert_same(null, $line['difference']);
+	pg_assert_same(null, $line['stock_before']);
+	pg_assert_same(null, $line['kept_for_orders'], 'applying leaves the line out');
+}
+
+// Deleted while the count was open: the apply changed nothing, so the applied
+// count claims no change for it.
+function test_erp_stock_count_line_deleted_before_the_apply()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
+	$apply = substr($source, (int) strpos($source, 'function erp_stock_count_apply('));
+	$apply = substr($apply, 0, (int) strpos($apply, "\n}\n"));
+	pg_assert_contains('SET i.scan_stock = i.counted', $apply);
+
+	$row = array('product_id' => 7, 'counted' => '12', 'scan_stock' => '12', 'system_before' => '0');
+	$line = erp_api_stock_count_item_present($row, true, erp_stock_count_api_answer_context());
+	pg_assert_same(0, $line['difference']);
+	pg_assert_same(0, $line['difference_value']);
+}
+
+function test_erp_stock_count_api_counts_every_line()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+	$answer = substr($source, (int) strpos($source, 'function erp_api_stock_count_answer('));
+	$answer = substr($answer, 0, (int) strpos($answer, "\n}\n"));
+	pg_assert_contains('erp_stock_count_gone_items(', $answer, 'line_count is the list\'s');
+
+	$schema = erp_api_stock_count_item_schema();
+	pg_assert_same(array('string?', 'string?', 'integer?'), array($schema['sku'], $schema['name'], $schema['stock_now']));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
+	$apply = substr($source, (int) strpos($source, 'function erp_api_stock_counts_apply('));
+	$apply = substr($apply, 0, (int) strpos($apply, "\n}\n"));
+	pg_assert_contains('LEFT JOIN products', $apply, 'the rehearsal counts every line');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
+	$apply = substr($source, (int) strpos($source, 'function erp_stock_count_apply('));
+	$apply = substr($apply, 0, (int) strpos($apply, "\n}\n"));
+	pg_assert_same(false, strpos($apply, "'lines' => count(\$items)"), 'the message and the log too');
+}
+
 function test_erp_stock_count_api_reads_nothing_per_line()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');

@@ -1875,7 +1875,7 @@ function erp_api_routes()
             'returns' => 'ErpStockCount',
             'summary' => 'One stock count with its lines',
             'description' => 'The count and every product on it. stock_before is what the store had when the count was applied, difference the change the apply made and difference_value its value at today\'s average cost, in minor units of currency; all null until the count is applied. On an open count kept_for_orders is how many pieces orders hold, which applying keeps for them. stock_now is the product\'s stock today.',
-            'details' => 'difference is counted less stock_before only when nothing was held by orders, sold or received around the count: applying keeps those pieces. It is null for a product that no longer tracks stock or became a bundle, when no record of its change was kept. difference_value is null when the product has no known cost. kept_for_orders is null once the count is applied or cancelled, and for a product whose stock at the count was not kept.',
+            'details' => 'difference is counted less stock_before only when nothing was held by orders, sold or received around the count: applying keeps those pieces. It is null for a product that no longer tracks stock or became a bundle, when no record of its change was kept. difference_value is null when the product has no known cost. kept_for_orders is null once the count is applied or cancelled, and for a product whose stock at the count was not kept. A product deleted since keeps its line, at the end, with sku, name and stock_now null; applying leaves it out.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

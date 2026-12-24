@@ -17,6 +17,11 @@ description: What the ERP API says of a stock count's line: difference is the ch
 - On an open count, the pieces orders waiting to be sent or for their payment hold now (`pg_stock_count_held()`), which applying keeps out of the stock. null on a line counted before the stock at the scan was kept (applying sets its counted figure) and on a line applying leaves alone.
 - null once the count is applied: the number held at that moment is not stored, and the screen names none either.
 
+## What of a product deleted since?
+- Its line stays, last, with `sku`, `name` and `stock_now` null and the figures of the screen's "Deleted product #" row (`erp_stock_count_gone_row()`). Applying leaves it out.
+- `line_count`, the rehearsal's `lines` (X-Dry-Run) and the "of N product(s)" of the log and the screen's message count it, as the list does (#20232: 299 beside a list that said 300).
+- Deleted while the count was open: the apply writes `scan_stock` = `counted` on its line, so the applied count shows a change of 0 (it showed +2 for 12 counted against 10). A count applied before #20178 keeps the wrong figure: nothing tells it from a product found at stock 0.
+
 ## How many queries does the answer take?
 - A fixed few and one per 500 lines, never one a line: a large shop's count has thousands. The costs come in one read (`erp_stock_count_costs()`), not from `erp_stock_cost()`.
 
