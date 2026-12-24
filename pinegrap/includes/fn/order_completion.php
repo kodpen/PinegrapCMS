@@ -1339,7 +1339,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
     if (!empty($context['card_saved'])) {
-        pg_order_receipt_card_saved($order_id, true);
+        pg_order_receipt_card_saved($order_id, true, (string) ($context['card_last4'] ?? ''));
     }
 
     // The receipt, when the checkout page sends one, in the language the

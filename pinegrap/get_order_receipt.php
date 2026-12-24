@@ -114,10 +114,10 @@ function get_order_receipt_content($properties) {
     }
 
     // What the receipt adds: the member number under a membership's line and
-    // a subscription that will not renew.
+    // what an order that charged nothing says of its renewals.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
-    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+    $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
 
     // The e-mail's recurring charges name the frequency under the description:
     // six columns are wider than a phone, and no mail client loads the
@@ -1077,9 +1077,9 @@ function get_order_receipt_content($properties) {
                 '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . $way_back . '</p></fieldset>';
         }
 
-        if ($no_renewal_text !== '') {
+        if ($renewal_text !== '') {
             $output_order_receipt_messages .=
-                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($no_renewal_text) . '</p></fieldset>';
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($renewal_text) . '</p></fieldset>';
         }
 
         foreach (array_filter($access_messages) as $access_message) {

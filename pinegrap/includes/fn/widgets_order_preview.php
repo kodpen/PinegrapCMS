@@ -102,6 +102,32 @@ function pg_op_flags($d, $currencies = array())
 }
 
 /**
+ * Puts a line above the card fields: first in the pays_by_card node holding
+ * the card_number control. Run after the visibility bindings.
+ *
+ * @param array  $tree the widget tree, changed in place
+ * @param string $html
+ * @return bool false when the tree has no such node
+ */
+function pg_op_add_above_card(&$tree, $html)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return false;
+    if ((string)($tree['props']['_bindings']['eo_visible_if'] ?? '') === 'pays_by_card'
+        && isset(_pg_op_subtree_marks($tree)['controls']['card_number'])) {
+        array_unshift($tree['children'], array(
+            'type'     => 'content',
+            'props'    => array('contentType' => 'custom_html', 'html' => $html, 'cssClass' => ''),
+            'children' => array(),
+        ));
+        return true;
+    }
+    foreach ($tree['children'] as &$child) {
+        if (pg_op_add_above_card($child, $html)) return true;
+    }
+    return false;
+}
+
+/**
  * Stamp the classes software.init_payment_method() (frontend.js) switches
  * while the visitor picks among more than one payment method: the card
  * fields (credit_debit_card) show only for the card, and with a card
@@ -1051,6 +1077,11 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_preview');
     if ($received !== '') _pg_inject_html_after_messages($tree, $received);
+    // Nothing to pay today, and the card is saved for a subscription.
+    if ((string)($d['card_saved_text'] ?? '') !== '' && $op_flags['pays_by_card']) {
+        $card_saved = '<div class="alert alert-info small mb-3 card_saved_message">' . h((string)$d['card_saved_text']) . '</div>';
+        if (!pg_op_add_above_card($tree, $card_saved)) _pg_inject_html_after_messages($tree, $card_saved);
+    }
 
     // The Messages node uses the form up as it prints it; the values the
     // classic computation set on it (the totals posted back, a single

@@ -287,6 +287,28 @@ function pg_subscription_card_ref_is_sealed($value)
 }
 
 /**
+ * The amount a paid order line's subscription is charged each period, and its
+ * first charge after the order. Pure.
+ *
+ * @param array  $item   price, quantity, tax_total, recurring_start_date
+ * @param string $period pg_subscription_periods() key
+ * @param int    $now    the time of the order
+ * @return array amount (minor units), next_charge_at (unix time)
+ */
+function pg_subscription_first_charge($item, $period, $now)
+{
+    // What the line was charged: the unit price times the quantity, plus the
+    // line's own tax (order_items.tax_total is the line's, not per unit).
+    $quantity = max(1, (int) ($item['quantity'] ?? 1));
+    $later_start_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $now);
+
+    return array(
+        'amount'         => (int) round((float) ($item['price'] ?? 0)) * $quantity + (int) round((float) ($item['tax_total'] ?? 0)),
+        'next_charge_at' => ($later_start_at > 0) ? $later_start_at : pg_subscription_next_charge_at($now, $period),
+    );
+}
+
+/**
  * The subscriptions row for a paid order line, not yet written.
  *
  * @param array  $order    the orders row
@@ -317,17 +339,13 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
         return null;
     }
 
-    // What the line was charged: the unit price times the quantity, plus the
-    // line's own tax (order_items.tax_total is the line's, not per unit).
-    $quantity = max(1, (int) ($item['quantity'] ?? 1));
-    $amount = (int) round((float) ($item['price'] ?? 0)) * $quantity + (int) round((float) ($item['tax_total'] ?? 0));
+    $charge = pg_subscription_first_charge($item, $period, $now);
 
-    if ($amount <= 0) {
+    if ($charge['amount'] <= 0) {
         return null;
     }
 
     $card_last4 = trim((string) $card_last4);
-    $later_start_at = pg_subscription_later_start_at($item['recurring_start_date'] ?? '', $now);
 
     return array(
         'user_id'        => (int) ($order['user_id'] ?? 0),
@@ -338,9 +356,9 @@ function pg_subscription_row_from_order_line($order, $item, $driver, $period, $c
         'remote_id'      => '',
         'status'         => 'active',
         'period'         => (string) $period,
-        'amount'         => $amount,
+        'amount'         => $charge['amount'],
         'currency'       => $currency,
-        'next_charge_at' => ($later_start_at > 0) ? $later_start_at : pg_subscription_next_charge_at($now, $period),
+        'next_charge_at' => $charge['next_charge_at'],
         'retry_count'    => 0,
         'card_last4'     => (preg_match('/^[0-9]{4}$/', $card_last4) === 1) ? $card_last4 : '',
         'card_ref'       => $card_ref,

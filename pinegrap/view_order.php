@@ -596,6 +596,11 @@ if (!$_POST) {
                 . pg_order_view_kv(lang('Verification Number'), preg_match('/^[0-9]/', (string) $card_verification_number) ? '<span data-pg-secret>' . h($card_verification_number) . '</span>' : h($card_verification_number));
         }
 
+        // An order that charged nothing and saved the card for its
+        // subscription's renewals.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+        $output_card_line = pg_subscription_card_saved_line_html(pg_subscription_card_saved_of_order($id), $output_card_line);
+
         $output_payment_rows = ((($order_paid_at !== null) && ($order_paid_at > 0)) ? pg_order_view_kv(lang('Paid on'), get_absolute_time(array('timestamp' => $order_paid_at))) : '')
             . pg_order_part_payment_rows($head_order, $head_order['part_payment'], pg_order_part_payment_receipt_url($head_order, $head_order['part_payment']))
             . $output_card_rows

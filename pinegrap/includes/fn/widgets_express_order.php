@@ -3302,7 +3302,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
     if (count($methods) === 1) {
         return _eo_payment_box_html('<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">'
              . '<div class="text-muted small">' . _eo_payment_method_label_html($methods[0]) . '</div>'
-             . $hosted);
+             . _eo_card_saved_html() . $hosted);
     }
     $html = '';
     foreach ($methods as $m) {
@@ -3314,7 +3314,7 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '<label class="form-check-label" for="' . h($id) . '">' . _eo_payment_method_label_html($m) . '</label>'
               . '</div>';
     }
-    return _eo_payment_box_html($html . $hosted);
+    return _eo_payment_box_html($html . _eo_card_saved_html() . $hosted);
 }
 
 /**
@@ -3378,20 +3378,47 @@ function _eo_payment_box_html($methods_html)
 }
 
 /**
+ * The sentence above the card of an order that charges nothing today and
+ * saves the card for its subscription. The page's script shows it while the
+ * total is 0 and the card is the method picked (syncPayment()), and the live
+ * tax answer brings its words again.
+ *
+ * @return string '' when the card would not be saved
+ */
+function _eo_card_saved_html()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+    $text = pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'widget');
+
+    return ($text !== '') ? '<div class="alert alert-info small mt-3 mb-3" data-pg-eo-card-saved="1" style="display:none">' . h($text) . '</div>' : '';
+}
+
+/**
  * The card section when the card gateway's driver takes the card in the
  * payment service's own fields (Stripe's Payment Element): the box the fields
  * are drawn in, the hidden input the service's token is posted in, the
  * service's script and the site's script that draws the fields
  * (assets/js/payment_hosted.js). '' when the card inputs are the site's own.
  *
- * @param int $amount_cents what the card would be charged (surcharge included)
+ * @param int $amount_cents what the card would be charged (surcharge included);
+ *                          0 draws the form that only saves the card, for an
+ *                          order whose card is saved without a payment
  * @return string
  */
 function _eo_hosted_card_html($amount_cents)
 {
     $key = function_exists('pg_payment_hosted_card_driver') ? pg_payment_hosted_card_driver() : '';
 
-    if (($key === '') || ((int) $amount_cents <= 0)) {
+    if ($key === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
+    $saves_card = pg_subscription_checkout_saves_card((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+    if (((int) $amount_cents <= 0) && !$saves_card) {
         return '';
     }
 
@@ -3403,8 +3430,22 @@ function _eo_hosted_card_html($amount_cents)
     // The checkout shows a payment's waiting page (BLIK): submit_order.php
     // echoes the page the driver answers.
     $order['page_step'] = true;
-    $prepare = pg_payment_call($key, 'prepare', array($order, (int) $amount_cents));
+    $prepare = pg_payment_call($key, 'prepare', array($order, max(0, (int) $amount_cents)));
     $client = (isset($prepare['client']) && is_array($prepare['client'])) ? $prepare['client'] : array();
+
+    // The total can fall to 0 or rise from it on the page itself (a shipping
+    // method, a tax): the service's other form goes along, and per_hundred,
+    // 100.00 in the service's units, from which the page's script works out
+    // the amount (assets/js/payment_hosted.js).
+    if ($saves_card && ($client !== array())) {
+        $other = pg_payment_call($key, 'prepare', array($order, ((int) $amount_cents > 0) ? 0 : 10000));
+
+        if ($other['success'] && ((int) $amount_cents > 0)) {
+            $prepare['client'] += array('other' => $other['client'], 'per_hundred' => ((int) ($client['amount'] ?? 0)) * 10000 / (int) $amount_cents);
+        } elseif ($other['success']) {
+            $prepare['client']['other'] = $other['client'] + array('per_hundred' => (int) ($other['client']['amount'] ?? 0));
+        }
+    }
 
     return pg_payment_box($key, $prepare, null, !empty($client['blik'])
         ? _eo_hosted_blik_choice_html(isset($client['payment_method_types']) ? (array) $client['payment_method_types'] : array())
@@ -4103,7 +4144,7 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
         $html .= '<input type="hidden" name="payment_method" value="' . h($methods[0]) . '">';
         $html .= '<div class="text-muted small mb-3">' . _eo_payment_method_label_html($methods[0]) . '</div>';
     }
-    $html = _eo_payment_box_html($html);
+    $html = _eo_payment_box_html($html . _eo_card_saved_html());
 
     // Card fields — drawn when the card is the method picked; the page's
     // script follows the choice and the total from there (syncPayment()).
@@ -5507,6 +5548,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        // The renewals' amounts hold the tax too.
+        if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
         syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
@@ -5562,6 +5605,12 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 else el.removeAttribute('required');
             });
         });
+        // Nothing to pay today: the card is only saved, and the service's
+        // fields are the ones for that.
+        form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) {
+            el.style.display = (card && TOTAL_BASE <= 0) ? '' : 'none';
+        });
+        if (form.pgHosted && form.pgHosted.total) form.pgHosted.total(cardPays() ? TOTAL_CARD : TOTAL_BASE);
         // The parts that follow the method by themselves (the service's
         // fields, the cash-on-delivery code) hear that it came or went.
         if (due !== paymentWasDue) {

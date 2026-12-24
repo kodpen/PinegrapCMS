@@ -766,10 +766,10 @@ function get_order_receipt_in_plain_text_content($order_id)
     // is not open, or once the order is cancelled.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
     $access_messages = pg_order_access_receipt_messages($order_id);
-    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+    $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
 
-    if ($no_renewal_text !== '') {
-        $output_order_receipt_messages .= $no_renewal_text . "\n" . "\n";
+    if ($renewal_text !== '') {
+        $output_order_receipt_messages .= $renewal_text . "\n" . "\n";
     }
 
     foreach (array_filter($access_messages) as $access_message) {
