@@ -1,6 +1,6 @@
 ---
 name: design-examples-phone-every-language
-description: Design examples and the screens copied from it fit 390 and 360 px in every panel language; which look rule lets a long word give way (row title, gathered line, tabs, people picker, news pill) (#19936, #19937)
+description: Design examples and the screens copied from it fit 390 and 360 px in every panel language; which look rule lets a long word give way (row title, gathered line, tabs, news pill)
 ---
 
 ## Does the Design examples screen fit a phone in every language?
