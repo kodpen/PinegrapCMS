@@ -139,7 +139,7 @@ function test_checkout_store_credit_box_is_added_after_the_gift_card_box()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	$at = 0;
 	foreach (array("pg_eo_store_credit_wanted(\$tree_decoded_for_eo, \$sections_html['store_credit'])", '_eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx',
-		'pg_eo_add_gift_card_box($tree_decoded_for_eo)', 'pg_eo_add_store_credit($tree_decoded_for_eo)', '_eo_apply_section_bindings($tree_decoded_for_eo, $sections_html)') as $step) {
+		'pg_eo_add_gift_card_box($tree_decoded_for_eo)', 'pg_eo_add_store_credit($tree_decoded_for_eo)', '_eo_apply_section_bindings($tree_decoded_for_eo, array(') as $step) {
 		$next = strpos($source, $step, $at);
 		pg_assert_true($next !== false, $step);
 		$at = (int) $next;
