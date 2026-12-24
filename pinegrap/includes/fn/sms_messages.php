@@ -552,9 +552,12 @@ function pg_sms_message_text($event, $fields, $settings = null)
  * @param string $to     the phone number as the customer typed it
  * @param array  $fields name => value
  * @param string $reference
+ * @param int    $until  the time after which the message says nothing any
+ *                       more, such as the start of the booking it reminds of;
+ *                       0 for none
  * @return bool whether a message is queued (or already was)
  */
-function pg_sms_message_queue($event, $to, $fields, $reference)
+function pg_sms_message_queue($event, $to, $fields, $reference, $until = 0)
 {
     $definitions = pg_sms_message_events();
 
@@ -572,7 +575,7 @@ function pg_sms_message_queue($event, $to, $fields, $reference)
     // held up that long (the general job stopped) drops it instead.
     $queued = pg_sms_enqueue($to, pg_sms_message_text($event, $fields, $settings), $definitions[$event]['kind'], array(
         'reference'  => $reference,
-        'expires_at' => time() + 2 * 86400,
+        'expires_at' => ((int) $until > 0) ? min((int) $until, time() + 2 * 86400) : time() + 2 * 86400,
     ));
 
     return $queued['ok'];

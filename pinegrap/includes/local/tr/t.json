@@ -8494,6 +8494,7 @@
     "The remainder of {var:1} has been closed. It can be taken back in the Settlement table.": "Kalan {var:1} kapatıldı. Kapatma tablosundan geri alabilirsiniz.",
     "The remaining spots of this event changed while the screen was open: it is now {var:1}. Check them and save again.": "Bu etkinliğin kalan yerleri ekran açıkken değişti: şu an {var:1}. Kontrol edip yeniden kaydedin.",
     "The reminder could not be set.": "Hatırlatma kurulamadı.",
+    "The reminder of booking #{var:1} was not sent: the booking has begun.": "#{var:1} numaralı randevunun hatırlatması gönderilmedi: randevu başladı.",
     "The reminder the day before your shift comes either way.": "Vardiyanızdan bir gün önceki hatırlatma her durumda gelir.",
     "The reminder was cancelled.": "Hatırlatma iptal edildi.",
     "The reminder was e-mailed on {var:1}.": "Hatırlatma {var:1} tarihinde e-postayla gönderildi.",
