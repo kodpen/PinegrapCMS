@@ -340,6 +340,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
+	upgrade_2026_11_0_order_item_access();      // 11.0.354
 
 }
 
@@ -12121,5 +12122,30 @@ function upgrade_2026_11_0_campaign_start_index() {
 	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
 
 	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
+
+}
+
+// 11.0.354 - The day the access an order line sold on pre-order gives was
+// opened (includes/fn/preorder_access.php): order_items.access_from. NULL on
+// such a line is "not out yet"; on every other line it says nothing, the
+// access began with the order. The files of pre-orders already sold are open
+// since their order, so those lines take the order's day, once, as the
+// column is added. Column approved by the owner.
+function upgrade_2026_11_0_order_item_access() {
+
+	$new = !install_column_exists('order_items', 'access_from');
+
+	install_add_column('order_items', 'access_from', "DATE NULL DEFAULT NULL");
+
+	if ($new) {
+
+		db("UPDATE order_items
+			INNER JOIN orders ON orders.id = order_items.order_id
+			SET order_items.access_from = DATE(FROM_UNIXTIME(orders.order_date))
+			WHERE (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL)");
+
+	}
+
+	install_note(lang('A file sold on pre-order opens on the day it is out, and its days of access start on that day. The buyer gets one e-mail then. Files that are open now stay open.'));
 
 }

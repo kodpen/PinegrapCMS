@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/preorder_access.php';
+
 /** Rows one pass of the general job clears at most. */
 define('PG_PREORDER_END_ROWS', 500);
 
@@ -397,7 +399,8 @@ function pg_preorder_end_sql($today, $limit)
  * Once an hour from job.php: clear the flag of every pre-order whose date
  * has come or whose stock is in. Readers already stop showing an ended
  * pre-order on their own; this keeps the flag true for the API, exports and
- * the product screen. A tick between passes reads one small file.
+ * the product screen. The files sold on those pre-orders open here too
+ * (pg_preorder_files_open()). A tick between passes reads one small file.
  *
  * @return int Products whose pre-order ended.
  */
@@ -419,7 +422,21 @@ function pg_preorder_end_hourly()
 
     db(pg_preorder_end_sql(pg_preorder_today(), PG_PREORDER_END_ROWS));
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    $ended = max(0, (int) mysqli_affected_rows(db::$con));
+
+    // The files of what is out open now.
+    $after = 0;
+
+    do {
+        $after = pg_preorder_files_open(0, $after);
+    } while (($after > 0) && ((time() - $now) < PG_PREORDER_OPEN_SECONDS));
+
+    // More are left than this pass had time for: the next minute goes on.
+    if ($after > 0) {
+        @unlink($path);
+    }
+
+    return $ended;
 }
 
 /**

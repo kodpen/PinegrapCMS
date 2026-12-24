@@ -4359,6 +4359,7 @@ CREATE TABLE `order_items` (
   `stock_returned` int(10) unsigned DEFAULT NULL,
   `preorder_date` date DEFAULT NULL,
   `places_taken` int(10) unsigned DEFAULT NULL,
+  `access_from` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),
   KEY `ship_to_id` (`ship_to_id`),

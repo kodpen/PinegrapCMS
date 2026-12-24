@@ -1394,6 +1394,8 @@
     "Your pledges, their status and our messages, newest first.": "Bağış taahhütleriniz, durumları ve mesajlarımız, en yenisi önce.",
     "Your portfolio, your CV and a few words about your work. We answer every application within two weeks.": "Portfolyonuz, özgeçmişiniz ve işleriniz hakkında birkaç söz. Her başvuruya iki hafta içinde yanıt veririz.",
     "Your post": "Gönderiniz",
+    "Your pre-order is out": "Ön siparişiniz çıktı",
+    "Your pre-order is out: order #{var:1}": "Ön siparişiniz çıktı: #{var:1} numaralı sipariş",
     "Your prescription": "Reçeteniz",
     "Your prescription or its number": "Reçeteniz ya da reçete numarası",
     "Your prescription requests": "Reçete talepleriniz",

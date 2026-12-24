@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a file bought as a pre-order (includes/fn/order_completion.php,
- * includes/fn/preorder.php): once the pre-order has ended, by its day or by
- * stock that came early, the folder opens with the order.
+ * includes/fn/preorder.php): the order that sells it opens no folder before
+ * the pre-order ends, and every other line opens at once.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,6 +33,22 @@ function _preorder_file_access_run()
 	return $result;
 }
 
+function test_preorder_file_access_waits_for_its_day()
+{
+	$orders = _preorder_file_access_run()['orders'];
+
+	foreach (array('pre-order', 'free pre-order', 'no end date') as $name) {
+		pg_assert_same(array(), $orders[$name], $name);
+	}
+}
+
+function test_preorder_file_access_other_line_opens_at_once()
+{
+	$run = _preorder_file_access_run();
+
+	pg_assert_same(array(3 => $run['from_today']), $run['orders']['one of each'], 'only the file that is out');
+}
+
 function test_preorder_file_access_ended_preorder_opens_with_the_order()
 {
 	$run = _preorder_file_access_run();
@@ -40,4 +56,99 @@ function test_preorder_file_access_ended_preorder_opens_with_the_order()
 	pg_assert_same(array(3 => $run['from_today']), $run['orders']['out now'], 'no pre-order');
 	pg_assert_same(array(4 => $run['from_today']), $run['orders']['stock is in'], 'stock came early');
 	pg_assert_same(array(4 => $run['from_today']), $run['orders']['day has come'], 'the day itself');
+}
+
+function test_preorder_file_access_before_the_upgrade()
+{
+	$run = _preorder_file_access_run();
+
+	pg_assert_same(array(4 => $run['from_today']), $run['orders']['before the upgrade']);
+}
+
+function _preorder_file_access_source($path)
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
+}
+
+// The completion asks with the day the line itself was sold with.
+function test_preorder_file_access_gate_in_the_completion()
+{
+	pg_assert_true(preg_match('/if \(!pg_preorder_line_access_waits\(\$preorder_date\)\) \{\s+pg_order_complete_line_folder_access\(\$product, \$user_id\);/',
+		_preorder_file_access_source('includes/fn/order_completion.php')) === 1);
+}
+
+function test_preorder_file_access_day_counted_from()
+{
+	$placed = strtotime('2026-12-24 10:00:00');
+
+	pg_assert_same('2027-01-14', pg_preorder_access_day(array('access_from' => '2027-01-14', 'order_date' => $placed)));
+	pg_assert_same('2026-12-24', pg_preorder_access_day(array('access_from' => null, 'order_date' => $placed)));
+	pg_assert_same('2026-12-24', pg_preorder_access_day(array('order_date' => $placed)), 'before the upgrade');
+}
+
+// Two orders of one folder: the pre-order placed first opened last, so its
+// days are added after the other's.
+function test_preorder_file_access_days_add_up_by_the_opening()
+{
+	$lines = pg_order_folder_access_by_day(array(
+		array('day' => '2027-01-14', 'order_item_id' => 1, 'private_days' => 30, 'quantity' => 1),
+		array('day' => '2027-01-01', 'order_item_id' => 2, 'private_days' => 30, 'quantity' => 1),
+		array('day' => '2027-01-01', 'order_item_id' => 3, 'private_days' => 0, 'quantity' => 0),
+	));
+
+	pg_assert_same(array(2, 3, 1), array_column($lines, 'order_item_id'), 'one day keeps its order');
+	pg_assert_same('2027-03-02', pg_order_folder_access_bought_until($lines));
+	pg_assert_same(array(), pg_order_folder_access_by_day(array()));
+}
+
+function test_preorder_file_access_opens_text()
+{
+	$product = array('preorder' => '1', 'preorder_date' => '2027-01-14', 'inventory' => '0', 'inventory_quantity' => '0');
+
+	pg_assert_contains(pg_preorder_date_text('2027-01-14'), pg_preorder_opens_text($product, '2026-12-24'));
+	pg_assert_same(lang('Opens when it is released'), pg_preorder_opens_text($product, '2027-01-14'));
+	pg_assert_same(lang('Opens when it is released'), pg_preorder_opens_text(array('preorder' => '0') + $product, '2026-12-24'));
+}
+
+function test_preorder_file_access_mail_body()
+{
+	$html = pg_preorder_open_mail_body(array(
+		'customer' => 'Ann <Reader>', 'order_number' => '1042', 'from_name' => 'Shop & Co',
+		'files' => array(
+			array('name' => 'Book <1>', 'until' => 'Open until 2/13/2027', 'url' => 'https://shop.example/book?a=1&b=2'),
+			array('name' => 'Song', 'until' => 'No end date', 'url' => ''),
+		)));
+
+	pg_assert_contains('Ann &lt;Reader&gt;', $html);
+	pg_assert_contains('<a href="https://shop.example/book?a=1&amp;b=2" style="color:#0b57d0;">Book &lt;1&gt;</a><br>Open until 2/13/2027', $html);
+	pg_assert_contains('<strong>Song</strong><br>No end date', $html, 'no address, no link');
+	pg_assert_contains('1042', $html);
+}
+
+// The hourly read starts at the products and only takes lines that wait.
+function test_preorder_file_access_open_orders_query()
+{
+	$sql = pg_preorder_open_orders_sql('2027-01-14', 0, 0, ' AND (order_items.saved_for_later = 0)');
+
+	pg_assert_true(preg_match('/FROM products\s+STRAIGHT_JOIN order_items ON order_items\.product_id = products\.id/', $sql) === 1);
+	pg_assert_contains("> '2027-01-14'", $sql);
+	pg_assert_contains('(order_items.access_from IS NULL)', $sql);
+	pg_assert_contains("orders.status IN ('complete', 'exported')", $sql);
+	pg_assert_false(strpos($sql, "products.id = '") !== false);
+	pg_assert_contains("(products.id = '37')", pg_preorder_open_orders_sql('2027-01-14', 37, 0, ''));
+}
+
+// Files sold before the upgrade are open already: they take their order's
+// day once, when the column is added, and a second run closes no waiting line.
+function test_preorder_file_access_schema_step()
+{
+	$source = _preorder_file_access_source('includes/migrations/2026.11.0.php');
+	$start = strpos($source, "\nfunction upgrade_2026_11_0_order_item_access(");
+	$step = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_same(1, preg_match_all('/upgrade_2026_11_0_order_item_access\(\);\s+\/\/ 11\.0\.\d+\n/', $source), 'called once with its label');
+	pg_assert_contains("install_add_column('order_items', 'access_from', \"DATE NULL DEFAULT NULL\")", $step);
+	pg_assert_true(strpos($step, "\$new = !install_column_exists('order_items', 'access_from')") < strpos($step, 'install_add_column('));
+	pg_assert_true(preg_match('/if \(\$new\) \{\s+db\("UPDATE order_items/', $step) === 1);
+	pg_assert_contains('`access_from` date DEFAULT NULL', _preorder_file_access_source('includes/install/baseline.sql'));
 }

@@ -1198,6 +1198,7 @@
     "A file of an earlier version that this version no longer uses.": "Bu sürümün artık kullanmadığı, önceki bir sürüme ait dosya.",
     "A file or an address of the site already answers at this address.": "Bu adreste sitenin bir dosyası ya da adresi zaten yanıt veriyor.",
     "A file or folder this request carried cannot be used any more. Write the request again in the box and attach what it needs there.": "Bu istekle gelen bir dosya ya da klasör artık kullanılamıyor. İsteği kutuya yeniden yazın ve gerekenleri orada ekleyin.",
+    "A file sold on pre-order opens on the day it is out, and its days of access start on that day. The buyer gets one e-mail then. Files that are open now stay open.": "Ön siparişle satılan dosya çıktığı gün açılır ve erişim günleri o günden başlar. Alıcıya o zaman bir e-posta gider. Şu an açık olan dosyalar açık kalır.",
     "A file that only some pages need (a map, a form script) is better kept to those pages, so the others open faster.": "Yalnızca bazı sayfaların ihtiyaç duyduğu bir dosyayı (harita, form betiği) o sayfalarla sınırlayın; diğer sayfalar daha hızlı açılır.",
     "A file the service fetches; a format offered is no account.": "Hizmetin aldığı bir dosyadır; sunulan bir biçim hesap değildir.",
     "A file was added to task {var:1} in the Workspace, on an assistant's proposal.": "Çalışma Alanında bir asistanın önerisiyle {var:1} görevine bir dosya eklendi.",

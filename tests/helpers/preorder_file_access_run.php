@@ -57,6 +57,14 @@ function db($sql)
 	}
 }
 
+// Whether the upgrade has added order_items.access_from.
+$GLOBALS['preorder_run_upgraded'] = true;
+
+function pg_schema_has($table, $column)
+{
+	return ($column !== 'access_from') || $GLOBALS['preorder_run_upgraded'];
+}
+
 require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php';
 
@@ -65,6 +73,16 @@ function preorder_run_line($folder, array $changes = array())
 	return $changes + array('grant_private_access' => '1', 'private_folder' => (string) $folder, 'private_days' => '30',
 		'quantity' => '1', 'send_to_page' => '0', 'price' => '1000', 'inventory' => '0', 'inventory_quantity' => '0',
 		'preorder' => '0', 'preorder_date' => null);
+}
+
+// The gate and the step as pg_order_complete_lines() calls them.
+function preorder_run_complete(array $lines)
+{
+	foreach ($lines as $line) {
+		if (!pg_preorder_line_access_waits(pg_preorder_line_date($line, date('Y-m-d')))) {
+			pg_order_complete_line_folder_access($line, 7);
+		}
+	}
 }
 
 $day = date('Y-m-d', strtotime('+21 day'));
@@ -85,11 +103,15 @@ $result = array('from_today' => date('Y-m-d', strtotime('+30 day')), 'orders' =>
 foreach ($orders as $name => $lines) {
 	$GLOBALS['preorder_run_acl'] = array();
 
-	foreach ($lines as $line) {
-		pg_order_complete_line_folder_access($line, 7);
-	}
-
+	preorder_run_complete($lines);
 	$result['orders'][$name] = $GLOBALS['preorder_run_acl'];
 }
+
+// Files land before the upgrade: a line that could not keep its day opens
+// with its order.
+$GLOBALS['preorder_run_acl'] = array();
+$GLOBALS['preorder_run_upgraded'] = false;
+preorder_run_complete($orders['pre-order']);
+$result['orders']['before the upgrade'] = $GLOBALS['preorder_run_acl'];
 
 echo '@@RESULT@@' . json_encode($result);
