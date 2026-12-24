@@ -82,6 +82,10 @@ foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $
     }
 }
 
+// The typed next numbers: checked here, and written only when nothing above
+// is refused (includes/erp/numbering_start.php).
+erp_next_numbers_save($liveform, $_POST, $erp_default_series_value, (string) post_value('erp_number_style'));
+
 if ($liveform->check_form_errors()) {
     return;
 }

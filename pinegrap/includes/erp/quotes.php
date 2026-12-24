@@ -96,15 +96,17 @@ function erp_quotes_ready()
  * (ERP_QUOTE_SERIES); otherwise the invoice series with a T after it, the
  * way delivery notes take an S.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_quote_series()
+function erp_quote_series($invoice_series = null)
 {
     if (defined('ERP_QUOTE_SERIES') && (trim((string) ERP_QUOTE_SERIES) !== '')) {
         return trim((string) ERP_QUOTE_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'T';
+    return erp_invoice_series('sales', $invoice_series) . 'T';
 }
 
 /**

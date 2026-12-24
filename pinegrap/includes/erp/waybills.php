@@ -41,15 +41,17 @@ if (!defined('ERP_WAYBILL_MAX_LINES')) {
  * (ERP_WAYBILL_SERIES); otherwise it is the invoice series with an S after it,
  * the way returns take an I.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_waybill_series()
+function erp_waybill_series($invoice_series = null)
 {
     if (defined('ERP_WAYBILL_SERIES') && (trim((string) ERP_WAYBILL_SERIES) !== '')) {
         return trim((string) ERP_WAYBILL_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'S';
+    return erp_invoice_series('sales', $invoice_series) . 'S';
 }
 
 /**
