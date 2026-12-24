@@ -1,13 +1,13 @@
 ---
 name: event-refunded-places-read
 description: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
-module: calendar_event_changed, reservation_spots
+module: reservation_spots, calendar_event_changed
 ---
 
 ## Which units of a reservation line are nobody's any more?
-- Those of refunded returns and those View Order's refund by lines noted on `order_refunds.notes`; a unit both name counts once. `pg_calendar_event_returned_sql($of)` (`includes/fn/calendar_event_changed.php`) answers them as an SQL expression over `order_items`; `$of` is a condition that names the lines the caller asks about.
+- Those of refunded returns and those View Order's refund by lines noted on `order_refunds.notes`; a unit both name counts once. `pg_calendar_event_returned_sql($of)` (`includes/fn/reservation_spots.php`, loaded on every request: the checkout's recount asks it too) answers them as an SQL expression over `order_items`; `$of` is a condition that names the lines the caller asks about.
 - SQL cannot read the notes, so `pg_calendar_event_noted_units($of)` finds the orders with such a note, asks `pg_event_tickets_refunded_units()` for each and the expression carries the figures as a `CASE` on the line's id. Every other line sums its refunded returns.
-- A caller always passes its own event or line: without `$of` every noted order of the site is read.
+- A caller passes its own event or line; without `$of` (the notice) every noted reservation line of the site is read: right, only slower.
 - Before (#19289): it summed refunded returns only, so after a refund by lines the place was free again while "Places reserved here" still counted it and "Manage Reservations Separately" stayed locked.
 
 ## Who reads it?

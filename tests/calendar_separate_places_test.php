@@ -35,8 +35,8 @@ function test_calendar_separate_places_sold_counts_as_the_recount()
 	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
 	pg_assert_contains("orders.status NOT IN ('incomplete', 'cancelled')", $body, 'placed orders that are not cancelled');
 	pg_assert_contains('pg_order_item_active_sql()', $body, 'no line saved for later');
-	pg_assert_contains('pg_calendar_event_returned_sql()', $body, 'refunded units hold no place');
-	pg_assert_contains('order_returns.refunded_at > 0', $source, 'and only a refunded return gives them back');
+	pg_assert_contains('pg_calendar_event_returned_sql(', $body, 'refunded units hold no place');
+	pg_assert_contains('order_returns.refunded_at > 0', pg_test_function_source('pg_calendar_event_returned_sql'), 'and only a refunded return gives them back');
 	pg_assert_true(strpos($body, 'recurrence_number') === false, 'a sale on any date counts');
 }
 
