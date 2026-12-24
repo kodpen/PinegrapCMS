@@ -298,6 +298,7 @@ if ($order_product_id > 0) {
 // where an enabled "Order Shipped" e-mail sends it; with none it warns and
 // offers "Set it up"; where a flow took the profile over it says neither.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
 $mark_shipped_mail = pg_order_shipped_mail_status();
 
 if ($mark_shipped_mail === 'ready') {
@@ -374,8 +375,6 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
     </dialog>';
     $output_generate_xlsl_button = '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" data-bs-toggle="dialog" data-bs-target="#xlsl_setup_modal" title="' . h(lang('Export for Parasut Selected')) . '"><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Export for Parasut Selected') ) . '</span></button>';
 }
-
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
 
 // The product and shipping filters join order_items and ship_tos, one row
 // per item or recipient of an order. The export queries read one table's
