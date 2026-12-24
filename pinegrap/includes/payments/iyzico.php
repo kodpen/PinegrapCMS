@@ -2124,7 +2124,7 @@ function pg_payment_iyzico_earlier_with($order, $amount, $context, $settings, $r
 
         $answer = pg_payment_failure(lang(array(
             'string' => 'A payment for this order is still open on iyzico\'s page until {var:1}, so nothing new was charged. Finish it there, or try again after that time.',
-            'vars'   => array(date('H:i', $open_until)))));
+            'vars'   => array(pg_short_time_text($open_until, 'time')))));
         $answer['state'] = $state;
 
         return $answer;

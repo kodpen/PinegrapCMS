@@ -4302,6 +4302,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return $product;
     }
 
+    // An hour kept as HH:MM, on the site's clock.
+    if (in_array($name, array('start_time', 'end_time', 'due_time'), true) && ($field[0] === 'text') && ((string) $value !== '')) {
+        return pg_form_output_time((string) $value);
+    }
+
     switch ($field[0]) {
         case 'money':
             return ws_money_out((int) $value);

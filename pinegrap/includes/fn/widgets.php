@@ -9687,7 +9687,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $date_format_choice = (isset($cfg['date_format']) && in_array($cfg['date_format'], array('d.m.Y', 'Y-m-d', 'd M Y')))
                            ? $cfg['date_format'] : '';
     $date_format     = ($date_format_choice !== '') ? $date_format_choice : pg_sw_default_date_format('date');
-    $datetime_format = ($date_format_choice !== '') ? $date_format_choice . ' H:i' : pg_sw_default_date_format('date and time');
+    // The time beside a chosen format is the one the page's own format has.
+    $time_format     = substr(pg_sw_default_date_format('date and time'), strlen(pg_sw_default_date_format('date')));
+    $datetime_format = $date_format . $time_format;
     // 'd M Y' spells the month out; the name itself comes from lang() so it
     // follows the site language, not date()'s always-English output.
     $use_long_month  = ($date_format === 'd M Y');
@@ -10245,14 +10247,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // for events that have a real time component (cancellation, order
     // creation). Pure-date columns (ship_date, delivery_date) skip the
     // time suffix since the DB only stores YYYY-MM-DD.
-    $_fmt_ts = function ($ts, $with_time) use ($use_long_month, $date_format, $datetime_format) {
+    $_fmt_ts = function ($ts, $with_time) use ($use_long_month, $date_format, $datetime_format, $time_format) {
         $ts = (int)$ts;
         if ($ts <= 0) return '';
         if (!$use_long_month) {
             return date($with_time ? $datetime_format : $date_format, $ts);
         }
         $s = date('d', $ts) . ' ' . pg_widget_month_name(date('n', $ts)) . ' ' . date('Y', $ts);
-        if ($with_time) $s .= ' ' . date('H:i', $ts);
+        if ($with_time) $s .= date($time_format, $ts);
         return $s;
     };
     $timeline_events = array();
@@ -11413,6 +11415,24 @@ function _pg_sw_date_range($all_day, $start_ts, $end_ts)
         $range .= ', ' . _pg_sw_time_range(false, $start_ts, $end_ts);
     }
     return $range;
+}
+
+// The canvas's sample event, 23 September 2026 from 10:00 to 12:00, as a page
+// writes it: its day in the site's order, its hours on the site's clock.
+function pg_sw_event_date_samples()
+{
+    $from = strtotime('2026-09-23 10:00:00');
+    $to   = strtotime('2026-09-23 12:00:00');
+    return array(
+        '__event_date'       => pg_a11y_statement_date_text('2026-09-23'),
+        '__event_time'       => _pg_sw_time($from),
+        '__event_start_time' => _pg_sw_time($from),
+        '__event_end_time'   => _pg_sw_time($to),
+        '__event_time_range' => _pg_sw_time_range(false, $from, $to),
+        '__event_date_range' => _pg_sw_date_range(false, $from, $to),
+        '__event_start_date' => _pg_sw_long_date($from),
+        '__event_end_date'   => _pg_sw_long_date($to),
+    );
 }
 
 // A date in the widget's format; 'd M Y' spells the month out through lang().

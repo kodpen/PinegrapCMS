@@ -277,7 +277,7 @@ pg_page_shell([
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">
                                 <div class="form-label fg-secondary">' . lang('Shipment Date') . '</div>
-                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h($ship_time) . '</span>' : '') . '</div>
+                                <div>' . h(prepare_form_data_for_output($waybill['ship_date'], 'date')) . (($ship_time !== '') ? ' <span class="fg-secondary">' . h(pg_form_output_time($ship_time)) . '</span>' : '') . '</div>
                                 ' . (($ship_date_line !== '') ? '<div class="small fg-secondary">' . h($ship_date_line) . '</div>' : '') . '
                             </div>
                             <div class="col-6 sm:col-3 lg:col-12 my-3">

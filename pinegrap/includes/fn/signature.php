@@ -1222,7 +1222,7 @@ function pg_signature_display($record, $options = array())
                 // An absolute time, in the site's own day/month order.
                 // DATE_FORMAT is a site setting ('month_day'), not a date()
                 // pattern, and relative time is no use on a signature.
-                'vars' => date(get_date_format_code() . '/Y H:i', $signed),
+                'vars' => date(get_date_format_code() . '/Y ' . pg_time_format_code(), $signed),
             )))
             . ' &middot; ' . h($record['ip_address'])
             . ' &middot; ' . implode(' &middot; ', array_map('h', $verdicts))
@@ -1295,7 +1295,7 @@ function pg_signature_receipt_html($record)
         $signer = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . e((int) $record['user_id']) . "'");
     }
 
-    $stamp = date(get_date_format_code() . '/Y H:i:s', (int) $record['signed_at']);
+    $stamp = date(get_date_format_code() . '/Y ' . ((pg_time_format_code() === 'H:i') ? 'H:i:s' : 'g:i:s A'), (int) $record['signed_at']);
 
     // Warnings come first and are the only colour on the page. Everything below
     // them describes the document as it stands NOW, and if it no longer matches
@@ -1473,7 +1473,7 @@ function pg_signature_receipt_html($record)
     <h1>' . h(lang('Signature Evidence Receipt')) . '</h1>
     <p class="origin">' . h(lang(array(
         'string' => 'Produced by {var:1} on {var:2}',
-        'vars' => array(HOSTNAME, date(get_date_format_code() . '/Y H:i', time())),
+        'vars' => array(HOSTNAME, date(get_date_format_code() . '/Y ' . pg_time_format_code(), time())),
     ))) . ' &middot; ' . h(pg_row_own_name($page_name, $record['page_id'])) . '</p>
 
     ' . $warnings . '

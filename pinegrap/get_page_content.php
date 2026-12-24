@@ -4968,7 +4968,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     $month_and_day_format = 'j/n';
                                 }
 
-                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y g:i A', time() + 3600));
+                                $liveform->assign_field_value('publish_date_and_time', date($month_and_day_format . '/Y ' . pg_time_format_code(), time() + 3600));
 
                                 $liveform->assign_field_value('publish_cancel', '1');
                             }

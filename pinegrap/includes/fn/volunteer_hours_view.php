@@ -72,7 +72,7 @@ function pg_volunteer_day_html(array $programme, array $rows, $now)
 
         foreach ($people as $row) {
             $state = pg_volunteer_day_state($row);
-            $time = ($state[2] !== '') ? ' ' . date('H:i', strtotime($state[2])) : '';
+            $time = ($state[2] !== '') ? ' ' . pg_form_output_time(substr($state[2], 11, 5)) : '';
             $buttons = '';
             $locked = ((int) $row['approved_at'] > 0);
 
@@ -88,7 +88,7 @@ function pg_volunteer_day_html(array $programme, array $rows, $now)
                 . '<span class="pg-pill pg-tone-' . $state[1] . '">' . h($state[0] . $time) . '</span>' . $buttons . '</div>';
         }
 
-        $html .= '<section class="pg-card p-5 mb-5"><h3 class="pg-title-section mb-3"><span class="pg-tabular">' . h(date('H:i', strtotime($shift['start'])) . '–' . date('H:i', strtotime($shift['end']))) . '</span> · ' . h($shift['place']) . '</h3>'
+        $html .= '<section class="pg-card p-5 mb-5"><h3 class="pg-title-section mb-3"><span class="pg-tabular">' . h(pg_volunteer_shift_clock($shift)) . '</span> · ' . h($shift['place']) . '</h3>'
             . '<div class="pg-card-inner">' . $lines . '</div></section>';
     }
 

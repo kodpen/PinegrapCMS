@@ -385,7 +385,7 @@ function pg_privacy_centre_pdf_html(array $rows, array $transfers, array $record
         foreach ($records as $record) {
             $kind = ($record['kind'] === 'rule') ? call_user_func($translate, 'Retention rule') . (($record['label'] !== '') ? ': ' . $record['label'] : '') : call_user_func($translate, 'One person erased on request');
 
-            $html .= '<tr><td>' . h(date('Y-m-d H:i', (int) $record['created_at'])) . '</td>'
+            $html .= '<tr><td>' . h(date('Y-m-d ' . pg_time_format_code(), (int) $record['created_at'])) . '</td>'
                 . '<td>' . h($kind) . '</td>'
                 . '<td>' . h($record['username']) . '</td>'
                 . '<td class="num">' . (int) $record['deleted'] . '</td>'
