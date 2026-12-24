@@ -20,6 +20,13 @@ include('init.php');
 $user = validate_user();
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
+// A file over post_max_size arrives as an empty body, the record's id gone with
+// it. A site's record page has no screen of the panel to go back to: the
+// limit is named, and the browser's Back fills the form in again.
+if (!empty($_GET['form_item_view_page_id'])) {
+    pg_upload_refuse_discarded_body();
+}
+
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or

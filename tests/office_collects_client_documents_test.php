@@ -43,3 +43,17 @@ function test_client_documents_save_for_later_skips_the_browser_checks()
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/get_custom_form_screen_content.php');
 	pg_assert_same(2, substr_count($screen, 'pg_cf_save_button_unchecked('), 'the system layout and a custom layout');
 }
+
+// A scan over post_max_size arrives with an empty body: the record page's
+// edit form names the limit instead of a record that is not there.
+function test_client_documents_record_page_names_the_request_limit()
+{
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_form_item_view.php');
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+
+	pg_assert_true(strpos($page, "/edit_submitted_form.php?form_item_view_page_id=' . (int) \$page_id . '\" method=\"post\"") !== false, 'the page rides in the form\'s address, which an empty body does not lose');
+
+	$refusal = strpos($save, 'pg_upload_refuse_discarded_body();');
+	pg_assert_true(($refusal !== false) && ($refusal < strpos($save, "lang('Record not found.')")), 'the limit is said before the record is looked for');
+	pg_assert_true(strpos($save, "if (!empty(\$_GET['form_item_view_page_id'])) {\n    pg_upload_refuse_discarded_body();") !== false, 'only for the record page: the panel\'s screen goes back to itself');
+}
