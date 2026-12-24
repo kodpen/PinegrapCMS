@@ -3597,6 +3597,7 @@
     "Not said": "Belirtilmemiş",
     "Not saved": "Kaydedilmedi",
     "Not saved yet": "Henüz kaydedilmedi",
+    "Not saved yet. Tick the box to turn {var:1} off anyway, or turn it on again.": "Henüz kaydedilmedi. {var:1} konumunu yine de kapatmak için kutusunu işaretleyin ya da konumu yeniden açın.",
     "Not saved yet: {var}": "Henüz kaydedilmemiş: {var}",
     "Not saved: the changes stay in the editor": "Kaydedilmedi: değişiklikler editörde kalıyor",
     "Not scanned": "Taranmadı",
