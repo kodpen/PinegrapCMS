@@ -12,7 +12,7 @@ module: country_states, install_region
 
 ## Where does the list come from?
 - `includes/geo/country_states.php`, written by `tools/build_country_states.php` from `testdata/countryinfo.txt` of google/libaddressinput (CC-BY 4.0; commit and day in its head). Never by hand.
-- The source is older than some countries' own lists: Taoyuan is still a county (桃園縣), Gangwon and North Jeolla have their former names, Italy has Sardinia's old and new provinces side by side, Venezuela has Distrito Federal and Vargas. 台湾, 香港 and 澳门 are left out of China's list: they are countries of their own in the table. A shop corrects a row on All States.
+- Seven names (AD, MX, TW) are corrected in the tool, each with its official source; the codes stay the data's (Mexico City prints D.F.). Left as they are: the codes of Gangwon and North Jeolla (former names), Italy has Sardinia's old and new provinces side by side, Venezuela's Distrito Federal and Vargas (its official pages could not be opened). 台湾, 香港 and 澳门 are left out of China's list: they are countries of their own in the table. A shop corrects a row on All States.
 
 ## What are the code and the name?
 - Code: the data's key, the text an address of the country holds (SP, RM, 東京都, ANDORRA LA VELLA). Not the ISO number (JP-13): an address prints the code.

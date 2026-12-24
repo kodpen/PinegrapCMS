@@ -64,6 +64,9 @@ function test_country_states_data_file()
 	pg_assert_same('東京都 (Tokyo)', $lists['JP']['東京都']);
 	pg_assert_same('서울 (Seoul)', $lists['KR']['서울특별시']);
 	pg_assert_false(isset($lists['CN']['台湾']) || isset($lists['CN']['香港']) || isset($lists['CN']['澳门']), 'countries of their own');
+	pg_assert_same('Ciudad de México', $lists['MX']['D.F.']);
+	pg_assert_same('桃園市 (Taoyuan City)', $lists['TW']['桃園縣']);
+	pg_assert_same('La Massana', $lists['AD']['LAMASSANA']);
 	pg_assert_same('St. Kitts', $lists['KN']['ST. KITTS']);
 	pg_assert_same("L'Aquila", $lists['IT']['AQ']);
 

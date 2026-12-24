@@ -38,6 +38,17 @@ const PG_COUNTRY_STATES_ADDED = array('MX');
 // countries table (TW, HK, MO).
 const PG_COUNTRY_STATES_COUNTRIES = array('CN' => array('台湾', '香港', '澳门'));
 
+// Names of today where the source keeps an older or misspelt one; the code stays
+// the source's. Each was read on PG_COUNTRY_STATES_READ in:
+// AD the constitution, article 1.5 (faolex.fao.org, and72567.pdf);
+// MX the constitution, article 43 (diputados.gob.mx, CPEUM.pdf);
+// TW the Ministry of the Interior on the change of 2014-12-25 (moi.gov.tw).
+const PG_COUNTRY_STATES_NAMES = array(
+    'AD' => array('ESCALDES ENGORDANY' => 'Escaldes-Engordany', 'LAMASSANA' => 'La Massana', 'SANT JULIA DE LORIA' => 'Sant Julià de Lòria'),
+    'MX' => array('D.F.' => 'Ciudad de México', 'SLP' => 'San Luis Potosí', 'SIN' => 'Sinaloa'),
+    'TW' => array('桃園縣' => '桃園市 (Taoyuan City)'),
+);
+
 /**
  * The countries of the source: code => its JSON object. Their states' own
  * entries (data/JP/...) are left out. Pure.
@@ -107,6 +118,7 @@ function pg_country_states_list(array $country)
         }
 
         $name = pg_country_states_cased($names[$i]) . (($latin[$i] !== '') ? ' (' . pg_country_states_cased($latin[$i]) . ')' : '');
+        $name = PG_COUNTRY_STATES_NAMES[$country['key']][$code] ?? $name;
 
         // states.code and states.name hold 50 characters.
         if (max(mb_strlen($code, 'UTF-8'), mb_strlen($name, 'UTF-8')) > 50) {
@@ -149,7 +161,8 @@ function pg_country_states_file(array $lists)
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
  * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
  * of China's list as countries of their own, the Latin form stands in brackets after
- * the name, and a name written in capitals alone is written in small letters.
+ * the name, a name written in capitals alone is written in small letters, and
+ * seven names are today's (PG_COUNTRY_STATES_NAMES in the tool, with sources).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

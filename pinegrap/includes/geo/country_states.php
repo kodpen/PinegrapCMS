@@ -13,7 +13,8 @@
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
  * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
  * of China's list as countries of their own, the Latin form stands in brackets after
- * the name, and a name written in capitals alone is written in small letters.
+ * the name, a name written in capitals alone is written in small letters, and
+ * seven names are today's (PG_COUNTRY_STATES_NAMES in the tool, with sources).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,10 +33,10 @@ return array(
         'ANDORRA LA VELLA' => 'Andorra la Vella',
         'CANILLO' => 'Canillo',
         'ENCAMP' => 'Encamp',
-        'ESCALDES ENGORDANY' => 'Escaldes Engordany',
-        'LAMASSANA' => 'Lamassana',
+        'ESCALDES ENGORDANY' => 'Escaldes-Engordany',
+        'LAMASSANA' => 'La Massana',
         'ORDINO' => 'Ordino',
-        'SANT JULIA DE LORIA' => 'Sant Julia de Loria',
+        'SANT JULIA DE LORIA' => 'Sant Julià de Lòria',
     ),
     'AU' => array(
         'ACT' => 'Australian Capital Territory',
@@ -437,7 +438,7 @@ return array(
         'CHIH' => 'Chihuahua',
         'COAH' => 'Coahuila',
         'COL' => 'Colima',
-        'D.F.' => 'Distrito Federal',
+        'D.F.' => 'Ciudad de México',
         'DGO' => 'Durango',
         'MEX' => 'Estado de México',
         'GTO' => 'Guanajuato',
@@ -452,8 +453,8 @@ return array(
         'PUE' => 'Puebla',
         'QRO' => 'Querétaro',
         'QROO' => 'Quintana Roo',
-        'SLP' => 'San Luís Potosí',
-        'SIN' => 'Sinalóa',
+        'SLP' => 'San Luis Potosí',
+        'SIN' => 'Sinaloa',
         'SON' => 'Sonora',
         'TAB' => 'Tabasco',
         'TAMPS' => 'Tamaulipas',
@@ -525,7 +526,7 @@ return array(
         '南投縣' => '南投縣 (Nantou County)',
         '屏東縣' => '屏東縣 (Pingtung County)',
         '苗栗縣' => '苗栗縣 (Miaoli County)',
-        '桃園縣' => '桃園縣 (Taoyuan County)',
+        '桃園縣' => '桃園市 (Taoyuan City)',
         '高雄市' => '高雄市 (Kaohsiung City)',
         '基隆市' => '基隆市 (Keelung City)',
         '連江縣' => '連江縣 (Lienchiang County)',
