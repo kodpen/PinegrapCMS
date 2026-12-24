@@ -658,6 +658,7 @@ function erp_accountant_collect($from, $to, $options = array())
     $collections = 0;
     $payments = 0;
     $expenses_paid = 0;
+    $transfer_difference = 0;
 
     if ($with_cash) {
         $cash_rows = array();
@@ -679,6 +680,10 @@ function erp_accountant_collect($from, $to, $options = array())
                 $payments += $in ? -$amount_base : $amount_base;
             } elseif ($type === 'expense') {
                 $expenses_paid += $in ? -$amount_base : $amount_base;
+            } elseif ($type === 'transfer') {
+                // A pair nets to nothing but for what the rate did between
+                // two currencies (erp_transfer_sides()).
+                $transfer_difference += $in ? $amount_base : -$amount_base;
             } elseif ($type === 'cancel') {
                 $cancelled_type = (string) ($movement['cancelled_doc_type'] ?? '');
                 if ($cancelled_type === 'collection') {
@@ -744,6 +749,13 @@ function erp_accountant_collect($from, $to, $options = array())
             array('label' => lang(array('string' => 'Closing ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 15),
             array('label' => lang('Movements'), 'type' => 'int', 'width' => 10),
         ), 'rows' => $till_rows);
+    }
+
+    // What was given up on invoices, when the period has any.
+    $remainder_sheet = erp_remainder_sheet($from, $to);
+
+    if ($remainder_sheet !== null) {
+        $sheets['remainders'] = $remainder_sheet;
     }
 
     // Who owes what when the period ends, from the ledger as it stood then.
@@ -819,6 +831,7 @@ function erp_accountant_collect($from, $to, $options = array())
     $summary['collections'] = $collections;
     $summary['payments'] = $payments;
     $summary['expenses_paid'] = $expenses_paid;
+    $summary['transfer_difference'] = $transfer_difference;
     $summary['receivable'] = $receivable;
     $summary['payable'] = $payable;
     $summary['stock_value'] = $stock_value;
@@ -891,6 +904,10 @@ function erp_accountant_collect($from, $to, $options = array())
 
         if ($expenses_paid !== 0) {
             $summary_rows[] = array(lang('Expenses paid'), $money($expenses_paid));
+        }
+
+        if ($transfer_difference !== 0) {
+            $summary_rows[] = array(lang('Exchange difference'), $money($transfer_difference));
         }
 
         $summary_rows[] = array();
