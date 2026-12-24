@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 
@@ -542,5 +543,119 @@ function test_booking_agenda_staff_label_and_state()
 
 	foreach (array('view_bookings.php', 'edit_booking.php', 'includes/dashboard/v2/cards/bookings.php') as $file) {
 		pg_assert_contains('pg_booking_agenda_staff_label(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
+// What a callback answers with the site's zone set to this one.
+function booking_agenda_test_in_zone($zone, $callback)
+{
+	$before = date_default_timezone_get();
+	date_default_timezone_set($zone);
+
+	try {
+		return $callback();
+	} finally {
+		date_default_timezone_set($before);
+	}
+}
+
+// A whole day read "12:00 AM – 12:00 AM" on Bookings and Edit Booking: the
+// end names its day when it is a whole day or falls on another date.
+function test_booking_agenda_range_names_the_day_of_its_end()
+{
+	$zones = array(
+		'America/Chicago' => array('2027-03-13', '2027-03-14', '2027-11-07'),
+		'Europe/Berlin'   => array('2027-03-28', '2027-10-31'),
+		'Australia/Sydney' => array('2027-04-04', '2027-10-03'),
+		'Europe/Istanbul' => array('2027-03-28', '2027-12-31'),
+	);
+
+	foreach ($zones as $zone => $days) {
+		booking_agenda_test_in_zone($zone, function () use ($zone, $days) {
+			foreach ($days as $day) {
+				$start = booking_agenda_test_at($day . ' 00:00', $zone);
+				$next = (new DateTime($day . ' 12:00', new DateTimeZone($zone)))->modify('+1 day')->format('Y-m-d');
+				$end = booking_agenda_test_at($next . ' 00:00', $zone);
+
+				pg_assert_same($end, pg_booking_end_at($start, 1440), $zone . ' ' . $day);
+				pg_assert_same(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end, true), pg_booking_agenda_range($start, $end), $zone . ' ' . $day . ' as a whole day');
+				pg_assert_same(pg_booking_agenda_time($start, true) . ' – ' . pg_booking_agenda_time($end, true), pg_booking_agenda_range($start, $end, true), 'both dates');
+			}
+
+			$at = function ($local) use ($zone) {
+				return booking_agenda_test_at($local, $zone);
+			};
+
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 22:00')) . ' – ' . pg_booking_agenda_time($at('2027-09-01 02:00'), true), pg_booking_agenda_range($at('2027-08-31 22:00'), $at('2027-09-01 02:00')), 'past midnight');
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 18:00')) . ' – ' . pg_booking_agenda_time($at('2027-09-01 00:00')), pg_booking_agenda_range($at('2027-08-31 18:00'), $at('2027-09-01 00:00')), 'an evening until midnight keeps its times');
+			pg_assert_same(pg_booking_agenda_time($at('2027-08-31 09:00')) . ' – ' . pg_booking_agenda_time($at('2027-08-31 09:45')), pg_booking_agenda_range($at('2027-08-31 09:00'), $at('2027-08-31 09:45')), 'any other booking');
+		});
+	}
+}
+
+// The end is written in the site's date order and on its clock.
+function test_booking_agenda_range_in_the_site_formats()
+{
+	$expected = array(
+		'month_day twelve_hours'        => '3/13/2027 12:00 AM – 3/14/2027 12:00 AM',
+		'day_month twenty_four_hours'   => '13/3/2027 00:00 – 14/3/2027 00:00',
+	);
+
+	foreach ($expected as $formats => $text) {
+		list($date, $time) = explode(' ', $formats);
+		$out = pg_test_php_run('define("DATE_FORMAT", "' . $date . '"); define("TIME_FORMAT", "' . $time . '");'
+			. 'require $pg_dir . "/functions.php"; require_once $pg_dir . "/includes/fn/booking_agenda.php"; date_default_timezone_set("America/Chicago");'
+			. 'echo json_encode(array(pg_booking_agenda_range(strtotime("2027-03-13 00:00"), strtotime("2027-03-14 00:00"), true)));');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array($text), $out, $formats);
+	}
+}
+
+// On the night the clocks go back an hour comes twice: a range that would
+// read backwards, and two times that would read the same, name the zone.
+function test_booking_agenda_range_in_the_repeated_hour()
+{
+	booking_agenda_test_in_zone('America/Chicago', function () {
+		// 1:00 CDT, 1:30 CDT, 1:00 CST, 1:30 CST, 2:00 CST.
+		$first = gmmktime(6, 0, 0, 11, 7, 2027);
+		$clock = function ($start, $end) {
+			return pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end);
+		};
+
+		pg_assert_same(pg_booking_agenda_time($first) . ' CDT – ' . pg_booking_agenda_time($first + 3600) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
+
+		$starts = array($first - 1800, $first, $first + 1800, $first + 3600, $first + 5400);
+		$labels = pg_booking_agenda_slot_labels($starts, 30);
+
+		pg_assert_same($starts, array_keys($labels));
+		pg_assert_same(5, count(array_unique($labels)), 'no two times read the same');
+		pg_assert_same($clock($first - 1800, $first), $labels[$first - 1800], 'a time that comes once');
+		pg_assert_same($clock($first, $first + 1800) . ' CDT', $labels[$first]);
+		pg_assert_same($clock($first + 3600, $first + 5400) . ' CST', $labels[$first + 3600]);
+	});
+}
+
+// The end offered is the end stored, and one helper writes every range.
+function test_booking_agenda_screens_write_the_range()
+{
+	booking_agenda_test_in_zone('America/Chicago', function () {
+		foreach (array('2027-03-14' => '2027-03-15', '2027-11-07' => '2027-11-08') as $day => $next) {
+			$start = booking_agenda_test_at($day . ' 00:00', 'America/Chicago');
+
+			pg_assert_same(
+				array($start => pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time(booking_agenda_test_at($next . ' 00:00', 'America/Chicago'), true)),
+				pg_booking_agenda_slot_labels(array($start), 1440), $day);
+		}
+	});
+
+	foreach (array('edit_booking.php' => 'pg_booking_agenda_slot_labels(', 'view_bookings.php' => 'pg_booking_agenda_range(', 'includes/fn/booking_move.php' => 'pg_booking_agenda_slot_labels(') as $file => $call) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_contains($call, $source, $file);
+		pg_assert_same(0, preg_match('/ – \' \. (h\()?pg_booking_agenda_time\(/', $source), $file . ' puts no range together itself');
 	}
 }

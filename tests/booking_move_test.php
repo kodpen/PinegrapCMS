@@ -191,12 +191,12 @@ function test_booking_move_whole_day_over_a_clock_change()
 	try {
 		$start = (new DateTime('2027-10-31 00:00:00'))->getTimestamp();
 		$html = pg_booking_move_step_html(booking_move_test_view(array('starts' => array($start), 'minutes' => 1440)));
-		$midnight = pg_booking_agenda_time($start);
+		$whole_day = pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time((new DateTime('2027-11-01 00:00:00'))->getTimestamp(), true);
 	} finally {
 		date_default_timezone_set($zone);
 	}
 
-	pg_assert_contains('>' . $midnight . ' – ' . $midnight . '</label>', $html, 'from midnight to midnight');
+	pg_assert_contains('>' . $whole_day . '</label>', $html, 'from midnight to the next day\'s');
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 	pg_assert_contains("\$end = pg_booking_end_at(\$start, \$service['length_minutes']);", $source, 'the end written');
