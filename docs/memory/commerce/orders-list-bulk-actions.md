@@ -33,7 +33,7 @@ module: order_list
 - The stored value is the code and `countries.name` is English. `pg_order_country_filter_sql()` adds `OR column IN (codes)` for the countries whose shown name (`pg_geo_country_label()`) contains the text, case and Turkish I folded (`pg_order_country_codes_by_label()`); the code and English-name match stay (#5300).
 
 ## What does the Product Name filter match?
-- `order_items.product_name` (the SKU) or, through `product_id IN (SELECT … short_description LIKE …)`, the product name. A subquery, not a join: the order items exports read `order_items` without `$join_order_items` (#6513).
+- `order_items.product_name` (the SKU) or, through `product_id IN (SELECT … short_description LIKE …)`, the product name. A subquery, not a join: the order items exports read `order_items` without `$join_order_items` (#6513). A bundle's line also by its contents.
 
 ## How does the bulk bar look on a phone?
 - Every button uses Bootstrap Icons and a `title`; the label sits in `.pg-btn-label`. The bar carries `pg-bar-icons`: under 576 px the labels are visually hidden, so the buttons share one or two rows (#5302).

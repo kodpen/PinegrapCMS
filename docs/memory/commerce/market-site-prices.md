@@ -16,7 +16,7 @@ module: markets_site
 - `pg_market_price_minor($base_minor, $rate, $rule, $step)`: base minor units times `currencies.exchange_rate` (the day's rate), `round()` to minor units, then `pg_market_round_minor()`: `whole` up to whole units, `end99` up to the next .99 (13.00 becomes 13.99), a negative amount by its size, 0 stays 0; then to the currency's unit (`market-currency-whole-units.md`).
 - `pg_visitor_price($major)` is the printed price: market rule inside a market, `pg_visitor_amount()` outside. `prepare_price_for_output()`, `pg_visitor_money()`, `pg_visitor_money_text()`, the collection reference price and the entity money field go through it.
 - `pg_visitor_amount()` stays the bare rate: a typed donation is divided back by it and the price filter of the catalog divides by it; never round there.
-- The classic product page's attribute script gets prices already in the market (`pg_market_js_prices()`) and rate 1 (`pg_market_js_rate()`): `frontend.min.js` is hand-patched, so the script is not changed.
+- The classic product page's attribute script gets prices already in the market (`pg_market_js_products()`) and rate 1 (`pg_market_js_rate()`): `frontend.min.js` is hand-patched, so the script is not changed.
 
 ## What about the cart?
 - The cart is worked in the market's currency and printed as it is: `market-cart.md`.
@@ -26,7 +26,7 @@ module: markets_site
 - It replaces `get_update_currency_form()` (classic pages) and the cart widget's `__currency_selector`. Every other currency picker is hidden through `pg_currency_choice_shown()` (`ECOMMERCE_MULTICURRENCY` and no market): the classic `$currency_system` blocks and `pg_sw_currency_rows()` (designer widgets' `has_currency_choice`).
 
 ## How is the page cache kept?
-- `pg_market_cache_note()` runs with any printed visitor money (`pg_visitor_currency_parts()`, `pg_visitor_price()`, `pg_market_js_prices()`): on a site with markets and a visitor priced by the country they are in, the page adds `country` to `pg_audience_cache_vary()`, so the file cache keeps one copy per country and no shared cache keeps it (`designer/audience-conditions.md`).
+- `pg_market_cache_note()` runs with any printed visitor money (`pg_visitor_currency_parts()`, `pg_visitor_price()`, `pg_market_js_products()`): on a site with markets and a visitor priced by the country they are in, the page adds `country` to `pg_audience_cache_vary()`, so the file cache keeps one copy per country and no shared cache keeps it (`designer/audience-conditions.md`).
 - Kept per country, not per market: the router knows the country without a query, and a country is in one market, so every copy is right. A country chosen in the list is in the session, which bypasses the cache (`platform/page-cache-gate.md`).
 - Saving a market is a signed-in panel POST: the kept pages are dropped.
 

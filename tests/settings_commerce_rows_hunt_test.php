@@ -169,5 +169,5 @@ function test_settings_commerce_rows_shipping_carrier_unconnected()
 	$pane = settings_commerce_rows_hunt_test_pane();
 	pg_assert_contains('pg_carrier_api_switched_on($commerce_carrier)', $pane, 'a carrier is read by its card switch');
 	pg_assert_contains('pg_carrier_api_ready($commerce_carrier)', $pane, 'and by its keys');
-	pg_assert_contains('$commerce_carriers, $commerce_shipping_unconnected)', $pane, 'the pane passes the unconnected part');
+	pg_assert_contains('$commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set)', $pane, 'the pane passes the unconnected part');
 }

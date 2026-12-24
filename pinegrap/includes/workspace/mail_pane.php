@@ -127,7 +127,8 @@ function ws_mail_picture_hosts($html, $own)
  * The mails of a pane in the order they were written: as they came in, but
  * one read back from the box's Sent folder (send_state external) stands
  * before the incoming mails its own Date is older than, though it was read
- * after them. Pure.
+ * after them, and one that left later than it was written (Send later, Send
+ * again) stands after what came or was written before it left. Pure.
  *
  * @param array[] $items ws_mail_items rows, by id
  * @return array[]
@@ -146,6 +147,34 @@ function ws_mail_pane_order($items)
         }
 
         array_splice($out, $at, 0, array($item));
+    }
+
+    foreach ($items as $item) {
+        if (((string) $item['direction'] !== 'out') || in_array((string) ($item['send_state'] ?? ''), array('external', 'failed'), true) || ((int) $item['sent_at'] <= 0)) {
+            continue;
+        }
+
+        $from = (int) array_search((int) $item['id'], array_map('intval', array_column($out, 'id')), true);
+        $to = $from;
+
+        // A mail that came in counts by when it was read here, not by the
+        // sender's clock; one of the box by when it left.
+        while (isset($out[$to + 1])) {
+            $next = $out[$to + 1];
+            $time = (((string) $next['direction'] === 'out') && ((int) $next['sent_at'] > 0)) ? (int) $next['sent_at'] : (int) ($next['created_at'] ?? 0);
+
+            // One of the Sent folder has its place already.
+            if (((string) ($next['send_state'] ?? '') === 'external') || ($time <= 0) || ($time >= (int) $item['sent_at'])) {
+                break;
+            }
+
+            $to++;
+        }
+
+        if ($to > $from) {
+            array_splice($out, $from, 1);
+            array_splice($out, $to, 0, array($item));
+        }
     }
 
     return $out;
@@ -653,7 +682,7 @@ function ws_mail_pane_phone_reply($box, $conversation, $now)
  *               write), reply_off (why the box cannot send, '' when it
  *               can), phone (ws_mail_pane_phone_reply(), '' for e-mail),
  *               phone_window, to, channel_id, state, members, others (how many
- *               Reply to all adds, mail_reply.php)
+ *               Reply to all adds, mail_reply.php), seen
  */
 function ws_mail_pane_tools($pane, $viewer)
 {
@@ -703,6 +732,8 @@ function ws_mail_pane_tools($pane, $viewer)
         'state'      => $state,
         'members'    => $members,
         'others'     => $others,
+        // The newest mail this pane shows (ws_mail_reply_moved()).
+        'seen'       => (int) ($pane['last_id'] ?? 0),
         // Remind me later, for whoever reads it (mail_remind.php).
         'remind'     => function_exists('ws_mail_remind_tool')
             ? ws_mail_remind_tool(!empty($viewer['member']), ws_mail_remind_ready(), ws_mail_remind_waiting((int) $viewer['id'], (int) $conversation['id'])) : null,

@@ -6,7 +6,7 @@ module: image, picker, editor, launch_summary
 
 ## Why is a HEIC photo refused where a picture is asked for?
 - Only Safari shows HEIC, and the image engine does not read it: it was stored as sent and stood on the shop or the page as a broken picture. An iPhone also sends one named `image.jpg`, which passed the checks that read the name.
-- Doors that take any file (Files, the editor's Link dialog, a form's upload field) keep taking it: there it is a file to download.
+- Doors that take any file (Files, the editor's Link dialog, a form's upload field) keep taking it: there it is a file to download. The File Manager's upload says so on the file's line, and says it too of a JPEG whose end is missing (`pg_explorer_upload_picture_warning()`, read before the image engine writes the photo again, #19056).
 
 ## How is it told, and what does the person read?
 - `pg_image_bytes_heic()` reads the `ftyp` box: a heic, heix, hevc, mif1 or msf1 brand and no avif/avis one (an AVIF picture names mif1 too). `pg_image_file_heic($path)` reads a file's first 64 bytes.

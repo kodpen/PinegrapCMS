@@ -74,7 +74,7 @@ function ws_my_tasks_visible_sql($viewer, $where)
 
     if (!empty($viewer['board'])) {
         $any[] = 't.channel_id = 0';
-    } elseif ($lead = ws_lead_departments($me)) {
+    } elseif ($lead = ws_lead_task_departments($me)) {
         $any[] = '(t.channel_id = 0 AND t.department_id IN (' . implode(',', array_map('intval', $lead)) . '))';
     }
 

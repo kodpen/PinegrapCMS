@@ -233,8 +233,27 @@ function test_image_font_request_time()
 	pg_assert_same(0.0, pg_image_font_request_time(10, 8, 1000.0, 30, 1020.0), 'none');
 }
 
+// Before a request's own drawing: the faces are fetched where this server
+// draws words, and nothing is asked where a browser draws them anyway.
+function test_image_font_fetch_now()
+{
+	$calls = array();
+	$options = image_font_fetch_options($calls);
+	$doc = json_decode(json_encode(image_font_fetch_doc('g:Inter', 'g:Evil')));
+
+	pg_assert_same(0, pg_image_font_fetch_now($doc, array('can' => array('shapes' => true, 'text' => false)) + $options), 'words are left to a browser');
+	pg_assert_same(0, pg_image_font_fetch_now($doc, array('can' => array('shapes' => false, 'text' => true)) + $options), 'nothing is drawn here');
+	pg_assert_same(array(), $calls, 'no call');
+
+	pg_assert_same(1, pg_image_font_fetch_now($doc, array('can' => array('shapes' => true, 'text' => true)) + $options), 'fetched');
+	pg_assert_same('https://fonts.googleapis.com/css2?family=Inter:wght@400', $calls[0]['url']);
+	pg_assert_true($calls[0]['timeout'] <= 10, 'ten seconds at most');
+	image_font_fetch_clean($options);
+}
+
 // A visitor's request never fetches: only the editor's action, the job's
-// row and an agent's save name the fetch, and the renderer does not.
+// row, an agent's save and the writer of a drawing name the fetch, and the
+// renderer does not.
 function test_image_font_fetch_callers()
 {
 	$found = array();
@@ -247,7 +266,8 @@ function test_image_font_fetch_callers()
 	}
 
 	sort($found);
-	pg_assert_same(array('canvas_draw.php', 'image_editor.php', 'image_font_fetch.php', 'picture_server_draw.php'), $found);
+	pg_assert_same(array('canvas_draw.php', 'image_editor.php', 'image_font_fetch.php', 'picture_drawing.php', 'picture_server_draw.php'), $found);
+	pg_assert_contains('pg_image_font_fetch_now($doc)', pg_test_function_source('ws_canvas_draw_now'), 'one time rule for every request');
 	pg_assert_contains('pg_image_font_fetch(', pg_test_function_source('pg_image_editor_action_font'));
 	pg_assert_false(strpos(pg_test_function_source('pg_image_editor_action_font'), 'pg_curl_run('), 'one fetch, not two');
 }

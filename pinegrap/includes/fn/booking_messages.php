@@ -673,7 +673,9 @@ function pg_booking_message_send($row, $event, $hours = 0)
     $values['service'] = pg_tr_data_text($values['service']);
 
     if ((string) $row['email'] !== '') {
-        $contact_id = pg_contact_of_address($row['email']);
+        // The name and the account tell apart people who share an address.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+        $contact_id = pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0));
 
         create_auto_email_campaigns(array(
             'action'           => $action,

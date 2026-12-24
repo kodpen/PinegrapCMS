@@ -584,6 +584,57 @@ function ws_mail_reply_check($viewer, $conversation_id, $text)
 }
 
 /**
+ * What came into a conversation after the person's screen was drawn, before
+ * their answer leaves: the customer wrote again, or a colleague answered.
+ * Sent without a word, the customer has two answers, or an answer that
+ * passes over their last mail and puts the conversation off the list of
+ * what is still to be answered. Only for whoever may answer there.
+ *
+ * @param array $viewer
+ * @param int   $conversation_id
+ * @param mixed $seen the newest mail the screen showed, 0 not to ask
+ * @return array|null text (the sentence), seen (the newest mail now); null
+ *                    when nothing came
+ */
+function ws_mail_reply_moved($viewer, $conversation_id, $seen)
+{
+    $seen = is_scalar($seen) ? (int) $seen : 0;
+
+    if (($seen <= 0) || !ws_mail_reply_target($viewer, $conversation_id)['ok']) {
+        return null;
+    }
+
+    $item = db_item("SELECT id, direction, from_name, from_email, body_text, created_at FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $conversation_id . "' AND id > '" . $seen . "'
+            AND (direction = 'in' OR user_id <> '" . (int) $viewer['id'] . "') AND send_state <> 'failed'
+            AND " . ws_mail_drafts_excluded_sql() . ' AND NOT ' . ws_mail_auto_reply_sql() . '
+        ORDER BY id DESC LIMIT 1');
+
+    return (is_array($item) && $item) ? array('text' => ws_mail_moved_text($item), 'seen' => (int) $item['id']) : null;
+}
+
+/**
+ * The sentence of ws_mail_reply_moved(): who, when, and the first words, so
+ * the writer need not leave their own to read them. Pure but for the time.
+ *
+ * @param array $item ws_mail_items row
+ * @return string
+ */
+function ws_mail_moved_text($item)
+{
+    $who = (trim((string) $item['from_name']) !== '') ? trim((string) $item['from_name']) : (string) $item['from_email'];
+    $words = trim((string) preg_replace('/\s+/u', ' ', (string) $item['body_text']));
+    $words = (mb_strlen($words) > 200) ? rtrim(mb_substr($words, 0, 200)) . '…' : $words;
+
+    return lang(array(
+        'string' => ((string) $item['direction'] === 'in')
+            ? '{var:1} wrote again after you opened this conversation ({var:2}): {var:3}'
+            : '{var:1} answered after you opened this conversation ({var:2}): {var:3}',
+        'vars'   => array($who, ws_time_label((int) $item['created_at']), ($words !== '') ? $words : '…'),
+    ));
+}
+
+/**
  * Whether this person may answer this conversation, whatever the text: the
  * channel's writers, an open mailbox with a way to send, a customer address.
  *
@@ -790,14 +841,14 @@ function ws_mail_reply_send($viewer, $conversation_id, $text)
  * @param array $viewer
  * @param int   $conversation_id
  * @return array ok, error (ws_mail_reply_target()'s), to (the customer's address), name (theirs), others (ws_mail_answer_others()),
- *               box (name, signature: what the answer's preview puts under the writer)
+ *               box (name, signature: what the answer's preview puts under the writer), seen (the newest mail, for ws_mail_reply_moved())
  */
 function ws_mail_answer_form($viewer, $conversation_id)
 {
     $target = ws_mail_reply_target($viewer, $conversation_id);
 
     if (!$target['ok']) {
-        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'box' => array());
+        return array('ok' => false, 'error' => $target['error'], 'to' => '', 'name' => '', 'others' => array(), 'box' => array(), 'seen' => 0);
     }
 
     $conversation = $target['conversation'];
@@ -811,5 +862,6 @@ function ws_mail_answer_form($viewer, $conversation_id)
         'others' => ws_mail_answer_others(ws_mail_reply_answered((int) $conversation['id']), (string) $conversation['customer_email'],
             (string) $box['address'], ws_mail_answer_aliases($box)),
         'box'    => array('name' => (string) $box['name'], 'signature' => ws_mail_box_signature($box)),
+        'seen'   => (int) db_value("SELECT MAX(id) FROM ws_mail_items WHERE conversation_id = '" . (int) $conversation['id'] . "' AND " . ws_mail_drafts_excluded_sql()),
     );
 }
