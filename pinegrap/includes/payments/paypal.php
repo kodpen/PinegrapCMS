@@ -79,20 +79,59 @@ function pg_payment_paypal_earlier($order, $amount, $context)
 {
     $settings = pg_payment_paypal_order_settings(pg_payment_paypal_settings(), $order);
 
-    // PayPal can no longer be asked, as Stripe without its keys.
     if (($settings['client_id'] === '') || ($settings['client_secret'] === '')) {
-        return array('success' => true, 'status' => 'none');
+        return pg_payment_paypal_earlier_unasked($order, pg_payment_no_keys_message(), 'pg_payment_earlier_log_has');
     }
 
     $token = pg_payment_paypal_token($settings, 'pg_payment_paypal_request');
 
+    if (($token['token'] === '') && ($token['status'] === 401)) {
+        return pg_payment_paypal_earlier_unasked($order, $token['message'], 'pg_payment_earlier_log_has');
+    }
+
     if ($token['token'] === '') {
-        return pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $token['message'], $token['code']);
+        return array('unclear' => true) + pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $token['message'], $token['code']);
     }
 
     $earlier = pg_payment_paypal_earlier_with($order, $amount, $settings, 'pg_payment_paypal_request', $token['token']);
 
+    // Given back whole: whatever comes next may go on.
+    if (($earlier !== null) && !empty($earlier['raw']['given_back'])) {
+        return array('success' => true, 'status' => 'none', 'log' => $earlier['log']);
+    }
+
     return ($earlier !== null) ? $earlier : array('success' => true, 'status' => 'none');
+}
+
+/**
+ * The earlier payment of an order while the store holds no keys for PayPal, or
+ * PayPal refuses them. The order keeps the PayPal order from the moment the
+ * visitor was sent to approve it, approved or not; money is taken only by the
+ * store's own capture. A capture nobody answered left its line in the Site
+ * Log, and then the money may be there; without one nothing was taken, and
+ * the order goes on.
+ *
+ * @param array    $order   the orders row
+ * @param string   $message why PayPal cannot be asked
+ * @param callable $logged  pg_payment_earlier_log_has() or a stand-in
+ * @return array
+ */
+function pg_payment_paypal_earlier_unasked($order, $message, $logged)
+{
+    $order_id = (int) pg_payment_paypal_order_value($order, 'id');
+    $payment = pg_payment_paypal_order_value($order, 'transaction_id');
+
+    if (call_user_func($logged, pg_payment_unanswered_line('PayPal', $order_id, '%'), (int) pg_payment_paypal_order_value($order, 'order_date'))) {
+        return pg_payment_earlier_unknown('PayPal', $order_id, $payment, $message);
+    }
+
+    return array(
+        'success' => true,
+        'status'  => 'none',
+        'log'     => array(pg_log_lang(array(
+            'string' => 'PayPal could not be asked about payment {var:1} of order #{var:2} ({var:3}). The store never asked PayPal to take it, so the order goes on without it.',
+            'vars'   => array($payment, $order_id, (string) $message)))),
+    );
 }
 
 function pg_payment_paypal_complete($order, $amount, $return, $state)
@@ -305,7 +344,7 @@ function pg_payment_paypal_token($settings, $http)
 
     $token = ($read['ok'] && isset($read['body']['access_token']) && is_string($read['body']['access_token'])) ? $read['body']['access_token'] : '';
 
-    return array('token' => $token, 'message' => $read['message'], 'code' => ($token === '' && $read['code'] === '') ? 'no_token' : $read['code']);
+    return array('token' => $token, 'message' => $read['message'], 'code' => ($token === '' && $read['code'] === '') ? 'no_token' : $read['code'], 'status' => (int) $read['status']);
 }
 
 /**
@@ -593,8 +632,9 @@ function pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $toke
     $read = pg_payment_paypal_call($http, $settings, $token, 'GET', '/v2/checkout/orders/' . $paypal_id);
 
     if (!$read['ok']) {
-        return (($read['status'] === 0) || ($read['status'] >= 500))
-            ? pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $read['message'], $read['code'], array(
+        // Only "no such order" says something of the payment.
+        return ($read['status'] !== 404)
+            ? array('unclear' => true) + pg_payment_paypal_refused($order, lang('The payment service could not be reached.'), $read['message'], $read['code'], array(
                 'paypal_order' => $paypal_id,
                 'order_id'     => $order_id,
                 'amount'       => (int) pg_payment_paypal_order_value($order, 'total'),
@@ -612,7 +652,14 @@ function pg_payment_paypal_earlier_with($order, $amount, $settings, $http, $toke
         return null;
     }
 
-    return pg_payment_paypal_capture_answer($order, $amount, (int) $amount, $read['body'], $settings, $http, $token);
+    $answer = pg_payment_paypal_capture_answer($order, $amount, (int) $amount, $read['body'], $settings, $http, $token);
+
+    // Taken for another total and still there: nothing new is started.
+    if (isset($answer['raw']['given_back']) && !$answer['raw']['given_back']) {
+        return pg_payment_earlier_kept($order_id, $answer['log'], '');
+    }
+
+    return $answer;
 }
 
 /**
@@ -796,6 +843,7 @@ function pg_payment_paypal_capture_answer($order, $amount, $started, $paypal_ord
                     ? pg_log_lang(array('string' => 'PayPal capture {var:1} was refunded in full.', 'vars' => array($capture_id)))
                     : pg_log_lang(array('string' => 'PayPal capture {var:1} could not be refunded. MANUAL REFUND REQUIRED. Gateway message: {var:2}', 'vars' => array($capture_id, ($void['message'] !== '') ? $void['message'] : pg_log_lang(array('string' => '(no message)'))))),
             ),
+            'raw'     => array('given_back' => $given),
         );
     }
 

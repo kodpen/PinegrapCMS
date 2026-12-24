@@ -22,6 +22,7 @@ module: translate
 ## What looks like a fault on a sandbox and is not?
 - A database restored from a dump takes `config.page_cache_generation` back, so an older kept sitemap.xml is served: raise the number after a restore.
 - A script that ticks the hidden "remove" box itself meets the password manager guard; the drawer's button does not.
+- A missing page under `/en/` keeps the Turkish title and heading of the site's error page: nobody has translated them. Read the new texts and translate them on Translations, and both follow (looked at with languages added on the screen).
 
 ## What was left?
 - An old address of a language switched off, removed or given another prefix answers 404, a saved cart link included: whether it should lead to the source page is a product choice.

@@ -86,13 +86,13 @@ function pg_maintenance_scan_fix_map()
     $check = array();
 
     foreach (array(
-        'Directory File Integrity', 'SSL Status', 'Certificate Chain', 'Post-Quantum Key Exchange', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
+        'Encryption Key', 'Directory File Integrity', 'SSL Status', 'Certificate Chain', 'Post-Quantum Key Exchange', 'CA Store', 'Password Hint', 'CAPTCHA Protection',
         'Strong Password', 'Web Application Firewall', 'Unknown Bot Filtering', 'Unlisted Proxy', 'IndexNow',
         'PHP Version', 'PHP Security Fixes', 'Storage Engine', 'Database Answer Time', 'Visitor Summary',
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
         'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
-        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Automatic E-mails', 'Session Storage', 'Shop Prices', 'Encryption Key',
+        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Card Orders', 'Automatic E-mails', 'Session Storage', 'Shop Prices',
     ) as $key) {
         $check[$key] = $none;
     }

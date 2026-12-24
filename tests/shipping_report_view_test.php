@@ -65,8 +65,8 @@ function test_shipping_report_screen_draws_the_view()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 
-	pg_assert_contains("'figures' => pg_report_view_shipping_figures(\$report_view_totals, \$dates, count(\$products)),", $source);
-	pg_assert_contains("'chart' => pg_report_view_shipping_chart(\$report_view_totals, \$dates, \$report_view_names),", $source);
+	pg_assert_contains("'figures' => pg_report_view_shipping_figures(\$totals, \$dates, count(\$products)),", $source);
+	pg_assert_contains("'chart' => pg_report_view_shipping_chart(\$totals, \$dates, \$report_view_names),", $source);
 	pg_assert_contains('<section class="pg-report-view" id="pg_report_view"', $source);
 	pg_assert_contains("JSON_HEX_TAG", $source, 'the data cannot close its script');
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_report_view.min.js')", $source);

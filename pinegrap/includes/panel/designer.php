@@ -2391,9 +2391,10 @@ function pg_panel_layout_code($request, $action)
         require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
 
         $layout = pg_layout_read($page_id);
+        $fields = pg_cf_load_page_fields((int) $page_id);
         $result = pg_layout_form_convert(
             $layout ? (string) $layout['content'] : '',
-            pg_cf_load_page_fields((int) $page_id),
+            $fields,
             array(
                 'page_id' => (int) $page_id,
                 'submit_label' => (string) db_value("SELECT submit_button_label FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'"),
@@ -2410,6 +2411,8 @@ function pg_panel_layout_code($request, $action)
             'tree' => $result['tree'],
             'dropped' => $result['dropped'],
             'missing' => count($result['missing']),
+            // Read by the save's own rule, so the editor names them before it.
+            'choices' => pg_layout_form_choice_losses($result['tree'], $fields, (int) $page_id),
         ));
     }
 

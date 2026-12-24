@@ -43,6 +43,7 @@
     "1 box was left out: too small, or half outside the page.": "1 kutu dışarıda bırakıldı: çok küçük ya da yarısı sayfanın dışında.",
     "1 broken link": "1 kırık bağlantı",
     "1 calendar address read": "1 takvim adresi okundu",
+    "1 card order carries neither a card nor a payment: {var:1}.": "1 kart siparişinde ne kart ne de ödeme bilgisi var: {var:1}.",
     "1 change": "1 değişiklik",
     "1 change applied to the canvas": "Tuvale 1 değişiklik uygulandı",
     "1 change between the page now and the proposal.": "Sayfanın şimdiki hâli ile öneri arasında 1 değişiklik.",
