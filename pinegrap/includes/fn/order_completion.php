@@ -3401,11 +3401,12 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
  *
  * @param int|string $price minor units of the order's currency
  * @param float|null $rate  pg_order_card_rate()
+ * @param int        $step  the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int
  */
-function pg_order_gift_card_value($price, $rate)
+function pg_order_gift_card_value($price, $rate, $step = 1)
 {
-    $base = pg_order_card_to_base($price, $rate);
+    $base = pg_order_card_to_base($price, $rate, $step);
 
     return ($base === null) ? max(0, (int) round((float) $price)) : $base;
 }
@@ -3449,7 +3450,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
 
     // The card's worth in the base currency, which its balance is kept in.
-    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id));
+    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id), pg_shop_money_step());
 
     // One card and one e-mail per unit, each from the recipient form filled
     // for that unit.
@@ -5434,7 +5435,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
         // The whole balance, or only what is still to redeem: $amount in the
         // order's currency, $take['base'] off the card's base balance.
-        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate);
+        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate, pg_shop_money_step());
         $amount = $take['order'];
 
         // A gift card of this system.

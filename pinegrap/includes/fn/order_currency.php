@@ -119,6 +119,17 @@ function pg_round_to_step($minor, $step)
 }
 
 /**
+ * The smallest unit of the shop's own currency in stored hundredths, the
+ * one a gift card or a store credit is kept in (pg_currency_minor_step()).
+ *
+ * @return int
+ */
+function pg_shop_money_step()
+{
+    return pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+}
+
+/**
  * The charged currency and rate an order is written with. A code that is
  * empty or the base one is the base currency: '' and rate 0. Another code
  * takes the rate of the order's day when one is known, else today's, else 0
@@ -462,13 +473,17 @@ function pg_money_step_kept($step, $amounts)
  * pg_order_card_from_base(): the base a card gives for what its balance
  * pays is never above that balance, a refund of that part gives back
  * exactly what was taken, and a refund pays its amount again at the same
- * rate. null when the rate is not known. Pure.
+ * rate. In a shop whose own currency has no decimals it goes up to the
+ * whole unit: $10.05 at 150.5 is a card of 1,513 yen. An order in the
+ * shop's own currency is not converted and keeps its figure. null when the
+ * rate is not known. Pure.
  *
  * @param int        $order_minor  minor units of the order's currency
  * @param float|null $rate         pg_order_card_rate()
+ * @param int        $step         the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int|null  base minor units
  */
-function pg_order_card_to_base($order_minor, $rate)
+function pg_order_card_to_base($order_minor, $rate, $step = 1)
 {
     $order_minor = max(0, (int) round((float) $order_minor));
 
@@ -480,14 +495,16 @@ function pg_order_card_to_base($order_minor, $rate)
         return $order_minor;
     }
 
-    return (int) ceil($order_minor * (float) $rate - 1e-6);
+    $step = max(1, (int) $step);
+
+    return (int) ceil($order_minor * (float) $rate / $step - 1e-6) * $step;
 }
 
 /**
  * One use of a card in an order (applied_gift_cards.amount, in the order's
  * currency) in base minor units, the money the card holds: for a screen or
  * log line that prints it with the base symbol. As it is for a base order
- * and when the order's rate is not known. Pure.
+ * and when the order's rate is not known. Pure but for the shop's currency.
  *
  * @param int   $amount  minor units of the order's currency
  * @param array $order   charged_currency, charged_rate
@@ -495,7 +512,7 @@ function pg_order_card_to_base($order_minor, $rate)
  */
 function pg_order_card_amount_in_base($amount, $order)
 {
-    $base = pg_order_card_to_base($amount, pg_order_card_rate($order));
+    $base = pg_order_card_to_base($amount, pg_order_card_rate($order), pg_shop_money_step());
 
     return ($base === null) ? max(0, (int) round((float) $amount)) : $base;
 }
@@ -521,13 +538,14 @@ function pg_order_card_rate_select_sql($table = 'orders')
  * @param int        $remaining    still to redeem, minor units of the order's currency
  * @param int        $old_balance  the card's balance at checkout, base minor units
  * @param float|null $rate         pg_order_card_rate()
+ * @param int        $step         the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  order, base
  */
-function pg_order_card_take($remaining, $old_balance, $rate)
+function pg_order_card_take($remaining, $old_balance, $rate, $step = 1)
 {
     $old_balance = max(0, (int) round((float) $old_balance));
     $order = min(max(0, (int) $remaining), pg_order_card_from_base($old_balance, $rate));
-    $base = pg_order_card_to_base($order, $rate);
+    $base = pg_order_card_to_base($order, $rate, $step);
 
     return array('order' => $order, 'base' => ($base === null) ? 0 : min($old_balance, $base));
 }

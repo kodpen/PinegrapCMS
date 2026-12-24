@@ -925,6 +925,9 @@ function erp_percent_shares($amounts)
  *                          'withholding_rate' => float, percentage of the VAT withheld
  *                          'tax2_rate'        => float, second tax percentage
  *                      ]; a missing rate is zero
+ * @param int   $step   pg_currency_minor_step() of the document's currency: each tax and each
+ *                      line's share in whole units of a currency without decimals, unless a net
+ *                      is not whole (erp_money_in_units())
  * @return array [
  *     'lines'       => key => ['vat' => int, 'tax2' => int, 'withholding' => int],
  *     'groups'      => list of ['tax_rate', 'withholding_rate', 'net', 'vat'],
@@ -934,8 +937,22 @@ function erp_percent_shares($amounts)
  *     'withholding' => int,
  * ]
  */
-function erp_rate_vat($lines)
+function erp_rate_vat($lines, $step = 1)
 {
+    $step = (int) $step;
+
+    if (($step > 1) && (($units = erp_money_in_units((array) $lines, array('net'), $step)) !== null)) {
+        $taxes = erp_rate_vat($units);
+        $taxes['lines'] = erp_money_from_units($taxes['lines'], array('vat', 'tax2', 'withholding'), $step);
+        $taxes['groups'] = erp_money_from_units($taxes['groups'], array('net', 'vat'), $step);
+
+        foreach (array('vat', 'tax2', 'withholding') as $total) {
+            $taxes[$total] *= $step;
+        }
+
+        return $taxes;
+    }
+
     $out = array();
     $groups = array();
     $members = array();
