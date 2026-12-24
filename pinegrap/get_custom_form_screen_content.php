@@ -302,7 +302,7 @@ function get_custom_form_screen_content($properties) {
                                 ' . $output_watcher_check_box . '
                                 <tr class="submit_button_row">
                                     <td colspan="2" style="padding-top: 1em">
-                                        ' . $output_save_button . '
+                                        ' . pg_cf_save_button_unchecked($output_save_button) . '
                                         <button type="submit" name="submit_button" value="' . $output_submit_button_value . '" class="software_input_submit_primary submit_button">' . $output_submit_button_label . '</button>&nbsp;&nbsp;
                                     </td>
                                 </tr>
@@ -799,7 +799,7 @@ function get_custom_form_screen_content($properties) {
                         'save' => $save,
                         'submit_button_label' => $submit_button_label));
 
-                    $output = $form->prepare($output);
+                    $output = pg_cf_save_button_unchecked($form->prepare($output));
 
                 }
             
