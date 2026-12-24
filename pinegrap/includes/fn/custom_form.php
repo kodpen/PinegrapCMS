@@ -1007,6 +1007,7 @@ function pg_cf_load_page_form_settings($page_id)
         // 11.0.312 column it is null and nothing is written from there.
         'awaits_reply' => pg_cf_awaits_reply_ready() ? 2 : null,
         'content_form' => 0,
+        'choice_mail'  => array(),
     );
     if ($page_id <= 0 || !pg_cf_page_form_ready()) return $defaults;
     // The 11.0.27 column is read once it is there.
@@ -1097,6 +1098,8 @@ function pg_cf_load_page_form_settings($page_id)
         // The blog form waits for no reply and is not offered the switch; a
         // collection is told by 'collection' above.
         'content_form'         => ($page_id === (int)pg_blog_form_page_id()) ? 1 : 0,
+        // Who gets the answer of each choice.
+        'choice_mail'          => pg_cf_choice_mail_load($page_id),
     );
 }
 
@@ -1466,15 +1469,17 @@ function pg_cf_return_type_shown($type, $message, $page_id)
 
 /**
  * The condition of the records that count as a visitor's answers to a form.
- * A draft saved for later is none, and neither is a record whose fee is not
- * paid; $drafts keeps the drafts, for the classic page that leads a visitor
+ * A draft saved for later is none, and neither is a record whose fee was
+ * never paid, also once its order is cancelled (no longer "unpaid" in the
+ * lists: pg_form_payment_unpaid_where()); a fee paid and given back leaves
+ * paid_at, so that record goes on counting. $drafts keeps the drafts, for the classic page that leads a visitor
  * back to one. Pure.
  */
 function pg_cf_answers_where($page_id, $user_id, $drafts, $payment_ready)
 {
     return "(forms.page_id = '" . (int)$page_id . "') AND (forms.user_id = '" . (int)$user_id . "')"
         . ($drafts ? '' : " AND (forms.complete = '1')")
-        . ($payment_ready ? ' AND NOT ' . pg_form_payment_unpaid_where('forms') : '');
+        . ($payment_ready ? ' AND NOT (forms.order_id > 0 AND forms.paid_at = 0)' : '');
 }
 
 /**
@@ -1883,7 +1888,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $old_list = array();
     foreach ((array)db_items(
         "SELECT id, name, label, type, wysiwyg, rss_field"
-         . ($has_translate ? ", translate_values" : "") . " FROM form_fields
+         . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
@@ -1963,9 +1968,11 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                 ($id > 0 && isset($existing[$id])) ? $existing[$id] : null);
         }
 
-        // The visitor rules (form_fields.rules), NULL when there are none.
+        // The visitor rules (form_fields.rules), NULL when there are none. A
+        // reworded "Other" option keeps the texts its answers stand behind.
         if ($has_rules) {
-            $set['rules'] = pg_cf_rules_json(isset($f['rules']) ? $f['rules'] : array(), $type);
+            $set['rules'] = pg_cf_rules_json(pg_cf_other_keep_earlier(isset($f['rules']) ? $f['rules'] : array(), $type,
+                ($id > 0 && isset($existing[$id])) ? $existing[$id] : null), $type);
         }
 
         // A collection field's kind, kept only where the field's type can
@@ -2033,8 +2040,12 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $count = isset($answers[$id]) ? $answers[$id] : 0;
         if ($count > 0 && !in_array((int)$id, $may_go, true)) {
             // Nobody said these answers may go. The question is on no page
-            // any more, so it must not refuse the submissions either.
-            db("UPDATE form_fields SET required = 0" . ($has_rules ? ", rules = NULL" : "") . " WHERE id = '" . (int)$id . "'");
+            // any more, so it must not refuse the submissions either. What it
+            // is (a scale, its "Other" option) stays: its answers are read by it.
+            $is = $has_rules ? pg_cf_rules_json(array_intersect_key(
+                pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']),
+                array('kind' => true, 'other' => true)), (string)$row['type']) : null;
+            db("UPDATE form_fields SET required = 0" . ($has_rules ? ', rules = ' . ($is === null ? 'NULL' : "'" . e($is) . "'") : '') . " WHERE id = '" . (int)$id . "'");
             $result['kept'][] = (int)$id;
             continue;
         }
@@ -2228,6 +2239,152 @@ function pg_cf_same_choices($stored, $options)
 }
 
 /**
+ * The e-mail addresses of a form's choices as the designer's form settings
+ * hold them ("Send the answer by choice"): each field with choices, its id
+ * and name, and of each choice its value, label and addresses. They belong to
+ * the page's form, like the notification address: the design, its export and
+ * a template made from it carry none.
+ *
+ * @param int $page_id
+ * @return array[] array('id', 'name', 'options' => array('value', 'label', 'mail'))
+ */
+function pg_cf_choice_mail_load($page_id)
+{
+    $out = array();
+    foreach ((array)db_items(
+        "SELECT form_fields.id, form_fields.name, form_field_options.value, form_field_options.label, form_field_options.email_address
+         FROM form_fields
+         INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+         WHERE form_fields.page_id = '" . (int)$page_id . "' AND form_fields.form_type = 'custom'
+         ORDER BY form_fields.sort_order, form_fields.id, form_field_options.sort_order, form_field_options.id") as $row) {
+        $id = (int)$row['id'];
+        if (!isset($out[$id])) $out[$id] = array('id' => $id, 'name' => (string)$row['name'], 'options' => array());
+        $out[$id]['options'][] = array('value' => (string)$row['value'], 'label' => (string)$row['label'], 'mail' => (string)$row['email_address']);
+    }
+    return array_values($out);
+}
+
+/**
+ * Hand the addresses the editor sent to the choices of the fields a save is
+ * about to write. Every entry is one choice of the design as it is now
+ * (`field`, `value`, `label`) with what it was when the editor read it
+ * (`from`, null for a new choice), its addresses then (`was`) and now
+ * (`mail`). The writer reads them from the option's `choice` key; a choice no
+ * entry names keeps what is stored for it. Pure.
+ *
+ * @param array[] $wanted  field key => field, _pg_cf_wanted_fields()
+ * @param mixed   $entries
+ * @return array[]
+ */
+function pg_cf_choice_mail_apply($wanted, $entries)
+{
+    $text = function ($from, $key) {
+        return (is_array($from) && isset($from[$key]) && is_scalar($from[$key])) ? trim((string)$from[$key]) : '';
+    };
+    $by_field = array();
+    foreach (is_array($entries) ? $entries : array() as $entry) {
+        $key = mb_strtolower($text($entry, 'field'), 'UTF-8');
+        if ($key === '' || !isset($wanted[$key]['options'])) continue;
+        $from = (isset($entry['from']) && is_array($entry['from']))
+            ? array('value' => $text($entry['from'], 'value'), 'label' => $text($entry['from'], 'label')) : null;
+        $by_field[$key][] = array('value' => $text($entry, 'value'), 'label' => $text($entry, 'label'),
+            'choice' => array('from' => $from, 'was' => $text($entry, 'was'), 'mail' => $text($entry, 'mail')));
+    }
+    foreach ($by_field as $key => $list) {
+        foreach (array(true, false) as $with_label) {
+            foreach ($wanted[$key]['options'] as $i => $option) {
+                if (isset($option['choice'])) continue;
+                foreach ($list as $k => $entry) {
+                    if ($entry['value'] !== $text($option, 'value') || ($with_label && $entry['label'] !== $text($option, 'label'))) continue;
+                    $wanted[$key]['options'][$i]['choice'] = $entry['choice'];
+                    unset($list[$k]);
+                    break;
+                }
+            }
+        }
+    }
+    return $wanted;
+}
+
+/**
+ * A choice's addresses after a save: what is stored now, less the ones the
+ * editor took out, with the ones it added. The stored ones may have been
+ * changed on another screen since the editor read them, and both changes
+ * stay. An address that is not one is refused as on the field screen, and so
+ * is a list the column cannot hold (100 characters): what is stored stays.
+ *
+ * @param string $stored
+ * @param string $was  as the editor read it
+ * @param string $mail as the editor sends it
+ * @return array array('mail' => string, 'refused' => string[])
+ */
+function pg_cf_choice_mail_merged($stored, $was, $mail)
+{
+    $list = function ($text) {
+        $out = array();
+        foreach (explode(',', (string)$text) as $address) {
+            $address = trim($address);
+            if ($address !== '') $out += array(mb_strtolower($address, 'UTF-8') => $address);
+        }
+        return $out;
+    };
+    $was  = $list($was);
+    $mail = $list($mail);
+    $keep = array_diff_key($list($stored), array_diff_key($was, $mail));
+    $refused = array();
+    $added   = array();
+    foreach (array_diff_key($mail, $was) as $key => $address) {
+        if (validate_email_address($address)) $added[$key] = $address;
+        else $refused[] = $address;
+    }
+    if ($keep == $list($stored) && !array_diff_key($added, $keep)) return array('mail' => (string)$stored, 'refused' => $refused);
+    $merged = implode(', ', $keep + $added);
+    if (strlen($merged) > 100) return array('mail' => (string)$stored, 'refused' => array_merge($refused, array_values($added)));
+    return array('mail' => $merged, 'refused' => $refused);
+}
+
+/**
+ * The addresses this request's saves refused for a choice, as
+ * "address (choice)". A text adds one; without one the list is returned and
+ * emptied.
+ *
+ * @param string|null $text
+ * @return string[]
+ */
+function pg_cf_choice_mail_refused($text = null)
+{
+    static $list = array();
+
+    if ($text !== null) {
+        $list[$text] = $text;
+        return array();
+    }
+    $refused = array_values($list);
+    $list = array();
+    return $refused;
+}
+
+/**
+ * Which stored choice each choice of a list about to be written is:
+ * pg_cf_same_choices(), asked for a choice the editor followed by what it was
+ * when the editor read it, so a choice whose value and label both changed is
+ * still itself, and never for one the editor says is new. Pure.
+ *
+ * @param array[] $stored
+ * @param array[] $list
+ * @return array key of $list => key of $stored
+ */
+function pg_cf_kept_choices($stored, $list)
+{
+    $ask = array();
+    foreach ($list as $i => $option) {
+        if (!isset($option['choice'])) $ask[$i] = $option;
+        elseif ($option['choice']['from'] !== null) $ask[$i] = $option['choice']['from'];
+    }
+    return pg_cf_same_choices($stored, $ask);
+}
+
+/**
  * Give a copied form's choices the e-mail addresses, upload folders and pick
  * list targets of the original's. The copy's fields were written from its
  * design, which holds none of them. A choice that already has one of its own
@@ -2274,7 +2431,8 @@ function pg_cf_copy_choice_settings($field_map, $drawn)
  * An option without the key `email_address`, `upload_folder` or `trigger`
  * says nothing about it: the choice keeps what is stored for it
  * (pg_cf_same_choices()), whatever kind of choice field it becomes. A key
- * that is there is written, an empty one clears.
+ * that is there is written, an empty one clears. The addresses typed in the
+ * designer's form settings come as `choice` (pg_cf_choice_mail_apply()).
  */
 function pg_cf_write_field_options($page_id, $field_id, $type, $options)
 {
@@ -2302,7 +2460,7 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         $opt['label'] = ($label === '') ? $value : $label;
         $list[] = $opt;
     }
-    $same = pg_cf_same_choices($stored, $list);
+    $same = pg_cf_kept_choices($stored, $list);
 
     $order = 0;
     foreach ($list as $i => $opt) {
@@ -2321,6 +2479,11 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         }
         $email_address = implode(', ', $emails);
         if (!isset($opt['email_address']) && $kept) $email_address = (string)$kept['email_address'];
+        if (isset($opt['choice'])) {
+            $merged = pg_cf_choice_mail_merged($kept ? $kept['email_address'] : '', $opt['choice']['was'], $opt['choice']['mail']);
+            $email_address = $merged['mail'];
+            foreach ($merged['refused'] as $address) pg_cf_choice_mail_refused($address . ' (' . $label . ')');
+        }
 
         // The folder the choice already has stays, whoever saves: only a new
         // one asks for the right to edit it.
@@ -5439,6 +5602,15 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
         $widgets = _pg_cf_widget_keep_name($widgets, $page_id, isset($settings['form_name']) ? $settings['form_name'] : '');
     }
     unset($settings['form_name_shared']);
+    // Once a page: a form written a second time in one save (one of a loop
+    // of references) already holds its choices under their new texts, and
+    // what they were before could name another choice now.
+    static $mail_sent = array();
+    if (isset($settings['choice_mail']) && !isset($mail_sent[$page_id])) {
+        $wanted = pg_cf_choice_mail_apply($wanted, $settings['choice_mail']);
+        $mail_sent[$page_id] = true;
+    }
+    unset($settings['choice_mail']);
     $shared = _pg_cf_widget_shared_name($widgets, $page_id);
     if ($shared['name'] !== '') {
         $settings['form_name']    = pg_cf_free_form_name($shared['name'], $shared['pages']);

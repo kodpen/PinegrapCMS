@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-329
-description: Decisions made, product part 329 (2026-12-24): owner polls 430 (next invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list tick is consent)
+description: Decisions, product part 329 (2026-12-24): polls 430 (invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list consent), 470 (answer by choice)
 ---
 
 ## Where are the rules and the earlier parts?
@@ -26,5 +26,9 @@ description: Decisions made, product part 329 (2026-12-24): owner polls 430 (nex
 ## Is ticking a mailing list on a form consent to its mail? (owner, 2026-12-24, agent channel poll 463)
 - Owner: "Liste işareti izin sayılsın". A visitor who ticks a list is subscribed to it; no second box is needed (#19688).
 - The architect's readings: the save decides; a first box cleared writes the shown lists' rows as 0; a single opt-in form of a signed-in visitor writes `contacts.opt_in` 1; a double opt-in list counts at its confirmation.
+
+## Where does a designed form say who gets the answer of a choice? (owner, 2026-12-24, agent channel poll 470)
+- Owner (2026-12-24): "Tasarımcıda, Form Ayarları'nda". Custom Form Settings get "Send the answer by choice": an address for each choice, kept in the page's record like the notification address and not in the design, so an export or a template carries nobody's; a renamed choice keeps its address (`designer/custom-form-choice-mail.md`).
+- The architect's readings: Edit Field stays read-only and shows the addresses; another page's form shows them to read; the notification address goes on as before.
 
 Related: docs/memory/workflow/decisions-made-product-328.md

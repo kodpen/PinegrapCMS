@@ -72,7 +72,8 @@ function test_cf_answered_records_that_count()
 	$where = pg_cf_answers_where(7, 3, false, true);
 	pg_assert_true(strpos($where, "forms.page_id = '7'") !== false && strpos($where, "forms.user_id = '3'") !== false, $where);
 	pg_assert_true(strpos($where, "forms.complete = '1'") !== false, 'a draft does not count');
-	pg_assert_true(strpos($where, 'NOT ' . pg_form_payment_unpaid_where('forms')) !== false, 'nor an unpaid record');
+	pg_assert_contains('AND NOT (forms.order_id > 0 AND forms.paid_at = 0)', $where, 'nor a record whose fee was never paid');
+	pg_assert_same(false, strpos($where, 'orders'), 'however its order ended: a cancelled one waits for no payment, but it is no answer either');
 	pg_assert_false(strpos(pg_cf_answers_where(7, 3, false, false), 'paid_at') !== false, 'the fee columns are named only once they are there');
 	pg_assert_false(strpos(pg_cf_answers_where(7, 3, true, true), 'complete') !== false, 'the classic page still leads to a draft');
 }

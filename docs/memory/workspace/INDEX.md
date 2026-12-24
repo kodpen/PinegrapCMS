@@ -726,6 +726,7 @@
 - workflow-tables-bin-hunt.md: The first bug hunt of the workflow table bin (wtable_bin.php): restore tags from the cells, keeps the canvas mark, the API delete for good finds old entries; what read clean and what is left open
 - workflow-tables-bin-screens.md: Where the workflow table bin shows (TB2): Deleted tables view and Deleted rows card on workspace_wtables.php, the delete confirmations, and the deleted-tables / deleted-rows API routes
 - workflow-tables-bin.md: The bin of workflow tables (11.0.178, #8412): a deleted row goes to ws_wtable_row_bin, a deleted table gets ws_wtables.deleted_at; restore, purge, privacy and contact readers [decision: decisions-made-schema-14.md, decisions-made-schema-82.md, decisions-made-workspace-10.md, decisions-made-workspace-88.md]
+- workflow-tables-choice-removal.md: A status choice taken away from a Data table's column asks which choice its rows take; rows, deleted rows, flow conditions and Data widget Filters follow in one transaction (wtable_choices.php) [decision: decisions-made-product-324.md]
 - workflow-tables-column-options-convert.md: Column options that drop a time or decimals (time of day unticked, fewer Number decimals, money decimals) run the type change and list the cells
 - workflow-tables-column-rename.md: Renaming a workflow table column that formulas name (#9029, PR #9062): formulas rewritten with the new name in one transaction; a name that would change one is refused
 - workflow-tables-column-type.md: Changing a workflow table column's type (wtable_retype.php, PR #8512): which types, how each cell converts, decimals and times never lost, the refusal listing cells, binned rows, screen, API
@@ -1253,6 +1254,7 @@
 - workspace-flows-words.md: Flows words (FF4): an e-mail box's line leads with its subject, Run names tasks only with a task box, a start card drops a line repeating its title
 - workspace-flows-write-post-box.md: The flow box "Write a post" (kind write_post, flow_post_box.php): settings, rights, what the model reads and answers, draft or live, one post a run
 - workspace-flows-write-post-canvas.md: The flow box "Write a post" on the canvas (palette, form, problems, Try, catalogues) and its switch "Publish without asking", which no assistant or connection turns on or off
+- workspace-flows-write-post-no-place.md: What the flow box "Write a post" says when its "Where" list is empty or its place is gone: the reason, the way out, the first line of a draft's note
 - workspace-folders-kept-from-bin.md: The folders the Workspace keeps files in (Workspace, Notes, a channel's, a note's) are not binned or deleted; one already in the Recycle Bin is taken out when a file is written [decision: decisions-made-product-294.md]
 - workspace-followups-callers.md: Who opens a Workspace follow-up besides the customer card (ERP jobs, Content review, prototype comments, Hot Contacts, survey scores), as whom, where, with $once or not
 - workspace-followups-hunt.md: Bug hunt of Workspace follow-ups (followups.php, Remind me on the customer card and Hot Contacts, the API route, the jobs' calls, 2026-12-19): one fault fixed, what read clean, what was left
