@@ -1629,7 +1629,7 @@ function mp_order_contact($customer, $billing) {
 		business_country = '" . e(mb_substr(isset($billing['country']) ? (string)$billing['country'] : '', 0, 50)) . "',
 		business_phone   = '" . e(mb_substr(isset($customer['phone']) ? (string)$customer['phone'] : '', 0, 50)) . "',
 		nickname         = '" . e(mp_order_nickname($customer)) . "',
-		opt_in           = 0,
+		" . pg_contact_opt_in_sql(false, true, 0) . ",
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);

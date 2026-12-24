@@ -14,7 +14,7 @@ description: What no flow box covers of an e-mail campaign profile (MA9a, #9077)
 ## Which profiles keep running as profiles? (decided)
 - An action with no start ([[campaign-profile-flow-map]]): order abandoned, review request, product ordered, booking reminder, credit expiring, subscription price changed. Each needs a start of its own (a cart-left scan like `no_order`, an event announced where the moment is worked out): a later plan, not MA9.
 - A wait longer than `WS_FLOW_DELAY_MAX`; a `^^field^^` that no start value fills.
-- A profile whose last 30 days would pass 80% of a flow's limits: starts an hour (`WS_FLOW_STARTS_HOURLY`, and `WS_SCHEDULED_CHAIN_HOURLY` for its start box) and runs open (`WS_FLOW_MAX_OPEN_RUNS`; a 7-day wait holds a week of starts open). A start over a limit is refused, so its mail would be lost; a profile has no such limit.
+- A profile whose last 30 days would pass 80% of a flow's limits: starts an hour (`WS_FLOW_STARTS_HOURLY`, and `WS_SCHEDULED_CHAIN_HOURLY` for its start box) and runs open (`WS_FLOW_MAX_OPEN_RUNS`; a 7-day wait holds a week of starts open). A start over a limit is refused, so its mail would be lost (a join waits instead and its mail is late, `workspace-flows-starts-wait.md`); a profile has no such limit.
 - A chain with any of these stays whole ([[campaign-profile-flow-switch]]).
 - What stays keeps its screens: the profile screens and the import list only the profiles left, and leave on a site with none (step MA9f).
 

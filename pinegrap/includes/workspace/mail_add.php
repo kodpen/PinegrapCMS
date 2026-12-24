@@ -202,6 +202,20 @@ function ws_mail_add_steps_html($current = 1)
 }
 
 /**
+ * The Choose step's line for a mailbox that moves: added again, it would
+ * know nothing of its conversations. Only where a mailbox is there to be
+ * changed. Pure but for the words.
+ *
+ * @param bool $has_boxes a mailbox is there already
+ * @return string HTML
+ */
+function ws_mail_add_moves_html($has_boxes)
+{
+    return $has_boxes ? '<div class="pg-field-help mt-3">'
+        . h(lang('A mailbox that moves to another provider or address is changed in its own row, not added again.')) . '</div>' : '';
+}
+
+/**
  * A choice card (Choice cards: .pg-start-choice on form-field-card radios).
  * Pure.
  *
@@ -401,7 +415,7 @@ function ws_mail_add_sheet($viewer, $form, $in_dialog, $ready, $pending = null)
             <div class="ws-mail-box-form" data-ws-mail-dialog data-ws-mail-add' . $open . '>
                 <div data-ws-mail-add-step="choose">
                     <fieldset><legend class="visually-hidden">' . h(lang('How is the mailbox read?')) . '</legend><div class="pg-start pg-start-choice">' . implode('', $choose) . '
-                    </div></fieldset>
+                    </div></fieldset>' . ws_mail_add_moves_html((bool) ws_mail_settings_boxes()) . '
                 </div>
                 <div data-ws-mail-add-step="signin" hidden>' . $result['signin'] . ws_mail_add_signin_html($ready) . '
                     <div data-ws-mail-add-server hidden><div class="row g-5">' . $names(str_replace('<!--ws-mail-test-->', '', $parts['reading'])) . '</div></div>

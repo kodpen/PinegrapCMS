@@ -699,7 +699,7 @@ function test_erp_bank_statement_suggestions_one_line_per_invoice()
 		return ($date < '2026-09-30') ? 'locked' : '';
 	};
 
-	$suggestions = erp_bank_statement_suggestions($lines, $suggest, $locked);
+	$suggestions = erp_bank_statement_suggestions($lines, $suggest, $locked, function () { return array(); });
 
 	pg_assert_same(array(1, 6, 7), array_keys($suggestions), 'the first line takes the invoice; an account alone can go to several');
 	pg_assert_same(41, $suggestions[1]['invoice_id'], 'the invoice');

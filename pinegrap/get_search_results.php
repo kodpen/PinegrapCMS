@@ -34,6 +34,7 @@ function get_search_results($properties) {
 
     $featured_items = array();
     $catalog_items = array();
+    $catalog_limited = false;
     $pages = array();
     $pages_info = array();
     $results = array();
@@ -102,6 +103,11 @@ function get_search_results($properties) {
             }
             
             $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id);
+
+            // The best matches come first; the page shows the first 100 of
+            // them, the limit of the page search below, and says so.
+            $catalog_limited = (count($catalog_items) > 100);
+            $catalog_items = array_slice($catalog_items, 0, 100);
 
             // The title that opens a result: an item saved without a Product
             // Name has only its own name.
@@ -736,7 +742,8 @@ function get_search_results($properties) {
             if ($number_of_results > 0) {
                 // If the number of results from the fulltext/boolean search is 100,
                 // then that means the 100 result limit was enforced, so output message to express that.
-                if (count($results) == 100) {
+                // The same when catalog items were left out.
+                if ((count($results) == 100) || $catalog_limited) {
                     $output_heading = '<div class="search_results_heading" style="font-weight: bold; margin-bottom: 1.5em">' . lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($number_of_results, 0), h($query)))) . '</div>';
 
                 // Otherwise the number of results from the fulltext/boolean search is less than 100,
@@ -806,7 +813,15 @@ function get_search_results($properties) {
             
             // if there are more than 0 results
             if ((count($pages) > 0) || (count($featured_items) > 0) || (count($catalog_items) > 0)) {
-                $search_content .= '<span class="search_results_heading" style="font-weight:bold; margin-bottom:1em">' . lang(array('string' => 'Found {var:1} result(s) for &quot;{var:2}&quot;.', 'vars' => array(pg_format_number(count($pages) + count($featured_items) + count($catalog_items), 0), h($query)))) . '</span><br /><br />';
+                $number_of_results = count($pages) + count($featured_items) + count($catalog_items);
+
+                if ($catalog_limited) {
+                    $output_heading = lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($number_of_results, 0), h($query))));
+                } else {
+                    $output_heading = lang(array('string' => 'Found {var:1} result(s) for &quot;{var:2}&quot;.', 'vars' => array(pg_format_number($number_of_results, 0), h($query))));
+                }
+
+                $search_content .= '<span class="search_results_heading" style="font-weight:bold; margin-bottom:1em">' . $output_heading . '</span><br /><br />';
                 // If the keyword matching returned results, display them in separately.
                 if (count($featured_items) > 0) {
                     $search_content .=
@@ -1031,9 +1046,10 @@ function get_search_results($properties) {
         // If the visitor has entered a search query, then get results.
         if ($query != '') {
 
-            // If this was an advanced search that was limited, then store that,
-            // so that we can show a specific message concerning that.
-            if ((SEARCH_TYPE == 'advanced') and (count($results) == 100)) {
+            // If this was an advanced search that was limited, or if catalog
+            // items were left out, then store that, so that we can show a
+            // specific message concerning that.
+            if (((SEARCH_TYPE == 'advanced') and (count($results) == 100)) or $catalog_limited) {
                 $limited = true;
             }
 

@@ -127,10 +127,19 @@ if (!$_POST || $plan_fill || $products_fill) {
             $product_rest = $product_split['rest'];
         }
 
-        $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids));
+        // Goods that are still to come on another order are not asked for twice.
+        $on_order = erp_stock_minimum_on_order($product_ids);
+        $card_options['lines'] = erp_invoice_form_lines($liveform, erp_purchase_order_rows_for_products($product_ids, $on_order));
 
         if ($fresh || $products_fill) {
             $liveform->add_notice(h(lang('The lines are what each product needs to get back to its minimum, at its last purchase price. Pick the supplier and check them.')));
+
+            if (!empty($on_order)) {
+                $liveform->add_notice(h(lang(array(
+                    'string' => 'Products already on another purchase order: {var:1}. What is still to come is taken off their quantities.',
+                    'vars' => pg_format_number(count($on_order), 0),
+                ))));
+            }
         }
     }
 

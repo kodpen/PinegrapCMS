@@ -29,6 +29,7 @@
  *                    for later that the site still lacks (pg_site_legal_later_left())
  * - collects_data    bool, a form or the shop collects personal data
  * - robots_text      string, the robots.txt text with its extras
+ * - live_at          int, the go-live time, 0 before the first "Go live"
  * - home_noindex     bool, the home page says noindex
  * - search_console, google_analytics
  *                    pg_connections_screen_state() of that connection
@@ -975,6 +976,11 @@ function pg_launch_journey_step_line($row, $facts)
         }
 
         return implode(', ', $parts);
+    }
+
+    // "Go live" opens it: before the first one the line says so.
+    if (($row['key'] === 'search_open') && ($row['reason'] === 'robots_closed') && isset($facts['live_at']) && ((int) $facts['live_at'] < 1)) {
+        return lang('Closed to search engines until "Go live"');
     }
 
     if (($row['key'] === 'broken_links') && ($row['reason'] === 'broken')) {

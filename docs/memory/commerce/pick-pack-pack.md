@@ -8,8 +8,8 @@ module: pack
 - `pack.php`, gated as Pick waves (`pg_pick_validate_access()`): role < 3, the orders right or "Packing only". Menu: "Pack" in Orders after Pick waves; a packing-only user reaches it from the Pick waves toolbar ("Pack", quiet). No price, total or e-mail is read.
 
 ## How is an address opened?
-- First state: "Scan the order's code" (`request=find`): `pg_pack_order_code()` trims and drops a typed "#", then `orders.order_number`; only addresses `pg_pick_waiting_addresses()` returns (complete or exported, paid or cash on delivery, 90 days). One address opens `pack.php?ship_to=N`; two give one button each ("Address 1").
-- "or pick an address": `pg_pack_choices()`, not shipped, not packed (in a wave or not), oldest ship-by first, at most 300.
+- First state: "Scan the order's code" (`request=find`): `pg_pack_order_code()` trims and drops a typed "#", then `orders.order_number`; only addresses `pg_pick_waiting_addresses()` returns (complete or exported, paid or cash on delivery, 90 days). One address opens `pack.php?ship_to=N`; two give one button each ("Address 1 · name").
+- "or pick an address": `pg_pack_choices()`, not shipped or packed, with the name, oldest ship-by first, at most 300.
 - A GET writes nothing (`pg_pack_read()`); the `order_packs` row is made on the first scan (`pg_pack_open()`, INSERT IGNORE on the unique `ship_to_id`), with that packer and the address's open wave.
 
 ## How is a scan counted?

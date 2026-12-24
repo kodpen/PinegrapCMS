@@ -1,0 +1,28 @@
+---
+name: booking-move
+description: The shop moves one booking in time or hands it to another staff member on Edit Booking ("Move or hand over"): who may, which times, the one UPDATE under both locks, the customer's mail tick
+module: booking_move
+---
+
+## What does "Move or hand over" do?
+- `edit_booking.php?id=<id>&move=1`: another staff member who gives the booking's service, another day or time, or both. The booking keeps its id, status, customer, notes, source, deposit order and paid mark. Before (#18938) the shop cancelled and booked again, and a paid deposit stayed on the cancelled booking.
+- Offered for a requested or confirmed booking that has not started and whose service still exists (`pg_booking_move_open()`); a service switched off for new bookings does not stop it. The new end follows the service's length as it is now.
+
+## Who may be chosen?
+- `pg_booking_move_targets()`: `pg_booking_offered_staff()` with the viewer's scope, kept to those who give the service, the present member first. A member who sees only their own bookings gets themselves alone, so they move in time and hand none over; a forged `staff_id` is refused by the same list.
+- A member who takes no bookings any more is no target; their booking shows a notice on Edit Booking (`pg_booking_move_member_gone()`, viewers of every booking only).
+
+## Which times are free?
+- `pg_booking_move_slots()`: the agenda's (`pg_booking_agenda_free_slots()`), whose last argument leaves the booking's own row out of the busy ones. No visitor's lead time or horizon. The own start is left out while the member stays the same.
+
+## How is it written?
+- `pg_booking_move()` is the one function for every caller: the refusal (`closed`, `staff`, `time`, `taken`), then `pg_booking_move_write()`: the locks of both members (lower id first), the overlap check without the own row, one UPDATE of staff, start, end, slot and link hash `WHERE` id, status, start and staff as read; 1062 is `taken`, 0 rows `changed`.
+- Then the audit line (type `booking`, the staff member and times that changed) and `pg_booking_changed($id, 'rescheduled', $tell)`. With "Tell the customer" unticked the event `booking.rescheduled` is still announced; only the mail and text stay out. Calendars and reminders read the row.
+- The form carries `updated_at`: a stale one answers "changed meanwhile" and stays on the step, member, day, time and tick kept in the address (`pg_booking_move_url()`).
+
+## How is the step drawn?
+- `pg_booking_move_step_html()`: a GET form for member and day (a change reloads; without script a button "Show free times"), the times as radio buttons in a wrapping `pg-seg`. New booking draws its times as a select.
+
+Test: `tests/booking_move_test.php`.
+
+Related: docs/memory/commerce/booking-manage.md, docs/memory/ui/booking-agenda.md, docs/memory/commerce/booking-disabled-staff.md

@@ -135,3 +135,24 @@ function test_social_public_turkish_words()
 		}
 	}
 }
+
+// A count drawn into a page would be false on a live site: a sample tile or
+// card of a public page shows none. The lists' own chips are bound to the
+// record's comment count.
+function test_social_public_samples_carry_no_comment_count()
+{
+	$d = _test_social_public_load();
+	$tiles = 0;
+	foreach ($d['part']['pages'] as $p) {
+		$nodes = array();
+		_test_social_nodes($p['tree'], $nodes);
+		foreach ($nodes as $n) {
+			$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+			if ($p['key'] === 'topics' && strpos($cls, ' pg-social-tile ') !== false) $tiles++;
+			pg_assert_false(strpos($cls, ' pg-social-count ') !== false, $p['key'] . ': no count chip');
+			$text = isset($n['props']['text']) ? $n['props']['text'] : '';
+			pg_assert_false((bool)preg_match('/^\d+ comments?$/', $text), $p['key'] . ": no written count ($text)");
+		}
+	}
+	pg_assert_true($tiles >= 12, 'the topics keep their sample photos');
+}
