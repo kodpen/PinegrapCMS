@@ -1,18 +1,19 @@
 ---
 name: marketplace-falling-stock-in-error
-description: Marketplaces, a product whose match reads "Not sent" (status error): falling stock still goes out without a price, a rise or a price change does not, and the match keeps its error
+description: Marketplaces, a product whose match reads "Not sent" (status error): stock 0 still goes out without a price; a partial fall, a rise or a price change does not, and the match keeps its error
 ---
 
 ## Does a sold-out product stop selling on a marketplace while its match is in error?
-- Architect (2026-12-24): yes. A refused price or stock line of an approved listing sets the match to `error`; the product stays on sale there, so when its stock falls below what the marketplace has, the lower stock still goes out. Reason: a price change limit must not make the shop sell a piece it no longer has.
+- Architect (2026-12-24): yes. A refused price or stock line of an approved listing sets the match to `error`; the product stays on sale there, so when it sells out, stock 0 still goes out. Reason: a price change limit must not make the shop sell a piece it no longer has.
 - The line carries the stock alone, never a price: the price is mostly what was refused.
-- Stock that rises, and a price change alone, are not sent until the operator puts the match right.
+- A partial fall, a rise and a price change alone are not sent until the operator puts the match right.
 
 ## What happens to the error meanwhile?
-- It stays: state, message and time are as they were, also after the marketplace accepted the lower stock. An accepted stock says nothing about the price that was refused.
+- It stays: state, message and time are as they were, also after the marketplace accepted the 0. An accepted stock says nothing about the price that was refused.
 
 ## How is "falls" known?
-- The decision covers every fall; what is sent today is the sell-out, by stock 0 alone (`mp_stock_has_fallen()`, `connectors/base.php`): a tracked product whose `mp_product_row()` quantity is 0. Nothing keeps the stock the marketplace accepted last (the match has only `last_pushed`, a time; the queue row has no quantity), so a fall from 5 to 2 cannot be told from a rise. 0 is never a rise.
+- By stock 0 alone (`mp_stock_has_fallen()`, `connectors/base.php`): a tracked product whose `mp_product_row()` quantity is 0, which can never be a rise.
+- A partial fall (5 to 2) stays unsent on purpose, it is not a fault: nothing stores the last stock a marketplace accepted (the match has only `last_pushed`, a time; the queue row has no quantity), so it cannot be told from a rise. No column is added for it.
 - Bundles and variants need nothing of their own: a bundle's stock is written on its product row by `pg_bundle_refresh()`, which queues the bundle.
 
 ## How does it go through the queue?
