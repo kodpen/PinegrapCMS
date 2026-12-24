@@ -9,7 +9,7 @@ module: install_region
 - `shipping_methods`: `name` and `description` (English, through `lang()`), `code` as the file has it, `columns`, zone keys, `excluded_transit_dates` (YYYY-MM-DD).
 - A method's `columns` are only those that differ from the `shipping_methods` table's defaults (rates, transit days, the day flags, `protected` on Regular and Express Delivery); every other column takes its default.
 
-## What do tr and default carry?
+## What do tr and default carry? (de, es, fr: `install-region-euro-countries.md`)
 - `default.php` (`english_default`'s rows): US Domestic (49 states), US Territories (13), International (205 countries, as the dump; neither US nor TR), seven methods, 14 excluded dates (Christmas 2019 and 2020).
 - `tr.php` (`turkish_default`'s rows): the same zones plus Türkiye (TR and its 81 provinces), the dump's Turkish codes (UPS-5GUN, FEDEX-BIRGECEDE, PAKET), ABC Kargo (TR-STANDART) on Türkiye, 28 dates (Christmas 2017 to 2020).
 - Not taken from the dumps: the countries' Extra Delivery Days (`transit_days` in the file) are 0 for every country, and "International" starts with "Adjust Transit for Country" off (#19179). The dumps' sample values (Germany 55, Kenya 99) told a buyer abroad that the parcel arrives in two to five months. Running sites keep their rows.

@@ -732,6 +732,7 @@
     "Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.": "Kargo süresi seçilen kargo firmasına ve adresinize göre değişir. Sipariş onayı sonrasında e-posta ile takip numaranız iletilir.",
     "Delivery times, returns and payments: the usual questions are answered on one page.": "Teslimat süreleri, iadeler ve ödemeler: sık sorulan sorular tek sayfada yanıtlanıyor.",
     "Delivery to our address": "Adresimize teslimat",
+    "Delivery to your address.": "Adresinize teslim edilir.",
     "Delivery to your holiday home": "Tatil evinize teslim",
     "Delivery to your hotel in the city": "Şehirde otelinize teslim",
     "Delivery {var:1}": "{var:1}. teslimat",
