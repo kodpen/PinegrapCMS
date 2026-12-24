@@ -237,7 +237,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?=$store_credit['convert']['token_field']?>
 	<input type="hidden" name="send_to" value="<?=h($store_credit['convert']['send_to'])?>">
 	<label for="reward_points_convert" class="sr-only visually-hidden"><?=h(lang('Points to convert'))?></label>
-	<input type="text" inputmode="numeric" autocomplete="off" id="reward_points_convert" name="points" class="form-control input-sm<?=$store_credit['convert']['box_invalid'] ? ' is-invalid' : ''?>" value="<?=h($store_credit['convert']['box_value'])?>" required<?=$store_credit['convert']['box_invalid'] ? ' aria-invalid="true" style="border: red 1px solid"' : ''?>>
+	<input type="text" inputmode="numeric" autocomplete="off" id="reward_points_convert" name="points" class="form-control input-sm <?=$store_credit['convert']['box_invalid'] ? 'is-invalid' : ''?>" value="<?=h($store_credit['convert']['box_value'])?>" required<?=$store_credit['convert']['box_invalid'] ? ' aria-invalid="true" style="border: red 1px solid"' : ''?>>
 	<button type="submit" class="btn btn-default btn-secondary btn-xs"><?=h(lang('Convert to store credit'))?></button>
 </form>
 <div class="help-block form-text"><?=h(lang(array('string' => 'All your points are worth {var:1}.', 'vars' => array(html_entity_decode($store_credit['convert']['value_info'], ENT_QUOTES, 'UTF-8')))))?></div>
