@@ -71,8 +71,9 @@ function test_erp_api_document_writes_can_be_rehearsed()
 		}
 
 		pg_assert_true(!empty($route['dry_run']), $route['id'] . ' takes X-Dry-Run');
-		// Closing a remainder gives money up, so it takes the cash scope.
-		$scope = in_array($route['id'], array('erp.invoices.close_remainder', 'erp.invoices.reopen_remainder'), true) ? 'erp_cash:write' : 'erp:write';
+		// Closing a remainder gives money up and freeing one changes what a
+		// receipt pays, so they take the cash scope.
+		$scope = in_array($route['id'], array('erp.invoices.close_remainder', 'erp.invoices.reopen_remainder', 'erp.invoices.free_over_allocated'), true) ? 'erp_cash:write' : 'erp:write';
 		pg_assert_same($scope, $route['scope'], $route['id'] . ' writes with ' . $scope);
 	}
 }

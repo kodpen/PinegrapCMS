@@ -472,7 +472,7 @@ function test_workspace_flow_post_box_draft_says_it_first()
 	pg_assert_contains('Print it', $notes[1]);
 
 	foreach (array('ws_flow_draft_proposal_row', 'ws_flow_ai_sketch') as $function) {
-		pg_assert_contains('ws_step_post_box_empty_notes(', workspace_flow_post_box_test_source($function), $function);
+		pg_assert_contains('ws_flow_empty_notes(', workspace_flow_post_box_test_source($function), $function);
 	}
 }
 

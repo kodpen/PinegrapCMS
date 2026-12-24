@@ -516,7 +516,7 @@ function ws_flow_mail_group_refusal_for($viewer, $config)
     $group = (int) ($config['group_id'] ?? 0);
 
     if (($group <= 0) || !db_value("SELECT id FROM contact_groups WHERE id = '" . $group . "'")) {
-        return lang('Choose a contact group that is there.');
+        return ws_flow_list_refusal($viewer, 'mail_groups', $group) ?: lang('Choose a contact group that is there.');
     }
 
     if ((int) ($config['page_id'] ?? 0) > 0) {
