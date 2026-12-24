@@ -90,7 +90,7 @@ function api_inventory_item_target($item) {
 
 	}
 
-	if (($id <= 0) && ctype_digit($text('sku'))) {
+	if (($id <= 0) && ctype_digit($text('sku')) && ((string)(int)$text('sku') === $text('sku'))) {
 
 		$id = (int)$text('sku');
 

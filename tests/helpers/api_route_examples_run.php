@@ -83,6 +83,9 @@ foreach (array_merge(api_schema(), erp_api_routes(), ws_api_routes(), translate_
 	$path_values = array();
 	$body_keys = array();
 
+	// The body as the document shows it; the other parameters by themselves.
+	$body = (array) api_openapi_example_body($route);
+
 	foreach ($route['params'] as $param) {
 		$label = $route['id'] . ' ' . $param['name'];
 
@@ -120,11 +123,15 @@ foreach (array_merge(api_schema(), erp_api_routes(), ws_api_routes(), translate_
 			continue;
 		}
 
-		$input[$param['name']] = $value;
-
 		if ($where === 'body') {
-			$body_keys[] = $param['name'];
+			if (array_key_exists($param['name'], $body)) {
+				$input[$param['name']] = $body[$param['name']];
+				$body_keys[] = $param['name'];
+			}
+			continue;
 		}
+
+		$input[$param['name']] = $value;
 	}
 
 	$route['path_values'] = $path_values;
@@ -136,6 +143,12 @@ foreach (array_merge(api_schema(), erp_api_routes(), ws_api_routes(), translate_
 
 	if ($problem !== null) {
 		$result['requests'][] = $route['id'] . ' ' . $problem;
+	}
+
+	// An item of a list that holds a field the list does not take is accepted
+	// and its field left unread: no example may show one.
+	foreach ((array) api_unread_fields($route, $input) as $name => $unread) {
+		$result['requests'][] = $route['id'] . ' ' . $name . ' holds a field nobody reads: ' . json_encode($unread);
 	}
 }
 
