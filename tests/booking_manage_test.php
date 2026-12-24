@@ -213,3 +213,18 @@ function test_booking_manage_cancel_speaks_of_the_paid_deposit()
 	pg_assert_contains("lang('The time will be given to someone else.')) . '</p>' . \$bm_paid_deposit", $page, 'the question');
 	pg_assert_contains("lang('Your booking has been cancelled.')) . '</div>' . \$bm_paid_deposit", $page, 'the answer');
 }
+
+// On paper the page is the booking: the calendar button, the move and the
+// cancel leave with their headings and their room, not their buttons alone.
+function test_booking_manage_prints_the_booking_alone()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+
+	pg_assert_contains("'<p class=\"mb-12 pg-print-none\"><a class=\"btn", $page, 'Add to calendar');
+	pg_assert_contains("'<section class=\"pg-print-none\"><h2 class=\"h6 mb-5\">' . h(lang('Move to another time'))", $page, 'the move, its month and its days');
+	pg_assert_contains("'<details class=\"pg-print-none\">", $page, 'the cancel');
+	pg_assert_contains("'<dl class=\"mb-12\">'", $page, 'the facts are printed');
+
+	$move = strpos($page, 'if ($bm_engine !== null) {');
+	pg_assert_true(strpos($page, "\$bm_content .= '</section>';", (int) $move) < strpos($page, "if (\$bm_rights['cancel']) {", (int) $move), 'closed before the cancel');
+}
