@@ -873,15 +873,25 @@ function pg_panel_update_product_group_status($request, $action)
     validate_ecommerce_access($user);
 
     require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    // The switch takes any other word for off, so this does too.
+    $going_off = ($request['status'] != 'enabled') ? pg_product_groups_going_off(array($request['id'])) : array();
 
     $items = update_product_group_status(array(
         'id' => $request['id'],
         'status' => $request['status']
     ));
 
+    // Its products that go on being sold: one sentence for the group, plain
+    // and with its links, '' when there is nothing to say.
+    $off_sale_facts = pg_products_switched_off_facts_named($going_off);
+
     $response = array(
         'status' => 'success',
-        'items' => $items
+        'items' => $items,
+        'message' => pg_product_off_sale_sentence($off_sale_facts, false),
+        'message_html' => pg_product_off_sale_sentence($off_sale_facts)
     );
 
     echo encode_json($response);

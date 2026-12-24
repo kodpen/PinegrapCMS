@@ -1,0 +1,127 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for where a product goes on being sold after a product group, the
+ * price shield, a supplier feed, a scheduled change, an Undo or a delete took
+ * it off sale (includes/fn/product_off_sale.php and its callers).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_screen.php');
+
+function off_sale_doors_test_facts($which, $products, $bundles = array(9 => 'Tea set'), $subscriptions = array(4 => 3))
+{
+	$rows = function ($names) {
+		$out = array();
+
+		foreach ($names as $id => $name) {
+			$out[] = array('id' => $id, 'name' => 'SKU-' . $id, 'short_description' => $name);
+		}
+
+		return $out;
+	};
+
+	return array('products' => $products, 'bundles' => $rows($bundles), 'subscriptions' => $subscriptions, 'which' => $rows($which));
+}
+
+// The body of a function in a file under pinegrap/, its spaces folded.
+function off_sale_doors_test_body($file, $name)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+	$start = strpos($source, 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$next = strpos($source, "\nfunction ", $start + 1);
+
+	return preg_replace('/\s+/', ' ', ($next === false) ? substr($source, $start) : substr($source, $start, $next - $start));
+}
+
+function off_sale_doors_test_in_order($source, $parts, $why)
+{
+	$at = -1;
+
+	foreach ($parts as $part) {
+		$found = strpos($source, $part, $at + 1);
+		pg_assert_true($found !== false, $why . ': ' . $part);
+		$at = (int) $found;
+	}
+}
+
+/* ------------------------------------------------- one answer for many */
+
+function test_off_sale_of_many_counts_and_names_those_that_go_on()
+{
+	pg_assert_same('2 products go on being sold: Tea, Cup. Still sold in the bundle Tea set. 3 subscriptions go on renewing them.',
+		pg_product_off_sale_sentence(off_sale_doors_test_facts(array(4 => 'Tea', 5 => 'Cup'), 2), false));
+	pg_assert_same('1 product goes on being sold: SKU-4. 3 subscriptions go on renewing it.',
+		pg_product_off_sale_sentence(off_sale_doors_test_facts(array(4 => ''), 1, array()), false));
+	pg_assert_same('12 products go on being sold: Tea, Cup, Pot and 9 more. Still sold in the bundle Tea set.',
+		pg_product_off_sale_sentence(off_sale_doors_test_facts(array(4 => 'Tea', 5 => 'Cup', 6 => 'Pot'), 12, array(9 => 'Tea set'), array()), false));
+	pg_assert_same('', pg_product_off_sale_sentence(off_sale_doors_test_facts(array(4 => 'Tea'), 1, array(), array()), false));
+}
+
+function test_off_sale_of_many_links_each_name_and_writes_it_as_text()
+{
+	$facts = off_sale_doors_test_facts(array(4 => '<i>Tea</i>', 5 => 'Cup'), 2);
+	$html = pg_product_off_sale_sentence($facts);
+
+	pg_assert_contains('edit_product.php?id=4">&lt;i&gt;Tea&lt;/i&gt;</a>, <a href="', $html);
+	pg_assert_contains('edit_product.php?id=5">Cup</a>.', $html);
+	pg_assert_same('2 products go on being sold: <#product:4>, <#product:5>. Still sold in the bundle <#product:9>. 3 subscriptions go on renewing them.', ws_off_sale_said($facts));
+}
+
+function test_off_sale_facts_kept_say_the_same()
+{
+	pg_assert_same(array(), pg_product_off_sale_facts_kept(off_sale_doors_test_facts(array(), 1, array(), array(4 => 0))));
+
+	$few = off_sale_doors_test_facts(array(4 => 'Tea', 5 => 'Cup'), 2);
+	pg_assert_same(pg_product_off_sale_sentence($few), pg_product_off_sale_sentence(json_decode(json_encode(pg_product_off_sale_facts_kept($few)), true)));
+
+	$many = off_sale_doors_test_facts(array(4 => 'Tea'), 900, array_fill(1, 400, 'Set'), array_fill(1, 700, 2));
+	$kept = json_encode(pg_product_off_sale_facts_kept($many));
+	pg_assert_same(pg_product_off_sale_sentence($many), pg_product_off_sale_sentence(json_decode($kept, true)));
+	pg_assert_true(strlen($kept) < 4000, 'small enough for a report');
+}
+
+/* ------------------------------------------------------- product groups */
+
+function test_off_sale_group_reads_what_its_switch_will_take_off()
+{
+	$sql = preg_replace('/\s+/', ' ', pg_product_groups_going_off_sql(array(3, '7x')));
+
+	pg_assert_contains('inside.product_group IN (3,7)', $sql);
+	pg_assert_contains("products.enabled = '1'", $sql);
+	pg_assert_contains("(product_groups.enabled = '1') AND (outside.product_group NOT IN (3,7))", $sql, 'a product another group on sale lists stays');
+}
+
+function test_off_sale_group_doors_read_before_and_tell_after()
+{
+	foreach (array('/edit_product_group.php', '/variant_set_action.php') as $file) {
+		off_sale_doors_test_in_order((string) pg_test_read_source(PG_FUNCTIONS_DIR . $file),
+			array('pg_product_groups_going_off(', 'update_product_group_status(array(', 'pg_products_switched_off_facts_named($going_off)', 'add_warning($off_sale_warning)'), $file);
+	}
+
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/panel/commerce.php', 'pg_panel_update_product_group_status'),
+		array('pg_product_groups_going_off(', 'update_product_group_status(array(', "'message_html' =>"), 'the status action');
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_enable'),
+		array('pg_product_groups_going_off($top_groups)', 'update_product_group_status(array(', 'pg_products_switched_off_facts_named($on_sale_before)'), 'the Catalog Manager');
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/api/resources/product_groups.php', 'api_product_groups_update'),
+		array('pg_product_groups_going_off(array($id))', 'api_answer_warnings(', 'api_dry_run_stop('), 'the API, in a rehearsal too');
+	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/workspace/changes.php', 'ws_change_write_product_group'),
+		array('pg_product_groups_going_off(array($id))', 'update_product_group_status(array(', "'going_off' => \$going_off"), 'the Workspace');
+}

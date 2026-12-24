@@ -81,6 +81,11 @@ switch ($action) {
         $status = (isset($_POST['status']) && $_POST['status'] === 'enabled') ? 'enabled' : 'disabled';
 
         require_once(dirname(__FILE__) . '/update_product_group_status.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+        // Read for all the sets together: a product two of them list goes
+        // off with the second.
+        $going_off = ($status === 'disabled') ? pg_product_groups_going_off($group_ids) : array();
 
         foreach ($group_ids as $group_id) {
             // This helper already walks child groups and the products inside
@@ -98,6 +103,13 @@ switch ($action) {
         log_activity($updated_text, $_SESSION['sessionusername']);
 
         $liveform->add_notice($updated_text);
+
+        // Their products that go on being sold: one sentence for all the sets.
+        $off_sale_warning = pg_product_off_sale_sentence(pg_products_switched_off_facts_named($going_off));
+
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
+        }
 
         break;
 

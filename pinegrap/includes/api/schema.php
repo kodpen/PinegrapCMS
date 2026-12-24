@@ -775,7 +775,7 @@ function api_schema() {
 			'scope'   => 'products:write',
 			'handler' => 'api_product_groups_update',
 			'dry_run' => true,
-			'returns' => 'ProductGroup',
+			'returns' => 'ProductGroupUpdated',
 			'summary' => 'Change a product group',
 			'description' => 'The text a group is found by and the published switch. The tree itself - the parent and the order - is not writable here: it is the shop\'s own navigation, and moving a group from outside moves pages on a live site. Publishing is not one row either: it runs down to the child groups and the products in them, and the answer reports how many records it reached. A product that is also published in an enabled group elsewhere in the catalogue is left alone when unpublishing, exactly as on the group screen. A group in the Recycle Bin: 409 already_recycled.',
 			'params'  => array(

@@ -2593,6 +2593,7 @@
     "{var:1} products": "{var:1} ürün",
     "{var:1} products are matched and sent to {var:2}.": "{var:1} ürün eşleşmiş ve {var:2} üzerine gönderiliyor.",
     "{var:1} products are out of stock.": "{var:1} ürünün stoğu tükendi.",
+    "{var:1} products go on being sold: {var:2}.": "{var:1} ürün satılmaya devam ediyor: {var:2}.",
     "{var:1} products have run out of stock.": "{var:1} ürünün stoğu tükenmiş.",
     "{var:1} products matched on {var:2}.": "{var:2} üzerinde {var:1} ürün eşleşti.",
     "{var:1} products of this cart quote cannot be ordered now and are left out.": "Bu sepet teklifindeki {var:1} ürün şu anda sipariş edilemediği için dışarıda bırakıldı.",
