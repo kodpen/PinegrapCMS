@@ -784,10 +784,11 @@ function get_form_item_view($properties) {
             // rule designed record pages follow (pg_sw_should_count_record_view()).
             // Drawn for a short link that sends the visitor on, it is seen at
             // its own address.
-            if (!pg_short_link_answer_waits() && pg_sw_should_count_record_view(
+            if (pg_sw_should_count_record_view(
                 array('form_id' => $submitted_form['id'], 'page_id' => $page_id),
                 isset($_SERVER['REQUEST_METHOD']) ? (string) $_SERVER['REQUEST_METHOD'] : '',
                 pg_request_is_automated())
+                && !pg_short_link_answer_waits()
             ) {
                 // Record the view so that the form view directory feature will know about it.
                 //
