@@ -1061,7 +1061,7 @@ function erp_edoc_isbasi_line_detail($line, $sku = '')
         'price' => ((int) $line['unit_price']) / 100,
         'discountRate' => $discount['rate'],
         'discountValue' => $discount['value'],
-        'description' => erp_edoc_line_sku((string) $line['description'], $sku),
+        'description' => erp_line_code_shown($sku, $line['description']),
         'productDetail' => array(
             'itemCode' => erp_edoc_isbasi_item_code($product_id,
                 $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0),
@@ -1261,13 +1261,10 @@ function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
     }
 
     $details = array();
+    $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $line) {
-        $product_id = (int) ($line['product_id'] ?? 0);
-        // The Product ID / SKU is products.name; products.code is the
-        // product's image block.
-        $sku = ($product_id > 0) ? (string) db_value("SELECT name FROM products WHERE id = '" . $product_id . "'") : '';
-        $details[] = erp_edoc_isbasi_line_detail($line, $sku);
+        $details[] = erp_edoc_isbasi_line_detail($line, $skus[(int) ($line['product_id'] ?? 0)] ?? '');
     }
 
     // Shipping, surcharges and gift cards are lines of their own on the

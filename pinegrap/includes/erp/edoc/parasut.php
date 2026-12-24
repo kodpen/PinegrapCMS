@@ -1428,7 +1428,7 @@ function erp_edoc_parasut_legacy_invoice_check($value, $get, $invoice = array())
 function erp_edoc_parasut_line_text($text, $sku = '')
 {
     $text = trim((string) $text);
-    $sku = erp_edoc_line_sku($text, $sku);
+    $sku = erp_line_code_shown($sku, $text);
 
     if (($sku === '') || (mb_strlen($sku) > 200)) {
         return mb_substr($text, 0, 255);
@@ -1472,6 +1472,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     // What the invoice's sale already took out of Pinegrap's count, per
     // product: a card a line opens starts from the stock before the invoice.
     $taken = parasut_invoice_stock_taken($invoice, $lines);
+    $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $index => $line) {
         $product = erp_edoc_parasut_line_product($line, (int) ($taken[(int) ($line['product_id'] ?? 0)] ?? 0));
@@ -1479,11 +1480,6 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
         if ($product['error'] !== '') {
             return array('error' => $product['error']);
         }
-
-        // The Product ID / SKU is products.name; products.code is the
-        // product's image block.
-        $product_id = (int) ($line['product_id'] ?? 0);
-        $sku = ($product_id > 0) ? (string) db_value("SELECT name FROM products WHERE id = '" . $product_id . "'") : '';
 
         // A campaign discount and a typed one apply one after the other
         // (erp_manual_lines_build()), which no single rate says: such a line
@@ -1495,7 +1491,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
             'quantity' => (float) $line['quantity'],
             'unit_price' => erp_edoc_parasut_money((int) $line['unit_price']),
             'vat_rate' => (float) $line['tax_rate'],
-            'description' => erp_edoc_parasut_line_text((string) $line['description'], $sku),
+            'description' => erp_edoc_parasut_line_text((string) $line['description'], $skus[(int) ($line['product_id'] ?? 0)] ?? ''),
             'discount_type' => $as_rate ? 'percentage' : 'amount',
             'discount_value' => $as_rate ? $discount_rate : erp_edoc_parasut_money((int) ($line['discount_amount'] ?? 0)),
         );

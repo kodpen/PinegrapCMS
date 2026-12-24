@@ -9,7 +9,7 @@ description: How İşbaşı keeps a product card per item code and reads the wit
 
 ## Which code does a product go with?
 - `PG-<product id>` for every product (`erp_edoc_product_code()` in `edoc/registry.php`, for any driver that needs a code of its own): unique, short, and the same after the SKU is renamed. A renamed SKU would open a second card and split the stock there.
-- The SKU (`products.name`) goes in the line's `description`, left out when the line's name already holds it (`erp_edoc_line_sku()`).
+- The SKU (`products.name`) goes in the line's `description`, left out when the line's name already holds it (`erp_line_product_codes()`, `erp_line_code_shown()`: erp-line-product-code.md).
 - Symptom before: the code was read from `products.code`, which is the product's image block (HTML, commerce/orders-table-columns.md). A product with a block went out under the first 50 characters of its HTML, and products whose blocks begin alike shared one card, its withholding too.
 
 ## What does the invoice screen say about the new card?

@@ -131,17 +131,11 @@ function test_erp_edoc_drivers_never_read_the_image_block_as_a_code()
 	}
 }
 
-// A provider's code of a product, and the SKU beside a line's text.
-function test_erp_edoc_product_code_and_line_sku()
+// A provider's code of a product.
+function test_erp_edoc_product_code()
 {
 	pg_assert_same('PG-7', erp_edoc_product_code('7'));
 	pg_assert_same('', erp_edoc_product_code(0));
-
-	pg_assert_same('MUG-1', erp_edoc_line_sku('Mug', ' MUG-1 '));
-	pg_assert_same('', erp_edoc_line_sku('Mug (mug-1)', 'MUG-1'), 'whatever its case');
-	pg_assert_same('MUG-1', erp_edoc_line_sku('Mug MUG-10', 'MUG-1'), 'part of another code is not it');
-	pg_assert_same('', erp_edoc_line_sku('Çay ÇAY/3', 'çay/3'), 'non-ASCII letters');
-	pg_assert_same('', erp_edoc_line_sku('Mug', ''));
 }
 
 // A product that went out under its image block gets a new card: named until

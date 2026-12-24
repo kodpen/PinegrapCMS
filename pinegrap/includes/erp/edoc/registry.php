@@ -613,25 +613,6 @@ function erp_edoc_product_code($product_id)
 }
 
 /**
- * The SKU to write beside a line's text, or '' when the text already says
- * it as a word of its own ("MUG-1" in "Mug MUG-1", not in "Mug MUG-10").
- *
- * @param string $text  The line's name as the document carries it
- * @param string $sku   products.name (Product ID / SKU)
- * @return string
- */
-function erp_edoc_line_sku($text, $sku)
-{
-    $sku = trim((string) $sku);
-
-    if ($sku === '') {
-        return '';
-    }
-
-    return (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($sku, '/') . '(?![\p{L}\p{N}])/ui', (string) $text) === 1) ? '' : $sku;
-}
-
-/**
  * What the operator should know before an invoice is sent, in the words of
  * the provider that would take it (erp_edoc_<code>_send_note()).
  *
