@@ -10,9 +10,14 @@ module: install_first_day
 - The Turkish starter's row 9 "Kargo Yola Çıktı" (html, page 1083 `order-shipped`) is enabled when the starter site stays. The English starter has none, so it gets the plain-text profile.
 
 ## What is the added profile?
-- `pg_install_order_shipped_profile($language, $from_name, $email)`: plain text, transactional, sent right after the action, in the starter's language (`lang()` with `language`). Subject "Your order ^^order_number^^ has been shipped"; the body has `^^order_number^^`, and `[[...^^tracking_numbers^^...||]]`, `[[...^^tracking_url^^...||]]` lines that drop out when empty (`shipment-mail-fields.md`).
+- `pg_install_order_shipped_profile($language, $from_name, $email)`: plain text, transactional, sent right after the action, in the installation's language (`lang()` with `language`). Subject "Your order ^^order_number^^ has been shipped"; the body has `^^order_number^^`, and `[[...^^tracking_numbers^^...||]]`, `[[...^^tracking_url^^...||]]` lines that drop out when empty (`shipment-mail-fields.md`).
 - From name: `config.organization_name` (the site name typed at setup); from and reply: `config.email_address` (the settings address the installer writes into the starter's profiles). No blind copy: a copy of every shipment to the shop was judged noise.
 - Written through `pg_email_campaign_profile_save()`.
+
+## Which languages is it written in?
+- Every offered language (`pg_software_language_offered()`: in the shipped list, its pack on disk); any other code gives English. The profile's name, subject and body all come from the pack.
+- A language that joins the shipped list needs these seven sentences in its pack; `tests/install_first_day_test.php` reads the mail in every offered language, with and without a tracking number.
+- Until issue #19448 was fixed only `en` and `tr` were taken: a shop installed in German, Spanish or French got an English shipping mail beside a receipt in its own language. A site installed before keeps its profile (it is the shop's own text); it is edited under My Campaign Profiles.
 
 ## When is it written?
 - `pg_install_order_shipped_mail($language, $user_id)` runs in `install/index.php` after the design-template note, only for a starter site and only when no template note was written. Install step line: "Switched on the shipping e-mail".
