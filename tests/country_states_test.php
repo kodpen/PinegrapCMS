@@ -76,6 +76,31 @@ function test_country_states_data_file()
 	pg_assert_same(pg_country_states_file($lists), $head, 'the file is the tool\'s own writing');
 }
 
+function test_country_states_countries_added_by_the_second_file()
+{
+	$more = include PG_FUNCTIONS_DIR . '/includes/geo/country_states_more.php';
+	$lists = include PG_FUNCTIONS_DIR . '/includes/geo/country_states.php';
+
+	pg_assert_same(array('AE' => 7, 'RO' => 42), array_map('count', $more));
+	pg_assert_same(array(), array_intersect_key($more, $lists), 'a country stands in one file');
+	pg_assert_same('București', $more['RO']['B']);
+	pg_assert_same(array('دبي', 'Dubai'), pg_state_name_parts($more['AE']['Dubai']));
+
+	foreach ($more as $country => $states) {
+		pg_assert_same($states, country_states_test_own($country), $country);
+
+		foreach (array_keys($states) as $i => $code) {
+			$ids = array_flip(array_keys($states));
+
+			foreach (array('zones', 'tax_zones') as $part) {
+				pg_assert_same(1, count(country_states_test_zones(pg_install_region_for_country($country)[$part], $country, $code, array_map(function ($id) {
+					return $id + 1;
+				}, $ids))), $country . ' ' . $code . ' ' . $part);
+			}
+		}
+	}
+}
+
 function test_country_states_tool_reads_the_source()
 {
 	$source = pg_country_states_source(implode("\n", array(
@@ -100,17 +125,15 @@ function test_country_states_tool_reads_the_source()
 
 function test_country_states_a_new_site_lists_its_own()
 {
-	$default = pg_install_region_data('default')['states'];
 	$files = array('AU', 'CA', 'ES', 'IN', 'US');
 
 	foreach (country_states_test_counts() as $country => $count) {
 		$data = pg_install_region_for_country($country);
 		pg_assert_same(array(), pg_install_region_problems($data), $country);
-		pg_assert_same($default, array_slice($data['states'], 0, count($default)), $country . ' keeps the United States\' states');
+		pg_assert_same(array($country), array_values(array_unique(array_column($data['states'], 'country'))), $country . ' lists no other country\'s');
 
 		if (!in_array($country, $files, true)) {
 			pg_assert_same($count, count(country_states_test_own($country)), $country);
-			pg_assert_same(count($default) + $count, count($data['states']), $country . ' lists no other country\'s');
 			pg_assert_contains("WHERE code = '" . $country . "' ORDER BY id LIMIT 1", implode("\n", pg_install_region_statements($data, 'en')));
 		}
 	}
@@ -130,7 +153,7 @@ function test_country_states_a_new_site_lists_its_own()
 
 function test_country_states_a_country_that_requires_none_lists_none()
 {
-	foreach (array('RO', 'AE', 'DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ') as $country) {
+	foreach (array('DE', 'FR', 'CH', 'PL', 'SA', 'GB', 'HN', 'IQ') as $country) {
 		pg_assert_same(array(), pg_country_states($country), $country);
 		pg_assert_same(array(), country_states_test_own($country), $country);
 	}

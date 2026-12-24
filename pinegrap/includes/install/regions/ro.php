@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The region of a new site in Romania: the leu, Bucharest time, the standard
- * VAT rate of 21 % and one shipping zone with one sample method. No state is
- * listed.
+ * VAT rate of 21 % and one shipping zone with one sample method. Its states are
+ * those of includes/geo/country_states_more.php.
  *
  * The rate: tax office ANAF, static.anaf.ro, "Principalele modificări ale
  * cotelor de TVA" (Law 141/2025: the standard rate is 21 % from 2025-08-01),
@@ -13,8 +13,7 @@
  * The reduced rate, 11 %, is left to the shop.
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php); what its
- * parts mean is said in regions/tr.php. The United States' states are those of
- * regions/default.php, as on every site.
+ * parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
     'country' => 'RO',
-    'states' => pg_install_region_data('default')['states'],
+    'states' => array(),
     'currencies' => array(
         array('code' => 'RON', 'name' => array('string' => 'Romanian Leu'), 'symbol' => "lei\u{00A0}", 'exchange_rate' => '1.00000', 'base' => 1),
     ),

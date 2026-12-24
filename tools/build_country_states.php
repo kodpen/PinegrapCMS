@@ -162,7 +162,10 @@ function pg_country_states_file(array $lists)
  * whose "require" holds S are kept, and Mexico, Taiwan, Hong Kong and Macau are left out
  * of China's list as countries of their own, the Latin form stands in brackets after
  * the name, a name written in capitals alone is written in small letters, and
- * seven names are today's (PG_COUNTRY_STATES_NAMES in the tool, with sources).
+ * seven names are today's: AD (3) by the constitution, article 1.5; MX (3) by
+ * the constitution, article 43; TW (1) by the Ministry of the Interior.
+ * Venezuela's Distrito Federal and Vargas stay as the source has them: no
+ * official page could be opened.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

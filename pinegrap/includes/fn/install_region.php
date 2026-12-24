@@ -141,16 +141,15 @@ function pg_install_region_timezone($asked, $own)
 }
 
 // The region of a country that has no file: the country selected, its
-// currency as the only one, its time zone, the United States' states as every
-// site has them with its own (pg_install_region_filled()), and no tax zone, shipping zone or shipping method, as a rate
+// currency as the only one, its time zone, its own states where
+// its addresses need one (pg_install_region_filled()), and no tax zone, shipping zone or shipping method, as a rate
 // nobody read or a carrier nobody has would be worse than none. An empty array
 // for a country the table does not hold.
 function pg_install_region_build($country)
 {
     $countries = pg_install_countries_data();
-    $default = pg_install_region_data('default');
 
-    if (!isset($countries['countries'][$country], $default['states'])) {
+    if (!isset($countries['countries'][$country])) {
         return array();
     }
 
@@ -162,7 +161,7 @@ function pg_install_region_build($country)
 
     return pg_install_region_filled(array(
         'country' => $country,
-        'states' => $default['states'],
+        'states' => array(),
         'currencies' => array(
             array('code' => $code, 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1),
         ),

@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The states, provinces and prefectures of the countries whose addresses
- * require one (includes/geo/country_states.php), and the lists of the states
+ * require one (includes/geo/country_states.php, country_states_more.php), and the lists of the states
  * table as the address forms show them. A state of a country that writes in
  * letters of its own is named in both: "東京都 (Tokyo)".
  *
@@ -26,7 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_country_states($country)
 {
-    $lists = include PG_FUNCTIONS_DIR . '/includes/geo/country_states.php';
+    $lists = (include PG_FUNCTIONS_DIR . '/includes/geo/country_states.php') + (include PG_FUNCTIONS_DIR . '/includes/geo/country_states_more.php');
     $states = array();
 
     foreach ($lists[$country] ?? array() as $code => $name) {

@@ -13,8 +13,7 @@
  * reduced rate, 12 %, is left to the shop.
  *
  * Read by pg_install_region_data() (includes/fn/install_region.php); what its
- * parts mean is said in regions/tr.php. The United States' states are those of
- * regions/default.php, as on every site.
+ * parts mean is said in regions/tr.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -28,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
     'country' => 'CZ',
-    'states' => pg_install_region_data('default')['states'],
+    'states' => array(),
     'currencies' => array(
         array('code' => 'CZK', 'name' => array('string' => 'Czech Koruna'), 'symbol' => "Kč\u{00A0}", 'exchange_rate' => '1.00000', 'base' => 1),
     ),
