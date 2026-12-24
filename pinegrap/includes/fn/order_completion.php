@@ -1929,23 +1929,6 @@ function pg_order_receipt_shipping_line(array $parts)
 }
 
 /**
- * A receipt's billing city line, "City, State Zip", with the parts the
- * address does not have left out, so no lone comma or double space is
- * written. Pure; plain text.
- *
- * @param string $city
- * @param string $state
- * @param string $zip_code
- * @return string
- */
-function pg_order_receipt_city_line($city, $state, $zip_code)
-{
-    $place = implode(', ', array_filter(array(trim((string) $city), trim((string) $state)), 'strlen'));
-
-    return implode(' ', array_filter(array($place, trim((string) $zip_code)), 'strlen'));
-}
-
-/**
  * The receipt layout's HTML for an e-mail: the labels written for a phone
  * only (<span class="visible-xs-inline">Item:</span>), which the site's
  * stylesheet hides on a wider screen, are taken out, as no mail client loads
