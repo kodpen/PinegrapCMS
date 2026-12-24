@@ -382,6 +382,8 @@ function ws_ai_parity_writes()
         'erp' => array(
             'erp.accounts.create'           => 'propose_change:erp_account',
             'erp.accounts.update'           => 'propose_change:erp_account',
+            'erp.accounts.prices.set'       => 'owed:a price or a discount agreed with an account set or taken off',
+            'erp.accounts.prices.remove'    => 'owed:a price or a discount agreed with an account set or taken off',
             'erp.accounts.late_fee_invoice' => 'owed:an account\'s late payment fee written on an invoice draft',
             'erp.invoices.create'           => 'owed:an invoice draft written, changed or deleted',
             'erp.invoices.update'           => 'owed:an invoice draft written, changed or deleted',
