@@ -432,8 +432,8 @@ function erp_number_separators()
 }
 
 /**
- * A percentage for the screen and the documents, the way the panel language
- * writes it: %20 in Turkish, 20% in English and most other languages. Up to
+ * A percentage for the screen and the documents, the way the language lang()
+ * answers in writes it: %20 in Turkish, 20% in English and most other languages. Up to
  * three decimals, trailing zeros dropped.
  *
  * @param float|string $rate
@@ -443,7 +443,9 @@ function erp_percent_text($rate)
 {
     $separators = erp_number_separators();
     $number = rtrim(rtrim(number_format((float) $rate, 3, $separators['decimal'], ''), '0'), $separators['decimal']);
-    $language = defined('SOFTWARE_LANGUAGE') ? strtolower(substr((string) SOFTWARE_LANGUAGE, 0, 2)) : 'en';
+    // The language the words around it are in: a customer's page may be in
+    // another one than the panel's.
+    $language = function_exists('lang') ? strtolower(substr((string) lang(array('info' => '')), 0, 2)) : 'en';
 
     return ($language === 'tr') ? ('%' . $number) : ($number . '%');
 }
