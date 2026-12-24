@@ -667,6 +667,9 @@ if (!$_POST) {
     $kept_opted_out = 0;
     $opted_out_on_file = 0;
 
+    // Rows whose Opt In cell said neither yes nor no.
+    $silent_opt_in = 0;
+
     // Contacts created and not yet in the audit trail, which names who
     // imported them; written in batches.
     $audit_created = array();
@@ -712,7 +715,10 @@ if (!$_POST) {
 
             $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
 
-            if (pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed)['refused']) {
+            $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+            $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
+
+            if ($contact_opt_in['refused']) {
                 $refuse_address($email_address, 0);
             }
 
@@ -1037,6 +1043,7 @@ if (!$_POST) {
         // The contact's cells, each problem named with the row's line.
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
         $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+        $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
         $contact_column_list = '';
         $contact_data_list = '';
 
@@ -1135,12 +1142,15 @@ if (!$_POST) {
     // and flows start for the imported contacts, as for every other door.
     pg_contact_import_announce_joins($joins);
     
-    log_activity(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)), $_SESSION['sessionusername']);
+    $imported_sentence = ($imported_users === 1)
+        ? lang('1 user was imported')
+        : lang(array('string' => '{var:1} users were imported', 'vars' => $imported_users));
+    log_activity($imported_sentence, $_SESSION['sessionusername']);
     
     // Output Confirmation
-    $liveform_view_users->add_notice(lang(array('string'=>'{var:1} users were imported','vars'=>$imported_users)));
+    $liveform_view_users->add_notice($imported_sentence);
 
-    $opt_in_result = pg_contact_import_opt_in_result($imported_users, count(array_filter($added_opted_in)), $opted_out_on_file, $kept_opted_out);
+    $opt_in_result = pg_contact_import_opt_in_result($imported_users, count(array_filter($added_opted_in)), $opted_out_on_file, $kept_opted_out, false, 0, $silent_opt_in);
 
     foreach ($opt_in_result['notices'] as $notice) {
         $liveform_view_users->add_notice(h($notice));

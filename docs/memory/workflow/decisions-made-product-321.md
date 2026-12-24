@@ -15,7 +15,7 @@ description: Decisions made, product part 321 (2026-12-23): a contact that start
 
 ## What are the architect's settlings, not his words?
 - Edit Contact says in a quiet line "This person has not been asked yet." İYS and the consent log are unchanged.
-- An import with no Opt In column and its switch off marks the contact. A file with the column answers for each row, an empty cell too (`decisions-made-product-281.md` stands).
+- An import with no Opt In column and its switch off marks the contact. A file with the column answers for each row; an empty cell is no answer and marks the new contact (`decisions-made-product-281.md`).
 - Merging duplicates: a given no wins; else a subscriber wins and the result is subscribed; only marked ones stay marked.
 - MailChimp: an address is reported as unsubscribed only on a given no with no subscriber. An address reported before the update stays as it is in the audience.
 

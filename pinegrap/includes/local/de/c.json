@@ -3471,6 +3471,7 @@
     "Column {1}: sort, filter, insert or delete": "Spalte {1}: sortieren, filtern, einfügen oder löschen",
     "Column {var:1}": "Spalte {var:1}",
     "Column {var:1}: \"{var:2}\" cannot be used, so the contact keeps its value.": "Spalte {var:1}: „{var:2}“ ist nicht verwendbar, daher behält der Kontakt seinen Wert.",
+    "Column {var:1}: \"{var:2}\" is neither yes nor no, so it was read as an empty cell.": "Spalte {var:1}: „{var:2}“ ist weder Ja noch Nein und wurde daher als leere Zelle gelesen.",
     "Column {var:1}: \"{var:2}\" is not a date, so it was left empty.": "Spalte {var:1}: „{var:2}“ ist kein Datum und wurde daher leer gelassen.",
     "Column {var:1}: \"{var:2}\" is not yes or no, so it was imported as no.": "Spalte {var:1}: „{var:2}“ ist weder Ja noch Nein und wurde daher als Nein importiert.",
     "Column {var:1}: insert, delete, move or align": "Spalte {var:1}: einfügen, löschen, verschieben oder ausrichten",

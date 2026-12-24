@@ -3557,6 +3557,7 @@
     "Column {1}: sort, filter, insert or delete": "Sütun {1}: sırala, süz, ekle veya sil",
     "Column {var:1}": "Sütun {var:1}",
     "Column {var:1}: \"{var:2}\" cannot be used, so the contact keeps its value.": "{var:1} sütunu: \"{var:2}\" kullanılamıyor, bu yüzden kişideki değer olduğu gibi kaldı.",
+    "Column {var:1}: \"{var:2}\" is neither yes nor no, so it was read as an empty cell.": "{var:1} sütunu: \"{var:2}\" ne evet ne hayır, bu yüzden boş hücre olarak okundu.",
     "Column {var:1}: \"{var:2}\" is not a commission rate from 0 to 100, so it was left empty.": "{var:1} sütunu: \"{var:2}\" 0 ile 100 arasında bir komisyon oranı değil, bu yüzden boş bırakıldı.",
     "Column {var:1}: \"{var:2}\" is not a date, so it was left empty.": "{var:1} sütunu: \"{var:2}\" bir tarih değil, bu yüzden boş bırakıldı.",
     "Column {var:1}: \"{var:2}\" is not yes or no, so it was imported as no.": "{var:1} sütunu: \"{var:2}\" evet ya da hayır değil, bu yüzden hayır olarak içe aktarıldı.",
