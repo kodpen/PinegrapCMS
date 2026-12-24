@@ -347,6 +347,86 @@ function pg_sms_campaign_queue($campaign, $audience, $now, $enqueue = 'pg_sms_en
 }
 
 /**
+ * What sending a text to an audience would do, by the checks the queue makes
+ * of each message (pg_sms_enqueue()) and the provider's reach, with nothing
+ * written: how many numbers would be written to, how many are refused and
+ * why, and how many parts each message is billed as.
+ *
+ * @param string $body
+ * @param array  $audience number => contact id
+ * @param array  $options  stand-ins for a test: marketing (settings),
+ *                         site (pg_sms_site_refusal()), refusals (callable,
+ *                         pg_sms_marketing_permissions()), reachable
+ *                         (callable: number => bool)
+ * @return array numbers, refused, refusals (list of reason, count; the most
+ *               frequent first), reach (of numbers, those sent before the
+ *               messages expire), message (text as sent with the sender
+ *               identity and label, encoding gsm or ucs2, parts), total_parts
+ */
+function pg_sms_campaign_rehearse($body, $audience, $options = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
+
+    $marketing = pg_sms_marketing_normalize(isset($options['marketing']) ? $options['marketing'] : pg_sms_marketing_settings());
+    $site = isset($options['site']) ? $options['site'] : pg_sms_site_refusal();
+    $refusals_of = isset($options['refusals']) ? $options['refusals'] : 'pg_sms_marketing_permissions';
+    $provider = isset($options['reachable']) ? '' : pg_sms_provider();
+    $reachable = isset($options['reachable']) ? $options['reachable'] : function ($number) use ($provider) {
+        return pg_sms_reachable($number, $provider);
+    };
+
+    $numbers = array_map('strval', array_keys($audience));
+    $text = pg_sms_text($body);
+    $text = ($text === '') ? '' : pg_sms_marketing_text($text, $marketing);
+
+    // The text and the sender identity are the same for every number.
+    $check = $numbers ? pg_sms_check(pg_sms_dial($numbers[0]), $body, 'marketing', $marketing) : array('error' => '');
+    $refusals = ($check['error'] === '') ? call_user_func($refusals_of, $numbers) : array();
+    $reasons = array();
+    $taken = 0;
+
+    foreach ($numbers as $number) {
+        $reason = $check['error'];
+
+        if ($reason === '') {
+            $reason = $refusals[$number];
+        }
+
+        if ($reason === '') {
+            $reason = $site;
+        }
+
+        if (($reason === '') && !call_user_func($reachable, $number)) {
+            $reason = lang('The SMS provider does not send to this number.');
+        }
+
+        if ($reason === '') {
+            $taken++;
+        } else {
+            $reasons[$reason] = isset($reasons[$reason]) ? $reasons[$reason] + 1 : 1;
+        }
+    }
+
+    arsort($reasons);
+    $list = array();
+
+    foreach ($reasons as $reason => $count) {
+        $list[] = array('reason' => (string) $reason, 'count' => $count);
+    }
+
+    $parts = pg_sms_parts($text);
+
+    return array(
+        'numbers'     => $taken,
+        'refused'     => count($numbers) - $taken,
+        'refusals'    => $list,
+        'reach'       => pg_sms_campaign_reach($taken),
+        'message'     => array('text' => $text, 'encoding' => $parts['encoding'], 'parts' => $parts['parts']),
+        'total_parts' => $taken * $parts['parts'],
+    );
+}
+
+/**
  * The contacts of a campaign's groups, as the e-mail campaign picks them: a
  * contact who opted in, and in a subscription group did not opt out of
  * that group, with a mobile number.
@@ -522,6 +602,39 @@ function pg_sms_campaign_unqueue($campaign_id)
 }
 
 /**
+ * A campaign's messages that still wait in the SMS queue: what
+ * pg_sms_campaign_unqueue() would take out.
+ *
+ * @param int $campaign_id
+ * @return int
+ */
+function pg_sms_campaign_waiting($campaign_id)
+{
+    return (int) db_value("SELECT COUNT(*) FROM sms_outbox WHERE (reference LIKE '" . e(pg_sms_campaign_reference_like($campaign_id)) . "') AND (status = 'queued')");
+}
+
+/**
+ * Cancels a scheduled campaign, before the job queues it.
+ *
+ * @param int $campaign_id
+ * @param int $user_id
+ * @return int 1 when it was cancelled, 0 when it is no longer scheduled
+ *             (queued, cancelled or deleted meanwhile), -1 when the write
+ *             failed
+ */
+function pg_sms_campaign_cancel($campaign_id, $user_id)
+{
+    $cancelled = db_q("UPDATE sms_campaigns SET status = 'cancelled', updated_at = ?, updated_by = ? WHERE id = ? AND status = 'ready'",
+        array((string) time(), (string) (int) $user_id, (string) (int) $campaign_id));
+
+    if ($cancelled === false) {
+        return -1;
+    }
+
+    return (pg_sms_campaign_changed_rows() === 1) ? 1 : 0;
+}
+
+/**
  * Stops a campaign whose texts are going out: it is cancelled and what still
  * waits in the SMS queue is not sent. What went out stays sent and counted.
  *
@@ -621,15 +734,16 @@ function pg_sms_campaign_groups($user)
  * @param int         $affected   mysqli_affected_rows() of the UPDATE
  * @param string|null $status_now the campaign's status read after it, null
  *                                when the row is gone
+ * @param string[]    $from       the statuses the UPDATE touches
  * @return bool
  */
-function pg_sms_campaign_update_landed($affected, $status_now)
+function pg_sms_campaign_update_landed($affected, $status_now, $from = array('draft', 'ready', 'paused'))
 {
     if ((int) $affected === 1) {
         return true;
     }
 
-    return ((int) $affected === 0) && in_array($status_now, array('draft', 'ready', 'paused'), true);
+    return ((int) $affected === 0) && in_array($status_now, $from, true);
 }
 
 /**
@@ -638,20 +752,25 @@ function pg_sms_campaign_update_landed($affected, $status_now)
  * @param int   $id     0 for a new campaign
  * @param array $values pg_sms_campaign_decide() values
  * @param int   $user_id
+ * @param string $read_as the status the campaign was read with; given, it is
+ *                        written only while it still has that one. '' for any
+ *                        status it can be edited in
  * @return int the campaign's id, 0 when it or its groups could not be
  *             written (a scheduled one is then kept as a draft), -1 when the
  *             campaign is no longer a draft, scheduled or held (queued, cancelled
  *             or deleted since the screen read it): nothing was written
  */
-function pg_sms_campaign_save($id, $values, $user_id)
+function pg_sms_campaign_save($id, $values, $user_id, $read_as = '')
 {
+    $editable = array('draft', 'ready', 'paused');
+    $from = in_array($read_as, $editable, true) ? array($read_as) : $editable;
     $now = (string) time();
     $user_id = (string) (int) $user_id;
 
     if ($id) {
         $result = db_q(
             "UPDATE sms_campaigns SET name = ?, body = ?, status = ?, start_at = ?, updated_at = ?, updated_by = ?
-            WHERE id = ? AND status IN ('draft', 'ready', 'paused')",
+            WHERE id = ? AND status IN ('" . implode("', '", $from) . "')",
             array($values['name'], $values['body'], $values['status'], (string) $values['start_at'], $now, $user_id, (string) (int) $id));
 
         // The groups of a campaign the job has queued are its record of who
@@ -663,7 +782,7 @@ function pg_sms_campaign_save($id, $values, $user_id)
         if (($result !== false) && ($affected !== 1)) {
             $status_now = db_value("SELECT status FROM sms_campaigns WHERE id = '" . (int) $id . "'");
 
-            if (!pg_sms_campaign_update_landed($affected, $status_now)) {
+            if (!pg_sms_campaign_update_landed($affected, $status_now, $from)) {
                 return -1;
             }
         }

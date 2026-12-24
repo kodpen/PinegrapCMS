@@ -15,4 +15,6 @@ description: GET /campaigns/sms (campaigns:read) as My SMS Campaigns lists them,
 - An SMS campaign announces it in `pg_sms_campaigns_run_due()` after the job queued it.
 - The two tables are numbered apart: the payload's `id` is an e-mail campaign (GET /campaigns/{id}) for channel email and an SMS campaign (GET /campaigns/sms) for channel sms. The webhook catalogue's field text said GET /campaigns/{id} for both until the SMS campaigns bug hunt.
 
+The calls that write: docs/memory/api/api-sms-campaign-write.md.
+
 Tests: `tests/api_sms_campaigns_test.php`.

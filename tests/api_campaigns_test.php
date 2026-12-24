@@ -139,7 +139,7 @@ function test_api_campaigns_routes_reach_a_handler_under_the_campaigns_scope()
 		}
 	}
 
-	pg_assert_same(9, $found, 'list, get, recipients, create, schedule, update, delete and its POST alias, the SMS list');
+	pg_assert_same(12, $found, 'list, get, recipients, create, schedule, update, delete and its POST alias; for SMS the list, create, update and schedule');
 }
 
 // The router takes the first route that matches.
