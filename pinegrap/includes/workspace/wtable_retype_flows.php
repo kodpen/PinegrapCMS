@@ -494,6 +494,29 @@ function ws_wtable_retype_flows_stop($plan, $input)
 }
 
 /**
+ * Why a condition or a value of a flow, or a Data widget's Filter, does not
+ * convert. Pure but for lang().
+ *
+ * @param string $error
+ * @return string
+ */
+function ws_wtable_retype_reason_text($error)
+{
+    switch ((string) $error) {
+        case 'operator':
+            return lang('The new type does not take this comparison.');
+
+        case 'too_long':
+            return lang('Its settings would be too long.');
+
+        case 'not_minor_units':
+            return lang('Money is written in minor units: 1250 for 12.50.');
+    }
+
+    return ws_wtable_screen_error_text((string) $error);
+}
+
+/**
  * An entry in words: the flow, its box and what was typed, as far as the
  * person may read them, then why it does not convert. Pure but for lang().
  *
@@ -518,21 +541,7 @@ function ws_wtable_retype_flow_text($entry)
         $text .= ': «' . $entry['value'] . '»';
     }
 
-    switch ((string) $entry['error']) {
-        case '':
-            return $text;
-
-        case 'operator':
-            return $text . ' · ' . lang('The new type does not take this comparison.');
-
-        case 'too_long':
-            return $text . ' · ' . lang('Its settings would be too long.');
-
-        case 'not_minor_units':
-            return $text . ' · ' . lang('Money is written in minor units: 1250 for 12.50.');
-    }
-
-    return $text . ' · ' . ws_wtable_screen_error_text((string) $entry['error']);
+    return ((string) $entry['error'] === '') ? $text : $text . ' · ' . ws_wtable_retype_reason_text($entry['error']);
 }
 
 /**
@@ -585,8 +594,9 @@ function ws_wtable_retype_flow_lines($entries, $most = 100)
 }
 
 /**
- * What the screen adds to a type change: the flows are named first, and the
- * second time, sent from that list, the person has said yes. Pure.
+ * What the screen adds to a type change: the flows, and the pages whose
+ * Data widget filters by the column, are named first, and the second time,
+ * sent from that list, the person has said yes. Pure.
  *
  * @param string $seen '1' from the list
  * @return array
@@ -603,13 +613,13 @@ function ws_wtable_retype_flows_input($seen)
  *
  * @param array $result ws_wtable_column_retype()
  * @param array $post   the form as posted
- * @return array flows, faults, run, post (field name => value, none when it cannot go on)
+ * @return array flows, faults, run, pages, page_faults, post (field name => value, none when it cannot go on)
  */
 function ws_wtable_retype_flows_state($result, $post)
 {
     $fields = array();
 
-    if (in_array((string) $result['error'], array('flows_carried', 'run_values_left'), true)) {
+    if (in_array((string) $result['error'], array('flows_carried', 'filters_carried', 'run_values_left'), true)) {
         foreach (array('wt_action', 'wt_table', 'wt_column', 'to', 'decimals', 'name') as $name) {
             if (isset($post[$name]) && is_scalar($post[$name])) {
                 $fields[$name] = (string) $post[$name];
@@ -624,11 +634,12 @@ function ws_wtable_retype_flows_state($result, $post)
     }
 
     return array('flows' => (array) ($result['flows'] ?? array()), 'faults' => (array) ($result['flow_faults'] ?? array()),
-        'run' => (array) ($result['flow_run'] ?? array()), 'post' => $fields);
+        'run' => (array) ($result['flow_run'] ?? array()), 'pages' => (array) ($result['pages'] ?? array()), 'page_faults' => (array) ($result['page_faults'] ?? array()),
+        'post' => $fields);
 }
 
 /**
- * The flows of a type change that stopped, under the column: what does not
+ * The flows and pages of a type change that stopped, under the column: what does not
  * convert, else what goes with the cells and what cannot, with the button
  * that goes on and what was asked for.
  *
@@ -639,23 +650,24 @@ function ws_wtable_retype_flows_state($result, $post)
  */
 function ws_wtable_retype_flows_html($state, $column, $self_url)
 {
-    $list = function ($title, $entries) {
-        if (empty($entries)) {
+    $list = function ($title, $lines) {
+        if (empty($lines)) {
             return '';
         }
 
         $items = '';
 
-        foreach (ws_wtable_retype_flow_lines($entries) as $line) {
+        foreach ($lines as $line) {
             $items .= '<li class="text-break">' . h($line) . '</li>';
         }
 
         return '<p class="fw-semibold mb-2">' . h($title) . '</p><ul>' . $items . '</ul>';
     };
 
-    if (!empty($state['faults'])) {
+    if (!empty($state['faults']) || !empty($state['page_faults'])) {
         return '<div class="alert theme-danger small mt-3" role="alert">'
-            . $list(lang('What these flows typed for the column does not fit the new type. Change it there first:'), $state['faults']) . '</div>';
+            . $list(lang('What these flows typed for the column does not fit the new type. Change it there first:'), ws_wtable_retype_flow_lines($state['faults']))
+            . $list(lang('The Filter of the Data widget on these pages does not fit the new type. It has to be changed there first:'), ws_wtable_retype_page_lines($state['page_faults'], true)) . '</div>';
     }
 
     if (empty($state['post'])) {
@@ -677,8 +689,9 @@ function ws_wtable_retype_flows_html($state, $column, $self_url)
 
     return '<div class="alert theme-warning small mt-3" role="alert">'
         . (empty($asked) ? '' : '<p>' . h(implode(' · ', $asked)) . '</p>')
-        . $list(lang('These flows go with the column: their conditions and values are converted with its cells.'), (array) $state['flows'])
-        . $list(lang('These flows use the column with a value known only as they run. It cannot be converted: look at them after the change.'), (array) $state['run'])
+        . $list(lang('These flows go with the column: their conditions and values are converted with its cells.'), ws_wtable_retype_flow_lines($state['flows']))
+        . $list(lang('The Data widget on these pages filters by the column: its Filter is converted with the cells, so the pages go on showing the same rows.'), ws_wtable_retype_page_lines($state['pages']))
+        . $list(lang('These flows use the column with a value known only as they run. It cannot be converted: look at them after the change.'), ws_wtable_retype_flow_lines($state['run']))
         . '<form method="post" action="' . h($self_url) . '" class="disable_shortcut">' . get_token_field() . $fields
         . '<input type="hidden" name="flows_seen" value="1">'
         . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Go on with the change')) . '</button></form></div>';

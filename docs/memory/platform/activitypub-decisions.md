@@ -21,4 +21,4 @@ module: activitypub
 - Likes and boosts: one `ap_reactions` row per actor, kind and object, counted with `COUNT(*)` (11.0.167; architect, `workflow/decisions-made-schema-10.md`).
 
 ## What was left out?
-- Object ids (`<actor>/p/<id>`, `/r/<id>`, `/c/<id>`) are not dereferenceable; a site under a sub-path is not found by handle (WebFinger lives at the host's root); likes from site members belong to the general plan of #6296, not to `ap_reactions`.
+- The address of a reply the site sent (`<actor>/c/<id>`) does not answer (pages and records do: `activitypub-put-back.md`); a site under a sub-path is not found by handle (WebFinger lives at the host's root); likes from site members belong to the general plan of #6296, not to `ap_reactions`.

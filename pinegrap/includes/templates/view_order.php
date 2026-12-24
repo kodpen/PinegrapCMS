@@ -85,14 +85,10 @@ if (!defined('PG_INIT_LOADED')) {
                     <?php if ($status != 'incomplete' and $recipient['shipping_tracking_numbers']):?>
 					    <div>
                             <?=h(count($recipient['shipping_tracking_numbers']) > 1 ? lang('Tracking Numbers') : lang('Tracking Number'))?>:
-                        	<?php foreach ($recipient['shipping_tracking_numbers'] as $key => $shipping_tracking_number):?>
-                        		<?php if ($key != 0):?>, <?php endif; ?>
-                            		<?php if( get_shipping_tracking_url($shipping_tracking_number['number'],$recipient['shipping_method_code']) != '' ):?>
-                            			<a href="<?=get_shipping_tracking_url($shipping_tracking_number['number'],$recipient['shipping_method_code'])?>" target="_blank"><?=h($shipping_tracking_number['number'])?></a>
-                            		<?php else:?>
-                            			<?=h($shipping_tracking_number['number'])?>
-                            		<?php endif;?>
-                  	    	<?php endforeach;?>
+                        	<?php foreach ($recipient['shipping_tracking_numbers'] as $key => $shipping_tracking_number):?><?php if ($key != 0):?>, <?php endif; ?>
+<?php if ($shipping_tracking_number['url'] != ''):?><a href="<?=h($shipping_tracking_number['url'])?>" target="_blank" rel="noopener"><?=h($shipping_tracking_number['number'])?></a><?php else:?><?=h($shipping_tracking_number['number'])?><?php endif;?>
+ <?=h($shipping_tracking_number['carrier_name'] != '' ? '(' . $shipping_tracking_number['carrier_name'] . ')' : '')?><?php endforeach;?>
+
                         </div>
                     <?php endif ?>
 					<p>

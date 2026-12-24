@@ -17,7 +17,6 @@ module: sms, order_ship_mark, mailchimp_sync
 - The ERP's invoice, quote and reconciliation mails ask for an address where one is missing; the overdue SMS does not depend on it.
 
 ## What is left?
-- A counter sale keeps the buyer's name but not the phone, so the order list does not find it by number. Writing it would also start SMS surveys and flows for counter sales: a product decision, not a plain fix.
 - The ERP account form's contact search finds by phone, but its rows do not show the number and its placeholder does not name it (`includes/erp/account_form.php`; `erp_contact_search()` already answers `phone`).
 - The Workspace's tags for ERP accounts and cart quotes do not search by phone (`includes/workspace/refs.php`), and its new customer form refuses a phone number alone, which the contact list accepts.
 

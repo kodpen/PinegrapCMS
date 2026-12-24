@@ -61,7 +61,6 @@ $catalog = array(
     'details' => array(
         lang('Every sale goes back into the club: pitches, kit and coaching for every team.'),
         lang('Questions about sizes, tickets or memberships? Write to us through the contact page.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'kit'            => array(

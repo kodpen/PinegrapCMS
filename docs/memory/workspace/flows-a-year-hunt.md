@@ -4,7 +4,8 @@ description: Bug hunt of automation flows after a year in use (2026-12-23): star
 ---
 
 ## What was fixed?
-- Starts were lost without a word: the 61st event in an hour (`WS_SCHEDULED_CHAIN_HOURLY`, `ws_events_start()`), a start the flow refused (open runs, starts an hour, a table or channel its owner no longer reads), a right to the event's records taken away. The owner now gets "A flow of yours did not start" (`ws_flow_start_missed()`): inbox kind `flow_finished` with `action_id` 0, the same sentence once a day, none where the start box says never. The starts stay lost: #19150.
+- Starts were lost without a word: the 61st event in an hour (`WS_SCHEDULED_CHAIN_HOURLY`, `ws_events_start()`), a start the flow refused (open runs, starts an hour, a table or channel its owner no longer reads), a right to the event's records taken away. The owner now gets "A flow of yours did not start" (`ws_flow_start_missed()`): inbox kind `flow_finished` with `action_id` 0, the same sentence once a day, none where the start box says never.
+- Those starts stay lost, but for joins, which wait (`workspace-flows-starts-wait.md`).
 - An approval box with "Any one of them" failed every run once one of its people was deleted; now the others are asked, as with a disabled account (`ws_step_approvers_gone()`).
 - "Open a task without waiting" whose people are all gone opened a task for nobody and read as a success. The run's sentence now says nobody is on it.
 - `ws_scheduled_queue` was never cleared, so what a start carried (a guest's message, a mail's sender) outlived its run for good. Ended starts go after 30 days (`ws_flow_starts_sweep()`, `workspace_recurring_job.php`).
@@ -18,8 +19,8 @@ description: Bug hunt of automation flows after a year in use (2026-12-23): star
 - One bell line per failed run, folded in the bell, is decided (`workflow/decisions-made-workspace-4.md`).
 
 ## What was left?
-- #19183 a monthly digest sends everything again, as its last run was swept; #19185 a Wait late by half an hour with 600 open tasks; #19186 "Not run yet" 30 days after a run.
-- Needs a decision: #19187 a live flow whose form is gone; #19188 hundreds of failed runs, and one customer's run; #19189 an erased person's name in a run that waits.
+- #19183 a monthly digest sends everything again, as its last run was swept.
+- Done since: #19185 (`workspace-flows-runner-rounds.md`), #19186 and #19188 (`workspace-flows-runs-again.md`), #19187 (`workspace-flows-start-gone.md`), #19189 (`core/contact-holders-flow-runs.md`).
 - `ws_scheduled_runs` (a row for each start, no customer data but a newcomer's name) is not swept: a digest's window and a converted action's history read it.
 
 ## How was it walked?

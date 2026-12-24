@@ -16,7 +16,7 @@ description: The agent question's box (agentQuestionNode() in workspace.js, AQ4b
 - The server settles it on that one call (`poll-agent-question.md`); the answer redraws the box from the message it returns.
 
 ## What does the answered box show?
-- The chosen options as green rows (check mark, picture, label, description, links); "Other" as "<label>: <words>". The foot: "<name> answered · <time>" (`answered_by`, `closed_on`). No outcome line is written.
+- The chosen options as green rows (check mark, picture, label, description, links); "Other" as "<label>: <words>". The foot: "<name> answered · <time>" (`answered_by`, `closed_on`). The answer's line in the conversation: `agent-question-stack-server.md`.
 - Taken back: greyed as the person's poll, "The question was taken back.", the "Asked again" / "The earlier poll" links.
 
 ## Where else does an answered one show?

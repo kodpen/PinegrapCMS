@@ -2154,3 +2154,69 @@ function test_magazine_bylines_link_to_the_contributor()
 		$tpl['widgets']['author_list']['config']['filters'], true), 'the author list filters the byline by ?author=');
 	pg_assert_same(1, preg_match('/(^|\n)\.pm-byline\{position:relative;z-index:2;/', _test_mag_own_css()), 'a byline sits over the stretched title link');
 }
+
+// The nodes of $tree whose text shows $token.
+function _test_mag_bound($tree, $token)
+{
+	return array_values(array_filter(_test_mag_nodes($tree), function ($n) use ($token) {
+		return isset($n['props']['_bindings']['text']) && $n['props']['_bindings']['text'] === $token;
+	}));
+}
+
+function test_magazine_story_tells_when_it_was_updated()
+{
+	$tpl = _test_mag_tpl();
+	$controls = _test_mag_controls();
+	pg_assert_same(array('is' => 'updated', 'after' => 'publish_date'), $controls['updated_at']['rules']['kind'], 'it counts from the publication');
+	pg_assert_true(!empty($controls['updated_at']['office_use_only']), 'only the editors fill it in');
+
+	// Every list and page that shows a story's publication time shows the
+	// update time beside it. An issue's card shows the issue's date, and the
+	// desk's rows when a story goes live.
+	$seen = 0;
+	foreach ($tpl['widgets'] as $key => $widget) {
+		foreach (_test_mag_nodes($widget['tree']) as $box) {
+			$label = isset($box['props']['_label']) ? $box['props']['_label'] : (isset($box['props']['customName']) ? $box['props']['customName'] : '');
+			if ($label !== lang('Byline and Time') || !_test_mag_bound($box, 'publish_date')) continue;
+			$updated = _test_mag_bound($box, 'updated_at');
+			pg_assert_same(1, count($updated), $key . ' shows both times');
+			$seen++;
+		}
+	}
+	pg_assert_true($seen >= 3, 'the story page and the lists are read');
+	pg_assert_same(1, count(_test_mag_bound($tpl['widgets']['blog_post']['tree'], 'updated_at')), 'the story page has it');
+
+	$with = array_values(array_filter(_test_mag_samples(), function ($r) { return !empty($r['updated_at']); }));
+	pg_assert_same(1, count($with), 'one sample story shows it');
+	pg_assert_true(pg_record_update_stamp($with[0]['updated_at'], $with[0]['publish_date'], pg_design_template_now()) > 0, 'and it counts');
+}
+
+function test_magazine_story_carries_a_video()
+{
+	$tpl = _test_mag_tpl();
+	$controls = _test_mag_controls();
+	pg_assert_same(array('is' => 'video'), $controls['video']['rules']['kind'], 'the field takes a video only');
+	pg_assert_true(empty($controls['video']['office_use_only']), 'the author fills it in');
+
+	foreach ($tpl['widgets'] as $key => $widget) {
+		pg_assert_same($key === 'blog_post' ? 1 : 0, count(_test_mag_bound($widget['tree'], 'video__player')), $key . ' player');
+	}
+
+	// The player stands in the cover photo's figure, over its caption; the
+	// photo gives way only while there is a video to play.
+	$figure = null;
+	foreach (_test_mag_nodes($tpl['widgets']['blog_post']['tree']) as $n) {
+		if (isset($n['props']['tag']) && $n['props']['tag'] === 'figure' && _test_mag_bound($n, 'video__player')) $figure = $n;
+	}
+	pg_assert_true($figure !== null && count(_test_mag_bound($figure, 'image_caption')) === 1, 'the caption stays under the player');
+	$frames = array_values(array_filter(_test_mag_nodes($figure), function ($n) {
+		return isset($n['props']['_bindings']['show_if']) && $n['props']['_bindings']['show_if'] === 'video__player';
+	}));
+	pg_assert_same(1, count($frames), 'one part depends on the video');
+	pg_assert_same('empty', $frames[0]['props']['_bindParams']['show_if']['op'], 'it stands without one');
+	pg_assert_true(strpos(json_encode($frames[0]), '"src":"cover_image"') !== false, 'and it is the photo');
+
+	$with = array_values(array_filter(_test_mag_samples(), function ($r) { return !empty($r['video']); }));
+	pg_assert_same(1, count($with), 'one sample story has a video');
+	pg_assert_true(pg_video_address($with[0]['video']) !== null, 'and it plays');
+}

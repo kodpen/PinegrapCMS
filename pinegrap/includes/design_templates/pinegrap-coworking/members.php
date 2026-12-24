@@ -104,7 +104,6 @@ $catalog = array(
         lang('Your membership starts as soon as the order is paid; sign in with the address you bought it with to open the members\' pages.'),
         lang('Say your name at the front desk on your first day; it gives you the Wi-Fi password and shows you round.'),
         lang('A guest ticket comes by e-mail with its own code: show it at the front desk on the day of the event.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'memberships' => array(

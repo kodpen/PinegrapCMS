@@ -5,11 +5,12 @@ description: The file manager's "Where used" (explorer_file_usage): the sources 
 
 ## What does "Where used" scan?
 - `pg_explorer_handle_file_usage()` in `includes/explorer/handle_file_usage.php` (the `explorer_file_usage` case of `pg_explorer_handle()`), on demand only (`loadFileUsage()` in `view_folders.php`): no index helps. The file must be in a folder the person sees (`pg_explorer_folder_visible()`); an ERP document is refused before.
-- `files.name` is the address, so a LIKE on the name runs over: page regions (`pregion_content`, named by their page), common regions, dynamic regions, pages (`page_tree_code`, `page_tree_json`, `page_meta_tags`, `custom_jsonld`), styles (code, head, tree, custom CSS and JS), shared components (no link: no screen of their own), calendar events (`full_description`), e-mail campaigns (`body`, named by subject); with commerce on products and product groups; with ads on ads (content and caption).
+- `files.name` is the address, so a LIKE on the name runs over: page regions (`pregion_content`, named by their page), common regions, dynamic regions, pages (tree, meta tags, JSON-LD), styles, shared components (no link: no screen of their own), calendar events, e-mail campaigns (`body`, named by subject); with commerce products and product groups; with ads on ads (content, caption).
+- Every text column, and the form, menu, login region, short link and settings texts: `file-manager-where-used-texts.md`.
 - Which forms of the name are searched (encoded, a binned file's own name): `file-manager-where-used-names.md`.
-- Columns are probed with `SHOW COLUMNS` first, so a missing column or table is skipped. Settings (`og_default_image`, `organization_logo`, `app_icon`) are matched whole.
+- Columns are probed with `SHOW COLUMNS` first, so a missing column or table is skipped. Picture settings (`og_default_image`, `organization_logo`, `app_icon`) are matched whole.
 - Pages listing its folder: `document-archive-hunt.md`.
-- Gallery photos (all but the cover): `=` on `products_images_xref` / `product_groups_images_xref.file_name`, own groups (`pg_explorer_file_usage_gallery_sources()`).. Renames rewrite only settings and catalog photos (`ui/site-picture-rename.md`).
+- Gallery photos (all but the cover): `=` on `products_images_xref` / `product_groups_images_xref.file_name`, own groups. Renames rewrite only settings and catalog photos (`ui/site-picture-rename.md`).
 
 ## When does a hit link?
 - Every name is listed for anyone who sees the file's folder; `url` is given only when the target screen admits the viewer (`pg_explorer_file_usage_screen_open()`), else `''` and the JS prints plain text. Pages and page regions: `check_edit_access(page_folder)` (asked once per folder). Common and designer regions, classic styles (`edit_custom_style.php`): role <= 1. Dynamic regions: role 0. Products, product groups and their gallery photos: `USER_MANAGE_ECOMMERCE`. Ads: role < 3, or the ad's `ad_region_id` in `get_items_user_can_edit('ad_regions')`. Visual designer styles (`edit_system_style.php`) always link: `pg_designer_access()` admits roles 2-3 at content level.

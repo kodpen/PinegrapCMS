@@ -1420,7 +1420,7 @@ JS
 function test_workspace_flows_canvas_runs_list_failure_is_told()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'runsSide', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 function drawSettings() { K.clear(ui.side); runsSide(); }
 function openRun() {}
@@ -1433,7 +1433,8 @@ state = { flow: { id: 7 }, panel: 'runs', run: null, selected: null, outline: fa
     await settle();
     drawSettings();
     out.failed = textOf(ui.side);
-    var retry = buttonsOf(ui.side);
+    // The filters All, Open and Failed stand over the list.
+    var retry = buttonsOf(ui.side).filter(function (node) { return textOf(node).indexOf('fl_retry') !== -1; });
     out.buttons = retry.length;
     answers.push(function () { return Promise.resolve({ runs: [{ id: 31, flow_id: 7, status: 'done', version: 2, started_by: 4, started_at: 'a', finished_at: 'b' }], next: null }); });
 
@@ -1471,6 +1472,65 @@ JS
 	pg_assert_same(2, $result['calls'], 'read twice');
 }
 
+// A flow that starts on a join says over its runs how many wait for their
+// turn, read again as the list is; a flow with no number says nothing.
+function test_workspace_flows_canvas_runs_say_how_many_wait()
+{
+	$result = ws_flows_canvas_test_node(
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadRunList', 'sideRunList'),
+		<<<'JS'
+function drawSettings() { K.clear(ui.side); runsSide(); }
+function openRun() {}
+function keepFocus(work) { work(); }
+var list = function () { return { flow: 7, items: [], next: null, loading: false }; };
+state = { flow: { id: 7, status: 'live', starts_waiting: { count: 240, hourly: 60 } }, panel: 'runs', run: null, selected: null, outline: false, opening: {}, refocus: '', runs: list() };
+(async function () {
+    var out = {};
+
+    answers.push(function () { return Promise.resolve({ flow: { starts_waiting: { count: 180, hourly: 60 } } }); });
+    answers.push(function () { return Promise.resolve({ runs: [], next: null }); });
+    drawSettings();
+    out.opened = textOf(ui.side);
+    loadRuns(false);
+    await settle();
+    out.read = textOf(ui.side);
+    out.calls = calls.length;
+    state.flow.status = 'paused';
+    drawSettings();
+    out.paused = textOf(ui.side);
+    state.flow.starts_waiting = { count: 0, hourly: 60 };
+    drawSettings();
+    out.none = textOf(ui.side);
+    state.flow.starts_waiting = null;
+    state.runs = list();
+    answers.push(function () { return Promise.resolve({ runs: [], next: null }); });
+    loadRuns(false);
+    await settle();
+    out.other = calls.length - out.calls;
+
+    console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(is_array($result), 'the script printed its result');
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_contains('fl_runs_waiting 240 60', $result['opened']);
+	pg_assert_contains('fl_runs_waiting 180 60', $result['read'], 'the number of now');
+	pg_assert_same(2, $result['calls'], 'the flow and its runs');
+	pg_assert_contains('fl_runs_waiting_paused 180 60', $result['paused']);
+	pg_assert_false(strpos($result['none'], 'fl_runs_waiting') !== false, 'nobody waits');
+	pg_assert_same(1, $result['other'], 'a flow with no joins reads its runs alone');
+}
+
 // The two lists of runs in the side panel, the flow's and a count's, are read
 // and drawn by the same part: loading until the first answer, a page after
 // the other, a failed load told with its reason and a way to do the same load
@@ -1479,7 +1539,7 @@ JS
 function test_workspace_flows_canvas_both_run_lists_share_load_more_and_retry()
 {
 	$result = ws_flows_canvas_test_node(
-		array('loadRuns', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
+		array('loadRuns', 'loadStartsWaiting', 'noRunText', 'runsStatusLine', 'runsSide', 'loadCountRuns', 'countsSide', 'countRunLine', 'countShown', 'loadRunList', 'sideRunList'),
 		<<<'JS'
 var asked = [];
 K.api = function (action, query) {

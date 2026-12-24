@@ -52,6 +52,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * erase:  find     pg_privacy_erase_tables() finds the rows by contact_ids;
  *         scope    found through pg_privacy_erase_scope() (orders, forms,
  *                  ERP accounts) or the person's users;
+ *                  or, for what flows hold, pg_privacy_flow_scope();
  *         none     not reached by the erasure (Workspace records).
  *
  * @return array  key => column, merge, erase, optional table, type, mirror
@@ -74,11 +75,11 @@ function pg_contact_holders()
         'ws_ai_changes'                => array('column' => 'record_id', 'type' => array('record_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
         // A flow run about a contact, and what an open one goes on with: its
         // context, the values its boxes gave and the starts still queued.
-        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
-        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'scope'),
+        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'scope'),
         'ws_mail_conversations'        => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'none'),
         'ws_events'                    => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'ws_personal_plans'            => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -86,6 +87,8 @@ function pg_contact_holders()
         'lead_visits'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_journey'              => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_scores'               => array('column' => 'contact_id', 'merge' => 'drop', 'erase' => 'find'),
+        // Follows a merged contact by itself (pg_membership_activation_read()).
+        'membership_activations'       => array('column' => 'contact_id', 'merge' => 'keep', 'erase' => 'find'),
         'ws_wtable_cells'              => array('table' => 'ws_wtable_rows', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'ws_wtable_bin_cells'          => array('table' => 'ws_wtable_row_bin', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'cart_quotes'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -170,9 +173,74 @@ function pg_contact_merge_affiliate_code_lost(array $rows, array $earned)
 }
 
 /**
+ * The notes (Description) of a group of duplicates as one: the note of the
+ * contact that stays as it was typed, and under it, a blank line between,
+ * each other note that does not stand in one of them already. Two notes are
+ * compared without their outer blanks and whatever their line ends. Pure.
+ *
+ * @param array[] $rows the contact that stays first, then the merged ones, newest first
+ * @return string
+ */
+function pg_contact_merge_note(array $rows)
+{
+    $notes = array();
+
+    foreach ($rows as $row) {
+        $typed = (string) ($row['description'] ?? '');
+        $plain = trim(str_replace(array("\r\n", "\r"), "\n", $typed));
+
+        if ($plain === '') {
+            continue;
+        }
+
+        $within = function ($part, $whole) {
+            return strpos("\n\n" . $whole . "\n\n", "\n\n" . $part . "\n\n") !== false;
+        };
+
+        foreach ($notes as $place => $note) {
+            if ($within($plain, $note['plain'])) {
+                continue 2;
+            }
+
+            if ($within($note['plain'], $plain)) {
+                unset($notes[$place]);
+            }
+        }
+
+        $notes[] = array('typed' => $typed, 'plain' => $plain);
+    }
+
+    $notes = array_values($notes);
+
+    return (count($notes) === 1) ? $notes[0]['typed'] : implode("\n\n", array_column($notes, 'plain'));
+}
+
+/**
+ * Whether the notes of a group of duplicates, kept together
+ * (pg_contact_merge_note()), are longer than their column holds: a TEXT
+ * counts bytes, a VARCHAR letters. Pure.
+ *
+ * @param array[] $rows
+ * @param string  $type pg_schema_column_type('contacts', 'description')
+ * @return bool
+ */
+function pg_contact_merge_note_too_long(array $rows, $type)
+{
+    $note = pg_contact_merge_note($rows);
+    $bytes = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215);
+
+    if (isset($bytes[$type])) {
+        return strlen($note) > $bytes[$type];
+    }
+
+    return preg_match('/^(?:var)?char\((\d+)\)$/', (string) $type, $match) && (mb_strlen($note, 'UTF-8') > (int) $match[1]);
+}
+
+/**
  * Why a group of duplicates is not merged: more than one contact with a row
- * only one may hold ("erp", pg_contact_merge_conflicts()), or an affiliate
- * code that would name nobody any more ("affiliate").
+ * only one may hold ("erp", pg_contact_merge_conflicts()), an affiliate
+ * code that would name nobody any more ("affiliate"), or notes that do not
+ * fit their column together ("note").
  *
  * @param array $contacts rows of pg_contact_merge_select(), the whole group
  * @return array reasons, empty when the group may be merged
@@ -197,6 +265,10 @@ function pg_contact_merge_refused(array $contacts)
 
     if (pg_contact_merge_affiliate_code_lost($contacts, $earned)) {
         $reasons[] = 'affiliate';
+    }
+
+    if (pg_contact_merge_note_too_long($contacts, pg_schema_column_type('contacts', 'description'))) {
+        $reasons[] = 'note';
     }
 
     return $reasons;
@@ -226,6 +298,10 @@ function pg_contact_merge_notice($merged, array $refused)
 
     if (!empty($refused['affiliate'])) {
         $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.', 'vars' => pg_format_number($refused['affiliate'], 0)));
+    }
+
+    if (!empty($refused['note'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => pg_format_number($refused['note'], 0)));
     }
 
     return implode(' ', $notice);
@@ -685,7 +761,7 @@ function pg_contact_merge_optional_columns(array $present)
 {
     $columns = array();
 
-    foreach (array('iys_email_status', 'iys_sms_status') as $column) {
+    foreach (array('iys_email_status', 'iys_sms_status', 'opt_in_unasked') as $column) {
         if (!empty($present[$column])) {
             $columns[] = $column;
         }
@@ -964,7 +1040,8 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile)
  * empty date beside a member id is a membership without an end), the
  * affiliate registration with the best standing, the picture's address with
  * its file, each address, the tax number with its office, and the IYS
- * answers (pg_contact_merge_iys()). Pure.
+ * answers (pg_contact_merge_iys()). The note takes every other note under
+ * its own (pg_contact_merge_note()). Pure.
  *
  * @param array $keep
  * @param array $merged  newest first
@@ -994,7 +1071,16 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         $together = array_merge($together, $columns);
     }
 
-    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('iys_email_status', 'iys_sms_status')));
+    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('description', 'iys_email_status', 'iys_sms_status')));
+
+    if (array_key_exists('description', $keep) && !in_array('description', $exclude, true)) {
+        $note = pg_contact_merge_note(array_merge(array($keep), $merged));
+
+        // Nothing but blanks on every side is no change.
+        if (($note !== '') && ($note !== (string) $keep['description'])) {
+            $changed['description'] = $note;
+        }
+    }
 
     return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''));
 }
@@ -1317,6 +1403,7 @@ function pg_contact_merge_schema_columns()
     return array(
         'iys_email_status' => pg_schema_has('contacts', 'iys_email_status'),
         'iys_sms_status'   => pg_schema_has('contacts', 'iys_sms_status'),
+        'opt_in_unasked'   => pg_contact_unasked_ready(),
     );
 }
 
@@ -1623,29 +1710,21 @@ function merge_contacts($contacts, &$refused = array())
                 }
                 // sort the orphans to merge array by last modified
                 array_multisort($orphans_to_merge_sort_order, SORT_DESC, $orphans_to_merge);
-                // loop through orphans to merge to get the child's new opt in status,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // if the child's new opt in status is not already set to opt out,
-                    // and if this orphan's opt in status is set to opt out then set the child's new opt in status to be opt out
-                    if (($child['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $child['opt_in'] = 0;
-                    }
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
+                // the child's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($child), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
                 // The child's blank columns take the merged contacts' values
                 // (newest first), as in the branch without an account below:
                 // the merged rows are deleted, so a phone, tax id or picture
                 // only they held would be lost.
-                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'timestamp', 'user'));
+                $child_filled = pg_contact_merge_columns($child, $orphans_to_merge, array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp', 'user'));
                 // if the newest orphan is newer than the child then update the timestamp and last modified user
                 if ($orphans_to_merge[0]['timestamp'] > $child['timestamp']) {
                     $child['timestamp'] = $orphans_to_merge[0]['timestamp'];
                     $child['user'] = $orphans_to_merge[0]['user'];
                 }
-                pg_contact_merge_write($child['id'], array_column($orphans_to_merge, 'id'), $child_filled + array(
-                    'opt_in'    => $child['opt_in'],
+                pg_contact_merge_write($child['id'], array_column($orphans_to_merge, 'id'), $child_filled + $opt_in + array(
                     'timestamp' => $child['timestamp'],
                     'user'      => $child['user'],
                 ));
@@ -1689,19 +1768,12 @@ function merge_contacts($contacts, &$refused = array())
                 // the first value of the other orphans (newest first). An
                 // integer column at 0 counts as blank, so the picture's
                 // file_id is carried as well.
-                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'timestamp'));
-                // loop through orphans to merge to get the remaining orphan's new opt in status,
-                // and increment the merged contacts counter
-                foreach ($orphans_to_merge as $orphan_to_merge) {
-                    // get the remaining orphans new opt in status
-                    if (($remaining_orphan['opt_in'] != 0) && ($orphan_to_merge['opt_in'] == 0)) {
-                        $remaining_orphan['opt_in'] = 0;
-                    }
-                    // increment the merged contacts counter, this number will be used when outputting a notice to the user
-                    $merged_contacts_counter++;
-                }
-                pg_contact_merge_write($remaining_orphan['id'], array_column($orphans_to_merge, 'id'), $remaining_orphans_fields_to_update + array(
-                    'opt_in'    => $remaining_orphan['opt_in'],
+                $remaining_orphans_fields_to_update = pg_contact_merge_columns($remaining_orphan, array_values($orphans_to_merge), array('id', 'user_id', 'opt_in', 'opt_in_unasked', 'timestamp'));
+                // the remaining orphan's new opt-in status, a refusal of any of them first
+                $opt_in = pg_contact_merged_opt_in(array_merge(array($remaining_orphan), $orphans_to_merge));
+                // the merged contacts counter is used when outputting a notice to the user
+                $merged_contacts_counter += count($orphans_to_merge);
+                pg_contact_merge_write($remaining_orphan['id'], array_column($orphans_to_merge, 'id'), $remaining_orphans_fields_to_update + $opt_in + array(
                     'timestamp' => $remaining_orphan['timestamp'],
                 ));
             }
@@ -2169,8 +2241,16 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     } else {
         // The form asks for no opt-in, so the new contact starts opted out; the
         // other contacts of the address keep theirs.
-        db("INSERT INTO contacts (first_name, last_name, mobile_phone, email_address, opt_in, file_id, user, timestamp)
-            VALUES ('" . e($first) . "', '" . e($last) . "', '" . e($phone) . "', '" . e((string) $user['user_email']) . "', '" . pg_consent_contact_opt_in(false, true, 0) . "', '" . $file_id . "', '" . $user_id . "', UNIX_TIMESTAMP())");
+        db("INSERT INTO contacts
+            SET
+                first_name = '" . e($first) . "',
+                last_name = '" . e($last) . "',
+                mobile_phone = '" . e($phone) . "',
+                email_address = '" . e((string) $user['user_email']) . "',
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                file_id = '" . $file_id . "',
+                user = '" . $user_id . "',
+                timestamp = UNIX_TIMESTAMP()");
 
         $contact_id = (int) mysqli_insert_id(db::$con);
 
@@ -2420,6 +2500,73 @@ function pg_checkout_fill_contact_tax(int $contact_id, string $number, string $o
     db("UPDATE contacts
         SET " . implode(', ', $set) . ", user = '" . $user_id . "', timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $contact_id . "' AND tax_number = ''");
+
+    $filled = mysqli_affected_rows(db::$con) > 0;
+
+    if ($filled && $audit) {
+        pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
+    }
+
+    return $filled;
+}
+
+/**
+ * The phone a checkout writes onto a contact card that is not updated from
+ * the billing block, because the layout has no "Update my contact info" box.
+ * Only a card without a phone takes the one typed at checkout, or the next
+ * order asks for it again. Where the box was drawn and left unticked, it is
+ * the buyer's answer and nothing is written; a form that does not say
+ * whether it drew the box writes nothing either. Cut to the column. Pure.
+ *
+ * @param array  $card   The contact row (business_phone)
+ * @param string $phone  Typed at checkout
+ * @param mixed  $box    The posted update_contact_displayed: 'false' for a
+ *                       form without the box
+ * @return array  Column => value to write; empty when nothing is written
+ */
+function pg_checkout_contact_phone_fill(array $card, string $phone, $box): array
+{
+    $phone = mb_substr(trim($phone), 0, 50);
+
+    if (($box !== 'false') || ($phone === '') || (trim((string) ($card['business_phone'] ?? '')) !== '')) {
+        return array();
+    }
+
+    return array('business_phone' => $phone);
+}
+
+/**
+ * Writes what pg_checkout_contact_phone_fill() decides onto the checkout's
+ * contact card.
+ *
+ * @param int    $contact_id
+ * @param string $phone    Typed at checkout
+ * @param mixed  $box      The posted update_contact_displayed
+ * @param int    $user_id  The signed-in customer, recorded as the card's last editor
+ * @param bool   $audit    False for a contact this request made, whose create
+ *                         line is written once it is filled in
+ * @return bool  True when the card took the phone
+ */
+function pg_checkout_fill_contact_phone(int $contact_id, string $phone, $box, int $user_id, bool $audit = true): bool
+{
+    if ($contact_id <= 0) {
+        return false;
+    }
+
+    $card = db_item("SELECT business_phone FROM contacts WHERE id = '" . $contact_id . "'");
+    $fill = is_array($card) ? pg_checkout_contact_phone_fill($card, $phone, $box) : array();
+
+    if ($fill === array()) {
+        return false;
+    }
+
+    $audit_before = $audit ? pg_audit_fetch('contacts', $contact_id) : array();
+
+    // The empty-phone condition again: a card that took a phone since it was
+    // read keeps it.
+    db("UPDATE contacts
+        SET business_phone = '" . e($fill['business_phone']) . "', user = '" . $user_id . "', timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $contact_id . "' AND (business_phone IS NULL OR TRIM(business_phone) = '')");
 
     $filled = mysqli_affected_rows(db::$con) > 0;
 

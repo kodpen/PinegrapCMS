@@ -69,7 +69,9 @@ function pg_ap_reply_ref($reply_to, $site)
     $prefix = $urls['id'] . '/';
 
     if (strpos($reply_to, $prefix) === 0) {
-        if (preg_match('#^([prc])/([1-9][0-9]{0,9})$#', substr($reply_to, strlen($prefix)), $match)) {
+        // A page or a record by any of its addresses, "/2" and on once put
+        // back; a comment has one.
+        if (preg_match('#^([prc])/([1-9][0-9]{0,9})$#', substr(pg_ap_object_base($reply_to), strlen($prefix)), $match)) {
             return array('kind' => $match[1], 'id' => (int) $match[2]);
         }
 
@@ -447,13 +449,7 @@ function pg_ap_reply_stored($comment_id, $thread, $page, $settings, $name, $text
     }
 
     if ($published === '1') {
-        if (($item_type === 'submitted_form') && ($settings['submitter_email_page_id'] > 0)) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($settings['watcher_email_page_id'] > 0) {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 
     if (function_exists('pg_page_cache_mark_dirty')) {

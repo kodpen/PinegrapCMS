@@ -802,7 +802,7 @@ function pg_record_revision_form_value($list)
  * @param bool  $rich       true for the values of a rich-text area
  * @return string plain text, to be escaped where printed
  */
-function pg_record_revision_value_text($list, $file_names, $rich = false)
+function pg_record_revision_value_text($list, $file_names, $rich = false, $max = 300)
 {
     $parts = array();
 
@@ -823,7 +823,48 @@ function pg_record_revision_value_text($list, $file_names, $rich = false)
 
     $text = implode(', ', $parts);
 
-    return (mb_strlen($text) > 300) ? mb_substr($text, 0, 300) . '…' : $text;
+    return (($max > 0) && (mb_strlen($text) > $max)) ? mb_substr($text, 0, $max) . '…' : $text;
+}
+
+/**
+ * Two whole texts as Compare shows them side by side: a short one whole, of
+ * long ones the part that differs with a little of what surrounds it. Cut at
+ * their start, a line added at the end of an article read the same on both
+ * sides. Pure.
+ *
+ * @param string $old
+ * @param string $new
+ * @return string[] the two excerpts
+ */
+function pg_record_revision_excerpts($old, $new)
+{
+    $texts = array((string) $old, (string) $new);
+
+    if (((mb_strlen($texts[0]) <= 300) && (mb_strlen($texts[1]) <= 300)) || ($texts[0] === $texts[1])) {
+        return array_map(function ($text) {
+            return (mb_strlen($text) > 300) ? mb_substr($text, 0, 300) . '…' : $text;
+        }, $texts);
+    }
+
+    // Whole characters both begin with, then both end with.
+    $same = strspn($texts[0] ^ $texts[1], "\0");
+    $head = mb_strlen(mb_strcut($texts[0], 0, $same, 'UTF-8'), 'UTF-8');
+    $rest = array(mb_substr($texts[0], $head), mb_substr($texts[1], $head));
+    $same = strspn(strrev($rest[0]) ^ strrev($rest[1]), "\0");
+
+    // A tail that begins inside a character begins at the next one.
+    while (($same > 0) && ((ord($rest[0][strlen($rest[0]) - $same]) & 0xC0) === 0x80)) {
+        $same--;
+    }
+
+    $tail = ($same > 0) ? mb_strlen(substr($rest[0], -$same), 'UTF-8') : 0;
+    $from = max(0, $head - 80);
+
+    return array_map(function ($text) use ($from, $tail) {
+        $end = min(mb_strlen($text), mb_strlen($text) - $tail + 80, $from + 1000);
+
+        return (($from > 0) ? '…' : '') . mb_substr($text, $from, $end - $from) . (($end < mb_strlen($text)) ? '…' : '');
+    }, $texts);
 }
 
 /**
@@ -996,7 +1037,7 @@ function pg_record_revision_load($liveform, $form_id, $page_id, $revision, $fill
             $value = pg_record_revision_form_value(isset($values[$id]) ? $values[$id] : array());
 
             if ($field['type'] === 'text area' && (int) $field['wysiwyg'] === 1 && is_string($value)) {
-                $value = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($value, 'staff'));
+                $value = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($value, 'editor'));
             }
 
             $liveform->assign_field_value($field['id'], prepare_form_data_for_output($value, $field['type'], false));
@@ -1226,8 +1267,9 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
     $out = '';
 
     foreach ($rows as $row) {
-        $old = pg_record_revision_value_text($row['revision'], $names, !empty($row['rich']));
-        $new = pg_record_revision_value_text($row['current'], $names, !empty($row['rich']));
+        list($old, $new) = pg_record_revision_excerpts(
+            pg_record_revision_value_text($row['revision'], $names, !empty($row['rich']), 0),
+            pg_record_revision_value_text($row['current'], $names, !empty($row['rich']), 0));
 
         $out .=
             '<tr>
@@ -1398,7 +1440,7 @@ function pg_record_revision_restore_values($form_id, $page_id, $revision)
                 array(
                     (string) $form_id,
                     (string) (int) $field_id,
-                    ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'staff') : $row['data'],
+                    ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'editor') : $row['data'],
                     $row['name'],
                     $row['type'],
                 ));

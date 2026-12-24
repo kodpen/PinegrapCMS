@@ -106,8 +106,8 @@ function test_reader_language_queue_notice()
 // cancelled order in the language it was placed in.
 function test_reader_language_store_credit()
 {
-	reader_language_test_inside('pg_credit_mail_send', '$values = pg_site_lang(', 'pg_credit_kinds()', 'the source\'s name');
-	reader_language_test_inside('pg_credit_mail_send', '$values = pg_site_lang(', 'get_absolute_time(', 'the last day');
+	reader_language_test_inside('pg_credit_mail_content', '$values = pg_site_lang(', 'pg_credit_kinds()', 'the source\'s name');
+	reader_language_test_inside('pg_credit_mail_content', '$values = pg_site_lang(', 'get_absolute_time(', 'the last day');
 	reader_language_test_inside('pg_credit_refund_cancel_mail', '$mail = pg_order_mail_lang($order,', "'Your refund for order #{var:1}'", 'the subject');
 	reader_language_test_inside('pg_credit_refund_cancel_mail', '$mail = pg_order_mail_lang($order,', 'pg_credit_refund_cancel_mail_body(', 'the body');
 

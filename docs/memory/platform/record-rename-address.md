@@ -11,11 +11,11 @@ module: record_old_address
 ## When is an old name kept?
 - Only for a complete record whose earlier name was not empty and differs from the new one (`pg_record_old_address_kept()`). A draft was never on the site.
 - A complete record made incomplete keeps the name it leaves with (`pg_record_old_address_taken_off()`, from `pg_record_revision_after()` for a collection, from the list's Status for any form), so a title changed before it comes back loses no address. Before, that rename was a draft's and the old address answered 404.
-- One row per name of a record. At most 20 a record (`PG_RECORD_OLD_ADDRESS_MAX`): the oldest go.
+- One row per name of a record; a name it keeps already is not written again. At most 20 a record (`PG_RECORD_OLD_ADDRESS_MAX`): the oldest go, but the first stays: the feed's guid (`designer/form-feed-item-guid-enclosure.md`).
 - There is no backfill: names are kept from the upgrade on. Import redirects stay short links (`import-redirects.md`).
 
 ## Which name wins?
-- A live name always does. A record that takes a name removes that name's old rows on the same form page, whether it is a rename back or another record taking it. Every lookup asks the live names first.
+- A live name always does. A complete record that takes a name removes the old rows other records of the form page have for it. Its own row stays, and the old-name lookup skips a record's own live name, so no address is sent on to itself (#19064). A draft removes none: before (#19469), a draft saved under a renamed record's old title turned that record's old address into a 404. Every lookup asks the live names first.
 
 ## How does an old name answer?
 - `pg_record_old_address_record()` joins `forms`, so a row whose record is gone, is a draft or has no code answers as an unknown name. When two records held the name, the newest row wins.

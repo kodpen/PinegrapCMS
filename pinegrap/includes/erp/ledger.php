@@ -352,6 +352,54 @@ function erp_account_refresh_balance($account_id)
 }
 
 /**
+ * The statement's rows with the supplier's own number beside the store's on
+ * each purchase invoice: "PGFA2026000000004 (ABC-118)". The supplier, who is
+ * sent the reconciliation letter, knows the paper by that number alone. Pure.
+ *
+ * @param array $rows     erp_account_transactions rows
+ * @param array $numbers  erp_invoices id => supplier_invoice_no
+ * @return array
+ */
+function erp_statement_supplier_numbers(array $rows, array $numbers)
+{
+    foreach ($rows as $index => $row) {
+        $number = ((string) $row['doc_type'] === 'invoice') ? trim((string) ($numbers[(int) $row['doc_id']] ?? '')) : '';
+        $description = trim((string) $row['description']);
+
+        if (($number === '') || ($number === $description)) {
+            continue;
+        }
+
+        $rows[$index]['description'] = ($description === '') ? $number : $description . ' (' . $number . ')';
+    }
+
+    return $rows;
+}
+
+/**
+ * The statement's rows with a receipt or payment that was recorded without a
+ * description named by its kind and number ("Payment #12"): the
+ * reconciliation letter showed it as an amount with nothing beside it. Pure.
+ *
+ * @param array $rows  erp_account_transactions rows
+ * @return array
+ */
+function erp_statement_money_words(array $rows)
+{
+    $words = array('payment' => lang('Payment'), 'collection' => lang('Receipt'));
+
+    foreach ($rows as $index => $row) {
+        $word = $words[(string) $row['doc_type']] ?? '';
+
+        if (($word !== '') && (trim((string) $row['description']) === '')) {
+            $rows[$index]['description'] = $word . ' #' . (int) $row['doc_id'];
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * An account's movements with a running balance.
  *
  * Ordered the way the ledger is keyed (date, then id) so the running figure is
@@ -383,6 +431,13 @@ function erp_account_statement($account_id, $from = '', $to = '')
     }
 
     $rows = (array) db_items("SELECT * FROM erp_account_transactions WHERE " . $where . " ORDER BY doc_date ASC, id ASC");
+
+    $numbers = array();
+    foreach ((array) db_items("SELECT id, supplier_invoice_no FROM erp_invoices
+        WHERE account_id = '" . $account_id . "' AND direction = 'purchase' AND supplier_invoice_no <> ''") as $invoice) {
+        $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
+    }
+    $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));
 
     $running = $opening;
     foreach ($rows as $index => $row) {

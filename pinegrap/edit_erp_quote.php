@@ -363,13 +363,15 @@ if ($editable) {
     $rows = '';
     $taxes = erp_quote_tax_split($quote);
     $has_tax2 = ($taxes['tax2'] !== 0);
-    foreach (erp_quote_editor_rows($quote) as $line) {
+    $quote_rows = erp_quote_editor_rows($quote);
+    $codes = erp_line_product_codes($quote_rows);
+    foreach ($quote_rows as $line) {
         $amounts = erp_quote_line_amounts($line);
         $rows .= '
             <tr>
                 <td>' . (int) $line['line_no'] . '</td>
-                <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . '</td>
-                <td class="text-end">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td style="min-width:14rem">' . h((string) $line['description']) . ((trim((string) ($line['product_name'] ?? '')) !== '' && (trim((string) $line['product_name']) !== trim((string) $line['description']))) ? '<div class="small fg-secondary">' . h((string) $line['product_name']) . '</div>' : '') . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description']) . '</td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end">' . $money($line['unit_price']) . '</td>
                 <td class="text-end">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>
                 <td class="text-end">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>

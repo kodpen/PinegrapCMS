@@ -279,7 +279,7 @@ function test_stock_taken_cancel_and_restore_call_the_put_back()
 	$update = strpos($cancel, "status              = 'cancelled'");
 	$put_back = strpos($cancel, 'pg_order_stock_put_back(');
 
-	pg_assert_contains('$put_stock_back = null)', $cancel, 'sixth parameter, default null');
+	pg_assert_contains('$attempt_refund = null, $put_stock_back = null,', $cancel, 'sixth parameter, default null');
 	pg_assert_true(($update !== false) && ($put_back > $update), 'after the guarded status write');
 	pg_assert_true($put_back < strpos($cancel, '_send_order_cancellation_email('), 'before the mail');
 	pg_assert_contains('pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))', $cancel);
@@ -289,7 +289,7 @@ function test_stock_taken_cancel_and_restore_call_the_put_back()
 
 	$api = stock_taken_test_function('includes/api/resources/orders.php', 'api_orders_update');
 	pg_assert_contains("isset(\$params['put_stock_back']) ? (bool)\$params['put_stock_back'] : null", $api);
-	pg_assert_contains(', null, $put_stock_back)', $api);
+	pg_assert_contains(', null, $put_stock_back,', $api);
 	pg_assert_contains("array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool'", stock_taken_test_source('includes/api/schema.php'));
 }
 
@@ -336,7 +336,7 @@ function test_stock_taken_bundle_row_moves_no_stock()
 	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
 	pg_assert_contains('pg_stock_row_moves_stock($row[\'inventory\'], $row[\'bundle\'])', $again, 'the restore leaves a bundle alone');
 
-	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_units');
+	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_orders_stock_put_back_rows');
 	pg_assert_contains('pg_stock_row_moves_stock($item[\'inventory\'], $item[\'bundle\'])', $preview, 'the cancel box counts as the put-back');
 
 	pg_assert_same(0, pg_order_stock_put_back_preview(array(

@@ -230,8 +230,25 @@ if (!isset($_POST['submit'])) {
 
         $approves_itself = pg_aff_approves_itself(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_code);
 
+        // An application that waits and is sent again as it stands is
+        // stored, but asks nobody anew: no confirmation, no request.
+        $application_unchanged = false;
+
         // if a contact was found, update contact
         if ($contact_id != '') {
+            $stored_contact = db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'");
+
+            if (is_array($stored_contact)) {
+                $stored_contact['affiliate_earned'] = $existing_code_earned;
+                $posted_application = array();
+
+                foreach (array_keys(pg_aff_prefill(null)) as $name) {
+                    $posted_application[$name] = $liveform->get_field_value($name);
+                }
+
+                $application_unchanged = pg_aff_is_waiting($stored_contact) && pg_aff_same_application($stored_contact, $posted_application);
+            }
+
             // if the program approves by itself or contact is already approved, set contact to be approved
             if ($approves_itself || ($existing_affiliate_approved == 1)) {
                 $affiliate_approved = 1;
@@ -453,33 +470,36 @@ if (!isset($_POST['submit'])) {
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_name'] = $liveform->get_field_value('affiliate_name');
         $_SESSION['software']['affiliate_sign_up_confirmation']['affiliate_website'] = $liveform->get_field_value('affiliate_website');
         
-        // prepare body for affiliate sign up confirmation e-mail
-        if ($next_page_id) {
-            require_once(dirname(__FILE__) . '/get_page_content.php');
-            $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
-        } else {
-            $body = pg_consent_without_notice(function () {
-                return get_affiliate_sign_up_confirmation_screen(true);
-            });
+        if (!$application_unchanged) {
+            // prepare body for affiliate sign up confirmation e-mail
+            if ($next_page_id) {
+                require_once(dirname(__FILE__) . '/get_page_content.php');
+                $body = get_page_content($next_page_id, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+            } else {
+                $body = pg_consent_without_notice(function () {
+                    return get_affiliate_sign_up_confirmation_screen(true);
+                });
+            }
+
+            // Queued, like the two below: the application is stored, so the
+            // applicant does not wait on the mail server, and an e-mail it
+            // refuses is tried again.
+            email(array(
+                'to' => $liveform->get_field_value('email_address'),
+                'bcc' => AFFILIATE_EMAIL_ADDRESS,
+                'from_name' => ORGANIZATION_NAME,
+                'from_email_address' => EMAIL_ADDRESS,
+                'subject' => lang('Affiliate Sign Up Confirmation'),
+                'format' => 'html',
+                'body' => $body,
+                'source' => 'account',
+                'queue' => true));
         }
 
-        // Queued, like the two below: the application is stored, so the
-        // applicant does not wait on the mail server, and an e-mail it
-        // refuses is tried again.
-        email(array(
-            'to' => $liveform->get_field_value('email_address'),
-            'bcc' => AFFILIATE_EMAIL_ADDRESS,
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject' => lang('Affiliate Sign Up Confirmation'),
-            'format' => 'html',
-            'body' => $body,
-            'source' => 'account',
-            'queue' => true));
-
         // A new affiliate is welcomed (automatic approval) or put to the
-        // staff; an approved one who sent the form again gets neither.
-        $second_mail = pg_aff_sign_up_mail($approves_itself, $existing_affiliate_approved);
+        // staff; an approved one who sent the form again gets neither, nor does
+        // a waiting one who changed nothing.
+        $second_mail = $application_unchanged ? '' : pg_aff_sign_up_mail($approves_itself, $existing_affiliate_approved);
 
         if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen
@@ -560,7 +580,9 @@ if (!isset($_POST['submit'])) {
         } elseif ($widget_cfg !== null) {
             $confirmed = new liveform('affiliate_sign_up_form');
             $confirmed->assign_field_value('screen', 'confirm');
-            $confirmed->add_notice(pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
+            $confirmed->add_notice($application_unchanged
+                ? pg_aff_waiting_notice()
+                : pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($current_page_id));
 
         // else a next page was not supplied, so forward user to general screen

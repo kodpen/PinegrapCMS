@@ -5,11 +5,11 @@ module: install_owed
 ---
 
 ## Why?
-- Owner (2026-11-30): a dev installation stopped with a server time-out. Before #12603 one request ran every version after the 2021.3 dump; a cut lost the last steps silently.
+- Owner (2026-11-30): an installation stopped with a server time-out. Before #12603 one request ran every version; a cut lost the last steps.
 - Now no request of a new installation runs more versions than fit `install_pause_budget()` (#12603, `release/upgrade-runner-behavior.md`), and the last steps are owed from the moment the site is in place (#12632).
 
 ## What are the last steps, and where are they kept?
-- The list is `pg_install_owed_keys()` (site name, first-day switches, secure settings (`install-secure-settings.md`), new dashboard, new-site marker, design template's note, shipping e-mail, sample pictures, the Design step's purpose and "later", `install-design-step.md`).
+- The list is `pg_install_owed_keys()` (site name, first-day switches, secure settings (`install-secure-settings.md`), new dashboard, new-site marker, design template's note, shipping e-mail, sample pictures, closed to search engines (`new-site-closed-to-search.md`), the Design step's purpose and "later", `install-design-step.md`).
 - When the site is in place (phase `upgrade`), `pg_install_owed_new()` writes what they need into `data/temp/restore.json` under `owed` (starter language, site name, user id, the template's choices). Never the password.
 - A backup is owed only the new dashboard of an administrator the installer created; with a design template the shipping e-mail is the template request's (`pg_install_owed_pending()`).
 
@@ -24,7 +24,7 @@ module: install_owed
 
 ## When is the template paid; does the panel send to the run?
 - Rule (architect, agent channel 272): a design template is owed until it is installed or given up after a day; its note having been written does not count.
-- Rule (architect, agent channel 272): versions done, state in phase `upgrade`, something owed: an administrator opening a panel screen is sent once a session to the installer. Detail: `install-owed-panel.md`.
+- Same ruling: versions done, state in phase `upgrade`, something owed: an administrator opening a panel screen is sent once a session to the installer. Detail: `install-owed-panel.md`.
 
 ## What does the screen do when a request is cut?
 - The installation's id is written into the session before the stream starts (`session_write_close()` + `session_start()`): a killed request never writes its session.

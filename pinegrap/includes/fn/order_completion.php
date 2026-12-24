@@ -3697,6 +3697,51 @@ function pg_order_form_data_type($field_type, $wysiwyg)
 }
 
 /**
+ * A submitted form field's value filled from the order and the unit's
+ * product form (pg_order_line_fill()), as the form itself stores it: a date,
+ * date and time or time field takes the ISO form, not the text the site
+ * prints, which another date format would read as another day. A date field
+ * takes the date of a date with a time, a date and time field midnight of a
+ * date alone. Text that is no date or time as a whole stays as it is.
+ *
+ * @param string     $content
+ * @param array      $variable_fields pg_order_line_variable_fields()
+ * @param array|null $product_form    the unit's product form fields, null for none
+ * @param string     $field_type      form_fields.type of the field written to
+ * @return string
+ */
+function pg_order_line_fill_field($content, array $variable_fields, $product_form, $field_type)
+{
+    if (!in_array($field_type, array('date', 'date and time', 'time'), true)) {
+        return pg_order_line_fill($content, $variable_fields, $product_form);
+    }
+
+    // The format of a variable that stands alone (^^pickup^^%%d.m.Y%%) is for
+    // a reader; without it the variable is printed as the site reads it back.
+    $content = preg_replace('/^\s*(\^\^[^^]+\^\^)%%.*%%\s*$/s', '$1', (string) $content);
+    $value = pg_order_line_fill($content, $variable_fields, $product_form);
+
+    if ($field_type == 'time') {
+        // validate_time() finds a time inside a longer text too.
+        $is_time = preg_match('/^\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_time($value);
+
+        return $is_time ? (string) prepare_form_data_for_input($value, 'time') : $value;
+    }
+
+    if (validate_date($value)) {
+        return (string) prepare_form_data_for_input($value, 'date') . (($field_type == 'date and time') ? ' 00:00' : '');
+    }
+
+    if (preg_match('/^\s*[\d.,\/-]+[T ]\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_date_and_time(trim($value))) {
+        $value = (string) prepare_form_data_for_input(trim($value), 'date and time');
+
+        return ($field_type == 'date') ? substr($value, 0, 10) : $value;
+    }
+
+    return $value;
+}
+
+/**
  * For a line whose product updates a submitted form: finds the oldest
  * submitted form of the product's custom form page whose "where" field holds
  * the line's "where" value (variables filled from the order and the unit's
@@ -3723,9 +3768,18 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
     $where_value = $line['submit_form_update_where_value'];
 
     // The "where" value may name the order's or the product form's values
-    // (a reference code the buyer typed).
+    // (a reference code the buyer typed). A date is looked for as the form
+    // stores it, and as the printed text an order wrote before.
+    $where_stored = '';
+
     if ($where_value != '') {
-        $where_value = pg_order_line_fill($where_value, $variable_fields, $product_form);
+        $where_content = $where_value;
+        $where_value = pg_order_line_fill($where_content, $variable_fields, $product_form);
+
+        if ($where_field != 'reference_code') {
+            $where_type = (string) db_value("SELECT type FROM form_fields WHERE id = '" . e($where_field) . "'");
+            $where_stored = pg_order_line_fill_field($where_content, $variable_fields, $product_form, $where_type);
+        }
     }
 
     if ($where_field == 'reference_code') {
@@ -3736,6 +3790,8 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         // A blank value also matches a form without the field.
         if ($where_value == '') {
             $sql_where = "(($field_value = '') OR ($field_value IS NULL))";
+        } elseif ($where_stored !== $where_value) {
+            $sql_where = "($field_value IN ('" . e($where_stored) . "', '" . e($where_value) . "'))";
         } else {
             $sql_where = "($field_value = '" . e($where_value) . "')";
         }
@@ -3798,7 +3854,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         }
 
         if ($value == '') {
-            $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
+            $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
         }
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
@@ -4067,7 +4123,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             continue;
         }
 
-        $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
+        $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
 
@@ -4475,13 +4531,7 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
 
         send_comment_email_to_administrators($comment_id);
 
-        if ($form_item_view && ($page['comments_submitter_email_page_id'] != '0')) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($page['comments_watcher_email_page_id'] != '0') {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 }
 

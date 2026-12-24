@@ -90,22 +90,23 @@ function pg_waiting_join_input($post, $place, $ask_priority = false, $takes_book
 
 /**
  * Whether a press of Take a number repeats the one before: the number this
- * browser (or kiosk) took a moment ago for the same service still waits
- * today. Then that number is given again instead of a second one: two
- * presses, or a form sent again, never take two. Pure but for the zone.
+ * browser (or kiosk) took a moment ago for the same service still waits.
+ * Then that number is given again instead of a second one: two presses,
+ * or a form sent again, never take two. Pure but for the zone.
  *
  * @param array|null $kept    the number held in the session, as its row
  * @param string     $service the service asked for now
+ * @param array      $place   pg_waiting_place_get()
  * @param int        $now
  * @return bool
  */
-function pg_waiting_take_repeated($kept, $service, $now)
+function pg_waiting_take_repeated($kept, $service, $place, $now)
 {
     if (!is_array($kept) || (($kept['state'] ?? '') !== 'waiting') || ((string) ($kept['service'] ?? '') !== (string) $service)) {
         return false;
     }
 
-    return ((int) $kept['day'] === pg_waiting_today($now)) && ((int) $now - (int) $kept['joined_at'] <= PG_WAITING_REPEAT_SECONDS);
+    return in_array((int) $kept['day'], pg_waiting_place_queue_days($place, $now), true) && ((int) $now - (int) $kept['joined_at'] <= PG_WAITING_REPEAT_SECONDS);
 }
 
 /**
@@ -367,15 +368,15 @@ function pg_waiting_join_ahead($waiting, $service, $priority, $booking_at, $now,
 }
 
 /**
- * The numbers waiting at a place today, as the order rules take them.
+ * The numbers waiting at a place now, as the order rules take them.
  *
- * @param int $place_id
- * @param int $day
+ * @param int   $place_id
+ * @param int[] $days     pg_waiting_place_queue_days()
  * @return array list of array(id, service, joined_at, priority, booking_at, moved_back, called_at, notices)
  */
-function pg_waiting_place_waiting($place_id, $day)
+function pg_waiting_place_waiting($place_id, $days)
 {
-    return (array) db_items("SELECT id, service, joined_at, priority, booking_at, moved_back, called_at, notices FROM waiting_tickets WHERE place_id = '" . (int) $place_id . "' AND state = 'waiting' AND day = '" . (int) $day . "'");
+    return (array) db_items("SELECT id, service, joined_at, priority, booking_at, moved_back, called_at, notices FROM waiting_tickets WHERE place_id = '" . (int) $place_id . "' AND state = 'waiting' AND " . pg_waiting_queue_days_sql($days));
 }
 
 /**
@@ -431,7 +432,7 @@ function pg_waiting_take_check($place, $values, $way, $now)
         return $result;
     }
 
-    $day = pg_waiting_today($now);
+    $day = pg_waiting_place_day($place, $now);
     $letter = '';
 
     foreach ($place['services'] as $service) {
@@ -440,7 +441,7 @@ function pg_waiting_take_check($place, $values, $way, $now)
         }
     }
 
-    $waiting = pg_waiting_place_waiting($place['id'], $day);
+    $waiting = pg_waiting_place_waiting($place['id'], pg_waiting_place_queue_days($place, $now));
     $grace = (int) $place['settings']['grace_minutes'] * 60;
     $ahead = pg_waiting_join_ahead($waiting, $values['service'], (string) ($values['priority'] ?? ''), 0, $now, $grace);
     $taken = (int) db_value("SELECT COUNT(*) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . $day . "'");
@@ -484,22 +485,39 @@ function pg_waiting_take_notices($ahead, $setting, $booking_at, $now, $grace_sec
     return pg_waiting_ahead_due((int) $ahead, $setting, 0) ? pg_waiting_notice_bit('ahead') : 0;
 }
 
+/**
+ * The highest number of a service that the next one follows
+ * (pg_waiting_next_count()), 0 when it starts at 001: a new number and one
+ * sent here from another service both ask it.
+ *
+ * @param array  $place   pg_waiting_place_get()
+ * @param string $service
+ * @param int    $now
+ * @param int    $own_day the day the number is written with, 0 for the place's
+ * @return int
+ */
+function pg_waiting_last_number($place, $service, $now, $own_day = 0)
+{
+    return (int) db_value("SELECT MAX(number) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND service = '" . e((string) $service) . "' AND "
+        . pg_waiting_counted_days_sql(pg_waiting_place_queue_days($place, $now), $own_day));
+}
+
 /** Seconds a new number waits for another one of the place to be written. */
 const PG_WAITING_TAKE_LOCK_WAIT = 10;
 
 /**
- * The name of the lock a place's new numbers of a day are given under.
- * GET_LOCK names belong to the whole database server, so the name carries
- * the database. Pure.
+ * The name of the lock a place's new numbers are given under: one for the
+ * place, whatever the day, so two people pressing at the stroke of midnight
+ * do not get the same number. GET_LOCK names belong to the whole database
+ * server, so the name carries the database. Pure.
  *
  * @param string $database
  * @param int    $place_id
- * @param int    $day      pg_waiting_today()
  * @return string at most 64 characters
  */
-function pg_waiting_take_lock_name($database, $place_id, $day)
+function pg_waiting_take_lock_name($database, $place_id)
 {
-    return 'pg_waiting_take_' . md5((string) $database . ':' . (int) $place_id . ':' . (int) $day);
+    return 'pg_waiting_take_' . md5((string) $database . ':' . (int) $place_id);
 }
 
 /**
@@ -520,14 +538,15 @@ function pg_waiting_take_lock_name($database, $place_id, $day)
  */
 function pg_waiting_take($place, $values, $way, $now = null)
 {
-    $now = ($now === null) ? time() : (int) $now;
-    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'], pg_waiting_today($now))) . "'";
+    $lock = "'" . e(pg_waiting_take_lock_name(DB_DATABASE, $place['id'])) . "'";
 
     if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_TAKE_LOCK_WAIT . ")") !== 1) {
         return array('ok' => false, 'error' => 'write', 'id' => 0, 'token' => '', 'number' => '');
     }
 
-    $taken = pg_waiting_take_write($place, $values, $way, $now);
+    // The clock is read once it is this number's turn, so the numbers of a
+    // place follow each other over midnight too.
+    $taken = pg_waiting_take_write($place, $values, $way, ($now === null) ? time() : (int) $now);
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
     $ahead = $taken['ahead'];
@@ -544,9 +563,9 @@ function pg_waiting_take($place, $values, $way, $now = null)
 }
 
 /**
- * Checks and writes a new number, under pg_waiting_take()'s lock. The day's
- * count is the service's last plus one; a number moved here from another
- * service meanwhile meets it on the unique key and it takes the next count.
+ * Checks and writes a new number, under pg_waiting_take()'s lock. The count
+ * is the service's last plus one (pg_waiting_last_number()); a number
+ * moved here from another service meanwhile meets it on the unique key and it takes the next count.
  *
  * @param array  $place
  * @param array  $values
@@ -574,7 +593,7 @@ function pg_waiting_take_write($place, $values, $way, $now)
     $written = false;
 
     for ($try = 0; $try < 5; $try++) {
-        $count = pg_waiting_next_count(db_value("SELECT MAX(number) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . $day . "' AND service = '" . e($values['service']) . "'"));
+        $count = pg_waiting_next_count(pg_waiting_last_number($place, $values['service'], $now));
         $written = db_q("INSERT INTO waiting_tickets (place_id, service, letter, day, number, state, source, priority, booking_id, booking_at, party_size, notices, joined_at, name, phone, email) VALUES (?, ?, ?, ?, ?, 'waiting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array(
             (int) $place['id'], $values['service'], $letter, $day, $count, $way, (string) ($values['priority'] ?? ''), $booking ? (int) $booking['id'] : 0, $booking ? (int) $booking['start_at'] : 0,
             (int) $values['party_size'], $notices, $now, $values['name'], $values['phone'], $values['email'],
@@ -633,13 +652,15 @@ function pg_waiting_ticket_status($ticket, $place, $now = null)
     $minutes = null;
     $desk = '';
 
-    // A number left waiting on an earlier day is no longer called.
-    if (($state === 'waiting') && ((int) $ticket['day'] !== pg_waiting_today($now))) {
+    $days = pg_waiting_place_queue_days($place, $now);
+
+    // A number left waiting when the place closed is no longer called.
+    if (($state === 'waiting') && !in_array((int) $ticket['day'], $days, true)) {
         $state = 'left';
     }
 
     if ($state === 'waiting') {
-        $ahead = pg_waiting_ahead(pg_waiting_place_waiting($ticket['place_id'], $ticket['day']), $ticket['id'], (int) $place['settings']['grace_minutes'] * 60);
+        $ahead = pg_waiting_ahead(pg_waiting_place_waiting($ticket['place_id'], $days), $ticket['id'], (int) $place['settings']['grace_minutes'] * 60);
         $minutes = pg_waiting_estimate_minutes(pg_waiting_estimate($place, $ticket['service'], (int) $ahead, $now));
     } elseif ($state === 'called') {
         $desk = (string) db_value("SELECT name FROM waiting_desks WHERE id = '" . (int) $ticket['desk_id'] . "'");
@@ -707,7 +728,7 @@ function pg_waiting_leave($ticket, $place, $now = null)
 function pg_waiting_notify_ahead($place, $service, $now = null)
 {
     $now = ($now === null) ? time() : (int) $now;
-    $waiting = pg_waiting_place_waiting($place['id'], pg_waiting_today($now));
+    $waiting = pg_waiting_place_waiting($place['id'], pg_waiting_place_queue_days($place, $now));
     $grace = (int) $place['settings']['grace_minutes'] * 60;
     $told = 0;
 

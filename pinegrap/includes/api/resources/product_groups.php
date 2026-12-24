@@ -1063,6 +1063,12 @@ function api_product_groups_variant_sets_create($params) {
 
 	}
 
+	if (!function_exists('pg_pb_new_product_zone_ids')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+	}
+
 	$owner_id = (int)$app['owner']['id'];
 
 	$common = api_products_create_defaults($owner_id);
@@ -1086,7 +1092,8 @@ function api_product_groups_variant_sets_create($params) {
 		'meta_description'  => isset($params['meta_description']) ? (string)$params['meta_description'] : '',
 		'attribute_meta'    => api_product_group_variant_axes($variants),
 		'common'            => $common,
-		'zone_ids'          => array(),
+		// Every zone, as the product screen's builder ticks them.
+		'zone_ids'          => pg_pb_new_product_zone_ids(),
 		'price_base'        => array_key_exists('price', $params) ? $params['price'] : 0,
 		'price_rules'       => $rules,
 		'variants'          => $variants

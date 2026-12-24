@@ -55,3 +55,52 @@ function test_express_order_code_submit_asked_before_the_update()
 	pg_assert_true(($asked !== false) && ($asked < $update), 'asked before the update block');
 	pg_assert_true(($notice !== false) && ($notice > $else), 'the notice is in the branch of a code that is kept');
 }
+
+// Draws the box on a visit: $posted is what the visitor's last submit of the
+// page left in the session (null for a first visit), $stored the order's code.
+function _eo_offer_code_drawn($posted, $stored)
+{
+	$saved_session = isset($_SESSION) ? $_SESSION : null;
+	$saved_request = $_REQUEST;
+	$_SESSION = array();
+	$_REQUEST = ($posted === null) ? array() : array('special_offer_code' => $posted);
+	try {
+		$lf = new liveform('express_order_code_test');
+		if ($posted !== null) {
+			$lf->add_fields_to_session();
+		}
+		_eo_prefill_offer_code($lf, array('special_offer_code' => $stored));
+		$drawn = $lf->get_field_value('special_offer_code');
+	} finally {
+		$_REQUEST = $saved_request;
+		if ($saved_session === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $saved_session;
+		}
+	}
+	return $drawn;
+}
+
+// The box carries the code the order holds, so the first press of "Complete
+// Order" does not read an empty box as the code taken out.
+function test_express_order_code_box_shows_the_orders_code()
+{
+	pg_assert_same('YAZ', _eo_offer_code_drawn(null, 'YAZ'), 'a code applied in the cart');
+	pg_assert_same('YAZ', _eo_offer_code_drawn('', 'YAZ'), 'applied in the cart after a visit with an empty box');
+	pg_assert_same('', _eo_offer_code_drawn('', ''), 'a code emptied by hand does not come back');
+	pg_assert_same('', _eo_offer_code_drawn('YAZ', ''), 'a code taken out in the cart leaves the box');
+	pg_assert_same('', _eo_offer_code_drawn(null, null), 'no order row');
+
+	pg_assert_false(pg_express_order_code_changed(_eo_offer_code_drawn('', 'YAZ'), 'YAZ'), 'the purchase goes through with the code');
+}
+
+function test_express_order_code_box_is_filled_with_the_billing_fields()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	$start = (int) strpos($source, 'function _eo_prefill_billing_fields(');
+	$body = substr($source, $start, (int) strpos($source, 'function _eo_prefill_billing_boxes(') - $start);
+
+	pg_assert_contains('referral_source_code, special_offer_code', $body, 'the code is read with the order');
+	pg_assert_contains('_eo_prefill_offer_code($lf, $order);', $body, 'and put in the box');
+}

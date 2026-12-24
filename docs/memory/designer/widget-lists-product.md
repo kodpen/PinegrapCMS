@@ -31,5 +31,5 @@ module: widgets_lists_product
 - Palette "Lists in a record": three more items; starters are real elements (`_sdProductListStarter()`): images as `col` pictures in a `row g-2`, attributes as `dt`/`dd` in a `dl.row`, related products as cards in a `row g-3` with `limit: 4`. The list panel shows no field row for a source without an arg. `_swBindLabel()` names a row token in every kind.
 
 ## What is not done yet?
-- A variant picked on the page (`pg_civ_variants.js`) redraws only the cross-sell part; other lists show the product the page opened with.
+- A picked variant redraws the cross-sell part, the quantity prices and the attributes ([[variant-switch-list-boxes]]); images do not.
 - Group images (`product_groups_images_xref`), keywords, the products of a group: not offered. A browser round is owed.

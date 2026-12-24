@@ -4304,7 +4304,7 @@ function ws_api_message_read_receipts_schema()
 // One read receipt given.
 function ws_api_message_read_receipt_schema()
 {
-    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?');
+    return array('user_id' => 'integer', 'name' => 'string', 'read_at' => 'datetime?', 'before_change' => 'boolean');
 }
 
 // What ws_api_messages_mention_invite() answers.
@@ -4357,7 +4357,7 @@ function ws_api_message_read_receipts($people)
     return array(
         'listed' => true,
         'read'   => array_map(function ($entry) use ($brief) {
-            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0));
+            return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
     );
@@ -5233,9 +5233,25 @@ function ws_api_messages_ack_request($params)
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
 
-    api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+    if (!empty($params['again'])) {
+        if (!$on) {
+            api_fail_validation(lang('again cannot be combined with on false.'), 'again');
+        }
 
-    $result = ws_ack_request($viewer, $message, $on);
+        $checked = ws_ack_again_check($viewer, $message);
+
+        if (!$checked['ok']) {
+            api_fail(409, 'conflict', $checked['error']);
+        }
+
+        api_dry_run_stop('requested', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => true, 'again' => true, 'user_ids' => $checked['user_ids']));
+
+        $result = ws_ack_again($viewer, $message);
+    } else {
+        api_dry_run_stop($on ? 'requested' : 'withdrawn', 'workspace_read_receipt', array('message_id' => (int) $message['id'], 'on' => $on));
+
+        $result = ws_ack_request($viewer, $message, $on);
+    }
 
     if (!$result['ok']) {
         api_fail(403, 'forbidden', $result['error']);
@@ -5880,8 +5896,9 @@ function ws_api_approvals_agent_decide($viewer, $agent, $approval, $params)
  * @param string[]   $warnings
  * @param array|null $known what a list read for all its tasks at once: links
  *                          (ws_task_links_map()), time (ws_task_time_totals()),
- *                          waiting (ws_task_delegation_waiting_map()) and
- *                          working (ws_task_delegation_open_map()); null reads
+ *                          waiting (ws_task_delegation_waiting_map()),
+ *                          working (ws_task_delegation_open_map()) and
+ *                          field_lines (ws_task_field_lines()); null reads
  *                          them for this task
  * @return array
  */
@@ -5961,6 +5978,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'            => (object) ws_task_field_values($task),
+        // The ones "On the card", as the board read's cards have them.
+        'field_line'        => ws_api_task_field_line(isset($known['field_lines']) ? ($known['field_lines'][$id] ?? array()) : (ws_task_field_lines(array($task))[$id] ?? array())),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -6014,6 +6033,7 @@ function ws_api_task_schema()
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
         'fields'            => 'object',
+        'field_line'        => array(ws_api_task_field_line_schema()),
         'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
@@ -6049,6 +6069,7 @@ function ws_api_tasks_known($ids)
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
         'labels'  => ws_task_labels_map($ids),
+        'field_lines' => empty($ids) ? array() : ws_task_field_lines((array) db_items("SELECT id, channel_id, fields FROM ws_tasks WHERE fields IS NOT NULL AND id IN (" . implode(',', array_map('intval', $ids)) . ")")),
     );
 }
 

@@ -233,7 +233,7 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '2.1.6',
+    'version'     => '2.1.8',
     // Switched on at the first Publish where they are off: the forms the
     // reservation, private dining and contact pages are, the shop the gift
     // cards are sold in, the map of the getting-here page and the calendars
@@ -249,20 +249,7 @@ return array(
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
-    'booking'     => array(
-        'services' => array(
-            array('name' => lang('Table for two'), 'minutes' => 90, 'price' => 0),
-            array('name' => lang('Table for four'), 'minutes' => 120, 'price' => 0),
-        ),
-        'staff'    => array('hours' => array(
-            2 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-            3 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-            4 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-            5 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-            6 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-            7 => array(array('12:00', '15:00'), array('18:00', '22:00')),
-        )),
-    ),
+    'booking'     => $chefs_table_booking,
     'framework'   => 'bootstrap5',
     'order'       => 109,
     'icon'        => 'bi-egg-fried',

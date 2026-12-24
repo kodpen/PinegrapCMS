@@ -43,8 +43,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
  *                         | approval_answered (somebody outside the team answered: approval_guests.php)
  *                         | task_note (a note on a task one is on: task_work.php)
+ *                         | task_taken (somebody took over a task of one's: task_taken.php)
  *                         | task_reminder | task_overdue | meeting_soon (reminders.php)
  *                         | plan_reminder (personal_plans.php)
+ *                         | timer_kept (a timer of one's was left running and its time is kept
+ *                           as not billable: task_time.php)
  *                         | calendar_refused (a task moved in one's own calendar could not
  *                           be moved and was written back: calendar_sync.php)
  *                         | flow_finished (a run of one's flow ended: flow_runs.php)
@@ -71,6 +74,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           or a poll: interact.php)
  *                         | call (a call rings one in a conversation of two, or one
  *                           started in a group of one's: call_notice.php)
+ *                         | leave_entered, leave_changed, leave_removed (a leave on the plan, by
+ *                           somebody else than the one told: leave_told.php)
  * @param array  $data     channel_id, message_id, task_id, note_id, event_id, actor_id; quiet: no device banner;
  *                         batch: the device is queued but not woken here - the caller
  *                         tells many people in a row and calls ws_push_batch_done();
@@ -670,6 +675,9 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-check2-square',
             );
 
+        case 'task_taken':
+            return ws_task_taken_describe($viewer, $row);
+
         case 'completed':
             return array(
                 'title' => lang(array('string' => '{var:1} finished a task you created', 'vars' => $actor)),
@@ -1153,6 +1161,10 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-calendar-x',
             );
 
+        // A forgotten timer of the person's was stopped (task_time.php).
+        case 'timer_kept':
+            return ws_task_time_inbox_describe($row, $task, $base);
+
         // A meeting with a video call is about to start (reminders.php). The
         // line opens the item on the calendar, where Join is; the inbox list
         // also offers the link itself (join).
@@ -1182,6 +1194,12 @@ function ws_inbox_describe($viewer, $row)
         // The reminder of the person's own plan (personal_plans.php).
         case 'plan_reminder':
             return ws_personal_plan_inbox_describe($viewer, $row, $base);
+
+        // A leave of the person, or one they entered for somebody (leave_told.php).
+        case 'leave_entered':
+        case 'leave_changed':
+        case 'leave_removed':
+            return ws_leave_inbox_describe($row, $actor, $base);
     }
 
     return array('title' => lang('Workspace'), 'body' => '', 'url' => $base . 'workspace.php', 'icon' => 'bi-bell');

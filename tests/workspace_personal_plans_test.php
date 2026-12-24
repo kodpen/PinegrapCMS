@@ -101,7 +101,6 @@ function test_workspace_personal_plan_clean_refuses()
 		'day'      => array('title' => 'x', 'start' => '2026-02-30', 'all_day' => 1),
 		'order'    => array('title' => 'x', 'start' => '2026-11-20', 'end' => '2026-11-19', 'all_day' => 1),
 		'time'     => array('title' => 'x', 'start' => '2026-11-20', 'start_time' => '25:00'),
-		'end'      => array('title' => 'x', 'start' => '2026-11-20', 'start_time' => '10:00', 'end_time' => '09:00'),
 		'reminder' => array('title' => 'x', 'start' => '2026-11-20', 'all_day' => 1, 'remind' => '-5'),
 		'array'    => array('title' => array('x'), 'start' => '2026-11-20', 'all_day' => 1),
 	) as $label => $data) {

@@ -30,6 +30,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 ## Clusters
 
+- `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
 - `cookie-consent-*`: 6 files.
 - `get-file-*`: 6 files.
@@ -37,6 +38,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `install-baseline-*`: 9 files.
 - `maintenance-mode-*`: 6 files.
 - `messages-area-*`: 8 files.
+- `new-site-*`: 6 files.
 - `object-storage-*`: 8 files.
 - `office-docx-*`: 29 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 7 files.

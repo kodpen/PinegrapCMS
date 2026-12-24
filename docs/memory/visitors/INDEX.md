@@ -59,7 +59,7 @@
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-issues-speed-hunt.md: Bug hunt of the SEO issues list and the page speed reports (2026-12-13): duplicate counts from live pages only, a JSON-LD @type list read; what read clean
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
-- seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, the home page never orphan
+- seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, a record off the site, home never orphan
 - seo-links-hunt.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - seo-record-audit-rows.md: Where a record's SEO audit is stored (seo_record, kind record in seo_issue and seo_link, step 11.0.311) and what clears it when the record is deleted for good
 - seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
@@ -78,6 +78,7 @@
 - translation-index-verdict.md: The "reviewed" policy's one rule for a translated page's robots meta, alternates and sitemap.xml: only the page's own words count; no kept answer means not offered; what drops or keeps it [decision: decisions-made-product-38.md, decisions-made-schema-66.md]
 - translation-item-verdict.md: The reviewed policy's kept answer for an item address below a page (/blog-detay/<item>): page_item_translations, who writes, reads and drops it, the schema probe (#13081) [decision: decisions-made-schema-66.md]
 - translation-source-save.md: How a Languages and Translation save tells a changed source language: both sides resolved (an empty setting is the panel language), so an unchanged save keeps the kept index answers
+- visit-last-campaign.md: Which campaign names a visit that met two (the last), utm_medium=email beside the code on campaign e-mail links, what the cookie, Lead sources, short links and an edited campaign do with it (#19620) [decision: decisions-made-product-24.md]
 - visit-without-page.md: A visit that showed no page (404, redirect, closed page) keeps an empty landing_page_name; not a home page entrance (#14789); the Visits tile says how many (#14805) [decision: decisions-made-product-200.md]
 - visitor-channel-rule.md: The channel of a visit (paid, email, ai, organic, social, referral, direct), the search-engine table of init_tracking() and the ENUM step that appended today's engines [decision: decisions-made-schema-10.md]
 - visitor-counter-dedup-key.md: Why http_referer is not part of the visitor dedup key in init_tracking(), how the visitor IP is resolved, and the defensive user_agent column probe (2026.2.5).

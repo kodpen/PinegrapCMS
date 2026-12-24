@@ -196,16 +196,17 @@ function test_calendar_small_month_is_what_the_dashboard_card_draws()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
 	pg_assert_contains('$days = pg_calendar_small_month_days($events, $start_year, $start_month);', $source);
-	pg_assert_contains('$event_end_date = ($by_day || $output_minimal_calendar) ?', $source, 'the card knows the last day');
+	pg_assert_contains('$last_day_known = $by_day || $output_minimal_calendar || $site_by_day;', $source, 'the card asks for the last day');
+	pg_assert_contains('$event_end_date = $last_day_known ? pg_calendar_occurrence_last_day(', $source, 'the card knows the last day');
 }
 
 function test_calendar_month_is_only_the_panel_screens()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
 
-	// The site's pages and its calendar widget (no user is handed in) keep an
-	// event on its first day, the dashboard's small table its own markup; a
-	// panel user's rows carry the event's last day, as the screen's.
+	// The site's pages (no user is handed in) and the dashboard's small table
+	// keep their own markup, the calendar widget's rows an event on its first
+	// day; a panel user's rows carry the event's last day, as the screen's.
 	pg_assert_contains("\$by_day = \$user && !\$output_minimal_calendar && (\$view != 'upcoming');", $source);
 	$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("get_calendar(\$calendar_id ?: '', \$calendars, 'upcoming', 'published', '',", $widget);

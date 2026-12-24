@@ -69,7 +69,7 @@ function settings_accounting_fold_test_names($html)
 function test_settings_accounting_fold_order_and_names()
 {
 	pg_assert_same(
-		array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'late-fee', 'efatura-threshold', 'stock-plan', 'erp-templates'),
+		array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates'),
 		pg_accounting_fold_order(),
 		'the ERP\'s six rows first, the module\'s other cards after'
 	);
@@ -85,7 +85,7 @@ function test_settings_accounting_fold_order_and_names()
 
 	pg_assert_same(
 		array(lang('Documents'), lang('Sales'), lang('Web orders'), lang('Customer accounts'), lang('Foreign currency'), lang('Reminders and notices'),
-			lang('E-Invoice'), lang('Accounting rules'), lang('Late payment fee'), lang('e-Fatura threshold'), lang('Stock planning'), lang('Document templates')),
+			lang('E-Invoice'), lang('Accounting rules'), lang('Late payment fee'), lang('Small remainders'), lang('e-Fatura threshold'), lang('Stock planning'), lang('Document templates')),
 		$names,
 		'the rows\' names in sentence case'
 	);
@@ -171,6 +171,10 @@ function test_settings_accounting_fold_short_rows_lines()
 	pg_assert_same(lang('No fee'), pg_accounting_fold_late_fee(0, '0')['line'], 'no fee');
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_accounting_fold_late_fee(0, '0')['pill'], 'off');
 
+	pg_assert_same(lang(array('string' => 'Closed by hand up to {var:1}', 'vars' => array('5.00'))), pg_accounting_fold_remainder(500, '5.00')['line'], 'the largest remainder');
+	pg_assert_same(lang('No remainder is closed'), pg_accounting_fold_remainder(0, '0.00')['line'], 'none');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_accounting_fold_remainder(0, '0.00')['pill'], 'off without a limit');
+
 	pg_assert_same(lang(array('string' => 'Internet sales {var:1} · all sales {var:2}', 'vars' => array('4.000.000 ₺', lang('off')))), pg_accounting_fold_threshold(400000000, 0, '4.000.000 ₺', '0 ₺')['line'], 'one warning off');
 	pg_assert_same(lang('No warning'), pg_accounting_fold_threshold(0, 0, '0', '0')['line'], 'both off');
 
@@ -202,7 +206,7 @@ function test_settings_accounting_fold_the_cut()
 	$cut = array(
 		'pgset-erp' => array('erp_default_series', 'erp_number_style', 'erp_tax_name', 'erp_tax2_name', 'erp_web_address', 'erp_default_due_days'),
 		'pgset-erp-sales' => array('erp_walkin_account_id', 'local_sale_prices', 'erp_stock_documents'),
-		'pgset-erp-orders' => array('erp_auto_invoice_on', 'erp_auto_invoice_min_total', 'erp_auto_invoice_tax_number_only', 'erp_auto_invoice_marketplace', 'erp_invoice_mail_auto', 'erp_invoice_mail_message', 'erp_shipping_tax'),
+		'pgset-erp-orders' => array('erp_auto_invoice_on', 'erp_auto_invoice_min_total', 'erp_auto_invoice_tax_number_only', 'erp_auto_invoice_marketplace', 'erp_books_start_date', 'erp_invoice_mail_auto', 'erp_invoice_mail_message', 'erp_shipping_tax'),
 		'pgset-erp-accounts' => array('erp_credit_limit_mode', 'erp_storefront_account_prices', 'erp_open_account_payment'),
 		'pgset-erp-currency' => array('erp_fx_enabled', 'erp_fx_auto_diff'),
 		'pgset-erp-notices' => array('erp_overdue_notify_days', 'erp_overdue_notify_frequency', 'erp_overdue_notify_hour', 'erp_overdue_notify_panel', 'erp_overdue_notify_email', 'erp_overdue_notify_push', 'erp_overdue_notify_customer', 'erp_overdue_notify_recipients', 'erp_notify_collections', 'erp_notify_collection_min', 'erp_notify_low_stock', 'erp_notify_quote_expiry', 'erp_notify_quote_expiry_days', 'erp_quote_expiry_followup'),
@@ -238,7 +242,7 @@ function test_settings_accounting_fold_registry_and_search()
 	$accounting = substr($source, $start, strpos($source, "\n        ),\n", $start) - $start);
 	$order = array();
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		$at = strpos($accounting, "'" . $id . "' ");
 		pg_assert_true($at !== false, $id . ' is a section');
 		pg_assert_true(substr_count($accounting, "'" . $id . "' ") === 2, $id . ' has its keywords');
@@ -269,7 +273,7 @@ function test_settings_accounting_fold_names_stay()
 {
 	$pane = settings_accounting_fold_test_source('includes/settings/accounting.php');
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		pg_assert_contains('<div id="' . $id . '" class="pg-set-card">', $pane, $id . ' keeps its card inside its row');
 	}
 

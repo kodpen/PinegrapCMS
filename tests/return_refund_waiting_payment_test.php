@@ -47,8 +47,8 @@ function test_return_refund_waiting_payment_plan_and_refusal()
 
 	pg_assert_contains('pg_return_refund_payment_waiting($order)', $plan);
 	pg_assert_contains("'payment_waiting'", $plan);
-	pg_assert_contains('pg_return_refund_waiting_text()', pg_test_function_source('pg_return_refund'));
-	pg_assert_contains('pg_return_refund_waiting_text()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'));
+	pg_assert_contains('pg_return_refund_waiting_text($plan)', pg_test_function_source('pg_return_refund'));
+	pg_assert_contains('pg_return_refund_waiting_text($refund_plan)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'));
 }
 
 // The most a recorded refund may give: the payment part and the gift card part

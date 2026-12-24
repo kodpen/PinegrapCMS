@@ -4,7 +4,7 @@ description: Every panel page's background polls (bell count, heartbeat, sitemap
 ---
 
 ## Which background calls does every panel page make?
-- `check_unread_notifications` on load and every 20 s (it also answers a Workspace call's rings, and looks every 5 s while a call is live: `workspace/calls-ring-card.md`), `user_online_check` (heartbeat) on load and every 50 s, `sitemap_check` once on load; all through `api.php` (`backend.src.js`).
+- `check_unread_notifications` on load and every 20 s (it also answers a Workspace call's rings, and looks every 5 s while a call is live: `workspace/calls-ring-card.md`; every 10 s in the one tab in front whose Assistant column watches the screen: `workspace/assistant-screen-mcp.md`), `user_online_check` (heartbeat) on load and every 50 s, `sitemap_check` once on load; all through `api.php` (`backend.src.js`).
 
 ## Why do their handlers call `session_write_close()`?
 - PHP's file session runs one request of a session at a time. These handlers only read `$_SESSION`, but held the lock to the end, so a screen opened just after load, or from another panel tab, waited 90-150 ms behind a poll (#6078, PR #6124).

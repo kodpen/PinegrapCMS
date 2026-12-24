@@ -139,7 +139,7 @@ function test_submitted_form_complete_is_shared()
 	$actions = substr($actions, 0, strpos($actions, "\n}\n"));
 	pg_assert_true(strpos($actions, 'pg_send_custom_form_notifications(') !== false && strpos($actions, 'pg_application_entry_record(') !== false, 'a completed record sends its e-mails and its programme entry');
 
-	$quick = substr($list, strpos($list, 'function pg_submitted_form_quick_update('));
+	$quick = substr($list, strpos($list, 'function pg_submitted_form_quick_write('));
 	$quick = substr($quick, 0, strpos($quick, "\n}\n"));
 	pg_assert_true(strpos($quick, 'pg_submitted_form_complete(') !== false, 'the list completes through it');
 

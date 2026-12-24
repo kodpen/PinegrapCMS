@@ -502,7 +502,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 
     $reductions = array();
 
-    foreach ((array) db_items("SELECT invoice_id, doc_date, amount FROM erp_settlements WHERE invoice_id IN (" . $ids . ")") as $row) {
+    foreach ((array) db_items(erp_remainder_late_fee_sql($ids)) as $row) {
         $reductions[(int) $row['invoice_id']][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
     }
 

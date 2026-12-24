@@ -181,7 +181,7 @@ function test_law_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-law');
 	_tpl_threads_check_no_fixed_block('pinegrap-law', array(
-		'consultation_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
+		'consultation_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'post_comments' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'consultation_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
@@ -196,7 +196,8 @@ function test_law_comment_threads()
 	foreach (array('consultation_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the client\'s own');
 	}
-	_tpl_threads_check_email_card('pinegrap-law', 'email_comment', 'email_reply', array('blog_post', 'consultation_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-law', 'email_comment', 'email_reply', array('consultation_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-law', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 function test_law_google_reviews()

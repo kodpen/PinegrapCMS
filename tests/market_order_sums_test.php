@@ -27,7 +27,8 @@ function test_market_sums_vat_uninvoiced_orders()
 {
 	$source = pg_test_market_sums_source('includes/erp/vat_report.php');
 
-	pg_assert_true(strpos($source, "pg_order_base_sql(erp_profit_order_left_sql('COALESCE(orders.tax, 0)'") !== false, 'the tax is read in base');
+	pg_assert_true(strpos($source, "\$tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)'") !== false, 'the tax left after a refund');
+	pg_assert_true(strpos($source, 'pg_order_base_sql($tax)') !== false, 'the tax is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(COALESCE(orders.tax, 0))'), 'no plain sum of the tax');
 }
 

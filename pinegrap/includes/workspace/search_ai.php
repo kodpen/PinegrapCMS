@@ -537,9 +537,8 @@ function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = 
     $query = trim((string) $query);
 
     if ($query !== '') {
-        $like = e(escape_like($query));
         $number = ltrim($query, '#');
-        $where[] = "(products.name LIKE '%" . $like . "%' OR products.short_description LIKE '%" . $like . "%'"
+        $where[] = "(" . pg_product_search_sql($query)
             . (preg_match('/^[0-9]{1,10}$/', $number) ? " OR products.id = '" . (int) $number . "'" : '') . ")";
     }
 
@@ -1310,7 +1309,7 @@ function ws_search_ai_message_where($words, $times)
     $words = trim((string) $words);
 
     if ($words !== '') {
-        $where[] = '(' . ws_text_like_sql('body', $words) . (function_exists('ws_voice_search_or') ? ws_voice_search_or(e(escape_like($words))) : '') . ')';
+        $where[] = '(' . ws_palette_text_sql('body', $words) . (function_exists('ws_voice_search_or') ? ws_voice_search_or(e(escape_like($words))) : '') . ')';
     }
 
     if ((int) $times['start'] > 0) {

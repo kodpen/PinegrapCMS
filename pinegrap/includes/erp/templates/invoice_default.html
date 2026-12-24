@@ -31,9 +31,12 @@
            .is_internet_sale .payment_method_label .payment_date
            .shipment_date .carrier_title .carrier_vkn .web_address .notes
            .is_purchase .supplier_invoice_no .supplier_invoice_date
-  lines    (list) .no .description .quantity .unit .unit_name .unit_price .discount
+  lines    (list) .no .description .product_code .quantity .unit .unit_name
+           .unit_price .discount
            .has_discount .base .tax_rate .tax .total .withholding
            .tax2_rate .tax2
+  product_code is the product's code (Product ID / SKU) as it is today; empty
+  on a line without a product and where the description already says it.
   The totals box adds up to the grand total: shipping and surcharge are
   invoice lines inside the subtotal, so .shipping_total and .surcharge_total
   only say how much of it they are and are not printed as rows of their own.
@@ -44,7 +47,8 @@
            .has_withholding .has_tax2
   label    .invoice_no .invoice_date .due_date .returned_invoice .order_no
            .order .currency .exchange_rate .exchange_rate_date .tax_id .account_tax_id
-           .tax_office .bill_to .description .quantity .unit_price .discount
+           .tax_office .bill_to .description .product_code .quantity
+           .unit_price .discount
            .taxable_amount .vat .vat_amount .total .no_lines .subtotal
            .shipping .surcharge .vat_total .grand_total .grand_total_base
            .gift_card .internet_sale .sale_address .payment_method
@@ -180,7 +184,7 @@
         {{#lines}}
         <tr>
             <td class="c no">{{no}}</td>
-            <td>{{description}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
+            <td>{{description}}{{#product_code}}<div class="muted"><span dir="ltr">{{product_code}}</span></div>{{/product_code}}{{#withholding}}<div class="muted">{{withholding}}</div>{{/withholding}}</td>
             <td class="n">{{quantity}}</td>
             <td class="n">{{unit_price}}</td>
             <td class="n">{{#has_discount}}&minus;{{discount}}{{/has_discount}}</td>

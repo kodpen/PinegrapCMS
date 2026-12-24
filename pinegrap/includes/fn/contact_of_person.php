@@ -21,24 +21,182 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The words of a name as they are compared: without accents, letter case,
- * dots and dashes, so "AYŞE Yılmaz" and "Ayse Yilmaz" are the same. Pure.
+ * dots and dashes, so "AYŞE Yılmaz" and "Ayse Yilmaz" are the same. Letters
+ * are not read across alphabets. Pure.
  *
  * @param mixed $name
+ * @param bool  $two_letters an umlaut as German spells it out ("Mueller")
  * @return string[]
  */
-function pg_person_name_words($name)
+function pg_person_name_words($name, $two_letters = false)
 {
+    // Accented letters the address table (pg_transliterate_to_ascii()) lacks:
+    // a server without intl knows only these and the table's.
+    static $letters = array(
+        'ő' => 'o', 'Ő' => 'o', 'ű' => 'u', 'Ű' => 'u', 'ů' => 'u', 'Ů' => 'u', 'ą' => 'a', 'Ą' => 'a',
+        'ę' => 'e', 'Ę' => 'e', 'ė' => 'e', 'Ė' => 'e', 'ě' => 'e', 'Ě' => 'e', 'į' => 'i', 'Į' => 'i',
+        'ų' => 'u', 'Ų' => 'u', 'ă' => 'a', 'Ă' => 'a', 'ș' => 's', 'Ș' => 's', 'ț' => 't', 'Ț' => 't',
+        'ţ' => 't', 'Ţ' => 't', 'ľ' => 'l', 'Ľ' => 'l', 'ļ' => 'l', 'Ļ' => 'l', 'ķ' => 'k', 'Ķ' => 'k',
+        'ņ' => 'n', 'Ņ' => 'n', 'ģ' => 'g', 'Ģ' => 'g', 'ð' => 'd', 'Ð' => 'd', 'þ' => 'th', 'Þ' => 'th',
+        'ё' => 'е', 'Ё' => 'е', 'ά' => 'α', 'Ά' => 'α', 'έ' => 'ε', 'Έ' => 'ε', 'ή' => 'η', 'Ή' => 'η',
+        'ί' => 'ι', 'Ί' => 'ι', 'ό' => 'ο', 'Ό' => 'ο', 'ύ' => 'υ', 'Ύ' => 'υ', 'ώ' => 'ω', 'Ώ' => 'ω');
+
     $name = is_scalar($name) ? (string) $name : '';
-    $name = mb_strtolower(pg_transliterate_to_ascii(str_replace(array('İ', 'ı'), array('I', 'i'), $name)), 'UTF-8');
+    $normalizer = class_exists('Normalizer');
+
+    // One form of a letter: "é" may come as "e" and an accent after it, and
+    // Japanese and Latin letters in a full and a half width.
+    if ($normalizer) {
+        $name = Normalizer::normalize($name, Normalizer::FORM_KC) ?: $name;
+    }
+
+    if ($two_letters) {
+        $name = strtr($name, array('ä' => 'ae', 'Ä' => 'ae', 'ö' => 'oe', 'Ö' => 'oe', 'ü' => 'ue', 'Ü' => 'ue', 'ø' => 'oe', 'Ø' => 'oe', 'å' => 'aa', 'Å' => 'aa'));
+    }
+
+    $name = mb_strtolower(pg_transliterate_to_ascii(strtr($name, $letters)), 'UTF-8');
+
+    // Greek writes the last s of a word differently.
+    $name = str_replace('ς', 'σ', $name);
+
+    // The accents of every other letter. In these alphabets a mark is left
+    // out at will; elsewhere (й, Indic vowels) it is part of the letter.
+    if ($normalizer) {
+        $name = Normalizer::normalize($name, Normalizer::FORM_D) ?: $name;
+    }
+
+    $name = preg_replace('/[\p{Latin}\p{Greek}\p{Arabic}\p{Hebrew}]\K\p{Mn}+/u', '', $name);
+
+    if ($normalizer) {
+        $name = Normalizer::normalize((string) $name, Normalizer::FORM_C) ?: $name;
+    }
 
     // Letters of an alphabet the table does not know stay as they are.
-    return array_values(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', $name) ?: array(), 'strlen'));
+    return array_values(array_filter(preg_split('/[^\p{L}\p{M}\p{N}]+/u', (string) $name) ?: array(), 'strlen'));
 }
 
 /**
- * Whether two names are one person's: the same words, or the same first and
- * last word ("Ayşe Nur Yılmaz" and "Ayşe Yılmaz"). A single word, or no name
- * at all, is the same only as itself. Pure.
+ * Whether one name is the other in another order or with other spaces: the
+ * family name before the given one ("Nagy László"), without a space
+ * ("山田太郎"), "OBrien". Pure.
+ *
+ * @param string[] $one   pg_person_name_words()
+ * @param string[] $other pg_person_name_words()
+ * @return bool
+ */
+function pg_person_words_turned($one, $other)
+{
+    foreach (array(array($one, implode('', $other)), array($other, implode('', $one))) as $pair) {
+        list($words, $joined) = $pair;
+
+        foreach (array_keys($words) as $at) {
+            if (implode('', array_slice($words, $at)) . implode('', array_slice($words, 0, $at)) === $joined) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether every word of one name is in the other, each word once. Pure.
+ *
+ * @param string[] $few
+ * @param string[] $many
+ * @param bool     $initials whether "Q" stands for "Quincy", either way round
+ * @return bool
+ */
+function pg_person_words_within($few, $many, $initials = false)
+{
+    foreach ($few as $word) {
+        $at = array_search($word, $many, true);
+
+        if (($at === false) && $initials) {
+            foreach ($many as $index => $second) {
+                if (((mb_strlen($word, 'UTF-8') === 1) || (mb_strlen($second, 'UTF-8') === 1))
+                    && (mb_substr($word, 0, 1, 'UTF-8') === mb_substr($second, 0, 1, 'UTF-8'))) {
+                    $at = $index;
+
+                    break;
+                }
+            }
+        }
+
+        if ($at === false) {
+            return false;
+        }
+
+        unset($many[$at]);
+    }
+
+    return true;
+}
+
+/**
+ * How well two names, as words, are one person's: 4 the same words; 3 the
+ * same in another order or with other spaces; 2 the same first and last word
+ * with nothing between them that differs ("Ayşe Nur Yılmaz" and "Ayşe
+ * Yılmaz"); 1 two words or more of one, all in the other ("María García" and
+ * "María García López"); 0 none of these. Pure.
+ *
+ * @param string[] $one
+ * @param string[] $other
+ * @return int
+ */
+function pg_person_words_fit($one, $other)
+{
+    if (!$one || !$other) {
+        return 0;
+    }
+
+    if ($one === $other) {
+        return 4;
+    }
+
+    if (pg_person_words_turned($one, $other)) {
+        return 3;
+    }
+
+    if (count($one) > count($other)) {
+        list($one, $other) = array($other, $one);
+    }
+
+    if (count($one) < 2) {
+        return 0;
+    }
+
+    if (($one[0] === $other[0]) && (end($one) === end($other))
+        && pg_person_words_within(array_slice($one, 1, -1), array_slice($other, 1, -1), true)) {
+        return 2;
+    }
+
+    return pg_person_words_within($one, $other) ? 1 : 0;
+}
+
+/**
+ * How well two names are one person's (pg_person_words_fit()), an umlaut
+ * read as one letter or as two on either side. Pure.
+ *
+ * @param mixed $one
+ * @param mixed $other
+ * @return int
+ */
+function pg_person_name_fit($one, $other)
+{
+    $words = pg_person_name_words($one);
+    $second = pg_person_name_words($other);
+
+    return max(
+        pg_person_words_fit($words, $second),
+        pg_person_words_fit(pg_person_name_words($one, true), $second),
+        pg_person_words_fit($words, pg_person_name_words($other, true)));
+}
+
+/**
+ * Whether two names are one person's: the same words in any usual order, or
+ * the same first and last word ("Ayşe Nur Yılmaz" and "Ayşe Yılmaz"). A
+ * single word, or no name at all, is the same only as itself. Pure.
  *
  * @param mixed $one
  * @param mixed $other
@@ -46,15 +204,44 @@ function pg_person_name_words($name)
  */
 function pg_person_name_same($one, $other)
 {
-    $one = pg_person_name_words($one);
-    $other = pg_person_name_words($other);
+    return pg_person_name_fit($one, $other) >= 2;
+}
 
-    if (!$one || !$other) {
-        return false;
+/**
+ * The name a contact goes by: the person's, else the company's. Pure.
+ *
+ * @param array $row first_name, last_name, company
+ * @return string
+ */
+function pg_contact_of_person_name($row)
+{
+    $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+
+    return ($name !== '') ? $name : trim((string) ($row['company'] ?? ''));
+}
+
+/**
+ * How well a name is a contact's: as pg_person_name_fit() one higher, and 1
+ * for a first name alone, on the record or on the contact. A last name alone
+ * is the whole family's. Pure.
+ *
+ * @param mixed $name
+ * @param array $row  first_name, last_name, company
+ * @return int 0 for not at all
+ */
+function pg_contact_of_person_fit($name, $row)
+{
+    $fit = pg_person_name_fit($name, pg_contact_of_person_name($row));
+
+    if ($fit > 0) {
+        return $fit + 1;
     }
 
-    return ($one === $other)
-        || ((count($one) > 1) && (count($other) > 1) && ($one[0] === $other[0]) && (end($one) === end($other)));
+    $words = pg_person_name_words($name);
+    $first = pg_person_name_words($row['first_name'] ?? '');
+
+    return ($words && $first && ($words[0] === $first[0])
+        && ((count($words) === 1) || ((count($first) === 1) && !pg_person_name_words($row['last_name'] ?? '')))) ? 1 : 0;
 }
 
 /**
@@ -90,37 +277,67 @@ function pg_person_told_apart($one, $other)
 }
 
 /**
- * The contact a person is among those of one address: with their name, the
- * account's own before the others; else the account's own; else the first.
- * Pure.
+ * The contact a person is among those of one address: the one their name
+ * fits best (pg_contact_of_person_fit()), the account's own before another
+ * that fits as well; else the account's own; else the first. A name that is
+ * only a part of two different people's names tells nothing. Pure.
  *
  * @param mixed  $rows    contacts, the oldest first: id, first_name,
- *                        last_name, user_id (the account it belongs to)
+ *                        last_name, company, user_id (the account it
+ *                        belongs to)
  * @param string $name    the person's name as the record holds it, '' for none
  * @param int    $user_id the account the record was made with, 0 for none
  * @return int contact id, 0 for none
  */
 function pg_contact_of_person_pick($rows, $name, $user_id)
 {
-    $best = 0;
-    $best_rank = -1;
+    $rows = is_array($rows) ? array_values($rows) : array();
+    $best = array();
+    $best_fit = 1;
 
-    foreach (is_array($rows) ? $rows : array() as $row) {
-        $rank = (pg_person_name_same($name, $row['first_name'] . ' ' . $row['last_name']) ? 2 : 0)
-            + ((((int) $user_id > 0) && ((int) $row['user_id'] === (int) $user_id)) ? 1 : 0);
+    foreach ($rows as $row) {
+        $fit = pg_contact_of_person_fit($name, $row);
 
-        if ($rank > $best_rank) {
-            $best = (int) $row['id'];
-            $best_rank = $rank;
+        if ($fit > $best_fit) {
+            $best = array();
+            $best_fit = $fit;
+        }
+
+        if ($fit === $best_fit) {
+            $best[] = $row;
         }
     }
 
-    return $best;
+    // The whole name (4 and 5) may stand on several contacts of one person; a
+    // part of it, on contacts that are not one person's, is no answer.
+    if ($best_fit < 4) {
+        foreach ($best as $row) {
+            if (!pg_person_name_same(pg_contact_of_person_name($best[0]), pg_contact_of_person_name($row))) {
+                $best = array();
+
+                break;
+            }
+        }
+    }
+
+    foreach (array($best, $rows) as $among) {
+        foreach ($among as $row) {
+            if (((int) $user_id > 0) && ((int) $row['user_id'] === (int) $user_id)) {
+                return (int) $row['id'];
+            }
+        }
+
+        if ($among) {
+            return (int) $among[0]['id'];
+        }
+    }
+
+    return 0;
 }
 
 /**
  * The contact of a record that holds a person's address and name, such as a
- * booking or a form. With one contact on the address it is that one, as
+ * booking, a mail or a form. With one contact on the address it is that one, as
  * pg_contact_of_address() answers.
  *
  * @param string $address
@@ -138,7 +355,7 @@ function pg_contact_of_person($address, $name = '', $user_id = 0)
 
     return pg_contact_of_person_pick(
         db_items(
-            "SELECT contacts.id, contacts.first_name, contacts.last_name, user.user_id
+            "SELECT contacts.id, contacts.first_name, contacts.last_name, contacts.company, user.user_id
             FROM contacts
             LEFT JOIN user ON user.user_contact = contacts.id
             WHERE contacts.email_address = '" . e($address) . "'

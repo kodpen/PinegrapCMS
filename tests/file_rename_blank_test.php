@@ -38,7 +38,7 @@ function test_design_file_rename_refuses_a_blank_name()
 	$form = file_rename_blank_source('includes/forms/design_file_form.php');
 	$blank = strpos($form, "if (\$name_posted === '') {\n        return lang('Please enter a name.');\n    }");
 	$prepare = strpos($form, '$name = pg_design_file_form_name($name_posted, $stored_name);');
-	$available = strpos($form, 'check_name_availability(array(');
+	$available = strpos($form, 'pg_file_name_available($name, $id)');
 
 	pg_assert_true($blank !== false, 'a blank name is refused');
 	pg_assert_true(($blank < $prepare) && ($blank < $available), 'before the name is prepared and checked');

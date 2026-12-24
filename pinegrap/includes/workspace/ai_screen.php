@@ -32,6 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // Filling the open form's fields: the tool beside the look.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+// The same from outside a talk: a person's own connection over MCP.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
 
 // How long a look waits for the column's fresh text, seconds; how long an
 // ask stays wanted, and how long the switch's stamp holds without a sync.
@@ -97,6 +100,8 @@ function ws_ai_screen_watch_mark($user_id, $on)
                 @unlink($old);
             }
         }
+
+        ws_ai_outside_forget($user_id);
     }
 
     clearstatcache(true, $file);
@@ -149,6 +154,23 @@ function ws_ai_screen_refused($watching, $open)
     }
 
     return $open ? '' : 'shut';
+}
+
+/**
+ * Why a person's screen cannot be reached now, '' when it can: their own
+ * switch "Watch my screen" is on and their Assistant column is open. Every
+ * road to a screen asks here with the id of the person whose screen it is.
+ *
+ * @param int $user_id
+ * @return string off | shut | ''
+ */
+function ws_ai_screen_reach($user_id)
+{
+    // The external API does not load the column's module by itself; without
+    // it every column would read as shut there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    return ws_ai_screen_refused(ws_ai_screen_watching($user_id), pg_assistant_panel_open_for((int) $user_id));
 }
 
 /**
@@ -310,8 +332,7 @@ function ws_ai_screen_sync($user_id, $request)
 function ws_ai_screen_look($row, $wait = WS_AI_SCREEN_WAIT)
 {
     $user_id = (int) ($row['requested_by'] ?? 0);
-    $open = function_exists('pg_assistant_panel_open_for') && pg_assistant_panel_open_for($user_id);
-    $why = ws_ai_screen_refused(ws_ai_screen_watching($user_id), $open);
+    $why = ws_ai_screen_reach($user_id);
 
     if ($why !== '') {
         return array('seen' => false, 'why' => $why);
@@ -450,5 +471,5 @@ function ws_ai_screen_told($row, $claude)
         ? 'GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/screen'
         : 'look_at_screen';
 
-    return array_merge($claude ? array() : ws_ai_fill_told($row), array('While "Watch my screen" is on, ' . $how . ' reads the person\'s screen again as it is now (it waits a few seconds). Look only when the screen may have changed since they asked.'));
+    return array_merge($claude ? ws_claude_fill_told($row) : ws_ai_fill_told($row), array('While "Watch my screen" is on, ' . $how . ' reads the person\'s screen again as it is now (it waits a few seconds). Look only when the screen may have changed since they asked.'));
 }

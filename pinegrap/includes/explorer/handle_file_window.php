@@ -326,7 +326,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
-    if (($name != $file['name']) && (check_name_availability(array('name' => $name, 'ignore_item_id' => $file_id, 'ignore_item_type' => 'file')) == false)) {
+    if (($name != $file['name']) && (pg_file_name_available($name, $file_id) == false)) {
         respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
     }
 
@@ -370,7 +370,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         $svg_raster['name'] = pg_explorer_svg_raster_name($name, $svg_raster['extension']);
 
         // Replacing the SVG gives the file the picture's name.
-        if (!$svg_raster['copy'] && (check_name_availability(array('name' => $svg_raster['name'], 'ignore_item_id' => $file_id, 'ignore_item_type' => 'file')) == false)) {
+        if (!$svg_raster['copy'] && (pg_file_name_available($svg_raster['name'], $file_id) == false)) {
             respond(array('status' => 'error', 'message' => lang(array('string' => '{var:1} already exists. Please choose a different file name.', 'vars' => array($svg_raster['name'])))));
         }
     }
@@ -572,6 +572,10 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // The site-wide pictures that name it keep naming it.
     pg_file_rename_follow_settings((string) $file['name'], $name);
 
+    $links_said = ($name !== (string) $file['name'])
+        ? pg_explorer_file_renamed_links($request, $user, $file_id, (string) $file['name'], $name, $folder_id)
+        : array('notes' => array(), 'warnings' => array());
+
     // A new folder takes its languages' pictures along.
     pg_picture_tr_follow(array($file_id));
 
@@ -591,5 +595,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         'file' => pg_explorer_file_payload(pg_explorer_file_row($file_id), $user),
         'created' => $created,
         'content_digest' => $content_digest,
-        'message' => $saved_message));
+        'message' => $saved_message,
+        'notes' => $links_said['notes'],
+        'warnings' => $links_said['warnings']));
 }

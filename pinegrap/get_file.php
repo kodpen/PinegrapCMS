@@ -135,7 +135,7 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     }
 
     // Start session after secure mode checks
-    session_start();
+    pg_session_install_open();
 }
 
 $file = array();
@@ -1192,7 +1192,10 @@ if ($access_control_type == 'private') {
 $extension = mb_substr(strrchr($file['name'], '.'), 1);
 $extension = mb_strtolower($extension);
 
-$mimetype = array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/media_types.php');
+
+// Sounds and videos come from the list the feeds read too.
+$mimetype = pg_media_types() + array(
     'ez'=> 'application/andrew-inset',
     'hqx'=> 'application/mac-binhex40',
     'cpt'=> 'application/mac-compactpro',
@@ -1267,25 +1270,6 @@ $mimetype = array(
     'xhtml'=> 'application/xhtml+xml',
     'xht'=> 'application/xhtml+xml',
     'zip'=> 'application/zip',
-    'au'=> 'audio/basic',
-    'snd'=> 'audio/basic',
-    'mid'=> 'audio/midi',
-    'midi'=> 'audio/midi',
-    'kar'=> 'audio/midi',
-    'mpga'=> 'audio/mpeg',
-    'mp2'=> 'audio/mpeg',
-    'mp3'=> 'audio/mpeg',
-    'aif'=> 'audio/x-aiff',
-    'aiff'=> 'audio/x-aiff',
-    'aifc'=> 'audio/x-aiff',
-    'm3u'=> 'audio/x-mpegurl',
-    'ram'=> 'audio/x-pn-realaudio',
-    'rm'=> 'audio/x-pn-realaudio',
-    'rpm'=> 'audio/x-pn-realaudio-plugin',
-    'ra'=> 'audio/x-realaudio',
-    'wav'=> 'audio/x-wav',
-    'mp4a'=> 'audio/mp4',
-    'm4a'=> 'audio/x-m4a',
     'pdb'=> 'chemical/x-pdb',
     'xyz'=> 'chemical/x-xyz',
     'bmp'=> 'image/bmp',
@@ -1336,34 +1320,11 @@ $mimetype = array(
     // shown in place, never run, so neither needs the sandbox below.
     'json' => 'application/json',
     'webmanifest' => 'application/manifest+json',
-    'mpeg'=> 'video/mpeg',
-    'mpg'=> 'video/mpeg',
-    'mpe'=> 'video/mpeg',
-    'qt'=> 'video/quicktime',
-    'mov'=> 'video/quicktime',
-    'mxu'=> 'video/vnd.mpegurl',
-    'avi'=> 'video/x-msvideo',
-    'movie'=> 'video/x-sgi-movie',
-    'asf'=> 'video/x-ms-asf',
-    'asx'=> 'video/x-ms-asf',
-    'wmv'=> 'video/x-ms-wmv',
-    'mp4'=> 'video/mp4',
-    'mp4v'=> 'video/mp4',
-    'mpg4'=> 'video/mp4',
-    'm4v'=> 'video/x-m4v',
     'ice'=> 'x-conference/x-cooltalk',
     'svg' => 'image/svg+xml',
     'svgz' => 'image/svg+xml',
     'webp' => 'image/webp',
     'avif' => 'image/avif',
-    // Sounds and videos a browser plays in place, voice messages among them
-    // (.weba is WebM audio; a .webm is drawn as a video).
-    'weba' => 'audio/webm',
-    'webm' => 'video/webm',
-    'ogg' => 'audio/ogg',
-    'oga' => 'audio/ogg',
-    'opus' => 'audio/ogg',
-    'aac' => 'audio/aac'
 );
 
 // Everything this request needs from the session and the database has now

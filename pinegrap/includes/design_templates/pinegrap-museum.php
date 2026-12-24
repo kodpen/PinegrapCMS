@@ -231,7 +231,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.2.5',
+    'version'     => '2.2.6',
     // Publish switches these on in Site Settings, Features: the request
     // forms and the volunteer form, the event calendar, the shop (tickets,
     // membership, gifts), the dated tickets an admission gives and the map

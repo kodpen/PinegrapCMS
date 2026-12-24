@@ -93,6 +93,23 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
 }
 
 /**
+ * Whether the offer code box came back as the page drew it: it says nothing
+ * then, whatever the order holds by now. A code taken in another tab, or one
+ * a design's own box does not show, is not taken off by an empty box nobody
+ * emptied. A page that does not say what it drew (the classic one) is read as
+ * before. Pure.
+ *
+ * @param mixed $posted $_POST['special_offer_code'], null when not sent
+ * @param mixed $drawn  $_POST['special_offer_code_drawn']: the code of the
+ *                      order in the box as it was drawn, null when not sent
+ * @return bool
+ */
+function pg_express_order_code_untouched($posted, $drawn)
+{
+    return is_string($posted) && is_string($drawn) && pg_offer_codes_same(trim($posted), trim($drawn));
+}
+
+/**
  * Whether the offer code box sent with "Complete Order" differs from the code
  * the order holds: a new code, another one, or an emptied box.
  * express_order.php takes a code only on an update, so such a submit is taken
@@ -107,6 +124,22 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
 function pg_express_order_code_changed($posted, $stored)
 {
     return is_string($posted) && !pg_offer_codes_same(trim($posted), trim((string) $stored));
+}
+
+/**
+ * Whether a gift card code was typed on the express order page or the order
+ * preview and sent with the purchase button. A card pays only once it is
+ * applied to the order, so such a submit takes the card first and the page
+ * comes back with the new total instead of charging the order without it.
+ * A page without the box, or a list posted for it, holds nothing back. Pure.
+ *
+ * @param mixed $posted   $_POST['gift_card_code'], null when not sent
+ * @param bool  $enabled  the store takes gift cards (ECOMMERCE_GIFT_CARD)
+ * @return bool
+ */
+function pg_checkout_gift_card_typed($posted, $enabled)
+{
+    return $enabled && is_string($posted) && (trim($posted) !== '');
 }
 
 /**
@@ -1560,7 +1593,7 @@ function _eo_point_labels_at(&$tree, array $renamed)
 }
 
 // The name a control without a visible label is read by: the cart line's
-// quantity box and the offer code box carry only a placeholder or nothing
+// quantity box, the offer code box and the gift card code box carry only a placeholder or nothing
 // in the default tree and in trees saved from it. Keyed by the control's
 // name; '' when it has none of these. A cart row's box takes the row's
 // token, so it is read with its product (_eo_compute_item_tokens()).
@@ -1570,6 +1603,7 @@ function _eo_control_fallback_name($name)
     if ($name === 'quantity[^^__item_id^^]') return '^^__item_qty_label^^';
     if (strpos($name, 'quantity[') === 0) return pg_sw_quantity_label();
     if ($name === 'special_offer_code') return lang('Special Offer Code');
+    if ($name === 'gift_card_code') return lang('Gift card code');
     return '';
 }
 
@@ -1804,6 +1838,184 @@ function _eo_sem($tag, $cssClass = '', $childrenOrText = null, $extra = array())
         $children = $childrenOrText;
     }
     return array('type' => 'semantic', 'props' => $props, 'children' => $children);
+}
+
+/**
+ * Whether the express order's layout lacks the gift card code box a store
+ * that accepts gift cards needs: no control bound to gift_card_code or named
+ * so. A box the design shows only at times counts as a box. Pure.
+ *
+ * @param mixed $tree      the layout, before its hidden parts are left out
+ * @param bool  $accepted  the store takes gift cards (ECOMMERCE_GIFT_CARD)
+ * @return bool
+ */
+function pg_eo_gift_card_box_wanted($tree, $accepted)
+{
+    return $accepted && is_array($tree) && !_pg_eo_tree_any($tree, function ($node) {
+        return _pg_eo_control_name($node) === 'gift_card_code';
+    });
+}
+
+/**
+ * Put the gift card code box into the tree about to be drawn: right after
+ * the offer code's block, without one above the totals, else above the
+ * button that sends the order. Runs after the visibility pass, so the place
+ * is one that is drawn, and before the field and action bindings, which wire
+ * the box. Pure.
+ *
+ * @param array $tree the copy being drawn, never the saved one
+ */
+function pg_eo_add_gift_card_box(&$tree)
+{
+    if (!is_array($tree)) return;
+    $list = !_pg_eo_tree_any($tree, function ($node) {
+        return pg_sw_list_is_sourced($node) && $node['props']['source'] === 'checkout.gift_cards';
+    });
+    $is_offer = function ($node) { return _pg_eo_control_name($node) === 'special_offer_code'; };
+    $is_total = function ($node) {
+        $b = isset($node['props']['_bindings']) && is_array($node['props']['_bindings']) ? $node['props']['_bindings'] : array();
+        return ($b['section'] ?? '') === 'eo_totals'
+            || preg_match('/^__cart_(subtotal|discount|tax|shipping|gift_card_discount|surcharge|total)/', (string)($b['text'] ?? '')) === 1;
+    };
+    $is_purchase = function ($node) { return ($node['props']['_bindings']['action'] ?? '') === 'eo_submit_purchase'; };
+
+    foreach (array(array($is_offer, true), array($is_total, false), array($is_purchase, false)) as $place) {
+        $path = _pg_eo_block_path($tree, $place[0]);
+        if (!$path) continue;
+        $at = array_pop($path);
+        $parent = &$tree;
+        foreach ($path as $i) $parent = &$parent['children'][$i];
+        $block = $parent['children'][$at];
+        // The offer code's card gets a card beside it.
+        $as_card = $place[1] && in_array('card', explode(' ', (string)($block['props']['cssClass'] ?? '')), true);
+        // A cart table that ends in the totals is one block with its lines.
+        $after = $place[1] || ($place[0] === $is_total && _pg_eo_tree_any($block, function ($node) {
+            return _pg_eo_control_name($node) !== null || ($node['type'] ?? '') === 'loop_area';
+        }));
+        array_splice($parent['children'], $at + ($after ? 1 : 0), 0, array(pg_eo_gift_card_box($as_card, $list)));
+        return;
+    }
+    if (!isset($tree['children']) || !is_array($tree['children'])) $tree['children'] = array();
+    $tree['children'][] = pg_eo_gift_card_box(false, $list);
+}
+
+/**
+ * The gift card code box: the code with its Apply button, which sends the
+ * form as an update, and the cards applied to the order, each with a link
+ * that takes it off. Twin of the block in _buildExpressOrderStarterTree()
+ * in style_designer.src.js.
+ *
+ * @param bool $as_card  in a card with a heading, as the starter's other parts;
+ *                       else under a label
+ * @param bool $list     with the applied cards
+ * @return array node
+ */
+function pg_eo_gift_card_box($as_card, $list)
+{
+    $kids = array(
+        _eo_sem('div', 'input-group', array(
+            _eo_sem('input', 'form-control', null, array(
+                'attrs' => array(
+                    array('name' => 'type',         'value' => 'text'),
+                    array('name' => 'value',        'value' => ''),
+                    array('name' => 'placeholder',  'value' => lang('Enter your code if you have one')),
+                    array('name' => 'maxlength',    'value' => '50'),
+                    array('name' => 'autocomplete', 'value' => 'off'),
+                ),
+                'bindings' => array('eo_field' => 'gift_card_code'),
+            )),
+            _eo_sem('button', 'btn btn-outline-primary', lang('Apply'), array('bindings' => array('action' => 'eo_submit_update'))),
+        )),
+    );
+    if ($list) {
+        // Without the amounts: the summary's gift card row gives what the
+        // cards pay, and follows a shipping method picked on the page.
+        $kids[] = _eo_sem('ul', 'list-unstyled small mb-0', array(
+            array('type' => 'loop_area', 'props' => array('source' => 'checkout.gift_cards'), 'children' => array(
+                _eo_sem('li', 'd-flex justify-content-between gap-2 mt-2', array(
+                    _eo_sem('span', '', '************1234', array('bindings' => array('text' => '__gift_card_code'))),
+                    _eo_sem('a', '', lang('Remove'), array(
+                        'attrs'    => array(array('name' => 'href', 'value' => '#')),
+                        'bindings' => array('href' => '__gift_card_remove_url'),
+                    )),
+                )),
+            )),
+        ));
+    }
+    $shown = array('bindings' => array('eo_visible_if' => 'has_gift_card_code'));
+    if (!$as_card) {
+        array_unshift($kids, _eo_sem('label', 'form-label small fw-semibold', lang('Gift card code'),
+            array('attrs' => array(array('name' => 'for', 'value' => 'gift_card_code')))));
+        return _eo_sem('div', 'mb-3', $kids, $shown);
+    }
+    return _eo_sem('div', 'card mb-3', array(
+        _eo_sem('div', 'card-header', array(_eo_sem('h2', 'h6 mb-0 fw-semibold', lang('Gift card code')))),
+        _eo_sem('div', 'card-body', $kids),
+    ), $shown);
+}
+
+// Whether $match holds for the node or one inside it.
+function _pg_eo_tree_any($node, $match)
+{
+    if (!is_array($node)) return false;
+    if ($match($node)) return true;
+    foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+        if (_pg_eo_tree_any($child, $match)) return true;
+    }
+    return false;
+}
+
+// The field a control stands for, from its binding or its name ('' for one
+// with neither); null for a node that is no box to fill in.
+function _pg_eo_control_name($node)
+{
+    if (($node['type'] ?? '') !== 'semantic'
+        || !in_array(strtolower((string)($node['props']['tag'] ?? '')), array('input', 'select', 'textarea'), true)) return null;
+    $field = (string)($node['props']['_bindings']['eo_field'] ?? '');
+    if ($field !== '') return $field;
+    foreach ((isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) ? $node['props']['_attrs'] : array() as $attr) {
+        if (is_array($attr) && ($attr['name'] ?? '') === 'name') return (string)($attr['value'] ?? '');
+    }
+    return '';
+}
+
+// The child indexes leading to the block of the first node $match holds for:
+// the widest part around it with nothing else a visitor fills in, sends or
+// reads from the server, and never a part of a table or a list. Null when
+// there is no such node.
+function _pg_eo_block_path($tree, $match)
+{
+    $find = function ($node) use (&$find, $match) {
+        foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+            if (!is_array($child)) continue;
+            if ($match($child)) return array($i);
+            $rest = $find($child);
+            if ($rest !== null) return array_merge(array($i), $rest);
+        }
+        return null;
+    };
+    $path = $find($tree);
+    if ($path === null) return null;
+
+    $nodes = array();
+    $node = $tree;
+    foreach ($path as $i) $nodes[] = $node = $node['children'][$i];
+
+    $other = function ($node) use ($match) {
+        return !$match($node) && (_pg_eo_control_name($node) !== null || ($node['type'] ?? '') === 'loop_area'
+            || !empty($node['props']['_bindings']['section'])
+            || ($node['props']['_bindings']['action'] ?? '') === 'eo_submit_purchase');
+    };
+    // A control keeps what stands beside it in its own wrapper, its button.
+    $depth = count($nodes) - 1;
+    if ($depth > 0 && _pg_eo_control_name($nodes[$depth]) !== null) $depth--;
+    while ($depth > 0) {
+        $tag = strtolower((string)($nodes[$depth]['props']['tag'] ?? ''));
+        $inner = in_array($tag, array('td', 'th', 'tr', 'tbody', 'thead', 'tfoot', 'li', 'dt', 'dd'), true);
+        if (!$inner && _pg_eo_tree_any($nodes[$depth - 1], $other)) break;
+        $depth--;
+    }
+    return array_slice($path, 0, $depth + 1);
 }
 
 // The words of a translated sentence before and after the {var:1} a link
@@ -2370,6 +2582,9 @@ function _eo_default_designer_tree()
                         $sem('div', 'form-text small text-muted',
                              lang('Enter your discount code and click "Apply" — the totals are recalculated.')),
                     )),
+
+                    // The gift card code, while the store accepts gift cards.
+                    pg_eo_gift_card_box(true, true),
 
                     // ┌── CARD: payment method + card + installments + 2nd submit ┐
                     // Card footer hosts a secondary "Complete Order" button
@@ -3014,12 +3229,10 @@ function _eo_payment_method_label_html($method)
 // another, installment selector in a third).
 function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()); the card
-    // only while a card brand is accepted.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-    if (pg_erp_open_account_option() !== null)                                                    $methods[] = 'On Account';
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">' . h(lang('No payment methods are configured. Please contact the site administrator.')) . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
     $sel = $lf ? (string)$lf->get_field_value('payment_method') : '';
     if (!in_array($sel, $methods, true)) $sel = $methods[0];
@@ -3042,6 +3255,47 @@ function _eo_render_payment_methods_only($lf, $hosted_card_html = '')
               . '</div>';
     }
     return _eo_payment_box_html($html . $hosted);
+}
+
+/**
+ * The payment methods the widget offers an order, as submit_order.php takes
+ * them: the checkout's one list (pg_payment_checkout_methods(), the card only
+ * while a card brand is accepted), then "Put it on my account" for a member
+ * whose ERP account has a credit limit. An order with a recurring line gets
+ * no redirect method and not the account: neither can be charged again.
+ *
+ * @param bool       $recurring   the order has a recurring line with a price
+ * @param array|null $on_account  pg_erp_open_account_option()
+ * @return array methods
+ */
+function _eo_payment_methods_offered($recurring, $on_account)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+
+    $methods = pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => (bool) $recurring));
+
+    if (pg_checkout_on_account_choice($on_account, (bool) $recurring, null) !== null) {
+        $methods[] = 'On Account';
+    }
+
+    return $methods;
+}
+
+/**
+ * What stands in the place of the methods when the order is offered none: a
+ * recurring order can be left without one in a store that has methods for
+ * other orders.
+ *
+ * @param bool $recurring the order has a recurring line with a price
+ * @return string
+ */
+function _eo_no_payment_method_html($recurring)
+{
+    return '<div class="alert alert-warning mb-0">'
+         . h($recurring
+             ? lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.')
+             : lang('No payment methods are configured. Please contact the site administrator.'))
+         . '</div>';
 }
 
 /**
@@ -3757,21 +4011,11 @@ function _eo_render_installment_box($lf)
 
 function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 {
-    // The checkout's one list (pg_payment_checkout_methods()): the card
-    // (only while a card brand is accepted), PayPal Express Checkout, Pay
-    // With Iyzico, the redirect drivers switched on, Offline Payment.
-    $methods = pg_payment_checkout_methods(array('card_brands' => true));
-
-    // Put it on my account (ERP, 10.60): only for a member whose account has a
-    // credit limit; submit_order.php weighs the order against it.
-    if (pg_erp_open_account_option() !== null) {
-        $methods[] = 'On Account';
-    }
+    $recurring = pg_payment_order_recurring((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    $methods = _eo_payment_methods_offered($recurring, pg_erp_open_account_option());
 
     if (empty($methods)) {
-        return _eo_payment_box_html('<div class="alert alert-warning mb-0">'
-             . h(lang('No payment methods are configured. Please contact the site administrator.'))
-             . '</div>');
+        return _eo_payment_box_html(_eo_no_payment_method_html($recurring));
     }
 
     // Pre-selection: persisted from previous submit, else the first available.
@@ -4102,7 +4346,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
                 billing_city, billing_state, billing_zip_code, billing_country,
                 billing_phone_number, billing_fax_number, billing_email_address,
                 custom_field_1, custom_field_2, opt_in, po_number, tax_exempt,
-                referral_source_code
+                referral_source_code, special_offer_code
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
@@ -4182,6 +4426,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         elseif (!empty($contact['lead_source']))      $rs = (string)$contact['lead_source'];
         if ($rs !== '') $lf->assign_field_value('referral_source', $rs);
     }
+    _eo_prefill_offer_code($lf, $order);
     _eo_prefill_billing_boxes($lf, $order);
     // Identity / tax number and tax office: kept on the contact, not on the
     // order, so a member finds them filled in the next time.
@@ -4197,6 +4442,18 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
     if ($lf->prefill()) {
         $lf->assign_field_value('billing_same_as_shipping', empty($order['billing_address_1']) ? '1' : '');
     }
+}
+
+// The offer code box always shows the code the order holds, whatever an
+// earlier submit left in the session: express_order.php writes a posted box to
+// the order (a refused code leaves the order's own), and the cart, an offer
+// link or an affiliate link can change the code after it. A box drawn without
+// the order's code would be read as the code taken out by the visitor
+// (pg_express_order_code_changed()) and drop the discount.
+function _eo_prefill_offer_code($lf, $order)
+{
+    if (!$lf) return;
+    $lf->assign_field_value('special_offer_code', (string) ($order['special_offer_code'] ?? ''));
 }
 
 // The tick boxes of the billing part: opt_in and tax_exempt from the order,
@@ -4861,7 +5118,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // The notice drawn when no method serves the address; the reason the
     // server gave replaces the placeholder (or the line goes).
     $_eo_no_ship_tpl        = json_encode(_eo_no_shipping_notice_html('__PG_EO_DETAIL__'));
-    $_eo_label_network_err  = json_encode((string)lang('Network error — please retry.'));
+    $_eo_label_network_err  = json_encode((string)lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.'));
     $_eo_label_free         = json_encode((string)lang('Free'));
     $_eo_label_pick_date    = json_encode((string)lang('Please pick an arrival date.'));
     $_eo_label_exp_format   = json_encode((string)lang('MM/YY'));
@@ -5294,12 +5551,30 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
 
     // ── Shipping method fetch (debounced per recipient) ────────────────────
-    var debounceTimers = {};
+    // Only the answer of a recipient's last request is drawn: methodSeq moves
+    // on with every change of the address, so an answer to an earlier one is
+    // dropped. unread holds the recipients whose methods could not be read;
+    // their address is asked for again when the browser reports a connection,
+    // when a field of it is left, and by the clock while no server is reached.
+    var debounceTimers = {}, methodSeq = {}, unread = {};
     function fetchMethods(rid) {
+        methodSeq[rid] = (methodSeq[rid] || 0) + 1;
+        delete unread[rid];
         clearTimeout(debounceTimers[rid]);
         debounceTimers[rid] = setTimeout(function () { _doFetch(rid); }, 600);
     }
+    function askAgain(rid) {
+        if (unread[rid]) _doFetch(rid);
+    }
+    window.addEventListener('online', function () { RIDS.forEach(askAgain); });
+    form.addEventListener('focusout', function (e) {
+        var m = /^shipping_(\d+)_(address_1|city|state|zip_code|country)$/.exec((e.target && e.target.name) || '');
+        if (m) askAgain(m[1]);
+    });
     function _doFetch(rid) {
+        clearTimeout(debounceTimers[rid]);
+        delete unread[rid];
+        var seq = methodSeq[rid] = (methodSeq[rid] || 0) + 1, reached = false;
         var statusEl = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-status');
         var listEl   = form.querySelector('.pg-eo-shipping-methods[data-pg-eo-rid="' + rid + '"] .pg-eo-methods-list');
         if (!statusEl || !listEl) return;
@@ -5369,8 +5644,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             body: JSON.stringify(body),
             credentials: 'same-origin'
         })
-        .then(function (r) { return r.json(); })
+        .then(function (r) { reached = true; return r.json(); })
         .then(function (json) {
+            if (seq !== methodSeq[rid]) return;
             if (!json || json.status !== 'success' || !Array.isArray(json.shipping_methods) || json.shipping_methods.length === 0) {
                 // A plain grey line here is easy to miss, and the order then
                 // fails at "Complete Order" with no visible reason: say that
@@ -5396,7 +5672,12 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             renderMethods(rid, json.shipping_methods);
         })
         .catch(function () {
+            if (seq !== methodSeq[rid]) return;
+            unread[rid] = true;
+            statusEl.style.display = '';
             statusEl.textContent = {$_eo_label_network_err};
+            // The browser does not always report that the connection is back.
+            if (!reached) debounceTimers[rid] = setTimeout(function () { askAgain(rid); }, 10000);
         });
     }
     function renderMethods(rid, methods) {
