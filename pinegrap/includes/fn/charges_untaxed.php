@@ -508,5 +508,5 @@ function pg_order_shipping_amount_html($order_id, $amount)
 
     return ($text === '') ? $amount
         : '<span style="display: block; text-align: end">' . $amount . '</span>'
-            . '<small class="text-muted pg-shipping-untaxed" style="display: block; text-align: end">' . h($text) . '</small>';
+            . '<small class="pg-shipping-untaxed" style="display: block; text-align: end; opacity: .75">' . h($text) . '</small>';
 }
