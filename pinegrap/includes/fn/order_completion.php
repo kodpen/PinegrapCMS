@@ -3318,60 +3318,96 @@ function pg_gift_card_line_quantity_error()
 }
 
 /**
- * Whether an order line may take this quantity: always for a product that is
- * not a gift card, for a gift card only through
- * pg_gift_card_line_quantity_allowed(). A quantity inside the limit needs no
- * query.
+ * Why a line of this product may not hold this quantity, '' when it may: a
+ * gift card holds as many units as it issues cards, and a product whose form
+ * is asked once a piece as many as it has forms
+ * (pg_product_form_line_quantity_allowed()). Plain text.
  *
- * @param int|string $order_item_id the cart line
- * @param int $quantity the quantity it would hold
- * @return bool
+ * @param array $product products row: name, short_description, gift_card,
+ *                       form, form_quantity_type, selection_type, and for a
+ *                       $reader maximum_quantity, inventory,
+ *                       inventory_quantity, backorder
+ * @param int    $quantity the quantity the line would hold
+ * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
+ *                       with a form is checked next and speaks, '' where not
+ *                       (pg_product_form_smaller_limit())
+ * @return string
  */
-function pg_order_item_quantity_allowed($order_item_id, $quantity)
+function pg_line_quantity_refusal_text(array $product, $quantity, $reader = '')
 {
-    if (pg_gift_card_line_quantity_allowed($quantity)) {
-        return true;
+    if ((string) ($product['selection_type'] ?? '') === 'donation') {
+        return '';
     }
 
-    $gift_card = db_value(
-        "SELECT products.gift_card
+    if (((int) ($product['gift_card'] ?? 0) === 1) && !pg_gift_card_line_quantity_allowed($quantity)) {
+        return pg_gift_card_line_quantity_error();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
+    if (pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)
+        || pg_product_form_smaller_limit($product, $reader)) {
+        return '';
+    }
+
+    return pg_product_form_line_quantity_error($product, $reader);
+}
+
+/**
+ * The same for a line of a cart, by its id. A quantity inside the limit of a
+ * gift card, which is that of the forms as well, needs no query.
+ *
+ * @param int|string $order_item_id the cart line
+ * @param int    $quantity the quantity it would hold
+ * @param string $reader see pg_line_quantity_refusal_text()
+ * @return string
+ */
+function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
+{
+    if (pg_gift_card_line_quantity_allowed($quantity)) {
+        return '';
+    }
+
+    $product = db_item(
+        "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
+            products.selection_type, products.maximum_quantity, products.inventory, products.inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");
 
-    return $gift_card != 1;
+    return $product ? pg_line_quantity_refusal_text($product, $quantity, $reader) : '';
 }
 
 /**
- * Remembers, for this request, that add_order_item() refused a gift card line
- * over its unit limit (pg_gift_card_quantity_refusal_take() reads it).
+ * Remembers, for this request, why add_order_item() refused a line over its
+ * quantity limit (pg_line_quantity_refusal_take() reads it).
  *
- * @param bool|null $set true records a refusal; null only reads
- * @return bool whether a refusal is recorded
+ * @param string|null $set the sentence, '' clears it; null only reads
+ * @return string '' when nothing was refused
  */
-function pg_gift_card_quantity_refusal($set = null)
+function pg_line_quantity_refusal($set = null)
 {
-    static $refused = false;
+    static $refusal = '';
 
     if ($set !== null) {
-        $refused = (bool) $set;
+        $refusal = (string) $set;
     }
 
-    return $refused;
+    return $refusal;
 }
 
 /**
- * Whether the last add_order_item() calls refused a gift card line over its
- * unit limit; clears the record, so the error is shown once.
+ * Why the last add_order_item() calls refused a line over its quantity limit,
+ * '' when none was; clears the record, so the error is shown once. Plain text.
  *
- * @return bool
+ * @return string
  */
-function pg_gift_card_quantity_refusal_take()
+function pg_line_quantity_refusal_take()
 {
-    $refused = pg_gift_card_quantity_refusal();
-    pg_gift_card_quantity_refusal(false);
+    $refusal = pg_line_quantity_refusal();
+    pg_line_quantity_refusal('');
 
-    return $refused;
+    return $refusal;
 }
 
 /**

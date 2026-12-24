@@ -1094,6 +1094,12 @@ function pg_payment_callback_receive()
         log_activity($line, 'SYSTEM');
     }
 
+    // Made on the service's own screen, it is not on the order; the staff of a
+    // booking whose whole deposit went back that way are told.
+    if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
+        pg_booking_deposit_order_refunded((int) $order['id'], (int) $answer['amount']);
+    }
+
     if ($outcome['mark_paid']) {
         pg_order_mark_paid((int) $order['id'], 0);
     }
