@@ -554,6 +554,7 @@ function pg_my_account_screen()
     }
     $who = is_array($user) ? (string)(!empty($user['email_address']) ? $user['email_address'] : (isset($user['username']) ? $user['username'] : '')) : '';
     $body = ($who !== '' ? '<p class="fg-secondary mb-5">' . h(lang(array('string' => 'Signed in as {var:1}', 'vars' => array($who)))) . '</p>' : '')
+        . (is_array($user) ? pg_membership_account_note((int)$user['id'], 'theme-warning') : '')
         . '<div class="list-group">' . $list . '</div>';
     return output_header_secure(array('title' => lang('My Account'), 'icon' => 'account'))
         . pg_secure_card('bi-person-circle', lang('My Account'), $body)

@@ -7,6 +7,7 @@ module: membership
 ## What does an ended member see now?
 - An album for members (`get_photo_gallery.php`): "Your membership ended on <date>", answered with 403 (`pg_membership_album_refusal_message()`). Before, it said the membership "could not be verified".
 - My Account (both templates): "(Ended)" after a past Expiration Date. A page with its own saved layout keeps its text; the layout converter drops the condition.
+- Every account page (classic with any layout, the Account widget, the built-in screen) starts with `pg_membership_account_note()` (#19352): the end date and the link to the last order that sold membership days, else "Please contact us". An account without a member ID reads that it has none, only when its start page or the site's page after the sign-in is for members. A widget that is no account page (a greeting in a header) says nothing.
 - A members' page (`get_page.php`): "Your membership ended on <date>" and a "View your membership status" link to the account page the member may open, the designed one first (`pg_membership_page_ended_message()`, `pg_membership_account_page_url()`); no account page, no link (#18455). After it a link to the last order that sold membership days (`pg_order_access_last_order()`), from which they are bought again; the site has no setting that names a renewal page.
 - The page's feed, calendar file and PDF address, and `get_file.php`, keep "could not be verified": `pg_membership_page_view()`.
 
