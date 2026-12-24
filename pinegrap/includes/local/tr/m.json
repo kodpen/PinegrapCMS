@@ -1470,6 +1470,7 @@
     "Minute slider": "Dakika kaydırıcısı",
     "Minutes": "Dakika",
     "Minutes a person takes": "Bir kişinin aldığı dakika",
+    "Minutes and seconds with a colon between them, hours before them if there are any: {var:1} or {var:2}.": "Dakika ve saniye, aralarında iki nokta; saat varsa başa yazılır: {var:1} ya da {var:2}.",
     "Minutes before each try": "Her denemeden önce beklenecek dakika",
     "Minutes for most health checks": "Çoğu sağlık ölçümü için dakika",
     "Minutes it waits for an answer": "Cevap için beklenen dakika",

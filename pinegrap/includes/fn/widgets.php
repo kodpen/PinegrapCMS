@@ -499,6 +499,7 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         } elseif (isset($custom[$name])) {
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];
+            if (!empty($custom[$name]['duration'])) $data = pg_duration_shown($data, $custom[$name]['duration']);
             // Markup from a WYSIWYG area was typed by the submitter, so it is
             // filtered rather than escaped. It is printed raw, so PHP open
             // tags are defused before the page's PHP_REGIONS eval.
@@ -1207,6 +1208,9 @@ function pg_sw_index_form_data($data_rows)
                     // existed, they are.
                     'translate' => (isset($data_row['field_translate']) && (string)$data_row['field_translate'] === '0') ? 0 : 1,
                 );
+                // The value stays as stored; its token prints it shorter.
+                $unit = isset($data_row['field_coll_kind']) ? pg_duration_unit(pg_coll_field_kind($data_row['field_coll_kind'], $type)) : '';
+                if ($unit !== '') $index[$form_id][$key]['duration'] = $unit;
             }
         }
     }
@@ -1931,6 +1935,22 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             $type     = (string)$custom[$key]['type'];
             $number_field = pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type) === 'number';
 
+            // A length is compared by its seconds. An address value is kept
+            // as stored, so ?time=59:07 and ?time=0:59:07 name one page, and
+            // printed as a page shows it; one that is no length lists none.
+            $unit = pg_duration_unit(pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type));
+            $duration_sql = ($unit === '') ? '' : pg_duration_filter_sql($field_id, $unit, $operator, $value);
+            if ($duration_sql !== '') {
+                if ($url_param !== '') {
+                    $stored = pg_duration_read($value, $unit, true);
+                    $out['params'][$url_param] = ($stored === null) ? $value : $stored;
+                    if ($stored !== null) $out['labels'][$url_param] = pg_duration_shown($stored, $unit);
+                    if ($operator === 'is equal to') $out['exact'] .= ' AND ' . $duration_sql; else $out['inexact'] = true;
+                }
+                $out['where'] .= ' AND ' . $duration_sql;
+                continue;
+            }
+
             $reference = null;
             if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
                 && pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type) === 'reference'
@@ -2236,6 +2256,10 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
 
     if (pg_coll_field_kind((string)$collection_kind, $type) === 'number') {
         return array('sql' => pg_coll_number_order_sql($alias, $direction), 'join' => $join);
+    }
+    $unit = pg_duration_unit(pg_coll_field_kind((string)$collection_kind, $type));
+    if ($unit !== '') {
+        return array('sql' => pg_duration_order_sql($alias, $unit, $direction), 'join' => $join);
     }
 
     return array('sql' => "$alias.data $direction", 'join' => $join);
@@ -2821,6 +2845,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.wysiwyg AS field_wysiwyg,
             form_fields.office_use_only AS field_office_use,
             form_fields.rss_field AS field_rss,"
+            . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
             . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
             files.name          AS file_name
@@ -4504,6 +4529,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
                 form_fields.contact_field AS field_contact,"
+                . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                 . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                 files.name          AS file_name

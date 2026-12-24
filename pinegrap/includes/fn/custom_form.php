@@ -3359,6 +3359,14 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // address parameter), their own contact record, the folder name,
             // the field default - in that order.
             $stored = pg_cf_field_initial_value($row, $lf, $cf_folder_id, $url_value);
+            // A duration box shows a length as the page does, and never starts
+            // with a text the save would refuse (a default or an address
+            // value); what the visitor typed so comes back as typed.
+            $cf_unit = pg_duration_unit($cf_kind);
+            if ($cf_unit !== '') {
+                if (pg_duration_read($stored, $cf_unit) !== null) $stored = pg_duration_shown($stored, $cf_unit);
+                elseif (!$lf || (string)$lf->get_field_value($field_id) === '') $stored = '';
+            }
             if ($tag_lc === 'textarea') {
                 // The editor parses a rich text area's text as HTML, and the
                 // text can come from the address (?value_<id> or the named
@@ -3463,6 +3471,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         pg_cf_ranking_mark($tree, $map);
         pg_cf_other_draw($tree, $map, $lf);
         pg_cf_picture_draw($tree, $map);
+        pg_duration_draw_hints($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
