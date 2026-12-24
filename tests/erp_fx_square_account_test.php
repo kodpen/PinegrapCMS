@@ -165,5 +165,5 @@ function test_erp_account_balance_card_buttons_send_their_own_forms()
 	pg_assert_true(strpos($inside, '<form') === false, 'no form inside the account form');
 	pg_assert_contains('$output_fx_square_form . $output_late_fee_form', substr($form, strpos($form, '</form>'), 80));
 	pg_assert_contains('form="erp_fx_square_form"', $screen);
-	pg_assert_contains("erp_late_fee_panel(\$account, '', '', 'account', 'erp_late_fee_form')", $screen);
+	pg_assert_contains("erp_late_fee_panel(\$account, '', '', 'account', 'erp_late_fee_form', \$late_fee_from)", $screen);
 }

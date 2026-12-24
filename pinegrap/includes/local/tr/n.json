@@ -2142,6 +2142,7 @@
     "No language is set to it yet.": "Henüz bu motora ayarlı bir dil yok.",
     "No late entry once the dome is dark": "Kubbe karardıktan sonra içeri girilmez",
     "No late fees for children": "Çocuklara gecikme ücreti yok",
+    "No late payment fee was charged for {var:1} - {var:2}: at {var:3} a month these days would add {var:4}.": "{var:1} - {var:2} için vade farkı kesilmedi: aylık {var:3} ile bu günler {var:4} ekler.",
     "No layer in this state; the Normal layers show.": "Bu durumda katman yok; Normal katmanlar görünür.",
     "No layer. The background colour above shows.": "Katman yok. Yukarıdaki arka plan rengi görünür.",
     "No layers yet.": "Henüz katman yok.",
