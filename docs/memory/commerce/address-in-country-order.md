@@ -1,6 +1,6 @@
 ---
 name: address-in-country-order
-description: An address and a full name are written in the order of their country (2000 Sydney NSW, 78701 Austin TX, a Japanese order small to large before): the shipped data, the two functions, who asks them, what is left
+description: An address and a full name in the order of their country (2000 Sydney NSW, a Japanese order small to large before): the shipped data, the two functions, who asks them, what is left
 module: address_order
 ---
 

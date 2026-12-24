@@ -15,7 +15,7 @@ module: order_view
 - Three cards are taller than a laptop's window, so a sticking column hid its own end; the comment in the markup says so. The save bar still sticks.
 
 ## How is an address drawn?
-- `pg_order_view_address_lines($address)` gives the postal lines as plain text in the order of the country (`address-in-country-order.md`); where that is the software's own: "name · company", address 1, address 2, "city, state postcode, country"; an empty part and an empty line are left out, the country named by `pg_order_view_country()`.
+- `pg_order_view_address_lines($address)` gives the postal lines as plain text (`address-in-country-order.md`), as "name · company", address 1, address 2, "city, state postcode, country" or in the country's order; the country named by `pg_order_view_country()`.
 - `pg_order_view_address_block($address, $id)` escapes them into `<address class="pg-address">`, the name line in `.pg-address-name`. The copy button copies the lines joined by a newline.
 - `pg_order_view_billing_address($order)` reads the `billing_*` columns into the keys of a `ship_tos` row, so OS3's shipment card can use the same block.
 - Under the block, grey lines with an icon (`.pg-address-same`): "Same as the shipping address", "Address verified" (only when verified); the postcode and district warnings stay. The billing card no longer names City and State (İlçe / İl): a postal address has no labels.
