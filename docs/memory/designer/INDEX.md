@@ -1684,6 +1684,7 @@
 - system-widget-type-and-name.md: Designer system widget rules: SW_TYPES, auto names, empty widget, gated type change (fork/all/cancel), the panel's copy button, walking all page tabs, pg_shared_component_usage() and usage_all rows.
 - tag-cloud-widget-hunt.md: Bug hunt of the Tag Cloud widget (2026-12-18): private pages' keywords were shown to every visitor; what read clean.
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
+- template-date-format.md: A shipped design template gives a bound full date no format of its own, so its page follows the site's Date Format; which one-part formats stay, the sample text, the guard test
 - template-publish-hunt.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
 - template-walk-pharmacy-ferry-coworking-florist-hunt.md: Bug hunt of the Pharmacy, Ferry, Coworking and Florist templates published on a site (2026-12-22): header room in Turkish, footer hours, page names, place names, Favourites title; what read clean [decision: decisions-made-product-181.md]
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.

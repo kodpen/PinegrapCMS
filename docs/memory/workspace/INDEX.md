@@ -579,6 +579,7 @@
 - my-tasks-bar-one-line.md: The widths of My Tasks' bar from 576 px: when its six views turn into a select, why the search has a 6rem basis, when the bar may take a second row (large text)
 - my-tasks-hunt.md: Second bug hunt of My Tasks (2026-12-22, PR #17573) - list, Board, add line, noticed tasks, count beside the name: eight faults fixed, what read clean, what was left
 - my-tasks-over-limit.md: My Tasks of a person with more than 500 tasks - the List in batches with "Show more", whole counts of the Board's columns and the date groups, my_tasks_over_limit.php (#18073)
+- new-product-options-prices-address.md: What a new product an assistant proposes may carry (options, prices by market, catalog name, On sale), how it is held against its variant set, and why On sale waits for a person
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
@@ -1092,7 +1093,7 @@
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
 - workspace-flows-assist-ready-needs.md: A ready instruction that speaks of one record needs "Over a list": the menu's muted line and offer, the box problem on one job, the one-job system prompt (#14775)
 - workspace-flows-assist-ready.md: "Ready instructions" over the assist box's instruction and the nine flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
-- workspace-flows-assist-record-new.md: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, never published, price tier 3, undo, the drawer
+- workspace-flows-assist-record-new.md: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, published by a person alone, price tier 3, undo, the drawer
 - workspace-flows-assist-record.md: Job record of the flow box "Complete with an assistant" in the run view: six figures, the log as sentences, folding, tokens of each record, the empty record, who sees what
 - workspace-flows-assist-rules.md: What every change to the "Complete with an assistant" box (kind assist) keeps: one gate, the run's actor's rights, data marked as data, a refusal is a log line, settings read in one place, its files [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-second.md: The assistant box's second assistants (fallback, second): keys, checks, the review request, verdicts kept, a row set aside never applied without a person, a job it did itself [decision: decisions-made-product-191.md]

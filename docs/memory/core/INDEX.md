@@ -427,6 +427,7 @@
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
 - school-term-hunt.md: Bug hunt of one term of a small school (2026-12-23), from the application form to the copied next term: what was fixed between the modules, what read clean, what was left
+- script-dates-site-format.md: How any script writes a date - PGWsDates.text() in digits, .words() in letters; window.pgSiteDates (the site's order, clock, zone); who uses it, what stays with the browser, the guard test
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
 - sealed-authenticated-form.md: The one authenticated form every value sealed with the site's key is written in (pgenc2:, AES-256-GCM): its pair of functions, its key, how readers tell it, its length
 - sealed-values-census.md: Values sealed at rest with the site's encryption key: each sealed form, its cipher and MAC, how readers tell a wrong key, copies Reset Encryption Key misses [decision: decisions-made-product-292.md]

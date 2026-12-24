@@ -195,6 +195,7 @@
 - api-settings-no-endpoint.md: Why settings, firewall, sessions, backups and updates have no external API endpoint (#5238), and the two doors that stay open
 - api-single-value-fields.md: The external API refuses a JSON list or object in a field that takes one value (422), before any cast.
 - api-site-log-visitors-queue-hunt.md: Bug hunt of the Site API's visitor reports, GET /site-log and the walk-in queue routes (2026-12-22): what was fixed, what read clean, who is null in a site log entry
+- api-sms-campaign-write.md: POST /campaigns/sms makes an SMS campaign draft, /campaigns/sms/{id} changes, holds or cancels it, /schedule releases it with the money mark; what the dry run counts
 - api-sms-campaigns.md: GET /campaigns/sms (campaigns:read) as My SMS Campaigns lists them, the user-role rule, the queue figures read in one batch, and the campaign.sent event for e-mail and SMS campaigns
 - api-stock-location-closed.md: A stock location closed to sale in the external API and MCP: POST /inventory/locations/{id}, its refusals, what a stock change there answers, what is announced
 - api-store-arrival-dates.md: /store/arrival-dates over the external API: shape, partial update, shipping cut-offs sent or kept, the plain-text description, refusals

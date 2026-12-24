@@ -752,6 +752,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-333.md: What did the owner say about the tax inside a shipping charge? (owner, 2026-12-24, agent channel poll 476, message 7470)
 - decisions-made-product-333.md: How do other shop systems do it? (read on 2026-12-24)
 - decisions-made-product-333.md: What is the rule? (architect, 2026-12-24)
+- decisions-made-product-334.md: Does a new gift card product carry tax? (owner, 2026-12-24, agent channel poll 471)
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1614,6 +1615,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out
 - commerce/gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
+- commerce/gift-card-product-tax.md: The Taxable box of a gift card product: off on a new card (Add Product, products sheet), kept when sent, saved or duplicated, the sentence beside it, the Site health hint Taxed Gift Cards
 - commerce/gift-card-short-awaiting-payment.md: An order whose gift cards gave less than asked at completion keeps the amount in orders.gift_card_short and waits as Awaiting payment until the store records it; paid_at is never changed for it
 - commerce/guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions
 - commerce/kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents
