@@ -1,0 +1,95 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the real folder access step of an order's completion
+ * (pg_order_complete_line_folder_access()) over access rows held in an
+ * array, for a shop in New York. Prints the rows each order leaves as JSON
+ * after @@RESULT@@.
+ *
+ * Not a test file: tests/preorder_file_access_test.php runs it as a process
+ * of its own, because it declares its own database helpers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+date_default_timezone_set('America/New_York');
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+
+// folder id => expiration date of user 7.
+$GLOBALS['preorder_run_acl'] = array();
+
+function e($value)
+{
+	return addslashes((string) $value);
+}
+
+function db_item($sql)
+{
+	if (!preg_match("/aclfolder_folder = '(\d+)'/", $sql, $match)) {
+		throw new Exception('Unexpected query: ' . $sql);
+	}
+
+	$folder = (int) $match[1];
+
+	return isset($GLOBALS['preorder_run_acl'][$folder])
+		? array('rights' => '1', 'expiration_date' => $GLOBALS['preorder_run_acl'][$folder]) : null;
+}
+
+function db($sql)
+{
+	if (preg_match("/DELETE FROM aclfolder.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
+		unset($GLOBALS['preorder_run_acl'][(int) $match[1]]);
+	} elseif (preg_match("/INSERT INTO aclfolder.*VALUES \(\s*'7',\s*'(\d+)',\s*'1',\s*'([\d-]*)'\)/s", $sql, $match)) {
+		$GLOBALS['preorder_run_acl'][(int) $match[1]] = $match[2];
+	} else {
+		throw new Exception('Unexpected query: ' . $sql);
+	}
+}
+
+require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php';
+
+function preorder_run_line($folder, array $changes = array())
+{
+	return $changes + array('grant_private_access' => '1', 'private_folder' => (string) $folder, 'private_days' => '30',
+		'quantity' => '1', 'send_to_page' => '0', 'price' => '1000', 'inventory' => '0', 'inventory_quantity' => '0',
+		'preorder' => '0', 'preorder_date' => null);
+}
+
+$day = date('Y-m-d', strtotime('+21 day'));
+$waits = array('preorder' => '1', 'preorder_date' => $day);
+
+$orders = array(
+	'out now' => array(preorder_run_line(3)),
+	'pre-order' => array(preorder_run_line(4, $waits)),
+	'one of each' => array(preorder_run_line(3), preorder_run_line(4, $waits)),
+	'free pre-order' => array(preorder_run_line(4, array('price' => '0') + $waits)),
+	'no end date' => array(preorder_run_line(4, array('private_days' => '0') + $waits)),
+	'stock is in' => array(preorder_run_line(4, array('inventory' => '1', 'inventory_quantity' => '5') + $waits)),
+	'day has come' => array(preorder_run_line(4, array('preorder' => '1', 'preorder_date' => date('Y-m-d')))),
+);
+
+$result = array('from_today' => date('Y-m-d', strtotime('+30 day')), 'orders' => array());
+
+foreach ($orders as $name => $lines) {
+	$GLOBALS['preorder_run_acl'] = array();
+
+	foreach ($lines as $line) {
+		pg_order_complete_line_folder_access($line, 7);
+	}
+
+	$result['orders'][$name] = $GLOBALS['preorder_run_acl'];
+}
+
+echo '@@RESULT@@' . json_encode($result);
