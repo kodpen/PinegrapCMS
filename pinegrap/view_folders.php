@@ -61,7 +61,8 @@ $explorer_ws_send = false;
 $explorer_ws_folder_id = 0;
 
 if (($explorer_area != 'catalog') && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('library');
 
     if (ws_enabled() && ws_rights($user)['member']) {
         $explorer_ws_send = true;

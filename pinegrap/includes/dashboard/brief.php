@@ -589,8 +589,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // The workspace: the person's own tasks, what was handed to them, what is on
     // their calendar today.
     //
-    // The module is loaded here because the menu loads it inside pg_page_shell(),
-    // which runs after this; require_once makes the menu's own load a no-op. The
+    // Only the module's files the signals are read with are loaded (ws_part()). The
     // gate is ws_rights() and not USER_MANAGE_WORKSPACE alone, because a profile
     // can take a staff account out of the team and that flag is only read there.
     // With the module off, nothing below this is ever said about it.
@@ -598,7 +597,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))
     ) {
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+        ws_part('dashboard');
 
         if (ws_enabled()) {
 

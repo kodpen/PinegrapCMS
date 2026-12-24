@@ -1616,7 +1616,8 @@ function pg_connections_screen_facts()
     $workspace = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     if ($workspace) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+        ws_part('connections');
         $workspace = function_exists('ws_ready') && ws_ready();
     }
 
