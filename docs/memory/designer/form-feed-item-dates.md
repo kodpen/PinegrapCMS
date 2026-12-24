@@ -18,7 +18,7 @@ module: widgets
 - The guid (the record's address or its reference code). A reader that has the item keeps it as read; its date moves once.
 - `lastBuildDate` and Last-Modified are the newest item's date (`pg_feed_newest_date()`), so they move when a planned post goes live.
 
-## What is not covered?
-- A classic form list or blog page's feed (`get_page.php`) still dates and orders by the day the record was sent (#19001).
+## Does a classic form list's feed follow the rule?
+- Yes: `?rss=true` on a Form List View page (`get_page.php`) dates, orders and picks its items by the same rule, from the list's own filters (#19001). Before, always by the day the record was sent.
 
 Tests: `tests/form_feed_dates_test.php`. Related: docs/memory/designer/page-list-feeds.md, docs/memory/designer/design-template-news-publishing.md, docs/memory/designer/rss-feeds-hunt.md
