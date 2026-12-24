@@ -188,7 +188,7 @@ $user = validate_user();
 $home_page_name = '';
 
 if ($user['home']) {
-    $home_page_name = pg_live_page_name($user['home']);
+    $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
 }
 
 $send_to = $form->get('send_to');
@@ -230,6 +230,11 @@ if ($send_to != '') {
 ) {
     $continue_url = PATH . SOFTWARE_DIRECTORY . '/' . pg_panel_first_screen($user);
     
+// else if the user has a start page that cannot be opened now, then forward
+// user to My Account, as send_user_to_login_home() does
+} elseif ($user['home']) {
+    $continue_url = pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY);
+
 // else we do not know where to send the user, so send user to home page.
 } else {
     $continue_url = PATH;

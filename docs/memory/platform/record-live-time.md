@@ -18,7 +18,7 @@ module: record_live_time
 
 ## What is not covered?
 - "days ago" and "current time" filters: those pages wait for the lifetime or midnight (`page-file-cache.md`).
-- Site search: a post that went live by time alone is found after the next index run (`designer/design-template-news-publishing.md`).
+- Site search: a post that went live by time alone is found after the next hourly index run (`designer/design-template-news-publishing.md`).
 
 ## Which test guards it?
 - `tests/record_live_time_test.php`.

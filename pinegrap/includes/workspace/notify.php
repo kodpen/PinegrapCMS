@@ -55,6 +55,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
  *                           customer writing again on one held: mail_status.php, mail.php)
+ *                         | stand_in_named, stand_in_moved, stand_in_released (one stands in
+ *                           for somebody who is away: mail_away.php)
  *                         | mail_unsent (an e-mail one wrote could not be sent: mail_send.php)
  *                         | mail_held (an e-mail waiting for its time was not sent because its
  *                           writer may no longer answer there; back in Drafts: mail_later.php)
@@ -950,6 +952,16 @@ function ws_inbox_describe($viewer, $row)
         case 'mail_customer':
             if (function_exists('ws_mail_inbox_describe')) {
                 return ws_mail_inbox_describe($row, $actor, $channel_name, $base, $channel);
+            }
+            break;
+
+        // The person stands in for somebody who is away, on other days than
+        // before, or no longer (mail_away.php).
+        case 'stand_in_named':
+        case 'stand_in_moved':
+        case 'stand_in_released':
+            if (function_exists('ws_mail_away_inbox_describe')) {
+                return ws_mail_away_inbox_describe($row, $actor, $base);
             }
             break;
 

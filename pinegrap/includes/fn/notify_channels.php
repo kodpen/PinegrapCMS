@@ -772,15 +772,17 @@ function pg_notify_test($id)
  *
  * @param string $code
  * @param string $detail plain text
+ * @param int    $record what the alert's address opens, 0 for the code's own
+ *                       screen (pg_ops_alert_url())
  * @return int rows queued
  */
-function pg_notify_ops_alert($code, $detail)
+function pg_notify_ops_alert($code, $detail, $record = 0)
 {
     if (empty(pg_notify_targets())) {
         return 0;
     }
 
-    $message = pg_notify_alert_message($code, pg_ops_alert_codes(), $detail, pg_ops_alert_url($code, true), pg_notify_site());
+    $message = pg_notify_alert_message($code, pg_ops_alert_codes(), $detail, pg_ops_alert_url($code, true, $record), pg_notify_site());
 
     return ($message === null) ? 0 : pg_notify_enqueue($code, $message);
 }

@@ -40,6 +40,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-report-*`: 7 files.
 - `order-returns-*`: 18 files; start at `order-returns.md`.
 - `order-screen-*`: 11 files; start at `order-screen-overview.md`.
+- `order-view-*`: 6 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 6 files.

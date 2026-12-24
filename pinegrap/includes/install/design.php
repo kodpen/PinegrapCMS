@@ -20,6 +20,42 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The templates the step offers, keyed and ordered as pg_design_templates(),
+// each thinned (pg_design_template_thin()) and with 'starter_kinds', the
+// widget layouts its tile asks the editor's code for
+// (pg_design_template_starter_kinds()): they come from the template's
+// widgets, which a thinned template no longer has. Read one at a time, as
+// pg_design_templates_light() reads them: whole, the shipped templates take
+// some 250 MB, more than PHP's default memory_limit of 128 MB.
+function pg_install_ui_design_templates()
+{
+    $templates = array();
+    $files = glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php');
+
+    foreach ($files ? $files : array() as $file) {
+        $template = _pg_tpl_builtin_load($file);
+
+        if ($template) {
+            $templates[$template['id']] = pg_design_template_thin($template) + array('starter_kinds' => pg_design_template_starter_kinds($template, true));
+        }
+
+        unset($template);
+    }
+
+    $custom = array();
+    _pg_tpl_add_custom($custom);
+
+    foreach ($custom as $id => $template) {
+        if (!isset($templates[$id])) {
+            $templates[$id] = pg_design_template_thin($template) + array('starter_kinds' => pg_design_template_starter_kinds($template, true));
+        }
+    }
+
+    _pg_tpl_sort($templates);
+
+    return $templates;
+}
+
 // The purpose chips in the journey's order, each with its name, icon and how
 // many templates it shows ($template_purposes: template id => purpose, ''
 // for a template no purpose names). $cards: pg_launch_journey_purpose_cards().

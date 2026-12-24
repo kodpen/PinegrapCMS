@@ -91,4 +91,5 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
 
 session_write_close();
 
-echo pg_shipment_lookup_page_html($number_typed, $email_typed, $answer, lang(array('info' => true)));
+echo pg_shipment_lookup_page_html($number_typed, $email_typed, $answer, lang(array('info' => true)),
+    pg_shipment_lookup_home(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING, PATH, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : ''));

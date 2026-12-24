@@ -562,6 +562,7 @@
     "On the site": "Sitede",
     "On the site being called, exclude the endpoint path instead — one entry covers every site that calls it, forever. It is not treated as privileged here: a user agent is a claim, not a credential.": "Çağrılan sitede ise bunun yerine uç nokta yolunu muaf tutun — tek kayıt, onu çağıran tüm siteleri kalıcı olarak kapsar. Burada ayrıcalıklı sayılmaz: tarayıcı kimliği bir iddiadır, kimlik belgesi değil.",
     "On the site now": "Şu an sitede",
+    "On the site this text keeps its links, lists, tables and the pictures of this site. Video players, embedded pages and pictures from other sites are left out.": "Sitede bu metnin bağlantıları, listeleri, tabloları ve bu sitenin görselleri kalır. Video oynatıcıları, gömülü sayfalar ve başka sitelerin görselleri gösterilmez.",
     "On the site's pages as {var:1}.": "Sitenin sayfalarında {var:1} olarak.",
     "On the site: every signed-in member": "Sitede: oturum açmış her üye",
     "On the site: everyone": "Sitede: herkes",

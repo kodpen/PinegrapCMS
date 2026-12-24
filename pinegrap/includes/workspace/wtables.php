@@ -2105,7 +2105,8 @@ function ws_wtable_column_update($viewer, $table, $column, $input)
     // refuses it (cells_not_converted, the cells in faults) and nothing
     // changes.
     if (isset($check['sets']['options']) && ws_wtable_options_convert_cells($column, $check['sets']['options'])) {
-        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $check['sets']['options']));
+        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $check['sets']['options'])
+            + array_intersect_key((array) $input, array('run_values' => true, 'ask_flows' => true)));
 
         if (!$rescaled['ok']) {
             return $rescaled;
