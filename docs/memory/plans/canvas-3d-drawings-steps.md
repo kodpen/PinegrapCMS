@@ -20,7 +20,7 @@ description: TH1-TH3 of plans/canvas-3d-drawings.md: the client of the /3d addre
 - Screen check: each state at 1440 and 390 px, light and dark.
 
 ## What does TH3 build?
-- The layer of `-layer.md`: the editor part `pg_image_editor_drawing3d.js` (`pg_image_editor_parts()`, `pg_js_bundles()`, its strings function), `pg_drawing_3d_settle()`, and beside `free_photo`, gated as it is, the actions `drawing3d_order` (a scene, or a scene and a change), `drawing3d_read`, `drawing3d_picture` (the bytes).
+- The layer of `-layer.md`: the editor part `pg_image_editor_drawing3d.js` (`pg_image_editor_parts()`, `pg_js_bundles()`, its strings function), `pg_drawing_3d_settle()` (`includes/fn/drawing_3d_layer.php`), and beside `free_photo`, gated as it is, the actions `drawing3d_order` (a scene, or a scene and a change), `drawing3d_read`, `drawing3d_picture` (the bytes).
 - The picture's panel gets the part "3D drawing" on top: a state line ("Draft", "Drawing in full size…", "Full size"), after a refusal its sentence with the fold "Details", after a failure the button "Draw again". What can be changed there comes with TH9.
 - No way to add a drawing yet: the step is tried with a prepared document and the stand-in.
 - Tests: the model in Node (field kept and dropped, the full size in the draft's place in one undo step, the 300 KB), the settle over scenes, both known-field lists, a Save that waits and one that gives up.

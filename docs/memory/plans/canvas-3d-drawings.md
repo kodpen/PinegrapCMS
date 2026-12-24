@@ -7,7 +7,7 @@ priority: 6
 ## What is asked?
 - Owner (2026-12-24, `workflow/decisions-made-product-334.md`): pictures of things with the look of a 3D render, made where a design is made, by Pinegrap AI, the connected assistant or a person, and changed later.
 - The software draws none itself. It sends a recipe, a small JSON text that names things, places and colours, to the Kodpen API and gets a picture back in seconds.
-- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`.
+- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`, which TH1 moves to `tests/fixtures/drawing_3d/`.
 
 ## What holds for every step?
 - Read `ui/image-editor-overview.md`, `workspace/agent-canvas-overview.md`, `workspace/assistant-canvas-photos.md` and `platform/photo-route.md` first: a drawing goes the way of a free photo.
