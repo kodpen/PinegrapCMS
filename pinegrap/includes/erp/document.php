@@ -977,7 +977,11 @@ function erp_invoice_pdf($html)
 function erp_invoice_pdf_prepare_html($html)
 {
     $html = preg_replace('/<!--.*?-->/s', '', pg_pdf_drawable_text($html));
-    $html = pg_pdf_currency_signs($html, (array) db_items("SELECT code, symbol FROM currencies"));
+
+    if (class_exists('db', false) && isset(db::$con) && db::$con) {
+        $html = pg_pdf_currency_signs($html, (array) db_items("SELECT code, symbol FROM currencies"));
+    }
+
     $html = preg_replace('/<meta\s[^>]*charset[^>]*>/i', '', $html);
 
     if (preg_match('/<head\b[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE)) {
