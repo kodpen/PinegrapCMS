@@ -738,13 +738,13 @@ function get_form_item_view($properties) {
             if (!$submitted_form['complete']) {
                 $output_buttons =
                     '<button type="submit" name="save_for_later_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Complete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Submit') . '</button>&nbsp;&nbsp;';
 
             // Otherwise the form is complete, so show different buttons.
             } else {
                 $output_buttons =
                     '<button type="submit" name="save_button" value="Save" class="software_input_submit_primary save_button">' . lang('Save') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Incomplete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Convert Incomplete') . '</button>&nbsp;&nbsp;';
             }
             
             // if the user has access to delete the submitted form, then output delete button

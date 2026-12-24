@@ -119,3 +119,12 @@ function test_client_documents_finished_draft_is_told_as_a_sent_form()
 	$done = substr($save, (int) strpos($save, 'if ($completed_now) {'), 1200);
 	pg_assert_true(preg_match('/if \(!\$submitted_forms_manager\) \{\s*create_notification\(array\(\'action\' => \'form_submited\'/', $done) === 1, 'a bell row when the sender finishes it, none for staff');
 }
+
+// The record page's buttons say what a press does, not the status it leaves.
+function test_client_documents_record_page_buttons_name_the_act()
+{
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_form_item_view.php');
+
+	pg_assert_true(preg_match('/name="complete_button"[^>]*>\' \. lang\(\'Submit\'\)/', $page) === 1, 'sends the form');
+	pg_assert_true(preg_match('/name="incomplete_button"[^>]*>\' \. lang\(\'Convert Incomplete\'\)/', $page) === 1, 'takes it back');
+}
