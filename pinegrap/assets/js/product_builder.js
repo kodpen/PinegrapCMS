@@ -2544,8 +2544,10 @@
         }
 
         /* toFixed(6) strips floating-point noise before the cent is decided,
-           the server's inner round($price, 6). */
-        var cents   = Math.round(Number(price.toFixed(6)));
+           the server's inner round($price, 6). A price a rule changed is a
+           whole amount in a currency without decimals. */
+        var step    = (applied && (cfg.moneyDecimals === 0)) ? 100 : 1;
+        var cents   = Math.round(Number(price.toFixed(6)) / step) * step;
         var clamped = cents < 0;
 
         if (clamped) {

@@ -4188,7 +4188,7 @@ function pg_catalog_variant_set_priced($variant, $base_cents, $rules)
         $selection[(int) $pair['attribute_id']] = (int) $pair['option_id'];
     }
 
-    return pg_variant_price_compute($base_cents, $rules, $selection);
+    return pg_variant_price_compute($base_cents, $rules, $selection, pg_shop_money_step());
 }
 
 /**
@@ -16702,16 +16702,19 @@ function pg_variant_price_rules_owned($rules)
  * @param int   $base_cents the product's price, used unless an option sets it
  * @param array $rules      canonical rules
  * @param array $selection  attribute_id => option_id of the variant
+ * @param int   $step       the shop currency's smallest unit in hundredths (pg_shop_money_step()),
+ *                          for a price a rule changed; the base alone stays as it was sent
  * @return array 'cents' => int, 'clamped' => bool (the rules went below zero),
  *               'too_large' => bool (they went past PG_PRODUCT_PRICE_MAX;
  *               'cents' is then that top, which must not be written)
  */
-function pg_variant_price_compute($base_cents, $rules, $selection)
+function pg_variant_price_compute($base_cents, $rules, $selection, $step = 1)
 {
     $base     = (float) $base_cents;
     $multiply = 1.0;
     $add      = 0.0;
     $percents = array();
+    $applied  = FALSE;
 
     foreach ($rules['attributes'] as $attribute) {
 
@@ -16728,6 +16731,8 @@ function pg_variant_price_compute($base_cents, $rules, $selection)
             if ((int) $option['option_id'] !== $option_id) {
                 continue;
             }
+
+            $applied = TRUE;
 
             if ($attribute['mode'] === 'set') {
                 $base = (float) $option['amount'];
@@ -16755,7 +16760,8 @@ function pg_variant_price_compute($base_cents, $rules, $selection)
     // The inner round() strips floating-point noise before the cent is
     // decided (0.1 * 3 is 0.30000000000000004); the browser does the same
     // with toFixed(6).
-    $rounded = round(round($price, 6));
+    $step    = $applied ? max(1, (int) $step) : 1;
+    $rounded = round(round($price, 6) / $step) * $step;
 
     // Compared as a float before the int cast, which wraps on a 32-bit build.
     if (pg_product_price_too_large($rounded)) {
