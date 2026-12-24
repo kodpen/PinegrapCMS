@@ -132,7 +132,7 @@ function test_api_product_bundle_declarations()
 function test_api_products_bundle_write_switch_off_restores_the_backorder()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
-	$start = strpos($source, 'function api_products_bundle_write(');
+	$start = strpos($source, 'function api_products_bundle_read(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 
 	pg_assert_contains("if (\$was && !\$on && pg_bundle_backorder_ready()) {", $body, 'only a bundle switched off, after the step');

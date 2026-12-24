@@ -8130,7 +8130,10 @@ function pg_search_highlight_inject($content)
 // The advanced search covers the whole site, within what the visitor may view.
 // Returns ['featured' => rows, 'catalog' => rows, 'pages' => rows,
 // 'limited' => bool]; every row is ['title', 'url', 'full_url', 'excerpt',
-// 'type', 'image', 'price'] with raw (unescaped) values, 'price' being HTML;
+// 'type', 'image', 'price'] with raw (unescaped) values, 'price' being HTML.
+// A catalog row has no address and no price yet: it carries 'item_id' and
+// 'item_price', and _pg_sw_search_catalog_details() reads both for the rows
+// that are drawn, on the page named by 'catalog_page' of the answer;
 // a page row adds 'name' and 'section' - a page with a search section that
 // answers the query links to it (_pg_sw_search_attach_sections()).
 // $advanced: null follows the site setting; true / false picks the search.
@@ -8145,9 +8148,134 @@ function _pg_sw_search_collect($query, $cfg, $advanced = null)
     $promoted = ((is_array($cfg) && isset($cfg['search_scope']) && $cfg['search_scope'] === 'products') || pg_search_folder_setting($cfg) > 0)
         ? array() : pg_search_promoted();
     if (!$groups && !$promoted) return $found;
+    $detail_name = isset($found['catalog_page']) ? (string)$found['catalog_page'] : '';
     return pg_search_tuning_apply($query, $found, function ($alt) use ($cfg, $advanced) {
         return _pg_sw_search_collect_one($alt, $cfg, $advanced);
-    }, $groups, $promoted, 'pg_search_promoted_row');
+    }, $groups, $promoted, 'pg_search_promoted_row', function ($addresses) use ($detail_name) {
+        return _pg_sw_search_address_items($addresses, $detail_name);
+    });
+}
+
+// The catalog items some addresses open, as pg_search_result_key() names
+// them: the part after the product detail page is an address name. One query
+// for the products and one for the groups, whatever the search found.
+function _pg_sw_search_address_items($addresses, $detail_name)
+{
+    if ((string)$detail_name === '') return array();
+    $base  = (defined('PATH') ? PATH : '/') . encode_url_path((string)$detail_name) . '/';
+    $names = array();
+    foreach ((array)$addresses as $address) {
+        if (strpos((string)$address, $base) !== 0) continue;
+        $tail = (string)substr((string)$address, strlen($base));
+        if ($tail !== '') $names[$tail] = "'" . e(rawurldecode($tail)) . "'";
+    }
+    if (!$names) return array();
+    $keys = array();
+    foreach (array('product' => 'products', 'product group' => 'product_groups') as $type => $table) {
+        foreach ((array)db_items("SELECT id, address_name FROM $table WHERE address_name IN (" . implode(',', $names) . ")") as $item) {
+            // The column compares without letter case, an address does not.
+            if (isset($names[encode_url_path((string)$item['address_name'])])) $keys[] = $type . ':' . (int)$item['id'];
+        }
+    }
+    return $keys;
+}
+
+// The address and the price of the catalog rows among $rows
+// (_pg_sw_search_collect()), read together: one query for the address names
+// of the products, one for those of the groups, and the prices likewise. Asked
+// for the page drawn, so a search costs the same whatever it found. Rows of
+// another kind, and rows filled before, are left as they are.
+function _pg_sw_search_catalog_details($rows, $detail_name)
+{
+    $ids = array('product' => array(), 'product group' => array());
+    foreach ($rows as $r) {
+        if (isset($r['item_id'])) $ids[$r['type']][] = (int)$r['item_id'];
+    }
+    if (!$ids['product'] && !$ids['product group']) return $rows;
+
+    $names = array();
+    foreach (array('product' => 'products', 'product group' => 'product_groups') as $type => $table) {
+        if (!$ids[$type]) continue;
+        foreach ((array)db_items("SELECT id, address_name FROM $table WHERE id IN (" . implode(',', $ids[$type]) . ")") as $item) {
+            $names[$type][(int)$item['id']] = (string)$item['address_name'];
+        }
+    }
+
+    $path       = defined('PATH') ? PATH : '/';
+    $host       = (defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME') ? HOSTNAME : '');
+    $base       = $path . encode_url_path((string)$detail_name) . '/';
+    $back_query = '?previous_url_id=' . urlencode(generate_url_id());
+    $discounted = get_discounted_product_prices();
+    pg_market_prices_read($ids['product']);
+    $groups     = $ids['product group'] ? _pg_sw_search_groups_read($ids['product group']) : null;
+
+    foreach ($rows as $i => $r) {
+        if (!isset($r['item_id'])) continue;
+        $id  = (int)$r['item_id'];
+        $url = $base . encode_url_path(isset($names[$r['type']][$id]) ? $names[$r['type']][$id] : '');
+        $rows[$i]['url'] = $url . $back_query;
+        // Shown under the title, so without the back-link query.
+        $rows[$i]['full_url'] = $host . $url;
+        if ($r['type'] === 'product group') {
+            $rows[$i]['price'] = _pg_sw_search_group_price(get_price_range($id, $discounted, $groups));
+        } elseif ($r['item_price'] !== null) {
+            $is_discounted = isset($discounted[$id]);
+            $rows[$i]['price'] = pg_product_price_output($id, $r['item_price'], $is_discounted, $is_discounted ? $discounted[$id] : '', 'html');
+        }
+        unset($rows[$i]['item_id'], $rows[$i]['item_price']);
+    }
+    return $rows;
+}
+
+// What get_price_range() reads for each of some groups, read together: the
+// enabled groups below them, a query a level, then the products of all of
+// them in one query, with their fixed prices in the visitor's market.
+// ['groups' => group id => rows, 'products' => group id => rows].
+function _pg_sw_search_groups_read($group_ids)
+{
+    $read  = array('groups' => array(), 'products' => array());
+    $all   = array();
+    $level = array_unique(array_map('intval', $group_ids));
+    while ($level) {
+        $all += array_fill_keys($level, true);
+        $next = array();
+        foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $level) . ") AND enabled = '1'") as $group) {
+            $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
+            // Two of the groups asked for can stand one below the other.
+            if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+        }
+        $level = $next;
+    }
+    if (!$all) return $read;
+    $products = array();
+    foreach ((array)db_items(
+        "SELECT products_groups_xref.product_group, products.id, products.price
+         FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
+         WHERE products_groups_xref.product_group IN (" . implode(',', array_keys($all)) . ")
+           AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
+        $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
+        $products[] = $product['id'];
+    }
+    pg_market_prices_read($products);
+    return $read;
+}
+
+// The price of a product group's row as HTML, from its get_price_range().
+function _pg_sw_search_group_price($range)
+{
+    $range = pg_price_range_shown($range);
+    if (empty($range['non_donation_products_exist'])) return '';
+    $discounted = !empty($range['discounted_products_exist']);
+    if ($range['smallest_price'] == $range['largest_price']) {
+        if (($range['number_of_products'] == 1) && $discounted) {
+            return pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
+        }
+        $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
+    } else {
+        $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
+               . pg_shown_price_output($range['largest_price'], false, '', 'html');
+    }
+    return $discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
@@ -8237,47 +8365,22 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
         if ($group_id <= 0) $group_id = (int)db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
         // Boolean operators belong to the fulltext page search only.
         $catalog_query = $advanced ? str_replace(array('"', '+'), '', $query) : $query;
-        $back_query    = '?previous_url_id=' . urlencode(generate_url_id());
-        $discounted    = get_discounted_product_prices();
+        $out['catalog_page'] = $detail_name;
 
-        $catalog_found = (array)get_catalog_search_results($catalog_query, $group_id);
-        pg_market_prices_read($catalog_found);
-
-        foreach ($catalog_found as $item) {
-            $price = '';
-            if ($item['type'] === 'product group') {
-                $range = pg_price_range_shown(get_price_range($item['id'], $discounted));
-                if (!empty($range['non_donation_products_exist'])) {
-                    if ($range['smallest_price'] == $range['largest_price']) {
-                        if (($range['number_of_products'] == 1) && !empty($range['discounted_products_exist'])) {
-                            $price = pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
-                        } elseif (!empty($range['discounted_products_exist'])) {
-                            $price = '<span class="software_discounted_price">' . pg_shown_price_output($range['smallest_price'], false, '', 'html') . '</span>';
-                        } else {
-                            $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
-                        }
-                    } else {
-                        $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
-                               . pg_shown_price_output($range['largest_price'], false, '', 'html');
-                        if (!empty($range['discounted_products_exist'])) $price = '<span class="software_discounted_price">' . $price . '</span>';
-                    }
-                }
-            } elseif (!isset($item['selection_type']) || $item['selection_type'] !== 'donation') {
-                $is_discounted = isset($discounted[$item['id']]);
-                $price = pg_product_price_output($item['id'], $item['price'], $is_discounted, $is_discounted ? $discounted[$item['id']] : '', 'html');
-            }
-            $url   = $path . encode_url_path($detail_name) . '/'
-                   . encode_url_path(get_catalog_item_address_name_from_id($item['id'], $item['type'])) . $back_query;
-            $title = ((string)$item['short_description'] !== '') ? (string)$item['short_description'] : (string)$item['name'];
+        foreach ((array)get_catalog_search_results($catalog_query, $group_id) as $item) {
+            $is_group = ($item['type'] === 'product group');
+            // A donation has no price to show, and a group's is a range.
+            $priced = !$is_group && (!isset($item['selection_type']) || $item['selection_type'] !== 'donation');
             $out['catalog'][] = array(
-                'title'    => $title,
-                'url'      => $url,
-                // Shown under the title, so without the back-link query.
-                'full_url' => $host . strtok($url, '?'),
-                'excerpt'  => '',
-                'type'     => ($item['type'] === 'product group') ? 'product group' : 'product',
-                'image'    => pg_product_picture_url($item['image_name'], $path),
-                'price'    => $price,
+                'title'      => ((string)$item['short_description'] !== '') ? (string)$item['short_description'] : (string)$item['name'],
+                'url'        => '',
+                'full_url'   => '',
+                'excerpt'    => '',
+                'type'       => $is_group ? 'product group' : 'product',
+                'image'      => pg_product_picture_url($item['image_name'], $path),
+                'price'      => '',
+                'item_id'    => (int)$item['id'],
+                'item_price' => $priced ? (int)$item['price'] : null,
             );
         }
     }
@@ -8712,6 +8815,9 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
     foreach ($found['catalog']  as $r) { $r['featured'] = '';  $r['group'] = 'catalog';  $rows[] = $r; }
     foreach ($found['pages']    as $r) { $r['featured'] = '';  $r['group'] = 'pages';    $rows[] = $r; }
     $rows  = pg_search_order_rows($rows, $query, pg_search_order_setting($cfg));
+    // The Preview's case "Long" orders the rows by all the text they show.
+    $detail_name = isset($found['catalog_page']) ? (string)$found['catalog_page'] : '';
+    if (pg_preview_as_flag('long')) $rows = _pg_sw_search_catalog_details($rows, $detail_name);
     $rows  = pg_preview_as_rows($rows);
     // The results start after `offset` of them; the count and the pages
     // run through what is left.
@@ -8748,7 +8854,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
     // Visibility bindings (eo_visible_if) — e.g. a heading shown only once
     // something was searched.
     // A row's own flags are left for the rows.
-    $shown = array_slice($rows, $offset, $per_page);
+    $shown = _pg_sw_search_catalog_details(array_slice($rows, $offset, $per_page), $detail_name);
     $flags = array(
         'has_query'   => $query !== '',
         'has_results' => $total > 0,
@@ -8844,7 +8950,7 @@ function _render_system_widget_search_results($tree_json, $widget_id, $cfg = arr
     // A click on a result shown here is counted for the term through
     // page_view.php (pg_site_search_click()).
     $click_script = ($loop_rendered !== '')
-        ? pg_site_search_click_script_for($query, array_column(array_slice($rows, $offset, $per_page), 'url'))
+        ? pg_site_search_click_script_for($query, array_column($shown, 'url'))
         : '';
     foreach ($extra_rendered as $k => $html) $static_html = str_replace('<!--pg-cart-loop-' . $k . '-->', $html, $static_html);
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html) . $click_script;

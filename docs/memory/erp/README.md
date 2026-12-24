@@ -31,6 +31,7 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 - `erp-audit-*`: 6 files.
 - `erp-auto-*`: 7 files.
 - `erp-bank-*`: 6 files.
+- `erp-document-*`: 6 files.
 - `erp-edoc-*`: 14 files; start at `erp-edoc-overview.md`.
 - `erp-expense-*`: 12 files; start at `erp-expenses.md`.
 - `erp-invoice-*`: 9 files.

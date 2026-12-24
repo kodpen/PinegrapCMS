@@ -468,7 +468,9 @@
             // Under an answer: its work list, its proposals' cards, its
             // pictures, its link buttons.
             if (cards && !item.mine && !item.quiet) {
-                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post}));
+                node.appendChild(cards.under(item, words, decide, decideAll, {leave: leave, goOn: goOn, again: again, post: post, asked: function () {
+                    refresh(true);
+                }}));
             }
 
             // What the holder's own place puts under an answer (the canvas:

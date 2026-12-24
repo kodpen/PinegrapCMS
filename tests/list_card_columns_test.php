@@ -5,7 +5,8 @@
  * Tests for what a list's phone card says: a card shows the record's name
  * and the first shown columns (CARD_COLUMNS in assets/js/pg_list_table.js),
  * so a list's default order starts with what a person reads to act, not
- * with yes/no ticks, which are empty on most rows.
+ * with yes/no ticks, which are empty on most rows. A list whose desktop
+ * order is right but whose card is not marks its card columns ('card').
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,6 +28,7 @@ foreach (array(
 	'design_file_list_edit', 'offer_list_edit', 'region_list', 'variant_set_list', 'state_list_edit', 'tax_zone_list_edit',
 	'theme_list_edit', 'country_list_edit', 'container_list_edit', 'verified_shipping_address_list_edit', 'currency_list_edit',
 	'menu_list_edit', 'referral_source_list_edit', 'style_list_edit', 'zone_list_edit', 'commission_list', 'audit_list', 'site_log_list',
+	'product_list', 'list_view_export',
 ) as $list_card_test_module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $list_card_test_module . '.php');
 }
@@ -39,13 +41,16 @@ function pg_test_list_card_count()
 	return preg_match('/var CARD_COLUMNS = (\d+);/', $source, $match) ? (int) $match[1] : 0;
 }
 
-/** The columns of a card in the default order: cardColumns() without a stored choice. */
+/** The columns of a card in the list's own order: cardColumns() without a stored choice. */
 function pg_test_list_card_keys(array $columns)
 {
 	$keys = array();
+	$marked = array_filter($columns, function ($column) {
+		return !empty($column['card']);
+	});
 
 	foreach (array_slice($columns, 1, null, true) as $key => $column) {
-		if (empty($column['hidden']) && (($column['kind'] ?? 'text') !== 'actions') && ($key !== 'actions')) {
+		if ((!$marked || isset($marked[$key])) && empty($column['hidden']) && (($column['kind'] ?? 'text') !== 'actions') && ($key !== 'actions')) {
 			$keys[] = $key;
 		}
 	}
@@ -73,6 +78,7 @@ function pg_test_list_card_file_columns($file)
 		$columns[($row[1] !== '') ? $row[1] : $row[2]] = array(
 			'kind' => preg_match("/'kind' => '(\w+)'/", $row[3], $kind) ? $kind[1] : 'text',
 			'hidden' => strpos($row[3], "'hidden' => true") !== false,
+			'card' => strpos($row[3], "'card' => true") !== false,
 		);
 	}
 
@@ -126,6 +132,80 @@ function test_list_card_of_a_till_says_what_is_in_it()
 	pg_assert_same(array('kind', 'balance', 'currency', 'bank'), pg_test_list_card_keys(pg_test_list_card_file_columns('erp_cash.php')));
 }
 
+/**
+ * The lists that name their card's columns, one line a list: its columns,
+ * the card, and the start of its desktop order, which the marks never move.
+ */
+function pg_test_list_card_named()
+{
+	$order = array('order_number', 'order_date', 'customer', 'status', 'payment', 'shipping', 'items', 'total');
+	$invoice = array('number', 'date', 'due', 'account', 'direction', 'status', 'order', 'tax', 'total', 'outstanding', 'actions');
+	$lists = array(
+		'Orders, all' => array(pg_order_list_columns(true, 'Member ID', true), array('order_date', 'customer', 'status', 'total'), $order),
+		'Orders' => array(pg_order_list_columns(false, 'Member ID', false), array('order_date', 'customer', 'status', 'total'), $order),
+		'ERP Invoices' => array(pg_test_list_card_file_columns('erp_invoices.php'), array('account', 'direction', 'status', 'total'), $invoice),
+	);
+
+	foreach (array_keys(pg_product_list_filters()) as $filter) {
+		$lists['Products, ' . $filter] = array(pg_product_list_columns(pg_product_list_view($filter, true, true, true, array(), true), array()), array('image', 'short_description', 'enabled', 'price'), array('id', 'image', 'seo', 'short_description', 'enabled', 'price'));
+		$lists['Products without pictures, ' . $filter] = array(pg_product_list_columns(pg_product_list_view($filter, false, false, false, array(), false), array()), array('short_description', 'enabled', 'price'), array('id'));
+	}
+
+	return $lists;
+}
+
+function test_list_card_shows_the_columns_the_list_names()
+{
+	foreach (pg_test_list_card_named() as $name => $list) {
+		list($columns, $card, $order) = $list;
+
+		pg_assert_same($card, pg_test_list_card_keys($columns), $name);
+		pg_assert_same($order, array_slice(array_keys($columns), 0, count($order)), $name . ': the desktop order stays');
+	}
+}
+
+// A second line only the card shows: the wide table, the file and the sort
+// value of the cell stay as they are without it.
+function test_list_card_phone_line_is_read_by_the_card_alone()
+{
+	$line = pg_list_cell_phone_line(pg_pill('3 days overdue', 'danger') . ' <i class="bi bi-bell-slash"></i>');
+
+	pg_assert_same('', pg_list_cell_phone_line(''), 'nothing to say, no line');
+	pg_assert_contains('class="md:d-none"', $line, 'hidden from 768 px, where the card ends');
+	pg_assert_contains('3 days overdue', $line);
+	pg_assert_same('Issued', pg_list_view_export_text(pg_pill('Issued', 'primary') . $line), 'the file writes the status alone');
+}
+
+function test_list_card_of_an_invoice_says_its_term_under_the_status()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+
+	pg_assert_same(1, substr_count($source, 'erp_aging_days('), 'the term is worked out once');
+	pg_assert_contains("\$output_due .= '<div>' . \$output_term . '</div>';", $source, 'Due Date prints it');
+	pg_assert_contains("pg_list_cell_phone_line(\$output_term), 'align-middle', array('data-pg-sort-value' => \$status_text))", $source, 'Status prints the same on a phone and sorts by its word');
+}
+
+// The mark reaches the browser as the screen writes it, and a list that
+// marks nothing sends the columns it sent before.
+function test_list_card_mark_reaches_the_browser()
+{
+	$columns = pg_list_table_columns(array(
+		'name' => array('heading' => 'Name', 'card' => true),
+		'total' => array('heading' => 'Total', 'card' => true),
+		'note' => array('heading' => 'Note', 'card' => false),
+		'buttons' => array('heading' => 'Action', 'kind' => 'actions', 'card' => true),
+	));
+	$marked = array();
+
+	foreach (pg_list_table_client_columns($columns) as $column) {
+		if (array_key_exists('card', $column)) {
+			$marked[$column['key']] = $column['card'];
+		}
+	}
+
+	pg_assert_same(array('total' => true), $marked, 'the name and the buttons are on every card and need no mark');
+}
+
 // At most half of a card is yes/no ticks: an off switch prints nothing, so a
 // card of ticks is a name alone.
 function test_list_cards_are_not_made_of_ticks()
@@ -136,6 +216,7 @@ function test_list_cards_are_not_made_of_ticks()
 		'Users, my users' => pg_user_list_columns('all_my_users'),
 		'Users, contact managers' => pg_user_list_columns('my_contact_managers'),
 		'Orders' => pg_order_list_columns(true, 'Member ID', true),
+		'Products' => pg_product_list_columns(pg_product_list_view('all_products', true, true, true, array(), true), array()),
 		'Gift Cards' => pg_gift_card_list_columns(),
 		'Key Codes' => pg_key_code_list_columns(),
 		'Shipping Methods' => pg_shipping_method_list_columns(true),

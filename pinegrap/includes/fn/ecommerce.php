@@ -10112,7 +10112,10 @@ function initialize_order()
     }
     pg_cart_saved_after_write();
 }
-function get_price_range($product_group_id, $discounted_product_prices)
+// $read: the groups and products of several groups read together
+// (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
+// null reads this group's own.
+function get_price_range($product_group_id, $discounted_product_prices, $read = null)
 {
     // in order to resolve an apparent bug in Zend Guard, we had to rename $largest_price to $large_price for some reason
     // assume that there are not any non-donation products, until we find out otherwise
@@ -10131,24 +10134,28 @@ function get_price_range($product_group_id, $discounted_product_prices)
     // (pg_price_range_shown()).
     $market_range = null;
     $product_groups = array();
-    // get all product groups in this product group
-    $query = "SELECT id
+    if ($read !== null) {
+        $product_groups = $read['groups'][$product_group_id] ?? array();
+    } else {
+        // get all product groups in this product group
+        $query = "SELECT id
 
-        FROM product_groups
+            FROM product_groups
 
-        WHERE
+            WHERE
 
-            (parent_id = ?)
+                (parent_id = ?)
 
-            AND (enabled = '1')";
-    $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
-    // loop through all product groups in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $product_groups[] = $row;
+                AND (enabled = '1')";
+        $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
+        // loop through all product groups in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $product_groups[] = $row;
+        }
     }
     // loop through all product groups in order to get price range
     foreach ($product_groups as $product_group) {
-        $price_range = get_price_range($product_group['id'], $discounted_product_prices);
+        $price_range = get_price_range($product_group['id'], $discounted_product_prices, $read);
         // if non donation products exist in this product, then store that and determine if the smallest and largest prices need to be updated
         if ($price_range['non_donation_products_exist'] == true) {
             $non_donation_products_exist = true;
@@ -10174,28 +10181,32 @@ function get_price_range($product_group_id, $discounted_product_prices)
         }
     }
     $products = array();
-    // get all non-donation products that are in this product group
-    $query = "SELECT
+    if ($read !== null) {
+        $products = $read['products'][$product_group_id] ?? array();
+    } else {
+        // get all non-donation products that are in this product group
+        $query = "SELECT
 
-            products.id,
+                products.id,
 
-            products.price
+                products.price
 
-        FROM products_groups_xref
+            FROM products_groups_xref
 
-        LEFT JOIN products ON products.id = products_groups_xref.product
+            LEFT JOIN products ON products.id = products_groups_xref.product
 
-        WHERE
+            WHERE
 
-            (products_groups_xref.product_group = ?)
+                (products_groups_xref.product_group = ?)
 
-            AND (products.enabled = '1')
+                AND (products.enabled = '1')
 
-            AND (products.selection_type != 'donation')";
-    $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
-    // loop through all products in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $products[] = $row;
+                AND (products.selection_type != 'donation')";
+        $result = db_q($query, array((string) $product_group_id)) or output_error(lang('Query failed.'));
+        // loop through all products in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $products[] = $row;
+        }
     }
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
@@ -10792,6 +10803,7 @@ function pg_currency_list_sort(array $rows, array $levels)
     $numeric = array(
         'base' => 'base',
         'exchange_rate' => 'exchange_rate',
+        'keep_rate' => 'keep_rate',
         'created' => 'created_timestamp',
         'last_modified' => 'last_modified_timestamp',
     );

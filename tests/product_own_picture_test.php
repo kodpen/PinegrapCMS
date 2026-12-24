@@ -374,7 +374,7 @@ function test_picture_line_is_carried_to_the_cards()
 // a create refuses ("set once the product is made").
 function test_quick_create_leaves_out_what_a_new_product_does_not_take()
 {
-	pg_assert_same(ws_pr_field_names(), ws_quick_create_left_out('product'));
+	pg_assert_same(array_merge(ws_pr_field_names(), ws_pf_all_names()), ws_quick_create_left_out('product'));
 	pg_assert_same(array('product_ids'), ws_quick_create_left_out('product_group'));
 	pg_assert_same(array(), ws_quick_create_left_out('contact'));
 }

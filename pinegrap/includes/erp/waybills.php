@@ -1680,7 +1680,7 @@ function erp_waybill_unlink_invoice($invoice_id)
 }
 
 /**
- * The captions the printed delivery note uses, in the site language.
+ * The captions the printed delivery note uses, in the document's language.
  *
  * @return array
  */
@@ -1836,9 +1836,9 @@ function erp_waybill_document_data($waybill_id)
         'ship_to' => $ship_to,
         'lines' => $lines,
         'label' => array_merge(erp_waybill_document_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
-        'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
+        'language' => (string) lang(array('info' => '')),
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -1875,18 +1875,28 @@ function erp_waybill_template()
 }
 
 /**
- * The delivery note as a complete HTML document.
+ * The delivery note as a complete HTML document, in the language of its
+ * order or its account (erp_mail_invoice_lang()).
  *
  * @param int $waybill_id
  * @return string|false  false when the note does not exist
  */
 function erp_waybill_html($waybill_id, $template = null)
 {
-    $data = erp_waybill_document_data($waybill_id);
+    $waybill = erp_waybill($waybill_id);
 
-    if ($data === false) {
+    if ($waybill === null) {
         return false;
     }
 
-    return erp_template_render(($template === null) ? erp_waybill_template() : (string) $template, $data);
+    // The language the order was placed in, where the site keeps it.
+    if (((int) $waybill['order_id'] > 0) && pg_schema_has('orders', 'legal_acceptance')) {
+        $waybill['legal_acceptance'] = db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $waybill['order_id'] . "' LIMIT 1");
+    }
+
+    return erp_mail_invoice_lang($waybill, function () use ($waybill_id, $template) {
+        $data = erp_waybill_document_data($waybill_id);
+
+        return ($data === false) ? false : erp_template_render(($template === null) ? erp_waybill_template() : (string) $template, $data);
+    });
 }

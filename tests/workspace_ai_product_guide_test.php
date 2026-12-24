@@ -183,7 +183,9 @@ function test_product_guide_claude_and_api_say_the_same()
 	$claude = substr($claude, $start, strpos($claude, ' stock (update):') - $start);
 	$api = ws_api_changes_param('The person')['description'];
 	$start = strpos($api, ' product: name, title');
-	$api = substr($api, $start, strpos($api, ' stock: quantity') - $start);
+	$more = strpos($api, ' A product, a new one too, also takes barcode');
+	pg_assert_true($more !== false, 'the parts of a product have a sentence of their own');
+	$api = substr($api, $start, strpos($api, ' stock: quantity') - $start) . substr($api, (int) $more, strpos($api, ' Each create of the list') - (int) $more);
 
 	foreach (array('Claude' => $claude, 'the API' => $api) as $who => $text) {
 		foreach (array_keys(pg_test_ws_change_types()['product']['fields']) as $name) {
