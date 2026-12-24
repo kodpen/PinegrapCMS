@@ -3851,6 +3851,7 @@
     "“{var:1}” is used in {var:2} places. Each keeps the curve as its own.": "“{var:1}” {var:2} yerde kullanılıyor. Her biri eğriyi kendi eğrisi olarak korur.",
     "“{var:1}” is used in {var:2} places. They lose its value.": "“{var:1}” {var:2} yerde kullanılıyor. Bu yerler değerini kaybeder.",
     "“{var:1}” opens no dialog": "“{var:1}” hiçbir pencere açmıyor",
+    "“{var:1}” shows a single record beside its list, and its feed gives that record's part in the place of the list: choose a page that shows the list alone.": "“{var:1}” listesinin yanında tek bir kaydı da gösteriyor ve sayfanın akışı liste yerine o kaydın bölümünü veriyor: yalnızca listeyi gösteren bir sayfa seçin.",
     "“{var:1}” was made by a newer Pinegrap. Update this site, then import it.": "“{var:1}” daha yeni bir Pinegrap ile hazırlanmış. Önce bu siteyi güncelleyin, sonra içe aktarın.",
     "“{var:1}” was not added: {var:2}": "“{var:1}” eklenmedi: {var:2}",
     "“{var:1}” {var:2}%": "“{var:1}” %{var:2}",

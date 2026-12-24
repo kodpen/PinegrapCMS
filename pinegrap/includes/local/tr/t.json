@@ -11213,6 +11213,7 @@
     "There is no market {var:1}.": "{var:1} numaralı bir pazar yok.",
     "There is no open invoice in this currency on the account to allocate the rest to.": "Kalanın tahsis edilebileceği, bu para biriminde açık bir fatura cari hesapta yok.",
     "There is no other Page Design Studio page to add.": "Eklenebilecek başka Sayfa Tasarım Stüdyosu sayfası yok.",
+    "There is no other flow this account may start: make one that is started by hand and publish it, or ask the owner of a flow to share it.": "Bu hesabın başlatabileceği başka bir akış yok: elle başlatılan bir akış oluşturup yayımlayın ya da bir akışın sahibinden onu paylaşmasını isteyin.",
     "There is no other version to compare it with.": "Karşılaştırılacak başka bir sürüm yok.",
     "There is no page with that id.": "Bu numarada bir sayfa yok.",
     "There is no page yet.": "Henüz sayfa yok.",
