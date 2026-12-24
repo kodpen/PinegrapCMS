@@ -144,6 +144,7 @@
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
+- assistant-bulk-work.md: Work given out or changed as one bulk card (AA5): task and plan_item rows, tasks changed by filter or hand-over, refused rows named, one row applied alone, Undo of the whole card
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out

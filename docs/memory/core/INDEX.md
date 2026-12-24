@@ -255,6 +255,7 @@
 - language-first-day.md: The day a language's week starts on (pg_software_language_first_day()): shipped first_day, else CLDR week data by region; picker options and the booking month follow it [decision: decisions-made-product-295.md]
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
+- log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]
@@ -264,6 +265,7 @@
 - mail-bounces-hunt.md: Bug hunt of the bounce record and the send gate (2026-12-19): mail_bounces.php, mail_bounce_report.php, mail_webhook.php; three faults fixed, what read clean, what was left
 - mail-bounces.md: The bounce record (mail_bounces, one row per address) and the send gate the mail queue and campaigns ask before a send; complaint withdraws e-mail consent; resubscribe or address change clears [decision: decisions-made-product-19.md]
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
+- mail-encoded-merge-fields.md: A link to a mail-merge field the editor stored percent-encoded (%5E%5Ereview_url%5E%5E) in the page of a campaign, order, gift card or form e-mail: which function reads it back, and in which mails
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-merge-values-once.md: replace_variables() fills every ^^field^^ in one pass; a filled-in value is never read again as a field.
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
