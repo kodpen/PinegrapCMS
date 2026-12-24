@@ -2389,6 +2389,7 @@
     "The address did not answer with the picture.": "Adres resimle yanıt vermedi.",
     "The address does not resolve.": "Adres çözümlenemiyor.",
     "The address goes on through more than {var:1} short links; point it at the final address instead.": "Adres {var:1} kısa bağlantıdan fazlasının üzerinden geçiyor; bunun yerine doğrudan son adresi yazın.",
+    "The address had already been used as often as the site allows in a day, so nothing was sent to it.": "Adres, sitenin bir günde izin verdiği kadar kullanılmıştı; bu yüzden adrese hiçbir şey gönderilmedi.",
     "The address has been removed from the 404 log.": "Adres 404 kaydından çıkarıldı.",
     "The address is not a valid URL.": "Adres geçerli bir URL değil.",
     "The address is not a web address.": "Adres bir web adresi değil.",

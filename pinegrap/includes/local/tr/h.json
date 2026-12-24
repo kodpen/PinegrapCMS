@@ -488,6 +488,8 @@
     "Height of row {1}, in points": "{1}. satırın yüksekliği, punto olarak",
     "Held": "Yapıldı",
     "Held back": "Geride tutulan",
+    "Held back until the payment: the e-mail address was already used {var:1} times that day.": "Ödemeye kadar bekletildi: Bu e-posta adresi o gün zaten {var:1} kez kullanılmıştı.",
+    "Held back: the e-mail address was already used {var:1} times that day, so nothing was sent to it and it was not subscribed or registered.": "Bekletildi: Bu e-posta adresi o gün zaten {var:1} kez kullanılmıştı; bu yüzden adrese hiçbir şey gönderilmedi, adres hiçbir listeye eklenmedi ve adına hesap açılmadı.",
     "Held by": "Üstlenen",
     "Held by an experiment": "Bir deney tarafından tutuluyor",
     "Held by me": "Üstlendiklerim",

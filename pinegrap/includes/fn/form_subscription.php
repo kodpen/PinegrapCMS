@@ -474,9 +474,11 @@ function pg_fs_last_pending($email, $group_id)
  * @param string     $url
  * @param array|null $group  pg_fs_group()
  * @param string     $resend_ref  pg_fs_resend_ref()
+ * @param int        $form_id  the submission it is for: it leaves the queue
+ *                             with it (pg_submitted_form_mails_drop())
  * @return bool
  */
-function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '')
+function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '', $form_id = 0)
 {
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
@@ -506,7 +508,7 @@ function pg_fs_send_confirmation($email, $url, $group, $resend_ref = '')
         'secret'             => true,
         'queue'              => true,
         'resend_ref'         => (string) $resend_ref,
-    ));
+    ) + (((int) $form_id > 0) ? array('source' => 'form:' . (int) $form_id) : array()));
 }
 
 /**
@@ -585,7 +587,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
         return $url;
     }
 
-    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id));
+    pg_fs_send_confirmation($email, $url, pg_fs_group($group_id), pg_fs_resend_ref($group_id), (int) $form_id);
 
     return $url;
 }

@@ -961,7 +961,9 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
  *                        given by a site form that opens a request;
  *                        source, source_id: the door a new conversation came
  *                        in by (form, chat, account) and its row
- *                        (mail_priority.php); a mail that joins one leaves it
+ *                        (mail_priority.php); a mail that joins one leaves it;
+ *                        address_held: a site form's sender whose address is
+ *                        over its limit for the day, whom no flow writes to
  * @return array status, reason, item_id, conversation_id, message_id
  */
 function ws_mail_ingest($raw, $box, $options = array())
@@ -1246,7 +1248,7 @@ function ws_mail_ingest($raw, $box, $options = array())
             'subject'         => $subject,
             'transport'       => 'email',
             'verified'        => ($auth === 'pass'),
-        ));
+        ) + (!empty($options['address_held']) ? array('address_held' => true) : array()));
     }
 
     // Subscribers hear ids only: the mail's words stay on the site.

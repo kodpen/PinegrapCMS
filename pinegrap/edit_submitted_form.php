@@ -450,6 +450,10 @@ if (!$_POST) {
         }
     }
 
+    // The sender's address was over its limit for the day, so the form's
+    // e-mails did not go (pg_cf_address_limit_outcome()).
+    $address_limit_note = $submitted_forms_manager ? pg_cf_address_limit_note($id, $reference_code) : '';
+
     // The submission's application programme entry: eligibility and the
     // note that lets a not eligible one in (includes/fn/application_programs.php).
     $output_application = $submitted_forms_manager ? pg_application_entry_card($id) : array('card' => '', 'form' => '');
@@ -572,6 +576,7 @@ if (!$_POST) {
                                 . pg_submitted_form_contact_row($contact_id, $contact_name, pg_can_open_contact($user, $contact_id))
                                 . $output_quiz_score_row
                                 . $output_payment
+                                . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'

@@ -3035,6 +3035,7 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
     if ($form_ids) {
         pg_notification_delete_for_record('form_id', $form_ids);
         pg_kb_vote_delete_records($form_ids);
+        pg_submitted_form_mails_drop($form_ids);
     }
 
     foreach ($form_ids as $form_id) {

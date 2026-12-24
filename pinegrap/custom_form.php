@@ -633,6 +633,11 @@ if (CAPTCHA == TRUE) {
 // inbox is flooded through; the visitor's own counter always applies.
 $form_throttle_rows = array();
 
+// What an e-mail address over its limit changes (pg_cf_address_limit_outcome()):
+// '' nothing, 'hold' or 'paid'.
+$form_address_outcome = '';
+$form_address_full = array();
+
 if ($form_protected && ($liveform->check_form_errors() == false)) {
     // StopForumSpam, when switched on, whether or not the CAPTCHA is; the
     // service is asked once per request (pg_form_spam_check()).
@@ -667,7 +672,22 @@ if ($form_protected && ($liveform->check_form_errors() == false)) {
     // Counted and tested in one step, before the hook code, so parallel
     // requests cannot all pass and a hook that ends the request is counted.
     if ($liveform->check_form_errors() == false) {
-        $form_full_row = pg_cf_throttle_take($form_throttle_rows);
+        $form_full_row = pg_cf_throttle_take($form_throttle_rows, null, $form_address_full);
+
+        // The address's own limit holds back what the form writes to it, not
+        // the message; only a fee that cannot wait for that is refused.
+        if (!$form_full_row) {
+            $form_address_outcome = pg_cf_address_limit_outcome($form_address_full, $form_fee, array(
+                'contact_group_id'  => $contact_group_id,
+                'auto_registration' => $auto_registration,
+                'membership'        => (($membership == 1) && ($membership_days > 0))));
+
+            if ($form_address_outcome === 'refuse') {
+                $form_full_row = $form_address_full;
+            } elseif ($form_address_outcome !== '') {
+                pg_cf_throttle_log($form_address_full, false);
+            }
+        }
 
         if ($form_full_row) {
             pg_cf_throttle_log($form_full_row);
@@ -1171,6 +1191,25 @@ if ($liveform->check_form_errors() == false) {
         $offer_id = 0;
     }
 
+    // The typed address has used up its day: nothing is set up for it. No
+    // account, group, offer code or new contact, as for an address that has
+    // an account already, so the answer tells the sender nothing. A signed-in
+    // person's own contact and what the form gives their account stay.
+    if ($form_address_outcome === 'hold') {
+        $auto_registration = 0;
+        $contact_group_id = 0;
+        $offer_id = 0;
+
+        if (!$contact_id) {
+            $membership = 0;
+            $sql_update_contact = '';
+        }
+    }
+
+    if ($form_address_outcome !== '') {
+        pg_cf_address_limit_keep($form_id, $reference_code, $form_address_outcome, $form_address_full['limit']);
+    }
+
     // create array that will be used to store contact groups that contact should be added to
     $contact_groups = array();
 
@@ -1462,7 +1501,7 @@ if ($liveform->check_form_errors() == false) {
     // filled in from the submitted form.
     if (!empty($new_contact_id)) {
         pg_audit_site_record('create', 'contacts', (int) $new_contact_id);
-        pg_announce_contact_created($new_contact_id);
+        pg_announce_contact_created($new_contact_id, null, $form_address_outcome !== '');
     }
     
     // A completed entry on a volunteer programme's form becomes an
@@ -1710,6 +1749,7 @@ if ($liveform->check_form_errors() == false) {
         'contact_id'                    => (int) $contact_id,
         'key_code'                      => $key_code,
         'fee_owed'                      => ($form_fee !== null),
+        'address_held'                  => ($form_address_outcome === 'hold'),
     ));
     
     // If the user is allowed to select to be a watcher
@@ -1835,10 +1875,13 @@ if ($liveform->check_form_errors() == false) {
     pg_experiment_goal('form', pg_experiment_form_event($_POST['page_id'], $_POST['drawn_page_id'] ?? null));
 
     // Check if there are auto e-mail campaigns that should be created based on this custom form being submitted.
-    create_auto_email_campaigns(array(
-        'action' => 'custom_form_submitted',
-        'action_item_id' => $_POST['page_id'],
-        'contact_id' => $contact_id));
+    // They write to the contact, so not for an address over its limit.
+    if ($form_address_outcome === '') {
+        create_auto_email_campaigns(array(
+            'action' => 'custom_form_submitted',
+            'action_item_id' => $_POST['page_id'],
+            'contact_id' => $contact_id));
+    }
 
     // Tell whoever is listening, from the same place the site tells itself.
     // Queued rather than sent: the visitor is waiting for a confirmation page
@@ -1854,14 +1897,19 @@ if ($liveform->check_form_errors() == false) {
         'form_id'        => (int) $_POST['page_id'],
         'form_name'      => $form_name,
         'reference_code' => $reference_code,
-        'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null
+        'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        // Whoever listens writes nothing to the sender either; a flow's
+        // boxes ask ws_flow_address_held_line().
+        'address_held'   => ($form_address_outcome !== '')
     );
 
     pg_announce('form.submitted', $form_submitted_event, array('listeners' => false));
 
     // The satisfaction surveys that follow this form (pg_announce() tells
     // them elsewhere; this event goes to the queue directly).
-    pg_feedback_heard('form.submitted', $form_submitted_event);
+    if ($form_address_outcome === '') {
+        pg_feedback_heard('form.submitted', $form_submitted_event);
+    }
 
     // A form the shop picked on an ad service's page is a Lead there, sent
     // only with the visitor's consent (includes/fn/ad_conversions.php).
