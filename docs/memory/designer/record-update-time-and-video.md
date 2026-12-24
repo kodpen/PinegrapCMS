@@ -11,7 +11,7 @@ module: record_video_update
 - When an editor fills the office field "Updated at" (`updated_at`) for a change worth telling, as the Correction field works. A plain save shows a reader nothing.
 - The field's kind is `updated` with `after` = `publish_date` (`form_fields.rules`, [[custom-form-kind]]; no schema step). `pg_record_update_stamp()`: it counts when it has come and is later than that field; otherwise the page reads it as empty, so "Updated:" leaves with its box (`pg-hide-if-empty`).
 - Every list, the breaking strip and the article page show it beside the publication time in that time's format: "5 minutes ago" in a list, the site's own date form and time zone on the article page.
-- `article:modified_time` and `dateModified` give it while it counts, else the last save as before (`pg_record_modified_time()`). The sitemap's `lastmod` stays the last save.
+- `article:modified_time` and `dateModified` give it while it counts, else the last save (`pg_record_modified_time()`), never before the published time; so does the sitemap's `lastmod` with the last save ([[article-published-date]]).
 
 ## How does an article carry a video?
 - The writer or an editor puts its address into "Video" (`video`, kind `video`, a text box). `pg_video_address()` reads the forms YouTube and Vimeo give: address bar, Share, Shorts, live, embed, an unlisted Vimeo video with its key, a start time.
