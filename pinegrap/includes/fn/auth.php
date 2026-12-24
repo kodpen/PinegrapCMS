@@ -7140,10 +7140,28 @@ function pg_order_new_account_entry()
     $entry = pg_order_receipt_new_account();
 
     if ($entry === null) {
-        $entry = $_SESSION['software']['auto_registration'] ?? null;
+        $entry = pg_form_account_note('auto_registration', 0);
     }
 
     return is_array($entry) ? $entry : null;
+}
+
+/**
+ * Whether the receipt page drawn now says that the account's set password
+ * link went by e-mail (kiosk mode, where the page never draws the link). The
+ * page tells it once: this takes the note out of the session.
+ *
+ * @return bool
+ */
+function pg_order_new_account_link_mailed()
+{
+    if ((pg_order_receipt_audience() !== 'screen') || (pg_order_receipt_new_account() !== null)) {
+        return false;
+    }
+
+    $entry = pg_form_account_note('auto_registration', 0, true);
+
+    return is_array($entry) && !empty($entry['link_mailed']);
 }
 
 /**
@@ -7173,7 +7191,8 @@ function pg_order_new_account_drawn_for_customer()
 
 /**
  * The set password link of that account for the customer, or '' (someone
- * else's copy, no account, or the link was used or expired).
+ * else's copy, no account, a page in kiosk mode, or the link was used or
+ * expired).
  *
  * @return string
  */
@@ -7182,6 +7201,10 @@ function pg_order_new_account_link()
     $entry = pg_order_new_account_entry();
 
     if (!is_array($entry) || empty($entry['user_id']) || !pg_order_new_account_drawn_for_customer()) {
+        return '';
+    }
+
+    if ((pg_order_receipt_audience() === 'screen') && (!empty($entry['kiosk']) || pg_form_account_in_kiosk($_SESSION))) {
         return '';
     }
 
@@ -7198,9 +7221,10 @@ function pg_order_new_account_link()
  * @param string $set_password_url '' when there is no live link
  * @param bool   $for_customer
  * @param bool   $html
+ * @param bool   $link_mailed pg_order_new_account_link_mailed()
  * @return string '' without an account
  */
-function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html)
+function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7228,7 +7252,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
         $out .= ($set_password_url !== '')
             ? '<p><a href="' . h($set_password_url) . '">' . lang('Set your password') . '</a></p>' . "\n"
-            : '<p>' . h(lang('You can set a password with "Forgot password" on the sign-in page.')) . '</p>' . "\n";
+            : '<p>' . h(pg_form_account_no_link_text($link_mailed)) . '</p>' . "\n";
 
         return $out . '</div>';
     }
@@ -7241,7 +7265,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
     return $out . (($set_password_url !== '')
         ? lang(array('string' => 'Set your password: {var:1}', 'vars' => array($set_password_url)))
-        : lang('You can set a password with "Forgot password" on the sign-in page.'));
+        : pg_form_account_no_link_text($link_mailed));
 }
 
 /**

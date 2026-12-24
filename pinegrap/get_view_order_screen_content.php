@@ -2558,7 +2558,7 @@ function get_view_order_screen_body($properties)
         $auto_registration = ($auto_registration_email_address !== '');
         $auto_registration_for_customer = pg_order_new_account_drawn_for_customer();
         $auto_registration_set_password_url = $auto_registration ? pg_order_new_account_link() : '';
-        $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_customer) : '';
+        $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_customer, pg_order_new_account_link_mailed()) : '';
 
         $currency = false;
         $currency_attributes = '';

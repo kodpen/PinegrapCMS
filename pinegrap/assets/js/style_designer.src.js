@@ -49032,7 +49032,8 @@ const StyleDesigner = (function () {
                                 '<label class="" for="sd-sw-cf-autoreg" style="font-size:.72rem">' + esc(_sdT('Open an account for a visitor who has none')) + '</label>' +
                             '</div>' +
                             '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
-                                esc(_sdT('The account is opened with the email the form asks for and the visitor is signed in. A next page with a Form Item View widget can show the sign-in details (the "the form just opened an account" condition).')) +
+                                esc(_sdT('The account is opened with the email the form asks for and the visitor is signed in. A next page with a Form Item View widget can show the sign-in details (the "the form just opened an account" condition).')) + ' ' +
+                                esc(_sdT('On a device several people use, open the form in kiosk mode: the account is opened and the browser stays signed out.')) +
                             '</div>'
                         ) +
                         row(_sdT('Membership and quiz'),

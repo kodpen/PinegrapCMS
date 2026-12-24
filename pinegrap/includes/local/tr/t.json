@@ -6357,6 +6357,7 @@
     "The link stops working now and the file is deleted.": "Bağlantı şimdi çalışmaz olur ve dosya silinir.",
     "The link the customer already has stops working. Make a new link?": "Müşterinin elindeki bağlantı çalışmayı bırakır. Yeni bağlantı oluşturulsun mu?",
     "The link to set a password goes here; it works once, for 24 hours.": "Parola belirleme bağlantısı buraya gider; bir kez, 24 saat boyunca çalışır.",
+    "The link to set your password is in the e-mail we sent you.": "Parolanızı belirleme bağlantısı size gönderdiğimiz e-postadadır.",
     "The link was made. Copy its address and send it to the people who should look at the bundle.": "Bağlantı oluşturuldu. Adresini kopyalayıp paketi incelemesi gereken kişilere gönderin.",
     "The link was removed and its webhook deleted from the repository.": "Bağlantı kaldırıldı ve webhook'u depodan silindi.",
     "The link was removed, but its webhook is still in the repository; delete it there under Settings › Webhooks.": "Bağlantı kaldırıldı, ancak webhook'u depoda duruyor; depoda Settings › Webhooks altından silin.",

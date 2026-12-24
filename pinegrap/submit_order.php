@@ -3755,12 +3755,14 @@ function submit_order($type) {
             // customer: their receipt page names the account only
             // (pg_order_new_account_link()).
             $registration['account']['ghost'] = (bool) $ghost;
+            $registration['account']['kiosk'] = !$ghost && pg_form_account_in_kiosk($_SESSION);
             $_SESSION['software']['auto_registration'] = $registration['account'];
 
             // If this user is not ghosting, then auto-login user.  We don't want to auto-login the
             // user if they are ghosting, because they probably want to remain logged in to their
-            // main account.
-            if (!$ghost) {
+            // main account. Nor in kiosk mode, whose browser is the next customer's too: the set
+            // password link goes by e-mail (pg_form_account_kiosk_mail()).
+            if (!$ghost && !$registration['account']['kiosk']) {
 
                 pg_session_sign_in($registration['user_id'], $registration['username']);
 
@@ -3968,6 +3970,11 @@ function submit_order($type) {
             'visitor_id' => $_SESSION['software']['visitor_id'] ?? 0,
         )
     );
+
+    // An account opened in kiosk mode is handed over by e-mail alone.
+    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+        $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
+    }
 
     // The order is on the account now: the next checkout of the same account
     // may weigh its own order (pg_erp_open_account_refusal() kept the lock).
