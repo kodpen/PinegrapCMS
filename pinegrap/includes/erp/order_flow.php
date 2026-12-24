@@ -1491,7 +1491,7 @@ function erp_order_flow_card($order_id, $state = null)
     <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
         <h2 class="pg-title-section mb-0">' . lang('Invoice and delivery documents') . '</h2>
         ' . ($all_done ? '<span class="small fg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . lang('Every document is done.') . '</span>' : '') . '
-    </div>' . erp_order_flow_answer_take($order_id) . '
+    </div>' . erp_order_flow_answer_take($order_id) . erp_auto_receipt_card_note($order_id) . '
     <ul class="list-group list-group-flush">' . $output_steps . '
     </ul>
 </div>

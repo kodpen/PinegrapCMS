@@ -1386,6 +1386,9 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     // Still under the order's lock: a note written before the invoice.
     $written_back = erp_order_invoice_take_waybill($order_id, $invoice_id);
 
+    // The receipt the payment wrote before there was an invoice.
+    erp_auto_receipt_tie($order_id, $invoice_id, (int) ($options['created_by'] ?? 0));
+
     return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
 }
 

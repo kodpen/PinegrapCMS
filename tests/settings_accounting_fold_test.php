@@ -242,7 +242,7 @@ function test_settings_accounting_fold_registry_and_search()
 	$accounting = substr($source, $start, strpos($source, "\n        ),\n", $start) - $start);
 	$order = array();
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-auto-receipts', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		$at = strpos($accounting, "'" . $id . "' ");
 		pg_assert_true($at !== false, $id . ' is a section');
 		pg_assert_true(substr_count($accounting, "'" . $id . "' ") === 2, $id . ' has its keywords');
@@ -273,7 +273,7 @@ function test_settings_accounting_fold_names_stay()
 {
 	$pane = settings_accounting_fold_test_source('includes/settings/accounting.php');
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-auto-receipts', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		pg_assert_contains('<div id="' . $id . '" class="pg-set-card">', $pane, $id . ' keeps its card inside its row');
 	}
 

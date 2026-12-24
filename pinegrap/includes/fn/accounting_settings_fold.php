@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_accounting_fold_order()
 {
     return array(
-        'erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices',
+        'erp', 'erp-sales', 'erp-orders', 'auto-receipts', 'erp-accounts', 'erp-currency', 'erp-notices',
         'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
     );
 }
@@ -48,6 +48,8 @@ function pg_accounting_fold_face($key)
             return array('name' => lang('Sales'), 'icon' => 'bi-shop-window', 'tone' => 'pg-tone-shop');
         case 'erp-orders':
             return array('name' => lang('Web orders'), 'icon' => 'bi-bag-check', 'tone' => 'pg-tone-teal');
+        case 'auto-receipts':
+            return array('name' => lang('Automatic receipts'), 'icon' => 'bi-receipt', 'tone' => 'pg-tone-teal');
         case 'erp-accounts':
             return array('name' => lang('Customer accounts'), 'icon' => 'bi-person-vcard', 'tone' => 'pg-tone-violet');
         case 'erp-currency':
@@ -231,6 +233,34 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters
     $pill = ($auto_invoice !== null) ? pg_accounting_fold_switch_pill($auto_invoice !== 'off') : null;
 
     return array('line' => implode(' · ', $parts), 'pill' => $pill, 'attention' => false);
+}
+
+/**
+ * Automatic receipts' line: how many payment methods have a till, or
+ * that none is written. On without any, or with a till that can no longer be
+ * used, the row asks for attention.
+ *
+ * @param bool $on
+ * @param int  $named  payment methods with a till that can be used
+ * @param int  $broken named tills that cannot be used any more
+ * @return array line, pill, attention
+ */
+function pg_accounting_fold_auto_receipts($on, $named, $broken)
+{
+    if (!$on) {
+        $line = lang('Receipts are recorded by hand');
+    } elseif (((int) $named <= 0) && ((int) $broken <= 0)) {
+        $line = lang('No till is named yet');
+    } else {
+        $line = lang(array('string' => 'A till is named for {var:1} payment method{suffix:1}', 'vars' => (int) $named, 'suffix' => array(((int) $named === 1) ? '' : 's')))
+            . (((int) $broken > 0) ? ' · ' . lang(array('string' => '{var:1} till{suffix:1} cannot be used', 'vars' => (int) $broken, 'suffix' => array(((int) $broken === 1) ? '' : 's'))) : '');
+    }
+
+    return array(
+        'line'      => $line,
+        'pill'      => pg_accounting_fold_switch_pill((bool) $on),
+        'attention' => (bool) $on && (((int) $named <= 0) || ((int) $broken > 0)),
+    );
 }
 
 /**

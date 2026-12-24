@@ -197,16 +197,29 @@ function test_erp_auto_receipts_save_checks_and_keeps()
 	pg_assert_same(array(), erp_auto_receipts_merge(array(), array($card => array('1')), $rows, $tills, 'GBP', true)['tills'], 'an array counts as not given');
 }
 
-// The card stays away until the part that writes the receipts is there.
-function test_erp_auto_receipts_card_waits_for_the_writer()
+// A role 3 user has the card on ERP Settings, everybody else a row in Site
+// Settings › Accounting.
+function test_erp_auto_receipts_card_stands_in_both_places()
 {
-	if (!defined('ERP_AUTO_RECEIPTS_WRITER')) {
-		pg_assert_false(erp_auto_receipts_ready(), 'not ready without the writer');
-		pg_assert_same('', erp_auto_receipts_fields(), 'nothing is drawn');
-		pg_assert_false(erp_auto_receipts_save(array('erp_auto_receipts' => '1'))['success'], 'nothing is saved');
-	}
-
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_settings.php');
 	pg_assert_contains('$output_auto_receipts = $can_site_settings ? \'\' : erp_auto_receipts_card();', $screen, 'the screen asks the module');
 	pg_assert_contains("'auto_receipts' => array('#erp_auto_receipts_card'", $screen, 'a post of the card never reaches the template form');
+
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	pg_assert_contains('<div id="pgset-auto-receipts" class="pg-set-card">', $pane, 'the pane\'s row');
+	pg_assert_contains('<input type="hidden" name="auto_receipts" value="1">', $pane, 'a post that carries the card says so');
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.save.php');
+	$refusals = strpos($save, 'erp_auto_receipts_refusals($_POST)');
+	pg_assert_true(($refusals !== false) && ($refusals < strpos($save, 'check_form_errors()')), 'a refused till stops the save before anything is written');
+	pg_assert_contains('erp_auto_receipts_save($_POST)', $save, 'the save writes it');
+}
+
+function test_erp_auto_receipts_row_says_what_is_missing()
+{
+	$tills = erp_auto_receipts_test_tills();
+	pg_assert_same(array('named' => 2, 'broken' => 1), erp_auto_receipts_count(array('Credit/Debit Card' => array('GBP' => 4, 'EUR' => 2), 'Offline Payment' => array('GBP' => 3, 'EUR' => 2)), $tills, 'GBP'), 'a till taken off counts apart');
+	pg_assert_false(pg_accounting_fold_auto_receipts(false, 0, 0)['attention'], 'off asks for nothing');
+	pg_assert_true(pg_accounting_fold_auto_receipts(true, 0, 0)['attention'], 'on without a till');
+	pg_assert_true(pg_accounting_fold_auto_receipts(true, 2, 1)['attention'], 'on with a till that cannot be used');
+	pg_assert_false(pg_accounting_fold_auto_receipts(true, 2, 0)['attention'], 'on and set');
 }

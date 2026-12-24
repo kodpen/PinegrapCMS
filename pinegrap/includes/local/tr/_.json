@@ -2901,6 +2901,7 @@
     "{var:1} tied the table “{var:2}” to this channel.": "{var:1} “{var:2}” tablosunu bu kanala bağladı.",
     "{var:1} tied this channel to {var:2}.": "{var:1} bu kanalı {var:2} ile bağladı.",
     "{var:1} tiers": "{var:1} kademe",
+    "{var:1} till{suffix:1} cannot be used": "{var:1} kasa kullanılamıyor",
     "{var:1} time entries, {var:2} hours → invoice draft {var:3}": "{var:1} kayıt, {var:2} saat → fatura taslağı {var:3}",
     "{var:1} times": "{var:1} kez",
     "{var:1} times, {var:2} from search engines": "{var:1} kez, {var:2} tanesi arama motorlarından",
