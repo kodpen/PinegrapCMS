@@ -1012,13 +1012,11 @@ function pg_legal_document_template_posted($type, $posted, $drawn, $language)
     };
     $value = $clean($posted);
 
-    foreach (array((string) $drawn, (string) $language) as $code) {
-        if (($code !== '') && ($value === $clean(pg_legal_document_default_template($type, $code)))) {
-            return '';
-        }
-    }
+    $built_in = function ($code) use ($clean, $type) {
+        return $clean(pg_legal_document_default_template($type, $code));
+    };
 
-    return $value;
+    return pg_built_in_text_posted($value, '', $drawn, $built_in, $language);
 }
 
 /**

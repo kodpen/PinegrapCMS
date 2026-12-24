@@ -11997,6 +11997,7 @@
     "This invoice was written by the repeat of invoice {var:1}, which is still running. Stop that repeat first, or each period is billed twice.": "Bu faturayı, {var:1} numaralı faturanın hâlâ süren tekrarı oluşturdu. Önce o tekrarı durdurun, yoksa her dönem iki kez faturalanır.",
     "This is a \"now\" page: a snapshot of what I am focused on, updated whenever my life changes a little.": "Bu bir \"şimdi\" sayfası: odaklandığım şeylerin bir anlık görüntüsü; hayatım biraz değiştikçe güncellenir.",
     "This is a HEIC photo: it is kept as a file to download, but most browsers cannot show it and no gallery lists it. Upload it as a JPEG to show it.": "Bu bir HEIC fotoğrafı: indirilecek bir dosya olarak saklanır, ama çoğu tarayıcı onu gösteremez ve hiçbir galeri listelemez. Göstermek için JPEG olarak yükleyin.",
+    "This is a built-in text saved as the site's own, so it stays in this language. Empty the box and save to use the built-in text again.": "Bu, sitenin kendi metni olarak kaydedilmiş bir hazır metindir; bu yüzden bu dilde kalır. Hazır metni yeniden kullanmak için kutuyu boşaltıp kaydedin.",
     "This is a demonstration site": "Bu bir tanıtım sitesi",
     "This is a demonstration site: no CAPTCHA provider can be set up here.": "Bu bir tanıtım sitesi: burada CAPTCHA sağlayıcısı kurulamaz.",
     "This is a demonstration site: no SMS provider can be set up here.": "Bu bir tanıtım sitesi: burada SMS sağlayıcısı ayarlanamaz.",

@@ -27,5 +27,5 @@ module: lang, legal_documents, prototype_review_mails, collection_pages
 - Mails a visitor asks for (password reset, passkey, subscription, SMS code) follow the visitor's request; the survey test mail goes to the member who sends it.
 
 ## What is left?
-- The SMS settings keep an untouched built-in text as the shop's own after a switch (#19380); the prototype verdict receipt, the affiliate welcome and the privacy answer go out in the panel's language (#19381).
+- The prototype verdict receipt, the affiliate welcome and the privacy answer go out in the panel's language (#19381).
 - Any other reason kept as a sentence (`erp_expense_recurrences.last_error`, `config.ws_claude_error`) is shown in the language it was written in until the next run writes it again.
