@@ -153,7 +153,7 @@ global.document = doc;
 global.window = win;
 JS;
 	$folder = PG_FUNCTIONS_DIR . '/assets/js/';
-	$reads = is_file($folder . 'queue_reads.js') ? 'require(' . json_encode($folder . 'queue_reads.js') . ");\n" : '';
+	$reads = 'require(' . json_encode($folder . 'workspace_dates.js') . ");\n" . (is_file($folder . 'queue_reads.js') ? 'require(' . json_encode($folder . 'queue_reads.js') . ");\n" : '');
 	$file = tempnam(sys_get_temp_dir(), 'pgqueue');
 	file_put_contents($file, 'var SCREEN = ' . json_encode($screen) . ";\n" . $stub . "\n" . $reads
 		. 'require(' . json_encode($folder . 'queue_' . $screen . '.js') . ");\n"
@@ -215,11 +215,11 @@ function test_walk_in_queue_screens_offline_come_back_by_themselves_after_a_nigh
 function test_walk_in_queue_screens_offline_time_names_another_day()
 {
 	walk_in_queue_screens_offline_test_same(
-		array('17:40', '4 May at 17:40', '5:40 pm'),
+		array('17:40', '4 May, 17:40', '5:40 PM'),
 		'lobby',
 		"var M = window.PGQueueReads ? window.PGQueueReads.moment : function () {}; var then = new Date(2026, 4, 4, 17, 40);\n"
-		. "out.push(M(then, new Date(2026, 4, 4, 18, 0), 'en-GB'), M(then, new Date(2026, 4, 5, 8, 0), 'en-GB'), M(then, then, 'en-AU').replace(/\\s/g, ' '));",
-		'the time as the page\'s language writes it'
+		. "out.push(M(then, new Date(2026, 4, 4, 18, 0)), M(then, new Date(2026, 4, 5, 8, 0))); window.pgSiteDates = {dateFormat: 'm/d/yy', timeFormat: 'h:mm TT'}; out.push(M(then, then));",
+		'the time on the site\'s clock, the day in the page\'s language'
 	);
 }
 
