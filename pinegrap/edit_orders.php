@@ -429,7 +429,10 @@ if (!empty($_POST['orders'])) {
 
             // An order somebody else deleted meanwhile does not keep the
             // others from being deleted; the list says how many there were.
-            $bulk_deleted = pg_order_bulk_delete($_POST['orders'], 'delete_order');
+            // The question's switch: off puts nothing back, on or not asked
+            // takes each order's default.
+            $bulk_put_stock_back = (pg_order_cancel_stock_asked($_POST['put_stock_back_shown'] ?? '', $_POST['put_stock_back'] ?? '') === false) ? false : null;
+            $bulk_deleted = pg_order_bulk_delete($_POST['orders'], 'delete_order', $bulk_put_stock_back);
             $number_of_orders = $bulk_deleted['deleted'];
 
             // if at least one order was deleted, then log activity
@@ -444,6 +447,19 @@ if (!empty($_POST['orders'])) {
 
             if ($bulk_deleted['gone'] > 0) {
                 $liveform_view_orders->add_warning(pg_order_bulk_gone_text($bulk_deleted['gone']));
+            }
+
+            if ($bulk_deleted['busy'] > 0) {
+                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled or restored at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+            $bulk_stock = pg_order_delete_stock_texts($bulk_deleted['units'], $bulk_deleted['notes']);
+            if ($bulk_stock['notice'] !== '') {
+                $liveform_view_orders->add_notice(h($bulk_stock['notice']));
+            }
+            foreach ($bulk_stock['warnings'] as $bulk_stock_warning) {
+                $liveform_view_orders->add_warning($bulk_stock_warning);
             }
 
             break;

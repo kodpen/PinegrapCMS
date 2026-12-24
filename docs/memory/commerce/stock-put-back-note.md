@@ -17,12 +17,13 @@ module: stock_put_back_note
 ## Where is it said?
 - View Order: a notice "Stock put back" over the order, with the marketplace's notes. It is what the cancel box's user reads after the cancel. A refund in full that opens the return invoice says it on that screen.
 - Orders list: a warning after the row's Cancel (`cancel_order.php`) and after Cancel Selected (`edit_orders.php`, one for all the orders).
+- After a deletion, on the orders list, the same warning (`order-delete.md`).
 - Workspace: the decision an applied change posts, and the order's drawer (`notices` of `ws_quick_edit_fields()`).
 - API and MCP: `stock_put_back_notes` on `GET /orders/{id}` and in the answer of `POST /orders/{id}` (reason, location, units, products, text); an empty list when there is nothing to say.
 - Site log: "Order #N: …" for every cancel (`pg_order_stock_put_back()`) and for a line cancelled on a marketplace (`mp_order_line_drop()`): the marketplace's, the job's and the customer's cancel have nobody of the shop in front of them. The customer is not told.
 
 ## Which ways put no stock back at the order's location?
-- A customer's return puts nothing back (`erp/erp-stock-plan-returns.md`); an order's deletion neither (issue #19571). ERP returns and cancelled invoices write to the default location, which is always on.
+- A customer's return puts nothing back (`erp/erp-stock-plan-returns.md`). ERP returns and cancelled invoices write to the default location, which is always on.
 
 Tests: `tests/stock_put_back_note_test.php`.
 

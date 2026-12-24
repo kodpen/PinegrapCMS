@@ -292,6 +292,14 @@ if (!$_POST) {
         </div>';
     }
 
+    // The Delete button's question, with the "Put the stock back" switch while
+    // the order still holds units; a hidden field tells that it was drawn.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+    $delete_stock_offers = pg_order_delete_stock_offers(array($id));
+    $delete_stock_offer = $delete_stock_offers[(int) $id] ?? null;
+    $output_delete_question = pg_order_delete_button_attributes(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('order')))), $delete_stock_offer);
+    $output_delete_stock_field = ($delete_stock_offer !== null) ? '<input type="hidden" name="put_stock_back_delete_shown" value="1">' : '';
+
     // A counter sale (add_order.php): its user is the operator who rang it
     // up, it has no opt-in and no web visit, and its payment is what the
     // till recorded.
@@ -3042,8 +3050,8 @@ if (!$_POST) {
                             <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                                 <div class="container">
                                     <div class=" btn-group flex-wrap justify-content-center pg-print-none">
-                                        ' . pg_save_bar_return_button() . '
-                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('order')))) . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
+                                        ' . pg_save_bar_return_button() . $output_delete_stock_field . '
+                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger "' . $output_delete_question . '><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>
                                         ' . $output_restore_button . '
                                         ' . $output_save_button . '
                                     </div>
@@ -3609,6 +3617,8 @@ if (!$_POST) {
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {
 
         $order['id'] = $id;
+        // The question's switch; the default when it drew none.
+        $order['put_stock_back'] = pg_order_cancel_stock_asked($_POST['put_stock_back_delete_shown'] ?? '', $_POST['put_stock_back_delete'] ?? '');
 
         require_once(dirname(__FILE__) . '/delete_order.php');
 
@@ -3627,6 +3637,14 @@ if (!$_POST) {
         if (basename((string) parse_url($target, PHP_URL_PATH)) === 'view_orders.php') {
             $liveform_view_orders = new liveform('view_orders');
             $liveform_view_orders->add_notice(lang('The order has been deleted.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+            $delete_stock = pg_order_delete_stock_texts($response['stock_put_back'], $response['stock_put_back_notes']);
+            if ($delete_stock['notice'] !== '') {
+                $liveform_view_orders->add_notice(h($delete_stock['notice']));
+            }
+            foreach ($delete_stock['warnings'] as $delete_stock_warning) {
+                $liveform_view_orders->add_warning($delete_stock_warning);
+            }
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . $target);

@@ -200,6 +200,39 @@ function pg_stock_put_back_notes_of(array $moves, array $orders, array $location
 }
 
 /**
+ * The notes of several orders read one by one, a note a location again. Pure.
+ *
+ * @param array $notes list of pg_stock_put_back_notes()'s notes
+ * @return array
+ */
+function pg_stock_put_back_notes_merge(array $notes)
+{
+    $merged = array();
+
+    foreach ($notes as $note) {
+        $key = $note['reason'] . $note['location_id'];
+
+        if (!isset($merged[$key])) {
+            $merged[$key] = array('units' => 0, 'products' => array()) + $note;
+        }
+
+        $merged[$key]['units'] += (int) $note['units'];
+
+        foreach ($note['products'] as $product) {
+            $id = (int) $product['product_id'];
+            $product['quantity'] += isset($merged[$key]['products'][$id]) ? $merged[$key]['products'][$id]['quantity'] : 0;
+            $merged[$key]['products'][$id] = $product;
+        }
+    }
+
+    foreach ($merged as $key => $note) {
+        $merged[$key]['products'] = array_values($note['products']);
+    }
+
+    return array_values($merged);
+}
+
+/**
  * The sentence of one note: how many units of which product went back to
  * which location, and why it is told. Plain text.
  *
