@@ -1608,6 +1608,10 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             $access_waits[] = (int) $product['order_item_id'];
         }
 
+        // Its gift cards are made at the payment
+        // (includes/fn/order_gift_cards_paid.php).
+        $product['gift_card_waits'] = $waits_payment;
+
         // A membership renewal adds the contact, and the others on its
         // member ID that it moved, to the membership contact group, when one
         // is selected.
@@ -3528,10 +3532,14 @@ function pg_order_gift_card_send_time($delivery_date)
  * worth the line's price, from the recipient details the buyer gave for that
  * unit (order_item_gift_cards), and creates the transactional e-mail campaign
  * that sends the card to its recipient, at once or at noon of the delivery
- * date.
+ * date. The one maker: a unit that has its card gets no other, and a line that
+ * waits for its order's payment gets none yet.
  *
  * @param array  $line            order_item_id, gift_card, price, quantity,
- *                                gift_card_email_subject, _format, _body, _page_id
+ *                                gift_card_email_subject, _format, _body, _page_id;
+ *                                gift_card_waits; gift_card_from (Y-m-d), the
+ *                                day a line that waited is sent, absent for a
+ *                                line made with its order
  * @param int    $order_id
  * @param string $created_user_id user id written as the cards' creator
  * @param string $actor           user name on the activity log
@@ -3539,9 +3547,11 @@ function pg_order_gift_card_send_time($delivery_date)
  */
 function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user_id, $actor)
 {
-    if (!$line['gift_card']) {
+    if (!$line['gift_card'] || !empty($line['gift_card_waits'])) {
         return;
     }
+
+    $units_made = pg_order_gift_card_units_made($line['order_item_id']);
 
     if ($line['gift_card_email_format'] != 'plain_text') {
         $line = pg_order_gift_card_email_line($line, pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
@@ -3555,6 +3565,10 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
     // One card and one e-mail per unit, each from the recipient form filled
     // for that unit.
     for ($quantity_number = 1; $quantity_number <= $number_of_gift_cards; $quantity_number++) {
+        if (in_array($quantity_number, $units_made, true)) {
+            continue;
+        }
+
         // Get gift card data from database.
         $order_item_gift_card = db_item(
             "SELECT
@@ -3567,6 +3581,10 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             WHERE
                 (order_item_id = '" . $line['order_item_id'] . "')
                 AND (quantity_number = '" . $quantity_number . "')");
+
+        if (is_array($order_item_gift_card) && !empty($line['gift_card_from'])) {
+            $order_item_gift_card['delivery_date'] = pg_order_gift_card_later_day($order_item_gift_card['delivery_date'], $line['gift_card_from']);
+        }
 
         $code = generate_gift_card_code();
 

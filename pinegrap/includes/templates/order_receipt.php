@@ -297,8 +297,8 @@ if (!defined('PG_INIT_LOADED')) {
 						<dd><?=nl2br(h($gift_card['message']))?></dd>
 						<dt><?=h(lang('Delivery Date'))?></dt>
 						<dd>
-							<?php if ($gift_card['delivery_date'] == '0000-00-00'): ?>
-							<?=h(lang('Immediate'))?>
+							<?php if (($delivery_word = pg_order_gift_card_delivery_word($item['id'], $gift_card['delivery_date'])) !== ''): ?>
+							<?=h($delivery_word)?>
 							<?php else: ?>
 							<?=get_absolute_time(array('timestamp' => strtotime($gift_card['delivery_date']), 'type' => 'date', 'size' => 'long'))?>
 							<?php endif ?>

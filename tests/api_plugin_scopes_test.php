@@ -168,7 +168,7 @@ function test_api_plugin_scopes_money_path_routes_are_pinned()
 
 	sort($marked);
 
-	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.refund.record', 'orders.update'), $marked, 'routes that move money on one path');
+	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.payment.record', 'orders.refund.record', 'orders.update'), $marked, 'routes that move money on one path');
 }
 
 // The body of an ERP API handler, read from its file.
@@ -220,6 +220,21 @@ function test_api_plugin_scopes_order_store_credit_asks_the_gate()
 	pg_assert_true($gate > strpos($body, 'if ($credit) {'), 'only the store credit path asks it');
 	pg_assert_true($gate < strpos($body, 'api_order_money_row('), 'before the order is read');
 	pg_assert_true($gate < strpos($body, 'api_dry_run_stop('), 'before the dry run stops');
+}
+
+// Recording the payment of an order asks the gate for the gift cards it would
+// make, before the dry run stops; an order without any passes.
+function test_api_plugin_scopes_order_payment_asks_the_gate_for_gift_cards()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
+	$start = strpos($source, 'function api_orders_payment_record(');
+	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+	$gate = strpos($body, 'api_orders_payment_cards_gate($id)');
+
+	pg_assert_true(($start !== false) && ($gate !== false), 'the payment asks the gate');
+	pg_assert_true($gate > strpos($body, 'api_order_payment_refuse_if($decision)'), 'once a payment would be recorded');
+	pg_assert_true($gate < strpos($body, 'api_dry_run_stop('), 'before the dry run stops');
+	pg_assert_contains('(pg_order_gift_cards_waiting($id) === array())', $source, 'only for cards not made yet');
 }
 
 // Cancelling an order over the API asks the gate as soon as the move is

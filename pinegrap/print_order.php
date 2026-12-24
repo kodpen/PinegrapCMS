@@ -1087,8 +1087,8 @@ if ($ship_to_exists == true) {
                         $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                     }
                     $output_delivery_date = '';
-                    if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                        $output_delivery_date = lang('Immediate');
+                    if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                        $output_delivery_date = $delivery_word;
                     } else {
                         $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                     }
@@ -1460,8 +1460,8 @@ if ($ship_to_exists == true) {
                     $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                 }
                 $output_delivery_date = '';
-                if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                    $output_delivery_date = lang('Immediate');
+                if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                    $output_delivery_date = $delivery_word;
                 } else {
                     $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                 }

@@ -983,7 +983,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
 // recipient_email_address, message, delivery_date); $amount: one card's
 // amount as the order view prints it; $fmt_date formats a Y-m-d date. One
 // row per card filled in, numbered among the item's quantity (at most
-// 100); a card without a delivery date is delivered at once ("Immediate").
+// 100); a card without a delivery date is delivered at once ("Immediate"),
+// or as its delivery_word (pg_order_gift_card_delivery_word()) says.
 function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
 {
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
@@ -998,6 +999,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
         if (!isset($by_q[$q])) continue;
         $c    = $by_q[$q];
         $date = isset($c['delivery_date']) ? (string)$c['delivery_date'] : '';
+        $word = (string)($c['delivery_word'] ?? (($date === '' || $date === '0000-00-00') ? lang('Immediate') : ''));
         $rows[] = array(
             '__gift_card_number'       => (string)$q,
             '__gift_card_count'        => (string)$count,
@@ -1005,7 +1007,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
             '__gift_card_email'        => isset($c['recipient_email_address']) ? (string)$c['recipient_email_address'] : '',
             '__gift_card_from_name'    => isset($c['from_name']) ? (string)$c['from_name'] : '',
             '__gift_card_message_html' => nl2br(h(isset($c['message']) ? (string)$c['message'] : '')),
-            '__gift_card_delivery'     => ($date === '' || $date === '0000-00-00') ? lang('Immediate') : (string)call_user_func($fmt_date, $date),
+            '__gift_card_delivery'     => $word !== '' ? $word : (string)call_user_func($fmt_date, $date),
         );
     }
     return array('order.item_gift_cards' => $rows ? array($id => $rows) : array());
@@ -1060,6 +1062,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
              WHERE order_item_id IN (" . implode(',', array_keys($card_items)) . ")
              ORDER BY quantity_number ASC"
         ) as $c) {
+            $c['delivery_word'] = pg_order_gift_card_delivery_word($c['order_item_id'], $c['delivery_date']);
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }

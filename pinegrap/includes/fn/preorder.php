@@ -793,7 +793,8 @@ function pg_preorder_labels_of($rows, $today)
 /**
  * The pre-order notes of a placed order's lines for the classic receipt and
  * order page: order item id => pg_preorder_order_line_label(), only the lines
- * that have one, so each line keeps the date it was sold with.
+ * that have one, so each line keeps the date it was sold with. A gift card
+ * that waits for the order's payment says so in the same place.
  *
  * @param  int $order_id
  * @return array
@@ -802,8 +803,11 @@ function pg_preorder_order_labels($order_id)
 {
     $order_id = (int) $order_id;
 
+    // "Sent when your payment arrives", under the line of a gift card.
+    $cards = pg_order_gift_card_waiting_labels($order_id);
+
     if (($order_id <= 0) || !pg_product_preorder_ready()) {
-        return array();
+        return $cards;
     }
 
     $line_ready = pg_order_item_preorder_ready();
@@ -822,6 +826,10 @@ function pg_preorder_order_labels($order_id)
         if ($label !== '') {
             $labels[(int) $row['order_item_id']] = $label;
         }
+    }
+
+    foreach ($cards as $order_item_id => $text) {
+        $labels[$order_item_id] = pg_order_gift_card_label_with($labels[$order_item_id] ?? '', $cards, $order_item_id);
     }
 
     return $labels;
