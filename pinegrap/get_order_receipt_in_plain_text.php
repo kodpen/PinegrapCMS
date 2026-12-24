@@ -449,7 +449,7 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                     $output_products .=
                         '- ' . pg_order_receipt_plain_parts(array(pg_product_pair_name($name, $short_description), $output_amount)) . "\n" .
-                        pg_order_receipt_member_text($receipt_notes, $order_item['id']) .
+                        pg_order_receipt_line_text($receipt_notes, $order_item['id']) .
                         "\n" .
                         $output_recurring_schedule .
                         $output_gift_cards .
@@ -462,7 +462,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     
                     $output_recurring_products .=
                         '- ' . pg_order_receipt_plain_parts(array(pg_product_pair_name($name, $short_description), lang($recurring_payment_period), $output_amount)) . "\n" .
-                        ($in_nonrecurring ? '' : pg_order_receipt_member_text($receipt_notes, $order_item['id'])) .
+                        ($in_nonrecurring ? '' : pg_order_receipt_line_text($receipt_notes, $order_item['id'])) .
                         "\n";
                     
                     // if product is not in non-recurring, then prepare recurring schedule and form rows
