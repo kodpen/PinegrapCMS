@@ -350,7 +350,9 @@ function test_option_names_each_writer_keeps_and_says()
 	pg_assert_same(array('İstanbul' => array('Istanbul')), $panel[0]['earlier']);
 	pg_assert_same(array(array(), array()), array($panel[1]['earlier'], $panel[1]['notes']));
 
-	$blind = _test_option_run('', array($lines("İstanbul\r\nAnkara", '')));
+	// Not "İstanbul": before PHP 7.3 its lower case equals that of "Istanbul",
+	// and the two are one option there.
+	$blind = _test_option_run('', array($lines("Stamboul\r\nAnkara", '')));
 	pg_assert_same(array(), $blind[0]['earlier'], 'no sure pairing: nothing is kept');
 	pg_assert_same(1, count($blind[0]['notes']));
 	pg_assert_contains('the answers “Istanbul” stay under their own text', $blind[0]['notes'][0]);
