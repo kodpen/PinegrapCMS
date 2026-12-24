@@ -61,3 +61,28 @@ function test_kg_hunt_every_staff_door_asks_the_rules()
 		pg_assert_contains('pg_submitted_form_rule_hidden(', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }
+
+// Only the refused file was named; the ones sent beside it were gone too, and
+// an optional one went missing from the record without a word.
+function test_kg_hunt_files_of_a_refused_form_are_named()
+{
+	$fields = array(
+		array('id' => '4', 'type' => 'file upload', 'label' => 'Photo:'),
+		array('id' => '5', 'type' => 'file upload', 'label' => 'Certificate'),
+		array('id' => '6', 'type' => 'text box', 'label' => 'Child'),
+	);
+	$files = array('4' => array('name' => 'a<b.jpg'), '5' => array('name' => 'bad.php'));
+
+	$text = pg_cf_files_again_message($fields, $files, array('5' => 'refused'));
+	pg_assert_contains('Photo (a&lt;b.jpg)', $text, 'the file nobody complained about');
+	pg_assert_true(strpos($text, 'bad.php') === false, 'the refused one has its own text');
+	pg_assert_same('', pg_cf_files_again_message($fields, array('4' => array('name' => '')), array()), 'nothing was chosen');
+	pg_assert_contains('pg_cf_files_again_message(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php'));
+}
+
+// A reload keeps the answers of a stepped form but no file.
+function test_kg_hunt_draft_names_the_lost_files()
+{
+	pg_assert_contains('data-pg-step-files', _pg_cf_steps_progress_html(array(array('title' => 'A'), array('title' => 'B')), 'pg-cf-draft:form:7'));
+	pg_assert_true(strpos(_pg_cf_steps_progress_html(array(array('title' => 'A'), array('title' => 'B')), ''), 'data-pg-step-files') === false, 'no draft, no line');
+}

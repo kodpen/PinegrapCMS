@@ -776,6 +776,15 @@ if ($liveform->check_form_errors() == false) {
     }
 }
 
+// The files chosen on the form that goes back are lost with this request.
+if ($liveform->check_form_errors()) {
+    $files_again = pg_cf_files_again_message($fields, $_FILES, $liveform->field_error_texts());
+
+    if ($files_again !== '') {
+        $liveform->add_warning($files_again);
+    }
+}
+
 // A visitor sent back with an error has spent the fill time once; the form
 // drawn for them next is signed accordingly (pg_cf_issued_time()), unless
 // the refusal was for posting too fast (pg_cf_retry_noted()).
