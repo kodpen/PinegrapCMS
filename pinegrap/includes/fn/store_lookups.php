@@ -332,3 +332,27 @@ function pg_store_referral_source_delete($source_id)
 {
     return (bool) db_q("DELETE FROM referral_sources WHERE id = ?", array((int) $source_id));
 }
+
+/**
+ * The product row of the Shipping Report an ordered line belongs to: the
+ * product as it is named now, or, once it is deleted, the name the order
+ * kept. The line of a deleted product still has to be made and sent. Pure.
+ *
+ * @param array $line product_id and product_name of order_items, and of the
+ *                    products row live_product_id (null when deleted), name
+ *                    and short_description
+ * @return array 'key' what the lines are summed by, 'id' 0 without a product
+ *               to open, 'name', 'short_description'
+ */
+function pg_shipping_report_line_product(array $line)
+{
+    $id = (int) ($line['live_product_id'] ?? 0);
+
+    if ($id > 0) {
+        return array('key' => (string) $id, 'id' => $id, 'name' => (string) $line['name'], 'short_description' => (string) $line['short_description']);
+    }
+
+    $name = (string) ($line['product_name'] ?? '');
+
+    return array('key' => (int) ($line['product_id'] ?? 0) . ':' . $name, 'id' => 0, 'name' => $name, 'short_description' => '');
+}
