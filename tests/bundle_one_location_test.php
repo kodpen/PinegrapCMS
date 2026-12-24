@@ -163,6 +163,7 @@ class PgTestOneLocation
 		self::$db->exec('CREATE TABLE product_bundle_items (id INTEGER PRIMARY KEY, bundle_id INT, product_id INT, quantity INT, sort_order INT)');
 		self::$db->exec("CREATE TABLE stock_locations (id INTEGER PRIMARY KEY, name TEXT, address TEXT DEFAULT '', enabled INT DEFAULT 1, is_default INT DEFAULT 0, sort_order INT DEFAULT 1, closed_to_sale INT DEFAULT 0, updated_at INT)");
 		self::$db->exec('CREATE TABLE product_stock (product_id INT, location_id INT, quantity INT, updated_at INT, PRIMARY KEY (product_id, location_id))');
+		self::$db->exec('CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)');
 		self::$db->exec("INSERT INTO products (id, name) VALUES (1, 'MUG'), (2, 'BOX')");
 		self::$db->exec("INSERT INTO products (id, name, bundle, out_of_stock) VALUES (50, 'SET', 1, 1)");
 		self::$db->exec('INSERT INTO product_bundle_items (bundle_id, product_id, quantity, sort_order) VALUES (50, 1, 2, 0), (50, 2, 1, 1)');
@@ -229,6 +230,8 @@ class PgTestOneLocation
 		$loaded = true;
 		$code = 'namespace PgTestOneLocationRun;
 			const PG_BUNDLE_REFRESH_BATCH = 200;
+			const PG_BUNDLE_COUNTED = "bundle_stock_by_location";
+			function pg_config_text_save($name, $value) { db_q("INSERT INTO config_text VALUES (?, ?)", array($name, $value)); }
 			class db { public static $con; }
 			function db($sql) { return \PgTestOneLocation::run($sql); }
 			function db_q($sql, $values = array()) { return \PgTestOneLocation::run($sql, $values); }
@@ -271,7 +274,7 @@ class PgTestOneLocation
 		foreach (array(
 			'pg_bundle_backorder', 'pg_bundle_stock', 'pg_bundle_price', 'pg_bundle_items', 'pg_bundle_items_of', 'pg_bundle_ids_among', 'pg_bundle_ids_containing',
 			'pg_bundle_part_rows', 'pg_bundle_stock_now', 'pg_bundle_quantity_at', 'pg_bundle_rows_now', 'pg_bundle_refresh', 'pg_bundle_refresh_many',
-			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_default_location',
+			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_once', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_default_location',
 			'pg_stock_transfer', 'pg_stock_locations_save', 'pg_stock_closed_refresh_bundles',
 		) as $function) {
 			$code .= pg_test_function_source($function);
@@ -357,6 +360,24 @@ function test_bundle_one_location_two_refreshes_tell_it_once()
 	pg_assert_same(array(6, 0), PgTestOneLocation::figure());
 }
 
+// A figure stored before the software counted by location: one pass of the
+// general job corrects it, and the mark it leaves ends the passes.
+function test_bundle_one_location_one_pass_after_the_update()
+{
+	PgTestOneLocation::load();
+	PgTestOneLocation::start(array(1 => array(7 => 12), 2 => array(9 => 6)));
+	PgTestOneLocation::$db->exec('UPDATE products SET inventory_quantity = 6, out_of_stock = 0 WHERE id = 50');
+
+	pg_assert_same(1, PgTestOneLocationRun\pg_bundle_refresh_once());
+	pg_assert_same(array(0, 1), PgTestOneLocation::figure());
+	pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told());
+
+	PgTestOneLocation::$reads = 0;
+	pg_assert_same(0, PgTestOneLocationRun\pg_bundle_refresh_once());
+	pg_assert_same(1, PgTestOneLocation::$reads, 'the next ones read the mark alone');
+	pg_assert_contains('pg_bundle_refresh_once();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'));
+}
+
 // 200 bundles of 5 products and 5 locations: the reads do not grow with them.
 function test_bundle_one_location_reads_do_not_grow_with_the_catalogue()
 {
@@ -421,7 +442,7 @@ function test_bundle_one_location_source_pin_of_every_reader()
 		}
 
 		foreach (pg_test_source_tokens(preg_replace('/^<\?php/', '', $source)) as $token) {
-			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_by_location|_of_one_location)?|pg_bundle_quantity_at)$/', $token[1])) {
+			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_places|_by_location|_of_one_location)?|pg_bundle_quantity_at)$/', $token[1])) {
 				$counts[$token[1]][substr($path, strlen($root) + 1)] = true;
 			}
 		}
@@ -442,6 +463,7 @@ function test_bundle_one_location_source_pin_of_every_reader()
 		'pg_bundle_stock_by_location'     => array('includes/api/resources/inventory.php', 'includes/fn/bundles.php'),
 		'pg_bundle_stock_now'             => array('includes/fn/bundles.php'),
 		'pg_bundle_stock_of_one_location' => array('includes/fn/bundles.php'),
+		'pg_bundle_stock_places'          => array('includes/fn/bundles.php'),
 	), $readers);
 
 	// Who reads the stored figure.

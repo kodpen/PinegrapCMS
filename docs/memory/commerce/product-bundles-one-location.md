@@ -5,7 +5,7 @@ module: bundles
 ---
 
 ## What is a bundle's stock on a site with stock locations?
-- Architect (2026-12-24, #19842): the most sets that any ONE location that is on and open to sale can give, never the parts' totals added up: an order is never put together from two locations. Before, the page sold a set the cart took out at once.
+- Architect (2026-12-24, #19842): the most sets that any ONE location that is on and open to sale can give, never the parts' totals added up (the locations asked: `pg_bundle_stock_places()`): an order is never put together from two locations. Before, the page sold a set the cart took out at once.
 - `pg_bundle_stock_now()` alone works it out; it is stored as the bundle's `products.inventory_quantity`, so page, cart buttons, feeds, marketplaces, API and notices read one figure. Without locations it counts the totals, as before.
 - Untracked parts limit nowhere; a part without `product_stock` rows stands at the default location; a bundle on back order sells past the figure.
 
@@ -15,7 +15,7 @@ module: bundles
 ## What refreshes it when no total moves?
 - A transfer between two open locations: `pg_stock_transfer()` calls `pg_bundle_refresh_for()`. When the total moves, the part's own announcement does it, so it runs once.
 - Any save of the Stock locations card: `pg_stock_locations_save()` ends with `pg_bundle_refresh_all()` (on, off, default, first location). Closing or opening: `pg_stock_closed_refresh_bundles()`. A location is never deleted.
-- Once an hour the general job (`pg_bundle_refresh_hourly()`): the first pass after the update corrects figures stored the old way.
+- Figures stored the old way: one pass of the general job after the update (`pg_bundle_refresh_once()`); the `config_text` row `bundle_stock_by_location` ends it for good.
 - Units held for a buyer's payment lower no stored figure, a bundle's neither; the cart takes them off.
 
 ## How is it announced exactly once?

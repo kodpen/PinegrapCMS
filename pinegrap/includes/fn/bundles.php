@@ -41,6 +41,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
 define('PG_BUNDLE_MAX_ITEMS', 50);
 define('PG_BUNDLE_MAX_QUANTITY', 9999);
 
+// The config_text row that says the stored figures were counted by location.
+define('PG_BUNDLE_COUNTED', 'bundle_stock_by_location');
+
 // The bundles compared with one set of reads.
 define('PG_BUNDLE_REFRESH_BATCH', 200);
 
@@ -253,6 +256,18 @@ function pg_bundle_stock_by_location($components, array $rows, array $location_i
 }
 
 /**
+ * The locations a bundle's stock is asked of: the one list, for the figure
+ * and for the parts lying apart. Pure.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array those that are on and open to sale
+ */
+function pg_bundle_stock_places(array $locations)
+{
+    return array_values(array_filter($locations, 'pg_stock_location_sells'));
+}
+
+/**
  * The most sets any ONE location that sells (on and open to sale) can give.
  * Parts in two locations are never added up: an order takes its units from
  * one. Without locations the totals count. Pure.
@@ -270,7 +285,7 @@ function pg_bundle_stock_of_one_location($components, array $locations, array $r
         return $stock;
     }
 
-    $selling = array_column(array_filter($locations, 'pg_stock_location_sells'), 'id');
+    $selling = array_column(pg_bundle_stock_places($locations), 'id');
     $sets = pg_bundle_stock_by_location($components, $rows, $selling, pg_stock_pick_default($locations));
     $stock['inventory_quantity'] = $sets ? max($sets) : 0;
 
@@ -366,7 +381,7 @@ function pg_bundle_parts_apart($components, array $locations, array $rows)
     $default_id = pg_stock_pick_default($locations);
     $best = array();
 
-    foreach (array_filter($locations, 'pg_stock_location_sells') as $location) {
+    foreach (pg_bundle_stock_places($locations) as $location) {
         $missing = array();
 
         foreach ($components as $component) {
@@ -922,29 +937,25 @@ function pg_bundle_refresh_all()
 }
 
 /**
- * Once an hour from job.php, on a site with stock locations: bring every
- * bundle's figure to what one location can give. A figure stored before the
- * software counted by location is corrected by the first pass after the
- * update. A tick between passes reads one small file.
+ * Once after the update that counts by location, from job.php: bring the
+ * figures stored before it to what one location can give. A mark in
+ * config_text, written after the whole pass, ends it for good; every later
+ * change refreshes the bundles it touches. A site without locations has
+ * nothing to correct: the first location's save refreshes them.
  *
  * @return int the bundles that changed
  */
-function pg_bundle_refresh_hourly()
+function pg_bundle_refresh_once()
 {
-    if (!pg_stock_has_locations()) {
+    if (!pg_bundles_ready() || !pg_stock_has_locations() || !pg_schema_has('config_text')
+        || (db_value("SELECT value FROM config_text WHERE name = '" . PG_BUNDLE_COUNTED . "'") !== null)) {
         return 0;
     }
 
-    $path = PG_FUNCTIONS_DIR . '/data/temp/bundles_refreshed.txt';
-    $last = is_file($path) ? (int) @file_get_contents($path) : 0;
+    $changed = pg_bundle_refresh_all();
+    pg_config_text_save(PG_BUNDLE_COUNTED, (string) time());
 
-    if ((time() - $last) < 3600) {
-        return 0;
-    }
-
-    @file_put_contents($path, (string) time(), LOCK_EX);
-
-    return pg_bundle_refresh_all();
+    return $changed;
 }
 
 /**
