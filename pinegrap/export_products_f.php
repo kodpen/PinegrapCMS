@@ -39,6 +39,9 @@
 // custom_field_<n>, which the importer always reads as the custom field
 // (pg_products_export_custom_heading()).
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
+
 // One entry per column, in the order they are written.
 function pg_products_export_columns()
 {
@@ -305,23 +308,10 @@ function pg_products_export_table($where = '', $order = 'name ASC')
 
     // The submit form fields are columns too, and which ones exist depends on
     // what the site has defined -- so they are discovered rather than listed.
-    $submit_form_fields = db_items(
-        "SELECT
-            product_submit_form_fields.product_id,
-            product_submit_form_fields.action,
-            product_submit_form_fields.value,
-            form_fields.name
-        FROM product_submit_form_fields
-        LEFT JOIN form_fields ON product_submit_form_fields.form_field_id = form_fields.id
-        ORDER BY
-            product_submit_form_fields.product_id,
-            product_submit_form_fields.action,
-            product_submit_form_fields.id");
-
-    $read = pg_products_export_submit_form_fields($submit_form_fields);
+    // Their names are read here, their values with each portion of products.
+    $read = pg_products_export_submit_form_fields(pg_products_export_submit_form_names());
     $create_fields = $read['create'];
     $update_fields = $read['update'];
-    $by_product = $read['by_product'];
 
     $headings = array();
 
@@ -349,7 +339,6 @@ function pg_products_export_table($where = '', $order = 'name ASC')
     // stock per location, last, read back by import_products.php. Every
     // location, enabled or not, so a file brought back sets them all.
     $stock_locations = (function_exists('pg_stock_has_locations') && pg_stock_has_locations()) ? pg_stock_locations() : array();
-    $stock_rows = $stock_locations ? pg_stock_rows_by_product() : array();
 
     foreach (pg_stock_export_headings($stock_locations) as $heading) {
         $headings[] = $heading;
@@ -360,7 +349,6 @@ function pg_products_export_table($where = '', $order = 'name ASC')
     // the product's fixed price there, empty for none. Read back by
     // import_products.php.
     $markets = (function_exists('pg_market_prices_ready') && pg_market_prices_ready()) ? pg_market_list() : array();
-    $market_prices = $markets ? pg_market_prices_by_product() : array();
 
     foreach (pg_market_price_export_headings($markets) as $heading) {
         $headings[] = $heading;
@@ -375,81 +363,126 @@ function pg_products_export_table($where = '', $order = 'name ASC')
         }
     }
 
-    // The ids are read once, in the file's order, and the rows a batch at a
+    // The ids are read once, in the file's order, and the rows a portion at a
     // time while the file is written: every product with its eighty-odd columns
     // at once took more memory than a request has on a catalog of 20,000.
-    $ids = array_map('intval', (array) db_values(
+    $ids = pg_export_ids(
         'SELECT id
         FROM products
         ' . $where . '
-        ORDER BY ' . $order));
+        ORDER BY ' . $order);
 
     // Bundles export no stock by location: their stock follows their
     // components (pg_stock_export_cells()).
     $stock_bundles = $stock_locations ? pg_bundle_ids_among($ids) : array();
 
-    $row_of = function ($product) use ($columns, $create_fields, $update_fields, $by_product, $stock_locations, $stock_rows, $stock_bundles, $markets, $market_prices) {
+    $parts = array(
+        'columns' => $columns,
+        'create' => $create_fields,
+        'update' => $update_fields,
+        'locations' => $stock_locations,
+        'bundles' => $stock_bundles,
+        'markets' => $markets);
 
+    $read = function ($portion) use ($select, $parts) {
+
+        $products = db_items('SELECT ' . implode(', ', $select) . ' FROM products WHERE id IN (' . implode(',', $portion) . ')', 'id');
+
+        return pg_products_export_portion($products, $parts, array(
+            'fields' => ($parts['create'] || $parts['update']) ? pg_products_export_submit_form_rows($portion) : array(),
+            'stock' => $parts['locations'] ? pg_stock_rows_by_product($portion) : array(),
+            'prices' => $parts['markets'] ? pg_market_prices_by_product($portion) : array()));
+    };
+
+    return array('headings' => $headings, 'rows' => pg_export_rows($ids, $read, 200), 'count' => count($ids), 'guard' => $guard);
+}
+
+// The names of the submit form fields in use, one row for each action and
+// field, in the order pg_products_export_submit_form_rows() first meets them
+// over the whole catalog: the order of their columns.
+function pg_products_export_submit_form_names()
+{
+    return db_items(
+        "SELECT
+            product_submit_form_fields.product_id,
+            product_submit_form_fields.action,
+            '' AS value,
+            form_fields.name
+        FROM (
+            SELECT action, form_field_id, MIN(product_id) AS product_id
+            FROM product_submit_form_fields
+            GROUP BY action, form_field_id
+        ) AS first_met
+        INNER JOIN product_submit_form_fields ON
+            (product_submit_form_fields.product_id = first_met.product_id)
+            AND (product_submit_form_fields.action = first_met.action)
+            AND (product_submit_form_fields.form_field_id = first_met.form_field_id)
+        LEFT JOIN form_fields ON product_submit_form_fields.form_field_id = form_fields.id
+        ORDER BY
+            product_submit_form_fields.product_id,
+            product_submit_form_fields.action,
+            product_submit_form_fields.id");
+}
+
+// The submit form fields' values of a portion of the products.
+function pg_products_export_submit_form_rows($product_ids)
+{
+    return db_items(
+        "SELECT
+            product_submit_form_fields.product_id,
+            product_submit_form_fields.action,
+            product_submit_form_fields.value,
+            form_fields.name
+        FROM product_submit_form_fields
+        LEFT JOIN form_fields ON product_submit_form_fields.form_field_id = form_fields.id
+        WHERE product_submit_form_fields.product_id IN (" . implode(',', array_map('intval', $product_ids)) . ")
+        ORDER BY
+            product_submit_form_fields.product_id,
+            product_submit_form_fields.action,
+            product_submit_form_fields.id");
+}
+
+// The file's rows for a portion of the products, product id => cells.
+// $parts is what the headings were made of, $side what was read for these
+// products: their submit form fields, stock and market prices. Pure.
+function pg_products_export_portion($products, $parts, $side)
+{
+    $rows = array();
+    $by_product = pg_products_export_submit_form_fields($side['fields'])['by_product'];
+
+    foreach ($products as $product) {
+
+        $id = (int) $product['id'];
         $row = array();
 
-        foreach ($columns as $column) {
+        foreach ($parts['columns'] as $column) {
             $row[] = pg_products_export_value($product, $column);
         }
 
-        foreach ($create_fields as $field) {
-            $row[] = isset($by_product[$product['id']]['create'][$field]) ? $by_product[$product['id']]['create'][$field] : '';
+        foreach (array('create', 'update') as $action) {
+            foreach ($parts[$action] as $field) {
+                $row[] = isset($by_product[$id][$action][$field]) ? $by_product[$id][$action][$field] : '';
+            }
         }
 
-        foreach ($update_fields as $field) {
-            $row[] = isset($by_product[$product['id']]['update'][$field]) ? $by_product[$product['id']]['update'][$field] : '';
-        }
+        if ($parts['locations']) {
+            $stock_product = array('bundle' => isset($parts['bundles'][$id]) ? '1' : '0') + $product;
 
-        if ($stock_locations) {
-            $product_rows = isset($stock_rows[(int) $product['id']]) ? $stock_rows[(int) $product['id']] : array();
-
-            $stock_product = array('bundle' => isset($stock_bundles[(int) $product['id']]) ? '1' : '0') + $product;
-
-            foreach (pg_stock_export_cells($stock_locations, $product_rows, $stock_product) as $cell) {
+            foreach (pg_stock_export_cells($parts['locations'], isset($side['stock'][$id]) ? $side['stock'][$id] : array(), $stock_product) as $cell) {
                 $row[] = $cell;
             }
         }
 
-        if ($markets) {
-            foreach (pg_market_price_export_cells($markets, isset($market_prices[(int) $product['id']]) ? $market_prices[(int) $product['id']] : array()) as $cell) {
+        if ($parts['markets']) {
+            foreach (pg_market_price_export_cells($parts['markets'], isset($side['prices'][$id]) ? $side['prices'][$id] : array()) as $cell) {
                 $row[] = $cell;
             }
         }
 
-        return $row;
-    };
-
-    $read = function ($batch) use ($select) {
-        return (array) db_items('SELECT ' . implode(', ', $select) . ' FROM products WHERE id IN (' . implode(',', $batch) . ')');
-    };
-
-    return array('headings' => $headings, 'rows' => pg_products_export_rows($ids, $read, $row_of), 'count' => count($ids), 'guard' => $guard);
-}
-
-// The rows of the file in the order of $ids, $batch_size products in memory at
-// a time. $read takes the ids of a batch and gives their products in any order,
-// $row_of turns a product into its cells. A product deleted while the file is
-// being written is left out. Read once: a generator does not start over.
-function pg_products_export_rows($ids, $read, $row_of, $batch_size = 200)
-{
-    foreach (array_chunk($ids, $batch_size) as $batch) {
-
-        $products = array();
-
-        foreach ($read($batch) as $product) {
-            $products[(int) $product['id']] = $product;
-        }
-
-        foreach ($batch as $id) {
-            if (isset($products[$id])) {
-                yield $row_of($products[$id]);
-            }
-        }
+        $rows[$id] = $row;
     }
+
+    return $rows;
 }
 
 // How many products a table holds, whether its rows are a list or read while
@@ -489,11 +522,19 @@ function pg_products_export_disposition($file_name)
 }
 
 // Straight to the browser, quoted the way this file has always been quoted.
+// Nothing is sent before the last product was read (export_hold.php).
 function pg_products_export_csv($table, $file_name = 'products.csv')
 {
-    header('Content-type: text/csv; charset=utf-8');
-    header('Content-Disposition: ' . pg_products_export_disposition($file_name));
+    pg_export_hold_start();
+    pg_products_export_csv_print($table);
+    pg_export_hold_send(array(
+        'Content-Type: text/csv; charset=utf-8',
+        'Content-Disposition: ' . pg_products_export_disposition($file_name)));
+}
 
+// Prints the table as CSV.
+function pg_products_export_csv_print($table)
+{
     // The UTF-8 byte order mark, so Excel keeps Turkish letters; the importers
     // step over it (pg_csv_open()).
     echo "\xEF\xBB\xBF";
@@ -617,7 +658,7 @@ function pg_products_export_sheet($table, $path)
         ? ($letters[$width - 1] . (pg_products_export_count($table) + 1))
         : 'A1';
 
-    fwrite($handle,
+    $written = pg_stream_write_all($handle,
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" .
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' .
         '<dimension ref="A1:' . $last_cell . '"/>' .
@@ -633,7 +674,7 @@ function pg_products_export_sheet($table, $path)
             pg_products_export_xml($heading) . '</t></is></c>';
     }
 
-    fwrite($handle, $line . '</row>');
+    $written = $written && pg_stream_write_all($handle, $line . '</row>');
 
     $row_number = 1;
 
@@ -658,13 +699,17 @@ function pg_products_export_sheet($table, $path)
                 pg_products_export_xml(pg_products_export_cell_cut($value)) . '</t></is></c>';
         }
 
-        fwrite($handle, $line . '</row>');
+        // A full disk: a part of the catalog never passes for all of it.
+        if (!$written || !pg_stream_write_all($handle, $line . '</row>')) {
+            fclose($handle);
+
+            return false;
+        }
     }
 
-    fwrite($handle, '</sheetData></worksheet>');
-    fclose($handle);
+    $written = $written && pg_stream_write_all($handle, '</sheetData></worksheet>');
 
-    return true;
+    return fclose($handle) && $written;
 }
 
 // The five small parts of the package. Only the worksheet is big enough to be

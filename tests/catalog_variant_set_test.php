@@ -252,10 +252,10 @@ function test_catalog_variant_set_screen_and_api_write_through_it()
 
 	pg_assert_contains('pg_catalog_variant_set_check(', $api, 'the route meets the same checks');
 	pg_assert_contains('api_dry_run_stop(', $api, 'the route can be rehearsed');
-	pg_assert_true(strpos($api, 'api_dry_run_stop(') < strpos($api, 'pg_catalog_variant_set_create('), 'the rehearsal stops above the write');
+	pg_assert_true(strpos($api, 'api_dry_run_stop(') < strpos($api, 'pg_variant_whole_write('), 'the rehearsal stops above the write');
 	pg_assert_false(strpos($api, '(int)$variant[\'price\']') !== false, 'no price cast');
 	pg_assert_contains('api_product_group_price_rule_amounts_or_fail($params[\'price_rules\']);', $api, 'rule amounts refused, not rounded or dropped');
-	pg_assert_true(strpos($api, 'api_product_group_price_rule_amounts_or_fail(') < strpos($api, 'pg_variant_price_rules_normalize('), 'before the rules are normalized');
+	pg_assert_true(strpos($api, 'api_product_group_price_rule_amounts_or_fail(') < strpos($api, 'pg_variant_whole_rules('), 'before the rules are normalized');
 	pg_assert_contains("\$short = isset(\$params['short_description']) ? trim((string)\$params['short_description']) : '';", $api, 'the name checked for 409 is the trimmed one the writer gives the group');
 	pg_assert_contains("pg_audit_record('create', 'products', (int)\$product_id);", $api, 'every created product gets its audit line, as POST /products and the screen give it');
 

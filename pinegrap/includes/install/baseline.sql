@@ -842,6 +842,7 @@ CREATE TABLE `comments` (
   `remote_actor` varchar(255) NOT NULL DEFAULT '',
   `remote_id` varchar(255) NOT NULL DEFAULT '',
   `like_count` int(10) unsigned NOT NULL DEFAULT 0,
+  `announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `page_id` (`page_id`),
   KEY `item_id` (`item_id`),
@@ -3537,7 +3538,7 @@ CREATE TABLE `form_list_view_browse_fields` (
 CREATE TABLE `form_list_view_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `standard_field` enum('','reference_code','complete','tracking_code','affiliate_code','referring_url','submitter','submitted_date_and_time','last_modifier','last_modified_date_and_time','number_of_views','number_of_comments','newest_comment_name','newest_comment','newest_comment_date_and_time','newest_comment_id','newest_activity_date_and_time','comment_attachments','address_name') NOT NULL DEFAULT '',
+  `standard_field` varchar(40) NOT NULL DEFAULT '',
   `form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
   `operator` enum('contains','does not contain','is equal to','is not equal to','is less than','is less than or equal to','is greater than','is greater than or equal to') NOT NULL DEFAULT 'contains',
   `value` varchar(255) NOT NULL DEFAULT '',
@@ -3551,11 +3552,11 @@ CREATE TABLE `form_list_view_pages` (
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
   `custom_form_page_id` int(10) unsigned NOT NULL DEFAULT 0,
   `layout` longtext NOT NULL,
-  `order_by_1_standard_field` enum('','random','reference_code','complete','tracking_code','affiliate_code','referring_url','submitter','submitted_date_and_time','last_modifier','last_modified_date_and_time','number_of_views','number_of_comments','newest_comment_name','newest_comment','newest_comment_date_and_time','newest_comment_id','newest_activity_date_and_time','comment_attachments','address_name') NOT NULL DEFAULT '',
+  `order_by_1_standard_field` varchar(40) NOT NULL DEFAULT '',
   `order_by_1_form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `order_by_2_standard_field` enum('','reference_code','complete','tracking_code','affiliate_code','referring_url','submitter','submitted_date_and_time','last_modifier','last_modified_date_and_time','number_of_views','number_of_comments','newest_comment_name','newest_comment','newest_comment_date_and_time','newest_comment_id','newest_activity_date_and_time','comment_attachments','address_name') NOT NULL DEFAULT '',
+  `order_by_2_standard_field` varchar(40) NOT NULL DEFAULT '',
   `order_by_2_form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `order_by_3_standard_field` enum('','reference_code','complete','tracking_code','affiliate_code','referring_url','submitter','submitted_date_and_time','last_modifier','last_modified_date_and_time','number_of_views','number_of_comments','newest_comment_name','newest_comment','newest_comment_date_and_time','newest_comment_id','newest_activity_date_and_time','comment_attachments','address_name') NOT NULL DEFAULT '',
+  `order_by_3_standard_field` varchar(40) NOT NULL DEFAULT '',
   `order_by_3_form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
   `maximum_number_of_results` int(10) unsigned NOT NULL DEFAULT 0,
   `maximum_number_of_results_per_page` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3590,6 +3591,16 @@ CREATE TABLE `form_old_address` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_lookup` (`page_id`,`address_name`(191)),
+  KEY `idx_form` (`form_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `form_old_file` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `form_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `form_field_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `file_name` varchar(100) NOT NULL DEFAULT '',
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_name` (`file_name`),
   KEY `idx_form` (`form_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `form_signatures` (
@@ -4469,7 +4480,7 @@ CREATE TABLE `order_refunds` (
 CREATE TABLE `order_report_filters` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_report_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `field` enum('','order_date','order_status','order_number','transaction_id','authorization_code','special_offer_code','referral_source_code','reference_code','tracking_code','http_referer','currency_code','ip_address','product_name','utm_source','utm_medium','utm_campaign','utm_term','utm_content','payment_method','card_type','cardholder','card_number','custom_field_1','custom_field_2','billing_salutation','billing_first_name','billing_last_name','billing_company','billing_address_1','billing_address_2','billing_city','billing_state','billing_zip_code','billing_country','billing_phone_number','billing_fax_number','billing_email_address','opt_in_status','po_number','tax_status','ship_to_name','shipping_salutation','shipping_first_name','shipping_last_name','shipping_company','shipping_address_1','shipping_address_2','shipping_city','shipping_state','shipping_zip_code','shipping_country','shipping_address_type','shipping_phone_number','arrival_date_code','shipping_method_code') NOT NULL DEFAULT '',
+  `field` varchar(32) NOT NULL DEFAULT '',
   `operator` enum('contains','does not contain','is equal to','is not equal to','is less than','is less than or equal to','is greater than','is greater than or equal to') NOT NULL DEFAULT 'contains',
   `value` varchar(255) NOT NULL DEFAULT '',
   `dynamic_value` enum('','current date','days ago') NOT NULL DEFAULT '',
@@ -4481,11 +4492,11 @@ CREATE TABLE `order_reports` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL DEFAULT '',
   `detail` tinyint(4) NOT NULL DEFAULT 0,
-  `summarize_by_1` enum('','year','month','day','order_status','special_offer_code','referral_source_code','reference_code','tracking_code','http_referer','ip_address','utm_source','utm_medium','utm_campaign','utm_term','utm_content','payment_method','card_type','cardholder','card_number','custom_field_1','custom_field_2','billing_salutation','billing_first_name','billing_last_name','billing_company','billing_address_1','billing_address_2','billing_city','billing_state','billing_zip_code','billing_country','billing_phone_number','billing_fax_number','billing_email_address','opt_in_status','po_number','tax_status','currency_code') NOT NULL DEFAULT '',
+  `summarize_by_1` varchar(32) NOT NULL DEFAULT '',
   `order_by_1` enum('alphabet','number of orders','total') NOT NULL DEFAULT 'alphabet',
-  `summarize_by_2` enum('','year','month','day','order_status','special_offer_code','referral_source_code','reference_code','tracking_code','http_referer','ip_address','utm_source','utm_medium','utm_campaign','utm_term','utm_content','payment_method','card_type','cardholder','card_number','custom_field_1','custom_field_2','billing_salutation','billing_first_name','billing_last_name','billing_company','billing_address_1','billing_address_2','billing_city','billing_state','billing_zip_code','billing_country','billing_phone_number','billing_fax_number','billing_email_address','opt_in_status','po_number','tax_status','currency_code') NOT NULL DEFAULT '',
+  `summarize_by_2` varchar(32) NOT NULL DEFAULT '',
   `order_by_2` enum('alphabet','number of orders','total') NOT NULL DEFAULT 'alphabet',
-  `summarize_by_3` enum('','year','month','day','order_status','special_offer_code','referral_source_code','reference_code','tracking_code','http_referer','ip_address','utm_source','utm_medium','utm_campaign','utm_term','utm_content','payment_method','card_type','cardholder','card_number','custom_field_1','custom_field_2','billing_salutation','billing_first_name','billing_last_name','billing_company','billing_address_1','billing_address_2','billing_city','billing_state','billing_zip_code','billing_country','billing_phone_number','billing_fax_number','billing_email_address','opt_in_status','po_number','tax_status','currency_code') NOT NULL DEFAULT '',
+  `summarize_by_3` varchar(32) NOT NULL DEFAULT '',
   `order_by_3` enum('alphabet','number of orders','total') NOT NULL DEFAULT 'alphabet',
   `created_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
@@ -4498,6 +4509,8 @@ CREATE TABLE `order_return_items` (
   `return_id` int(10) unsigned NOT NULL DEFAULT 0,
   `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
   `quantity` int(10) unsigned NOT NULL DEFAULT 0,
+  `fit_quantity` int(10) unsigned DEFAULT NULL,
+  `fit_location_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_return_item` (`return_id`,`order_item_id`),
   KEY `idx_order_item` (`order_item_id`)
@@ -4624,6 +4637,9 @@ CREATE TABLE `orders` (
   `charged_rate` decimal(18,8) NOT NULL DEFAULT 0.00000000,
   `market_id` int(10) unsigned NOT NULL DEFAULT 0,
   `gift_card_short` int(10) unsigned NOT NULL DEFAULT 0,
+  `erp_invoiced_outside` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `payment_driver` varchar(32) NOT NULL DEFAULT '',
+  `notes` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),
@@ -6015,6 +6031,7 @@ CREATE TABLE `stock_locations` (
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `closed_to_sale` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `stock_moves` (

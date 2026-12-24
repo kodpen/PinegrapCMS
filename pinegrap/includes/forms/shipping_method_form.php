@@ -1223,7 +1223,9 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             </div>
                                             ' . ((($values['transit_check'] ?? '') !== '') ? '<div class="form-text">' . h($values['transit_check']) . '</div>' : '') . '
                                         </div>
-                                        <div class="w-100"></div>
+                                        <div class="col-12 my-1">
+                                            <div class="form-text mt-0">' . lang('With both at 0 and no End of Day Time, orders show no estimated dates.') . '</div>
+                                        </div>
                                         <div class="col-12 md:col-6 xl:col-4 my-3">
                                             <div class="form-field">
                                                 <div class="switch"><input class="" type="checkbox" id="transit_on_saturday" name="transit_on_saturday" value="1"' . $checked('transit_on_saturday') . '/></div>

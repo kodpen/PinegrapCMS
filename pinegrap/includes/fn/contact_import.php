@@ -167,7 +167,9 @@ function pg_contact_import_export_only($heading)
  * has the contact form's limits: a negative one lost its
  * minus and one above 100 would credit the affiliate more than the order is
  * worth. Such a rate, or a text that is no number, is left empty (the
- * default rate) with a problem.
+ * default rate) with a problem. An Opt In cell is '1', '0' or, when it says
+ * nothing, '' (pg_opt_in_answer()); a word that is neither yes nor no has a
+ * problem, an empty cell or a dash has none.
  *
  * @param string $column     contacts column
  * @param mixed  $cell
@@ -181,6 +183,17 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
 
     if ($shortened !== '') {
         return array('value' => '', 'problem' => pg_sheet_shortened_number_problem($heading, $shortened));
+    }
+
+    if ($column === 'opt_in') {
+        $answer = pg_opt_in_answer($cell);
+        $text = trim((string) pg_csv_formula_unguard(trim((string) $cell)));
+
+        if (($answer !== null) || preg_match('/^[-–—]*$/u', $text)) {
+            return array('value' => ($answer === null) ? '' : ($answer ? '1' : '0'), 'problem' => '');
+        }
+
+        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text))));
     }
 
     // A date a spreadsheet wrote with "/" or with its midnight after it.
@@ -315,48 +328,48 @@ function pg_contact_import_asks_opt_in(array $headings, $field)
 
 /**
  * The opt-in status of an imported row. With an Opt In column in the file
- * the cell decides, and what is not a yes is a no; without one the screen's
- * switch does, never the database column's default of 1. Pure.
+ * the cell decides: a yes, a no, or nothing said, which opts nobody in and
+ * takes no consent away. Without one the screen's switch does, never the
+ * database column's default of 1. Pure.
  *
  * @param bool  $has_column the file has an Opt In column
  * @param mixed $cell       its cell in the row
  * @param mixed $agreed     the posted switch, '1' when on
  * @return array array('value' => '1' or '0', 'refused' => whether the file
- *               says no, which counts for every contact of the address)
+ *               says no, which counts for every contact of the address,
+ *               'silent' => whether the row's cell said nothing)
  */
 function pg_contact_import_opt_in($has_column, $cell, $agreed)
 {
     if (!$has_column) {
-        return array('value' => ($agreed === '1') ? '1' : '0', 'refused' => false);
+        return array('value' => ($agreed === '1') ? '1' : '0', 'refused' => false, 'silent' => false);
     }
 
-    $value = pg_import_contact_value('opt_in', $cell)['value'];
+    $answer = pg_opt_in_answer($cell);
 
-    return array('value' => $value, 'refused' => $value !== '1');
+    return array('value' => ($answer === true) ? '1' : '0', 'refused' => $answer === false, 'silent' => $answer === null);
 }
 
 /**
  * The contact columns of an imported row with its opt-in status: always
- * among them, so the database column's default never counts.
+ * among them, so the database column's default never counts, and marked as
+ * not asked where neither the cell nor the switch answered.
  *
- * @param array $values contacts column => value, 'opt_in' among them when the
- *                      file has the column (pg_user_import_contact_row())
+ * @param array $values contacts column => value, 'opt_in' (the cell, or what
+ *                      pg_contact_import_value() read) among them when the
+ *                      file has the column
  * @param mixed $agreed the posted switch, '1' when on
- * @return array array('values' => the columns to write, 'refused' => whether
- *               the file says no)
+ * @return array array('values' => the columns to write, 'refused' and
+ *               'silent' => as pg_contact_import_opt_in() says)
  */
 function pg_contact_import_row_opt_in(array $values, $agreed)
 {
     $has_column = array_key_exists('opt_in', $values);
     $opt_in = pg_contact_import_opt_in($has_column, $values['opt_in'] ?? '', $agreed);
-    $values['opt_in'] = $opt_in['value'];
+    $asked = $has_column ? !$opt_in['silent'] : ($agreed === '1');
+    $values = array_merge($values, pg_contact_opt_in_columns($asked, true, $opt_in['value']));
 
-    // Without the column only the switch answers: off, nobody was asked.
-    if (!$has_column) {
-        $values = array_merge($values, pg_contact_opt_in_columns($agreed === '1', true, $agreed));
-    }
-
-    return array('values' => $values, 'refused' => $opt_in['refused']);
+    return array('values' => $values, 'refused' => $opt_in['refused'], 'silent' => $opt_in['silent']);
 }
 
 /**
@@ -479,9 +492,10 @@ function pg_contact_import_answer_headings($field)
  *                           the sentence says it is about the new ones
  * @param int $moved         updated contacts opted out as their new address
  *                           opted out earlier
+ * @param int $silent        rows whose Opt In cell said nothing
  * @return array array('notices' => plain sentences, 'warnings' => the same)
  */
-function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept, $updates = false, $moved = 0)
+function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept, $updates = false, $moved = 0, $silent = 0)
 {
     $result = array('notices' => array(), 'warnings' => array());
 
@@ -494,6 +508,12 @@ function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept
 
     if ($opted_out > 0) {
         $result['notices'][] = lang(array('string' => 'Contacts already on file that were opted out, because the file says no for their e-mail address: {var:1}', 'vars' => array(pg_format_number($opted_out, 0))));
+    }
+
+    if ($silent === 1) {
+        $result['notices'][] = lang('In 1 row the Opt In cell said neither yes nor no. A new contact is not opted in by it, and contacts already on file keep their status.');
+    } elseif ($silent > 1) {
+        $result['notices'][] = lang(array('string' => 'In {var:1} rows the Opt In cell said neither yes nor no. New contacts are not opted in by it, and contacts already on file keep their status.', 'vars' => array(pg_format_number($silent, 0))));
     }
 
     if ($kept > 0) {
@@ -703,7 +723,7 @@ function pg_contact_import_member_skip_sentence($reason, $member_id)
  * The columns a row writes over the contact it matched: its filled cells. An
  * empty cell clears nothing, and one that cannot be used leaves the stored
  * value and is named. The member ID is the stored one already, and the opt-in
- * has its own rule (pg_contact_import_update_refuses()). Pure.
+ * has its own rule (pg_contact_import_opt_in()). Pure.
  *
  * @param array $row          the cells by file column, the address as
  *                            pg_contact_import_email() read it
@@ -757,19 +777,6 @@ function pg_contact_import_update_values($row, $column_names, $columns, $lengths
 function pg_contact_import_kept_sentence($heading, $text)
 {
     return lang(array('string' => 'Column {var:1}: "{var:2}" cannot be used, so the contact keeps its value.', 'vars' => array($heading, $text)));
-}
-
-/**
- * Whether the Opt In cell of a row that makes no contact says no. An empty
- * one, or a word that is neither yes nor no, says nothing there: a consent on
- * file is not taken away on a guess. Pure.
- *
- * @param mixed $cell
- * @return bool
- */
-function pg_contact_import_update_refuses($cell)
-{
-    return pg_import_yes_no(trim((string) pg_csv_formula_unguard(trim((string) $cell)))) === 0;
 }
 
 /**
@@ -947,7 +954,9 @@ function pg_contact_import_result($mode, array $counts)
 
     $notices = array(($mode === 'update_member_contacts')
         ? lang(array('string' => 'Contacts updated: {var:1}, created: {var:2}. Rows skipped: {var:3}.', 'vars' => array($count['updated'], $count['created'], $count['skipped'])))
-        : lang(array('string' => '{var:1} contacts were imported', 'vars' => $count['created'])));
+        : (($counts['created'] === 1)
+            ? lang('1 contact was imported')
+            : lang(array('string' => '{var:1} contacts were imported', 'vars' => $count['created']))));
 
     if ($counts['joined'] > 0) {
         $notices[] = lang(array('string' => 'Contacts already on file that joined the selected contact groups: {var:1}', 'vars' => array($count['joined'])));

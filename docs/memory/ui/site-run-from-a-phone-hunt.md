@@ -21,7 +21,6 @@ description: Bug hunt of a shop run from a phone for a week (2026-12-23): orders
 - Text of a site page edited in place, upright and turned; the editor's Image dialog scrolls to OK.
 
 ## What was left, as issues?
-- #19014: the order screen's phone numbers are plain text (`view_order.php`).
 - #19015: "Add a staff member" saved with nobody chosen says saved and drops the hours.
 - #19017: on a site page in Edit mode the pencils and the site toolbar lie over the editor's dialogs.
 

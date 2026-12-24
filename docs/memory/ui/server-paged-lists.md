@@ -5,7 +5,7 @@ module: list_paging
 ---
 
 ## Which lists are paged on the server?
-- Pages (#6114), users (#6325), contacts (#6347), submitted forms (#6366), commissions and the mail queue (#6380), the Site Log, audit and firewall log (#6386), products (TD7b) and ERP > Accounts (`erp/erp-paged-account-list.md`) are on the list table driver (`ui/list-table-driver.md`, `ui/list-table-driver-lists.md`); it asks `list_table_rows` (`includes/panel/lists.php`) per 100 rows.
+- Pages (#6114), users (#6325), contacts (#6347), submitted forms (#6366), commissions and the mail queue (#6380), the Site Log, audit and firewall log (#6386), products (TD7b), gift cards and key codes (`ui/gift-card-key-code-paged-lists.md`) and ERP > Accounts (`erp/erp-paged-account-list.md`) are on the list table driver (`ui/list-table-driver.md`, `ui/list-table-driver-lists.md`); it asks `list_table_rows` (`includes/panel/lists.php`) per 100 rows.
 - DataTables' own server paging (`data-pg-list-action`, `pgListServerOptions()`, `pg_list_rows_answer()`, the page window and `LIMIT` helpers) is gone: its last user, the bookings agenda's list view, prints the month's bookings in browser mode since TD14a (`pg_booking_agenda_list_columns()`/`_list_row()`, list `view_bookings`).
 
 ## What does the search box find?

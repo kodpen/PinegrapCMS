@@ -249,6 +249,14 @@ function test_stock_closed_tracking_off_says_what_is_no_longer_kept()
 	}
 }
 
+function test_stock_closed_workspace_change_says_why_it_is_refused()
+{
+	$write = stock_closed_test_function('includes/workspace/product_reach_fields.php', 'ws_pf_write_stock');
+	$closed = strpos($write, "if (\$done['status'] === 'closed') {");
+	pg_assert_true(($closed !== false) && ($closed < strpos($write, "\$done['status'] !== 'ok'")), 'a closed location is named, not a quantity too large');
+	pg_assert_contains('pg_stock_closed_take_text(', $write);
+}
+
 function test_stock_closed_words_on_count_and_card()
 {
 	pg_assert_contains('Repairs', erp_stock_count_locations_text(stock_closed_test_locations()), 'a count says to leave the closed shelf out');

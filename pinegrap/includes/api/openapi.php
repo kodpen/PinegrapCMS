@@ -121,7 +121,7 @@ function api_openapi_build() {
 
 				// A body field is described in its own schema: unlike a query
 				// parameter it has no entry of its own to carry the text.
-				$said = isset($param['description']) ? api_param_said($param) : api_openapi_id_description($route, $param);
+				$said = (isset($param['description']) || isset($param['unit'])) ? api_param_said($param) : api_openapi_id_description($route, $param);
 
 				if ($said !== null) {
 
@@ -168,7 +168,7 @@ function api_openapi_build() {
 				'schema'   => api_openapi_document_type($param)
 			);
 
-			if (isset($param['description'])) {
+			if (isset($param['description']) || isset($param['unit'])) {
 
 				$entry['description'] = api_param_said($param);
 
@@ -668,7 +668,8 @@ function api_openapi_tags(array $names)
  * A parameter's description as a reader is shown it. A parameter may name in
  * 'kinds' a function that gives the text for {kinds} in its description: a
  * list that depends on the site, which is asked for only when the text is
- * read and not when the routes are declared on every request.
+ * read and not when the routes are declared on every request. A figure may
+ * name in 'unit' the unit it is taken in ('pounds'), which is said after it.
  *
  * @param array $param a row of a route's params
  * @return string '' when it has none
@@ -680,6 +681,12 @@ function api_param_said($param)
     if (!empty($param['kinds']) && (strpos($said, '{kinds}') !== false)) {
 
         $said = str_replace('{kinds}', (string)call_user_func($param['kinds']), $said);
+
+    }
+
+    if (!empty($param['unit'])) {
+
+        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . '.';
 
     }
 

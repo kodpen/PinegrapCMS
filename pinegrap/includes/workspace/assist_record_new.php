@@ -372,7 +372,7 @@ function ws_assist_rn_kinds($types)
     $product = array();
 
     foreach ((array) ($types['product']['fields'] ?? array()) as $name => $field) {
-        if (!in_array($name, array('enabled', 'track_stock', 'backorder', 'notes'), true)) {
+        if (!in_array($name, array_merge(array('enabled', 'track_stock', 'backorder', 'notes'), ws_pf_all_names()), true)) {
             $product[$name] = $field;
         }
     }
@@ -796,6 +796,12 @@ function ws_assist_rn_tool_args($args)
 
         if (trim((string) ($values['name'] ?? '')) === '') {
             return array('error' => 'fields: give the product its name (its code).');
+        }
+
+        $unsaid = ws_change_measures_unsaid(ws_change_types()['product_new'] ?? null, $values);
+
+        if ($unsaid !== '') {
+            return array('error' => 'fields: ' . $unsaid);
         }
 
         if (array_key_exists('enabled', $values)) {

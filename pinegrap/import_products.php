@@ -856,7 +856,14 @@ if (!$_POST) {
 
                             // if this column is address_name, then prepare address name
                             if ($column_name == 'address_name') {
-                                $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                // The address the same name gave it before
+                                // the table knew its letters stays.
+                                if (pg_catalog_address_name_kept($address_name, $column_value)) {
+                                    $column_value = $address_name;
+                                } else {
+                                    $column_value = prepare_catalog_item_address_name($column_value, $product_id, 'product');
+                                }
+
                                 $new_address_name = $column_value;
                             }
 

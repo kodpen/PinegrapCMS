@@ -2253,8 +2253,10 @@ Work through the queue:
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
           or "" to follow the tax zone), vat_exemption_code, shippable,
-          free_shipping, extra_shipping_cost (minor units), weight, length, width,
-          height (numbers), track_stock, backorder, out_of_stock_message,
+          free_shipping, extra_shipping_cost (minor units), weight, length, width
+          and height (each a figure with the unit the person gave, such as "300 g",
+          "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
+          inches), track_stock, backorder, out_of_stock_message,
           minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of
@@ -2265,6 +2267,17 @@ Work through the queue:
           off), market_prices (an object of market id => minor units, only the
           markets to change; null takes one off) and address (the last part of
           its page's address, which no other product or product group has).
+          On a new product and on one already made alike: barcode (only added,
+          never taken off), hs_code, origin_country (2-letter code),
+          preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
+          pre-order), stock_by_location (an object of stock location id =>
+          units there), shelf (an object of stock location id => shelf address,
+          or one address), bundle, bundle_items (the whole list of {product_id,
+          quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
+          1%), gives_tickets, primary_weight_points, secondary_weight_points,
+          container_required, preparation_time (days), selection_type
+          (checkbox, quantity, donation or autoselect), default_quantity and
+          tax_class (standard, reduced or zero).
           name is the Product ID / SKU, the shop's own short code, which no two
           products share; short_description is the Product Name, which customers
           see: a name, never a sentence (that goes into full_description). Asked

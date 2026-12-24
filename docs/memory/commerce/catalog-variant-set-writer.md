@@ -16,12 +16,14 @@ description: pg_catalog_variant_set_create(): input array, shared check, prices 
 ## Which checks are shared?
 - `pg_catalog_variant_set_check($data)` needs no database: a group name, at least two rows, a SKU on each, every price and the base a whole non-negative int (`pg_catalog_variant_set_minor_units()`). The screen never trips it (add_product.php requires the name; group mode means two rows).
 - A row's price: `pg_catalog_variant_set_price()`, the rules through `pg_variant_price_compute()` unless the row is `price_manual` or there are no rules. Never `(int)`.
-- `pg_catalog_variant_set_product()`: one row and its links, no query (tested).
+- `pg_catalog_variant_set_product()`: one row and its links, no query (tested). A row's own `compare_at_price` goes before the set's.
 
 ## Who calls it?
 - The product screen's group mode, `pg_pb_save_new_product()`: it turns the posted prices into cents (`pg_pb_price_to_cents()`), reads the rules from the form (`pg_pb_price_rules_from_post()`) and passes `ai_fields`. The single mode and the image code template stay in the screen.
 - The Workspace's `variant_set` change (`ws_change_write_variant_set()`).
-- `POST /product-groups/variant-sets` (`api_product_groups_variant_sets_create()`, products:write, dry_run): 409 `name_taken` for the group name or a SKU, the parent (`api_product_group_parent_or_fail()`, shared with POST /product-groups), images, rows (`api_product_group_variant_rows()`: lengths 100/100/50, a SKU sent twice, option pairs through `api_products_create_attributes()`), stock 0..`API_INVENTORY_QUANTITY_LIMIT`, rule amounts whole ints (`api_product_group_price_rule_amounts_or_fail()`: the normalizer would round or drop them), rules normalized and owned; a row without a price needs rules. It writes `pg_audit_record()` per product itself (the screen's add_product.php does too, so the writer does not). Then the shared check, `api_dry_run_stop()`, the writer with `$app['owner']`, `submit_form` empty, `barcode_auto` false, `price_source` 'api'. Variants start from `api_products_create_defaults()`; the axes are the attributes in the order the rows name them.
+- `POST /product-groups/variant-sets` (`api_product_groups_variant_sets_create()`, products:write, dry_run): 409 `name_taken` for the group name or a SKU, the parent, images, rows (`api_product_group_variant_rows()`: lengths 100/100/50, a SKU sent twice), stock 0..`API_INVENTORY_QUANTITY_LIMIT`, rule amounts whole ints; a row without a price needs rules.
+- The words, the axes and their order: [[variant-set-whole]]. Then the shared check, `api_dry_run_stop()` and `pg_variant_whole_write()` with `$app['owner']`, `submit_form` empty, `barcode_auto` false, `price_source` 'api'.
+- It writes `pg_audit_record()` per product itself (the screen's add_product.php does too, so the writer does not). Variants start from `api_products_create_defaults()`.
 
 ## What does it not do?
 - No `product.created`/`product_group.created`, marketplace call or SEO rescore: a new product has no listing. Its callers announce (`commerce/product-created-panel.md`, workspace/workspace-variant-set-change.md).

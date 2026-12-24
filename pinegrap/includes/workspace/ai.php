@@ -1958,7 +1958,9 @@ function ws_ai_step($row)
             return 'done';
         }
 
-        $result = ws_ai_tool_run($row, $state, $name, $call['args']);
+        // A stop for a permission of the application is kept for the card
+        // under the answer (assistant_permission_card.php).
+        $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $call['args']));
         $held = $held || ws_ai_holds_answer($name, $result);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
@@ -3636,6 +3638,12 @@ function ws_ai_propose_change($row, &$state, $args)
             $value = $number[0];
         }
 
+        $unsaid = ws_change_measures_unsaid($types[$type], array($field => $value));
+
+        if ($unsaid !== '') {
+            return array('error' => $unsaid);
+        }
+
         $change['fields'][$field] = $value;
 
         // A conversation's holder by the person's id, as its card names them
@@ -3737,6 +3745,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
 
     if ($refused !== '') {
         return array('error' => $refused);
+    }
+
+    // A weight or size without its unit (change_measures.php).
+    $unsaid = ws_change_measures_unsaid_bulk($bulk);
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
     }
 
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
@@ -4291,6 +4306,10 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'keywords':
                 return ' (list of words)';
             case 'decimal':
+                if (ws_change_measure($field) !== '') {
+                    return ws_change_measure_guide(ws_change_measure($field));
+                }
+
                 return !empty($field[1][3]) ? ' (number such as 1.5, or "" for none)' : ' (number such as 1.5)';
             case 'code':
                 return ' (' . (int) $field[1] . '-letter code)';
@@ -4299,9 +4318,11 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'erp_lines':
                 return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate; a line with a product_id takes the product\'s name and VAT rate when they are left out, any other needs description and tax_rate)';
             case 'variants':
-                return ' (a JSON list of variant objects, one product each: name (its Product ID / SKU), short_description (its Product Name), gtin, attributes (a list of {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock))';
+                return ' (a JSON list of variant objects, one product each: name (its Product ID / SKU), short_description (its Product Name), gtin, attributes (a list of {attribute, option} by name, or {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock), and only where it has its own: barcode, compare_at_price, images (a list of file names))';
+            case 'axes':
+                return ' (a JSON list of {name, options}: the attributes the set varies on and their options, in the order customers see them; optional)';
             case 'price_rules':
-                return ' (a JSON list of {attribute_id, mode (set, multiply or adjust), options: a list of {option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
+                return ' (a JSON list of {attribute or attribute_id, mode (set, multiply or adjust), options: a list of {option or option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
             // A product's own kinds, as product_reach.php reads them.
@@ -4315,6 +4336,14 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
             case 'zones':
                 return ' (a JSON list of shipping zone ids: the whole list, [] ships nowhere)';
+            case 'country':
+                return ' (2-letter country code, or "" for none)';
+            case 'stock_places':
+                return ' (a JSON object of stock location id => units there, only the locations to change)';
+            case 'shelves':
+                return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
+            case 'bundle_items':
+                return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
@@ -4367,7 +4396,7 @@ function ws_ai_changes_guide($asker, $channel_id)
 
         // Added whole: the rows are one field, given at once.
         if ($key === 'variant_set') {
-            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. '
+            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. parent_name names its category, which is made when the shop has none so called; the other fields are shared by every variant. Prices are kept without tax: of one said to include tax give the part without it. Weight is in pounds, length, width and height in inches: turn a metric measure into them. '
                 . ws_ai_variant_attributes_guide();
         }
 
@@ -4406,7 +4435,8 @@ function ws_ai_changes_guide($asker, $channel_id)
 /**
  * The shop's attributes and their options with their ids, for the rows of a
  * variant set: Pinegrap AI reads no attribute anywhere else. At most 20
- * attributes of 40 options each.
+ * attributes of 40 options each; one the list leaves out is still found by
+ * its word, and one the shop has not is made with the set.
  *
  * @return string
  */
@@ -4415,7 +4445,7 @@ function ws_ai_variant_attributes_guide()
     $attributes = (array) db_items("SELECT id, name, label FROM product_attributes ORDER BY name LIMIT 20");
 
     if (empty($attributes)) {
-        return 'The shop has no product attributes yet, so no variant set can be proposed: they are made under Product Attributes first';
+        return 'The shop has no product attributes yet: name each attribute and option by its word, and they are made with the set';
     }
 
     $parts = array();
@@ -4431,7 +4461,7 @@ function ws_ai_variant_attributes_guide()
         $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')';
     }
 
-    return 'The shop\'s attributes: ' . implode('; ', $parts);
+    return 'An attribute or option the shop has not is named by its word and made with the set; use the shop\'s own where one fits. The shop\'s attributes: ' . implode('; ', $parts);
 }
 
 /**
@@ -6446,11 +6476,22 @@ function ws_ai_record_present($asker, $type, $id)
 
                 if ($field[0] === 'money') {
                     $fields[$field_name . '_shown'] = ws_money_out((int) $value);
+                } elseif (ws_change_measure($field) !== '') {
+                    $fields[$field_name . '_shown'] = ws_change_show($change_type, $field_name, $value);
                 }
             }
 
             if (($type === 'product') && isset($types['stock']['fields']['quantity'])) {
                 $fields['quantity_in_stock'] = ws_change_current_value($types['stock']['fields']['quantity'], $record);
+            }
+
+            // The names of the ids stock_by_location and shelf are given by.
+            if (($type === 'product') && pg_stock_has_locations()) {
+                $fields['stock_locations'] = array();
+
+                foreach (pg_stock_locations() as $location) {
+                    $fields['stock_locations'][(int) $location['id']] = pg_stock_location_label($location);
+                }
             }
 
             if (($type === 'file') && isset($record['content']) && ($record['content'] !== '')) {
@@ -7405,3 +7446,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
 
 // A message to Kodpen drafted in the asker's own talk (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
+// The card that asks for a permission the application lacks.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_card.php');

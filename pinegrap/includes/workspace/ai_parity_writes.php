@@ -295,7 +295,7 @@ function ws_ai_parity_writes()
             'products.update'                    => 'propose_change:product',
             'products.delete'                    => 'propose_change:product',
             'products.prices'                    => 'propose_bulk_change',
-            'products.shelf'                     => 'owed:the shelf a product stands on',
+            'products.shelf'                     => 'propose_change:product',
             'inventory.write'                    => 'propose_change:stock',
             'inventory.bulk'                     => 'propose_bulk_change',
             'inventory.location_update'          => 'owed:a stock location closed to sale or opened',

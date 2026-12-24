@@ -550,10 +550,11 @@ function pg_coll_address_field($rows)
 /**
  * Whether the address a record's text gives (its Title, or a typed address)
  * is another record's of the form, so the save asks for another text. No when
- * the text gives no name: a title in Cyrillic, Greek, Arabic or Chinese, or
- * of signs alone, and its record is opened by its reference code. No either
- * when the name leaves letters of the text out ("Зима 2026" and "Лето 2026"
- * are both "2026"): the texts differ, and update_submitted_form_address_name()
+ * the text gives no name: a title in Arabic or Chinese, or of signs alone,
+ * and its record is opened by its reference code. No either when the text has
+ * letters the common table does not know: the name leaves them out ("冬 2026"
+ * and "春 2026" are both "2026") or two of them are written alike ("Все" and
+ * "Всё"), so the texts may differ, and update_submitted_form_address_name()
  * numbers the second name.
  *
  * @param string        $text

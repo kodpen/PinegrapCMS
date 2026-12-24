@@ -6,13 +6,13 @@ description: The order card's "Refund of the money" step counts what is owed in 
 ## In which currency is the money owed back on an order counted?
 - In its invoice's: 100.00 EUR that came in is 100.00 EUR to give back, whatever the rate was on the day of the order, of the receipt or of the refund (`erp_order_flow_money()`, the sum itself in `erp_order_flow_money_count()`, `includes/erp/order_flow.php`).
 - Before (#19397) home currency figures of different days were taken off each other: 100.00 EUR came back as 112.00 in the home currency, and a part refund already paid still "owed" 0.20.
-- What the rate did belongs to the ledger's exchange difference. The one a refund leaves on an account kept in the home currency is not written: #19399.
+- What the rate did belongs to the ledger's exchange difference (`erp-fx-square-home-account.md`).
 
 ## And money in another currency than the invoice's?
 - A payment back from a till in another currency counts at the rate of its own day (`erp_fx_rate_for()`), the invoice's rate where none is recorded. What the rounding of a home cent hides in a small currency (JPY) is not owed.
 - All of the money came in one other currency (112.00 USD for an invoice of 100.00 EUR, an old allocation or a receipt tied to the order): it is asked for in that one, and a part return gives back the same share of it.
 - The guess from the account's credit is the credit in the invoice's currency; without one the home currency credit, as before.
-- `erp_store_credit_order_money()` (settlement.php) still converts another currency's money at the invoice's rate.
+- A refund given as store credit reads the money with the same functions: `erp-store-credit-other-currency.md`.
 
 ## How does Record a Payment open?
 - The link carries `amount` and `currency`; `add_erp_receipt.php` reads the currency only for a payment with `back_order`. The box stays a choice, as the money may leave a till in another currency; changing it does not convert the amount.

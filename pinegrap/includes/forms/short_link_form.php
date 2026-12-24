@@ -226,18 +226,18 @@ function pg_short_link_form_cards($liveform, $form)
                                         <div class="row">
                                             <div class="col-12 pg-field-span-6 my-3" id="page_id_row"' . $style['page_id'] . '>
                                                 <label for="page_id" class="form-label">' . lang('Page') . '</label>
-                                                ' . pg_picker_field('page', 'page_id', $liveform->get_field_value('page_id'), array('invalid' => $liveform->check_field_error('page_id'))) . '
+                                                ' . pg_picker_field('page', 'page_id', $liveform->get_field_value('page_id'), array('invalid' => $liveform->check_field_error('page_id'), 'asks_note' => pg_short_link_form_asks_note())) . '
                                             </div>
                                             <div class="col-12 md:col-6 lg:col-5 my-3" id="catalog_page_id_row"' . $style['catalog_page_id'] . '>
                                                 <label for="catalog_page_id" class="form-label">' . lang('Catalog Page') . '</label>
-                                                ' . pg_picker_field('page_catalog', 'catalog_page_id', $liveform->get_field_value('catalog_page_id'), array('invalid' => $liveform->check_field_error('catalog_page_id'))) . pg_short_link_form_page_note('page_catalog') . '
+                                                ' . pg_picker_field('page_catalog', 'catalog_page_id', $liveform->get_field_value('catalog_page_id'), array('invalid' => $liveform->check_field_error('catalog_page_id'), 'asks_note' => pg_short_link_form_asks_note())) . pg_short_link_form_page_note('page_catalog') . '
                                             </div>
                                             <div class="col-12 lg:col-2 my-3 lg:text-center align-self-end" id="or_row"' . $style['or'] . '>
                                                 -' . lang('or') . '-
                                             </div>
                                             <div class="col-12 md:col-6 lg:col-5 my-3" id="catalog_detail_page_id_row"' . $style['catalog_detail_page_id'] . '>
                                                 <label for="catalog_detail_page_id" class="form-label">' . lang('Catalog Detail Page') . '</label>
-                                                ' . pg_picker_field('page_catalog_detail', 'catalog_detail_page_id', $liveform->get_field_value('catalog_detail_page_id'), array('invalid' => $liveform->check_field_error('catalog_detail_page_id'))) . pg_short_link_form_page_note('page_catalog_detail') . '
+                                                ' . pg_picker_field('page_catalog_detail', 'catalog_detail_page_id', $liveform->get_field_value('catalog_detail_page_id'), array('invalid' => $liveform->check_field_error('catalog_detail_page_id'), 'asks_note' => pg_short_link_form_asks_note())) . pg_short_link_form_page_note('page_catalog_detail') . '
                                             </div>
                                             <div class="col-12 pg-field-span-6 my-3" id="product_group_id_row"' . $style['product_group_id'] . '>
                                                 <label for="product_group_id" class="form-label">' . lang('Product Group') . '</label>
@@ -250,7 +250,7 @@ function pg_short_link_form_cards($liveform, $form)
                                             <div class="col-12 my-3" id="url_row"' . $style['url'] . '>
                                                 <label for="url" class="form-label">' . lang('Destination URL') . '</label>
                                                 ' . $liveform->output_field(array('type'=>'text', 'name'=>'url', 'id'=>'url', 'class'=>'form-control', 'maxlength'=>pg_short_link_url_max(), 'placeholder' => lang('Enter URL that visitor should be redirected to'))) . '
-                                                <div class="form-text">' . lang('With a * in the name, $1 to $9 put here what each * matched, after the host name.') . '</div>
+                                                <div class="form-text">' . lang('With a * in the name, $1 to $9 put here what each * matched, after the host name.') . '</div>' . pg_short_link_form_url_note($liveform->get_field_value('url')) . '
                                             </div>
                                             <div class="col-12 pg-field-span-4 my-3" id="tracking_code_row"' . $style['tracking_code'] . '>
                                                 <label for="tracking_code" class="form-label">' . lang('Tracking Code') . '</label>
@@ -258,7 +258,7 @@ function pg_short_link_form_cards($liveform, $form)
                                             </div>
                                             <div class="col-12 pg-field-span-6 my-3" id="file_row"' . $style['file'] . '>
                                                 <label for="file" class="form-label">' . lang('File') . '</label>
-                                                ' . pg_picker_field('file', 'file', $liveform->get_field_value('file'), array('title' => lang('Choose a file'), 'invalid' => $liveform->check_field_error('file'))) . pg_picker_script() . '
+                                                ' . pg_picker_field('file', 'file', $liveform->get_field_value('file'), array('title' => lang('Choose a file'), 'invalid' => $liveform->check_field_error('file'), 'asks_note' => pg_short_link_form_asks_note())) . pg_picker_script() . '
                                             </div>
                                         </div>
                                     </div>
@@ -319,10 +319,38 @@ function pg_short_link_form_cards($liveform, $form)
                                 $address.text($address.data(\'base\') + this.value);
                                 pg_short_link_pattern_answer();
                             });
+                            $(document).on(\'input\', \'#url\', function () {
+                                $(\'[data-short-link-url-note]\').prop(\'hidden\', true);
+                            });
                             $(document).on(\'change\', \'#destination_type\', function () {
                                 $(\'#short_link_summary_destination\').text(this.value === \'\' ? \'\' : $(this).find(\'option:selected\').text());
                             });
                         </script>';
+}
+
+/**
+ * The line under a destination that is not open to everyone.
+ *
+ * @return string plain text
+ */
+function pg_short_link_form_asks_note()
+{
+    return lang('This destination is not open to everyone: visitors are asked to sign in first.');
+}
+
+/**
+ * The same line under a stored address of this site, until it is changed.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_short_link_form_url_note($url)
+{
+    if (!pg_short_link_url_asks($url)) {
+        return '';
+    }
+
+    return '<div class="form-text" data-short-link-url-note>' . h(pg_short_link_form_asks_note()) . '</div>';
 }
 
 /**

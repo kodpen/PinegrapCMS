@@ -129,12 +129,12 @@ function test_job_opening_corrected_upload_takes_the_replaced_file()
 	}
 
 	$forget = pg_test_function_source('pg_submitted_form_forget_replaced');
-	pg_assert_contains('pg_record_files_delete(pg_record_revision_files_unnamed($file_ids))', $forget, 'only what nothing names any more');
+	pg_assert_contains('$files = $file_ids ? pg_record_revision_files_unnamed($file_ids) : array();', $forget, 'only what nothing names any more');
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 	$read = strpos($page, '$af_replaced = pg_submitted_form_upload_ids(');
 	$save = strpos($page, 'pg_application_fix_save(');
-	$clear = strpos($page, 'pg_submitted_form_forget_replaced($af_replaced)');
+	$clear = strpos($page, 'pg_submitted_form_forget_replaced($af_replaced, ');
 
 	pg_assert_true(($read !== false) && ($clear !== false), 'the page reads them and clears them');
 	pg_assert_true(($read < $save) && ($save < $clear), 'read before the save, cleared after it');
@@ -149,7 +149,7 @@ function test_job_opening_correction_link_survives_a_body_over_the_limit()
 {
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 
-	pg_assert_contains("action=\"' . h(\$af_page . '?t=' . \$af_token) . '\"", $page, 'the token is in the address too');
+	pg_assert_contains("action=\"' . h(pg_tr_script_url(\$af_page . '?t=' . \$af_token)) . '\"", $page, 'the token is in the address too');
 	pg_assert_contains('$af_discarded = pg_post_body_discarded();', $page);
 	pg_assert_contains('$af_input = ($af_post && !$af_discarded) ? $_POST : $_GET;', $page, 'then the link is read from it');
 	pg_assert_contains('pg_upload_body_discarded_message(', $page, 'and the reason is said');

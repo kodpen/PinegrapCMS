@@ -9,7 +9,7 @@ module: campaign_hold
 - Owner (2026-12-22): "if more than 24 hours have passed, it waits". After an outage of days nobody expects an old offer to go out by itself.
 - One already begun is held only when the job stood still: its last finished run (`pg_cron_health_last_runs()`) is older than `stale_after` in `pg_cron_jobs()` (6 hours). At 25 recipients a run a long list takes over a day, and it must run on.
 - Without a start time (`1000-01-01`, zero date) nothing is late.
-- Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late.
+- Only `type = 'manual'`. Mails made for one person (abandoned cart, after an order, flows) go however late. One exception: [[automatic-mails-wait]].
 - Maintenance mode stamps no run, so over 24 hours of it holds the campaign on the first run after it.
 
 ## What does held mean in the table?

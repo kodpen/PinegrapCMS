@@ -86,7 +86,7 @@ function test_explorer_file_usage_links_are_gated()
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 
 	pg_assert_contains('pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder', $handler, 'page region select');
-	pg_assert_contains("'page_id, page_name, page_folder'", $handler, 'page select');
+	pg_assert_contains("'page_id, page_name, page_folder, page_type'", $handler, 'page select');
 	pg_assert_contains("'id, name, ad_region_id'", $handler, 'ad select');
 	pg_assert_same(array('content', 'caption'), pg_explorer_file_usage_text_columns()['ads'], 'an ad\'s caption is scanned with its content');
 	pg_assert_contains("\$usage_open('designer', false) ? (((\$row['cregion_designer_type'] == 'yes')", $handler, 'common regions');

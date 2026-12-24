@@ -18352,7 +18352,127 @@ html[data-bs-theme="dark"] .ws-group-icon {
   color: var(--pg-fg-2);
   font-size: var(--pg-text-meta);
 }
-/* On the Design examples screen the panel stands in the flow. */
+/* The news pill (drawNews()): it floats at the top centre of the
+   conversation from a holder with no height, so no message moves for it. The
+   holder lets every press through but the pill's own. */
+.ws-news {
+  container-type: inline-size;
+  position: relative;
+  z-index: 4;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+.ws-news-pill {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: 5px;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-surface-1);
+  box-shadow: var(--pg-shadow-float);
+  font-size: var(--pg-text-2);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+/* Clear of the rail at the conversation's edge. */
+.ws-has-rail > .ws-news > .ws-news-pill {
+  right: calc(12px + 34px);
+}
+[dir="rtl"] .ws-has-rail > .ws-news > .ws-news-pill {
+  right: 12px;
+  left: calc(12px + 34px);
+}
+.ws-news-pill.ws-news-aside {
+  visibility: hidden;
+}
+.ws-news-go {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--pg-radius-round);
+  background: none;
+  color: var(--pg-fg-body);
+  font: inherit;
+}
+.ws-news-go:hover {
+  background: var(--pg-hover);
+}
+.ws-news-go:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.ws-news-go > .bi {
+  color: var(--pg-accent);
+}
+.ws-news-go > b {
+  flex: none;
+  font-weight: var(--pg-weight-title);
+}
+.ws-news-by {
+  display: flex;
+  min-width: 0;
+  color: var(--pg-fg-2);
+  white-space: pre;
+}
+.ws-news-by > span {
+  flex: none;
+}
+.ws-news-name {
+  min-width: 2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-news-pill > .pg-button,
+.ws-news-pill > .pg-icon-button {
+  flex: none;
+}
+.ws-news-pill .ws-news-narrow {
+  display: none;
+}
+@container (max-width: 575.98px) {
+  .ws-news-pill .ws-news-wide {
+    display: none;
+  }
+  .ws-news-pill .ws-news-narrow {
+    display: inline;
+  }
+  .ws-news-pill .ws-chbar-at.ws-news-narrow {
+    display: inline-grid;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-news-pill {
+    animation: ws-news-in .18s ease-out;
+  }
+}
+@keyframes ws-news-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+/* On the Design examples screen the pill and the panel stand in the flow. */
+.pg-look-news {
+  height: auto;
+  margin-top: 8px;
+}
+.pg-look-news > .ws-news-pill {
+  position: static;
+  animation: none;
+}
 .pg-look-chbar-panel {
   position: static;
   grid-column: 1 / -1;
@@ -25829,8 +25949,16 @@ a.ws-tr-file-face:focus-visible {
 .ws-pane-board .ws-lb-chip {
   border-radius: var(--pg-radius-chip);
 }
+/* A list row's label chips and its fields' badges, one line that wraps. */
 .ws-row-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin: 4px 0 2px;
+}
+.ws-row-labels > .ws-lb-chips,
+.ws-row-labels > .ws-tf-badges {
+  display: contents;
 }
 .ws-task-card .ws-lb-chips {
   margin: 6px 0 2px;
@@ -25857,6 +25985,46 @@ a.ws-tr-file-face:focus-visible {
   margin-right: 5px;
   border-radius: 50%;
   background: var(--ws-tf-tone, var(--pg-tone-gray));
+}
+/* "Field" of the Board's Filter: a button drawn as the box's other fields,
+   its list opened under it in the box, so nothing floats over the box. */
+.ws-tf-filter-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+}
+@media (pointer: coarse) {
+  .ws-tf-filter-button.pg-input {
+    font-size: var(--pg-text-field-touch);
+    line-height: 1.25;
+  }
+}
+.ws-tf-filter-list {
+  max-height: 260px;
+  margin-top: 4px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-chip);
+}
+.ws-tf-filter-list[hidden] {
+  display: none;
+}
+.ws-tf-filter-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ws-tf-filter-row > .ws-tf-dot {
+  margin-right: 0;
+}
+.ws-tf-filter-mark {
+  flex: none;
+  color: var(--pg-fg-3);
 }
 .ws-tf-ellipsis {
   min-width: 0;
@@ -26137,6 +26305,7 @@ button.ws-tf-pick[aria-expanded="true"] {
   min-width: 0;
 }
 .ws-tf-badge > .avatar {
+  --bs-avatar-size: 16px;
   flex: none;
 }
 /* The dot keeps its tone in Windows High Contrast. */
@@ -26147,6 +26316,12 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-tf-badge-tick {
   flex: none;
   color: var(--pg-fg-2);
+}
+.ws-mt-row .ws-tf-badges {
+  margin-top: 4px;
+}
+.ws-task-card .ws-tf-badges {
+  margin: 4px 0 2px;
 }
 @media (max-width: 767.98px) {
   .dialog.ws-tf-window.ws-tf-sheet {
@@ -26549,6 +26724,11 @@ button.ws-tf-pick[aria-expanded="true"] {
 }
 .ws-task-grid > .ws-list-row.ws-row-done {
   opacity: .75;
+}
+/* The dot stands by the title, however many badges are under it. */
+.ws-row-task > .ws-status-dot {
+  align-self: flex-start;
+  margin-top: .45rem;
 }
 /* A task's row (taskRows()) on a phone, card or line: the title takes the
    first line, the progress, the counts, the people and Mark done stand under
@@ -31191,6 +31371,7 @@ button.ws-cal-more {
   /* While the keyboard is up the tabs wait too: the conversation keeps
      the height between the header and the box. */
   body.ws-keyboard .ws-center > .ws-tabs,
+  body.ws-keyboard .ws-center > .ws-news,
   body.ws-keyboard .ws-channel-card > :is(.ws-tabs, .ws-chbar-chips) {
     display: none;
   }
@@ -46839,17 +47020,19 @@ textarea.pg-campaign-text {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  max-width: 100%;
+  min-height: 24px;
   padding: 0 3px 0 8px;
   border-radius: 7px;
   background: var(--pg-quiet);
   box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-medium);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ws-bar-tag-remove {
   display: grid;
+  flex: none;
   place-items: center;
   width: 18px;
   height: 18px;
@@ -46877,6 +47060,7 @@ textarea.pg-campaign-text {
 }
 .ws-bar-box-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .ws-bar-box-body .pg-input {

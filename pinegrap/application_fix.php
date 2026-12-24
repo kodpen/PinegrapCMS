@@ -21,6 +21,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
@@ -70,10 +71,10 @@ if ($af_discarded) {
     });
     $af_replaced = pg_submitted_form_upload_ids($af_fix['entry']['form_id'], array_column($af_uploads, 'id'));
     $af_saved = pg_application_fix_save($af_fix, $af_fields, pg_application_fix_input($af_fields, is_array($_POST['answer'] ?? null) ? $_POST['answer'] : array()), pg_application_fix_files($_FILES['answer'] ?? null));
-    pg_submitted_form_forget_replaced($af_replaced);
+    pg_submitted_form_forget_replaced($af_replaced, (int) $af_fix['entry']['form_id']);
 
     if ($af_saved['ok']) {
-        go($af_page . '?t=' . $af_token . ($af_saved['eligible'] ? '' : '&again=1'));
+        go(pg_tr_script_url($af_page . '?t=' . $af_token . ($af_saved['eligible'] ? '' : '&again=1')));
     }
 
     $af_error = $af_saved['error'];
@@ -129,7 +130,7 @@ $af_content = (($af_error !== '') ? '<div class="alert theme-danger" role="alert
     . (!empty($_GET['again']) ? '<div class="alert theme-warning" role="status">' . h(lang('Your answers were saved, but the entry does not meet the programme\'s rules yet.')) . '</div>' : '')
     . '<p>' . h(lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet:', 'vars' => array($af_fix['program']['name'])))) . '</p>'
     . (($af_reasons !== '') ? '<ul class="mb-5">' . $af_reasons . '</ul>' : '')
-    . '<form method="post" action="' . h($af_page . '?t=' . $af_token) . '" enctype="multipart/form-data">' . get_token_field()
+    . '<form method="post" action="' . h(pg_tr_script_url($af_page . '?t=' . $af_token)) . '" enctype="multipart/form-data">' . get_token_field()
     . '<input type="hidden" name="t" value="' . h($af_token) . '">'
     . $af_inputs
     . '<p class="pg-field-help">' . h(lang('Only these answers can be changed; the rest of your entry stays as you sent it.')) . '</p>'

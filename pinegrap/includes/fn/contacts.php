@@ -1424,8 +1424,8 @@ function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_
 /**
  * Writes an opt_in row of 0 for each group an imported contact was just
  * put into that another contact with its address left
- * (pg_contact_import_list_opt_outs()). Used by Import Users, whose new
- * contact has no opt_in rows.
+ * (pg_contact_import_list_opt_outs()). Used by Import Users and by the Site
+ * API's create without an opt_in, whose new contact has no opt_in rows.
  *
  * @param int    $contact_id    the new contact
  * @param string $email_address its address

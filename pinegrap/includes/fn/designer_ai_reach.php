@@ -86,9 +86,16 @@ function pg_design_ai_reach_start($row, $page_id, $words)
         'prompt'  => (string) $words,
     ), array('channel_id' => (int) $row['channel_id'], 'message_id' => (int) $row['message_id']));
 
-    return $asked['ok']
-        ? array('ok' => true, 'error' => '', 'request_id' => (int) $asked['request']['id'])
-        : $fail($asked['error']);
+    if (!$asked['ok']) {
+        // Stopped because the application lacks Page design: the card under
+        // the answer asks for it. Assistants switched off for the person is
+        // the person's own right, and asks for nothing.
+        $permission = pg_design_ai_may_use($asker) ? pg_design_ai_permission((string) $row['agent']) : null;
+
+        return $fail($asked['error'] . (($permission && ws_ai_permission_keep($row, $permission['lacking'])) ? ' ' . ws_ai_permission_note() : ''));
+    }
+
+    return array('ok' => true, 'error' => '', 'request_id' => (int) $asked['request']['id']);
 }
 
 /**
