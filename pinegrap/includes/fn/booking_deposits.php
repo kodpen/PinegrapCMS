@@ -120,7 +120,7 @@ function pg_booking_name_split($name)
  * booking's customer. Offline payment is allowed when the store allows it:
  * the visitor may pay on arrival.
  *
- * @param array  $booking      bookings row
+ * @param array  $booking      bookings row, with contact_id
  * @param array  $due          pg_booking_deposit_due()
  * @param string $product_name
  * @param string $currency
@@ -142,11 +142,47 @@ function pg_booking_deposit_order_columns($booking, $due, $product_name, $curren
     );
     $contact = pg_booking_name_split($booking['name'] ?? '') + array(
         'user_id'       => (int) ($booking['user_id'] ?? 0),
+        'contact_id'    => (int) ($booking['contact_id'] ?? 0),
         'email_address' => (string) ($booking['email'] ?? ''),
         'phone_number'  => (string) ($booking['phone'] ?? ''),
     );
 
     return pg_form_payment_order_columns($fee, $contact, $product_name, $currency, $offline_on);
+}
+
+/**
+ * The contact a booking's deposit order belongs to, as at the checkout: the
+ * signed-in customer's own; a guest gets a contact made from the booking,
+ * opted out of mailings. Without one the order could not be invoiced and
+ * was missing from the customer card.
+ *
+ * @param array $booking bookings row
+ * @return int contact id, 0 when none could be written
+ */
+function pg_booking_deposit_contact($booking)
+{
+    $user_id = (int) ($booking['user_id'] ?? 0);
+
+    if ($user_id > 0) {
+        return (int) db_value("SELECT contacts.id FROM user INNER JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . $user_id . "' LIMIT 1");
+    }
+
+    $name = pg_booking_name_split($booking['name'] ?? '');
+    $written = db_q("INSERT INTO contacts (first_name, last_name, email_address, mobile_phone, opt_in, timestamp) VALUES (?, ?, ?, ?, ?, UNIX_TIMESTAMP())", array(
+        mb_substr($name['first_name'], 0, 50),
+        mb_substr($name['last_name'], 0, 50),
+        mb_substr((string) ($booking['email'] ?? ''), 0, 100),
+        mb_substr((string) ($booking['phone'] ?? ''), 0, 50),
+        pg_consent_contact_opt_in(false, true, 0)));
+
+    if (!$written) {
+        return 0;
+    }
+
+    $contact_id = (int) mysqli_insert_id(db::$con);
+    pg_audience_door_join($contact_id, pg_audience_orders_group_id());
+
+    return $contact_id;
 }
 
 /**
@@ -182,6 +218,7 @@ function pg_booking_deposit_order_write($booking_id)
     }
 
     $product_name = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $due['product_id'] . "' LIMIT 1");
+    $booking['contact_id'] = pg_booking_deposit_contact($booking);
     $order_id = pg_form_payment_order_insert(pg_booking_deposit_order_columns(
         $booking, $due, $product_name, BASE_CURRENCY_CODE, ECOMMERCE_OFFLINE_PAYMENT == true));
 
