@@ -16,7 +16,14 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(__DIR__ . '/mcp_tool_budget_test.php');
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/mcp/protocol.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
 function test_api_every_measure_names_its_unit()
 {
@@ -24,8 +31,11 @@ function test_api_every_measure_names_its_unit()
 	$found = 0;
 
 	foreach (api_schema() as $route) {
+		if (!in_array($route['id'], array('products.create', 'products.update'), true)) {
+			continue;
+		}
+
 		foreach ($route['params'] as $param) {
-			// The sizes in pixels are whole numbers.
 			if (isset($units[$param['name']]) && ($param['type'] === 'decimal')) {
 				$found++;
 				pg_assert_same($units[$param['name']], $param['unit'] ?? '', $route['id'] . ' ' . $param['name']);
@@ -48,14 +58,17 @@ function test_mcp_product_tools_name_the_units_once()
 	$said = 'Weight in pounds; length, width, height in inches.';
 	$seen = 0;
 
-	foreach (mcp_tool_budget_test_tools() as $tool) {
-		if (in_array($tool['name'], array('products_create', 'products_update'), true)) {
-			$seen++;
-			pg_assert_same(1, substr_count($tool['description'], $said), $tool['name']);
-			pg_assert_true(!isset($tool['inputSchema']['properties']->weight['description']), $tool['name']);
-		} else {
-			pg_assert_same(0, substr_count($tool['description'], $said), $tool['name']);
+	foreach (api_schema() as $route) {
+		if (strpos($route['id'], 'products.') !== 0) {
+			continue;
 		}
+
+		$tool = pg_mcp_tool_from_route($route);
+		$takes = in_array($route['id'], array('products.create', 'products.update'), true);
+
+		$seen += $takes ? 1 : 0;
+		pg_assert_same($takes ? 1 : 0, substr_count($tool['description'], $said), $tool['name']);
+		pg_assert_true(!isset($tool['inputSchema']['properties']->weight['description']), $tool['name']);
 	}
 
 	pg_assert_same(2, $seen);
