@@ -3417,6 +3417,10 @@ function pg_product_out_of_stock_sql($tracked, $quantity, $was_flagged)
  * The stock API, the Workspace and the ERP keep their own writers: each
  * stamps and announces inside its own statement already.
  *
+ * A panel write, a barcode scan, a bulk edit or a count that raised the stock
+ * is goods that came in: the orders that already wait take their units first
+ * (pg_stock_give_waiting()), and what is left is announced and returned.
+ *
  * Called once per product, after the row is written. $before is the stock as
  * the caller read it before its write, or null when the product did not
  * track stock until now. $after is what the write left; null reads it back
@@ -3445,6 +3449,18 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
     }
 
     db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . $product_id . "' LIMIT 1");
+
+    if (in_array((string) $source, array('panel', 'barcode', 'bulk_edit', 'count'), true) && ($before !== null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+        if (pg_stock_give_waiting($product_id, $before) > 0) {
+            $after = null;
+
+            if (is_array($location) && !empty($location['id'])) {
+                $location['quantity'] = (int) (pg_stock_rows($product_id)[(int) $location['id']] ?? 0);
+            }
+        }
+    }
 
     $row = db_item("SELECT name, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 

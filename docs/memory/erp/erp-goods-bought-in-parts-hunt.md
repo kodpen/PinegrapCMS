@@ -22,7 +22,6 @@ description: Goods bought from a supplier that arrive in parts, from the order t
 - Profit and loss costs a sale made before the goods came at today's average, as estimated.
 
 ## What was left?
-- #19470: goods owed to buyers who already wait go on sale with the rest of the delivery.
 - #19471: another product picked on the draft's line counts as the ordered one received.
 - Stock value drifts from the cost moves when a customer's return comes back at the cost of its sale after the average has moved: the average follows purchases only (`erp-stock-moves-and-cost.md`).
 

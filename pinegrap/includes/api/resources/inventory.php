@@ -539,6 +539,21 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
+	// Units that came in go to the orders that already wait for them first; the
+	// answer and the events carry what is left. A supplier's feed says what the
+	// supplier holds, so nothing came into the shop.
+	if ($reason !== 'supplier_feed') {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+		if ((pg_stock_give_waiting($id, ((int)$product['inventory'] === 1) ? (int)$product['inventory_quantity'] : null) > 0) && ($stock_location !== null)) {
+
+			$stock_location['quantity'] = (int)(pg_stock_rows($id)[$stock_location['id']] ?? 0);
+
+		}
+
+	}
+
 	$row = pg_catalog_query("SELECT id, inventory, inventory_quantity, out_of_stock, timestamp
 		FROM products WHERE id = '" . $id . "' LIMIT 1", 'row', $db);
 

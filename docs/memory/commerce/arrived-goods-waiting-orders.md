@@ -1,7 +1,37 @@
 ---
 name: arrived-goods-waiting-orders
 description: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced
+module: stock_waiting
 ---
 
 ## Who gets the goods that come in?
 - Architect (2026-12-24, #19470): the orders that already wait take their units at once, oldest line first, also a part; what is left goes on sale. Before, a delivery of 10 was sold whole although 6 pieces were owed to buyers who already waited.
+- One function, `pg_stock_give_waiting($product_id, $before)` (`includes/fn/stock_waiting.php`, `require_once` where needed), called after the writer's own write and commit and before it announces the product. The stock did not rise: nothing happens.
+
+## Which writers ask it?
+- `pg_product_stock_changed()` for the sources `panel`, `barcode`, `bulk_edit`, `count`: product screen, list and file manager cells, both bulk edits, barcode increase, the short pick's count.
+- By themselves: `erp_stock_apply_pending()` (purchase invoices, sales returns), `erp_stock_count_apply()`, the product import, `api_inventory_apply()` (Site API), `ws_change_write_stock()`.
+- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. Only then a transfer lowers the total, and only then it is announced.
+- Not: a supplier feed's stock (what the supplier holds, nothing came in), a cancel's or a deleted order's put-back, a bundle (its components are served), a product whose tracking was just switched on.
+
+## Which lines wait, for how many units?
+- `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, no counter sale, last 90 days (`PG_PICK_WAITING_DAYS`).
+- `pg_stock_waiting_owed()`: units still to send (`units-to-send.md`: tracking, shipped quantity, refunds before sending) less those taken and not yet sent. `ship_date` is not read.
+- Stock Planning's owed units are the same lines (`erp/erp-stock-plan-owed-units.md`): a unit given leaves the stock and the owed units together.
+
+## How is it kept right beside other writers?
+- `GET_LOCK` per product: the second of two deliveries reads what the first gave. The units leave by the guarded stock writer, then the line is raised only over the `stock_taken` it was read with and while its order stands; else the units go back.
+- With stock locations a line takes at its order's location only. The stock history shows the take as reason `checkout` with the order number and a note.
+- A cancel gives the units back by its own path, since `stock_taken` holds them.
+
+## What is said?
+- `inventory.changed`, `stock.low`, the marketplaces, the back-in-stock notices and the API's answer carry what is left. All given: the product stays sold out with its old "out of stock since" day, and nobody is mailed.
+- An activity log line, and a notice (`pg_stock_waiting_texts()`) on Edit Product, the barcode screen, an issued invoice and an applied count: units given, order numbers, now on sale. An open count's line says it before the apply.
+
+## What are its limits?
+- A line sold while its product tracked no stock records 0 taken (`order-stock-taken.md`), so once tracking is on it reads as waiting for up to 90 days unless its sending was recorded.
+- An order older than 90 days with nothing recorded is not served.
+
+Tests: `tests/stock_waiting_test.php`.
+
+Related: docs/memory/commerce/order-stock-taken.md, docs/memory/commerce/units-to-send.md, docs/memory/commerce/order-cancel-stock.md
