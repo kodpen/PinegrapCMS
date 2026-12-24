@@ -149,12 +149,14 @@
 - collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described [decision: decisions-made-product-10.md, decisions-made-schema-3.md]
 - collections-hunt.md: Bug hunt of the designer's collections (rows, site form, pages, references, revisions, History, switch), 2026-12-17: what was fixed, what read clean, what was left
 - comment-admin-notification.md: The administrator e-mail add_comment.php sends about a new comment: queued, written in the staff language, attachment line only when a file came
+- comment-announced-once.md: A comment is announced to its topic's author and followers once: comments.announced_timestamp, pg_comment_announce() that every publishing path calls, what a cut run leaves, what stamps without a mail [decision: here]
 - comment-anonymous-name.md: The stored literal 'Anonymous' of a nameless comment and every reader that shows it in the site or panel language through pg_comment_display_name()
 - comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks, a time pause, a per-database data/temp progress file with a done marker
 - comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept [decision: here]
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API
+- comment-mail-disabled-account.md: Why does a disabled account get no e-mail about a new comment: the followers' and the record submitter's mail go to enabled accounts only, an address without an account keeps its mail
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies

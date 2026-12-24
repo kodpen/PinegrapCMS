@@ -465,7 +465,7 @@
 - markets.md: Markets (11.0.286): the markets and market_countries tables, orders.market_id, the rounding codes, the Markets screen and its drawer, what a save and a delete refuse
 - measure-units-helpers.md: includes/fn/measure_units.php, the shared weight and size helpers: the site's Units reader, the typed decimal reader, the lb/in to kg/cm conversion and the unit label; who calls them
 - measure-units-shipping-tests-hunt.md: Tests hunt of measure_units.php, site_time_sql.php and shipping_methods.php: what the edge-case tests cover, the window-end fault fixed, what read clean, what was left
-- membership-by-member-number.md: An account with a verified e-mail address links a membership to itself by member number when the membership's contact has the same address
+- membership-by-member-number.md: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number
 - membership-expired-activation.md: An expired membership is still activated; the confirmation screen and the staff notice say it ended (pg_membership_ended(), the rule shared with the contact's Ended pill) [decision: decisions-made-product-297.md]
 - membership-one-year-hunt.md: Bug hunt over one year of a membership on a moved clock (#18484): what an ended member is told in an album and on My Account, what read clean and what was left [decision: here]
 - memberships-hunt.md: Memberships bug hunt (#15167): cron fatal, signed-out confirmation, Ended pill, staff notice subject, binned warning page; what read clean and what was left [decision: here]
@@ -773,6 +773,7 @@
 - product-mass-edit-checks.md: Products › Modify Selected (edit_products.php) refuses an empty stock figure, a tax rate missing or outside 0..100, a zone in both cards and an empty submit, before any write
 - product-name-label.md: In the panel a product's short_description is "Product Name" (Turkish "Ürün Adı"), the first box of the product screen before "Product ID / SKU"; which screens say it, what stays "Short Description" [decision: here]
 - product-name-less-than-sign.md: A product's name with a "<" ("Cable <5 m, red") is read with pg_product_title_text(), never strip_tags(); where it is used
+- product-off-sale-goes-on.md: Switching a product off says where it goes on: the bundles on sale that hold it and the subscriptions that go on renewing it, with links; where it is said and by which reader
 - product-off-sale-hunt.md: Bug hunt of a product, variant or product group taken off sale for good (switched off or in the Recycle Bin): the offer's gift, links to it, Stock Planning; what read clean, what is left
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
