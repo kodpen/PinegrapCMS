@@ -26,6 +26,9 @@ module: collections
 - Incomplete records (`forms.complete = 0`) and `office_use_only` fields of the other form. A record view does not apply the other form's own list filters (a "live" status), so a draft category's title can show; point only at what may be public.
 - The editor offers the other form's visible fields; this form's own staff fields may hold the reference.
 
+## Whose title does a form's e-mail tell?
+- A record its public record page shows, and every Complete one of a form with no record page of any kind: the form offers those titles to every visitor as choices. Else the code (`ui/form-mail-reference-titles.md`).
+
 ## Where is the editor side?
 - Bind Data option "A field of a referenced record" (`SW_REF_TOKEN`, `_SW_REF_PROPS`) in the same widget kinds as the page link (`_swPageLinkOffered()`); `_sdRefRows()` draws the three selects, `_sdRefEdit()` writes them; `_setBinding()` seeds or drops the spec. Canvas text previews "Example".
 

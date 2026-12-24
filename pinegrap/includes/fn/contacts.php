@@ -52,6 +52,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * erase:  find     pg_privacy_erase_tables() finds the rows by contact_ids;
  *         scope    found through pg_privacy_erase_scope() (orders, forms,
  *                  ERP accounts) or the person's users;
+ *                  or, for what flows hold, pg_privacy_flow_scope();
  *         none     not reached by the erasure (Workspace records).
  *
  * @return array  key => column, merge, erase, optional table, type, mirror
@@ -74,11 +75,11 @@ function pg_contact_holders()
         'ws_ai_changes'                => array('column' => 'record_id', 'type' => array('record_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
         // A flow run about a contact, and what an open one goes on with: its
         // context, the values its boxes gave and the starts still queued.
-        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'none'),
-        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'none'),
-        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'none'),
+        'ws_flow_runs'                 => array('column' => 'subject_id', 'type' => array('subject_type' => 'contact'), 'merge' => 'move', 'erase' => 'scope'),
+        'ws_flow_run_context'          => array('table' => 'ws_flow_runs', 'column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_flow_run_results'          => array('table' => 'ws_flow_run_steps', 'column' => 'result', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_scheduled_queue'           => array('column' => 'context', 'merge' => 'flow', 'erase' => 'scope'),
+        'ws_events_in'                 => array('column' => 'payload', 'merge' => 'flow', 'erase' => 'scope'),
         'ws_mail_conversations'        => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'none'),
         'ws_events'                    => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'ws_personal_plans'            => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
@@ -172,9 +173,74 @@ function pg_contact_merge_affiliate_code_lost(array $rows, array $earned)
 }
 
 /**
+ * The notes (Description) of a group of duplicates as one: the note of the
+ * contact that stays as it was typed, and under it, a blank line between,
+ * each other note that does not stand in one of them already. Two notes are
+ * compared without their outer blanks and whatever their line ends. Pure.
+ *
+ * @param array[] $rows the contact that stays first, then the merged ones, newest first
+ * @return string
+ */
+function pg_contact_merge_note(array $rows)
+{
+    $notes = array();
+
+    foreach ($rows as $row) {
+        $typed = (string) ($row['description'] ?? '');
+        $plain = trim(str_replace(array("\r\n", "\r"), "\n", $typed));
+
+        if ($plain === '') {
+            continue;
+        }
+
+        $within = function ($part, $whole) {
+            return strpos("\n\n" . $whole . "\n\n", "\n\n" . $part . "\n\n") !== false;
+        };
+
+        foreach ($notes as $place => $note) {
+            if ($within($plain, $note['plain'])) {
+                continue 2;
+            }
+
+            if ($within($note['plain'], $plain)) {
+                unset($notes[$place]);
+            }
+        }
+
+        $notes[] = array('typed' => $typed, 'plain' => $plain);
+    }
+
+    $notes = array_values($notes);
+
+    return (count($notes) === 1) ? $notes[0]['typed'] : implode("\n\n", array_column($notes, 'plain'));
+}
+
+/**
+ * Whether the notes of a group of duplicates, kept together
+ * (pg_contact_merge_note()), are longer than their column holds: a TEXT
+ * counts bytes, a VARCHAR letters. Pure.
+ *
+ * @param array[] $rows
+ * @param string  $type pg_schema_column_type('contacts', 'description')
+ * @return bool
+ */
+function pg_contact_merge_note_too_long(array $rows, $type)
+{
+    $note = pg_contact_merge_note($rows);
+    $bytes = array('tinytext' => 255, 'text' => 65535, 'mediumtext' => 16777215);
+
+    if (isset($bytes[$type])) {
+        return strlen($note) > $bytes[$type];
+    }
+
+    return preg_match('/^(?:var)?char\((\d+)\)$/', (string) $type, $match) && (mb_strlen($note, 'UTF-8') > (int) $match[1]);
+}
+
+/**
  * Why a group of duplicates is not merged: more than one contact with a row
- * only one may hold ("erp", pg_contact_merge_conflicts()), or an affiliate
- * code that would name nobody any more ("affiliate").
+ * only one may hold ("erp", pg_contact_merge_conflicts()), an affiliate
+ * code that would name nobody any more ("affiliate"), or notes that do not
+ * fit their column together ("note").
  *
  * @param array $contacts rows of pg_contact_merge_select(), the whole group
  * @return array reasons, empty when the group may be merged
@@ -199,6 +265,10 @@ function pg_contact_merge_refused(array $contacts)
 
     if (pg_contact_merge_affiliate_code_lost($contacts, $earned)) {
         $reasons[] = 'affiliate';
+    }
+
+    if (pg_contact_merge_note_too_long($contacts, pg_schema_column_type('contacts', 'description'))) {
+        $reasons[] = 'note';
     }
 
     return $reasons;
@@ -228,6 +298,10 @@ function pg_contact_merge_notice($merged, array $refused)
 
     if (!empty($refused['affiliate'])) {
         $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: more than one contact of the group has an affiliate code of its own.', 'vars' => pg_format_number($refused['affiliate'], 0)));
+    }
+
+    if (!empty($refused['note'])) {
+        $notice[] = lang(array('string' => '{var:1} group(s) of duplicate contacts were not merged: their notes (Description) together are longer than the field holds. Shorten one of them, then merge again.', 'vars' => pg_format_number($refused['note'], 0)));
     }
 
     return implode(' ', $notice);
@@ -966,7 +1040,8 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile)
  * empty date beside a member id is a membership without an end), the
  * affiliate registration with the best standing, the picture's address with
  * its file, each address, the tax number with its office, and the IYS
- * answers (pg_contact_merge_iys()). Pure.
+ * answers (pg_contact_merge_iys()). The note takes every other note under
+ * its own (pg_contact_merge_note()). Pure.
  *
  * @param array $keep
  * @param array $merged  newest first
@@ -996,7 +1071,16 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         $together = array_merge($together, $columns);
     }
 
-    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('iys_email_status', 'iys_sms_status')));
+    $changed += pg_contact_merge_filled_columns($keep, $merged, array_merge($exclude, $together, array('description', 'iys_email_status', 'iys_sms_status')));
+
+    if (array_key_exists('description', $keep) && !in_array('description', $exclude, true)) {
+        $note = pg_contact_merge_note(array_merge(array($keep), $merged));
+
+        // Nothing but blanks on every side is no change.
+        if (($note !== '') && ($note !== (string) $keep['description'])) {
+            $changed['description'] = $note;
+        }
+    }
 
     return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''));
 }

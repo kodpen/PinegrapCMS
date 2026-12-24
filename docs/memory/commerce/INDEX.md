@@ -153,6 +153,7 @@
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 - cart-code-conditions-not-met.md: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
+- cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart [decision: here]
 - cart-default-quantity.md: A product added without a quantity box enters the cart with pg_product_default_quantity(), at least 1; new products store default_quantity 1.
 - cart-express-order-warnings.md: Why the cart and express order pages (built-in and custom layouts) and the plain-text receipt e-mail write no PHP warnings, and how a gift card deleted after it was applied is dropped at checkout.
 - cart-hundred-lines.md: Why a classic cart of a hundred lines with product forms was slow, what is read and written once now (cart_form_reads.php, liveform prepare()), sandbox figures before and after
@@ -323,7 +324,9 @@
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
 - event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read [decision: decisions-made-product-301.md]
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
+- event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
+- event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
 - event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
@@ -345,7 +348,7 @@
 - express-order-method-and-quantities.md: Express order: the surcharged total shown only while the card pays; a quantity changed before Complete Order taken as an update (#12844)
 - express-order-methods-lost-connection.md: Classic Express Order page, shipping methods after a failed request (#19481): the same address is asked for again, the page says so, an answer for an older address is not drawn
 - express-order-notes-address-book.md: Express order (EO) widget bindings for order note (eo_field notes) and address book section, plus the checkout cart table's stacked layout below lg, its header row and the three places to update.
-- express-order-offer-code-field.md: Express Order widget: the default layout's Special Offer Code field had no field style and made a phone page scroll sideways (#18348); which saved layouts held it, what is repaired when drawn
+- express-order-offer-code-field.md: Express Order widget: the Special Offer Code box: its lost field style (#18348), one that comes back as it was drawn takes no code off (#19629); which boxes start filled
 - express-order-overview.md: Start file of the express order (one-page order) widget memory: what each express-order-*.md file holds, the code files, the tests
 - express-order-payment-fields.md: Express Order widget: card fields shown and required only while the card pays, no payment method asked at a total of 0 (#18494); syncPayment(), the parts that listen, what the server checks
 - express-order-quantity-box-width.md: Express Order widget: the quantity box between − and + keeps a floor of 4em, so its number is seen at a large browser text size; why 4em, which own width wins, what the table does then (#18000)
@@ -356,6 +359,7 @@
 - express-order-system-layout-boxes.md: The billing boxes of the express order page's system layout (get_express_order.php): their widths follow the columns, and it asks the tax number and the tax office (#18676, PR #18719)
 - express-order-tax-address.md: Which address the express order widget takes its tax on: prefill at render, eo_tax_totals on each address edit; no ship_tos write (#3326, PRs #3530, #3920)
 - express-order-tick-boxes.md: When the express order widget fills its billing tick boxes (opt_in, opt_in_sms, tax_exempt, update_contact), and the refused-submit fault it fixed.
+- express-order-widget-methods-last-address.md: Designed Express Order page, shipping methods: only the answer of the last request is drawn, and an address whose methods could not be read is asked for again (#19539)
 - express-order-widget-totals.md: Express order widget totals (designer pages) as submit_order() charges them: today's lines, order discount and its tax, gift cards, surcharge, shipping a kurus lower (pg_express_order_charged_totals)
 - featured-and-new-items-screen.md: How Edit Featured & New Items checks the featured order, what it shows after a save, and its layout
 - featured-new-items-catalog-and-save.md: Which featured and new items a catalog page shows (enabled groups only, each product once before the cut) and which items an Edit Featured & New Items save changes
@@ -492,6 +496,7 @@
 - offer-gift-refusal.md: How a removed offer gift stays out of the cart, and when the refusal is forgotten in recipient-scope offers (#7664)
 - offer-group-condition.md: Offer condition "The customer is in the contact group" (WS1, #9986): one offer_conditions row, the signed-in customer's contact, a guest never; a quantity break for a group with the products rule [decision: decisions-made-product-226.md]
 - offer-group-tree.md: An offer on a product group counts the products of the group and of every group under it, variant sets included; the discount, the condition and the offer editor's count read one function (#18975) [decision: here]
+- offer-link-before-start.md: A link's offer code (?o=) whose offer has not begun waits in the session beside the cart and goes onto the order when the offer runs; what ends the wait, why the shopper is told nothing
 - offer-order-discount-ladder.md: Tiered order discount (ladder) and how the order discount is chosen: rungs, nothing below the first rung, every valid order discount weighed against the final subtotal
 - offer-percent-rounding.md: A coupon (offer code) percentage as a figure (order, product, gift, shipping): the exact product rounded half away from zero, pg_percent_of() / pg_percent_off(), any PHP version (PR #1367)
 - offer-prices-look.md: The general job looks every tick at what the open offers charge and tells the price history, Google, the product feeds and stored pages when it changed: a sale of an hour, a switch by hand
@@ -759,6 +764,7 @@
 - product-group-copy.md: Product group copies (duplicate_product_group.php, pg_catalog_copy_group()): product copy links, Recycle Bin, duplicate notice, default options, variant set form and price rules [decision: decisions-made-product-26.md]
 - product-group-edit-checks.md: Edit Product Group, Duplicate Product Group and Featured and New Items (PR #5551): the Recycle Bin left out of status changes and lists, the parent checked on the server, the duplicate form cleared
 - product-group-open-parent.md: No product group opens under a parent that is gone or in the Recycle Bin (New product, import, template); upgrade step 11.0.347 moves the lost ones of older sites under the root [decision: decisions-made-product-292.md]
+- product-group-opened-earlier.md: Edit Product Group and the groups and pictures of Edit Product saved from a tab opened earlier keep what was changed meanwhile; a group moved in both places is asked about (#19495)
 - product-group-status-switch.md: update_product_group_status() and its doors (Edit Product Group, variant set, Workspace, API, Catalog Manager Publish/Unpublish of a group): cascade, SEO stale mark, tag cloud, marketplace send
 - product-groups-hunt.md: Bug hunt of the product group screens (2026-12-06, PR #13919): add, edit, duplicate, status switch, list, get_product_group_for_product; four faults fixed, what read clean
 - product-hs-code-import.md: Import Products and an HS code a spreadsheet rewrote (0901.21 as 901.21, issue #16416): the stored code is kept, a new short code is refused, the general rule is not tightened [decision: here]
@@ -1047,6 +1053,7 @@
 - walk-in-queue-places.md: Calendars › Queue (WQ2): the places list, a place's Set-up (six folded rows) and Desks tabs, the place's JSON keys and bounds, Open the queue's checks, Delete and Remove, the QR poster
 - walk-in-queue-report.md: Walk-in queue Report tab (WQ7, queue_report.php): waits and handling, left and not here by desk, staff and service, arrivals by hour, Desks needed (Erlang C), Excel
 - walk-in-queue-rules.md: The walk-in queue's pure rules in includes/fn/walk_in_queue.php: the order, the number A-012, cap and closing, the estimate, Not here, the signed link token
+- walk-in-queue-screens-offline.md: The walk-in queue's lobby screen and staff desk while the server cannot be reached: two failed reads, since when the board is, the chime after a gap, a press that got no answer, signed out
 - walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge [decision: here]
 - walk-in-queue.md: Walk-in queue features W1 to W14 (Calendars › Queue, queue.php, the desk, lobby, kiosk, report, events, API): what each does, the file that holds it and the PR that built it [decision: decisions-made-product-93.md, decisions-made-schema-47.md]
 - walk-in-tickets-hunt.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean

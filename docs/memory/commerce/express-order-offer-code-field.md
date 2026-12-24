@@ -1,6 +1,6 @@
 ---
 name: express-order-offer-code-field
-description: Express Order widget: the default layout's Special Offer Code field had no field style and made a phone page scroll sideways (#18348); which saved layouts held it, what is repaired when drawn
+description: Express Order widget: the Special Offer Code box: its lost field style (#18348), one that comes back as it was drawn takes no code off (#19629); which boxes start filled
 module: widgets_express_order
 ---
 
@@ -15,5 +15,15 @@ module: widgets_express_order
 ## What does a layout saved earlier get?
 - `_eo_apply_field_bindings()` gives the field `form-control` as the page is drawn when its saved class is the boolean `false`, which only that default layout wrote. The saved tree is not changed, so the editor's canvas shows the bare field until a class is typed or the default layout is loaded again.
 - A class the layout sets, or one emptied by hand (a string), stays as it is.
+
+## How is a box the buyer emptied told from one nobody touched? (#19629)
+- The box is filled from the order at every drawing (`_eo_prefill_offer_code()`, `express-order-code-with-purchase.md`); that alone leaves a checkout open while the code is taken in another tab, whose empty box took the code off at the purchase.
+- The widget posts `special_offer_code_drawn`: the order's code when the page was drawn, '' when the design has no box the server fills. `pg_express_order_code_untouched()` (pure): a box that comes back equal to it is set aside before anything reads it, so a code taken in another tab stays and a design's own empty box clears nothing.
+- The classic page sends no such field and is read as before.
+
+## Which boxes of the page start with what the order holds?
+- Filled: billing address, custom fields, PO number, referral source, tick boxes, offer code, each recipient's address, arrival date and shipping method.
+- Empty on purpose: the gift card code (applied cards are listed), card data, the payment method. Identity or tax number and tax office come from the member's contact; the order has no column for them.
+- The order note is stored only where `orders.notes` exists, a column no migration adds; its box starts empty.
 
 Related: docs/memory/commerce/express-order-quantity-box-width.md, docs/memory/designer/system-widget-change-checklist.md

@@ -122,3 +122,19 @@ function test_offline_payment_sweep_asks_each_order_again()
 	pg_assert_contains("array('order_id' => (int) \$unpaid_order['id'])", $loop);
 	pg_assert_true(strpos($loop, "'order_id' =>") < strpos($loop, 'process_order_cancellation('), 'asked before the cancellation');
 }
+
+// An order whose invoice was written outside Pinegrap is an invoiced order:
+// the sweep leaves it, as it leaves one invoiced here.
+function test_offline_payment_sweep_leaves_an_order_invoiced_outside()
+{
+	$marked = array('ALTER TABLE orders ADD erp_invoiced_outside INTEGER NOT NULL DEFAULT 0', 'UPDATE orders SET erp_invoiced_outside = 1 WHERE id = 1');
+	$read = offline_payment_sweep_test_read($marked, array('outside' => true));
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_same(array(1002), $read);
+	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'erp_invoiced_outside') !== false, 'before the upgrade the query does not name the column');
+	pg_assert_contains("'outside' => pg_schema_has('orders', 'erp_invoiced_outside')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the job says when it is there');
+}

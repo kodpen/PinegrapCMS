@@ -8655,6 +8655,7 @@
     "The shipping label was created. Tracking number: {var:1}": "Se creó la etiqueta de envío. Número de seguimiento: {var:1}",
     "The shipping label {var:1} of order {var:2} was issued without collection: {var:3} will not be collected on delivery.": "La etiqueta de envío {var:1} del pedido {var:2} se emitió sin cobro: no se cobrarán {var:3} en la entrega.",
     "The shipping method could not be found.": "No se pudo encontrar el método de envío.",
+    "The shipping methods cannot be read now. They will be asked for again when there is a connection.": "Los métodos de envío no se pueden consultar ahora. Se volverán a solicitar cuando haya conexión.",
     "The shipping rate must be an amount, 0 for free shipping, or empty.": "La tarifa de envío debe ser un importe, 0 para envío gratis, o estar vacía.",
     "The shirt is too small.": "La camisa es demasiado pequeña.",
     "The shoot": "La sesión de fotos",

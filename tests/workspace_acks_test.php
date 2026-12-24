@@ -71,3 +71,86 @@ function test_workspace_ack_of_a_cleared_conversation_waits_for_nobody()
 	pg_assert_true(strpos($clear, 'ws_acks_freeze(') > strpos($clear, 'ws_channel_floor_forget()'), 'the clear reads the reminders sent before it');
 	pg_assert_contains('ws_ack_reminders_read(', workspace_acks_test_function($acks, 'ws_acks_freeze'));
 }
+
+// Loads the functions once: acks.php only defines.
+function workspace_acks_test_load()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/acks.php');
+}
+
+// A receipt given before the message was edited is one of the older words.
+function test_workspace_ack_before_the_change()
+{
+	workspace_acks_test_load();
+
+	pg_assert_false(ws_ack_before_change(1000, 0), 'a message never edited');
+	pg_assert_true(ws_ack_before_change(1000, 1001), 'read, then edited');
+	pg_assert_false(ws_ack_before_change(1001, 1000), 'edited, then read');
+	pg_assert_false(ws_ack_before_change(1000, 1000), 'read in the second of the edit');
+}
+
+// Each person is reminded once, a day after the request or a day after
+// joining, whichever is later. $looked is the run before (reminded_at).
+function test_workspace_ack_reminder_is_due_once_for_each_person()
+{
+	workspace_acks_test_load();
+
+	$day = WS_ACK_REMIND_AFTER;
+	$asked = 1700000000;
+	$member = $asked - 30 * $day;
+	$late = $asked + 2 * $day;
+
+	pg_assert_false(ws_ack_reminder_due($asked, $member, 0, $asked + $day - 1), 'not before a day');
+	pg_assert_true(ws_ack_reminder_due($asked, $member, 0, $asked + $day), 'a day after the request');
+	pg_assert_false(ws_ack_reminder_due($asked, $member, $asked + $day, $asked + 5 * $day), 'not a second time');
+
+	pg_assert_false(ws_ack_reminder_due($asked, $late, $asked + $day, $late + $day - 1), 'joined later: not before a day in the channel');
+	pg_assert_true(ws_ack_reminder_due($asked, $late, $asked + $day, $late + $day), 'a day after joining');
+	pg_assert_false(ws_ack_reminder_due($asked, $late, $late + $day, $late + 9 * $day), 'and once');
+
+	// Joined between the request and the first run, a few hours in it.
+	$between = $asked + $day - 3600;
+
+	pg_assert_false(ws_ack_reminder_due($asked, $between, 0, $asked + $day), 'the first run leaves them out');
+	pg_assert_true(ws_ack_reminder_due($asked, $between, $asked + $day, $between + $day), 'a later one takes them');
+
+	// A site whose jobs stood still for a week misses nobody.
+	pg_assert_true(ws_ack_reminder_due($asked, $late, $asked + $day, $late + 7 * $day), 'late, not lost');
+}
+
+// Two runs at once, or two presses: the request is claimed by the value that
+// was read, so the second one tells nobody.
+function test_workspace_ack_reminder_and_ask_again_are_claimed()
+{
+	$acks = 'includes/workspace/acks.php';
+
+	pg_assert_contains("AND reminded_at = '", workspace_acks_test_function($acks, 'ws_ack_claim'), 'by the value read');
+
+	foreach (array('ws_acks_run', 'ws_ack_again') as $name) {
+		$source = workspace_acks_test_function($acks, $name);
+		$claim = strpos($source, 'ws_ack_claim(');
+
+		pg_assert_true($claim !== false && $claim < strpos($source, 'ws_notify('), $name . ' claims before it tells');
+	}
+
+	pg_assert_contains('ws_ack_told_ids(', workspace_acks_test_function($acks, 'ws_acks_run'), 'somebody who left and joined again was told already');
+}
+
+// Asking again drops the receipts from before the change only, and is for
+// those who may ask in the first place.
+function test_workspace_ack_again_keeps_the_receipts_after_the_change()
+{
+	$acks = 'includes/workspace/acks.php';
+	$again = workspace_acks_test_function($acks, 'ws_ack_again');
+
+	pg_assert_contains('ws_ack_again_check(', $again);
+	pg_assert_contains('acked_at < \'', $again, 'only the older ones go');
+	pg_assert_contains('ws_ack_can_request(', workspace_acks_test_function($acks, 'ws_ack_again_check'));
+	pg_assert_contains("'can_again'", workspace_acks_test_function($acks, 'ws_acks_map'), 'the drawer knows whether to offer it');
+	pg_assert_contains("['before_change']", workspace_acks_test_function($acks, 'ws_ack_people'), 'the list marks them');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_acks.js');
+
+	pg_assert_contains('before_change', $script);
+	pg_assert_contains("again: 1", $script);
+}

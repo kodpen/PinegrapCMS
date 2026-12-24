@@ -646,8 +646,9 @@ if (
     // order is left out by the query, so it never takes a place in the batch,
     // and so is a cash-on-delivery order: it expects no transfer. A restored
     // order counts its days from the restore, and a booking's deposit is paid
-    // on arrival.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'limit' => $cancel_limit);
+    // on arrival. An order invoiced outside Pinegrap has an invoice, as one
+    // invoiced here does.
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));

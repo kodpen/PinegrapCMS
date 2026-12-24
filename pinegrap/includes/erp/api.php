@@ -732,6 +732,7 @@ function erp_api_routes()
             'status' => 201,
             'summary' => 'Issue the invoice of a store order',
             'description' => 'Issues the sales invoice of a complete order, dated today, the way the order screen does: the lines, shipping and fees as the customer was charged, posted to the customer\'s account (opened from the order when the customer has none). It takes a number and cannot be edited afterwards. An order has one invoice: one already invoiced answers 409 order_already_invoiced. Refused with 422 period_locked when today is in a locked period. An order\'s invoice is never stopped by a credit limit.',
+            'details' => 'An order the store marked as invoiced outside Pinegrap answers 409 order_invoiced_outside: its order screen issues the invoice, after asking. An order placed before the day the books start is invoiced as any other.',
             'params' => array(
                 array('name' => 'order_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1680,7 +1681,7 @@ function erp_api_routes()
             'description' => 'The products that track stock, outside the catalogue\'s Recycle Bin, with the count the store sells from and the minimum set for each in the ERP. low is true when the product is on sale, a minimum is set and the count is at or below it, as on the panel\'s minimum stock screen. A product off sale is listed with enabled false and is never low. A product without a minimum has minimum 0 and is never low. Cursor paged by product id.',
             'params' => array_merge(array(
                 array('name' => 'low', 'in' => 'query', 'type' => 'bool', 'description' => 'Only products on sale at or below their minimum.'),
-                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code or its name.'),
+                array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code, its name, the MPN, the GTIN or a barcode, whole or word by word; the dashes, slashes and blanks of a code do not matter.'),
             ), $paging),
         ),
 
@@ -1882,7 +1883,7 @@ function erp_api_routes()
                 array('name' => 'month', 'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'YYYY-MM.'),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period, with to.'),
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
-                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost. Off when left out.'),
+                array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product and account rows to list; products_count and accounts_count say how many there are.'),
             ),
         ),

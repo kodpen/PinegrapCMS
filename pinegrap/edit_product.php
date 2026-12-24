@@ -161,6 +161,14 @@ if ($_POST) {
         go($send_to);
     }
 
+    // Groups and pictures nobody changed on this screen stay as they are
+    // stored now, before the checks below read the groups.
+    $stored_cover = (string) db_value("SELECT image_name FROM products WHERE id = '" . (int) $product_id . "'");
+    $_POST = pg_pb_keep_unmoved_links(
+        $_POST,
+        pg_pb_product_group_ids($product_id),
+        pg_pb_selected_images(array_merge(array($stored_cover), (array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $product_id . "'"))));
+
     // Contact group access for contributors, and the two e-mail addresses.
     // Kept in product_builder.php so the create screen runs the same ones.
     pg_pb_validate_product_post($user, $product_id);

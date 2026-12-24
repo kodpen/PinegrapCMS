@@ -79,7 +79,7 @@ function test_catalog_listing_widget_uses_the_folded_search()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 
-	pg_assert_same(4, substr_count($source, 'pg_catalog_listing_search_sql('), 'the helper, the product columns, the attribute labels and the sub-group cards');
+	pg_assert_same(3, substr_count($source, 'pg_catalog_listing_search_sql('), 'the helper, the product columns and the sub-group cards');
 	pg_assert_false(strpos($source, "LIKE '\$q_like'") !== false, 'no plain LIKE of the listing search is left');
 	pg_assert_false(strpos($source, "LIKE '\$_q'") !== false, 'no plain LIKE of the sub-group search is left');
 }

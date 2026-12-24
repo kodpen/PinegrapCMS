@@ -7972,17 +7972,17 @@ function pg_special_offer_code_running($special_offer_code)
 /**
  * What a cart view does with the special offer code a link left in the
  * session (?o=, an affiliate's or a referral link): 'none' without a code,
- * 'wait' while the visitor has no order (the code stays in the session),
- * 'write' when one of its offers runs today, 'drop' otherwise. A dropped
- * code is not written, so it never replaces the code already applied with
- * one that gives no discount and stops the checkout. Pure.
+ * 'write' when one of its offers runs today, 'wait' while the visitor has no
+ * order or the offer does not run yet, 'drop' otherwise. A dropped code is
+ * not written, so it never replaces the code already applied with one that
+ * gives no discount and stops the checkout. Pure.
  *
  * @param string $code     $_SESSION['ecommerce']['special_offer_code']
  * @param int    $order_id $_SESSION['ecommerce']['order_id']
- * @param bool   $running  pg_special_offer_code_running($code)
+ * @param string $state    pg_offers_state() of the code's offers
  * @return string 'none', 'wait', 'write' or 'drop'
  */
-function pg_session_offer_code_step($code, $order_id, $running)
+function pg_session_offer_code_step($code, $order_id, $state)
 {
     if (!is_string($code) || (trim($code) === '')) {
         return 'none';
@@ -7990,30 +7990,51 @@ function pg_session_offer_code_step($code, $order_id, $running)
     if ((int) $order_id <= 0) {
         return 'wait';
     }
-    return $running ? 'write' : 'drop';
+    if ($state === 'running') {
+        return 'write';
+    }
+    return ($state === 'later') ? 'wait' : 'drop';
 }
 
 /**
  * Moves the special offer code a link left in the session onto the
- * visitor's order (pg_session_offer_code_step()). Every cart view calls it
- * before apply_offers_to_cart(): the classic cart and express order pages
- * and the designer's cart and express order widgets.
+ * visitor's order (pg_session_offer_code_step()). A code whose offer does
+ * not run yet waits beside the cart, in a place of its own, so that a later
+ * link's code is taken meanwhile (pg_cart_waiting_offer_code_look()). The
+ * shopper is not told of it: no page shows an offer before it starts. Every
+ * cart view calls this before apply_offers_to_cart(): the classic cart and
+ * express order pages and the designer's cart and express order widgets. The
+ * classic pages open a cart that comes back by itself here, before they read
+ * it; the widgets have done so by now (pg_cart_link_note_add()).
  *
  * @return void
  */
 function pg_cart_take_session_offer_code()
 {
+    pg_cart_saved_on_page(new liveform(empty($_SESSION['ecommerce']['express_order_page_id']) ? 'shopping_cart' : 'express_order'));
     $code = $_SESSION['ecommerce']['special_offer_code'] ?? '';
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     $code = is_string($code) ? trim($code) : '';
-    $running = ($code !== '') && ($order_id > 0) && pg_special_offer_code_running($code);
-    $step = pg_session_offer_code_step($code, $order_id, $running);
+    if (($code === '') && !isset($_SESSION['ecommerce']['waiting_offer_code'])) {
+        unset($_SESSION['ecommerce']['special_offer_code']);
+        return;
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_offer_code.php');
+    $step = pg_session_offer_code_step($code, $order_id, (($code !== '') && ($order_id > 0)) ? pg_special_offer_code_state($code) : '');
     if ($step == 'write') {
         db_q("UPDATE orders SET special_offer_code = ? WHERE id = ?", array($code, (string) $order_id)) or output_error(lang('Query failed.'));
+        unset($_SESSION['ecommerce']['waiting_offer_code']);
+    } else if (($step == 'wait') && ($order_id > 0)) {
+        $_SESSION['ecommerce']['waiting_offer_code'] = array(
+            'code'       => $code,
+            'order_id'   => $order_id,
+            'order_code' => (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . $order_id . "'")
+        );
     }
-    if (($step == 'write') || ($step == 'drop') || (($step == 'none') && isset($_SESSION['ecommerce']['special_offer_code']))) {
+    if (($step != 'wait') || ($order_id > 0)) {
         unset($_SESSION['ecommerce']['special_offer_code']);
     }
+    pg_cart_waiting_offer_code_look($order_id);
 }
 // Create function that is responsible for updating and applying offers to an order.
 function apply_offers_to_cart()
@@ -9905,6 +9926,8 @@ function add_pending_offers($liveform, $redirect = true)
 }
 function initialize_order()
 {
+    // A visit without a cart goes on with the one the visitor left.
+    pg_cart_saved_before_write();
     // If the visitor already has an order in the session, then use it. We have already verified
     // the status of the order in init.php, to make sure it is still incomplete, so we don't need
     // to do that here.
@@ -9922,6 +9945,7 @@ function initialize_order()
             // as text the order was rewritten (with '', warning 1366) on every change.
             if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_cart_saved_remember();
             }
         }
         // Otherwise the visitor does not have an active order in session, so create order.
@@ -10019,6 +10043,7 @@ function initialize_order()
             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $_SESSION['software']['visitor_id'])) or output_error(lang('Query failed.'));
         }
     }
+    pg_cart_saved_after_write();
 }
 function get_price_range($product_group_id, $discounted_product_prices)
 {
@@ -15345,6 +15370,9 @@ function _order_has_shipped($order_id)
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
  *                            'order_id' => ask about this order alone;
+ *                            'outside' => orders.erp_invoiced_outside
+ *                            exists: an order invoiced outside Pinegrap is
+ *                            left out as one invoiced here is;
  *                            'limit' => orders placed before it are left
  *                            out, 0 (not known) leaves out every order
  * @return string
@@ -15360,6 +15388,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND (orders.status = 'complete')
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)
+            " . (!empty($facts['outside']) ? 'AND (orders.erp_invoiced_outside = 0)' : '') . "
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
