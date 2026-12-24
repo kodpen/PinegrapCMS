@@ -62,7 +62,7 @@ function test_shop_off_feed_icon_and_address_ask_the_switch()
 	$content = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
 
-	pg_assert_same(1, preg_match('/== \'catalog detail\'\)\s*\)\s*&& \(\$access_control_type == \'public\'\)\s*&& !pg_shop_off_page_feed\(\$system_region_properties\[\'page_type\'\]\)\s*\) \{\s*\/\/ Get RSS URL/', $content), 'the icon and the head link');
+	pg_assert_same(1, preg_match('/== \'catalog detail\'\)\s*\)\s*&& \(\$access_control_type == \'public\'\)\s*&& !pg_shop_off_page_feed\(\$system_region_properties\[\'page_type\'\]\)\s*&& [^\n]*\n\s*\) \{\s*\/\/ Get RSS URL/', $content), 'the icon and the head link');
 	pg_assert_same(1, preg_match('/\(\$page_type == \'order form\'\)\) && \(\$access_control_type == \'public\'\) && !pg_shop_off_page_feed\(\$page_type\)\)/', $page), 'the feed address');
 }
 
