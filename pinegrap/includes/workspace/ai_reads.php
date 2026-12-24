@@ -264,7 +264,9 @@ function ws_ai_reads_left_out_query($kind, $args, $listed)
         }
     }
 
-    $query = array('status' => 'incomplete,cancelled', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
+    // An incomplete order without a line is no cart: the Orders list never
+    // shows it, so it is not told as one left out.
+    $query = array('status' => 'incomplete,cancelled', 'empty_carts' => 'exclude', 'sort' => 'placed_desc', 'limit' => '1', 'include_count' => '1');
 
     // A read narrowed to one customer counts only that customer's.
     $search = is_scalar($args['search'] ?? null) ? trim(mb_substr((string) $args['search'], 0, 100)) : '';

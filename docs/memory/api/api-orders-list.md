@@ -9,6 +9,7 @@ description: GET /orders: status comma list, sort placed_desc, modified_since on
 - `modified_since`: orders whose `last_modified_timestamp` is at or after it, oldest change first, keyset on (stamp, id). Sent with `sort` it is 422 on `sort` (no default on `sort`, so the handler sees it).
 - `updated_since` / `date_to` still compare `order_date` ("placed at or after" / "at or before"); a date-only `date_to` counts that day whole (`api-datetime-end-bound.md`). `include_count` counts with the same filters, without the cursor (`api_orders_list_where()`).
 - Page SQL: `api_orders_list_sql()`; listing chosen by `api_orders_list_order()` (`placed`, `placed_desc`, `modified`).
+- `empty_carts`: `include` (default) or `exclude`, which leaves out the incomplete orders without a line, of the rows and the count (`commerce/cart-without-lines.md`).
 
 ## How does the cursor know its listing?
 - It starts with `p.`, `d.` or `m.` (`api_orders_cursor_mark()`); under another listing it is 400 `invalid_cursor` (`api_orders_cursor_parts()`), as `GET /seo/not-found` does.

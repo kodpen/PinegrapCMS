@@ -492,6 +492,23 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
 }
 
 /**
+ * The report's WHERE with the incomplete orders nobody put anything in left
+ * out (pg_order_cart_lines_sql()), so the report counts the carts the Orders
+ * list shows, whatever its own filters ask. Pure.
+ *
+ * @param string $where the WHERE of the filters and the period, '' for none
+ * @return string
+ */
+function pg_order_report_where_carts($where)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    $where = rtrim((string) $where);
+
+    return (($where === '') ? 'WHERE ' : $where . ' AND ') . pg_order_cart_lines_sql();
+}
+
+/**
  * The screen's date ranges with a newly saved report given the range of the
  * new report it was saved from. A new report keeps its range under index 0
  * and a saved one under its id, so without this the saved report opened on
