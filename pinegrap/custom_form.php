@@ -1151,12 +1151,14 @@ if ($liveform->check_form_errors() == false) {
     // no contact e-mail field cannot tell the two apart and keeps updating
     // the signed-in person's contact. A parent gives one address for two
     // children: there the first name tells them apart, but on a form that
-    // grants a membership, which is the account's whatever name is typed.
+    // grants a membership, which is the account's whatever name is typed. The
+    // name tells them apart too where the address was asked and left empty.
     $contact_for_someone_else = pg_cf_contact_is_someone_else(
         $connect_to_contact_email_address,
         $contact_id,
         $sql_update_contact,
-        ($membership == 1) ? '' : $connect_to_contact_first_name);
+        ($membership == 1) ? '' : $connect_to_contact_first_name,
+        pg_cf_form_asks_contact_email($fields, $shown_when_hidden));
 
     if ($contact_for_someone_else) {
         $contact_id = '';

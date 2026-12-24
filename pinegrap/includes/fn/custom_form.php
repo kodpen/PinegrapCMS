@@ -319,9 +319,11 @@ function pg_cf_email_is_someone_else($typed, $known)
  * @param string     $sql_update  the contact columns the form writes
  * @param string     $first_name  the form's contact first name, '' to go by
  *                                the address alone
+ * @param bool       $asked       the form has a contact e-mail box
+ *                                (pg_cf_form_asks_contact_email())
  * @return bool
  */
-function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '')
+function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '', $asked = false)
 {
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || (string)$sql_update === '') return false;
 
@@ -333,25 +335,47 @@ function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_
     }
 
     return pg_cf_email_is_someone_else($typed, $known)
-        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '');
+        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '', $asked);
 }
 
 /**
  * Whether the first name a form writes to a contact is another person's than
  * the contact's (pg_person_told_apart()): two children booked with their
- * parent's address. Only a form that also asks for the address says who it
- * is about. Pure.
+ * parent's address, or a visitor of a shared device somebody else is signed
+ * in on, who left the address empty. Only a form that also asks for the
+ * address says who it is about. Pure.
  *
  * @param string $typed       the form's contact e-mail value
  * @param mixed  $first_name  the form's contact first name
  * @param mixed  $known       the contact's first name
+ * @param bool   $asked       the form has a contact e-mail box, also when it
+ *                            was left empty
  * @return bool
  */
-function pg_cf_first_name_is_someone_else($typed, $first_name, $known)
+function pg_cf_first_name_is_someone_else($typed, $first_name, $known, $asked = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 
-    return (trim((string)$typed) !== '') && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
+    return ($asked || (trim((string)$typed) !== '')) && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
+}
+
+/**
+ * Whether the visitor had a box for the contact's e-mail address: a field
+ * bound to it that only staff see, or that "Shown when" hid, is none. Pure.
+ *
+ * @param array $fields the form's fields
+ * @param array $hidden pg_cf_shown_when_hidden()
+ * @return bool
+ */
+function pg_cf_form_asks_contact_email($fields, $hidden)
+{
+    foreach ($fields as $field) {
+        if (($field['contact_field'] === 'email_address') && ($field['office_use_only'] == 0) && !isset($hidden[$field['id']])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
