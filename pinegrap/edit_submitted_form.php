@@ -192,7 +192,7 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            CONCAT(contacts.first_name, ' ', contacts.last_name) as contact_name,
+            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,

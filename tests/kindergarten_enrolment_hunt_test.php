@@ -86,3 +86,14 @@ function test_kg_hunt_draft_names_the_lost_files()
 	pg_assert_contains('data-pg-step-files', _pg_cf_steps_progress_html(array(array('title' => 'A'), array('title' => 'B')), 'pg-cf-draft:form:7'));
 	pg_assert_true(strpos(_pg_cf_steps_progress_html(array(array('title' => 'A'), array('title' => 'B')), ''), 'data-pg-step-files') === false, 'no draft, no line');
 }
+
+// A form that asks one name leaves the other column NULL, and CONCAT() of a
+// NULL is NULL: the contact read as "[No Name]".
+function test_kg_hunt_contact_with_one_name_is_named()
+{
+	foreach (array('/edit_submitted_form.php', '/includes/fn/submitted_form_list.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_contains("TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))", $source, $file);
+		pg_assert_true(strpos($source, 'CONCAT(contacts.') === false, $file . ' joins no NULL');
+	}
+}
