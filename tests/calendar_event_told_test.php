@@ -45,3 +45,17 @@ function test_calendar_event_saved_from_the_site_shows_who_was_told()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar_event.php');
 	pg_assert_true(strpos($source, "pg_calendar_event_saved_return(\$send_to, \$reserved_words)") !== false);
 }
+
+// A user who may not publish read only "created successfully": the event never
+// reached the site and nothing said that somebody else has to publish it.
+function test_calendar_event_created_without_the_right_to_publish_says_so()
+{
+	pg_assert_true(pg_calendar_event_draft_text(array('role' => 3, 'publish_calendar_events' => false)) !== '');
+	pg_assert_same('', pg_calendar_event_draft_text(array('role' => 3, 'publish_calendar_events' => 'yes')));
+	pg_assert_same('', pg_calendar_event_draft_text(array('role' => 2, 'publish_calendar_events' => false)));
+
+	foreach (array('add', 'duplicate') as $screen) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '_calendar_event.php');
+		pg_assert_true(strpos($source, 'pg_calendar_event_draft_text($user)') !== false, $screen);
+	}
+}

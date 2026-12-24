@@ -323,3 +323,20 @@ function pg_calendar_event_saved_return($send_to, array $words)
 {
     return (empty($words['notices']) && empty($words['warnings'])) ? (string) $send_to : '';
 }
+
+/**
+ * What a user who may not publish events reads after creating or duplicating
+ * one: it is stored unpublished, and their form has no publish switch. Plain
+ * text.
+ *
+ * @param array $user role, publish_calendar_events
+ * @return string '' for a user who may publish it
+ */
+function pg_calendar_event_draft_text(array $user)
+{
+    if (pg_calendar_event_panel_rights(array('published' => 1), $user)['opens']) {
+        return '';
+    }
+
+    return lang('It is not on the site yet: someone who may publish calendar events has to publish it.');
+}
