@@ -5,8 +5,9 @@
  * Plays the order profit pass over the shop given as JSON in the first
  * argument, on an in-memory SQLite copy of the tables it reads, in a PHP of
  * its own so its stubs meet no other test's functions. $shop['steps'] is a
- * list of SQL statements and the word "run"; prints one JSON list, what each
- * run did and left, for tests/erp_order_profit_cost_later_test.php.
+ * list of SQL statements, the word "run" and the words "forget rates" (a shop
+ * from before the pass kept the rates it had seen); prints one JSON list, what
+ * each run did and left, for tests/erp_order_profit_cost_later_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -119,6 +120,11 @@ foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/f
 $out = array();
 
 foreach ($shop['steps'] as $step) {
+    if ($step === 'forget rates') {
+        pg_config_text_save('erp_order_profit_rates_seen', '');
+        continue;
+    }
+
     if ($step !== 'run') {
         pg_test_sql(str_replace('NOW', (string) time(), $step));
         continue;

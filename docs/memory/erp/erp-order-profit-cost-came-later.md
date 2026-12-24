@@ -1,6 +1,6 @@
 ---
 name: erp-order-profit-cost-came-later
-description: An order sold before its product had a cost: the order profit job finds it once the cost is known (opening cost, purchase invoice, supplier feed price) and works its Profit card out again
+description: An order sold before its product had a cost, or its feed price an exchange rate: the order profit job finds it once either comes and works its Profit card out again
 ---
 
 ## When is an "Incomplete" order worked out again after its product got a cost?
