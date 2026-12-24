@@ -413,6 +413,9 @@ if (!$_POST) {
     // Contacts the file makes opted in whose address opted out earlier.
     $kept_opted_out = 0;
 
+    // Contacts an update opted out because their new address opted out earlier.
+    $moved_opted_out = 0;
+
     // The contacts this import added opted in, by id, and how many contacts
     // that were on file before it a no in the file opted out.
     $added_opted_in = array();
@@ -513,7 +516,7 @@ if (!$_POST) {
 
             // The address the row stands for: a no in it reaches the contacts
             // that have it, and its left lists are not joined again. In a row
-            // that makes no contact an empty Opt In cell says nothing.
+            // that makes no contact only a clear no in Opt In says one.
             $row_address = isset($email_address_key) ? $row[$email_address_key] : '';
 
             if (($row_action === 'update') || ($row_action === 'skip')) {
@@ -547,6 +550,8 @@ if (!$_POST) {
                                 unset($added_opted_in[$known_id]);
                             } elseif ($row_opt_in['refused']) {
                                 $opted_out_on_file++;
+                            } else {
+                                $moved_opted_out++;
                             }
                         }
 
@@ -755,7 +760,7 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang('The file has no Member ID column, so no contact could be matched and its rows became new contacts.')));
     }
 
-    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out, $updates_members);
+    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out);
 
     foreach ($opt_in_result['notices'] as $notice) {
         $liveform_view_contacts->add_notice(h($notice));

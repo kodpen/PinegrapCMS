@@ -87,22 +87,34 @@ function test_contact_import_update_values_keeps_what_a_bad_cell_would_clear()
 
 function test_contact_import_update_names_an_unread_opt_in()
 {
-	$read = pg_contact_import_update_values(array('ja'), array('opt_in'), array('Consent'), array());
+	$read = pg_contact_import_update_values(array('belki'), array('opt_in'), array('Consent'), array());
 	pg_assert_same(array(), $read['values'], 'the opt-in is not among the values');
-	pg_assert_same(1, count($read['problems']), 'a word that is neither yes nor no is named, as it opts out');
-	pg_assert_contains('Consent', $read['problems'][0], 'with its column');
+	pg_assert_same(array(pg_contact_import_kept_sentence('Consent', 'belki')), $read['problems'], 'a word that is neither yes nor no is named and the choice stays');
 
-	$read = pg_contact_import_update_values(array('no'), array('opt_in'), array('Consent'), array());
-	pg_assert_same(array(), $read['problems'], 'a no is not a problem');
+	foreach (array('no', 'nein', 'ja', 'yes') as $word) {
+		$read = pg_contact_import_update_values(array($word), array('opt_in'), array('Consent'), array());
+		pg_assert_same(array('values' => array(), 'problems' => array()), $read, $word . ' is not a problem');
+	}
 }
 
 function test_contact_import_update_refuses()
 {
-	pg_assert_same(false, pg_contact_import_update_refuses(''), 'an empty cell says nothing');
-	pg_assert_same(false, pg_contact_import_update_refuses(' '), 'nor a blank one');
-	pg_assert_same(false, pg_contact_import_update_refuses('yes'), 'a yes raises nothing and refuses nothing');
-	pg_assert_same(true, pg_contact_import_update_refuses('no'), 'a no');
-	pg_assert_same(true, pg_contact_import_update_refuses('maybe'), 'what is not a yes is a no');
+	foreach (array('', ' ', 'yes', 'ja', 'Oui', 'maybe', 'belki', '?') as $cell) {
+		pg_assert_same(false, pg_contact_import_update_refuses($cell), '"' . $cell . '" takes no consent away');
+	}
+
+	foreach (array('no', '0', ' NEIN ', 'Hayır', 'non', "'-", 'FALSCH') as $cell) {
+		pg_assert_same(true, pg_contact_import_update_refuses($cell), '"' . $cell . '" is a no');
+	}
+}
+
+function test_contact_import_names_an_opt_out_of_the_new_address()
+{
+	$result = pg_contact_import_opt_in_result(0, 0, 0, 0, true, 3);
+	pg_assert_same(array(), $result['notices'], 'nothing else to say');
+	pg_assert_same(1, count($result['warnings']), 'one line');
+	pg_assert_contains('3', $result['warnings'][0], 'how many');
+	pg_assert_same(array(), pg_contact_import_opt_in_result(0, 0, 0, 0, true)['warnings'], 'none, no line');
 }
 
 function test_contact_import_known_contact()

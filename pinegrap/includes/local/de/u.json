@@ -464,6 +464,7 @@
     "Updated barcode label template.": "Barcode-Etikettenvorlage aktualisiert.",
     "Updated by the slope team every morning before the first lift.": "Jeden Morgen vor dem ersten Lift vom Pistenteam aktualisiert.",
     "Updated by {var:1}, {var:2}": "Aktualisiert von {var:1}, {var:2}",
+    "Updated contacts that were opted out, because their new e-mail address opted out earlier: {var:1}": "Aktualisierte Kontakte, die abgemeldet wurden, weil sich ihre neue E-Mail-Adresse früher abgemeldet hatte: {var:1}",
     "Updated every day · last 7 days": "Täglich aktualisiert · letzte 7 Tage",
     "Updated for seven years": "Sieben Jahre lang aktualisiert",
     "Updated just now": "Gerade aktualisiert",

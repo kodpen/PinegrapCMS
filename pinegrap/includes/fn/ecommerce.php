@@ -4798,8 +4798,10 @@ function pg_import_contact_yes_no_columns()
 }
 
 /**
- * A yes/no cell as 1 or 0: 1/0, yes/no, y/n, true/false, on/off and the
- * Turkish evet/hayır, e/h, in any case; null for anything else.
+ * A yes/no cell as 1 or 0: 1/0, y/n, true/false, on/off, the Turkish e/h,
+ * yes and no in every shipped language (pg_yes_no_words()) and what a
+ * spreadsheet writes for TRUE and FALSE in them, in any case, with or without
+ * the accents; null for anything else.
  *
  * @param string $value the trimmed cell
  * @return int|null
@@ -4816,7 +4818,15 @@ function pg_import_yes_no($value)
         return 0;
     }
 
-    return null;
+    $words = pg_yes_no_words() + array(
+        'dogru' => true, 'yanlis' => false,
+        'wahr' => true, 'falsch' => false,
+        'verdadero' => true, 'falso' => false,
+        'vrai' => true, 'faux' => false,
+    );
+    $yes = $words[$word] ?? $words[pg_list_search_bare($word)] ?? null;
+
+    return ($yes === null) ? null : (int) $yes;
 }
 
 /**

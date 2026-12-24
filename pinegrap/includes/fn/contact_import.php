@@ -477,9 +477,11 @@ function pg_contact_import_answer_headings($field)
  * @param int $kept          contacts added whose address opted out earlier
  * @param bool $updates      the result names updated contacts as well, so
  *                           the sentence says it is about the new ones
+ * @param int $moved         updated contacts opted out as their new address
+ *                           opted out earlier
  * @return array array('notices' => plain sentences, 'warnings' => the same)
  */
-function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept, $updates = false)
+function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept, $updates = false, $moved = 0)
 {
     $result = array('notices' => array(), 'warnings' => array());
 
@@ -496,6 +498,10 @@ function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept
 
     if ($kept > 0) {
         $result['warnings'][] = lang(array('string' => 'Contacts imported as opted out, because their e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($kept, 0))));
+    }
+
+    if ($moved > 0) {
+        $result['warnings'][] = lang(array('string' => 'Updated contacts that were opted out, because their new e-mail address opted out earlier: {var:1}', 'vars' => array(pg_format_number($moved, 0))));
     }
 
     return $result;
@@ -722,15 +728,12 @@ function pg_contact_import_update_values($row, $column_names, $columns, $lengths
         $heading = trim((string) ($columns[$key] ?? $column));
         $read = pg_contact_import_value($column, $row[$key], $lengths[$column] ?? 0, $heading);
 
-        // Not a value here, but a word that is neither yes nor no counts as a
-        // no and is named.
-        if ($column === 'opt_in') {
-            $problems = array_merge($problems, array_filter(array($read['problem'])));
+        if (($read['problem'] !== '') && (isset($kept_when_unread[$column]) || (pg_contact_import_shortened($column, $row[$key]) !== ''))) {
+            $problems[] = pg_contact_import_kept_sentence($heading, $text);
             continue;
         }
 
-        if (($read['problem'] !== '') && (isset($kept_when_unread[$column]) || (pg_contact_import_shortened($column, $row[$key]) !== ''))) {
-            $problems[] = pg_contact_import_kept_sentence($heading, $text);
+        if ($column === 'opt_in') {
             continue;
         }
 
@@ -758,15 +761,15 @@ function pg_contact_import_kept_sentence($heading, $text)
 
 /**
  * Whether the Opt In cell of a row that makes no contact says no. An empty
- * one says nothing there; else what is not a yes is a no, as in
- * pg_contact_import_opt_in(). Pure.
+ * one, or a word that is neither yes nor no, says nothing there: a consent on
+ * file is not taken away on a guess. Pure.
  *
  * @param mixed $cell
  * @return bool
  */
 function pg_contact_import_update_refuses($cell)
 {
-    return (trim((string) $cell) !== '') && pg_contact_import_opt_in(true, $cell, '')['refused'];
+    return pg_import_yes_no(trim((string) pg_csv_formula_unguard(trim((string) $cell)))) === 0;
 }
 
 /**

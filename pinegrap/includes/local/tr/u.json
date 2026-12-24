@@ -479,6 +479,7 @@
     "Updated barcode label template.": "Barkod etiket şablonu güncellendi.",
     "Updated by the slope team every morning before the first lift.": "Pist ekibi her sabah ilk tesis açılmadan önce günceller.",
     "Updated by {var:1}, {var:2}": "{var:1} tarafından güncellendi, {var:2}",
+    "Updated contacts that were opted out, because their new e-mail address opted out earlier: {var:1}": "Yeni e-posta adresi daha önce ileti iznini kaldırdığı için ileti izni kapatılan güncellenmiş kişiler: {var:1}",
     "Updated every day · last 7 days": "Her gün güncellenir · son 7 gün",
     "Updated for seven years": "Yedi yıl boyunca güncel",
     "Updated just now": "Az önce güncellendi",
