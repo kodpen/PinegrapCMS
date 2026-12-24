@@ -1439,15 +1439,17 @@ function pg_cf_return_type_shown($type, $message, $page_id)
 
 /**
  * The condition of the records that count as a visitor's answers to a form.
- * A draft saved for later is none, and neither is a record whose fee is not
- * paid; $drafts keeps the drafts, for the classic page that leads a visitor
+ * A draft saved for later is none, and neither is a record whose fee was
+ * never paid, also once its order is cancelled (no longer "unpaid" in the
+ * lists: pg_form_payment_unpaid_where()); a fee paid and given back leaves
+ * paid_at, so that record goes on counting. $drafts keeps the drafts, for the classic page that leads a visitor
  * back to one. Pure.
  */
 function pg_cf_answers_where($page_id, $user_id, $drafts, $payment_ready)
 {
     return "(forms.page_id = '" . (int)$page_id . "') AND (forms.user_id = '" . (int)$user_id . "')"
         . ($drafts ? '' : " AND (forms.complete = '1')")
-        . ($payment_ready ? ' AND NOT ' . pg_form_payment_unpaid_where('forms') : '');
+        . ($payment_ready ? ' AND NOT (forms.order_id > 0 AND forms.paid_at = 0)' : '');
 }
 
 /**
@@ -2008,8 +2010,12 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         $count = isset($answers[$id]) ? $answers[$id] : 0;
         if ($count > 0 && !in_array((int)$id, $may_go, true)) {
             // Nobody said these answers may go. The question is on no page
-            // any more, so it must not refuse the submissions either.
-            db("UPDATE form_fields SET required = 0" . ($has_rules ? ", rules = NULL" : "") . " WHERE id = '" . (int)$id . "'");
+            // any more, so it must not refuse the submissions either. What it
+            // is (a scale, its "Other" option) stays: its answers are read by it.
+            $is = $has_rules ? pg_cf_rules_json(array_intersect_key(
+                pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']),
+                array('kind' => true, 'other' => true)), (string)$row['type']) : null;
+            db("UPDATE form_fields SET required = 0" . ($has_rules ? ', rules = ' . ($is === null ? 'NULL' : "'" . e($is) . "'") : '') . " WHERE id = '" . (int)$id . "'");
             $result['kept'][] = (int)$id;
             continue;
         }
