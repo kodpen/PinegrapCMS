@@ -62,7 +62,7 @@ function test_segment_touch_height_my_calendar_keeps_one_row()
     $block = segment_touch_height_test_block();
 
     pg_assert_true(preg_match('/@container ws-bar \(max-width: ?400px\) ?\{\s*\.ws-mycal-screen \.ws-bar \.pg-seg-icons \.pg-seg-label ?\{[^}]*clip-path: ?inset\(50%\)/', $block) === 1, 'the chosen view shows its icon alone in a bar of 400 px and less');
-    pg_assert_true(preg_match('/@media \(forced-colors: ?active\) ?\{[^{}]*\[aria-pressed="?true"?\] ?\{[^}]*background: ?Highlight/i', $block) === 1, 'the chosen view is marked in forced colours too');
+    pg_assert_true(preg_match('/\.pg-seg-icons \.pg-seg-item\[aria-pressed="?true"?\] ?\{\s*border: ?2px solid transparent/', $block) === 1, 'a border forced colours paint marks the chosen view');
 }
 
 function test_segment_touch_height_no_php_file_brings_its_own()

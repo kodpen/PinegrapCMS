@@ -43361,13 +43361,9 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    /* Forced colours drop the thumb, which now marks the view alone. */
-    @media (forced-colors: active) {
-      .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-item[aria-pressed="true"] {
-        forced-color-adjust: none;
-        background: Highlight;
-        color: HighlightText;
-      }
+    /* Forced colours drop the thumb and paint this border in its place. */
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-item[aria-pressed="true"] {
+      border: 2px solid transparent;
     }
   }
 }
