@@ -5,9 +5,10 @@ module: mail_bounces
 ---
 
 ## How is an IDN domain keyed?
-- Architect (2026-12-19, agent channel note 39): no schema change. `pg_mail_bounce_address()` lower-cases the address (`pg_mail_bounce_fold()`) and writes the domain in punycode (`pg_mail_bounce_domain_ascii()`: intl, UTS #46, nontransitional, as PHPMailer sends it). The local part is only lower-cased. Since #16911.
+- By the address's one spelling, the function every other place uses: `pg_email_one_spelling()` in `includes/authentication.php` gives the domain in its xn-- form (intl, UTS #46, nontransitional, as PHPMailer sends it).
+- Architect (2026-12-19, agent channel note 39): no schema change. `pg_mail_bounce_address()` lower-cases the address first (`pg_mail_bounce_fold()`); the local part is only lower-cased. Since #16911.
 - Why: before, `ali@münchen.de` and `ali@xn--mnchen-3ya.de` were two keys; a block on one did not stop mail written in the other.
-- Without intl (`pg_mail_bounce_idn_ready()` false) or for a domain intl refuses, the domain stays as written, as before #16911.
+- Without intl (`pg_email_idn_ready()` false) or for a domain intl refuses, the domain stays as written, as before #16911.
 
 ## Which spellings does a lookup read?
 - `pg_mail_bounce_spellings($address)`: the key first, then the address with its domain in Unicode (`idn_to_utf8`). `pg_mail_bounce_spellings_of()` does it for a list. An old row stored in Unicode is found this way; no migration rewrites it, and a new bounce for it updates that old row.
