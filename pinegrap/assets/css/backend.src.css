@@ -31149,8 +31149,13 @@ button.ws-cal-more {
   .ws-thread-resizer {
     display: none;
   }
+  /* The row stands in the conversation and moves what is under it, so it
+     opens and folds with the click (.ws-msg-active) or the keys
+     (.ws-msg-keyed, messageKeys() in workspace.js), never with a focus that
+     a press moves between the touch and its click. */
   .ws-msg-tools,
-  .ws-msg:hover .ws-msg-tools {
+  .ws-msg:hover .ws-msg-tools,
+  .ws-msg:focus-within .ws-msg-tools {
     display: none;
     position: static;
     flex-wrap: wrap;
@@ -31160,7 +31165,8 @@ button.ws-cal-more {
     background: transparent;
     grid-column: 2;
   }
-  .ws-msg.ws-msg-active .ws-msg-tools {
+  .ws-msg.ws-msg-active .ws-msg-tools,
+  .ws-msg.ws-msg-keyed .ws-msg-tools {
     display: flex;
   }
   .ws-cal-day {
