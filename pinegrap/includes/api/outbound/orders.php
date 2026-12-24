@@ -926,6 +926,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+	$mark = pg_stock_put_back_mark();
+
 	$kept = mp_order_line_returned_values($item_id);
 
 	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
@@ -944,6 +948,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 	}
 
 	mp_order_line_returned_restore($kept);
+
+	// Units back at a location that is turned off: nobody sits in front of
+	// this, so the log says it and the order screen shows it.
+	pg_stock_put_back_log($order_id, $order_number, $mark);
 
 	$left = (int)$item['quantity'] - $units;
 

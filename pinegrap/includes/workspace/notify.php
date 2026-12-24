@@ -45,6 +45,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | task_note (a note on a task one is on: task_work.php)
  *                         | task_reminder | task_overdue | meeting_soon (reminders.php)
  *                         | plan_reminder (personal_plans.php)
+ *                         | timer_kept (a timer of one's was left running and its time is kept
+ *                           as not billable: task_time.php)
  *                         | calendar_refused (a task moved in one's own calendar could not
  *                           be moved and was written back: calendar_sync.php)
  *                         | flow_finished (a run of one's flow ended: flow_runs.php)
@@ -1154,6 +1156,10 @@ function ws_inbox_describe($viewer, $row)
                 'url'   => $base . 'workspace_tasks.php?task=' . (int) $row['task_id'],
                 'icon'  => 'bi-calendar-x',
             );
+
+        // A forgotten timer of the person's was stopped (task_time.php).
+        case 'timer_kept':
+            return ws_task_time_inbox_describe($row, $task, $base);
 
         // A meeting with a video call is about to start (reminders.php). The
         // line opens the item on the calendar, where Join is; the inbox list

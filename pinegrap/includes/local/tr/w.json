@@ -1510,6 +1510,8 @@
     "What is on the breakfast table, and where it comes from": "Kahvaltı masasında neler var ve nereden geliyor",
     "What is on the table tonight, and how it got there.": "Bu akşam sofrada ne var ve oraya nasıl geldi.",
     "What is on the walls now, what opens next and what we have shown before. Every opening night is open to all.": "Şimdi duvarlarda olan sergiler, sıradaki sergi ve daha önce gösterdiklerimiz. Her açılış gecesi herkese açıktır.",
+    "What is open on this invoice has changed since the page was opened. Look at the amount again.": "Sayfa açıldığından beri bu faturanın açık tutarı değişti. Tutara yeniden bakın.",
+    "What is open on this invoice is above the largest remainder that may be closed ({var:1}).": "Bu faturanın açık tutarı, kapatılabilecek en büyük kalan tutarın ({var:1}) üzerinde.",
     "What is playing now, what is coming to the stage and what we have shown before. Choose a state or a genre to narrow the list.": "Şimdi sahnede olanlar, yakında sahneye gelecekler ve daha önce sahnelediklerimiz. Listeyi daraltmak için bir durum ya da tür seçin.",
     "What is published": "Yayımlananlar",
     "What is published here is sent to the followers.": "Burada yayımlananlar takipçilere gönderilir.",
