@@ -34,6 +34,7 @@ function db_values($sql) { return state::$pdo->query($sql)->fetchAll(\PDO::FETCH
 function e($value) { return str_replace("'", "''", (string) $value); }
 function pg_schema_has($table, $column = null) { return in_array($table, array('orders', 'contacts', 'user'), true) && ($column !== 'type'); }
 function pg_audit_ready() { return true; }
+function pg_email_one_spelling($address) { return (string) $address; }
 function pg_mail_bounce_spellings_of($addresses) { return $addresses; }
 function pg_feedback_person_hashes(array $people) { return array_map('md5', $people); }
 function pg_privacy_normalize_actor($actor) { return (string) $actor; }
