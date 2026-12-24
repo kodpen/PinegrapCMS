@@ -12,6 +12,7 @@ module: preorder_access
 ## What does the order line keep?
 - `order_items.access_from` DATE NULL (owner, `workflow/decisions-made-schema-93.md`). A line waits while `preorder_date` is set and `access_from` is NULL. Any other line has no `access_from`: its access began with the order (`pg_preorder_access_day()`).
 - The upgrade gives pre-order lines already sold their order's day: what is open stays open.
+- The column came in an earlier PR (#19636), so a development site can have lines sold in between. `upgrade_2026_11_0_order_item_access_gap()` gives those whose buyer has the folder open their order's day, once (config_text row `preorder_access_filled`): their days run on from the order, also when the pre-order's date is past.
 - A reader of what orders opened adds `pg_preorder_access_open_sql()` and takes the day from `pg_preorder_access_day()` or `pg_preorder_access_at_sql()`: cancel, refund, a course's enrolment day, Purchased Access.
 
 ## Who opens it?

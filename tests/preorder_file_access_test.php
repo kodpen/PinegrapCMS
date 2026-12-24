@@ -138,6 +138,23 @@ function test_preorder_file_access_open_orders_query()
 	pg_assert_contains("(products.id = '37')", pg_preorder_open_orders_sql('2027-01-14', 37, 0, ''));
 }
 
+// The column came before its reader: files opened in between are open and take
+// their order's day once; a line that waits is never taken by a later run.
+function test_preorder_file_access_gap_step()
+{
+	$source = _preorder_file_access_source('includes/migrations/2026.11.0.php');
+	$name = 'upgrade_2026_11_0_order_item_access_gap(';
+	$start = strpos($source, "\nfunction " . $name);
+	$step = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_same(1, preg_match_all('/\t' . preg_quote($name, '/') . '\);\s+\/\/ 11\.0\.\d+\n/', $source), 'called once with its label');
+	pg_assert_true(strpos($step, 'SELECT value FROM config_text') < strpos($step, 'UPDATE order_items'), 'asks first whether it ran');
+	pg_assert_true(strpos($step, 'UPDATE order_items') < strpos($step, 'INSERT IGNORE INTO config_text'), 'marked after the fill');
+	pg_assert_contains('AND EXISTS (', $step);
+	pg_assert_contains('FROM aclfolder', $step);
+	pg_assert_same(0, preg_match('/install_add_|ALTER /', $step), 'no schema');
+}
+
 // The course gate and the learners list show one enrolment day.
 function test_preorder_course_readers_count_from_the_opening()
 {

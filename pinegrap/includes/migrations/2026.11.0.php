@@ -341,6 +341,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 	upgrade_2026_11_0_contact_unasked();        // 11.0.354
+	upgrade_2026_11_0_order_item_access_gap();  // 11.0.355
 
 }
 
@@ -12135,5 +12136,63 @@ function upgrade_2026_11_0_contact_unasked() {
 	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
 
 	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
+
+}
+
+// 11.0.355 - A file sold on pre-order between the step that added
+// order_items.access_from and the code that reads it is open already: such a
+// line takes its order's day once, so that it does not count as "not out yet"
+// (includes/fn/preorder_access.php). Only a line whose buyer has the product's
+// folder open is taken. No schema: the config_text row
+// preorder_access_filled keeps it to once, as every later line without a day
+// does wait. Nothing is found where both arrive in one upgrade.
+function upgrade_2026_11_0_order_item_access_gap() {
+
+	if (!install_column_exists('order_items', 'access_from') || !install_table_exists('config_text')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'order_items.access_from')));
+
+		return;
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'preorder_access_filled'") !== '') {
+
+		install_skipped(lang('Commerce: the files already open on a pre-order have their day'));
+
+		return;
+
+	}
+
+	// A counter sale gives its access to the account of its customer.
+	$local = install_column_exists('orders', 'type') ? "(orders.type <=> 'local')" : "(1 = 0)";
+
+	$filled = db(
+		"UPDATE order_items
+		INNER JOIN orders ON orders.id = order_items.order_id
+		INNER JOIN products ON products.id = order_items.product_id
+		SET order_items.access_from = DATE(FROM_UNIXTIME(orders.order_date))
+		WHERE
+			(order_items.preorder_date IS NOT NULL)
+			AND (order_items.access_from IS NULL)
+			AND (orders.status IN ('complete', 'exported'))
+			AND (products.grant_private_access = '1')
+			AND EXISTS (
+				SELECT 1
+				FROM aclfolder
+				INNER JOIN user ON user.user_id = aclfolder.aclfolder_user
+				WHERE
+					(aclfolder.aclfolder_folder = products.private_folder)
+					AND (aclfolder.aclfolder_rights > 0)
+					AND ((NOT " . $local . " AND (user.user_id = orders.user_id))
+						OR (" . $local . " AND (orders.contact_id > 0) AND (user.user_contact = orders.contact_id))))");
+
+	if ($filled !== false) {
+
+		db("INSERT IGNORE INTO config_text (name, value) VALUES ('preorder_access_filled', '1')");
+
+	}
+
+	install_note(lang('Commerce: the files already open on a pre-order have their day'));
 
 }
