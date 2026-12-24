@@ -8023,6 +8023,7 @@
     "Another story to tell?": "Anlatacak başka bir hikâyeniz mi var?",
     "Another story?": "Başka bir haberiniz mi var?",
     "Another subject?": "Başka bir konu mu var?",
+    "Another subscription is being created. Try again.": "Şu anda başka bir abonelik oluşturuluyor. Yeniden deneyiniz.",
     "Another system starts the published flow by sending a POST to this address, in the name of the flow's owner: at most 60 calls a minute and 64 KB each. Keep it secret: whoever has it can start the flow.": "Başka bir sistem bu adrese POST göndererek yayımlanmış akışı akışın sahibi adına başlatır: dakikada en çok 60 çağrı, her biri en çok 64 KB. Adresi gizli tutun: ona sahip olan herkes akışı başlatabilir.",
     "Another table?": "Bir masa daha mı?",
     "Another tax zone covers the same places": "Aynı yerleri başka bir vergi bölgesi de kapsıyor",

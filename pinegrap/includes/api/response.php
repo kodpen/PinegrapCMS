@@ -65,6 +65,15 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
+	// What the items of a list held that nobody reads (router.php). Before the
+	// hook and the Idempotency-Key's record, so an MCP client and a retry read
+	// it too.
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('api_unread_answered')) {
+
+		$body = api_unread_answered($body, api_unread_note());
+
+	}
+
 	// Anything the shared code printed on the way here - a notice out of
 	// functions.php, a stray warning - is in the buffer and would sit in front
 	// of the JSON and make it unparseable. That is precisely how the previous
