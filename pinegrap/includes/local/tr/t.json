@@ -12831,6 +12831,7 @@
     "This product is out of stock. You cannot add it to cart.": "Bu ürün stokta kalmamış. Sepete ekleyemezsiniz.",
     "This product is part of a bundle. Take it out of the bundle before deleting it.": "Bu ürün bir paketin parçası. Silmeden önce paketten çıkarın.",
     "This product is part of a bundle: {var:1}. Whoever buys the bundle does not get what the product gives when it is sold alone ({var:2}). Give it to them yourself.": "Bu ürün bir paketin parçası: {var:1}. Ürün tek başına satıldığında verilen {var:2}, paketi alan müşteriye kendiliğinden verilmez. Müşteriye siz verin.",
+    "This product is part of: {var:1}.": "Bu ürünün içinde olduğu paketler: {var:1}.",
     "This product transformed how our team works: we halved our processes and customer satisfaction rose noticeably.": "Bu ürün sayesinde ekibimizin iş akışı tamamen değişti; süreçlerimizi yarıya indirdik ve müşteri memnuniyetimiz belirgin şekilde arttı.",
     "This product transformed how our team works: we halved our processes.": "Bu ürün sayesinde ekibimizin iş akışı tamamen değişti; süreçlerimizi yarıya indirdik.",
     "This production could not be found. Its run may have ended or it was taken off the list.": "Bu oyun bulunamadı. Gösterim dönemi bitmiş ya da listeden kaldırılmış olabilir.",
