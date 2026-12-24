@@ -4,7 +4,7 @@ description: Decisions made, schema part 104 (2026-12-24, poll 480), owner: an E
 ---
 
 ## Where are the rules and the other parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before is schema part 103, on a tax zone's named taxes.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-103.md`.
 
 ## What happens to an allocation of a closed period that changes later? (owner, 2026-12-24, agent channel poll 480, message 7540)
 - Asked after #19909 (money refunded that stands on another invoice) and its trial on a sandbox in four countries and currencies: with November closed, a refund of December left the other invoice "paid"; and allocating never asked the period lock, so an allocation of a closed day could be raised and the closed day's figure changed (`erp/erp-period-lock-hunt.md`, `erp/erp-receipts-hunt.md` had left it open).
