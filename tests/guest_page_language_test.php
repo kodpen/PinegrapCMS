@@ -236,6 +236,120 @@ function test_guest_page_language_right_to_left()
 	pg_assert_same(' lang="&quot;x"', pg_guest_page_html_attrs('"x'), 'written into an attribute');
 }
 
+/**
+ * The guest pages output_header_secure() draws.
+ *
+ * @return string[]
+ */
+function guest_page_language_test_secure_pages()
+{
+	return array(
+		'application_juror.php',
+		'confirm_email_address.php',
+		'confirm_membership.php',
+		'confirm_subscription.php',
+		'erp_invoice.php',
+		'feedback.php',
+		'launch_summary.php',
+		'privacy_download.php',
+		'subscription_card.php',
+	);
+}
+
+/**
+ * The head output_header_secure() prints on a site, in another process.
+ *
+ * @param string $site  the site's language
+ * @param string $panel the software's language
+ * @param bool   $guest true for a guest's page, false for a screen of the staff
+ * @return string|null null where no process can be started
+ */
+function guest_page_language_test_secure_head($site, $panel, $guest)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$code = '
+		error_reporting(E_ALL);
+		set_error_handler(function ($no, $message) { throw new ErrorException($message); }, E_ALL);
+		define("PG_FUNCTIONS_DIR", $argv[1]);
+		define("SOFTWARE_LANGUAGE", $argv[3]);
+		define("TRANSLATION_SOURCE_LANGUAGE", $argv[2]);
+		define("OUTPUT_PATH", "/");
+		define("PATH", "/");
+		define("OUTPUT_SOFTWARE_DIRECTORY", "pinegrap");
+		define("SOFTWARE_DIRECTORY", "pinegrap");
+		define("HOSTNAME", "shop.example");
+		$_SERVER["SCRIPT_NAME"] = "/pinegrap/feedback.php";
+		require PG_FUNCTIONS_DIR . "/functions.php";
+		if ($argv[4] === "1") { pg_guest_page_language(); }
+		echo output_header_secure();';
+	$lines = array();
+	$status = 1;
+
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' -- ' . escapeshellarg(PG_FUNCTIONS_DIR)
+		. ' ' . escapeshellarg($site) . ' ' . escapeshellarg($panel) . ' ' . ($guest ? '1' : '0') . ' 2>&1', $lines, $status);
+
+	$out = implode("\n", $lines);
+
+	pg_assert_true(($status === 0) && (strpos($out, '<html') !== false), 'the head was printed: ' . substr($out, 0, 400));
+
+	return $out;
+}
+
+// The secure frame says the language of its texts and their direction, and
+// turns round what the panel's sheet places by one side.
+function test_guest_page_language_secure_frame_says_its_direction()
+{
+	$cases = array(
+		array('ar', 'tr', true, ' lang="ar" dir="rtl"'),
+		array('he', 'en', true, ' lang="he" dir="rtl"'),
+		array('de', 'tr', true, ' lang="de"'),
+		array('en', 'tr', true, ' lang="en"'),
+		// A screen of the staff keeps the software's language and its side.
+		array('ar', 'tr', false, ' lang="tr"'),
+		array('ar', 'en', false, ' lang="en"'),
+	);
+
+	foreach ($cases as $case) {
+		$head = guest_page_language_test_secure_head($case[0], $case[1], $case[2]);
+
+		if ($head === null) {
+			return;
+		}
+
+		$name = $case[0] . ' site, ' . $case[1] . ' panel, ' . ($case[2] ? 'guest' : 'staff');
+		$rtl = (strpos($case[3], 'rtl') !== false);
+
+		preg_match('/<html\b[^>]*>/', $head, $match);
+		pg_assert_same('<html' . $case[3] . ' data-bs-theme="light">', $match[0], $name);
+		pg_assert_same($rtl ? 1 : 0, substr_count($head, '/pinegrap/assets/css/secure_rtl.css?v='), $name . ': the sheet that turns the page round');
+	}
+}
+
+// The sheet comes after the panel's, whose rules it answers.
+function test_guest_page_language_secure_frame_sheet_order()
+{
+	$head = guest_page_language_test_secure_head('ar', 'tr', true);
+
+	if ($head === null) {
+		return;
+	}
+
+	pg_assert_true(strrpos($head, 'rel="stylesheet"') < strpos($head, 'secure_rtl.css'), 'the last sheet of the head');
+}
+
+function test_guest_page_language_secure_frame_pages()
+{
+	$pages = guest_page_language_test_pages();
+
+	foreach (guest_page_language_test_secure_pages() as $page) {
+		pg_assert_true(isset($pages[$page]), $page . ' is in the list of guest pages');
+		pg_assert_contains('output_header_secure(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $page), $page . ' is drawn by the frame');
+	}
+}
+
 // A page opened in one of the site's other languages keeps it.
 function test_guest_page_language_the_address_wins()
 {
