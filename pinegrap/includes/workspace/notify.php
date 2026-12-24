@@ -721,7 +721,8 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '') + ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base);
+            return array('body' => $notice ? (string) $notice['text'] : '')
+                + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
         // that names the flow and what they may do with it sits beside the
@@ -1792,7 +1793,7 @@ function ws_bell_describe($inbox_id, $user_id)
         'join'  => (string) ($described['join'] ?? ''),
         // A missed call's Call back (ws_call_notice_back_url()).
         'call_back' => (string) ($described['call_back'] ?? ''),
-        'fold'  => ws_bell_fold_key($kind, ($kind === 'flow_finished') ? ws_inbox_flow_run((int) $row['id']) : null),
+        'fold'  => (($kind === 'flow_finished') && ws_inbox_flow_missed((int) $row['id'])) ? '' : ws_bell_fold_key($kind, ($kind === 'flow_finished') ? ws_inbox_flow_run((int) $row['id']) : null),
     );
 }
 
@@ -2051,6 +2052,39 @@ function ws_inbox_flow_run($inbox_id)
         WHERE n.inbox_id = '" . (int) $inbox_id . "' AND n.action_id > 0");
 
     return is_array($run) ? $run : null;
+}
+
+/**
+ * Is a flow_finished line about a start that did not happen
+ * (ws_flow_start_missed())? Its notice names no run; one about a run keeps
+ * the run's id, also after the run was swept.
+ *
+ * @param int $inbox_id
+ * @return bool
+ */
+function ws_inbox_flow_missed($inbox_id)
+{
+    if (((int) $inbox_id <= 0) || !function_exists('ws_scheduled_chains_ready') || !ws_scheduled_chains_ready()) {
+        return false;
+    }
+
+    return (bool) db_value("SELECT inbox_id FROM ws_scheduled_notices WHERE inbox_id = '" . (int) $inbox_id . "' AND action_id = 0");
+}
+
+/**
+ * Title, address and icon of such a line: the flow list, as there is no run
+ * to open. Pure.
+ *
+ * @param string $base the panel's address
+ * @return array title, url, icon
+ */
+function ws_inbox_flow_missed_line($base)
+{
+    return array(
+        'title' => lang('A flow of yours did not start'),
+        'url'   => $base . 'workspace_flows.php',
+        'icon'  => 'bi-exclamation-octagon',
+    );
 }
 
 /**
