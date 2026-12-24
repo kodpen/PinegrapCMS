@@ -32,4 +32,4 @@ module: session_install, session_payment_bridge
 - To the plain upgrade screen: docs/memory/release/upgrade-automation-and-testing.md
 
 ## Which cookies are still the host's?
-- The other cookies keep their path and name; only the session's changed.
+- The sign-in cookie follows the session's rule: `sign-in-cookie-per-install.md`. The other cookies keep their path and name.
