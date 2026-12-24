@@ -174,7 +174,8 @@ function get_view_order_screen_body($properties)
     $billing_zip_code = $row['billing_zip_code'];
     // Named in the visitor's language from the stored code, also when the
     // country was deleted after the order.
-    $billing_country = pg_geo_country_label_site($row['billing_country']);
+    $billing_country_code = (string) $row['billing_country'];
+    $billing_country = pg_geo_country_label_site($billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
     $billing_email_address = $row['billing_email_address'];
@@ -379,6 +380,7 @@ function get_view_order_screen_body($properties)
                 $state = $row['state'] ?? '';
                 $zip_code = $row['zip_code'] ?? '';
                 $country = $row['country'] ?? '';
+                $country_code = (string) $country;
                 $address_verified = $row['address_verified'] ?? '';
                 $arrival_date = $row['arrival_date'] ?? '';
                 $arrival_date_id = $row['arrival_date_id'] ?? '';
@@ -900,83 +902,11 @@ function get_view_order_screen_body($properties)
                             );
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_ship_tos .=
                             '<tr class="ship_tos">
@@ -1073,83 +1003,11 @@ function get_view_order_screen_body($properties)
                             $output_ship_to_name = ' <span class="software_highlight">' . h($ship_to_name) . '</span>';
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_recurring_ship_tos .=
                             '<tr class="ship_tos">
@@ -1548,28 +1406,12 @@ function get_view_order_screen_body($properties)
             $output_billing_information .= h($custom_field_2_label) . ': ' . h($custom_field_2) . '<br />';
         }
         
-        if ($billing_salutation) {
-            $output_billing_information .= h($billing_salutation) . ' ' . h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        } else {
-            $output_billing_information .= h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        }
-
-        if ($billing_company) {
-            $output_billing_information .= h($billing_company) . '<br />';
-        }
-
-        $output_billing_information .= h($billing_address_1) . '<br />';
-
-        if ($billing_address_2) {
-            $output_billing_information .= h($billing_address_2) . '<br />';
-        }
-
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
-        }
-
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h($billing_country) . '<br />';
+        $output_billing_information .= pg_address_html(array(
+            'salutation' => $billing_salutation, 'first_name' => $billing_first_name, 'last_name' => $billing_last_name,
+            'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
+            'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
+            'country' => $billing_country_code, 'country_label' => $billing_country,
+        ), 'receipt') . '<br />';
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1900,79 +1742,8 @@ function get_view_order_screen_body($properties)
 
                 $recipient['name'] = '';
 
-                if ($recipient['salutation'] and $recipient['last_name']) {
-                    $recipient['name'] = $recipient['salutation'];
-                }
-
-                if ($recipient['first_name']) {
-                    if ($recipient['name']) {
-                        $recipient['name'] .= ' ';
-                    }
-                    
-                    $recipient['name'] .= $recipient['first_name'];
-                }
-
-                if ($recipient['last_name']) {
-                    if ($recipient['name']) {
-                        $recipient['name'] .= ' ';
-                    }
-                    
-                    $recipient['name'] .= $recipient['last_name'];
-                }
-
-                $recipient['address'] = $recipient['company'];
-
-                if ($recipient['address_1']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['address_1'];
-                }
-                
-                if ($recipient['address_2']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['address_2'];
-                }
-                
-                if ($recipient['city']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['city'];
-                }
-                
-                if ($recipient['state']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['state'];
-                }
-                
-                if ($recipient['zip_code']) {
-                    if ($recipient['address']) {
-                        $recipient['address'] .= ', ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['zip_code'];
-                }
-                
-                if ($recipient['country']) {
-                    if ($recipient['address']) {
-                        if (!$recipient['zip_code']) {
-                            $recipient['address'] .= ',';
-                        }
-
-                        $recipient['address'] .= ' ';
-                    }
-                    
-                    $recipient['address'] .= $recipient['country'];
-                }
+                $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                $recipient['address'] = implode(', ', pg_address_lines(array('name' => '') + $recipient, 'line'));
 
                 $recipient['form'] = false;
 

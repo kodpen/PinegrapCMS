@@ -15698,7 +15698,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
+    $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about

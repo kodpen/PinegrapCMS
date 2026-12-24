@@ -737,7 +737,7 @@ function pg_chat_avatar_kind($image, $image_file_id, $image_file_name, $first_na
 
 function pg_chat_display_name($first_name, $last_name, $username)
 {
-    $name = trim($first_name . ' ' . $last_name);
+    $name = pg_person_name($first_name, $last_name);
 
     if ($name != '') {
         return $name;
@@ -2642,7 +2642,7 @@ function pg_chat_site_identity()
             $contact = db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . e((int) USER_CONTACT_ID) . "'");
 
             if ($contact) {
-                $name = trim($contact['first_name'] . ' ' . $contact['last_name']);
+                $name = pg_person_name($contact['first_name'], $contact['last_name']);
             }
         }
 
