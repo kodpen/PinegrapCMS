@@ -12,7 +12,12 @@ description: What a change card and its decision call their record and who reads
 ## How is a record without a tag named in the decision?
 - By the name the change gives it, else the one it held (`ws_change_name_after()`), else `ws_assist_up_record_label()`, else kind and number ("Gift Card #4"). The person's own status and quiet hours have no number. Before, a change that left the name as it was read "“” (Tax Zone) was changed" (#17548).
 - A note, a group of notes, a table's row, a flow and a message's file open to some people only: named in the person's own talk (a file also in its message's channel), by kind and number in any other channel (`ws_change_decision_named()`).
+- A decision that names its record by kind and number only lists which fields changed and no value, before or after (`ws_change_decision_changed()`); a name the change gives is a value too. A new or a deleted one gives its kind and number, nothing of its content.
 - An undo names its record as the decision does (`ws_change_undo_name()`): a tag stays a tag; one taken away goes by name and number, or by kind and number where the decision may not name it or the kind is private.
+
+## What does a bulk change say?
+- `ws_bulk_summary()`: for a private kind and for one whose record a decision does not name, the fields, the number of records and the kind ("E-mail: changed on 12 records (Contact)"); no value and no search words. So reads the decision, in every channel.
+- The card's summary (`ws_bulk_present()`) holds the values and the search words; `ws_changes_map()` gives it to the readers of the values only.
 
 ## How does a card name what it is about?
 - An update without a tag names its record through `ws_change_reader_name()`, each kind behind its own gate (`ws_note_for()`, `ws_can_read_channel()`, `ws_flow_for()`, `ws_wtable_access()`, `ws_change_allowed()`); a locked note through `ws_note_lock_name()`.
@@ -20,11 +25,10 @@ description: What a change card and its decision call their record and who reads
 - A new kind with such a field, or without a tag, gets its line in these functions.
 
 ## Does a scheduled action keep the same rule?
-- Yes: what the channel of a scheduled action reads of a change it made names the record and lists its values as a decision does (`ws_scheduled_change_said()`, `scheduled.php`, PR #18897): its message, the line of the run, and `{{result}}` in a follow-up.
-- Without a value to list, the sentence holds none. Of a record that is not named (`ws_change_decision_named()`) it lists which fields changed and no value, before or after.
+- Yes: what the channel of a scheduled action reads of a change it made names the record and lists its values as a decision does, by the same functions (`ws_scheduled_change_said()`, `scheduled.php`, PR #18897): its message, the line of the run, and `{{result}}` in a follow-up.
 - The Site Log line (managers) keeps the whole sentence, and so does a flow's box without a channel (`workspace-flows-change-box.md`).
 
 ## Where is it tested?
-- `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`. The queries were not run against a database.
+- `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`.
 
 Related: workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md

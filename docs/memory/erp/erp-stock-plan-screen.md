@@ -9,7 +9,8 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - Headings use their own keys: "Order by date" (`Order by` is the order report's sort label, Turkish "Sırala") and "Status" (`State` is the address field, "Eyalet/İl").
 - Columns: product, stock, units a day (with "Season ×n" when not 1), days left, runs out, order by, to order, state (+ "Dead stock" pill and value), supplier ("No supplier yet"), lead time (Measured / From the account card). Printed list, sorted in the browser; an unknown run-out or order-by day sorts last (`erp_stock_plan_day_sort_value()`).
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
-- Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
+- Two nights missed: a warning names the plan's day (`erp_stock_plan_stopped_on()`).
+- Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (no cost: counted apart), the three settings and a link to their card.
 - A product in the catalogue's Recycle Bin is not listed, nor counted in the summary (`erp-stock-plan-bell-api.md`).
 - A product off sale is listed for its stock, dimmed with "Not on sale", and left out of New purchase order.
 - Only products that track stock and are not bundles are listed (`erp_stock_plan_screen_sql()`), as the API and the bell read them. Why: `erp-stock-plan-hunt.md`.

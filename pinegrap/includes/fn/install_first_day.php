@@ -297,6 +297,31 @@ function pg_install_first_sign_in_form($action)
 }
 
 
+// The secure settings a new installation starts with, config column =>
+// value: a strong password required, no password hint, and the firewall with
+// its unknown-bot filter in monitor mode, which records and refuses nobody
+// until the site's owner switches to blocking. The columns' defaults stay as
+// they are for running sites and restored backups. Pure.
+function pg_install_secure_settings()
+{
+    return array(
+        'strong_password' => 1,
+        'password_hint' => 0,
+        'waf_enabled' => 1,
+        'waf_mode' => 'monitor',
+        'block_unknown_bots' => 1,
+    );
+}
+
+// The refusal of the password typed for the administrator the installer
+// creates, '' when it is accepted: the strong password rule and its message,
+// for a new site and for a restored backup alike, whatever the backup's own
+// setting asks of its other accounts.
+function pg_install_admin_password_refusal($password)
+{
+    return pg_password_refusal($password, true, lang('The password you entered does not meet the requirements. Please enter a different password.'));
+}
+
 // Mark the site as made by a new installation (the config_text row
 // pg_session_new_installation() reads): its people start on the new
 // dashboard. Written once; a restored backup is never marked. The value is

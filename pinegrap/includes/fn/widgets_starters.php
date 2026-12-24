@@ -415,7 +415,7 @@ function _pg_st_product_head($title_class)
 {
     return array(
         _pg_st_value('p', 'small text-uppercase text-body-secondary mb-1', lang('Brand'), lang('Brand'), '__brand'),
-        _pg_st_text('h1', $title_class, lang('Product Name'), lang('Product name'), array('text' => '__short_description')),
+        _pg_st_text('h1', $title_class . ' text-break', lang('Product Name'), lang('Product name'), array('text' => '__short_description')),
         _pg_st_el('div', 'd-flex align-items-center gap-1 small mb-3', lang('Rating'), array(
             _pg_st_el('i', 'bi bi-star-fill text-warning', lang('Icon'), array(), array('_attrs' => array(array('name' => 'aria-hidden', 'value' => 'true')))),
             _pg_st_text('span', 'fw-semibold', lang('Average Rating'), '4.5', array('text' => '__rating_avg')),
@@ -616,12 +616,13 @@ function _pg_st_cart_offers()
     );
 }
 
-function _pg_st_cart_sum_row($label, $token, $class = '')
+// With $flag, drawn only while that visibility flag holds.
+function _pg_st_cart_sum_row($label, $token, $class = '', $flag = '')
 {
     return _pg_st_el('div', 'd-flex justify-content-between gap-3 mb-1', $label, array(
         _pg_st_text('span', 'text-body-secondary', lang('Label'), $label),
         _pg_st_value('span', $class, $label, lang('Amount'), $token),
-    ));
+    ), $flag !== '' ? array('_bindings' => array('eo_visible_if' => $flag)) : array());
 }
 
 // The summary: the totals, the notices, the payment schedule of a
@@ -633,6 +634,7 @@ function _pg_st_cart_summary($class)
         _pg_st_cart_sum_row(lang('Subtotal'), '__cart_subtotal'),
         _pg_st_cart_sum_row(lang('Discount'), '__cart_discount', 'text-success'),
         _pg_st_cart_sum_row(lang('Tax'), '__cart_tax'),
+        _pg_st_cart_sum_row(lang('Shipping'), '__cart_shipping', '', 'has_shipping_charge'),
         _pg_st_el('div', 'd-flex justify-content-between gap-3 border-top pt-2 mt-2 mb-3', lang('Total Row'), array(
             _pg_st_text('span', 'fw-semibold', lang('Label'), lang('Total')),
             _pg_st_value('span', 'fw-bold fs-5', lang('Total'), lang('Amount'), '__cart_total'),
@@ -655,7 +657,7 @@ function _pg_st_shopping_cart()
     $line = _pg_st_el('div', 'row g-3 align-items-center py-3 border-bottom', lang('Cart Row'), array(
         _pg_st_el('div', 'col-3 col-sm-2', lang('Picture'), array(_pg_st_cart_item_picture('ratio ratio-1x1 rounded overflow-hidden bg-body-tertiary'))),
         _pg_st_el('div', 'col-9 col-sm-5', lang('Details'), array_merge(
-            array(_pg_st_cart_item_name('fw-semibold link-body-emphasis text-decoration-none d-block')),
+            array(_pg_st_cart_item_name('fw-semibold link-body-emphasis text-decoration-none text-break d-block')),
             _pg_st_cart_item_notes()
         )),
         _pg_st_el('div', 'col-6 col-sm-2', lang('Quantity'), array(_pg_st_cart_qty('form-control form-control-sm'))),
@@ -682,13 +684,15 @@ function _pg_st_shopping_cart()
                 _pg_st_el('div', 'col-4 col-sm-3', lang('Picture'), array(_pg_st_cart_item_picture('ratio ratio-1x1 rounded overflow-hidden bg-body-tertiary'))),
                 _pg_st_el('div', 'col-8 col-sm-9 d-flex flex-column', lang('Details'), array_merge(
                     array(_pg_st_el('div', 'd-flex justify-content-between align-items-start gap-2', lang('Name and Total'), array(
-                        _pg_st_cart_item_name('fw-semibold link-body-emphasis text-decoration-none'),
+                        _pg_st_cart_item_name('fw-semibold link-body-emphasis text-decoration-none text-break'),
                         _pg_st_value('span', 'fw-semibold text-nowrap', lang('Row Total'), lang('Amount'), '__item_total'),
                     ))),
                     _pg_st_cart_item_notes(),
-                    array(_pg_st_el('div', 'd-flex align-items-center gap-3 mt-auto pt-2', lang('Quantity and Remove'), array(
-                        _pg_st_cart_qty('form-control form-control-sm w-auto'),
-                        _pg_st_cart_remove(),
+                    // The box takes the column's width: left to itself a number
+                    // box is wider than the card on a phone.
+                    array(_pg_st_el('div', 'row gx-3 gy-2 align-items-center mt-auto', lang('Quantity and Remove'), array(
+                        _pg_st_el('div', 'col-6 col-sm-4 col-xl-3', lang('Quantity'), array(_pg_st_cart_qty('form-control form-control-sm'))),
+                        _pg_st_el('div', 'col-auto', lang('Remove'), array(_pg_st_cart_remove())),
                     )))
                 )),
             )),

@@ -352,17 +352,24 @@ function pg_cf_steps_script()
          . 'var save=function(){if(!store)return;var d={step:cur,who:who,v:{}};Array.prototype.forEach.call(form.elements,function(c){'
          . 'if(!keep(c))return;var l=d.v[c.name]||(d.v[c.name]=[]);'
          . 'if(c.type==="checkbox"||c.type==="radio"){if(c.checked)l.push(c.value);}'
-         . 'else if(c.tagName==="SELECT"){Array.prototype.forEach.call(c.options,function(o){if(o.selected)l.push(o.value);});}'
+         . 'else if(c.tagName==="SELECT"&&c.multiple){Array.prototype.forEach.call(c.options,function(o){if(o.selected)l.push(o.value);});}'
          . 'else{l.push(c.value);}});'
          . 'try{store.setItem(key,JSON.stringify(d));}catch(x){}if(restart)restart.hidden=false;};'
          . 'var drop=function(){if(!store)return;try{store.removeItem(key);}catch(x){}if(restart)restart.hidden=true;};'
+         // One control's kept answer: $l the values of its name, $n its place
+         // among the controls of that name. A ranking's pick lists share one
+         // name, each holding its own place; a kept option the list no
+         // longer has leaves the list as drawn.
+         . 'var put=function(c,l,n){if(c.type==="checkbox"||c.type==="radio"){c.checked=l.indexOf(c.value)!==-1;return;}'
+         . 'if(c.tagName==="SELECT"&&c.multiple){Array.prototype.forEach.call(c.options,function(o){o.selected=l.indexOf(o.value)!==-1;});return;}'
+         . 'if(n>=l.length)return;'
+         . 'if(c.tagName==="SELECT"&&!Array.prototype.some.call(c.options,function(o){return o.value===l[n];}))return;'
+         . 'c.value=l[n];};'
          . 'var load=function(){if(!store)return null;var d=null;try{d=JSON.parse(store.getItem(key)||"null");}catch(x){}'
          . 'if(!d||typeof d.v!=="object"||((d.who||"0")!=="0"&&d.who!==who))return null;var seen={};'
          . 'Array.prototype.forEach.call(form.elements,function(c){if(!keep(c)||!Object.prototype.hasOwnProperty.call(d.v,c.name))return;'
          . 'var l=d.v[c.name];if(!Array.isArray(l))return;'
-         . 'if(c.type==="checkbox"||c.type==="radio"){c.checked=l.indexOf(c.value)!==-1;}'
-         . 'else if(c.tagName==="SELECT"){Array.prototype.forEach.call(c.options,function(o){o.selected=l.indexOf(o.value)!==-1;});}'
-         . 'else{var n=seen[c.name]||0;seen[c.name]=n+1;if(n<l.length)c.value=l[n];}});'
+         . 'var n=seen[c.name]||0;seen[c.name]=n+1;put(c,l,n);});'
          . 'if(restart)restart.hidden=false;form.dispatchEvent(new Event("change"));return d;};'
          . 'var usable=function(c){return !c.disabled&&c.type!=="hidden"&&!c.closest("[hidden]:not(fieldset[data-pg-step])");};'
          // A step "Show this step if" hides (data-pg-rule-off) is left out

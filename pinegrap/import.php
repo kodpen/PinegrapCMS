@@ -554,7 +554,7 @@ if ($import === null) {
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
                 <td>' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td>' . (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? ''))) . '</td>
+                <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
 

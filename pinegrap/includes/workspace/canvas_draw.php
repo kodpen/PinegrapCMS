@@ -93,9 +93,7 @@ function ws_canvas_draw_now($message)
 
         // The font files its words lack, while the request has the time;
         // without them the canvas waits for a browser.
-        if (!empty(pg_image_draw_can()['text'])) {
-            pg_image_font_fetch_doc($doc, pg_image_font_until(10, pg_image_draw_limits()['seconds']));
-        }
+        pg_image_font_fetch_now($doc);
 
         $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
             return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);

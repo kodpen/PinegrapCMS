@@ -104,7 +104,27 @@ function test_erp_account_list_search()
 	pg_assert_true(in_array('-1', $where['params'], true));
 
 	$search = pg_erp_account_list_search(erp_account_list_test_context(array('credit_ready' => false)));
-	pg_assert_same(false, strpos(implode(' ', $search['columns']), 'credit_limit'));
+	pg_assert_same(false, strpos(json_encode($search['columns']), 'credit_limit'));
+}
+
+function test_erp_account_list_search_finds_the_phone_and_email()
+{
+	$search = pg_erp_account_list_search(erp_account_list_test_context());
+	$source = array('search' => $search);
+	$terms = pg_list_table_search_terms($source, '+90 532 000 00 01');
+
+	pg_assert_same(1, count($terms), 'a number typed with spaces is one word');
+
+	$where = pg_list_table_search_where($source, $terms);
+
+	pg_assert_contains(pg_sms_number_sql('erp_accounts.phone') . ' LIKE ?', $where['sql'], 'compared by its digits');
+	pg_assert_true(in_array('%5320000001%', $where['params'], true), 'however the number was stored');
+	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
+
+	$where = pg_list_table_search_where($source, pg_list_table_search_terms($source, 'ayse@example.com'));
+
+	pg_assert_contains('erp_accounts.email LIKE ?', $where['sql']);
+	pg_assert_contains('erp_accounts.phone LIKE ?', $where['sql']);
 }
 
 function test_erp_account_list_gap_search()

@@ -1039,19 +1039,32 @@
     };
 
     // The sanitized SVG from the server, made a layer; a refusal is shown.
+    // One after the other: each answer's ids are clear of those the document
+    // holds when it is asked for.
     Editor.prototype.importSvgRequest = function (body, name) {
         var self = this;
 
         body.action = 'svg_import';
-        this.request(body).then(function (r) {
+        this.svgImports = (this.svgImports || Promise.resolve()).then(function () {
             if (self.finished) {
-                return;
+                return null;
             }
 
-            if (!r || (r.status !== 'success') || !self.svgImport(r.svg, name || r.name || '')) {
-                self.showMessage((r && r.message) || t('importError'), true);
+            body.taken = Editor.svgWords.taken(self.doc);
+
+            return self.request(body);
+        }).then(function (r) {
+            if (self.finished) {
+                return null;
             }
-        }, function () {
+
+            if (!r || (r.status !== 'success')) {
+                self.showMessage((r && r.message) || t('importError'), true);
+                return null;
+            }
+
+            return self.svgImportAnswer(r, name || r.name || '');
+        }).catch(function () {
             self.showMessage(t('importError'), true);
         });
     };

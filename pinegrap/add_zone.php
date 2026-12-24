@@ -78,9 +78,14 @@ if (!$_POST || $errors) {
         $rates[$column] = pg_zone_form_rate($_POST[$column] ?? '');
     }
 
-    pg_store_zone_save(0, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
+    pg_store_zone_save(0, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id'], $products_given) or output_error('Query failed.');
 
     log_activity(lang(array('string'=>'shipping zone ({var:1}) was created','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
+
+    // The store's first zone went to the products made before it.
+    if ($products_given > 0) {
+        (new liveform('view_zones'))->add_notice(h(lang(array('string' => 'This is the first shipping zone, so the products made before it ship to it now: {var:1}.', 'vars' => array($products_given)))));
+    }
 
     // A zone saved with no country matches no address, whatever states it lists: the list says so.
     $no_member_notice = pg_zone_form_no_member_notice($values['allowed_countries'], $values['allowed_states']);

@@ -16,7 +16,7 @@ description: The customer card on a Workspace channel's Summary tab (CRM seams 3
 
 ## What does the build add, and what does it leave out?
 - Per row the screen its tag links to: `view_order.php`, `edit_erp_account.php`, `edit_erp_quote.php`, `edit_submitted_form.php`. A section is only there when the reader holds its right; a form only when its folder is open (summary rule), so no row carries an address the tag would not.
-- Days as `d.m.Y` (`ws_customer_date_text()`: a moment in the site's zone, a Y-m-d column taken as it is); "Valid until …" for a quote; `status_label` Passive (account) or Incomplete (form); a quote without a number goes by `#id`.
+- Days in the site's date order (`ws_customer_date_text()`, `workspace-dates-site-format.md`: a moment in the site's zone, a Y-m-d column taken as it is); "Valid until …" for a quote; `status_label` Passive (account) or Incomplete (form); a quote without a number goes by `#id`.
 - Left behind: `contact_id`, `user_ids`, `erp_account_ids` of the identity. Amounts and their texts pass through unchanged (integer minor units).
 
 ## What is "New cart quote"? (#3197)

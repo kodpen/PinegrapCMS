@@ -1206,11 +1206,18 @@
             return;
         }
         barcodeInput.disabled = true;
-        fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + accountParam(), { credentials: 'same-origin' })
+        var askedFor = accountParam();
+        fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + askedFor, { credentials: 'same-origin' })
             .then(function (response) {
                 return response.ok ? response.json() : { product: null };
             })
             .then(function (data) {
+                // The account changed meanwhile: the answer carries the terms
+                // and the zone's rate of the one before.
+                if (accountParam() !== askedFor) {
+                    scan(code);
+                    return;
+                }
                 barcodeInput.disabled = false;
                 if (data && data.product) {
                     markBarcode(false);
@@ -1242,14 +1249,16 @@
         if (!menu || !productsUrl) {
             return;
         }
+        // Whatever is typed ends the search before it, also a text too short
+        // to search with: its late answer would open a list for the old text.
+        var request = ++lookupRequest;
+        window.clearTimeout(lookupTimer);
+
         if (query.length < 2) {
             closeResults();
             return;
         }
 
-        var request = ++lookupRequest;
-
-        window.clearTimeout(lookupTimer);
         lookupTimer = window.setTimeout(function () {
             fetch(productsUrl + '?q=' + encodeURIComponent(query) + accountParam(), { credentials: 'same-origin' })
                 .then(function (response) {
@@ -1277,16 +1286,22 @@
         return (id > 0) ? ('&account_id=' + id) : '';
     }
 
-    // A new account moves the lines that took the zone's rate to the new
-    // account's zone; a rate typed by hand or the product's own stays.
-    function refreshZoneRates() {
-        if (!productsUrl) {
-            return;
-        }
-        var zoneRows = rows().filter(function (row) {
+    var zoneRequest = 0;
+
+    // The lines whose VAT rate is the zone's and not typed over since.
+    function zoneRows() {
+        return rows().filter(function (row) {
             return row.dataset.erpZoneRate === '1' && field(row, 'tax_rate');
         });
-        if (!zoneRows.length) {
+    }
+
+    // A new account moves the lines that took the zone's rate to the new
+    // account's zone; a rate typed by hand or the product's own stays. The
+    // lines are looked at again when the answer comes: a rate typed while it
+    // was on its way stays too, and an account chosen later has its own answer.
+    function refreshZoneRates() {
+        var request = ++zoneRequest;
+        if (!productsUrl || !zoneRows().length) {
             return;
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
@@ -1294,10 +1309,10 @@
                 return response.ok ? response.json() : null;
             })
             .then(function (data) {
-                if (!data || data.rate === undefined || data.rate === null) {
+                if (request !== zoneRequest || !data || data.rate === undefined || data.rate === null) {
                     return;
                 }
-                zoneRows.forEach(function (row) {
+                zoneRows().forEach(function (row) {
                     field(row, 'tax_rate').value = trimNumber(Number(data.rate).toFixed(3));
                 });
                 recalc();
@@ -1433,6 +1448,9 @@
         }
 
         var currency = currencySelect.value;
+        // Every call ends the request before it, also one that asks nothing:
+        // the late answer would fill the box with another currency's rate.
+        var request = ++rateRequest;
 
         if (!currency || currency === baseCurrency) {
             // The base has no rate; a rate left over from another currency
@@ -1450,23 +1468,25 @@
             return;
         }
 
+        // The rate of the date before does not wait in the box for the
+        // answer: a form saved meanwhile would send it as a typed one. Empty,
+        // the server takes the recorded rate of the date itself.
+        rateInput.value = '';
+        rateInput.removeAttribute('data-erp-rate-auto');
+
         var date = issueDateInput ? isoDate(issueDateInput.value) : '';
-        var request = ++rateRequest;
 
         fetch(rateUrl + '?currency=' + encodeURIComponent(currency) + (date ? ('&date=' + encodeURIComponent(date)) : ''), { credentials: 'same-origin' })
             .then(function (response) {
                 return response.ok ? response.json() : null;
             })
             .then(function (data) {
-                if (request !== rateRequest || !rateInput) {
+                if (request !== rateRequest) {
                     return;
                 }
                 if (data && data.found) {
                     rateInput.value = data.rate;
                     rateInput.setAttribute('data-erp-rate-auto', '1');
-                } else if (rateInput.getAttribute('data-erp-rate-auto') === '1') {
-                    rateInput.value = '';
-                    rateInput.removeAttribute('data-erp-rate-auto');
                 }
             })
             .catch(function () {});
@@ -1698,7 +1718,10 @@
     }
 
     if (rateInput) {
+        // Typing ends the request that is on its way: its answer would write
+        // over what is typed.
         rateInput.addEventListener('input', function () {
+            rateRequest++;
             rateInput.removeAttribute('data-erp-rate-auto');
         });
     }

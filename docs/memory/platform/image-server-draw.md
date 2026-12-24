@@ -9,7 +9,7 @@ module: image_draw
 - Drawn: rectangles, ellipses, lines (fill, stroke, dashes, round corners, mirror); text in a font the server has a file of; Bootstrap icons; pictures (PNG, JPEG, WebP) from files the caller answers for; svg layers through librsvg; data layers given a reader of their rows (`image-server-draw-data.md`).
 - The rest leaves the document to a browser: another layer kind, any unknown non-empty field or fill value (a shadow, a warp, a blend, a gradient), a system font list (`sans`, `serif`: it differs per reader), a face the font link does not load (upright 300 to 900, italic 400/700), a letter the file lacks.
 - Text only in Latin, Greek, Cyrillic and signs (`pg_image_draw_text_plain()`): no shaped or right-to-left script, no combining mark, no emoji. Roboto lacks `→`, so a text with it waits.
-- Font files: `data/fonts/<family>-<weight>[i].ttf` (the editor's font folder), else the bundled Roboto in `assets/fonts/roboto/`. Drawing fetches nothing; the job and an agent's save do first (`image-server-draw-font-fetch.md`).
+- Font files: `data/fonts/<family>-<weight>[i].ttf` (the editor's font folder), else the bundled Roboto in `assets/fonts/roboto/`. Drawing fetches nothing; its callers may first (`image-server-draw-font-fetch.md`).
 
 ## How is an svg layer read?
 - Only through ImageMagick's in-process librsvg reader, forced with `setFormat('RSVG')`. Never `SVG` (it starts `inkscape` through `/bin/sh`) nor `MSVG` (ImageMagick's own, draws badly).

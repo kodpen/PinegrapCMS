@@ -156,7 +156,15 @@ foreach (
 
     $sends_count = $sends_counts[$sends_tile[1]];
     $sends_unread = $sends_unread || ($sends_count === null);
-    $sends_figures[] = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3]);
+    $sends_figure = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3]);
+
+    // These two count every message kept, the list opens on seven days: a
+    // mail server that refused for weeks left "Failed 93" over an empty list.
+    if (((int) $sends_count > 0) && in_array($sends_tile[1], array('failed', 'uncertain'), true)) {
+        $sends_figure['url'] = pg_messages_sends_url(array('state' => $sends_tile[1], 'period' => '90') + pg_messages_sends_defaults());
+    }
+
+    $sends_figures[] = $sends_figure;
 }
 
 // The toolbar as the drawing has it: search, the channel as a segmented

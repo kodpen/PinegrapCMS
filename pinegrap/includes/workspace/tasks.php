@@ -2140,7 +2140,7 @@ function ws_tasks_view_counts($viewer, $filters, $scopes)
         'pressed'          => (string) ($filters['scope'] ?? 'mine'),
         'department_id'    => $department,
         'my_departments'   => $my_departments,
-        'lead_departments' => $board ? array() : ws_lead_departments($me),
+        'lead_departments' => $board ? array() : ws_lead_task_departments($me),
         'board'            => $board,
         'readable'         => $readable,
         'agents'           => ws_tasks_agent_channels(),

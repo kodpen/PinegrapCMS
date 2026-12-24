@@ -339,6 +339,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_wtable_row_flow();        // 11.0.350
 	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 	upgrade_2026_11_0_session_kind();           // 11.0.352
+	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
 
 }
 
@@ -12109,5 +12110,16 @@ function upgrade_2026_11_0_session_kind() {
 	install_add_index('auth_tokens', 'idx_user_kind', "INDEX idx_user_kind (user_id, kind)");
 
 	install_note(lang('Each sign-in now records that it is a website session. Nobody is signed out.'));
+
+}
+
+// 11.0.353 - An index on an e-mail campaign's send time
+// (email_campaigns.start_time): Communication › Sends reads an automatic
+// message with a delay by the day it goes out.
+function upgrade_2026_11_0_campaign_start_index() {
+
+	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
+
+	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
 
 }
