@@ -282,4 +282,10 @@ function test_erp_gift_card_order_has_no_cost_line()
 {
 	pg_assert_same(array(), erp_order_profit_card_lines(array('cost_product' => 0), array(), false));
 	pg_assert_same(1, count(erp_order_profit_card_lines(array('cost_product' => 0), array())));
+
+	// The fee of the card's sale says what it is; beside goods it is any order's fee.
+	$fee = array(array('kind' => 'payment', 'source' => 'gateway', 'amount' => 330));
+	pg_assert_same(array(array('kind' => 'payment', 'amount' => 330, 'sources' => array('gateway', 'gift_card'))), erp_order_profit_card_lines(array('cost_payment' => 330), $fee, false));
+	pg_assert_same(array('gateway'), erp_order_profit_card_lines(array('cost_payment' => 330), $fee)[1]['sources']);
+	pg_assert_true(erp_order_profit_source_label('gift_card') !== '');
 }

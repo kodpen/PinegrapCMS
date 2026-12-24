@@ -13,8 +13,9 @@ description: A sold gift card in Profit and loss, Profitability and an order's P
 
 ## What does an order with a card on it show?
 - Card and goods: the goods, the discount's part on them, the shipping and other charges; the card's own cost (a plastic card's stock move) is left out with it.
-- A card alone: revenue 0, cost 0, state `final`, no margin; Profitability and the P&L do not count it among their orders. The Profit card says the card is not in the figures.
-- The fee paid on the card's sale is a cost of that order: Profitability puts the card's share of it on "Lines without a product", never on the goods beside it. The P&L holds no order's payment fees.
+- A card alone: revenue 0, cost 0, state `final`, no margin; the P&L does not count it among its orders, nor does Profitability unless it has a cost such as a payment fee. The Profit card says the card is not in the figures.
+- The payment fee of the card's sale was really paid, so it stays a cost of that order on the day it was taken: Profitability puts the card's share of it on "Lines without a product", never on the goods beside it. An order of a card alone shows it as a small loss, and its Profit card names it "payment fee of a gift card sale". The P&L holds no order's payment fees.
+- Left open: the fee is not moved to the day the card is spent.
 
 ## What of a refund?
 - `orders.refunded_amount` does not say what it was for, so it comes off every line by its share, the card's too: an order of a card alone given back changes nothing, a mixed one loses the goods' share. An invoiced mixed order follows its return document in the P&L, so the two can differ there.

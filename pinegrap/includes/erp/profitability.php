@@ -996,7 +996,7 @@ function erp_profitability_workbook($report, $accounts, $path)
 
     foreach ($report['groups'] as $group) {
         $name = erp_profitability_product_name($group, $report['products']);
-        $state = ((int) $group['incomplete'] > 0) ? lang('Incomplete') : (((int) $group['estimate'] > 0) ? lang('Estimate') : '');
+        $state = ((int) $group['incomplete'] > 0) ? lang('Incomplete') : (((int) $group['estimate'] > 0) ? lang('Estimated') : '');
         $product_rows[] = array_merge(array(
             (string) $name['sku'],
             (string) $name['title'],
