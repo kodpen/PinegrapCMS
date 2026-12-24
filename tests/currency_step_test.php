@@ -743,3 +743,33 @@ function test_currency_step_part_wiring()
 		}
 	}
 }
+
+// A renewal split from its amount alone: no line of before comes to it, or
+// today's price is not known (a subscription in another currency than the
+// shop's).
+function test_currency_step_renewal_split()
+{
+	$first = array('price' => '199900', 'quantity' => '1', 'tax_total' => '20000', 'tax_rate' => '10.000');
+
+	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), array('today' => array('price' => '180000', 'rate' => 10.0, 'step' => 100)) + $first);
+	pg_assert_same(array(215500, 21500, 237000), array($split['price'], $split['tax'], $split['total']), 'at today\'s rate');
+
+	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), $first);
+	pg_assert_same(array(215400, 21600, 237000), array($split['price'], $split['tax'], $split['total']), 'the first order\'s line moved to the amount');
+
+	// Three pieces: the price never takes more than the amount holds.
+	$free = array('price' => '100000', 'quantity' => '3', 'tax_total' => '0');
+	$split = pg_subscription_renewal_figures(array('amount' => 200000, 'currency' => 'KRW'), $free);
+	pg_assert_same(array(66600, 199800, 200), array($split['price'], $split['subtotal'], $split['tax']));
+
+	// The line's own amount, and one charged in hundredths before.
+	$split = pg_subscription_renewal_figures(array('amount' => 219900, 'currency' => 'JPY'), $first);
+	pg_assert_same(array(199900, 20000), array($split['price'], $split['tax']));
+	$old = pg_subscription_renewal_figures(array('amount' => 237045, 'currency' => 'JPY'), $first);
+	pg_assert_same(215486, $old['price'], 'an amount in hundredths keeps its figures');
+
+	foreach (array('USD', 'EUR', 'KWD', '') as $code) {
+		$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => $code), $first);
+		pg_assert_same(array(215445, 21555), array($split['price'], $split['tax']), $code);
+	}
+}
