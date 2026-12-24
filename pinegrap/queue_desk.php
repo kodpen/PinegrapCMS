@@ -19,6 +19,12 @@
 
 include('init.php');
 
+// The live part's read is told that the sign-in ended; the whole screen goes
+// on to the sign-in page.
+if (empty($_SESSION['sessionuserid'])) {
+    pg_waiting_desk_end_reading($_GET);
+}
+
 $user = validate_user();
 
 if (!pg_waiting_ready()) {
@@ -28,6 +34,7 @@ if (!pg_waiting_ready()) {
 $qd_scope = pg_waiting_user_desk_scope($user);
 
 if ($qd_scope === false) {
+    pg_waiting_desk_end_reading($_GET);
     output_error(lang('Access denied'), 403);
 }
 
@@ -45,6 +52,7 @@ if ($qd_place === null) {
 }
 
 if (!pg_waiting_desk_scope_allows($qd_scope, $qd_id)) {
+    pg_waiting_desk_end_reading($_GET);
     output_error(lang('Access denied'), 403);
 }
 
@@ -306,10 +314,12 @@ echo pg_page_shell(array(
     ' . $liveform->get_messages() . '
     ' . (($qd_tabs !== '') ? pg_screen_toolbar(array('view' => $qd_tabs)) : '') . '
     <form id="qd_form" action="queue_desk.php" method="post">' . get_token_field() . '<input type="hidden" name="place" value="' . $qd_id . '"></form>
+    ' . pg_waiting_desk_lines('queue_desk.php?place=' . $qd_id) . '
     <div data-pg-desk-live="queue_desk.php?place=' . $qd_id . '&amp;part=live" aria-live="polite">' . $qd_live . '</div>
     ' . $qd_transfer . '
 </main>
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/queue_place.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/queue_place.js') . '"></script>
+<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/queue_reads.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/queue_reads.js') . '"></script>
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/queue_desk.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/queue_desk.js') . '"></script>
 ' . output_footer();
 

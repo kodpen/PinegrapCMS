@@ -72,7 +72,7 @@ function test_marina_requests_pages_and_widgets()
 	$d = _test_mnr_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('berth_request', 'request_view', 'my_requests', 'staff_requests', 'privacy',
-		'email_request_new', 'email_request_received', 'email_reply',
+		'email_request_new', 'email_request_received', 'email_reply', 'email_comment',
 		'charter_enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
 		'email_enquiry_new', 'email_enquiry_received'), array_keys($d['pages']));
 	$folders = array('berth_request' => 'public', 'privacy' => 'public', 'charter_enquiry' => 'public',

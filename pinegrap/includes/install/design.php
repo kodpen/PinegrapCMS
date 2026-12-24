@@ -40,6 +40,9 @@ function pg_install_ui_design_templates()
         }
 
         unset($template);
+        // A template read whole leaves circular references behind (some 4 MB
+        // each), which an older PHP keeps past the limit.
+        gc_collect_cycles();
     }
 
     $custom = array();

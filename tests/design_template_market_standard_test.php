@@ -98,7 +98,7 @@ function _test_market_std_page_keys()
 		'shop', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'sellers', 'seller', 'seller_new',
 		'apply', 'application_view', 'my_applications', 'staff_applications',
-		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply',
+		'help', 'help_view', 'my_help', 'staff_help', 'privacy', 'email_reply', 'email_comment',
 		'my_account', 'staff', 'staff_directory', 'staff_entry', 'blog_new', 'login', 'register', 'set_password', 'logout',
 		'profile', 'change_password', 'email_preferences', 'address_book', 'forgot_password',
 	);
@@ -202,7 +202,7 @@ function test_market_standard_contact_newsletter_and_threads()
 	// reply e-mail of the requests part.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page => $widget) {
 		$p = _test_market_std_page($page);
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
+		pg_assert_same(($page === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page, $w[$widget]['page']);

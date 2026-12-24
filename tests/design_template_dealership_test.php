@@ -103,7 +103,7 @@ function _test_dl_page_keys()
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
 		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
-		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
+		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply', 'email_comment',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

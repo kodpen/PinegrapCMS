@@ -13,7 +13,7 @@ module: calendar_month
 
 ## What stays as it was?
 - The table's markup and its size; a star an event, no names.
-- The site's classic calendar page draws an event on its first day only: an open behaviour question (`site-calendar-view-hunt.md`), not decided here.
+- The site's classic calendar page draws an event on each of its days too: `calendar-classic-page-days.md`.
 
 Tests: `tests/calendar_month_test.php`.
 

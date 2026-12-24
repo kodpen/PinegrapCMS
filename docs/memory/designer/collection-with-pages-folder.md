@@ -7,7 +7,7 @@ description: Where "New collection with pages" (DO23) puts what it makes: the co
 - Architect (2026-11-26, agent channel request 3011): by a private folder, as the templates' collection forms ("blog_new", "dish_new") sit in their template's private folder.
 - Architect (2026-12-01, #12751): a folder made new is named "Content collections" (Turkish "İçerik koleksiyonları"), through `lang()`. Not "Collections": that key is the ERP's word for payments received, so it showed "Tahsilatlar" / "Zahlungseingänge".
 - Found first by the pages, not the name (`pg_coll_pages_folder_by_pages()`): the private folder directly under the top folder, outside the recycle bin, holding the most collection pages (a tie goes to the older one). So a site whose folder is "Tahsilatlar", in another language or renamed by hand keeps one folder.
-- Else the private "Content collections" folder directly under the top folder; else one is made by that name, the way `pg_page_draft_folder_id()` makes the Drafts folder.
+- Else the private "Content collections" folder directly under the top folder, named so in any offered language (`pg_lang_wordings()`); else one is made by that name, the way `pg_page_draft_folder_id()` makes the Drafts folder.
 - The code renames no folder: a site keeps "Tahsilatlar" until a person renames it. No config column and no schema change.
 - A folder that is not private is not taken; one in the recycle bin is not taken.
 

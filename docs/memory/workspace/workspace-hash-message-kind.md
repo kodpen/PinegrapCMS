@@ -12,7 +12,7 @@ description: The Message kind of the # list (PR #14696): a message of the box's 
 - Panel action `ws_message_ref_search` (q, channel_id) → `ws_message_ref_search($viewer, $query, $channel_id)` in `includes/workspace/message_refs.php`.
 - The box's channel must be readable (`ws_can_read_channel()`) before any message is read; else nothing.
 - Digits, with or without `#` (`ws_ref_search_number()`): the message with that number, then the channel's messages whose number starts with them, newest first; eight rows.
-- Words: `ws_message_search()` narrowed to the channel (its discussions too); eight rows. Nothing typed: the channel's ten latest.
+- Words: `ws_message_search()` narrowed to the channel (its discussions too); eight rows. They are found over a line end, doubled blanks and bold marks, as Ctrl+K finds them (`ws_palette_text_sql()`, #19525); on 7,000 messages the query takes 85 ms, with a Turkish i in the words 175 ms (30 and 60 before). Nothing typed: the channel's ten latest.
 - Every row goes through `ws_message_refs_resolve()`; only those it shows are kept (`ws_message_ref_search_rows()`): a message of a channel the reader does not read, a deleted one, one the reader deleted for themselves and a system line ("… joined the channel", kind `system`; the latest and the number queries skip it in SQL too) are left out. A row is the tag's `message` (id, channel_id, place, sender, time, kind, file_kind, poll, text).
 
 ## How is a row drawn?

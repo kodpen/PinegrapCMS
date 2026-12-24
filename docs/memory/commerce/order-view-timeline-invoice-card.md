@@ -24,11 +24,11 @@ description: Order view timeline events/sources, readonly form/gift-card blocks,
 ## What does a cancelled order show?
 - Its checkout estimates (Estimated shipping, Estimated delivery) are left out by `pg_sw_order_steps_settled()`; a Shipped or Delivered step a record backs stays (#12872).
 
-## Where is the printable invoice?
-- `order_invoice_print.php` behind `__order_invoice_pdf_url` (flag `can_print_invoice`): `order-invoice-print.md`.
+## Where is the printed order summary?
+- `order_invoice_print.php` behind `__order_invoice_pdf_url` (flag `can_print_invoice`): `order-invoice-print.md`, `order-summary-sheet.md`.
 
 ## Which blocks are read-only, and how is the card masked? (2026.1.30 legacy parity)
-- Readonly blocks `_pg_render_order_item_form_data_readonly()` / `_pg_render_order_item_gift_card_readonly()`; tokens `__item_form_data_html`, `__item_gift_card_html`. If the designer did not place the token, it is appended to the line end (same pattern as shopping_cart).
+- Readonly blocks `_pg_render_order_item_form_data_readonly()` / `_pg_render_order_item_gift_card_readonly()`; tokens `__item_form_data_html`, `__item_gift_card_html`. If the designer did not place the token, it is appended to the line end.
 - Value semantics match legacy `get_submitted_product_form_content_with_form_fields()`: multiple values joined with a comma, `wysiwyg` fields are NOT escaped.
 - `_pg_mask_order_card_number()`: `orders.card_number` can be already masked (starts with `*`), encrypted (>16 chars, opened by `decrypt_credit_card_number()`; only the legacy mcrypt form is unreadable on PHP 7.2+) or plain. Resolution order as in `get_order_receipt.php`. The BIN prefix is printed ONLY if actually available. Tokens `__card_number_masked` / `__card_type`, flags `has_card_number` / `has_card_type`.
 

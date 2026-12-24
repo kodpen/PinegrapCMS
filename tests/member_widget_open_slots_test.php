@@ -79,7 +79,7 @@ function test_member_renderers_wiring()
 {
 	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$account = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
-	pg_assert_same(2, substr_count($widgets, 'pg_member_keep_designed_rules($tree, $rules_html);'), 'registration and membership');
+	pg_assert_same(1, substr_count($widgets, 'pg_member_keep_designed_rules($tree, $rules_html);'), 'registration; the membership form asks for no password');
 	pg_assert_same(2, substr_count($account, 'pg_member_keep_designed_rules($tree, $rules_html);'), 'change and set password');
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'signin_buttons'  => function_exists('pg_signin_canvas_sample') ? pg_signin_canvas_sample() : '',", $screen);

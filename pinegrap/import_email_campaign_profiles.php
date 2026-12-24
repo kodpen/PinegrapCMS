@@ -33,6 +33,7 @@ validate_email_access($user);
 // A site with no profile left has no profile screens: the flows they
 // became are on the Automatic sends tab.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
 pg_profile_flow_screen_go();
 
 include_once('liveform.class.php');
@@ -462,6 +463,7 @@ if (!$_POST) {
                     last_modified_timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . e($id) . "'");
             
+            pg_campaign_present_refresh_profile($id);
             $updated_count++;
 
         // Otherwise an existing campaign profile was not found, so create a new one.

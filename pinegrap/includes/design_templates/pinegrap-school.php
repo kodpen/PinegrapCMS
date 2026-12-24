@@ -214,7 +214,7 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.2.4',
+    'version'     => '2.2.5',
     // Switched on at the first Publish where they are off: the designed
     // forms (events, applications, visits), the calendars (the school
     // calendar's term dates and days), the courses (home learning) and the

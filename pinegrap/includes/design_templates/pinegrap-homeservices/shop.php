@@ -58,7 +58,6 @@ $catalog = array(
         lang('A care plan runs for a year from the order; book each of its visits on the days that suit you.'),
         lang('A plan renewed yearly is charged again each year until you cancel it under My Account.'),
         lang('A gift card is sent by e-mail within one working day of the order, with its code, and is valid for a year.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'plans' => array(

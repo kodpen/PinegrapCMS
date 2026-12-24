@@ -10,7 +10,7 @@ module: contact_of_person
 
 ## What was fixed?
 - The confirmation link of a new address moved every contact of the shared one, the rest of the family included. The contact it names moves now, with the same person's others (`email-preferences-address-proof.md`).
-- A booking's messages, its flows and surveys, and a form's "New customer" step took the oldest contact of the address: "Hi Mehmet" on Zeynep's booking, and none at all when Mehmet had unsubscribed. They ask for the person now ([[contact-of-person]]).
+- A booking's messages, its flows and surveys, and a form's "New customer" step took the oldest contact of the address: "Hi Mehmet" on Zeynep's booking, and none at all when Mehmet had unsubscribed. They ask for the person now ([[contact-of-person]]), and so do Edit Booking's "Customer card", marketplace orders and new mail conversations (#19669).
 - Walk-in queue, "I have a booking": one phone with two bookings today gave the nearest one, whoever typed the form (`commerce/walk-in-queue-arrivals.md`).
 
 ## What read clean?
@@ -21,7 +21,6 @@ module: contact_of_person
 
 ## What was left?
 - #19094: a signed-in member who changes the address on Email Preferences still moves everybody on it.
-- #19095: Edit Booking's "Customer card", marketplace orders and new mail conversations still take the oldest contact.
 - #19096, a decision: Contacts, "Merge" makes one contact of people with different first names.
 - Neither walked nor read: reviews, gift cards, event tickets, courses, the Workspace customer card. What goes by account (points, store credit, wish list, address book, order history) was taken from the earlier hunts.
 

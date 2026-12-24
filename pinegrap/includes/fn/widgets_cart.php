@@ -4197,7 +4197,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
+        // A layout saved without the gift card code box gets it here.
+        $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
+        if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
         _eo_apply_section_bindings($tree_decoded_for_eo, $sections_html);
 
         // The opt_in_displayed field the system screens post, added only
@@ -4211,6 +4214,16 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if ($_eo_sms_box && _eo_tree_asks_opt_in($tree_decoded_for_eo, 'opt_in_sms')) {
             $_eo_opt_in_marker .= '<input type="hidden" name="opt_in_sms_shown" value="1">';
         }
+        // The order's code as the offer code box shows it, '' while the design
+        // draws no box the server fills: a box that comes back unchanged takes
+        // no code off (pg_express_order_code_untouched()).
+        $_eo_opt_in_marker .= '<input type="hidden" name="special_offer_code_drawn" value="'
+            . (($order_id > 0) && $_eo_lf && _eo_tree_asks_opt_in($tree_decoded_for_eo, 'special_offer_code')
+                ? h((string)db_value("SELECT special_offer_code FROM orders WHERE id = '" . (int)$order_id . "'")) : '') . '">';
+        // Whether the page draws "Update my contact info": an unticked box
+        // posts nothing, as a page without it does.
+        $_eo_opt_in_marker .= '<input type="hidden" name="update_contact_displayed" value="'
+            . (_eo_tree_asks_opt_in($tree_decoded_for_eo, 'update_contact') ? 'true' : 'false') . '">';
 
         // ── 1b. Split off any recipient_loop_area BEFORE the field-bindings
         // walker runs. The walker takes a single ship_rid and rewrites every

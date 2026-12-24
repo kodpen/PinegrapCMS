@@ -32,10 +32,12 @@
 //   config  the #pg-chat-config settings; read from the page when absent
 //   frame   in the Workspace's frame: href(key) a row's address, current
 //           the key of the open talk, count(n) the unread conversations,
-//           rows(n) the conversations listed, ai false leaves AI Chat out,
-//           leave() back from a talk; chat ('ai' or an id) and withUser
-//           the talk to open
-// Returns { filter(text) } for the list, or null when it cannot mount.
+//           rows(n, pickable) the conversations listed and whether one of
+//           them can be picked, picking(on) the "Select" mode went on or
+//           off, ai false leaves AI Chat out, leave() back from a talk;
+//           chat ('ai' or an id) and withUser the talk to open
+// Returns { filter(text), picking(), pick(on) } for the list, or null when
+// it cannot mount.
 function pgChatMount(options) {
     'use strict';
 
@@ -80,6 +82,8 @@ function pgChatMount(options) {
         listBody: null,         // the list view's row container, kept between ticks
         listTab: '',            // the tab listBody was drawn for
         focusAfterList: '',     // focus key to take once the list rows arrive
+        conversations: [],      // the list's last answer
+        pick: null,             // the "Select" mode: { items, query, busy, bar }
         timers: { list: null, conversation: null }
     };
 
@@ -622,6 +626,10 @@ function pgChatMount(options) {
         if (frame) {
             var rows = el('div', 'pg-chat-frame-rows');
 
+            if (state.pick) {
+                listPane.appendChild(pickBar());
+            }
+
             listPane.appendChild(rows);
             state.listBody = rows;
             state.listTab = state.tab;
@@ -671,6 +679,19 @@ function pgChatMount(options) {
         header.appendChild(soundButton);
 
         if (state.tab !== 'online') {
+            var pickButton = el('button', 'pg-icon-button pg-icon-button-sm pg-chat-pick-toggle');
+            pickButton.type = 'button';
+            pickButton.title = STR.pick;
+            pickButton.setAttribute('aria-label', STR.pick);
+            pickButton.setAttribute('aria-pressed', state.pick ? 'true' : 'false');
+            pickButton.setAttribute('data-pg-chat-key', 'pick');
+            pickButton.hidden = !state.pick && !anyPickable();
+            pickButton.appendChild(el('i', 'bi bi-check2-square'));
+            pickButton.addEventListener('click', function () {
+                setPicking(!state.pick);
+            });
+            header.appendChild(pickButton);
+
             var newButton = el('button', 'pg-icon-button pg-icon-button-sm rounded-circle');
             newButton.type = 'button';
             newButton.title = STR.new_conversation;
@@ -704,6 +725,10 @@ function pgChatMount(options) {
         search.appendChild(searchField);
         listPane.appendChild(search);
 
+        if (state.pick && (state.tab !== 'online')) {
+            listPane.appendChild(pickBar());
+        }
+
         var body = el('div', 'pg-chat-body ws-side-scroll');
         listPane.appendChild(body);
         state.listBody = body;
@@ -727,7 +752,9 @@ function pgChatMount(options) {
     // sides are read with the panel's fold, whatever language the page is in.
     function applyFilter() {
         var body = state.listBody;
-        var query = window.pgFoldTR(state.query.replace(/^\s+|\s+$/g, ''));
+        // The frame's own search field stands in the "Select" mode's bar.
+        var typed = (state.pick && state.pick.query) ? state.pick.query : state.query;
+        var query = window.pgFoldTR(typed.replace(/^\s+|\s+$/g, ''));
         var shown = 0;
 
         if (!body) {
@@ -750,6 +777,392 @@ function pgChatMount(options) {
         if (none) {
             none.hidden = !query || shown > 0;
         }
+
+        if (state.pick) {
+            refreshPickBar();
+        }
+    }
+
+    // ── Several conversations at once ───────────────────────────────────
+    // The "Select" mode: the rows take ticks instead of opening, a bar over
+    // them holds "Select all shown", the number picked, Close and Delete.
+    // A pick keeps the last line the row showed when it was ticked: the
+    // server leaves out a conversation with a later one, or one somebody is
+    // in now, and the result names it.
+
+    // How many conversations one request carries (PG_CHAT_MANY_LIMIT).
+    var PICK_MAX = 500;
+
+    function fill(text, value, second) {
+        return String(text || '').replace('%n', value).replace('%s', value).replace('%m', second);
+    }
+
+    function anyPickable() {
+        return state.conversations.some(function (conversation) { return !!conversation.can_manage; });
+    }
+
+    function pickedIds() {
+        return state.pick ? Object.keys(state.pick.items).map(Number) : [];
+    }
+
+    // The ticks of the rows on the screen: what a search hides is not shown.
+    function shownPicks() {
+        return Array.prototype.filter.call(state.listBody ? state.listBody.querySelectorAll('.pg-chat-pick-box') : [], function (box) {
+            return !box.disabled && !box.closest('[data-pg-chat-search]').hidden;
+        });
+    }
+
+    function setPicked(conversation, on) {
+        if (on) {
+            state.pick.items[conversation.id] = {
+                seen: conversation.last_message_id || 0,
+                title: conversation.title || '',
+                account: conversation.channel !== 'site'
+            };
+        } else {
+            delete state.pick.items[conversation.id];
+        }
+    }
+
+    function setPicking(on) {
+        if (!hasList || (state.pick && state.pick.busy) || (!!state.pick === !!on)) {
+            return;
+        }
+
+        state.pick = on ? { items: {}, query: '', busy: false, bar: null } : null;
+        renderListView({ conversations: state.conversations });
+
+        if (frame && (typeof frame.picking === 'function')) {
+            frame.picking(!!on);
+        }
+
+        // On, the group's first control is read with the mode's name; off,
+        // the button that opened it (the frame's list focuses its own).
+        focusKey(on ? 'pick-all' : 'pick');
+    }
+
+    function pickBar() {
+        var bar = el('div', 'pg-chat-pick');
+        var parts = {};
+
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', STR.pick);
+        // The phone's menu stays open while the bar is used.
+        bar.setAttribute('data-pg-menu-hold', '');
+
+        var line = el('div', 'pg-chat-pick-line');
+        var allLabel = el('label', 'pg-chat-pick-all');
+
+        parts.all = el('input', 'check');
+        parts.all.type = 'checkbox';
+        parts.all.setAttribute('data-pg-chat-key', 'pick-all');
+        parts.all.addEventListener('change', function () {
+            var on = parts.all.checked;
+
+            shownPicks().forEach(function (box) {
+                if (box.checked !== on) {
+                    box.checked = on;
+                    box._pgPick(on);
+                }
+            });
+            refreshPickBar();
+        });
+        allLabel.appendChild(parts.all);
+        allLabel.appendChild(el('span', '', STR.pick_all));
+        line.appendChild(allLabel);
+
+        parts.count = el('span', 'pg-chat-pick-count');
+        parts.count.setAttribute('role', 'status');
+        line.appendChild(parts.count);
+        bar.appendChild(line);
+
+        // The frame's list has no search field of its own.
+        if (frame) {
+            var field = el('div', 'pg-input pg-input-sm');
+            var input = el('input');
+
+            input.type = 'search';
+            input.placeholder = STR.search;
+            input.setAttribute('aria-label', STR.search);
+            input.setAttribute('data-pg-chat-key', 'pick-search');
+            input.value = state.pick.query;
+            input.addEventListener('input', function () {
+                if (state.pick) {
+                    state.pick.query = input.value;
+                    applyFilter();
+                }
+            });
+            field.appendChild(input);
+            bar.appendChild(field);
+        }
+
+        var acts = el('div', 'pg-chat-pick-acts');
+
+        function act(key, className, iconClass, text, name, onClick) {
+            var node = el('button', className);
+
+            node.type = 'button';
+            node.title = name;
+            node.setAttribute('aria-label', name);
+            node.setAttribute('data-pg-chat-key', key);
+
+            if (iconClass) {
+                node.appendChild(el('i', 'bi ' + iconClass));
+            }
+
+            node.appendChild(document.createTextNode(text));
+            node.addEventListener('click', onClick);
+            acts.appendChild(node);
+
+            return node;
+        }
+
+        parts.close = act('pick-close', 'pg-button pg-button-sm', 'bi-check2-circle', STR.close, STR.pick_close, function () { askMany('close'); });
+        parts.remove = act('pick-delete', 'pg-button pg-button-danger pg-button-sm', 'bi-trash', STR.delete, STR.pick_delete, function () { askMany('delete'); });
+        parts.done = act('pick-done', 'pg-button pg-button-quiet pg-button-sm pg-chat-pick-done', '', STR.pick_done, STR.pick_done, function () { setPicking(false); });
+        bar.appendChild(acts);
+
+        // What the last run did: read out when it is written.
+        parts.result = el('div', 'pg-chat-pick-result');
+        parts.result.setAttribute('role', 'status');
+        bar.appendChild(parts.result);
+
+        state.pick.bar = parts;
+
+        return bar;
+    }
+
+    function refreshPickBar() {
+        if (!state.pick || !state.pick.bar) {
+            return;
+        }
+
+        var bar = state.pick.bar;
+        var count = pickedIds().length;
+        var shown = shownPicks();
+        var on = shown.filter(function (box) { return box.checked; }).length;
+        var text = fill(STR.pick_count, count);
+
+        bar.all.checked = shown.length > 0 && on === shown.length;
+        bar.all.indeterminate = on > 0 && on < shown.length;
+        // On with no row left too: a control turned off drops the focus.
+        bar.all.disabled = state.pick.busy;
+        bar.close.disabled = state.pick.busy || !count;
+        bar.remove.disabled = state.pick.busy || !count;
+        bar.done.disabled = state.pick.busy;
+
+        // Written only when it changes, or each tick would read it again.
+        if (bar.count.textContent !== text) {
+            bar.count.textContent = text;
+        }
+    }
+
+    // A row of the mode: a label, so a click anywhere on it ticks it. A
+    // conversation the person may not manage keeps its row, its tick off.
+    function pickRow(conversation) {
+        var row = el('label', (frame ? 'ws-channel-link no-popover ' : 'pg-chat-row ') + 'pg-chat-pick-row' + (conversation.unread ? ' pg-chat-row-unread' : ''));
+        var box = el('input', 'check pg-chat-pick-box');
+
+        box.type = 'checkbox';
+        box.checked = !!state.pick.items[conversation.id];
+        box.disabled = state.pick.busy || !conversation.can_manage;
+        box.setAttribute('data-pg-chat-key', 'pick:' + conversation.id);
+        box._pgPick = function (on) { setPicked(conversation, on); };
+        box.addEventListener('change', function () {
+            box._pgPick(box.checked);
+            refreshPickBar();
+        });
+
+        if (!conversation.can_manage) {
+            row.title = STR.pick_denied;
+            box.setAttribute('aria-description', STR.pick_denied);
+        }
+
+        row.appendChild(box);
+
+        if (!frame) {
+            row.appendChild(avatarNode(conversation.peer, conversation.title));
+        }
+
+        var main = el('span', 'pg-chat-pick-main');
+        var nameLine = el('span', 'pg-chat-pick-name');
+
+        nameLine.appendChild(el('span', 'pg-chat-row-name', conversation.title || ''));
+
+        if (conversation.status === 'closed') {
+            nameLine.appendChild(el('span', frame ? 'badge theme-secondary' : 'pg-chat-chip', STR.closed_short));
+        }
+
+        nameLine.appendChild(el('span', 'pg-chat-pick-time', formatTime(conversation.last_message_at)));
+        main.appendChild(nameLine);
+        main.appendChild(el('span', 'pg-chat-pick-words', conversation.preview || ''));
+        row.appendChild(main);
+        row.setAttribute('data-pg-chat-search', (conversation.title || '') + ' ' + (conversation.preview || ''));
+
+        return row;
+    }
+
+    // One question for all of them, with their number and what cannot be
+    // undone.
+    function askMany(kind) {
+        var ids = pickedIds();
+        var accounts = ids.filter(function (id) { return state.pick.items[id].account; }).length;
+
+        if (!ids.length || state.pick.busy) {
+            return;
+        }
+
+        var message = ((kind === 'delete') ? STR.pick_delete_confirm : STR.pick_close_confirm)
+            + ' ' + STR.pick_left_rule
+            + ' ' + fill(STR.pick_question, ids.length) + '.'
+            + (accounts ? ' ' + fill(STR.pick_accounts, accounts) + '.' : '');
+
+        function go(yes) {
+            if (yes && state.pick && !state.pick.busy) {
+                runMany(kind);
+            }
+        }
+
+        if (typeof window.pgConfirm === 'function') {
+            window.pgConfirm({
+                title: (kind === 'delete') ? STR.pick_delete : STR.pick_close,
+                message: message,
+                confirmText: (kind === 'delete') ? STR.delete : STR.close,
+                cancelText: STR.cancel,
+                variant: (kind === 'delete') ? 'danger' : 'primary',
+                // The dialog keeps the page inert till it has closed: the
+                // bar can take the focus only after that.
+                afterClose: true
+            }).then(go);
+        } else {
+            go(window.confirm(message));
+        }
+    }
+
+    // The server works for some seconds and hands back what it did not
+    // reach; the rest is sent again until none is left.
+    function runMany(kind) {
+        var pick = state.pick;
+        var waiting = pickedIds();
+        var total = waiting.length;
+        var titles = {};
+        var result = { kind: kind, done: [], left: {}, error: '' };
+
+        waiting.forEach(function (id) { titles[id] = pick.items[id].title; });
+        pick.busy = true;
+        setPickBoxes();
+
+        function finish() {
+            pick.busy = false;
+
+            // Only what was not reached stays picked, for the next press.
+            pickedIds().forEach(function (id) {
+                if (waiting.indexOf(id) === -1) {
+                    delete pick.items[id];
+                }
+            });
+
+            window.dispatchEvent(new CustomEvent('pg-chat-many', { detail: { kind: kind, ids: result.done.slice() } }));
+
+            if (state.pick === pick) {
+                showResult(result, titles);
+                setPickBoxes();
+
+                // The pressed button is off now: the bar keeps the focus.
+                if (!document.activeElement || document.activeElement === document.body || document.activeElement.disabled) {
+                    focusKey('pick-all');
+                }
+            }
+
+            refreshLists();
+            refreshBell();
+        }
+
+        function round() {
+            var part = waiting.slice(0, PICK_MAX);
+
+            if (state.pick === pick) {
+                pick.bar.result.textContent = fill(STR.pick_working, total - waiting.length, total);
+            }
+
+            api('chat_' + kind + '_many', {
+                items: part.map(function (id) { return { id: id, seen: pick.items[id].seen }; })
+            }, function (response) {
+                if (response.status !== 'success') {
+                    result.error = response.message || STR.request_failed;
+                    finish();
+                    return;
+                }
+
+                var rest = response.data.rest || [];
+                var key;
+
+                result.done = result.done.concat(response.data.done || []);
+
+                for (key in (response.data.left || {})) {
+                    if (Object.prototype.hasOwnProperty.call(response.data.left, key)) {
+                        result.left[key] = (result.left[key] || []).concat(response.data.left[key]);
+                    }
+                }
+
+                waiting = rest.concat(waiting.slice(PICK_MAX));
+
+                if (waiting.length && (rest.length < part.length)) {
+                    round();
+                } else {
+                    finish();
+                }
+            }, function () {
+                result.error = STR.pick_cut;
+                finish();
+            });
+        }
+
+        round();
+    }
+
+    function setPickBoxes() {
+        Array.prototype.forEach.call(state.listBody ? state.listBody.querySelectorAll('.pg-chat-pick-box') : [], function (box) {
+            var row = state.conversations.filter(function (conversation) { return box.getAttribute('data-pg-chat-key') === 'pick:' + conversation.id; })[0];
+
+            box.disabled = state.pick.busy || !row || !row.can_manage;
+            box.checked = !!row && !!state.pick.items[row.id];
+        });
+        refreshPickBar();
+    }
+
+    // How many were done, and those that were not, by reason and by name.
+    function showResult(result, titles) {
+        var box = state.pick.bar.result;
+        var lines = [fill((result.kind === 'delete') ? STR.pick_deleted : STR.pick_closed, result.done.length)];
+
+        function names(ids) {
+            var list = ids.slice(0, 10).map(function (id) { return titles[id] || ('#' + id); }).join(', ');
+
+            return list + ((ids.length > 10) ? ' ' + fill(STR.pick_more, ids.length - 10) : '');
+        }
+
+        ['present', 'new', 'denied'].forEach(function (reason) {
+            if ((result.left[reason] || []).length) {
+                // A name is written last: one holding "%m" stays as it is.
+                lines.push(STR['pick_left_' + reason].split('%s').join(names(result.left[reason])));
+            }
+        });
+
+        ['closed', 'gone'].forEach(function (reason) {
+            if ((result.left[reason] || []).length) {
+                lines.push(fill(STR['pick_left_' + reason], result.left[reason].length));
+            }
+        });
+
+        if (result.error) {
+            lines.push(result.error);
+        }
+
+        box.textContent = '';
+        lines.forEach(function (line) {
+            box.appendChild(el('div', '', line));
+        });
     }
 
     // Marks the row of the open conversation.
@@ -1070,6 +1483,8 @@ function pgChatMount(options) {
         row.title = name;
         row.setAttribute('data-pg-menu-label', name);
         row.setAttribute('data-pg-chat-search', name);
+        // The tick redraws the rows: the focused one takes focus again.
+        row.setAttribute('data-pg-chat-key', (key === 'ai') ? 'ai' : 'conversation:' + key);
 
         if (frame.current === key) {
             row.setAttribute('aria-current', 'page');
@@ -1092,6 +1507,11 @@ function pgChatMount(options) {
         body.textContent = '';
 
         conversations.forEach(function (conversation) {
+            if (state.pick) {
+                body.appendChild(pickRow(conversation));
+                return;
+            }
+
             var face = avatarNode(conversation.peer, conversation.title);
 
             face.classList.add('ws-side-face');
@@ -1099,7 +1519,7 @@ function pgChatMount(options) {
         });
 
         // The Workspace list may draw AI Chat itself (frame.ai false).
-        if (config.ai && (frame.ai !== false)) {
+        if (config.ai && (frame.ai !== false) && !state.pick) {
             var robot = el('span', 'ws-ch-icon');
 
             robot.appendChild(el('i', 'bi bi-robot'));
@@ -1107,9 +1527,13 @@ function pgChatMount(options) {
         }
 
         // How many conversations the rows hold, for the list to show or
-        // hide their section.
+        // hide their section; the mode's result stays with none left.
         if (typeof frame.rows === 'function') {
-            frame.rows(conversations.length);
+            frame.rows(state.pick ? Math.max(1, conversations.length) : conversations.length, anyPickable());
+        }
+
+        if (state.pick) {
+            body.appendChild(noMatchLine());
         }
 
         applyFilter();
@@ -1124,12 +1548,21 @@ function pgChatMount(options) {
     }
 
     function renderConversations(body, conversations) {
+        state.conversations = conversations;
+
         if (frame) {
             renderFrameConversations(body, conversations);
             return;
         }
 
         body.textContent = '';
+
+        // The "Select" button is there while a conversation can be picked.
+        var pickToggle = listPane.querySelector('.pg-chat-pick-toggle');
+
+        if (pickToggle) {
+            pickToggle.hidden = !state.pick && !anyPickable();
+        }
 
         if (!conversations.length) {
             // Empty state + a start button that opens the people list.
@@ -1157,6 +1590,11 @@ function pgChatMount(options) {
         };
 
         conversations.forEach(function (conversation) {
+            if (state.pick) {
+                sections[conversation.channel === 'site' ? 'site' : 'backend'].appendChild(pickRow(conversation));
+                return;
+            }
+
             var row = el('div', 'pg-chat-row' + (conversation.unread ? ' pg-chat-row-unread' : ''));
 
             row.appendChild(avatarNode(conversation.peer, conversation.title));
@@ -1218,7 +1656,7 @@ function pgChatMount(options) {
         });
 
         // Staff's AI Chat, the last row.
-        if (config.ai) {
+        if (config.ai && !state.pick) {
             var aiSection = el('div', 'ws-side-section');
             aiSection.appendChild(aiRow());
             body.appendChild(aiSection);
@@ -2070,7 +2508,17 @@ function pgChatMount(options) {
             return;
         }
 
+        refreshBell();
+
         leaveConversationView();
+    }
+
+    // A deleted site chat takes its bell line with it: the bell's count is
+    // asked at once, not at its next turn.
+    function refreshBell() {
+        if (typeof window.check_unread_notifications === 'function') {
+            window.check_unread_notifications('scheduled_check');
+        }
     }
 
     function alertRequestFailed() {
@@ -2596,6 +3044,42 @@ function pgChatMount(options) {
         }
     });
 
+    // Escape leaves the "Select" mode; a search field with words in it is
+    // emptied by it first.
+    listPane.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || event.defaultPrevented || !state.pick) {
+            return;
+        }
+
+        if ((event.target.type === 'search') && event.target.value) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        setPicking(false);
+    });
+
+    // Conversations closed or deleted together, on this page's list or the
+    // frame's: the open talk follows at once.
+    window.addEventListener('pg-chat-many', function (event) {
+        var ids = (event.detail || {}).ids || [];
+
+        if (!hasTalk || !alive() || !state.conversation || (ids.indexOf(state.conversation.id) === -1)) {
+            return;
+        }
+
+        if (event.detail.kind === 'delete') {
+            stopTimer('conversation');
+            state.conversation = null;
+            state.view = 'list';
+            renderEmptyTalk();
+            markCurrentRow();
+        } else {
+            pollConversation(state.conversation._body);
+        }
+    });
+
     // No timer runs while the tab is hidden; everything resumes where it
     // left off when visible again.
     document.addEventListener('visibilitychange', function () {
@@ -2708,7 +3192,9 @@ function pgChatMount(options) {
             filter: function (text) {
                 state.query = String(text || '');
                 applyFilter();
-            }
+            },
+            picking: function () { return !!state.pick; },
+            pick: setPicking
         };
     }
 

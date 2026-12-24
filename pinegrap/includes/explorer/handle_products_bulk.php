@@ -658,6 +658,11 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         ? pg_catalog_search_pages_for_groups(array($bulk_add_group, $bulk_remove_group))
         : array();
 
+    // The products this edit switches off are told about once it is done:
+    // where they go on being sold.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+    $on_sale_before = ($bulk_enabled === '0') ? pg_products_on_sale_among(array_keys($product_ids)) : array();
+
     foreach ($product_ids as $product_id => $product_row) {
 
         $sql_parts = array();
@@ -1038,6 +1043,17 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     log_activity($message, $_SESSION['sessionusername']);
 
+    // The text reads complete by itself; message_html is the same with the
+    // links in it, '' when nothing goes on anywhere.
+    $off_sale_facts = pg_product_switched_off_facts($on_sale_before);
+    $off_sale_text = pg_product_off_sale_sentence($off_sale_facts, false);
+    $message_html = '';
+
+    if ($off_sale_text !== '') {
+        $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
+        $message .= ' ' . $off_sale_text;
+    }
+
     respond(array(
         'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals)),
         'request' => $type,
@@ -1047,5 +1063,6 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         'quantity_too_large' => $quantity_too_large,
         'set_refused' => array_keys($set_refusals),
         'barcodes' => $barcodes_assigned,
+        'message_html' => $message_html,
         'message' => $message));
 }

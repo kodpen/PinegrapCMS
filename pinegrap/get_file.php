@@ -135,7 +135,7 @@ if (!empty($_SERVER['HTTP_HOST'])) {
     }
 
     // Start session after secure mode checks
-    session_start();
+    pg_session_install_open();
 }
 
 $file = array();

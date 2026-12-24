@@ -219,3 +219,46 @@ function test_order_ship_mark_lock_holds_import_and_api()
 		pg_assert_true($lock < strpos($source, $marks[2]), $file . ' reads the numbers after the lock');
 	}
 }
+
+// Whether a reported shipment tells the store something it did not have: only
+// then is the customer mailed (POST /orders/{id}/shipment with notify).
+function test_order_ship_report_new()
+{
+	$stored = array(array('number' => 'A1', 'source' => 'api', 'carrier' => 'aras'));
+
+	pg_assert_false(pg_order_ship_report_new(array('A1'), $stored, false, false), 'the same call again');
+	pg_assert_false(pg_order_ship_report_new(array('a 1'), $stored, false, false), 'the same number spelled another way');
+	pg_assert_false(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'Aras')), $stored, false, false));
+	pg_assert_false(pg_order_ship_report_new(array('A1'), $stored, true, true),
+		'lines counted late, or another date, are no news of a parcel the customer knows');
+	pg_assert_false(pg_order_ship_report_new(array(), $stored, false, true));
+
+	pg_assert_true(pg_order_ship_report_new(array('A1', 'B2'), $stored, false, false));
+	pg_assert_true(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'ptt')), $stored, false, false));
+	pg_assert_true(pg_order_ship_report_new(array('A1'), array(), false, false));
+}
+
+// A bought label was never told: the call that says its box left is the news,
+// the one after it is not.
+function test_order_ship_report_new_label()
+{
+	$label = array(array('number' => 'L1', 'source' => 'carrier', 'carrier' => 'ptt'));
+
+	pg_assert_true(pg_order_ship_report_new(array('L1'), $label, true, false));
+	pg_assert_false(pg_order_ship_report_new(array('L1'), $label, false, false));
+}
+
+// No number at all: the address's own data is what can be new.
+function test_order_ship_report_new_without_numbers()
+{
+	pg_assert_true(pg_order_ship_report_new(array(), array(), false, true));
+	pg_assert_false(pg_order_ship_report_new(array(), array(), false, false));
+}
+
+// Before the parcel columns no carrier is kept, so none can differ.
+function test_order_ship_report_new_before_the_parcel_columns()
+{
+	$stored = array(array('number' => 'A1', 'source' => '', 'carrier' => null));
+
+	pg_assert_false(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'ptt')), $stored, false, false));
+}

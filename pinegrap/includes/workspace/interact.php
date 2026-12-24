@@ -329,16 +329,40 @@ function ws_question_ring_pick($mentioned, $owners, $reads = null)
 }
 
 /**
- * The people an application's question is asked of: those it mentions (a
- * department's members too), else the owners of the channel (of the channel
- * a discussion was started in). Only team members who read the channel, on
- * both sides: when none of the mentioned people reads it, the owners do.
+ * The members of the departments these questions mention, read in one query
+ * into $held, for a caller that asks about several questions.
  *
- * @param array $channel
+ * @param array[] $rows rows with body
+ * @param array   $held see ws_question_asked_ids()
+ */
+function ws_question_departments_hold($rows, &$held)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        foreach (ws_tokens($row['body']) as $token) {
+            if ((($token['type'] ?? '') === 'dept') && !isset($held['departments'][(int) $token['id']])) {
+                $ids[(int) $token['id']] = (int) $token['id'];
+                $held['departments'][(int) $token['id']] = array();
+            }
+        }
+    }
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT department_id, user_id FROM ws_department_members WHERE department_id IN (" . implode(',', $ids) . ")") as $row) {
+            $held['departments'][(int) $row['department_id']][] = (int) $row['user_id'];
+        }
+    }
+}
+
+/**
+ * The people a question mentions, a department's members among them.
+ *
  * @param array $tokens ws_tokens() of the message
+ * @param array $held   see ws_question_asked_ids()
  * @return int[]
  */
-function ws_question_asked_ids($channel, $tokens)
+function ws_question_mentioned_ids($tokens, &$held)
 {
     $mentioned = array();
 
@@ -347,29 +371,108 @@ function ws_question_asked_ids($channel, $tokens)
             continue;
         }
 
+        $id = (int) ($token['id'] ?? 0);
+
         if (($token['type'] ?? '') === 'user') {
-            $mentioned[] = (int) $token['id'];
+            $mentioned[] = $id;
         } elseif (($token['type'] ?? '') === 'dept') {
-            foreach (ws_department_member_ids($token['id']) as $user_id) {
-                $mentioned[] = (int) $user_id;
+            if (!isset($held['departments'][$id])) {
+                $held['departments'][$id] = ws_department_member_ids($id);
             }
+
+            $mentioned = array_merge($mentioned, $held['departments'][$id]);
         }
     }
+
+    return array_map('intval', $mentioned);
+}
+
+/**
+ * The conversation a question was asked in, read once per $held.
+ *
+ * @param int   $channel_id
+ * @param array $held see ws_question_asked_ids()
+ * @return array|null
+ */
+function ws_question_place($channel_id, &$held)
+{
+    $channel_id = (int) $channel_id;
+
+    if (!isset($held['places']) || !array_key_exists($channel_id, $held['places'])) {
+        $held['places'][$channel_id] = ws_channel($channel_id);
+    }
+
+    return $held['places'][$channel_id];
+}
+
+/**
+ * The owners a question that mentions nobody asks: the channel's, for a
+ * discussion those of the channel it was started in.
+ *
+ * @param int   $channel_id
+ * @param array $held see ws_question_asked_ids()
+ * @return int[]
+ */
+function ws_question_owner_ids($channel_id, &$held)
+{
+    $channel_id = (int) $channel_id;
+
+    if (!isset($held['owners'][$channel_id])) {
+        $channel = ws_question_place($channel_id, $held);
+        $place = (function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null) ?: $channel;
+        $held['owners'][$channel_id] = $place ? array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
+            WHERE channel_id = '" . (int) $place['id'] . "' AND role = 'owner'")) : array();
+    }
+
+    return $held['owners'][$channel_id];
+}
+
+/**
+ * Is this person a team member who reads the conversation?
+ *
+ * @param int   $user_id
+ * @param int   $channel_id
+ * @param array $held see ws_question_asked_ids()
+ * @return bool
+ */
+function ws_question_reads($user_id, $channel_id, &$held)
+{
+    $key = (int) $channel_id . ':' . (int) $user_id;
+
+    if (!isset($held['reads'][$key])) {
+        $held['reads'][$key] = ws_is_team_member($user_id) && ws_can_read_channel(ws_rights_for_id($user_id), ws_question_place($channel_id, $held));
+    }
+
+    return $held['reads'][$key];
+}
+
+/**
+ * The people an application's question is asked of: those it mentions (a
+ * department's members too), else the owners of the channel (of the channel
+ * a discussion was started in). Only team members who read the channel, on
+ * both sides: when none of the mentioned people reads it, the owners do.
+ *
+ * @param array $channel
+ * @param array $tokens ws_tokens() of the message
+ * @param array $held   what was read already (places, owners, departments,
+ *                      reads), kept by a caller that asks about several
+ *                      questions in one reading; nothing is kept beyond it
+ * @return int[]
+ */
+function ws_question_asked_ids($channel, $tokens, &$held = array())
+{
+    $channel_id = (int) $channel['id'];
+    $held['places'][$channel_id] = $channel;
 
     // Only team members who read the channel are asked, and they are
     // filtered before the choice, so the owners stand in when none of the
     // mentioned people is left.
-    $reads = function ($user_id) use ($channel) {
-        return ws_is_team_member($user_id) && ws_can_read_channel(ws_rights_for_id($user_id), $channel);
+    $reads = function ($user_id) use ($channel_id, &$held) {
+        return ws_question_reads($user_id, $channel_id, $held);
     };
-    $mentioned = ws_question_ring_pick($mentioned, array(), $reads);
+    $mentioned = ws_question_ring_pick(ws_question_mentioned_ids($tokens, $held), array(), $reads);
 
-    // A discussion has the owners of the channel it was started in.
-    $place = (function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null) ?: $channel;
-    $owners = $mentioned ? array() : array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
-        WHERE channel_id = '" . (int) $place['id'] . "' AND role = 'owner'"));
-
-    return ws_question_ring_pick($mentioned, $owners, $reads);
+    return ws_question_ring_pick($mentioned, $mentioned ? array() : ws_question_owner_ids($channel_id, $held), $reads);
 }
 
 /**
@@ -1119,6 +1222,9 @@ function ws_polls_map($message_ids, $viewer)
 
     $pictures = ws_poll_pictures_map($file_ids);
     $again = ws_poll_again_links($polls);
+    // What the agent questions among them share, read once.
+    $held = array();
+    $polls = ws_agent_questions_hold($polls, $held);
 
     foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . " FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
@@ -1189,18 +1295,23 @@ function ws_polls_map($message_ids, $viewer)
             );
         }
 
-        $channel = ws_channel($poll['channel_id']);
+        $channel = ws_question_place((int) $poll['channel_id'], $held);
         $withdrawn = ((int) ($poll['withdrawn_at'] ?? 0) > 0);
         $links = $again[$poll_id] ?? array('again_of' => 0, 'again_of_message' => 0, 'asked_again' => 0, 'asked_again_message' => 0);
         // The person who asked, with the question their own message; an
         // application's poll is changed and taken back through its key, never
         // by its owner (ws_poll_is_asker()).
-        $own_question = ws_poll_person_asked($poll, $viewer['id'], ws_message_app_id($poll['message_id']));
-        $can_post = ws_can_post_channel($viewer, $channel);
+        $own_question = ws_poll_person_asked($poll, $viewer['id'], (int) ($poll['asker_app'] ?? ws_message_app_id($poll['message_id'])));
+
+        if (!isset($held['can_post'][(int) $poll['channel_id']])) {
+            $held['can_post'][(int) $poll['channel_id']] = ws_can_post_channel($viewer, $channel);
+        }
+
+        $can_post = $held['can_post'][(int) $poll['channel_id']];
         $in_past = ws_poll_in_past($poll);
 
         // Asked of named people, settled by the first answer (agent_question.php).
-        $question = ws_agent_question_map_fields($poll, $viewer);
+        $question = ws_agent_question_map_fields($poll, $viewer, $held);
         $can_vote = ws_poll_vote_state($poll, $in_past)['ok'] && $can_post;
         $rights = ws_poll_asker_rights(array(
             'closed'         => $closed,
@@ -1390,7 +1501,8 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     }
 
     // An agent question is settled by its first answer: closed before the
-    // answer is written, with no outcome line, and the asking agent woken.
+    // answer is written; its line is no decision (agent_question_stack.php),
+    // and the asking agent is woken.
     $question = ws_agent_question_is($poll);
 
     if ($question) {
@@ -1410,6 +1522,12 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
     foreach ($chosen as $option_id) {
         db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . (int) $poll['id'] . "', option_id = '" . (int) $option_id . "', user_id = '" . (int) $viewer['id'] . "',
             created_at = '" . time() . "'" . ((($other_id > 0) && ($option_id === $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+    }
+
+    // The answer as a line of the conversation, before the box is touched so
+    // that whoever reads it again finds the line named.
+    if ($question) {
+        ws_agent_question_line_write($viewer, $poll);
     }
 
     ws_message_touch($poll['message_id']);

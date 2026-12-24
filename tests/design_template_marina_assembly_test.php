@@ -187,7 +187,7 @@ function test_marina_assembly_comment_threads()
 {
 	$tpl = _tpl_threads_tpl('pinegrap-marina');
 	_tpl_threads_check_no_fixed_block('pinegrap-marina', array(
-		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'enquiry_messages' => 'comments', 'entry_messages' => 'comments',
+		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'email_post_comment' => 'comments', 'enquiry_messages' => 'comments', 'entry_messages' => 'comments',
 		'post_comments' => 'comments', 'request_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'request_view' => lang('Message'), 'enquiry_view' => lang('Message'),
@@ -205,7 +205,8 @@ function test_marina_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the skipper\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-marina', 'email_comment', 'email_reply',
-		array('blog_post', 'request_view', 'enquiry_view', 'entry_view', 'conversation'));
+		array('request_view', 'enquiry_view', 'entry_view', 'conversation'));
+	_tpl_threads_check_email_card('pinegrap-marina', 'email_post_comment', 'email_comment', array('blog_post'));
 }
 
 // The samples are parts.php's $boats and $kinds; the assembly keeps every

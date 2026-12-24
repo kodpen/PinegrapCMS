@@ -185,11 +185,22 @@ function pg_cart_region_page_drawn($html, $page_type)
 }
 
 /**
+ * Whether the request's address carries the link of a saved cart (?r=).
+ *
+ * @return bool
+ */
+function pg_cart_link_in_address()
+{
+    return strpos('&' . parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY), '&r=') !== false;
+}
+
+/**
  * Whether the header's cart has to wait on this render: a visit with a cart,
  * or with the link of a saved one (?r=), which the cart opens while it is
- * drawn. $_GET['r'] is not read for it: a record page's own address fills
- * that too. An e-mail, a Preview, the SEO pass and the search index read the
- * order as it stands and price nothing.
+ * drawn, or one that may get back the cart it left (pg_cart_saved_may_open()).
+ * $_GET['r'] is not read for it: a record page's own address fills that too.
+ * An e-mail, a Preview, the SEO pass and the search index read the order as
+ * it stands and price nothing.
  *
  * @param bool $email
  * @return bool
@@ -198,7 +209,7 @@ function pg_cart_link_waits($email)
 {
     return !$email
         && defined('ECOMMERCE') && (ECOMMERCE == true)
-        && (!empty($_SESSION['ecommerce']['order_id']) || (strpos('&' . parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY), '&r=') !== false))
+        && (!empty($_SESSION['ecommerce']['order_id']) || pg_cart_link_in_address() || pg_cart_saved_may_open())
         && pg_preview_as_may_write()
         && !(defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true));
 }
@@ -229,9 +240,16 @@ function pg_cart_link_expand_last($html, $mode, $email, $page_type)
         return $html;
     }
 
-    if (!empty($_SESSION['ecommerce']['order_id']) && pg_cart_region_page_drawn($html, $page_type)) {
-        update_order_item_prices();
-        apply_offers_to_cart();
+    if (pg_cart_region_page_drawn($html, $page_type)) {
+        // The cart of a followed link comes first; the cart page opens it.
+        if (!pg_cart_link_in_address()) {
+            pg_cart_saved_open();
+        }
+
+        if (!empty($_SESSION['ecommerce']['order_id'])) {
+            update_order_item_prices();
+            apply_offers_to_cart();
+        }
     }
 
     return pg_expand_nested_components(_expand_system_widgets(strtr($html, $held), $mode, $email), $mode, $email);

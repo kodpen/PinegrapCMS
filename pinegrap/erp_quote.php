@@ -116,10 +116,13 @@ if ($state === 'open') {
         'total' => lang('Line total'),
     );
 
-    foreach (erp_quote_lines($quote) as $line) {
+    $quote_lines = erp_quote_lines($quote);
+    $codes = erp_line_product_codes($quote_lines);
+
+    foreach ($quote_lines as $line) {
         // The same figures the panel's quote prints for the line.
         $amounts = erp_quote_line_amounts($line);
-        $rows .= '<tr><td>' . h((string) $line['description']) . '</td>'
+        $rows .= '<tr><td>' . h((string) $line['description']) . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description'], 'pg-cart-quote-code') . '</td>'
             . '<td class="text-end" data-label="' . h($labels['quantity']) . '">' . h(erp_quantity_text($line['quantity'])) . '</td>'
             . '<td class="text-end" data-label="' . h($labels['price']) . '">' . $money($line['unit_price']) . '</td>'
             . '<td class="text-end" data-label="' . h($labels['discount']) . '">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'

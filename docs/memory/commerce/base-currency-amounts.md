@@ -7,7 +7,7 @@ module: store_currencies, order_currency
 ## Which file lists what?
 - Past records, 41 rows: the shop's `base-currency-amounts-past-shop.md` (24), the ERP's `base-currency-amounts-past-erp.md` (17).
 - Balances, 8 rows: `base-currency-amounts-balances.md`.
-- Catalogue and settings, 43 rows: `base-currency-amounts-catalogue.md` (22), `base-currency-amounts-settings.md` (21).
+- Catalogue and settings, 44 rows: `base-currency-amounts-catalogue.md` (22), `base-currency-amounts-settings.md` (22).
 - What a sandbox printed before and after: `base-currency-amounts-tried.md`. Who looks at the base's code on a past record: `base-currency-amounts-readers.md`.
 
 ## How is a row read?

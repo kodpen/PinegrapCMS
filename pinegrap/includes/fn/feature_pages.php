@@ -430,7 +430,7 @@ function pg_feature_pages_write($style_id, $user, $starters)
     foreach ($tp['widgets'] as $w) {
         if (empty($w['starter'])) continue;
         $kind = pg_sw_widget_kind(json_decode((string)$w['system_region_config'], true));
-        $tree = isset($starters[$kind]) ? _pg_tpl_clean_starter($starters[$kind], 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_') : null;
+        $tree = isset($starters[$kind]) ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_') : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {
             $undo();

@@ -6,7 +6,7 @@ module: calendar_writes
 
 ## When can "Manage Reservations Separately" change?
 - Only while no order holds a place of the event, on any date. Reason: `remaining_reservation_spots` has a row per date with separate places and one row on date 0 with shared places; a switch left the sold places on rows nobody read, so the event was sold past its size.
-- An order holds a place when its line counts in `pg_reservation_spots_recount()` (placed, not cancelled, not saved for later) and its refunded returns did not take all of its units. An unfinished cart holds none.
+- An order holds a place when its line counts in `pg_reservation_spots_recount()` (placed, not cancelled, not saved for later) and its refunds, returns or View Order's refund by lines, did not take all of its units (`event-refunded-places-read.md`). An unfinished cart holds none.
 - Once every such order is cancelled or fully refunded, the switch opens again.
 - `pg_calendar_event_separate_change_ok()` (stored value, sent value, sold or not) decides; `pg_calendar_event_places_sold()` reads the orders. A read that fails counts as sold.
 

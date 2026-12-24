@@ -391,6 +391,15 @@ function test_news_public_views_carry_live_rule()
 	pg_assert_same(array('publish_date is greater than or equal to 2000-01-01 00:00:00'), _test_news_live_problems($cfg), 'a missing empty-date row is caught');
 }
 
+// "More from ..." under an article leaves the article being read out.
+function test_news_more_articles_leave_out_the_shown_one()
+{
+	$tpl = _test_news_tpl();
+	pg_assert_true(in_array(
+		array('field' => 'reference_code', 'operator' => 'is not equal to', 'value' => '', 'dynamic_value' => 'shown record', 'dynamic_value_attribute' => ''),
+		$tpl['widgets']['article_more']['config']['filters'], true), 'the shown record is filtered out');
+}
+
 // -- 4. private views ------------------------------------------------------------
 
 // The author's own article page and the article e-mails are submitter
@@ -435,7 +444,7 @@ function test_news_office_fields()
 	$tpl = _test_news_tpl();
 	$tree = $tpl['widgets']['article_form']['tree'];
 	$office = array('status' => 'pick list', 'publish_date' => 'date and time', 'placement' => 'pick list',
-		'breaking' => 'pick list', 'reading_time' => 'text box', 'correction' => 'text area');
+		'breaking' => 'pick list', 'reading_time' => 'text box', 'correction' => 'text area', 'updated_at' => 'date and time');
 
 	foreach ($office as $name => $type) {
 		$n = _test_news_control($tree, $name);
@@ -1402,4 +1411,92 @@ function test_news_email_frames_stay_light()
 		pg_assert_same('light', isset($attrs['data-bs-theme']) ? $attrs['data-bs-theme'] : null, $key . ': the frame is light');
 	}
 	pg_assert_true($found >= 11, 'every e-mail page is checked');
+}
+
+// Every node of a tree for which $test holds.
+function _test_news_where($tree, $test)
+{
+	$out = array();
+	if ($test($tree)) $out[] = $tree;
+	foreach (isset($tree['children']) && is_array($tree['children']) ? $tree['children'] : array() as $child) {
+		$out = array_merge($out, _test_news_where($child, $test));
+	}
+	return $out;
+}
+
+// The nodes of $tree whose text shows $token.
+function _test_news_bound($tree, $token)
+{
+	return _test_news_where($tree, function ($n) use ($token) {
+		return isset($n['props']['_bindings']['text']) && $n['props']['_bindings']['text'] === $token;
+	});
+}
+
+function test_news_article_tells_when_it_was_updated()
+{
+	$tpl = _test_news_tpl();
+	$controls = _pg_cf_controls($tpl['widgets']['article_form']['tree'], 0);
+	pg_assert_same(array('is' => 'updated', 'after' => 'publish_date'), $controls['updated_at']['rules']['kind'], 'it counts from the publication');
+
+	// Every list and page that shows the publication time shows the update
+	// time beside it, in the same format, in a box that leaves with it.
+	foreach ($tpl['widgets'] as $key => $widget) {
+		$published = _test_news_bound($widget['tree'], 'publish_date');
+		$updated = _test_news_bound($widget['tree'], 'updated_at');
+		pg_assert_same(count($published), count($updated), $key . ' shows both times');
+		foreach ($updated as $i => $n) {
+			pg_assert_same(isset($published[$i]['props']['_bindFormats']['text']) ? $published[$i]['props']['_bindFormats']['text'] : '',
+				isset($n['props']['_bindFormats']['text']) ? $n['props']['_bindFormats']['text'] : '', $key . ' prints both alike');
+			pg_assert_true(strpos($n['props']['cssClass'], 'pg-field-value') !== false, $key . ' is judged by the update time');
+		}
+		$boxes = _test_news_where($widget['tree'], function ($n) {
+			return isset($n['props']['cssClass']) && strpos($n['props']['cssClass'], 'pg-hide-if-empty') !== false && count(_test_news_bound($n, 'updated_at')) === 1;
+		});
+		pg_assert_true(count($boxes) >= count($updated), $key . ' leaves the words out without one');
+	}
+	pg_assert_same(1, count(_test_news_bound($tpl['widgets']['breaking_main']['tree'], 'updated_at')), 'the breaking strip has it');
+
+	$pages = _test_news_pages();
+	$with = array_values(array_filter($pages['blog_new']['form']['sample_records'], function ($r) { return !empty($r['updated_at']); }));
+	pg_assert_same(1, count($with), 'one sample article shows it');
+	pg_assert_true(pg_record_update_stamp($with[0]['updated_at'], $with[0]['publish_date'], pg_design_template_now()) > 0, 'and it counts');
+}
+
+function test_news_article_carries_a_video()
+{
+	$tpl = _test_news_tpl();
+	$controls = _pg_cf_controls($tpl['widgets']['article_form']['tree'], 0);
+	pg_assert_same('text box', $controls['video']['type'], 'the address is a text box');
+	pg_assert_same(array('is' => 'video'), $controls['video']['rules']['kind'], 'that takes a video only');
+	pg_assert_true(empty($controls['video']['office_use_only']), 'the author fills it in');
+	pg_assert_false(array_key_exists('required', _test_news_attrs(_test_news_control($tpl['widgets']['article_form']['tree'], 'video'))), 'or not');
+
+	// The player stands on the article page alone, which shows live articles;
+	// the desk shows the address.
+	foreach ($tpl['widgets'] as $key => $widget) {
+		$players = _test_news_bound($widget['tree'], 'video__player');
+		pg_assert_same($key === 'blog_post' ? 1 : 0, count($players), $key . ' player');
+		foreach ($players as $n) {
+			pg_assert_true(in_array('pg-hide-if-empty', explode(' ', $n['props']['cssClass']), true), 'the box leaves without a video');
+		}
+	}
+
+	// The player stands in the cover photo's figure, over its caption; the
+	// photo gives way only while there is a video to play.
+	$figure = null;
+	foreach (_test_news_nodes($tpl['widgets']['blog_post']['tree']) as $n) {
+		if (isset($n['props']['tag']) && $n['props']['tag'] === 'figure' && _test_news_bound($n, 'video__player')) $figure = $n;
+	}
+	pg_assert_true($figure !== null && count(_test_news_bound($figure, 'image_caption')) === 1, 'the caption stays under the player');
+	$frames = array_values(array_filter(_test_news_nodes($figure), function ($n) {
+		return isset($n['props']['_bindings']['show_if']) && $n['props']['_bindings']['show_if'] === 'video__player';
+	}));
+	pg_assert_same(1, count($frames), 'one part depends on the video');
+	pg_assert_same('empty', $frames[0]['props']['_bindParams']['show_if']['op'], 'it stands without one');
+	pg_assert_true(strpos(json_encode($frames[0]), '"src":"cover_image"') !== false, 'and it is the photo');
+
+	$pages = _test_news_pages();
+	$with = array_values(array_filter($pages['blog_new']['form']['sample_records'], function ($r) { return !empty($r['video']); }));
+	pg_assert_same(1, count($with), 'one sample article has a video');
+	pg_assert_true(pg_video_address($with[0]['video']) !== null, 'and it plays');
 }

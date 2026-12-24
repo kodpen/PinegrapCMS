@@ -447,13 +447,7 @@ function pg_ap_reply_stored($comment_id, $thread, $page, $settings, $name, $text
     }
 
     if ($published === '1') {
-        if (($item_type === 'submitted_form') && ($settings['submitter_email_page_id'] > 0)) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($settings['watcher_email_page_id'] > 0) {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 
     if (function_exists('pg_page_cache_mark_dirty')) {

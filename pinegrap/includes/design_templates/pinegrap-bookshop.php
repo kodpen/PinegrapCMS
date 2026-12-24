@@ -3541,7 +3541,6 @@ $catalog = array(
     'details' => array(
         lang('Ready to collect at the counter on the day you order.'),
         lang('Sent within one working day; delivered in 1–3 working days.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'bookshop' => array(
