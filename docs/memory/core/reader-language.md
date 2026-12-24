@@ -36,4 +36,3 @@ module: lang, mail
 
 ## What was left?
 - A language kept per form sender, booking or member would need a column.
-- Import Users words its own "New Account" e-mail (`import_users.php`), in the language of the panel for every reader.
