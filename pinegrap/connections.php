@@ -2247,6 +2247,9 @@ function connections_place($place, $category_list, $tool_labels) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
+// The services' own pages ask more of the Workspace than the facts do.
+connections_workspace_viewer($user);
+
 $facts = pg_connections_screen_facts();
 $registry = pg_connections_registry();
 $group_labels = array('providers' => lang('Account providers'));

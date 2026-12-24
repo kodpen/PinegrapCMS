@@ -2414,6 +2414,7 @@ function get_system_status_checks()
         'Database Health'          => 'Database',
         'PHP Extensions'           => 'Extensions',
         'PHP Directives'           => 'php.ini',
+        'PHP Memory'               => 'Memory',
         // The file's own name would be the clearest label, but it is not the
         // same name on every server and the tile is built before the answer is
         // known. The value line carries it instead.
@@ -3545,6 +3546,26 @@ function get_system_status_checks()
             rtrim(lang('Disabled directive(s): ')) . ' ' . implode(', ', $disabled)
         );
         $score -= $weights['directives'] * pg_system_status_cost_share('fg-danger');
+    }
+
+    // OPcache and memory_limit, only when there is something to ask the host
+    // for. Reported and not scored: the panel works under PHP's defaults. A
+    // command-line run reads the settings of another PHP and says nothing.
+    if (PHP_SAPI !== 'cli') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
+        $memory_raised = pg_memory_limit_raise();
+        $memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+        if ($memory_advice !== '') {
+            $output .= $makeIcon(
+                'bi-memory',
+                $memory_raised ? 'fg-secondary' : 'fg-warning',
+                'PHP Memory',
+                $memory_advice,
+                lang('OPcache off')
+            );
+        }
     }
 
     // 🧾 Web server rules — the web.config / .htaccess in the web root

@@ -574,10 +574,12 @@ function pg_widget_lanes($name, $label, $lanes, $default = '')
  * of the team, and only ws_rights() reads that. Loads the module when it
  * answers yes, so a card can call into it straight away.
  *
- * @param array $user the row validate_user() returned
+ * @param array  $user the row validate_user() returned
+ * @param string $part a part of the module that is enough (ws_part()), '' for
+ *                     all of it
  * @return array|null ws_rights()
  */
-function pg_dashboard_workspace_rights($user)
+function pg_dashboard_workspace_rights($user, $part = '')
 {
     if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
         return null;
@@ -587,7 +589,12 @@ function pg_dashboard_workspace_rights($user)
         return null;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    if ($part === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+        ws_part($part);
+    }
 
     if (!ws_enabled()) {
         return null;
