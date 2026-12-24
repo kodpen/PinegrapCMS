@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_auto_receipt.php');
 
 /**
  * How many orders one run takes: each may issue an invoice and send a mail.
@@ -289,6 +290,26 @@ function pg_order_payments_till($till_id, $date)
  *               'no_invoice' or 'failed'), error (plain text)
  */
 function pg_order_payments_record_one($order_id, array $options)
+{
+    // The till chosen for the run wins over the one the automatic receipts
+    // name, so none is written by itself while this order is recorded.
+    $held = pg_order_auto_receipt_held((($options['till'] ?? null) !== null) ? true : null);
+
+    try {
+        return pg_order_payments_record_one_held($order_id, $options);
+    } finally {
+        pg_order_auto_receipt_held($held);
+    }
+}
+
+/**
+ * pg_order_payments_record_one(), with the automatic receipt held back.
+ *
+ * @param int   $order_id
+ * @param array $options
+ * @return array
+ */
+function pg_order_payments_record_one_held($order_id, array $options)
 {
     $order_id = (int) $order_id;
     $user_id = (int) ($options['user_id'] ?? 0);
@@ -662,11 +683,11 @@ function pg_order_payments_carrier(array $order_ids)
     $names = array();
     $found = array();
 
-    foreach ((array) db_items("SELECT shipping_tracking_numbers.*, ship_tos.shipping_method_code
-        FROM shipping_tracking_numbers
-        LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
-        WHERE shipping_tracking_numbers.order_id IN (" . implode(', ', $ids) . ")") as $row) {
-        $view = pg_shipment_view($row, (string) $row['shipping_method_code'], $default);
+    $rows = (array) db_items("SELECT * FROM shipping_tracking_numbers WHERE order_id IN (" . implode(', ', $ids) . ")");
+    $methods = pg_shipment_methods(array_column($rows, 'ship_to_id'));
+
+    foreach ($rows as $row) {
+        $view = pg_shipment_view($row, $methods[(int) $row['ship_to_id']] ?? '', $default);
         $names[(string) $view['carrier_name']] = true;
         $found[(int) $row['order_id']] = true;
     }
@@ -848,7 +869,82 @@ function pg_order_payments_dialog($list_tab)
                                 <button type="submit" class="pg-button pg-button-fill no-submit" id="order_payments_confirm" disabled><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(lang('Record the Payments')) . '</button>
                             </div>
                         </form>
-                    </dialog>' . get_date_picker_format() . pg_fields_script();
+                    </dialog>' . get_date_picker_format() . pg_fields_script() . pg_order_payments_script();
+}
+
+/**
+ * The script of the till and fee boxes pg_order_payments_dialog_body() draws,
+ * for the orders list's dialog and Import Payments: pgOrderPayments(body,
+ * confirm) watches the boxes inside body and gives the function that sets the
+ * rows and the confirm button by the till, to call once the boxes are drawn.
+ *
+ * @return string HTML
+ */
+function pg_order_payments_script()
+{
+    return '<script>
+    window.pgOrderPayments = function (body, confirm) {
+        // A till holds one currency: the rows it cannot take go pale and
+        // are counted in one sentence.
+        var till = function () {
+            var select = document.getElementById("order_payments_till");
+            var note = document.getElementById("order_payments_other");
+            var chosen = (select && select.value) ? select.options[select.selectedIndex].getAttribute("data-currency") : "";
+            var other = 0;
+            var kept = 0;
+
+            Array.prototype.forEach.call(body.querySelectorAll("tr[data-currency]"), function (row) {
+                var out = (chosen !== "") && (row.getAttribute("data-currency") !== chosen);
+                row.classList.toggle("opacity-50", out);
+                if (out) { other += Number(row.getAttribute("data-count")); } else { kept += Number(row.getAttribute("data-count")); }
+            });
+
+            if (note) {
+                note.hidden = (other === 0);
+                note.textContent = other ? note.getAttribute("data-text").replace("{currency}", chosen).replace("{count}", String(other)) : "";
+            }
+
+            confirm.disabled = (kept === 0);
+        };
+
+        // The fee kept from the payment, read as the server reads it (the
+        // last separator with one or two digits behind it is the decimal
+        // one), and what is left of the sum.
+        var fee = function () {
+            var input = document.getElementById("order_payments_fee");
+            if (!input) { return; }
+
+            var text = input.value.replace(/[^0-9.,]/g, "");
+            var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
+            var cut = (at > -1) && (text.length - at - 1 <= 2);
+            var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
+            var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
+            var sum = Number(input.getAttribute("data-sum"));
+            var look = /1([^0-9]*)234[^0-9]*567([^0-9]+)89/.exec(input.getAttribute("data-sample"));
+
+            var money = function (minor) {
+                var parts = (minor / 100).toFixed(2).split(".");
+                return input.getAttribute("data-sample").replace(look[0], parts[0].replace(/\B(?=(\d{3})+$)/g, look[1]) + look[2] + parts[1]);
+            };
+
+            input.setCustomValidity(((kept > sum) || (input.value.indexOf("-") > -1)) ? input.getAttribute("data-over") : "");
+            Array.prototype.forEach.call(body.querySelectorAll("[data-payments-fee]"), function (part) { part.hidden = (kept === 0); });
+            document.getElementById("order_payments_fee_category").required = (kept !== 0);
+            document.getElementById("order_payments_fee_shown").textContent = money(kept);
+            document.getElementById("order_payments_arrives").textContent = (kept > sum) ? "" : money(sum - kept);
+        };
+
+        body.addEventListener("input", function (event) {
+            if (event.target && (event.target.id === "order_payments_fee")) { fee(); }
+        });
+
+        body.addEventListener("change", function (event) {
+            if (event.target && (event.target.id === "order_payments_till")) { till(); }
+        });
+
+        return till;
+    };
+    </script>';
 }
 
 /**

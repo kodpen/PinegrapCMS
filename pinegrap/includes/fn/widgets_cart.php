@@ -477,19 +477,20 @@ function _apply_shopping_cart_bindings(&$node, $context)
         && isset($bindings['value']) && $bindings['value'] === 'cart_qty') {
         $existing = (isset($node['props']['_attrs']) && is_array($node['props']['_attrs']))
                         ? $node['props']['_attrs'] : array();
-        $managed  = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1, 'min' => 1, 'step' => 1);
+        $managed  = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1, 'min' => 1, 'step' => 1, 'inputmode' => 1, 'autocomplete' => 1);
         $kept     = array();
         foreach ($existing as $a) {
             if (is_array($a) && isset($a['name']) && !isset($managed[$a['name']])) {
                 $kept[] = $a;
             }
         }
-        $kept[] = array('name' => 'type',  'value' => 'number');
+        // A number box loses a comma typed in it ("1,5" is sent as 15).
+        $kept[] = array('name' => 'type',  'value' => 'text');
+        $kept[] = array('name' => 'inputmode', 'value' => 'numeric');
+        $kept[] = array('name' => 'autocomplete', 'value' => 'off');
         $kept[] = array('name' => 'name',  'value' => 'quantities[^^__item_id^^]');
         $kept[] = array('name' => 'value', 'value' => '^^__item_qty^^');
         $kept[] = array('name' => 'form',  'value' => isset($context['cart_form_id']) ? $context['cart_form_id'] : '');
-        $kept[] = array('name' => 'min',   'value' => '0');
-        $kept[] = array('name' => 'step',  'value' => '1');
         $node['props']['_attrs'] = $kept;
         // Default Bootstrap class if designer hasn't set anything obvious.
         if (empty($node['props']['cssClass'])) {
@@ -1626,9 +1627,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $has_d      = ($unit_cents < $orig_cents) ? 1 : 0;
                 if (!empty($r['shippable'])) $has_shippable_item = true;
 
-                $image_url = !empty($r['image_name'])
-                    ? $output_base . encode_url_path((string)$r['image_name'])
-                    : '';
+                $image_url = pg_product_picture_url($r['image_name'] ?? '', $output_base);
                 // The product under the detail page; '#' for a switched-off
                 // product or a site without a detail page, where a bare
                 // /<address_name> answers 404.
@@ -1837,6 +1836,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     'out_of_stock_message'     => (string)($r['out_of_stock_message'] ?? ''),
                     'preorder'                 => (int)($r['preorder'] ?? 0),
                     'preorder_date'            => (string)($r['preorder_date'] ?? ''),
+                    'preorder_parts_date'      => (string)($r['preorder_parts_date'] ?? ''),
                     // Recipient grouping. The query now orders by ship_to_id
                     // first (matching legacy, which loops ship_tos in id order
                     // and items within each), so rows for one recipient are
@@ -2054,8 +2054,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $qty_input = '<div class="input-group input-group-sm pg-qty-stepper" style="max-width:9rem;display:inline-flex">'
                            .   '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="dec"'
                            .          ' aria-label="' . h(lang('Decrease')) . '" tabindex="-1">&minus;</button>'
-                           .   '<input type="number" name="quantities[' . (int)$item['item_id'] . ']" value="' . (int)$item['qty']
-                           .         '" min="0" step="1" form="' . h($cart_form_id) . '" class="form-control form-control-sm text-center">'
+                           .   '<input type="text" inputmode="numeric" autocomplete="off" name="quantities[' . (int)$item['item_id'] . ']" value="' . (int)$item['qty']
+                           .         '" form="' . h($cart_form_id) . '" class="form-control form-control-sm text-center">'
                            .   '<button type="button" class="btn btn-outline-secondary" data-pg-qty-action="inc"'
                            .          ' aria-label="' . h(lang('Increase')) . '" tabindex="-1">+</button>'
                            . '</div>';
@@ -2253,12 +2253,14 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $row_html = _pg_cart_retarget_qty_box($row_html, 'quantities[' . (int)$item['item_id'] . ']',
                     (int)$item['item_id'], $_it_is_donation ? $_don_amount : null);
             }
+            $row_html = pg_cart_refused_qty_box($row_html, 'quantities[' . (int)$item['item_id'] . ']', $_pg_cart_lf_snapshot);
             foreach ($_cart_extra_tpl as $_k => $_tpl) {
                 $_x = pg_cart_row_visibility(pg_sw_sweep_tokens(pg_sw_fill_longest($_tpl, $row_values)), $_cart_row_flags);
                 if ($_it_is_donation || $_it_by_offer) {
                     $_x = _pg_cart_retarget_qty_box($_x, 'quantities[' . (int)$item['item_id'] . ']',
                         (int)$item['item_id'], $_it_is_donation ? $_don_amount : null);
                 }
+                $_x = pg_cart_refused_qty_box($_x, 'quantities[' . (int)$item['item_id'] . ']', $_pg_cart_lf_snapshot);
                 $_cart_extra_rows[$_k] .= pg_sw_uniquify_row_ids($_x, $widget_id, ($_k + 1) * 100000 + $idx);
             }
 
@@ -2307,8 +2309,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
     // The rows of the cart's lists (widgets_lists_cart.php), filed only when
     // the tree drew one.
-    $_cart_lists    = pg_sw_list_wanted('cart');
-    $_offers_listed = isset($_cart_lists['cart.offers']);
+    $_cart_lists = pg_sw_list_wanted('cart');
     if ($_cart_lists) pg_sw_list_publish('cart', pg_sw_list_cart_rows($items, $_cart_offers, $_cart_periods));
 
     // ── Static tokens ──────────────────────────────────────────────────────
@@ -2367,7 +2368,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // Applied offers info — alert-style block listing every offer
         // currently affecting the cart (item-level + order-level discount +
         // shipping discount). Empty string when no offers apply.
-        '__applied_offers'             => $applied_offers_html,
+        '__applied_offers'             => pg_sw_box_mark('offers', $applied_offers_html),
 
         // Pending offers — bonus products the cart has QUALIFIED for but that
         // only join the basket once the visitor claims them. Own <form>
@@ -2442,9 +2443,9 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         $rendered = pg_sw_sweep_tokens($rendered);
         // Same applied_offers placeholder substitution as above.
         if (strpos($rendered, '<!--pg-applied-offers-placeholder-->') !== false) {
-            $rendered = str_replace('<!--pg-applied-offers-placeholder-->', $applied_offers_html, $rendered);
+            $rendered = str_replace('<!--pg-applied-offers-placeholder-->', pg_sw_box_mark('offers', $applied_offers_html), $rendered);
         }
-        $rendered = _pg_sw_resolve_visibility($rendered, $_cart_layout_flags);
+        $rendered = _pg_sw_resolve_visibility(pg_sw_box_auto('offers', $applied_offers_html) . $rendered, $_cart_layout_flags);
         return _pg_widget_layout_css_once() . $update_form_html . $rendered . _pg_qty_stepper_inline_js() . _pg_remove_from_cart_inline_js();
     }
 
@@ -2458,31 +2459,29 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // tree → backend renders `<!--pg-applied-offers-placeholder-->` → we swap
     // it here for the actual alert. Empty replacement when there are no
     // active offers (so the placeholder simply disappears).
-    $applied_placeholder_used = (strpos($body, '<!--pg-applied-offers-placeholder-->') !== false);
-    if ($applied_placeholder_used) {
-        $body = str_replace('<!--pg-applied-offers-placeholder-->', $applied_offers_html, $body);
-    }
+    $body = str_replace('<!--pg-applied-offers-placeholder-->', pg_sw_box_mark('offers', $applied_offers_html), $body);
 
     // Upsell offers were injected as a tree node (right after messages)
     // BEFORE the tree was rendered to HTML, so they\'re already inside
     // $body at the proper position — no string-level prepend needed.
-    // Applied offers still use the placeholder-marker mechanism for designer
-    // control; if no marker was placed, append them after the messages too.
-    // A tree that lists the offers itself (cart.offers) has them already.
-    if (!$applied_placeholder_used && !$_offers_listed && $applied_offers_html !== '') {
+    // The applied offers are added there too. The finish pass keeps that box
+    // only while the design shows none (pg_sw_box_settle()): not the content
+    // element, not a box bound to the section, not the cart.offers list.
+    if ($applied_offers_html !== '') {
+        $_offers_auto = pg_sw_box_auto('offers', $applied_offers_html);
         // Inject applied offers right after messages in $body via simple
         // marker swap. The messages node emits a known wrapper we can split
         // on; if not present, prepend to the form body as a last resort.
         $body = preg_replace(
             '/(<div[^>]*class="[^"]*pg-cart-upsell-auto[^"]*"[^>]*>.*?<\/div>)/s',
-            '$1' . pg_regex_replacement($applied_offers_html),
+            '$1' . pg_regex_replacement($_offers_auto),
             $body,
             1,
             $_replaced
         );
         if (empty($_replaced)) {
             // No upsell anchor — prepend applied to the body.
-            $body = $applied_offers_html . $body;
+            $body = $_offers_auto . $body;
         }
     }
 
@@ -3347,6 +3346,27 @@ function pg_eo_leave_out_terms_row(&$tree)
     _pg_member_drop_control($tree, 'agree_terms');
 }
 
+/**
+ * The receipt columns of express_order_pages as the Express Order widget sets
+ * them. A subject left empty stays empty: the mail words the built-in one in
+ * the order's language (pg_order_receipt_subject()). Pure.
+ *
+ * @param array $cfg          the widget's settings
+ * @param int   $receipt_page the receipt's page, 0 for no receipt e-mail
+ * @return array column => value
+ */
+function pg_eo_receipt_settings($cfg, $receipt_page)
+{
+    $subject = trim((string)(isset($cfg['order_receipt_email_subject']) ? $cfg['order_receipt_email_subject'] : ''));
+
+    return array(
+        'order_receipt_email'         => $receipt_page > 0 ? 1 : 0,
+        'order_receipt_email_page_id' => (int)$receipt_page,
+        'order_receipt_email_format'  => $receipt_page > 0 ? 'html' : 'plain_text',
+        'order_receipt_email_subject' => mb_substr($subject, 0, 255),
+    );
+}
+
 // ========================== EXPRESS ORDER (Phase 1) ==========================
 // Single-page checkout: cart + billing + (shipping when needed) + payment.
 // Submits to the legacy `express_order.php` action handler so all order /
@@ -3483,14 +3503,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             if ($_eo_receipt_page > 0 && !(int)db_value("SELECT page_id FROM page WHERE page_id = '" . $_eo_receipt_page . "' LIMIT 1")) {
                 $_eo_receipt_page = 0;
             }
-            $_eo_receipt_subject = trim((string)(isset($cfg['order_receipt_email_subject']) ? $cfg['order_receipt_email_subject'] : ''));
-            if ($_eo_receipt_subject === '') $_eo_receipt_subject = (string)lang('Order Receipt #');
-            db("UPDATE express_order_pages SET
-                    order_receipt_email         = '" . ($_eo_receipt_page > 0 ? 1 : 0) . "',
-                    order_receipt_email_page_id = '" . $_eo_receipt_page . "',
-                    order_receipt_email_format  = '" . ($_eo_receipt_page > 0 ? 'html' : 'plain_text') . "',
-                    order_receipt_email_subject = '" . e(mb_substr($_eo_receipt_subject, 0, 255)) . "'
-                WHERE page_id = '" . (int)$_eo_page_id . "'");
+            $_eo_receipt_set = array();
+            foreach (pg_eo_receipt_settings($cfg, $_eo_receipt_page) as $_eo_receipt_column => $_eo_receipt_value) {
+                $_eo_receipt_set[] = $_eo_receipt_column . " = '" . e((string)$_eo_receipt_value) . "'";
+            }
+            db("UPDATE express_order_pages SET " . implode(', ', $_eo_receipt_set) . " WHERE page_id = '" . (int)$_eo_page_id . "'");
         }
     }
 
@@ -3696,9 +3713,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // at submit compares the same figure.
     // A signed-in customer's store credit goes on (or comes off when they
     // removed it) before the totals are read.
-    if ($order_id > 0) {
-        pg_credit_checkout_sync($order_id);
-    }
+    $_eo_credit_box = pg_credit_checkout_box($order_id, ($order_id > 0) ? pg_credit_checkout_sync($order_id) : 0);
     $totals = $order_id > 0
         ? db_item("SELECT subtotal, discount, gift_card_discount, surcharge, tax_exempt, billing_country, billing_state
                    FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1")
@@ -3922,6 +3937,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         'applied_offers'         => _eo_render_applied_offers(),
         // A classic layout's recurring totals, one line per payment period.
         'payment_periods'        => pg_cart_payment_periods_html(array_map($_eo_fmt, pg_cart_payment_periods($items))),
+        // "Use my store credit": empty without credit this order can take.
+        'store_credit'           => pg_eo_store_credit_html($_eo_credit_box, $total_cents + $gc_disc_cents, $needs_shipping),
         'errors_notices'         => '',                       // populated below before form wrap
     );
     // Resolve submit / update labels here so the bindings path can render the
@@ -4197,11 +4214,20 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
-        // A layout saved without the gift card code box gets it here.
+        // A layout saved without the gift card code box or the store credit
+        // box gets it here.
+        $_eo_adds_credit = pg_eo_store_credit_wanted($tree_decoded_for_eo, $sections_html['store_credit']);
         $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
-        _eo_apply_section_bindings($tree_decoded_for_eo, $sections_html);
+        if ($_eo_adds_credit) pg_eo_add_store_credit($tree_decoded_for_eo);
+        // The boxes the widget adds by itself where the design shows none are
+        // marked, so the finish pass finds these copies (pg_sw_box_settle()).
+        _eo_apply_section_bindings($tree_decoded_for_eo, array(
+            'errors_notices' => pg_sw_box_mark('notices', $sections_html['errors_notices']),
+            'upsell_offers'  => pg_sw_box_mark('suggestions', $sections_html['upsell_offers']),
+            'applied_offers' => pg_sw_box_mark('offers', $sections_html['applied_offers']),
+        ) + $sections_html);
 
         // The opt_in_displayed field the system screens post, added only
         // while the tree still draws the opt-in box: it tells the handlers
@@ -4445,21 +4471,17 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // only one that let a raw ^^token^^ reach the browser.
         $designed_body = pg_sw_sweep_tokens($designed_body);
 
-        // ── 5b. Auto-inject upsell + applied offers when designer\'s saved
-        // tree has no eo_upsell_offers / eo_applied_offers binding. Without
-        // this fallback, designers who customized their tree BEFORE the
-        // offers feature shipped wouldn\'t see the banner — they\'d have to
-        // re-add the bindings manually. Auto-injection is non-destructive:
-        // if the tree already includes the section anchor, the offers HTML
-        // was already substituted into it; we detect via the anchor classes.
-        $eo_auto_upsell = (!empty($sections_html['upsell_offers'])
-                           && strpos($designed_body, 'pg-eo-upsell-offer') === false)
-                              ? '<div class="container pg-eo-upsell-auto pt-3">' . $sections_html['upsell_offers'] . '</div>'
-                              : '';
-        $eo_auto_applied = (!empty($sections_html['applied_offers'])
-                            && strpos($designed_body, 'pg-eo-applied-offers') === false)
-                              ? '<div class="container pg-eo-applied-auto pt-3">' . $sections_html['applied_offers'] . '</div>'
-                              : '';
+        // ── 5b. The offer boxes and the messages, added above the form where
+        // the design shows none: a tree without the section, or one whose
+        // box or list a condition, an empty list or a display class hides
+        // (decided by the finish pass, pg_sw_box_settle()). The messages
+        // only without a Messages node, which prints them itself.
+        $eo_auto_notices = ($sections_html['errors_notices'] !== '')
+            ? pg_sw_box_auto('notices', '<div class="container pg-eo-notices-auto pt-3">' . $sections_html['errors_notices'] . '</div>') : '';
+        $eo_auto_upsell  = ($sections_html['upsell_offers'] !== '')
+            ? pg_sw_box_auto('suggestions', '<div class="container pg-eo-upsell-auto pt-3">' . $sections_html['upsell_offers'] . '</div>') : '';
+        $eo_auto_applied = ($sections_html['applied_offers'] !== '')
+            ? pg_sw_box_auto('offers', '<div class="container pg-eo-applied-auto pt-3">' . $sections_html['applied_offers'] . '</div>') : '';
 
         // Backward-compat: legacy trees that use the `terms` section binding
         // (server-rendered checkbox + link → `#pg-eo-terms-modal`) but don't
@@ -4485,6 +4507,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             '<div class="container py-4 pg-eo-wrap">'
             . $_eo_received
             . $_eo_access_line
+            . $eo_auto_notices
             . $eo_auto_upsell
             . $eo_auto_applied
             . '<form id="' . h($form_id) . '" method="post" action="' . h($eo_action_url) . '" enctype="multipart/form-data" class="pg-eo-form" data-pg-eo-form="1" data-pg-eo-widget-id="' . (int)$widget_id . '">'
@@ -4544,6 +4567,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         .     '</section>'
         .     '<section class="pg-eo-section pg-eo-payment mb-4">'
         .       '<h2 class="h4 mb-3">' . h(lang('Payment')) . '</h2>'
+        .       $sections_html['store_credit']
         .       $payment_html
         .     '</section>'
         .   '</div>'
@@ -4636,7 +4660,7 @@ function _pg_cart_retarget_qty_box($html, $qty_name, $item_id, $donation)
     if ($donation === null) {
         $new = preg_replace('~\s*/?>$~', ' readonly>', $tag, 1);
     } else {
-        $new = preg_replace('~\s(?:type|value|min|max|step)="[^"]*"~', '', $tag);
+        $new = preg_replace('~\s(?:type|inputmode|autocomplete|value|min|max|step)="[^"]*"~', '', $tag);
         $new = str_replace(
             'name="' . $qty_name . '"',
             'name="donations[' . (int)$item_id . ']" type="text" inputmode="decimal" value="' . h($donation) . '"'
@@ -4645,6 +4669,38 @@ function _pg_cart_retarget_qty_box($html, $qty_name, $item_id, $donation)
     }
     $html = substr_replace($html, $new, $m[0][1], strlen($tag));
     return preg_replace('~<button\b[^>]*\bdata-pg-qty-action="(?:inc|dec)"[^>]*>.*?</button>~s', '', $html);
+}
+
+/**
+ * Marks the quantity box of a cart row whose posted quantity was refused and
+ * shows what the visitor typed in it. A row without an error is unchanged.
+ *
+ * @param string               $html One rendered row
+ * @param string               $name The box's name, e.g. quantities[12]
+ * @param pg_liveform_snapshot $lf   Copy of the cart's liveform
+ * @return string
+ */
+function pg_cart_refused_qty_box($html, $name, $lf)
+{
+    if (!$lf->check_field_error($name)) return $html;
+    $typed = $lf->get_field_value($name);
+    $typed = is_string($typed) ? $typed : '';
+    $re = '~<input\b[^>]*\bname="' . preg_quote($name, '~') . '"[^>]*>~';
+    return preg_replace_callback($re, function ($m) use ($typed) {
+        $tag = preg_replace('~\saria-invalid="[^"]*"~', '', $m[0]);
+        if ($typed !== '') {
+            $tag = preg_replace('~\svalue="[^"]*"~', '', $tag);
+            $tag = preg_replace_callback('~\sname="[^"]*"~', function ($n) use ($typed) {
+                return $n[0] . ' value="' . h($typed) . '"';
+            }, $tag, 1);
+        }
+        if (!preg_match('~\sclass="([^"]*)"~', $tag, $class)) {
+            $tag = preg_replace('~^<input\b~', '<input class="is-invalid"', $tag);
+        } elseif (!preg_match('~(?:^|\s)is-invalid(?:\s|$)~', $class[1])) {
+            $tag = str_replace($class[0], ' class="' . trim($class[1] . ' is-invalid') . '"', $tag);
+        }
+        return preg_replace('~\s*/?>$~', ' aria-invalid="true">', $tag);
+    }, $html);
 }
 
 // ── Recurring schedule: product defaults ────────────────────────────────
@@ -5825,7 +5881,9 @@ HTML;
 // (either inside the SAME .input-group / .pg-qty-stepper wrapper, or via
 // `data-pg-qty-target="<input-id>"` when the designer placed +/- buttons far
 // from the input). The handler:
-//   1. Respects min / max / step on the input (default step=1, min=0)
+//   1. Respects min / max / step on the input (default step=1; a text box is
+//      a whole count: never below 0, "1.250" and "1,250" both read as 1250).
+//      The arrow keys step the cart's text box, as a number box does itself
 //   2. Dispatches a synthetic `input` + `change` event so framework listeners
 //      (and the legacy submit-update flow's dirty-state tracking) see the bump
 //   3. Idempotent: re-running registers ONCE per page via window.__pgQtyStep
@@ -5854,9 +5912,13 @@ function _pg_qty_stepper_inline_js()
     }
     function step(input, dir){
         if (!input || input.disabled || input.readOnly) return;
-        var cur  = parseFloat(input.value); if (isNaN(cur)) cur = 0;
+        var text = input.type !== 'number';
+        var held = String(input.value).trim();
+        // A count grouped by thousands loses its marks.
+        if (text && /^\d{1,3}(?:[.,\s]\d{3})+$/.test(held)) held = held.replace(/\D/g, '');
+        var cur  = parseFloat(held); if (isNaN(cur)) cur = 0;
         var stp  = parseFloat(input.step);  if (isNaN(stp) || stp <= 0) stp = 1;
-        var min  = parseFloat(input.min);
+        var min  = parseFloat(input.min);   if (isNaN(min) && text) min = 0;
         var max  = parseFloat(input.max);
         var next = cur + (dir * stp);
         if (!isNaN(min) && next < min) next = min;
@@ -5878,6 +5940,12 @@ function _pg_qty_stepper_inline_js()
         e.preventDefault();
         var input = findInput(btn);
         if (input) step(input, action === 'inc' ? 1 : -1);
+    });
+    document.addEventListener('keydown', function(e){
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        if (!e.target || !e.target.matches || !e.target.matches('input[type="text"][name^="quantities["]')) return;
+        e.preventDefault();
+        step(e.target, e.key === 'ArrowUp' ? 1 : -1);
     });
 })();
 </script>
@@ -5951,6 +6019,9 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
     if ($order_id > 0) {
         pg_market_cart_sync();
     }
+    // An account's cart shown before the sign-in (cart_held.php).
+    $held_id = ($background || ($order_id > 0)) ? 0 : pg_cart_held_in_header();
+    $order_id = ($held_id > 0) ? $held_id : $order_id;
     $display = pg_order_display_begin($order_id);
 
     $count     = 0;
@@ -5996,9 +6067,10 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
     // A mini cart: the lines of a cart list (widgets_lists_cart.php), read
     // only when the tree drew one.
     if (pg_sw_list_wanted('cart')) {
-        pg_sw_list_publish('cart', pg_sw_list_cart_rows(pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
+        $lines = pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
             return pg_visitor_money((int)$cents / 100, $symbol);
-        })));
+        });
+        pg_sw_list_publish('cart', pg_sw_list_cart_rows(($held_id > 0) ? pg_cart_held_list_items($lines) : $lines));
     }
     pg_order_display_end($display);
     // A header and an offcanvas menu may both carry it.

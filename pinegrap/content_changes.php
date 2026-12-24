@@ -79,7 +79,14 @@ $dismiss = function ($row) {
 
 $rows_html = '';
 
-foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row) {
+$changes = pg_content_proposals_order(pg_content_proposals_list(), time());
+
+// The list shows every change that waits: opening it reads the bell rows of
+// the pages on it for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('page', array_column($changes, 'page_id'), $user);
+
+foreach ($changes as $row) {
     $status = (string) $row['status'];
     $tone = isset($tones[$status]) ? $tones[$status] : array('pg-tone-gray', $status);
     $ops = json_decode((string) $row['ops'], true);

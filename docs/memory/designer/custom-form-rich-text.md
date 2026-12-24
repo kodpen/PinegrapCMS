@@ -27,6 +27,6 @@ description: Rich-text text areas on designed forms: three-state _cf.wysiwyg, on
 - Template sample records (`_pg_cf_seed_given_records()`, the `blog` path's `content`): a rich text area gets `pg_cf_seed_rich_value()` (blank line = `<p>`, single newline = `<br>`, markup filtered) stored as `html`. Symptom fixed: "sample articles were one run of text".
 
 ## What is open?
-- CKEditor 4.20 is end-of-life; plain-text e-mail bodies show rich fields as raw HTML (#1097 area); the API writes rich fields as `standard`; the same widget twice on a page duplicates ids (neither textarea gets the editor).
+- CKEditor 4.20 is end-of-life; the same widget twice on a page duplicates ids (neither textarea gets the editor).
 
 Related: docs/memory/designer/custom-form-render.md, docs/memory/designer/rich-text-profiles.md

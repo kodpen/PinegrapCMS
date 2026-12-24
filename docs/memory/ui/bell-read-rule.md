@@ -4,7 +4,7 @@ description: When a bell row is read: not on opening the bell; its button, title
 ---
 
 ## When is a bell row read?
-- Owner (2026-11-11, `workflow/decisions-made-panel-4.md`): when it is opened or its dot is pressed, never by opening the bell; "Mark all as read" stands at the top. The bell's count stays until then.
+- Owner (2026-11-11, `workflow/decisions-made-panel-4.md`): when it is opened or its dot is pressed, or when its record's own screen is opened ([[bell-record-opened-reads]]), never by opening the bell; "Mark all as read" stands at the top. The bell's count stays until then.
 - `pg_panel_get_notifications()` (`includes/panel/notifications.php`) marks nothing and takes no `read_mark`; its `pg_panel_actions()` row says `'write' => false`.
 - Before, every list request (`get_notifications(true)` on each open) marked every row it drew read, and the badge was cleared before the request.
 

@@ -1470,9 +1470,7 @@ function pg_contact_list_hot_remind_dialog()
  */
 function pg_contact_list_phone_cell($number)
 {
-    $call = pg_phone_call_address($number);
-
-    return pg_list_cell(($call !== '') ? '<a class="pg-link-secondary" href="' . h($call) . '">' . h($number) . '</a>' : h($number));
+    return pg_list_cell(pg_phone_call_link($number));
 }
 
 /**

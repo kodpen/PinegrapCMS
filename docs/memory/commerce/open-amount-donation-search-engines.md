@@ -17,6 +17,6 @@ module: widgets_catalog
 
 ## What about the classic pages and the product feeds?
 - The classic catalog RSS (`get_page.php`) and the product feeds (`includes/fn/product_feeds.php`) leave every donation out.
-- The classic catalog detail page's Product block (`get_page_content.php`) still writes an offer of 0.00: issue #19220 stays open for it.
+- The classic catalog detail page's Product block (`get_page_content.php`) follows the same rule (#19822); its type comes from `get_catalog_item_from_url()`.
 
-Tests: `tests/open_amount_donation_offer_test.php`.
+Tests: `tests/open_amount_donation_offer_test.php`, `tests/seo_head_output_test.php`.

@@ -10,7 +10,7 @@ description: How the daily digest's sheet counts "N more" (#17639): the rule is 
 - Its rule is in the query. `ws_digest_sheet_list_sql($select, $from, $order)` gives `rows` (one past `WS_DIGEST_SHEET_NAMED`) and `count` under the same FROM and WHERE; `ws_digest_sheet_read()` asks the count only when there are more than five. The `*_rows()` functions take the total, and `ws_digest_sheet_named()` words the rest.
 - A new list on the sheet follows this: never a `LIMIT` and then a rule in PHP.
 - Tasks: `ws_digest_sheet_tasks_sql(…, 'late' | 'today')`, two reads. The minute counts, not its seconds, as the rows' own rule.
-- Stock: `HAVING` lays the stock against the pace, ordered by the days left.
+- Stock: `HAVING` lays the stock against the pace, ordered by the days left. The pace counts the pieces sold inside bundles too (`order_item_components`, #19827), each half of the union on the window's orders alone.
 - Parcels: "over two working days" is one midnight in the query, `ws_digest_sheet_two_working_days()`, tested against `ws_digest_sheet_working_days()`; both take the day off rule, `ws_day_off()` on a site, Monday to Friday without one. A cash on delivery order is left out of the payment rows while its parcel is here, in the same query.
 - Refunds: `pg_dashboard_ops_refund_list()` for the names, a count on `pg_dashboard_ops_refund_states_sql()`.
 - Approvals: counted by channel, each channel's right asked once, then the five oldest of the allowed channels (`ws_approvals_waiting_from_sql()`; `ws_approvals_waiting()` elsewhere still reads the newest 50).

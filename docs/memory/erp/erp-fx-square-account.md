@@ -16,7 +16,7 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 ## Is a closed invoice's difference counted twice?
 - No. `erp_fx_post_difference()` posts nothing for an invoice whose money, returns and own row were all on the account when a standing `fx_square` was written (`erp_fx_square_covers()`): an unallocated receipt allocated later moves nothing.
 - The cover ends when an earlier difference it was worked out with is reversed.
-- An allocation removed from a square account: the invoice's difference is reversed and the same amount written again as `fx_square`, dated today.
+- An allocation removed from a square account: the invoice's difference is reversed on its own day and the same amount written again as `fx_square`, on the day of the account's last movement (`erp-fx-difference-date.md`).
 
 ## What takes it back?
 - A cancel of any movement of that run to zero (receipt, return, invoice, a bounced cheque): `erp_fx_square_withdraw()`. A paid invoice whose gap was inside it then gets its own difference.
@@ -24,9 +24,9 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 - A `cancel` ledger row whose `doc_id` is not an invoice or a return names its row in `reverses` (`erp_account_post()`).
 
 ## What about an account that already stood at zero with a balance left?
-- Nothing is corrected by itself. Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the date the account came to zero.
+- Nothing is corrected by itself. Edit Account says so in the Balance card and "Write the exchange difference" writes it (`erp_fx_square_post()`), on the day of its last movement in that currency.
 - An allocation on such an account leaves the old balance as it is; the next time a movement brings the account to zero, all of it is written.
-- In a locked period the button is disabled with the lock's sentence under it, and the post is refused too (`erp-period-lock.md`).
+- In a locked period it is written on the first open day, and the line says so (`erp-fx-difference-date.md`).
 
 ## Which trap does the Balance card hold?
 - It stands inside the account form, and a form inside a form is dropped. Its buttons name a form printed after it (`form="erp_fx_square_form"`, `form="erp_late_fee_form"`). Before, "Late payment fee invoice" there saved the account and went to the Accounts list.

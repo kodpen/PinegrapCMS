@@ -4,7 +4,7 @@ description: POST /product-groups/variant-sets holds its variant rows against ea
 ---
 
 ## What does the route check across the rows?
-- `api_product_group_variant_rows_problem()` in `includes/api/resources/product_groups.php`, called at the end of `api_product_group_variant_rows()`: every row names one option of each attribute any row names, and no two rows hold the same combination. Either answers 422 on `variants`, naming the variant SKUs.
+- `pg_variant_whole_rows_problem()` in `includes/fn/variant_set_whole.php`, for the route and the Workspace's card alike: every row names one option of each attribute any row names, and no two rows hold the same combination. Either answers 422 on `variants`, naming the variant SKUs.
 - The rows as the product screen's matrix builds them, and as `pg_pb_variant_set_clash()` keeps a member on Edit Product (`product-screen-save-checks.md`).
 
 ## What did it fix?

@@ -353,6 +353,132 @@ function ws_task_field_value_text($field, $value, $people = array())
 }
 
 /**
+ * The fields the Board's "Filter" offers, in the channel's order: those
+ * whose values are few enough to choose from. Pure.
+ *
+ * @param array[] $fields the channel's fields (options decoded)
+ * @return array[] id, name, type, choices (a status's: key, label, color)
+ */
+function ws_task_fields_filterable($fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $field) {
+        $type = (string) $field['type'];
+
+        if (!in_array($type, array('status', 'checkbox', 'person'), true)) {
+            continue;
+        }
+
+        $choices = array();
+
+        foreach (($type === 'status') ? (array) ($field['options']['choices'] ?? array()) : array() as $choice) {
+            $choices[] = array('key' => (string) $choice['key'], 'label' => (string) $choice['label'], 'color' => (string) ($choice['color'] ?? ''));
+        }
+
+        $out[] = array('id' => (int) $field['id'], 'name' => (string) $field['name'], 'type' => $type, 'choices' => $choices);
+    }
+
+    return $out;
+}
+
+/**
+ * A field and a value asked of a list of tasks, as the filter
+ * ws_tasks_field_sql() reads: a status by the key of one of its choices, a
+ * checkbox by 1 or 0 (true or false), a person by their user id or -1 for
+ * nobody. Pure.
+ *
+ * @param array[] $fields   the channel's fields
+ * @param int     $field_id
+ * @param mixed   $value
+ * @return array error ('', field_unknown, field_type or field_value), type,
+ *               keys (a status's choices), filter (null when refused:
+ *               channel_id, id, type, value)
+ */
+function ws_task_field_filter_check($fields, $field_id, $value)
+{
+    $value = is_scalar($value) ? strtolower(trim(is_bool($value) ? ($value ? '1' : '0') : (string) $value)) : '';
+    $field = null;
+
+    foreach ((array) $fields as $row) {
+        if ((int) $row['id'] === (int) $field_id) {
+            $field = $row;
+        }
+    }
+
+    if ($field === null) {
+        return array('error' => 'field_unknown', 'type' => '', 'keys' => array(), 'filter' => null);
+    }
+
+    $type = (string) $field['type'];
+    $offered = ws_task_fields_filterable(array($field));
+
+    if (empty($offered)) {
+        return array('error' => 'field_type', 'type' => $type, 'keys' => array(), 'filter' => null);
+    }
+
+    $keys = array_column($offered[0]['choices'], 'key');
+    $ticks = array('1' => true, 'true' => true, '0' => false, 'false' => false);
+    $kept = null;
+
+    if ($type === 'status') {
+        $kept = in_array($value, $keys, true) ? $value : null;
+    } elseif ($type === 'checkbox') {
+        $kept = $ticks[$value] ?? null;
+    } elseif (($value === '-1') || (preg_match('/^[0-9]{1,10}$/', $value) && ((int) $value > 0))) {
+        $kept = (int) $value;
+    }
+
+    if ($kept === null) {
+        return array('error' => 'field_value', 'type' => $type, 'keys' => $keys, 'filter' => null);
+    }
+
+    return array('error' => '', 'type' => $type, 'keys' => $keys, 'filter' => array(
+        'channel_id' => (int) $field['channel_id'],
+        'id'         => (int) $field['id'],
+        'type'       => $type,
+        'value'      => $kept,
+    ));
+}
+
+/**
+ * The tasks a field filter keeps, as SQL on t. ws_tasks.fields is the
+ * compact JSON ws_task_fields_write() writes: a key is a field's id, so
+ * "<id>": stands once, outside every text (a quote inside a text is
+ * escaped), and the value ends at the next comma or brace, as neither a
+ * choice's key, true nor a user id holds one. The text is cut apart
+ * instead of read with a JSON function, which the oldest servers the
+ * installer accepts lack. Without the key the whole text stays, which
+ * starts with a brace and is no value.
+ *
+ * "Not ticked" and "Nobody" keep the tasks that hold no value too, and
+ * "Nobody" those of a person whose account is gone, "Former member" on the
+ * card (ws_people()). Pure.
+ *
+ * @param array $filter ws_task_field_filter_check()'s filter
+ * @return string
+ */
+function ws_tasks_field_sql($filter)
+{
+    $held = "SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(t.fields, '\"" . (int) $filter['id'] . "\":', -1), ',', 1), '}', 1)";
+    $sql = "(t.channel_id = '" . (int) $filter['channel_id'] . "' AND ";
+
+    if ($filter['type'] === 'status') {
+        return $sql . $held . " = '\"" . e((string) $filter['value']) . "\"')";
+    }
+
+    if ($filter['type'] === 'checkbox') {
+        return $sql . (!empty($filter['value']) ? $held . " = 'true')" : '(t.fields IS NULL OR ' . $held . " <> 'true'))");
+    }
+
+    if ((int) $filter['value'] > 0) {
+        return $sql . $held . " = '" . (int) $filter['value'] . "')";
+    }
+
+    return $sql . '(t.fields IS NULL OR NOT EXISTS (SELECT 1 FROM user u WHERE u.user_id = CAST(' . $held . ' AS UNSIGNED))))';
+}
+
+/**
  * The count in the "Task fields" window's head, "4 of 50". Pure but for
  * lang().
  *
@@ -467,6 +593,57 @@ function ws_task_field_card_parts($fields, $values, $people = array())
 }
 
 /**
+ * The badges of a task's fields on the task card message: the server's
+ * drawing of cardLine() (assets/js/workspace_task_fields.js), one shape with
+ * it. A badge is one image to a screen reader, named "name: value", and no
+ * button; name and value are each written in their own direction. Pure.
+ *
+ * @param array[] $parts ws_task_field_card_parts()
+ * @return string HTML, '' without a part
+ */
+function ws_task_field_badges_html($parts)
+{
+    $html = '';
+
+    foreach ((array) $parts as $part) {
+        $text = (string) $part['text'];
+        $title = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $part['name'], !empty($part['tick']) ? lang('Ticked') : $text)));
+        $name = '<span class="ws-tf-badge-name" dir="auto">' . h($part['name']) . '</span>';
+
+        $html .= '<span class="ws-tf-badge" title="' . h($title) . '" role="img" aria-label="' . h($title) . '">';
+
+        if (!empty($part['tick'])) {
+            $html .= '<i class="bi bi-check2 ws-tf-badge-tick" aria-hidden="true"></i>' . $name . '</span>';
+
+            continue;
+        }
+
+        $html .= $name;
+
+        if (!empty($part['status'])) {
+            $tone = (string) $part['tone'];
+            $html .= '<span class="ws-tf-dot"' . (preg_match('/^#[0-9a-f]{6}$/iD', $tone) ? ' style="--ws-tf-tone: ' . $tone . '"' : '') . '></span>';
+        } elseif (!empty($part['person'])) {
+            $html .= pg_avatar_markup(array('name' => '') + $part['person']);
+        }
+
+        if ((string) $part['type'] === 'person') {
+            // The first name; "Former member" is not a name to cut.
+            if (!empty($part['person']) && empty($part['person']['gone'])) {
+                $words = preg_split('/\s+/u', $text, 2, PREG_SPLIT_NO_EMPTY);
+                $text = empty($words) ? $text : $words[0];
+            }
+        } elseif (((string) $part['type'] === 'text') && (mb_strlen($text, 'UTF-8') > 32)) {
+            $text = mb_substr($text, 0, 32, 'UTF-8') . '…';
+        }
+
+        $html .= '<span class="ws-tf-badge-value' . ((mb_strlen($text, 'UTF-8') < 5) ? ' is-short' : '') . '" dir="auto">' . h($text) . '</span></span>';
+    }
+
+    return ($html === '') ? '' : '<div class="ws-tf-badges">' . $html . '</div>';
+}
+
+/**
  * A refusal code as a sentence.
  *
  * @param string $error
@@ -485,6 +662,8 @@ function ws_task_field_error_text($error, $name = '')
             return lang('This channel has no such task field.');
         case 'limit_reached':
             return lang(array('string' => 'A channel has at most {var:1} task fields.', 'vars' => WS_TASK_FIELDS_MAX));
+        case 'field_type':
+            return lang('Tasks are filtered by a status, checkbox or person field only.');
         case 'type_fixed':
             return lang('A field\'s type cannot change once it is made.');
         case 'type_unknown':
@@ -1455,5 +1634,8 @@ function ws_task_field_js_strings()
         'tf_new_name'      => lang('New name'),
         'tf_named'         => ws_js_template('{var:1}: {var:2}', 2),
         'tf_ticked'        => lang('Ticked'),
+        'tf_unticked'      => lang('Not ticked'),
+        'tf_filter'        => lang('Field'),
+        'tf_filter_every'  => lang('Every field'),
     );
 }

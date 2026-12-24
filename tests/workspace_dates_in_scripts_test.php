@@ -115,6 +115,10 @@ var out = {};
 	' . workspace_dates_in_scripts_function('workspace_task_read', 'dateName') . workspace_dates_in_scripts_function('workspace_task_read', 'dayText') . workspace_dates_in_scripts_function('workspace_task_read', 'clockText') . '
 	out.due = [dayText("2027-04-03"), clockText("16:05"), clockText("00:05"), clockText("")];
 })();
+(function () {
+	' . workspace_dates_in_scripts_function('workspace', 'dmy') . '
+	out.dmy = [dmy("2027-04-03"), dmy("2026-12-31"), dmy(""), dmy(null), dmy("x")];
+})();
 if (window.PGWsDates) {
 	var text = window.PGWsDates.text;
 	out.parts = ["date_and_time", "date", "day", "day_and_time", "time"].map(function (part) { return text(older, part, CFG.timezone); });
@@ -154,6 +158,7 @@ function test_workspace_dates_in_scripts_month_first_twelve_hours_turkish_panel(
 		'days'      => array('ctl_today', '12/21', '21', '12/24'),
 		'copies'    => array('04/03/2027', '04/03–04/05/2027', '12/31/2026–01/02/2027', '', ''),
 		'due'       => array('Sat 04/03', '4:05 PM', '12:05 AM', ''),
+		'dmy'       => array('04/03/2027', '12/31/2026', '', '', ''),
 		'parts'     => array('12/24/2025 4:05 PM', '12/24/2025', '12/24', '12/24 4:05 PM', '4:05 PM'),
 		'edges'     => array('12:05 AM', '', '', '12/22/2026 9:45 AM', '2026-12-22'),
 		'bare'      => '24.12.2025 16:05',
@@ -179,6 +184,7 @@ function test_workspace_dates_in_scripts_day_first_twenty_four_hours_english_pan
 		'days'      => array('ctl_today', '21.12', '21', '24.12'),
 		'copies'    => array('03.04.2027', '03.04–05.04.2027', '31.12.2026–02.01.2027', '', ''),
 		'due'       => array('Sat 03.04', '16:05', '00:05', ''),
+		'dmy'       => array('03.04.2027', '31.12.2026', '', '', ''),
 		'parts'     => array('24.12.2025 16:05', '24.12.2025', '24.12', '24.12 16:05', '16:05'),
 		'edges'     => array('00:05', '', '', '22.12.2026 09:45', '2026-12-22'),
 		'bare'      => '24.12.2025 16:05',
@@ -194,4 +200,52 @@ function test_workspace_dates_in_scripts_wiring()
 	foreach (array('workspace_page_card', 'workspace_table_card', 'workspace_highlights', 'workspace_memory', 'workspace_board_channel', 'workspace_conversation_timeline') as $script) {
 		pg_assert_same(0, preg_match('/toLocale(Date|Time)?String\(/', workspace_dates_in_scripts_source($script)), $script . ' writes its dates with PGWsDates.text()');
 	}
+}
+
+// A day of the calendar and the drawer's "The reminder goes on ..." on a
+// browser far west and far east of Greenwich: a day alone does not move, and
+// the typed time is said as it was typed.
+function test_workspace_dates_in_scripts_day_alone_in_any_zone()
+{
+	$lines = array();
+	$code = 1;
+	@exec('node --version 2>&1', $lines, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	pg_assert_same(1, preg_match('/\n        function faceText\([^)]*\) \{\n.*?\n        \}\n/s', workspace_dates_in_scripts_source('workspace'), $face), 'the drawer writes the reminder from one place');
+	$script = 'var window = {}, datetimepicker_options;' . workspace_dates_in_scripts_source('workspace_dates')
+		. workspace_dates_in_scripts_function('workspace', 'dmy') . $face[0] . '
+var out = [], at = new Date(2027, 3, 3, 16, 5), night = new Date(2027, 3, 3, 0, 5);
+[["m/d/yy", "h:mm TT"], ["d/m/yy", "HH:mm"], ["m/d/yy", "HH:mm"]].forEach(function (site) {
+	datetimepicker_options = { dateFormat: site[0], timeFormat: site[1] };
+	out.push([dmy("2027-04-03"), faceText(at), faceText(night), faceText(at, "time")]);
+});
+console.log(JSON.stringify(out));';
+	$file = tempnam(sys_get_temp_dir(), 'pgwsday');
+	file_put_contents($file, $script);
+
+	foreach (array('Pacific/Honolulu', 'Pacific/Tongatapu', 'UTC') as $zone) {
+		$lines = array();
+		@exec('TZ=' . $zone . ' node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+		pg_assert_same(array(
+			array('04/03/2027', '04/03/2027 4:05 PM', '04/03/2027 12:05 AM', '4:05 PM'),
+			array('03.04.2027', '03.04.2027 16:05', '03.04.2027 00:05', '16:05'),
+			array('04/03/2027', '04/03/2027 16:05', '04/03/2027 00:05', '16:05'),
+		), json_decode(implode("\n", $lines), true), $zone . ' ' . implode("\n", $lines));
+	}
+
+	@unlink($file);
+}
+
+// The Workspace's main script asks the browser for no date in digits.
+function test_workspace_dates_in_scripts_main_script()
+{
+	$source = workspace_dates_in_scripts_source('workspace');
+
+	pg_assert_same(0, preg_match('/toLocaleDateString\(CFG\.locale \|\| undefined\)/', $source), 'a page\'s day in a list to import');
+	pg_assert_contains("t('remind_goes_at', faceText(at))", $source);
+	pg_assert_contains("t('remind_day_time', faceText(due, 'time'))", $source);
 }

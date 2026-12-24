@@ -4,7 +4,7 @@ description: The channel bar: tabs left, chips right (Shared outside, catch-up, 
 ---
 
 ## What stands under a channel's head?
-- One row (CT1, #19687): the tabs and, at the right, a chip for each thing the channel has to say; a quiet channel shows the tabs alone. The share row, the catch-up line, the pinned line and the open items line are gone. Audit or join, guest and era bars stay rows. 43 px from the tabs to the messages, whatever is said.
+- One row (CT1, #19687): the tabs and, at the right, a chip for each thing the channel has to say; a quiet channel shows the tabs alone. The share row, the catch-up line, the pinned line and the open items line are gone. Audit or join, guest and era bars stay rows; news floats over the conversation (`workspace-channel-news-pill.md`). 43 px from the tabs to the messages, whatever is said.
 - `barHolder()`, `barFacts()`, `drawBar()`, `fitBar()`, `drawBarPanel()` in `workspace.js`; classes `.ws-chbar-*` (`.ws-bar-*` is the list screens' bar, `workspace-screen-bar.md`).
 
 ## Which chips?

@@ -30,7 +30,7 @@ function test_message_values_commerce_are_escaped()
 		array('add_return.php', '$liveform_return->add_notice(h(pg_return_staff_notice($recorded)));', 1),
 		array('billing_information.php', '$liveform->validate_required_field(\'custom_field_1\', lang(array(\'string\' => \'{var:1} is required.\', \'vars\' => h($custom_field_1_label))));', 1),
 		array('billing_information.php', '$liveform->validate_required_field(\'custom_field_2\', lang(array(\'string\' => \'{var:1} is required.\', \'vars\' => h($custom_field_2_label))));', 1),
-		array('cart_action.php', '$lf->mark_error(\'quick_add_product_id\', lang(array(\'string\' => \'Sorry, {var:1} is not currently available.\', \'vars\' => h($qa_desc))));', 1),
+		array('cart_action.php', '$lf->mark_error(\'quick_add_product_id\', lang(array(\'string\' => \'Sorry, {var:1} is not currently available.\', \'vars\' => h(pg_product_store_name($qa_product[\'short_description\'], $qa_product[\'name\'])))), false);', 1),
 		array('edit_page.php', '$liveform->mark_error(\'canonical_url\', pg_page_canonical_url_message($canonical_check[\'error\'], h($current_shown_name)));', 1),
 		array('edit_page.php', '$liveform->mark_error(\'max_snippet\', pg_page_max_snippet_message(h($current_shown_name)));', 1),
 		array('edit_pages.php', '$liveform->add_notice(h($message));', 1),

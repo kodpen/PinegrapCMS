@@ -961,7 +961,9 @@ function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
  *                        given by a site form that opens a request;
  *                        source, source_id: the door a new conversation came
  *                        in by (form, chat, account) and its row
- *                        (mail_priority.php); a mail that joins one leaves it
+ *                        (mail_priority.php); a mail that joins one leaves it;
+ *                        address_held: a site form's sender whose address is
+ *                        over its limit for the day, whom no flow writes to
  * @return array status, reason, item_id, conversation_id, message_id
  */
 function ws_mail_ingest($raw, $box, $options = array())
@@ -1228,10 +1230,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         $conversation = ws_gone_mail_take_back($conversation, $box, $channel, $now);
     }
 
-    // Whoever holds an ongoing conversation hears the customer wrote again.
-    if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
-        ws_notify((int) $conversation['assignee_id'], 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
-    }
+    // Whoever holds the conversation hears the customer wrote, or the people
+    // of the box while nobody does (mail_notice.php).
+    $answer_ok = ws_mail_auto_reply_allowed($parsed);
+
+    ws_mail_notice_tell($conversation_id, $channel, $message_id, $opened, array('ruled' => $ruled, 'automatic' => !$answer_ok));
 
     // The scheduled actions and flows waiting for mail (watch.php). The
     // mail's text stays out: it is untrusted, and the card carries it.
@@ -1249,7 +1252,7 @@ function ws_mail_ingest($raw, $box, $options = array())
             'subject'         => $subject,
             'transport'       => 'email',
             'verified'        => ($auth === 'pass'),
-        ));
+        ) + (!empty($options['address_held']) ? array('address_held' => true) : array()));
     }
 
     // Subscribers hear ids only: the mail's words stay on the site.
@@ -1267,8 +1270,6 @@ function ws_mail_ingest($raw, $box, $options = array())
     // unless a rule closed it; an ongoing one whose holder is away, their
     // away text (mail_away.php). Never a list's mail, another automatic
     // answer or an address nobody reads (RFC 3834).
-    $answer_ok = ws_mail_auto_reply_allowed($parsed);
-
     if ($opened && ($ruled !== 'close') && $answer_ok && function_exists('ws_mail_auto_reply')) {
         ws_mail_auto_reply($box, $item_id);
     } elseif (!$opened && $answer_ok && function_exists('ws_mail_away_reply')) {

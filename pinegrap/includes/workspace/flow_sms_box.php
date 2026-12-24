@@ -200,6 +200,7 @@ function ws_step_sms_person($owner, $run)
     }
 
     $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+    $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {
         return array('number' => '', 'error' => $over);

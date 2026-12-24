@@ -996,7 +996,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
         // ask for their money again, as when a receipt is cancelled, so the
         // returned debt shows on open invoices, aging and overdue lists.
         if (is_array($opened)) {
-            $unsettled = erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id);
+            $unsettled = erp_txn_unsettle_all((int) $opened['ledger_id'], (int) $user_id, $date);
 
             if ($unsettled === false) {
                 $error = erp_db_error();

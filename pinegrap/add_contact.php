@@ -65,7 +65,7 @@ if (!$_POST) {
                                             </div>
                                             <div class="pg-field-help" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
                                         </div>')
-                            . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
+                            . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent)), null, pg_erp_store_country()),
                         pg_contact_form_picture_card($values),
                         '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'

@@ -143,10 +143,10 @@ function test_designer_ai_site_add_hunt_addresses_keep_their_letters()
 	$field = pg_design_ai_site_check(array('op' => 'add_form', 'title' => 'X', 'fields' => array(array('label' => 'Prénom et rôle'))), false)['add']['fields'][0];
 	pg_assert_same('prenom_et_role', $field['name'], 'an answer is kept under the same letters');
 
-	$greek = pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία'), false);
-	pg_assert_false($greek['ok'], 'a plain page whose title gives no address asks for one, as a form does');
-	pg_assert_contains('address', $greek['error']);
-	pg_assert_same('epikoinonia', pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία', 'address' => 'epikoinonia'), false)['add']['address']);
+	$japanese = pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'お問い合わせ'), false);
+	pg_assert_false($japanese['ok'], 'a plain page whose title gives no address asks for one, as a form does');
+	pg_assert_contains('address', $japanese['error']);
+	pg_assert_same('epikoinonia', pg_design_ai_site_check(array('op' => 'add_page', 'title' => 'Επικοινωνία'), false)['add']['address'], 'Greek letters are spelled');
 	pg_assert_true(pg_design_ai_site_check(array('op' => 'add_page', 'type' => 'login', 'title' => 'Είσοδος'), false)['ok'], 'a kit page has its own');
 }
 

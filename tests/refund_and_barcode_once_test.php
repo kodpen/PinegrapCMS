@@ -69,8 +69,12 @@ function test_refund_once_refund_dialog()
 // one's reference took the first one's place, and both were told it was done.
 function test_refund_once_marked_processed()
 {
-	$source = refund_once_source('view_order.php');
-	$source = substr($source, (int) strpos($source, "refund_status    = 'refunded',"));
+	pg_assert_contains('pg_order_refund_mark_processed(', refund_once_source('view_order.php'), 'the screen writes through the one function');
+
+	$source = refund_once_source('includes/fn/order_refund_processed.php');
+	$write = strpos($source, "refund_status    = 'refunded',");
+	pg_assert_true($write !== false, 'the write is there');
+	$source = substr($source, (int) $write);
 	$guard = strpos($source, "AND refund_status IN ('manual_required', 'failed', 'pending')");
 
 	pg_assert_true(($guard !== false) && ($guard < strpos($source, 'log_activity(')), 'written only while the refund is owed');

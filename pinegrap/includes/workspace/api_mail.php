@@ -1452,6 +1452,7 @@ function ws_api_mail_conversations_read($params)
     api_dry_run_stop('updated', 'workspace_mail_conversation', array('id' => (int) $conversation['id'], 'fields' => array('unread')));
 
     ws_mail_read_mark((int) $viewer['id'], (int) $conversation['id'], $newest);
+    ws_mail_notice_read((int) $viewer['id'], (int) $conversation['id']);
 
     api_ok(ws_api_mail_conversation_answer($conversation));
 }

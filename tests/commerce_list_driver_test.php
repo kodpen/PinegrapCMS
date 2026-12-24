@@ -2,11 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the commerce lists printed whole on the list table driver
+ * Tests for the commerce lists on the list table driver
  * (includes/fn/commerce_list.php): orders, gift cards, key codes and
  * shipping methods. Their columns carry the screens' sort codes, their
- * quick edit columns are keyed by their edit fields, and each is one of the
- * printed lists whose sort the session keeps.
+ * quick edit columns are keyed by their edit fields, and shipping methods is
+ * one of the printed lists whose sort the session keeps.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -96,8 +96,6 @@ function test_commerce_lists_sort_codes_are_columns()
 	// Every sort code a screen's menu offers is a column, so a heading
 	// click and the menu keep the same sort (pg_list_table_printed_sort()).
 	$screens = array(
-		'view_gift_cards.php' => pg_gift_card_list_columns(),
-		'view_key_codes.php' => pg_key_code_list_columns(),
 		'view_shipping_methods.php' => pg_shipping_method_list_columns(true),
 	);
 
@@ -117,8 +115,14 @@ function test_commerce_lists_sort_codes_are_columns()
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ' loads the driver');
 	}
 
-	foreach (array('view_gift_cards', 'view_key_codes', 'view_shipping_methods') as $list) {
-		pg_assert_true(in_array($list, pg_list_table_printed_lists(), true), $list . ' keeps a heading\'s sort');
+	pg_assert_true(in_array('view_shipping_methods', pg_list_table_printed_lists(), true), 'a heading\'s sort is kept');
+
+	// Read a batch at a time: the source carries the sorts
+	// (tests/gift_card_key_code_paged_test.php).
+	foreach (array('view_gift_cards.php' => 'pg_gift_card_list_source(', 'view_key_codes.php' => 'pg_key_code_list_source(') as $file => $call) {
+		$source = commerce_list_driver_test_source($file);
+		pg_assert_contains($call, $source, $file . ' prints the first batch of its source');
+		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ' loads the driver');
 	}
 }
 

@@ -677,6 +677,7 @@ if ($ship_to_exists == true) {
     // Read once for every recipient's card.
     $arrival_date_names = pg_order_view_arrival_names(pg_order_view_arrival_codes($ship_tos));
     $shipping_default_carrier = pg_shipping_default_carrier();
+    $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
     
     // loop through all ship tos
     foreach ($ship_tos as $key => $recipient) {
@@ -758,7 +759,7 @@ if ($ship_to_exists == true) {
                 $parcels = array();
 
                 foreach (pg_shipment_rows($ship_tos[$key]['ship_to_id']) as $shipment_row) {
-                    $parcels[] = pg_shipment_view($shipment_row, $recipient['shipping_method_code'], $shipping_default_carrier);
+                    $parcels[] = pg_shipment_view($shipment_row, $shipment_methods[$ship_tos[$key]['ship_to_id']] ?? '', $shipping_default_carrier);
                 }
 
                 $output_shipping_tracking_numbers = pg_print_order_tracking_text($parcels);
@@ -770,9 +771,9 @@ if ($ship_to_exists == true) {
 
             $shipping_card_rows = array(
                 lang('Ship to Name')      => h($ship_tos[$key]['ship_to_name']),
-                lang('Full Name')         => h(trim($name)),
-                lang('Company')           => h($ship_tos[$key]['company']),
-                lang('Address')           => h(rtrim($address, ', ')),
+                lang('Full Name')         => pg_rtl_isolate(h(trim($name))),
+                lang('Company')           => pg_rtl_isolate(h($ship_tos[$key]['company'])),
+                lang('Address')           => pg_rtl_isolate(h(rtrim($address, ', '))),
                 lang('Address Type')      => pg_order_view_address_type($ship_tos[$key]['address_type']),
                 lang('Address Verified')  => $output_address_verified_check_mark,
                 lang('Phone')             => h($ship_tos[$key]['phone_number']),
@@ -907,6 +908,12 @@ if ($ship_to_exists == true) {
             $shipped_quantity = $order_item['shipped_quantity'];
             $product_id = $order_item['product_id'];
             $short_description = h($order_item['short_description']);
+            $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+
+            // What a bundle was sold with.
+            if ($output_contents !== '') {
+                $short_description .= '<p>' . $output_contents . '</p>';
+            }
             
             $output_image = '';
             // if a product was found, include link to product
@@ -918,7 +925,7 @@ if ($ship_to_exists == true) {
                 $output_product_name = h($product_name);
                 // if a product image_name found, output
                 if ($image_name) {
-                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                    $output_image = '<img class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
                 } 
             }
             
@@ -1288,6 +1295,12 @@ if ($ship_to_exists == true) {
         $recurrence_number = $order_item['recurrence_number'];
         $product_id = $order_item['product_id'];
         $short_description = h($order_item['short_description']);
+        $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+
+        // What a bundle was sold with.
+        if ($output_contents !== '') {
+            $short_description .= '<p>' . $output_contents . '</p>';
+        }
         
         $output_image = '';
         // if a product was found, include link to product
@@ -1295,7 +1308,7 @@ if ($ship_to_exists == true) {
             $output_product_name = '<a href="edit_product.php?id=' . (int) $product_id . '" class="pg-link-body-emphasis text-decoration-none">' .  h($product_name) . '</a>';
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  PATH . h($image_name) . '" alt=""/></a>';
+                $output_image = '<a href="edit_product.php?id=' . (int) $product_id . '" class="d-block pg-print-none" style="top:52px;position:sticky;" tabindex="-1" aria-hidden="true"><img class="rounded-9 card-img" src="' .  h(pg_product_picture_url($image_name, PATH)) . '" alt=""/></a>';
             } 
         
         // else a product was not found, so do not include a link to product   
@@ -1303,7 +1316,7 @@ if ($ship_to_exists == true) {
             $output_product_name = h($product_name);
             // if a product image_name found, output
             if ($image_name) {
-                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' .  PATH . $image_name . '"/>';
+                $output_image = '<img  class="rounded-9 card-img pg-print-none" style="top:52px;position:sticky;" src="' . h(pg_product_picture_url($image_name, PATH)) . '"/>';
             } 
         }
         
@@ -1605,7 +1618,7 @@ $_cs = trim(h($billing_city) . ($billing_state ? ' / ' . h($billing_state) : '')
 if ($_cs) $_addr_parts[] = $_cs;
 if ($billing_zip_code) $_addr_parts[] = h($billing_zip_code);
 if ($billing_country)  $_addr_parts[] = h(pg_order_view_country($billing_country));
-$billing_address_inline = implode(', ', $_addr_parts);
+$billing_address_inline = pg_rtl_isolate(implode(', ', $_addr_parts));
 unset($_addr_parts, $_cs);
 
 // The header's payment block: method, offer and reference codes, currency.
@@ -1623,16 +1636,16 @@ if ($ship_to_exists) {
         if ($st['ship_to_id'] > 0) {
             $st_name = trim(($st['salutation'] ? h($st['salutation']) . ' ' : '') . h($st['first_name']) . ' ' . h($st['last_name']));
             $st_addr = '';
-            if ($st['address_1']) $st_addr .= h($st['address_1']) . '<br/>';
-            if ($st['address_2']) $st_addr .= h($st['address_2']) . '<br/>';
+            if ($st['address_1']) $st_addr .= pg_rtl_isolate(h($st['address_1'])) . '<br/>';
+            if ($st['address_2']) $st_addr .= pg_rtl_isolate(h($st['address_2'])) . '<br/>';
             $st_district = pg_order_view_district(isset($st['district']) ? $st['district'] : '', $st['city']);
             if ($st_district !== '') $st_addr .= h($st_district) . '<br/>';
             $_st_cs = trim(h($st['city']) . ($st['state'] ? ', ' . h($st['state']) : '') . ' ' . h($st['zip_code']));
-            if ($_st_cs) $st_addr .= $_st_cs . '<br/>';
+            if ($_st_cs) $st_addr .= pg_rtl_isolate($_st_cs) . '<br/>';
             if ($st['country']) $st_addr .= h(pg_order_view_country($st['country']));
             $st_method = $st['shipping_method_name'] ? $st['shipping_method_name'] : $st['shipping_method_code'];
             if ($st_name) $output_print_shipping .= '<div><strong>' . $st_name . '</strong></div>';
-            if ($st['company']) $output_print_shipping .= '<div>' . h($st['company']) . '</div>';
+            if ($st['company']) $output_print_shipping .= '<div>' . pg_rtl_isolate(h($st['company'])) . '</div>';
             if ($st_addr) $output_print_shipping .= '<div style="margin-top:2px">' . $st_addr . '</div>';
             if ($st['phone_number']) $output_print_shipping .= '<div>&#9990; ' . h($st['phone_number']) . '</div>';
             if ($st_method) $output_print_shipping .= '<div style="margin-top:3px">' . lang('Shipping Method') . ': ' . h($st_method) . '</div>';
@@ -1754,7 +1767,7 @@ legend { font-size: .9em; font-weight: bold; }
                 ' . ($po_number ? '<div style="margin-top:3px">' . lang('PO Number') . ': ' . h($po_number) . '</div>' : '') . '
                 ' . ($custom_field_1 ? '<div>' . lang('Custom Field') . ' #1: ' . h($custom_field_1) . '</div>' : '') . '
                 ' . ($custom_field_2 ? '<div>' . lang('Custom Field') . ' #2: ' . h($custom_field_2) . '</div>' : '') . '
-                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">VKN / TCKN: ' . h($contact_tax_number) . '</div>' : '') . '
+                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($contact_tax_number) . '</div>' : '') . '
                 ' . ($contact_tax_office !== '' ? '<div>' . lang('Tax Office') . ': ' . h($contact_tax_office) . '</div>' : '') . '
                 ' . ($order_vat_note !== '' ? '<div style="margin-top:3px">' . h($order_vat_note) . '</div>' : '') . '
             </td>

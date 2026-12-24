@@ -3435,7 +3435,7 @@ function ws_handle_action($action, $request)
 
             $payload = ws_message_payloads($viewer, array(ws_message($message['id'])));
 
-            return ws_action_ok(array('message' => $payload[0], 'url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at'])));
+            return ws_action_ok(array('message' => $payload[0], 'url' => $made['url'], 'until' => pg_short_time_text((int) $checked['expires_at'])));
 
         // Stop sharing: the address stops working at once.
         case 'ws_share_link_revoke':
@@ -3481,7 +3481,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($made['error']);
             }
 
-            return ws_action_ok(array('url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at']),
+            return ws_action_ok(array('url' => $made['url'], 'until' => pg_short_time_text((int) $checked['expires_at']),
                 'share' => ws_share_link_board_menu($viewer, $channel)));
 
         // What a delete for everyone would say before it is asked: the
@@ -4943,7 +4943,7 @@ function ws_handle_action($action, $request)
             foreach ($history['entries'] as $index => $entry) {
                 $history['entries'][$index]['at_text'] = empty($entry['day_only'])
                     ? ws_time_label($entry['at'])
-                    : date((date('Y', (int) $entry['at']) === date('Y')) ? 'd.m' : 'd.m.Y', (int) $entry['at']);
+                    : pg_short_time_text((int) $entry['at'], (date('Y', (int) $entry['at']) === date('Y')) ? 'day' : 'date');
             }
 
             return ws_action_ok(array('history' => $history));
@@ -5861,6 +5861,8 @@ function ws_handle_action($action, $request)
                 'person'   => (int) ($request['person'] ?? 0),
                 'mine'     => !empty($request['mine']),
                 'label'    => (int) ($request['label'] ?? 0),
+                'field'    => (int) ($request['field'] ?? 0),
+                'field_value' => (string) ($request['field_value'] ?? ''),
                 'figure'   => (string) ($request['figure'] ?? ''),
                 'after'    => (string) ($request['after'] ?? ''),
             )));
@@ -5900,6 +5902,8 @@ function ws_handle_action($action, $request)
                 'mine'      => !empty($request['mine']),
                 'q'         => (string) ($request['q'] ?? ''),
                 'label'     => (int) ($request['label'] ?? 0),
+                'field'     => (int) ($request['field'] ?? 0),
+                'field_value' => (string) ($request['field_value'] ?? ''),
                 'cancelled' => !empty($request['cancelled']),
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),
@@ -6948,6 +6952,9 @@ function ws_handle_action($action, $request)
             $event['department'] = ws_event_department_of($event['scope'], ws_department((int) $event['department_id']), $event['can_edit']);
             $event['contact'] = ws_event_contacts_ready() ? ws_event_contact_of($viewer, $event) : null;
             unset($event['contact_id']);
+
+            // Why the kind and the people are closed to them; '' where they are not.
+            $event['kept_reason'] = (ws_event_edit_right_of($viewer, $event) === 'leave') ? ws_leave_kept_reason() : '';
 
             return ws_action_ok(array('event' => $event));
 

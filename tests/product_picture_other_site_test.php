@@ -114,7 +114,60 @@ function test_product_picture_other_site_listings()
 	}
 }
 
-// Every free place that wrote the site's address in front of a picture's
+// The Product block and the share picture: no row in Files stands behind the
+// address, so the check for an open folder is not asked of it.
+function test_product_picture_other_site_structured_data()
+{
+	$base = 'https://shop.example/';
+
+	pg_assert_same(array('https://cdn.example.com/red%20bag.jpg?w=800', 'https://shop.example/side.jpg', 'https://cdn.example.com/back.jpg'),
+		pg_product_jsonld_image_value(array('https://cdn.example.com/red bag.jpg?w=800', 'closed.jpg', 'side.jpg', '//cdn.example.com/back.jpg', 'https://cdn.example.com/back.jpg'), array('side.jpg'), $base),
+		'each address once, a closed file left out');
+	pg_assert_same('https://cdn.example.com/a.jpg', pg_product_jsonld_image_value(array('https://cdn.example.com/a.jpg', 'data:image/png;base64,AA'), null, $base), 'a text that is no address is left out');
+
+	$share = array('width' => 0, 'height' => 0, 'alt' => '');
+	pg_assert_same(array('url' => 'https://cdn.example.com/bag.jpg?w=800') + $share, pg_og_image_from_file_name('https://cdn.example.com/bag.jpg?w=800'), 'its own address');
+	pg_assert_same(array('url' => 'https://images.example.com/photo-1523?w=800') + $share, pg_og_image_from_file_name('https://images.example.com/photo-1523?w=800'), 'one that names no kind of file');
+	pg_assert_same(null, pg_og_image_from_file_name('https://cdn.example.com/manual.pdf'), 'another kind of file');
+}
+
+// The page's own RSS feed.
+function test_product_picture_other_site_rss()
+{
+	pg_assert_same(
+		'<g:additional_image_link>https://cdn.example.com/back.jpg?w=1&amp;h=2</g:additional_image_link><g:additional_image_link>https://shop.example/side%20a.jpg</g:additional_image_link>',
+		_pg_product_rss_additional_images_xml('//cdn.example.com/bag.jpg', array('https://cdn.example.com/bag.jpg', 'https://cdn.example.com/back.jpg?w=1&h=2', '', 'side a.jpg', 'data:image/png;base64,AA'), 'https://shop.example/'),
+		'the picture\'s own address is not repeated');
+
+	$row = array('id' => 7, 'name' => 'BAG-1', 'title' => 'Bag', 'price' => 2499, 'selection_type' => 'checkbox');
+	pg_assert_contains("pg_product_picture_url(\$product['image_name'], URL_SCHEME . HOSTNAME_SETTING", pg_test_function_source('_pg_build_product_rss_item'), 'the picture itself');
+	pg_assert_contains("h(pg_product_picture_url(\$image_name, URL_SCHEME . HOSTNAME_SETTING", pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php'), 'the classic feed too');
+	pg_assert_same(false, strpos(_pg_build_product_rss_item($row, 'https://shop.example/bag'), 'g:image_link'), 'none stored');
+
+	$galleries = pg_test_function_source('_pg_product_rss_galleries');
+	pg_assert_contains('LEFT JOIN files', $galleries, 'a picture with no row in Files is read');
+	pg_assert_contains("(\" . pg_product_picture_address_sql('products_images_xref.file_name') . \" OR (\" . pg_files_public_sql() . \"))", $galleries, 'and a file only when it is open');
+}
+
+// The API: what a GET names is taken back by a PATCH.
+function test_product_picture_other_site_api_held()
+{
+	$held = array('bag.jpg', '//cdn.example.com/red bag.jpg', 'https://cdn.example.com/back.jpg');
+
+	pg_assert_same('//cdn.example.com/red bag.jpg', api_products_held_picture(pg_product_picture_url($held[1], 'https://shop.example/'), $held), 'as the answer writes it');
+	pg_assert_same('//cdn.example.com/red bag.jpg', api_products_held_picture($held[1], $held), 'as it is stored');
+	pg_assert_same('', api_products_held_picture('https://cdn.example.com/other.jpg', $held), 'one the product does not have');
+	pg_assert_same('', api_products_held_picture('https://', $held), 'no address');
+	pg_assert_same('', api_products_held_picture('https://cdn.example.com/back.jpg', array()), 'a new product has none');
+}
+
+// The counter sale looks for a file before it draws one.
+function test_product_picture_other_site_local_sale()
+{
+	pg_assert_contains("(pg_product_picture_outside(\$line['image_name']) !== '')\n            || (", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local_sale.php'), 'an address is drawn, not looked for');
+}
+
+// Every place that wrote the site's address in front of a picture's
 // name asks for the address instead.
 function test_product_picture_other_site_callers()
 {
@@ -124,9 +177,13 @@ function test_product_picture_other_site_callers()
 		'includes/api/resources/product_groups.php', 'includes/dashboard/widgets/widget_9.php', 'includes/fn/collections.php',
 		'includes/fn/product_feeds.php', 'includes/fn/widgets_lists_cart.php', 'includes/fn/widgets_lists_checkout.php',
 		'includes/fn/widgets_lists_product.php', 'includes/fn/widgets_order_form.php', 'includes/fn/widgets_wishlist.php',
+		'get_page.php', 'product_builder.php', 'get_shopping_cart.php', 'get_express_order.php', 'get_order_receipt.php',
+		'get_view_order_screen_content.php', 'print_order.php', 'includes/api/resources/products.php',
+		'includes/fn/widgets_express_order.php', 'includes/fn/widgets_cart.php', 'includes/fn/widgets_catalog.php',
+		'includes/fn/widgets.php', 'includes/fn/designer.php', 'includes/fn/seo.php',
 	) as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_product_picture_url(', $source, $file);
-		pg_assert_same(0, preg_match('/encode_url_path\((\(string\) ?)?\$\w+\[\'(image_name|image)\'\]\)|OUTPUT_PATH \. \$image\[\'file_name\'\]/', $source), $file . ' writes no picture address by hand');
+		pg_assert_same(0, preg_match('/encode_url_path\((\(string\) ?)?\$\w+\[\'(image_name|image)\'\]\)|OUTPUT_PATH \. \$image\[\'file_name\'\]|PATH \. (h\(|encode_url_path\()?\$(image_name|values\[\'image_name\'\])/', $source), $file . ' writes no picture address by hand');
 	}
 }

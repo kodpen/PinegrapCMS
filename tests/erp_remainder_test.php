@@ -94,6 +94,7 @@ function db_value($sql)
 }
 function db_items($sql)
 {
+	if (strpos($sql, 'UNION ALL') !== false) { return array_map(function ($row) { return $row + array('doc_date' => $row['txn'] ? date('Y-m-d') : '2026-01-20'); }, array_values($GLOBALS['settled'])); }
 	return (strpos($sql, 'SELECT amount FROM erp_settlements') !== false) ? array_values($GLOBALS['settled']) : array();
 }
 function db_item($sql)
@@ -108,7 +109,7 @@ function db_item($sql)
 		return array('amount' => paid(), 'base' => array_sum(array_column($GLOBALS['settled'], 'amount_base')));
 	}
 	if (strpos($sql, 'AS returned') !== false || strpos($sql, 'parent_invoice_id') !== false) { return array('amount' => 0, 'base' => 0); }
-	return array('id' => 5, 'account_id' => 3, 'direction' => $case['direction'], 'doc_type' => 'invoice', 'full_number' => 'INV-5', 'status' => status(),
+	return array('id' => 5, 'account_id' => 3, 'direction' => $case['direction'], 'doc_type' => 'invoice', 'full_number' => 'INV-5', 'status' => status(), 'issue_date' => '2026-01-05',
 		'currency' => $case['currency'], 'exchange_rate' => $case['rate'], 'exchange_rate_date' => '2026-01-05', 'exchange_rate_source' => 'manual',
 		'grand_total' => $case['total'], 'grand_total_base' => $case['total_base'], 'paid_total' => paid());
 }

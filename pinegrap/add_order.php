@@ -85,7 +85,8 @@ if ($request === 'search_products') {
     // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
         "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
-            selection_type, recurring, grant_private_access"
+            selection_type, recurring"
+            . pg_product_gift_select_sql('products')
             . (pg_bundles_ready() ? ', bundle' : '')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products
@@ -107,7 +108,7 @@ if ($request === 'search_products') {
             'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
-            'price_text' => local_sale_money_text(local_sale_prices_net() ? (int) $row['price'] : (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate)),
+            'price_text' => local_sale_money_text(local_sale_prices_net() ? pg_local_order_round($row['price']) : pg_local_order_unit_gross($row['price'], $rate)),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
@@ -331,6 +332,9 @@ $config = array(
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],
     'thousands' => local_sale_number_separators()['thousands'],
+    // The currency's smallest unit in hundredths: 100 where it has no
+    // decimals, and an amount typed with a fraction is then a whole one.
+    'step' => pg_local_order_step(),
     'erp' => $erp_on,
     'canErp' => $can_erp,
     'defaultMode' => $default_mode,

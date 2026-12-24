@@ -4,13 +4,12 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 ---
 
 ## How is a country abroad named in an ERP address?
-- `erp_address_locality()` (`includes/erp/accounts.php`) ends with `pg_geo_country_label_site()`: "10115 Berlin, Almanya" on a Turkish panel. A name an administrator edited in Settings > Countries is printed as typed; the store's own country is left out.
+- `erp_address_locality()` (`includes/erp/accounts.php`) ends with `pg_geo_country_label_site()`: "10115 Berlin, Almanya" on a Turkish document. A name an administrator edited in Settings > Countries is printed as typed; the store's own country is left out.
 - Read by the account's drawer, `account.locality` of the invoice template (quotes too), the purchase order and the reconciliation letter. The delivery note builds the same line with `erp_waybill_place_line()` (`erp-waybill-country-names.md`).
 - Before (#17826) it ended with the stored English name: "Berlin, Germany" on every panel language.
 
 ## Which language is an ERP document written in?
-- The one `lang()` speaks while it is drawn: the site's software language. There is no language per user, account or document, so it is not the clerk's choice.
-- Only a request in another site language (`FRONTEND_LANGUAGE`, `pg_tr_hold_language()`) changes it, for the labels and the country alike: a line of text on a document never picks a language of its own.
+- The account's Document language, else the site's; an invoice made from an order speaks the order's (`erp-document-language.md`). The language is held around the whole drawing (`pg_tr_hold_language()`), so the labels and the country follow it alike: a line of text on a document never picks a language of its own.
 - `account.country` in a template stays the two-letter code.
 
 ## What happens to documents already issued?

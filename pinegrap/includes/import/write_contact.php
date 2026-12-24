@@ -9,7 +9,10 @@
  *   skipped and named, the existing contact is left as it is but for a no
  *   to marketing e-mail in the row (pg_import_skipped_contact()).
  * - opt_in is what the export says the person accepted, and a consent log
- *   line (source "import") records it, granted or refused, as exported.
+ *   line (source "import") records it, granted or refused, as exported. Null
+ *   where the export has no such column or it was left out: nobody was asked,
+ *   so the contact starts not subscribed with the mark that says so
+ *   (contact_unasked.php) and no line is written.
  * - Each tag is a contact group, found by name or made; a group filled by
  *   rules is skipped. The rows written are held and announced once a group
  *   at the end of each slice of the import run (pg_import_run()), as the
@@ -97,7 +100,7 @@ function pg_import_contact_pairs($mapping)
  * The data of a contact item read from its row's cells with the pairs: the
  * columns, the address in lower case, the subscription status as opt_in
  * and the labels as tags (split at semicolons, else commas). A part with no
- * pair is empty. Pure.
+ * pair is empty, opt_in null. Pure.
  *
  * @param array<string,string> $columns col_<n> => cell
  * @param array<string,string> $pairs   part => col_<n>
@@ -115,7 +118,7 @@ function pg_import_contact_from_columns($columns, $pairs)
     }
 
     $data['email_address'] = mb_strtolower($data['email_address']);
-    $data['opt_in'] = pg_import_contact_subscribed($cell('opt_in'));
+    $data['opt_in'] = isset($pairs['opt_in']) ? pg_import_contact_subscribed($cell('opt_in')) : null;
     $data['opt_out'] = pg_import_contact_unsubscribed($cell('opt_in'));
     $labels = $cell('tags');
     $data['tags'] = array_values(array_unique(array_filter(array_map('trim', explode((strpos($labels, ';') !== false) ? ';' : ',', $labels)), 'strlen')));
@@ -232,6 +235,7 @@ function pg_import_write_contact($item, $import)
         return array('result' => 'skipped', 'id' => 0, 'reason' => $refusal);
     }
 
+    $asked = isset($data['opt_in']);
     $opt_in = (!empty($data['opt_in']) && ($values['email_address'] !== '')) ? 1 : 0;
     $sets = array();
 
@@ -240,7 +244,7 @@ function pg_import_write_contact($item, $import)
     }
 
     db("INSERT INTO contacts SET " . implode(', ', $sets) . ",
-        opt_in = '" . $opt_in . "',
+        " . pg_contact_opt_in_sql($asked, true, $opt_in) . ",
         user = '" . $user_id . "',
         timestamp = UNIX_TIMESTAMP()");
 
@@ -252,7 +256,7 @@ function pg_import_write_contact($item, $import)
 
     // The answer the shop had, granted or refused, with the import as where
     // it came from; no address of this request is recorded for it.
-    if (($values['email_address'] !== '') && function_exists('pg_consent_log_record')) {
+    if ($asked && ($values['email_address'] !== '') && function_exists('pg_consent_log_record')) {
         pg_consent_log_record(array(
             'channel'    => 'email',
             'purpose'    => 'marketing',

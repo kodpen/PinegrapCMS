@@ -1083,6 +1083,8 @@ function pg_privacy_erase_tables()
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The names its replaced files had (a file can be named after the person).
+        'form_old_file'                => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The SEO audit of the person's records: their scores, findings and
         // the links on and to them (_pg_privacy_erase_apply_seo_record()).
         'seo_record'                   => array('find' => array('submitted_form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1232,6 +1234,7 @@ function pg_privacy_erase_tables()
             // column holds; a payment message that completes the order
             // later reads it as the two required documents accepted.
             'legal_acceptance'         => null,
+            'notes'                    => null,
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),
@@ -1405,6 +1408,7 @@ function pg_privacy_erase_labels()
         'form_data'                    => lang('Form answers'),
         'form_signatures'              => lang('Signatures'),
         'form_old_address'             => lang('Earlier record addresses'),
+        'form_old_file'                => lang('Earlier file names of records'),
         'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),
@@ -3138,6 +3142,7 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
     if ($form_ids) {
         pg_notification_delete_for_record('form_id', $form_ids);
         pg_kb_vote_delete_records($form_ids);
+        pg_submitted_form_mails_drop($form_ids);
     }
 
     foreach ($form_ids as $form_id) {
@@ -3163,6 +3168,8 @@ function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope,
 
     pg_privacy_forget_copies($form_ids, true);
     pg_notification_delete_for_record('form_id', $form_ids);
+    // An e-mail still waiting quotes the texts replaced below.
+    pg_submitted_form_mails_drop($form_ids);
     pg_privacy_kept_replace($form_ids, $fields, isset($scope['user_ids']) ? (array) $scope['user_ids'] : array(), isset($scope['gone_form_ids']) ? (array) $scope['gone_form_ids'] : array());
 }
 
@@ -3299,15 +3306,17 @@ function _pg_privacy_erase_apply_comment_likes($where, array $fields, array $sco
 }
 
 /**
- * Uploaded files go from the disk as well as from the files table, as the
- * submitted forms and chat screens delete them.
+ * Uploaded files go from the disk with their smaller copies, as well as from
+ * the files table, as the submitted forms and chat screens delete them.
  */
 function _pg_privacy_erase_apply_files($where, array $fields, array $scope, $name)
 {
-    foreach (db_items("SELECT name FROM files WHERE " . $where) as $file) {
+    foreach (db_items("SELECT id, name FROM files WHERE " . $where) as $file) {
         if (defined('FILE_DIRECTORY_PATH') && ((string) $file['name'] !== '')) {
             @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
         }
+
+        pg_image_derivative_forget(array($file['id']));
     }
 
     _pg_privacy_erase_write('files', $where, array(), $name);
