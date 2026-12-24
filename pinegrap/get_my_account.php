@@ -419,7 +419,7 @@ function get_my_account($properties) {
                         $recipient['update_url'] = '';
                     }
 
-                    $recipient['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_recipient.php?id=' . $recipient['id'] . '&token=' . $_SESSION['software']['token'];
+                    $recipient['remove_url'] = pg_address_book_remove_url(PATH . SOFTWARE_DIRECTORY, $recipient['id']);
 
                     $recipients[$key] = $recipient;
 
@@ -476,6 +476,9 @@ function get_my_account($properties) {
         'address_book' => $address_book,
         'update_address_book_url' => get_page_type_url('update address book'),
         'recipients' => $recipients));
+
+    // The page asks before an address is removed, a site's own layout too.
+    $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
 
     $form->remove();
 

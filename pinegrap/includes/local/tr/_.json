@@ -3057,6 +3057,7 @@
     "{var:1} was refunded on this order after you opened this screen, so this refund was not made. Check what is left and refund again if it is still due.": "Siz bu ekranı açtıktan sonra bu siparişte {var:1} iade edildi, bu yüzden bu iade yapılmadı. Kalan tutara bakın; hâlâ gerekiyorsa yeniden iade edin.",
     "{var:1} was refunded to the card, and return invoices cover {var:2}. Choose the lines that came back.": "Karta {var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
     "{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.": "{var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
+    "{var:1} was removed from your address book.": "{var:1} adres defterinizden kaldırıldı.",
     "{var:1} was removed, and its connections were ended.": "{var:1} kaldırıldı ve bağlantıları sonlandırıldı.",
     "{var:1} was renamed to {var:2}": "{var:1} adı {var:2} olarak değiştirildi",
     "{var:1} was resized to {var:2} x {var:3} pixels and optimized ({var:4} -> {var:5}, {var:6}%).": "{var:1} {var:2} x {var:3} piksele küçültüldü ve optimize edildi ({var:4} -> {var:5}, %{var:6}).",

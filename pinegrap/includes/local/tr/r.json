@@ -1405,6 +1405,7 @@
     "Remove these shipping zones": "Bu kargo bölgelerini kaldır",
     "Remove this MCP server and its credential?": "Bu MCP sunucusu ve kimlik bilgisi kaldırılsın mı?",
     "Remove this address from the 404 log?": "Bu adres 404 kaydından çıkarılsın mı?",
+    "Remove this address?": "Bu adres kaldırılsın mı?",
     "Remove this allocation? The money stays on the account; the invoice will ask for it again.": "Bu tahsis kaldırılsın mı? Para cari hesapta kalır; fatura yeniden açık duruma gelir.",
     "Remove this canvas placement (the widget definition is kept)": "Bu canvas yerleşimini kaldır (widget tanımı korunur)",
     "Remove this canvas placement?": "Bu canvas yerleşimi kaldırılsın mı?",
