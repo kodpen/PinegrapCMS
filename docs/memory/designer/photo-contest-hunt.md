@@ -22,7 +22,7 @@ module: application_my_reviews, collections
 - A photo turned by its Exif data; Turkish file names; an entry sent a minute before the close, and one opened before and sent after it (refused, Back keeps the answers); page links with 500 entries; a juror asking for another's review or another entry's file.
 
 ## What was left?
-- Gallery pictures go out as sent (36 MB for the first screen), lists have no order by likes or stars, the scoring screen shows a photo as a link: issues that need a decision.
+- Gallery pictures go out as sent (36 MB for the first screen), lists have no order by likes or stars, the scoring screen shows a photo as a link: #19377, #19378, #19379, each needs a decision.
 - A file named `.jpg` that is no picture at all is taken.
 - Turkish words of the desk taken from other screens: "Entries" reads "İçerikler", "Started" "Başlangıç", the "Application" card "Uygulama". The keys are shared (the designer's folder view, dates, connected apps), so the desk needs keys of its own.
 
