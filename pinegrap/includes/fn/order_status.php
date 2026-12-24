@@ -232,6 +232,35 @@ function pg_order_to_ship_sql($column = 'orders.status')
 }
 
 /**
+ * Why Payment Received records nothing from a page that asked about another
+ * payment than the one the order waits for now, or '' to go on. An order may
+ * wait for two (pg_order_record_payment_plan()); a page that does not say
+ * which one it showed goes on only while one waits. Pure.
+ *
+ * @param array  $order the orders row as it stands
+ * @param string $shown 'gift_card_short', 'payment' or '' (an older page)
+ * @return string plain text the caller escapes
+ */
+function pg_order_payment_shown_refusal(array $order, $shown)
+{
+    $plan = pg_order_record_payment_plan($order);
+    $both = ($plan === 'gift_card_short') && pg_order_payment_not_arrived($order);
+
+    return ((((string) $shown === '') && !$both) || ((string) $shown === $plan)) ? '' : pg_order_payment_shown_text();
+}
+
+/**
+ * What Payment Received answers when the order waits for another payment than
+ * the page showed.
+ *
+ * @return string
+ */
+function pg_order_payment_shown_text()
+{
+    return lang('This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order below, and press Payment Received again if that payment arrived.');
+}
+
+/**
  * Put a paid bank transfer order, or one whose card the store charges by hand
  * (pg_order_card_by_hand()), back to waiting for its payment: paid_at
  * goes to 0, and Payment Received or the receipt that closes its invoice

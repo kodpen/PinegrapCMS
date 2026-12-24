@@ -2315,6 +2315,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
                 <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
@@ -3484,12 +3485,28 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
+        // The payment the page asked about, never another one the order waits
+        // for by now: a page left open while somebody recorded the gift
+        // cards' part would record the order's own payment.
+        $paid_part = (string) $liveform->get_field_value('payment_part');
+        $paid_refusal = pg_order_payment_shown_refusal($paid_row, $paid_part);
+
         // The helper clears the part the gift cards left unpaid, writes
         // paid_at and the activity log entries; it is a no-op when another
         // path recorded the payment in the meantime.
-        pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0));
+        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row))) {
+            pg_audit_record('update', 'orders', $order_id, $audit_before);
+        } elseif ($paid_refusal === '') {
+            // Somebody recorded it since the read above; the order may wait
+            // for its other payment now.
+            $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
+            $paid_refusal = ($paid_row && pg_order_awaiting_payment($paid_row)) ? pg_order_payment_shown_text() : '';
+        }
 
-        pg_audit_record('update', 'orders', $order_id, $audit_before);
+        if ($paid_refusal !== '') {
+            $liveform->mark_error('_error', h($paid_refusal));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
         $liveform->add_notice(lang('Payment recorded.'));
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
