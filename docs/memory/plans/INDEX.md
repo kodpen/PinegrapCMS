@@ -74,6 +74,8 @@
 - flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
+- install-asks-country-look.md: How the installer's first step asks the country (plan install-asks-country, IC2): the field under the language tiles, the line that says what the site starts with, the Summary's lines
+- install-asks-country.md: Plan (owner 2026-12-23, poll 406): the installer's first step also asks the country; a region by country, not by language; region files for Germany, Spain and France; steps IC1-IC4
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
 - integrations-census-connectors.md: Census (2026-11-17) of AI assistants' connector directories for a site's own MCP server: Claude's URL pattern and install link, the MCP Registry, the ecosystem's size, what may be claimed
 - integrations-census-machinery.md: Census (2026-11-17) of what an outside program can do with a site: API size, webhooks as REST hooks, the OAuth and MCP servers, no address shared by all sites, what an automation app would miss

@@ -433,8 +433,8 @@ function mp_matches_send($account, $product_ids = null) {
 
 // An account saved as active after a pause, or with its stock or price switched
 // on again: what changed meanwhile was not sent, so every listing already sent
-// once goes out again. One matched and never sent is left to "Send now".
-// Returns how many were queued.
+// once goes out again. One matched and never sent is left to "Send now"; one in
+// error goes only when its product sold out (mp_falling_stock_sql()). Returns how many were queued.
 function mp_matches_send_again($before, $after) {
 
 	$resumed = ($before['status'] !== 'active');
@@ -455,8 +455,17 @@ function mp_matches_send_again($before, $after) {
 
 	}
 
-	return mp_matches_send($after, array_map('intval', (array) db_values("SELECT product_id FROM marketplace_product_map
+	$queued = mp_matches_send($after, array_map('intval', (array) db_values("SELECT product_id FROM marketplace_product_map
 		WHERE (account_id = '" . e((int)$after['id']) . "') AND (status = 'active') AND (last_pushed > 0)")));
+
+	foreach ((array) db_values("SELECT product_id FROM marketplace_product_map
+		WHERE (account_id = '" . e((int)$after['id']) . "') AND " . mp_falling_stock_sql($after)) as $product_id) {
+
+		$queued += mp_enqueue((int)$product_id, 'stock_price', 1, (int)$after['id']);
+
+	}
+
+	return $queued;
 
 }
 

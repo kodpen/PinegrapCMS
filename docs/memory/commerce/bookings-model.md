@@ -12,14 +12,14 @@ module: bookings
 - Deposits (11.0.169): `booking_services.deposit`/`deposit_product_id`, `bookings.order_id`/`paid_at`; a paid deposit confirms the booking ([[booking-deposits]]).
 
 ## How are hours stored?
-- `hours`: `{"1":[["09:00","13:00"],["14:00","18:00"]],…}`, ISO weekday 1 (Mon) to 7, wall-clock times of the site zone, `"24:00"` ends the day. `exceptions`: `{"2026-12-24":[["09:00","12:00"]],"2026-12-25":[]}`; an empty list is a day off. `pg_booking_hours_clean()` / `pg_booking_exceptions_clean()` drop bad ranges and merge overlapping or touching ones.
+- `hours`: `{"1":[["09:00","13:00"],["14:00","18:00"]],…}`, ISO weekday 1 (Mon) to 7, wall-clock in the site zone, `"24:00"` ends the day. `exceptions`: `{"2026-12-24":[["09:00","12:00"]],"2026-12-25":[]}`; an empty list is a day off. `pg_booking_hours_clean()` / `pg_booking_exceptions_clean()` drop bad ranges and merge overlapping or touching ones.
 
 ## How does `pg_booking_slots()` pick slots?
-- Pure; its input comes in (`$busy`, `$now`, `$policy`: zone, lead_minutes, horizon_days, step_minutes, holidays). Returns unix starts.
+- Pure; input comes in (`$busy`, `$now`, `$policy`: zone, lead_minutes, horizon_days, step_minutes, holidays). Returns unix starts.
 - The day's exception wins over weekly hours; a holiday closes the day unless an exception sets hours for it (`pg_booking_ws_ranges()`).
 - Walked in real time: a DST spring day offers an hour less, an autumn day an hour more; its repeated hour's times name the zone (`pg_booking_time_labels()`: 1:00 AM EDT, EST).
 - 1,440 minutes are the whole day (`pg_booking_end_at()`), 23 or 25 hours on a clock change.
-- The length must fit in the hours; buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
+- The length must fit in the hours ([[booking-past-midnight]]); buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
 - Busy from bookings: `pg_booking_busy_from_rows()` skips cancelled rows and holds past `hold_until`; the caller adds Workspace times. A yearly event counts in every later year (`pg_booking_ws_yearly()`) in the site's `pg_booking_busy_between()` and New booking's `pg_booking_agenda_ws_busy()`.
 - `"24:00"` is the next date's midnight, read from that date: where spring skips midnight (Chile, Egypt) the day starts at 01:00; adding a day ran an hour late and offered a slot past the hours (#10799).
 
@@ -27,7 +27,7 @@ module: bookings
 - The larger one counts, never the sum: [[booking-buffers]].
 
 ## How are hold and confirm written?
-- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY` or a second row.
+- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY`.
 - `pg_booking_hold()` writes a `held` row until now + hold minutes. `pg_booking_confirm()` with an id turns a live hold into requested/confirmed (`'expired'` when it ran out); without an id it books at once (staff-made). It stores the token hash and returns the raw token.
 - Status moves: `pg_booking_can_move()`; cancelled, no_show, done are final; nothing goes back to `held`.
 

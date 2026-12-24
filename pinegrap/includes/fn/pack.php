@@ -39,7 +39,7 @@ if (!defined('PG_PACK_CHOICES_MAX')) {
  * exported, with a unit to send. Null otherwise.
  *
  * @param int $ship_to_id
- * @return array|null ship_to_id, order_id, order_number, ship_by, wave_id
+ * @return array|null ship_to_id, order_id, order_number, recipient, ship_by, wave_id
  *                    (its open wave, 0 none), location_id (the order's stock
  *                    location, 0 without locations)
  */
@@ -62,6 +62,7 @@ function pg_pack_address($ship_to_id)
         'ship_to_id' => (int) $row['ship_to_id'],
         'order_id' => (int) $row['order_id'],
         'order_number' => (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'"),
+        'recipient' => (string) (pg_pick_recipients(array($row['ship_to_id']))[(int) $row['ship_to_id']] ?? ''),
         'ship_by' => (int) $row['ship_by'],
         'shipped' => (bool) $row['shipped'],
         'wave_id' => $wave_id,
@@ -107,7 +108,7 @@ function pg_pack_find_code($code)
  * delivery, not shipped and not packed, oldest ship-by day first, an address
  * in a wave too.
  *
- * @return array rows: ship_to_id, order_number, ship_by, units
+ * @return array rows: ship_to_id, order_number, recipient, ship_by, units
  */
 function pg_pack_choices()
 {
@@ -132,12 +133,14 @@ function pg_pack_choices()
         }
     }
 
+    $recipients = pg_pick_recipients(array_column($rows, 'ship_to_id'));
     $out = array();
 
     foreach ($rows as $row) {
         $out[] = array(
             'ship_to_id' => $row['ship_to_id'],
             'order_number' => isset($numbers[$row['order_id']]) ? $numbers[$row['order_id']] : '',
+            'recipient' => $recipients[(int) $row['ship_to_id']] ?? '',
             'ship_by' => $row['ship_by'],
             'units' => $row['units'],
         );
@@ -782,6 +785,18 @@ function pg_pack_held_rows($product_id)
     }
 
     return array_values($by_address);
+}
+
+/**
+ * The units of a product that orders waiting to be sent hold, over every
+ * stock location: what stands on the shelf beyond the product's stock.
+ *
+ * @param int $product_id
+ * @return int
+ */
+function pg_pack_held_total($product_id)
+{
+    return (int) array_sum(array_column(pg_pack_held_rows($product_id), 'units'));
 }
 
 /**

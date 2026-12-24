@@ -37,7 +37,7 @@ $qr_days = pg_waiting_report_period($_GET['days'] ?? '');
 $qr_target = pg_waiting_report_target($_GET['target'] ?? '');
 $qr_groupings = array('desk' => lang('Desk'), 'staff' => lang('Staff member'), 'service' => lang('Service'));
 $qr_group = (is_string($_GET['group'] ?? null) && isset($qr_groupings[$_GET['group']])) ? $_GET['group'] : 'desk';
-$qr_range = pg_waiting_report_range($qr_days, time());
+$qr_range = pg_waiting_report_range($qr_days, pg_waiting_place_day($qr_place));
 $qr_grace = (int) $qr_place['settings']['grace_minutes'] * 60;
 $qr_acc = pg_waiting_report_read($qr_id, $qr_range['from'], $qr_range['to'], $qr_grace);
 $qr_total = pg_waiting_report_figures($qr_acc['total']);

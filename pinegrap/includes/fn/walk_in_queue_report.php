@@ -61,19 +61,19 @@ function pg_waiting_report_target($value)
 }
 
 /**
- * The days of a period ending on $now's day, in the site's zone: the first
+ * The days of a period ending on a place's day: the first
  * and last as YYYYMMDD (the numbers' day column) and how many times each
- * weekday (ISO, 1 Monday) falls in it. Pure but for the zone.
+ * weekday (ISO, 1 Monday) falls in it. Pure.
  *
  * @param int $days
- * @param int $now
+ * @param int $last_day YYYYMMDD, pg_waiting_place_day()
  * @return array from, to, weekdays (1-7 => count)
  */
-function pg_waiting_report_range($days, $now)
+function pg_waiting_report_range($days, $last_day)
 {
     $days = max(1, (int) $days);
     $weekdays = array_fill(1, 7, 0);
-    $last = (new DateTimeImmutable('@' . (int) $now))->setTimezone(new DateTimeZone(date_default_timezone_get()))->setTime(12, 0);
+    $last = new DateTimeImmutable((int) $last_day . 'T120000', new DateTimeZone('UTC'));
     $first = $last->modify('-' . ($days - 1) . ' days');
 
     for ($day = $first, $i = 0; $i < $days; $i++, $day = $day->modify('+1 day')) {

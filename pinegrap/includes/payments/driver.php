@@ -494,6 +494,28 @@ function pg_payment_unclear($error, $raw = array())
 }
 
 /**
+ * The refusal of a refund or a void whose payment id is not the asked
+ * service's: the order does not say which gateway took its card, so a store
+ * that changed its gateway asks the new one about the old one's payments.
+ * Nothing is sent. raw.message is for the site log, in the software language.
+ *
+ * @param string $service        the asked service's name
+ * @param string $transaction_id orders.transaction_id
+ * @return array
+ */
+function pg_payment_not_own_failure($service, $transaction_id)
+{
+    $vars = array((string) $transaction_id, (string) $service);
+
+    return pg_payment_failure(
+        lang(array(
+            'string' => 'Payment {var:1} was not taken by {var:2}: another payment provider took the cards then. Nothing was sent. Refund it on that provider\'s own screen, then record it on the order\'s return request with "Record a refund made another way"; the order screen has no place to record it.',
+            'vars'   => $vars,
+        )),
+        array('message' => pg_log_lang(array('string' => 'Payment {var:1} was not taken by {var:2}, so nothing was sent. Refund it on the screen of the provider that took it.', 'vars' => $vars))));
+}
+
+/**
  * A failed answer that also has lines for the activity log.
  *
  * @param string $error

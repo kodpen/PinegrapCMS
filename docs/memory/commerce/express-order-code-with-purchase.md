@@ -1,6 +1,6 @@
 ---
 name: express-order-code-with-purchase
-description: Express Order: an offer or affiliate code typed and sent with the purchase button is taken as an update and the page shown again (#18837); which other pages have the box and what they do with it
+description: Express Order and order preview: an offer, affiliate or gift card code typed and sent with the purchase button is taken first and the page shown again (#18837, #18855); which pages have the boxes
 module: widgets_express_order
 ---
 
@@ -11,12 +11,23 @@ module: widgets_express_order
 - Case and outer spaces make no difference (`pg_offer_codes_same()`): "yaz" over a stored "YAZ" is the same code and the order goes on. A page without the box posts nothing and is left alone, and so is the way back from a payment service.
 - Before, the order was placed without the code and nobody was told: no offer for the customer, no commission for the affiliate.
 
-## Which other pages have the box?
+## What does the widget's offer code box show?
+- Always the code the order holds (`_eo_prefill_offer_code()`), whatever an earlier submit left in the session: a posted box is written to the order, and the cart, an offer link (`?o=`) or an affiliate link can change it later. A code emptied by hand stays away.
+- Before, a code applied in the cart was not in the box: the first "Complete Order" read the empty box as the code taken out, and the second ordered at the full price. The classic page fills its box from the order and clears its form after each drawing.
+
+## What happens to a gift card code typed and sent with the purchase button? (#18855)
+- A gift card box that is not empty holds the purchase back (`pg_checkout_gift_card_typed()`, pure): the card is taken as Update takes it, the box is emptied, and the page says "Your gift card has been applied. Please review the new total and submit the order again."
+- A refused card gets only the words Update gives (not found, expired, no balance, already applied, only gift cards in the order). A code that was not found stays in the box and holds the next press back too, until it is corrected or taken out.
+- With gift cards switched off, without the box, on a list posted for it and on the way back from a payment service nothing is held back.
+- Asked before the offer code, so a card and a code sent together are both taken.
+- Order preview does the same (`order_preview.php`): its purchase button with a typed code acts as its own "Apply" button, and the chosen payment method and the other fields stay as sent.
+- Before, the order was charged in full, the card kept its balance and nobody was told.
+
+## Which other pages have the offer code box?
 - Classic cart (`shopping_cart.php`): the box is read on Checkout as on Update, so nothing is lost.
 - Designer cart: the box is a form of its own (`submit_special_offer_code`), so "Checkout" does not send a code that was typed and not applied. Not changed here: the form is drawn in `includes/fn/widgets_cart.php`.
 - Order preview: no offer code box.
-- The gift card box of Express Order has the same fault (a card typed and sent with the purchase button is not applied): open, #18855.
 
-Test: `tests/express_order_code_submit_test.php`.
+Tests: `tests/express_order_code_submit_test.php`, `tests/checkout_gift_card_submit_test.php`.
 
 Related: docs/memory/commerce/cart-offer-code-refused.md, docs/memory/commerce/express-order-method-and-quantities.md

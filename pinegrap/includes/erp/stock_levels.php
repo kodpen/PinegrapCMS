@@ -151,6 +151,65 @@ function erp_stock_minimums_save($values, $user_id = 0)
 }
 
 /**
+ * What a new purchase order asks for of the products that are already on
+ * another one: what each needs to get back to its minimum, less what is
+ * still to come, and at least one, as an order line holds no less. Pure.
+ *
+ * @param array $rows  products rows: id, min_quantity, inventory, inventory_quantity
+ * @param array $open  product id => units still to come (erp_stock_plan_open_quantities())
+ * @return array<int,int>  only the products with units to come
+ */
+function erp_stock_minimum_order_quantities(array $rows, array $open)
+{
+    $quantities = array();
+
+    foreach ($rows as $row) {
+        $coming = (float) ($open[(int) $row['id']] ?? 0);
+
+        if ($coming > 0) {
+            $current = ((int) $row['inventory'] === 1) ? (int) $row['inventory_quantity'] : 0;
+            $quantities[(int) $row['id']] = erp_purchase_order_suggested_quantity((int) $row['min_quantity'], $current + $coming);
+        }
+    }
+
+    return $quantities;
+}
+
+/**
+ * The same, for the products picked on the Minimum stock screen: reads what
+ * every open, sent and partly received purchase order still waits for.
+ *
+ * @param int[] $product_ids  erp_purchase_order_product_ids()
+ * @return array<int,int>
+ */
+function erp_stock_minimum_on_order(array $product_ids)
+{
+    if (empty($product_ids) || !erp_stock_minimums_ready() || !erp_purchase_orders_ready()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
+
+    $progress = array();
+
+    foreach ((array) db_items(erp_stock_plan_open_orders_sql()) as $order) {
+        $progress[] = erp_purchase_order_order_progress($order);
+    }
+
+    $open = array_intersect_key(erp_stock_plan_open_quantities($progress), array_flip(array_map('intval', $product_ids)));
+
+    if (empty($open)) {
+        return array();
+    }
+
+    return erp_stock_minimum_order_quantities((array) db_items("SELECT p.id, p.inventory, p.inventory_quantity,
+            COALESCE(m.min_quantity, 0) AS min_quantity
+        FROM products p
+        LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
+        WHERE p.id IN (" . implode(',', array_keys($open)) . ")"), $open);
+}
+
+/**
  * The minimum stock list's column that changes in place
  * (pg_list_edit_table()): the minimum, empty for none.
  *
