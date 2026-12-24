@@ -8421,12 +8421,9 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
             if (!$folders) return $out;
             $sql_folders = "(search_items.folder_id IN (" . implode(',', array_map('intval', $folders)) . ")) AND ";
         }
-        // Boolean operators a word does not carry are dropped
-        // (pg_search_boolean_terms()); nothing searchable left finds nothing.
-        $filter = pg_search_boolean_terms($query);
+        // Nothing searchable left (null) finds nothing.
+        $match = pg_search_index_match($query);
         $featured = $results = array();
-        $score   = pg_search_score_terms($filter);
-        $mode    = pg_search_needs_boolean_mode($filter) ? ' IN BOOLEAN MODE' : '';
         // Pages since binned, archived or removed stay out until the index
         // is rebuilt.
         $sql_live = pg_search_items_live_sql(pg_recycle_bin_folder_ids());
@@ -8437,27 +8434,25 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 $tr_pages[] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             }
         }
-        if ($filter !== '') $featured = pg_search_fulltext_items(
+        if ($match !== null) $featured = pg_search_fulltext_items(
             "SELECT search_items.id, url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    MATCH(keywords) AGAINST (?) AS score
+                    {$match['featured_score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders (MATCH(keywords) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $filter));
+             WHERE $sql_folders ({$match['featured_where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['featured_params']);
         $not_featured = '';
         foreach ($featured as $item) {
             $out['featured'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             $not_featured .= "(search_items.id != '" . (int)$item['id'] . "') AND ";
         }
-        if ($filter !== '') $results = pg_search_fulltext_items(
+        if ($match !== null) $results = pg_search_fulltext_items(
             "SELECT url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    ((3 * (MATCH(title) AGAINST (?)))
-                   + (2 * (MATCH(description) AGAINST (?)))
-                   + (1 * (MATCH(content) AGAINST (?)))) AS score
+                    {$match['score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders $not_featured (MATCH(content) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $score, $score, $filter));
+             WHERE $sql_folders $not_featured ({$match['where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['params']);
         foreach ($results as $item) {
             $out['pages'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
         }

@@ -1286,7 +1286,7 @@
         var request = ++lookupRequest;
         window.clearTimeout(lookupTimer);
 
-        if (query.length < 2) {
+        if (window.pgTyping.length(query) < 2) {
             closeResults();
             return;
         }

@@ -88,10 +88,28 @@
         return str(text).replace(/^\s+|\s+$/g, '');
     }
 
+    // The words of a text: the pieces between blanks. A run of letters
+    // written without blanks counts by its length: two Chinese or Japanese
+    // letters, five Thai, Lao, Khmer or Burmese ones a word (their vowel and
+    // tone marks left out). Twin of pg_text_word_count().
     function words(text) {
-        var t = trim(text);
+        var t = trim(text), count = 0;
 
-        return t === '' ? 0 : t.split(/\s+/).length;
+        [[/[\u3005-\u3007\u3041-\u3096\u30A1-\u30FC\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+/g, 2],
+            [/[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]+/g, 5]].forEach(function (script) {
+            t = t.replace(script[0], function (run) {
+                count += Math.ceil(run.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u0EB1\u0EB4-\u0EBC\u0EC8-\u0ECD\u102D-\u1030\u1032-\u1037\u1039\u103A\u17B7-\u17BD\u17C6\u17C9-\u17D3]/g, '').length / script[1]);
+
+                return ' ';
+            });
+        });
+
+        t = trim(t);
+
+        // Between such runs a sign alone is no word.
+        return count + (t === '' ? 0 : t.split(/\s+/).filter(function (piece) {
+            return count === 0 || /[^\s\u2000-\u206F\u3000-\u303F\uFF00-\uFF0F!-\/:-@\[-`{-~]/.test(piece);
+        }).length);
     }
 
     // Lower case, no accents, Turkish dotted and dotless i as i, single
@@ -883,6 +901,7 @@
         fold: fold,
         wordKinds: wordKinds,
         paragraphs: paragraphsOf,
-        read: read
+        read: read,
+        words: words
     };
 })();

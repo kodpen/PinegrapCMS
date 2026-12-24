@@ -1348,7 +1348,9 @@
 
     text.addEventListener('input', grow);
     text.addEventListener('keydown', function (event) {
-        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && !touchScreen()) {
+        // Safari marks the Enter that ends a word of an input method by its
+        // keyCode alone.
+        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touchScreen()) {
             event.preventDefault();
             send();
         }
