@@ -5,7 +5,7 @@ module: stock_locations
 ---
 
 ## What does a count set with several locations?
-- The product's total, not one location's figure: the difference to the total is written at the default location (`commerce/stock-locations-total-writers.md`).
+- The product's total (locations open to sale), not one location's figure; the note names the locations closed to sale to leave out: the difference to the total is written at the default location (`commerce/stock-locations-total-writers.md`).
 - So a count of the store's shelf alone takes the warehouse's pieces off: warehouse 4, store 1, three counted in the store: the total became 3, warehouse 2, store 1.
 
 ## What does the screen say?

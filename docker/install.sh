@@ -2,7 +2,7 @@
 #
 # Pinegrap - Enterprise Website Platform
 #
-# The install service of docker-compose.yml: installs the starter site the
+# The install service of docker-compose.yml: installs a site the
 # first time the stack starts, without the installation screen, when the
 # administrator's e-mail address and password are given (PG_INSTALL_ADMIN_EMAIL,
 # PG_INSTALL_ADMIN_PASSWORD). The installation is the installer's own, run

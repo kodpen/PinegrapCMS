@@ -51,6 +51,53 @@ function test_returns_counter_sale_goods_with_shipping_off()
 	}
 }
 
+// The SQL twin keeps the same products as the pure rule, whatever kinds
+// pg_return_counter_no_goods_columns() names.
+function test_returns_counter_sale_goods_sql_is_the_same_rule()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$kinds = pg_return_counter_no_goods_columns();
+	$plain = array('shippable' => 0, 'selection_type' => 'checkbox') + array_fill_keys($kinds, 0);
+	$products = array($plain, array('shippable' => 1) + $plain, array('selection_type' => 'donation') + $plain, array('shippable' => 1, 'recurring' => 1) + $plain,
+		// As the product screen leaves them: NULL.
+		array_fill_keys($kinds, null) + $plain, array('selection_type' => null) + $plain, array('shippable' => null) + $plain);
+
+	foreach ($kinds as $column) {
+		$products[] = array($column => 1) + $plain;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, shippable INT, selection_type TEXT, ' . implode(' INT, ', $kinds) . ' INT)');
+	$db->exec('CREATE TABLE lines (product_id INT)');
+	$db->exec('INSERT INTO lines VALUES (99)');
+
+	foreach ($products as $id => $product) {
+		$row = array($id + 1);
+		foreach (array_merge(array('shippable', 'selection_type'), $kinds) as $column) {
+			$row[] = $product[$column];
+		}
+		$db->prepare('INSERT INTO products VALUES (?' . str_repeat(', ?', count($row) - 1) . ')')->execute($row);
+		$db->exec('INSERT INTO lines VALUES (' . ($id + 1) . ')');
+	}
+
+	foreach (array(true, false) as $shipping_on) {
+		$expected = array(99);
+		foreach ($products as $id => $product) {
+			if (pg_return_counter_goods($product, $shipping_on)) {
+				$expected[] = $id + 1;
+			}
+		}
+		sort($expected);
+		$kept = $db->query('SELECT lines.product_id FROM lines LEFT JOIN products AS p ON p.id = lines.product_id WHERE ' . pg_return_counter_goods_sql($shipping_on, 'p', $kinds) . ' ORDER BY lines.product_id')->fetchAll(PDO::FETCH_COLUMN);
+		pg_assert_same($expected, array_map('intval', $kept), $shipping_on ? 'shipping on' : 'shipping off');
+	}
+}
+
 function test_returns_counter_sale_state()
 {
 	$state = pg_return_counter_state('2026-12-01');

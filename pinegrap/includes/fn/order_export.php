@@ -393,7 +393,7 @@ function pg_order_export_orders(array $filter, array $ids)
         'expiration_month', 'expiration_year', 'card_verification_number', 'referral_source_code', 'po_number', 'tax_exempt', 'opt_in',
         'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total', 'commission', 'order_date',
         'transaction_id', 'authorization_code', 'special_offer_code', 'status', 'reference_code', 'tracking_code', 'utm_source', 'utm_medium',
-        'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'http_referer');
+        'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'http_referer', 'notes');
 
     if (pg_order_charged_ready()) {
         $columns[] = 'charged_currency';
@@ -647,8 +647,8 @@ function pg_order_export_provider(array $order)
 }
 
 /**
- * The headings of an order's row. The provider stands after the custom
- * fields, so every other column keeps its place in the file.
+ * The headings of an order's row. The provider and the buyer's note stand
+ * after the custom fields, so every other column keeps its place in the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -666,7 +666,7 @@ function pg_order_export_order_headings(array $look)
         $look['currency'] ? array('currency_code') : array(),
         array('http_referer', 'ip_address', 'installment_charges'),
         array_map('csv_cell', $look['billing']),
-        array('payment_provider'));
+        array('payment_provider', 'order_note'));
 }
 
 /**
@@ -745,7 +745,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         ($order['ip_address'] === '0.0.0.0') ? '' : csv_cell($order['ip_address']),
         pg_order_export_amount($order['installment_charges']));
 
-    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order))));
+    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])));
 }
 
 /**

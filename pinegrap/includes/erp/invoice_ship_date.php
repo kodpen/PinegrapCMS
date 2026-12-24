@@ -4,10 +4,11 @@
  *
  * ERP - the ship date an order's documents state, and the order's own.
  *
- * The invoice copies the order's ship date when it is written
- * (erp_order_shipment()), and the e-document sends that copy as the day the
- * goods left. While no provider has the document, a ship date corrected on
- * the order is taken over by the invoice. A date the order did not hold just
+ * The invoice copies the day the order's goods left when it is written
+ * (erp_order_shipment()), and the e-document sends that copy. An invoice of
+ * an order nobody has sent holds none and takes the day once the goods go.
+ * While no provider has the document, a ship date corrected on the order is
+ * taken over by the invoice. A date the order did not hold just
  * before the correction came from somewhere else (a delivery note), so it is
  * left alone, and the screens say that the two differ. A document that went,
  * a cancelled invoice and a delivery note keep their date.
@@ -26,12 +27,18 @@ if (!defined('PG_ERP_ENTRY')) {
  * The date an invoice takes when its order's ship date was saved. Pure.
  *
  * @param string $invoice_date  erp_invoices.shipment_date
+ * An invoice written before the goods were asked about may hold checkout's
+ * estimate. The day they really leave replaces it; until then it is kept.
+ *
  * @param string $before        erp_order_shipment()'s date before the save
  * @param string $after         The same after it
+ * @param string $estimate      The ship date the order held before the save
+ *                              though nothing had left
+ *                              (pg_shipment_correction_invoice_date())
  * @return string|null  'Y-m-d', '0000-00-00' when the goods have not left
  *                      after all, null when the invoice stays as it is
  */
-function erp_invoice_ship_date_next($invoice_date, $before, $after)
+function erp_invoice_ship_date_next($invoice_date, $before, $after, $estimate = '')
 {
     $invoice_date = ((string) $invoice_date !== '') ? (string) $invoice_date : '0000-00-00';
     $before = ((string) $before !== '') ? (string) $before : '0000-00-00';
@@ -39,6 +46,10 @@ function erp_invoice_ship_date_next($invoice_date, $before, $after)
 
     if ($after === $invoice_date) {
         return null;
+    }
+
+    if (($invoice_date === (string) $estimate) && ($after !== '0000-00-00')) {
+        return $after;
     }
 
     return (($invoice_date === '0000-00-00') || ($invoice_date === $before)) ? $after : null;
@@ -97,15 +108,16 @@ function erp_invoice_ship_date_write($invoice, $date)
 }
 
 /**
- * Carries an order's saved ship date onto its invoice
- * (erp_invoice_ship_date_next()). Called once the order's addresses are
- * written.
+ * Carries the day an order's goods left onto its invoice
+ * (erp_invoice_ship_date_next()). Called once the order's addresses or
+ * parcels are written.
  *
  * @param int    $order_id
- * @param string $before  erp_order_shipment()'s date before the save
+ * @param string $before   erp_order_shipment()'s date before the save
+ * @param string $estimate as erp_invoice_ship_date_next() takes it
  * @return bool  Whether the invoice was written
  */
-function erp_invoice_ship_date_follow($order_id, $before)
+function erp_invoice_ship_date_follow($order_id, $before, $estimate = '')
 {
     $invoice_id = erp_invoice_for_order((int) $order_id);
     $invoice = ($invoice_id > 0) ? db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1") : null;
@@ -114,18 +126,23 @@ function erp_invoice_ship_date_follow($order_id, $before)
         return false;
     }
 
-    $date = erp_invoice_ship_date_next((string) $invoice['shipment_date'], $before, erp_order_shipment((int) $order_id)['shipment_date']);
+    // A delivery note states its own day, which can equal the estimate.
+    if (((string) $estimate !== '') && db_value("SELECT id FROM erp_waybills WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled' AND ship_date = '" . escape($estimate) . "' LIMIT 1")) {
+        $estimate = '';
+    }
+
+    $date = erp_invoice_ship_date_next((string) $invoice['shipment_date'], $before, erp_order_shipment((int) $order_id)['shipment_date'], $estimate);
 
     return ($date !== null) && erp_invoice_ship_date_write($invoice, $date);
 }
 
 /**
  * How an invoice's ship date and its order's differ, or null when there is
- * nothing to say: they agree, the order has no date that has come, or a
+ * nothing to say: they agree, nothing of the order has left, or a
  * document that went or was cancelled never stated one.
  *
- * The row does not say when a date was changed, and a checkout's estimate
- * that has come differs too, so the text states what each says now.
+ * The row does not say when a date was changed, so the text states what each
+ * says now.
  *
  * @param array $invoice  An erp_invoices row
  * @return array|null  open => whether the invoice may still take the order's

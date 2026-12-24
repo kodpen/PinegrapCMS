@@ -89,9 +89,9 @@ function pg_check_in_search_where($text, $turkish = null)
     }
 
     if ($phone !== '') {
-        $found[] = '(' . pg_check_in_phone_column('orders.billing_phone_number') . ' LIKE ?)';
+        $found[] = '(' . pg_sms_number_sql('orders.billing_phone_number') . ' LIKE ?)';
         $found[] = $form . "(form_fields.contact_field IN ('mobile_phone', 'business_phone', 'home_phone'))
-                        AND (" . pg_check_in_phone_column('form_data.data') . ' LIKE ?))';
+                        AND (" . pg_sms_number_sql('form_data.data') . ' LIKE ?))';
         array_push($params, '%' . $phone . '%', '%' . $phone . '%');
     }
 

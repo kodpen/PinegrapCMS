@@ -40,6 +40,7 @@ function counter_sale_buyer_phone_call($function, $rows, $arguments)
 		$code = 'namespace ' . $space . ';'
 			. ' function db_item($sql) { return preg_match("/FROM (\\w+)/", $sql, $m) && isset($GLOBALS["pg_counter_sale_rows"][$m[1]]) ? $GLOBALS["pg_counter_sale_rows"][$m[1]] : null; }'
 			. ' function db_value($sql) { return null; }'
+			. ' function pg_order_mail_address($order_id) { return "buyer@example.com"; }'
 			. ' function pg_schema_has($table, $column = null) { return true; }'
 			. ' function pg_contact_of_person() { return 0; }'
 			. ' function ws_step_record_get_read($owner, $kind, $id) { return array("id" => $id); }'
@@ -93,7 +94,7 @@ function test_counter_sale_completion_writes_the_phone()
 function test_counter_sale_buyer_gets_no_sms_survey()
 {
 	foreach (array('order' => 'orders', 'ticket' => 'event_tickets') as $record => $table) {
-		$row = array('email' => 'buyer@example.com', 'phone' => '05321112233', 'contact_id' => 5, 'subject_id' => 0, 'state' => 'complete');
+		$row = array('phone' => '05321112233', 'contact_id' => 5, 'subject_id' => 0, 'state' => 'complete');
 		$sale = counter_sale_buyer_phone_call('pg_feedback_record_facts', array($table => $row + array('type' => 'local')), array($record, 12));
 		$own = counter_sale_buyer_phone_call('pg_feedback_record_facts', array($table => $row + array('type' => 'online')), array($record, 12));
 

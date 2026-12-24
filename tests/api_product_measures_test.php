@@ -20,6 +20,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/product_measures.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
 
 function api_product_measures_test_written($params)
 {
@@ -78,6 +79,41 @@ function test_api_product_measures_round_trip()
 	pg_assert_same(1.25, api_product_measure_weight('1.2500'));
 	pg_assert_same(array('weight_unit' => 'lb', 'dimension_unit' => 'in'), api_product_measure_unit_names());
 	pg_assert_same(array('weight_unit' => 'kg', 'dimension_unit' => 'cm'), api_product_measure_unit_names(true));
+}
+
+// The same for a size, in centimetres and in the inches the column keeps.
+function test_api_product_measures_sizes_round_trip()
+{
+	foreach (array(12.5, 33.3, 0.1, 0.01, 10.123, 250, 9999.999) as $cm) {
+		$stored = api_product_measures_test_written(array('width' => $cm, 'dimension_unit' => 'cm'))['width'];
+		pg_assert_same((float)$cm, api_product_measure_size($stored, true), $cm . ' cm');
+
+		$stored = api_product_measures_test_written(array('height' => $cm * 10, 'dimension_unit' => 'mm'))['height'];
+		pg_assert_same((float)$cm, api_product_measure_size($stored, true), ($cm * 10) . ' mm');
+	}
+
+	// On a site in pounds and inches, and in an answer nobody asked a unit of.
+	foreach (array(null, false) as $metric) {
+		pg_assert_same(4.9213, api_product_measure_size('4.9213', $metric));
+		pg_assert_same(12.5, api_product_measure_size('12.5000', $metric));
+		pg_assert_same(null, api_product_measure_size('0.0000', $metric));
+	}
+
+	pg_assert_same(null, api_product_measure_size(null, true));
+}
+
+// Every size a write takes is read from its column and is in the answer.
+function test_api_product_answer_carries_the_sizes()
+{
+	$schema = api_product_schema();
+	$select = pg_test_function_source('api_product_select');
+	$present = pg_test_function_source('api_product_present');
+
+	foreach (array('length', 'width', 'height') as $field) {
+		pg_assert_same('number?', $schema[$field] ?? '', $field);
+		pg_assert_contains('products.' . $field . ',', $select, $field);
+		pg_assert_contains("api_product_measure_size(\$row['" . $field . "'], \$metric)", $present, $field);
+	}
 }
 
 function test_api_product_measures_units_are_known_to_the_converter()

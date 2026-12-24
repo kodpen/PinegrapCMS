@@ -16,6 +16,7 @@ description: pgToast() timing: danger and warning toasts stay until closed, succ
 - A toast with an `action`, a `link` or an `a`/`button` in its `html` has no key and is never folded, sticky ones too: before, a second sticky warning with a button gave back the first one's button.
 - `apart: true` asks for the same where the caller listens on the element (the designer's notes; `sdToast()`'s fourth argument).
 - A screen reader hears the repeat: the text leaves the accessibility tree (`aria-hidden`) for 100 ms and comes back, which a live region reads as new. The focus stays where it is and nothing blinks.
+- The guest page's own notice (`toast()` in `workspace_guest.js`) does the same each time: its words enter the live region 100 ms after the box and leave it with the notice, which only fades. Before, an equal text set again changed nothing in Chromium's accessibility tree, and a gone notice stayed readable.
 
 ## Do callers need to change?
 - No caller sets anything: the rule sits in `pgToast()` (`backend.src.js`). `tests/panel_timers_test.php` and `tests/panel_toast_equal_test.php` pin it.

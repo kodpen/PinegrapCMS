@@ -417,10 +417,16 @@ function pg_whatsapp_contact_by_number($digits)
 
     $in = "('" . implode("', '", array_map('e', $variants)) . "')";
 
-    return (int) db_value("SELECT id FROM contacts
+    foreach ((array) db_items("SELECT id, mobile_phone, home_country, business_country FROM contacts
         WHERE (mobile_phone <> '') AND (" . pg_sms_number_sql('mobile_phone') . " IN " . $in . ")
-        ORDER BY id DESC
-        LIMIT 1");
+        ORDER BY id DESC") as $row) {
+        // The same digits typed the local way are another number elsewhere.
+        if (pg_sms_number((string) $row['mobile_phone'], pg_sms_contact_countries($row)) === (string) $digits) {
+            return (int) $row['id'];
+        }
+    }
+
+    return 0;
 }
 
 /**

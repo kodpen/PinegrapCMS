@@ -355,8 +355,9 @@ function pg_mfa_screen_error_attrs($error, $action, array $actions)
 // (data-bs-otp starts it). It never submits by itself: a refused code costs
 // one of the attempts pg_mfa_attempt_blocked() allows, so the person sends
 // it. The recovery field takes XXXX-XXXX (case, dash and spaces do not
-// matter, pg_mfa_recovery_normalize()); the field not in use is disabled, so
-// only one "code" is posted.
+// matter, pg_mfa_recovery_normalize()): nine characters fit where scripts are
+// off and it is a plain box, eight slots are drawn where they run. The field
+// not in use is disabled, so only one "code" is posted.
 function pg_mfa_screen_code_field($kind, $active, $error_attrs = '')
 {
     $recovery = ($kind === 'recovery');
@@ -365,11 +366,13 @@ function pg_mfa_screen_code_field($kind, $active, $error_attrs = '')
         <label for="mfa_' . $kind . '" class="form-label">' . h($recovery ? lang('Recovery code') : lang('Code')) . '</label>
         <div class="otp pg-otp-fluid' . ($recovery ? ' text-uppercase' : ' otp-lg') . '" data-bs-otp=""'
             . ($recovery ? ' data-bs-type="alphanumeric" data-bs-groups="[4,4]" data-bs-separator="-"' : ' data-bs-groups="[3,3]"') . '>
-            <input type="text" id="mfa_' . $kind . '" name="code" class="otp-input" maxlength="' . ($recovery ? 8 : 6) . '" required="required"'
+            <input type="text" id="mfa_' . $kind . '" name="code" class="otp-input" maxlength="' . ($recovery ? 9 : 6) . '" required="required"'
             . ($recovery ? ' autocomplete="off" autocapitalize="characters"' : ' inputmode="numeric" autocomplete="one-time-code"')
             . ' spellcheck="false"' . ($active ? ' autofocus="autofocus"' : ' disabled="disabled"') . ($active ? $error_attrs : '') . '/>
         </div>
-    </div>';
+    </div>'
+        // Read by the component on DOMContentLoaded, after this.
+        . ($recovery ? '<script>document.getElementById("mfa_recovery").maxLength = 8;</script>' : '');
 }
 
 // Narrow screens: the slots shrink with the card instead of running past it.
@@ -558,9 +561,13 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
         $sms_block .= '<p class="text-center fg-secondary small my-5">' . h(lang('or')) . '</p>';
     }
 
-    // Recovery mode first when the authenticator keys cannot be read, or
-    // when the refused code was a recovery code.
-    $recovery_mode = !pg_mfa_available() || (($error !== '') && (pg_mfa_code_kind($code ?? '') === 'recovery'));
+    $recovery_mode = pg_mfa_screen_recovery_mode(pg_mfa_available(), $error !== '', $code ?? '', $_GET['use'] ?? '');
+
+    // Where scripts are off the swap is a link that draws the page with the
+    // other box; none to the app's code while its key cannot be read.
+    $other_box = $recovery_mode ? 'totp' : 'recovery';
+    $other_box_link = ($recovery_mode && !pg_mfa_available()) ? ''
+        : '<noscript><a class="small" href="' . $form_action . '?use=' . $other_box . '">' . h($recovery_mode ? lang('Use a code from the app') : lang('Use a recovery code')) . '</a></noscript>';
 
     if (!$totp_on && ($recovery_left > 0)) {
         $body =
@@ -596,8 +603,9 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
                 ' . pg_mfa_screen_code_field('totp', !$recovery_mode, $app_error_attrs) . '
                 ' . pg_mfa_screen_code_field('recovery', $recovery_mode, $app_error_attrs) . '
                 <p class="mb-5">
-                    <button type="button" class="btn btn-sm btn-text theme-primary px-0" id="mfa_use_recovery"' . ($recovery_mode ? ' hidden="hidden"' : '') . '>' . h(lang('Use a recovery code')) . '</button>
-                    <button type="button" class="btn btn-sm btn-text theme-primary px-0" id="mfa_use_totp"' . ($recovery_mode ? '' : ' hidden="hidden"') . '>' . h(lang('Use a code from the app')) . '</button>
+                    <button type="button" class="btn btn-sm btn-text theme-primary px-0" id="mfa_use_recovery" hidden="hidden">' . h(lang('Use a recovery code')) . '</button>
+                    <button type="button" class="btn btn-sm btn-text theme-primary px-0" id="mfa_use_totp" hidden="hidden">' . h(lang('Use a code from the app')) . '</button>
+                    ' . $other_box_link . '
                 </p>
                 <button type="submit" name="pg_mfa_action" value="verify" class="btn btn-solid theme-primary w-100">' . h(lang('Verify')) . '</button>
                 ' . $cancel_button . '
@@ -617,6 +625,7 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
                     document.getElementById("mfa_use_" + kind).hidden = true;
                     input.focus();
                 }
+                document.getElementById("mfa_use_' . $other_box . '").hidden = false;
                 document.getElementById("mfa_use_recovery").addEventListener("click", function () { use("recovery"); });
                 document.getElementById("mfa_use_totp").addEventListener("click", function () { use("totp"); });
             })();

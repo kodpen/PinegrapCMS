@@ -796,8 +796,9 @@ function test_subscription_price_mail()
 	pg_assert_same(array(
 		array('name' => 'subscription_new_amount', 'data' => pg_format_number(200.48, 2) . ' TRY', 'type' => ''),
 		array('name' => 'subscription_new_date', 'data' => '2027-03-31', 'type' => 'date'),
+		array('name' => 'subscription_change_reason', 'data' => '', 'type' => ''),
 	), $fields);
-	pg_assert_same(2, count(pg_subscription_price_mail_fields(array(), null)), 'passed empty');
+	pg_assert_same(3, count(pg_subscription_price_mail_fields(array(), null)), 'passed empty');
 }
 
 // The renewal io for a line sold for $payments payments whose row has

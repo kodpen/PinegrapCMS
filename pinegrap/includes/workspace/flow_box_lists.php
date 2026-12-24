@@ -4,7 +4,7 @@
  *
  * Workspace - the lists the boxes of a flow choose from (a table, a contact
  * group, a list page, a kind of record, an agent, an MCP server, a scheduled
- * action): why one is empty and the screen that ends it, and that a chosen
+ * action, another flow, a channel): why one is empty and the screen that ends it, and that a chosen
  * value is gone. Each sentence is worded here alone and said by the box on
  * the canvas, the draft's problems, publishing, a run and the note of a
  * drafted flow. The "Write a post" box words its own (flow_post_box.php).
@@ -72,9 +72,35 @@ function ws_flow_box_choice($node)
 
         case 'start_action':
             return $choice('targets', 'target_id', array('target_id' => 1));
+
+        case 'start_flow':
+            return $choice('flows', 'flow_id', array('flow_id' => 1));
+
+        case 'post':
+        case 'checkin':
+        case 'approval':
+        case 'mention':
+            return $choice('channels', 'channel_id', array('channel_id' => 1));
+
+        case 'task_digest':
+            return (($config['mode'] ?? '') === 'channel') ? $choice('channels', 'channel_id', array('channel_id' => 1)) : null;
     }
 
     return null;
+}
+
+/**
+ * ws_flow_box_choice() of a box in its flow: a message box of a flow that
+ * starts when somebody joins a channel can write in the channel joined, so
+ * no channel is missing there. Pure.
+ *
+ * @param array $node
+ * @param array $graph ws_flow_graph_normalize()
+ * @return array|null
+ */
+function ws_flow_node_choice($node, $graph)
+{
+    return ((($node['kind'] ?? '') === 'post') && ws_flow_starts_on_join($graph)) ? null : ws_flow_box_choice($node);
 }
 
 /**
@@ -134,10 +160,11 @@ function ws_flow_mcp_account($viewer, $server)
  * What a list holds for a person, as the canvas offers it.
  *
  * @param array  $viewer
- * @param string $list ws_flow_box_choice() list
+ * @param string $list    ws_flow_box_choice() list
+ * @param int    $flow_id the flow the box is in, 0 for one not kept yet
  * @return array[]
  */
-function ws_flow_list_items($viewer, $list)
+function ws_flow_list_items($viewer, $list, $flow_id = 0)
 {
     switch ($list) {
         case 'tables':
@@ -166,9 +193,38 @@ function ws_flow_list_items($viewer, $list)
 
         case 'targets':
             return ws_scheduled_targets($viewer);
+
+        case 'flows':
+            // As chainTargets() on the canvas.
+            return array_values(array_filter(ws_flows_list($viewer), function ($flow) use ($flow_id) {
+                return ((int) $flow['id'] !== (int) $flow_id) && in_array($flow['access'], array('run', 'edit'), true);
+            }));
+
+        case 'channels':
+            return ws_flow_list_channels($viewer);
     }
 
     return array();
+}
+
+/**
+ * A channel the select of a flow's box offers (channelPick()), as one row:
+ * public, or private with the person in it, and not archived. Whether there
+ * is any is all that is asked.
+ *
+ * @param array $viewer
+ * @return array[] id
+ */
+function ws_flow_list_channels($viewer)
+{
+    if (empty($viewer['member'])) {
+        return array();
+    }
+
+    return (array) db_items("SELECT c.id FROM ws_channels c
+        LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) $viewer['id'] . "'
+        WHERE c.archived_at = 0 AND c.kind IN ('public', 'private') AND (c.kind = 'public' OR m.user_id IS NOT NULL)
+        LIMIT 1");
 }
 
 /**
@@ -202,7 +258,7 @@ function ws_flow_list_misfit($viewer, $list)
             return db_value("SELECT id FROM contact_groups LIMIT 1") ? 'rules' : '';
 
         case 'list_pages':
-            return empty(ws_flow_records_pages(false)) ? '' : 'pages';
+            return !empty(ws_flow_records_pages_beside()) ? 'record' : (empty(ws_flow_records_pages(false)) ? '' : 'pages');
 
         case 'agents':
             return db_value("SELECT id FROM ws_agents WHERE status = 'active' AND kind IN ('app', 'model') LIMIT 1") ? 'channel' : '';
@@ -277,7 +333,7 @@ function ws_flow_list_reason($list, $facts)
     };
     $misfit = (string) $facts['misfit'];
 
-    if (!$facts['workspace'] && in_array($list, array('tables', 'tables_edit', 'agents', 'mcp', 'targets'), true)) {
+    if (!$facts['workspace'] && in_array($list, array('tables', 'tables_edit', 'agents', 'mcp', 'targets', 'channels'), true)) {
         return $why('off', ws_flow_workspace_off_text(), 'features');
     }
 
@@ -317,6 +373,10 @@ function ws_flow_list_reason($list, $facts)
                 : $why('person', lang('Only a team member who sends campaigns can write to a contact group.'));
 
         case 'list_pages':
+            if ($misfit === 'record') {
+                return $why('fit', lang('Every page whose list could be read shows a single record too, and its feed gives that record\'s part in the place of the list: whoever designs the site puts the list on a page of its own.'), 'studio');
+            }
+
             return ($misfit === 'pages')
                 ? $why('fit', lang('No page with a list of records can be read: the page and its list have to be open to everyone, and the form needs an RSS title field. Whoever designs the site sets them.'), 'studio')
                 : $why('none', lang('No page of this site lists records yet: whoever designs the site puts a list of a form\'s records on a page.'), 'studio');
@@ -328,6 +388,12 @@ function ws_flow_list_reason($list, $facts)
             return ($misfit === 'channel')
                 ? $why('fit', lang('No agent is allowed in a channel this account may write in: whoever manages a channel adds one in the channel\'s settings.'), 'channels')
                 : $why('none', lang('No agent is turned on on this site. An administrator adds one in Site Settings > Assistants and agents.'), 'ws-agents');
+
+        case 'flows':
+            return $why('none', lang('There is no other flow this account may start: make one that is started by hand and publish it, or ask the owner of a flow to share it.'), 'flows');
+
+        case 'channels':
+            return $why('none', lang('No channel was found that this account reads: make one in the Workspace, or ask the owner of a private channel to add it.'), 'channels');
 
         case 'mcp':
             if (!$facts['may']) {
@@ -381,6 +447,9 @@ function ws_flow_list_gone($list)
 
         case 'mcp':
             return lang('The chosen MCP server is gone or turned off: choose another one.');
+
+        case 'flows':
+            return ws_flow_chain_refusal_text('gone');
     }
 
     return lang('The chosen scheduled action is gone, has ended or was cancelled: choose another one.');
@@ -406,6 +475,14 @@ function ws_flow_list_unfit($viewer, $list, $items)
             $out[$table['id']] = array('name' => $table['name'], 'text' => $table['edit']
                 ? lang(array('string' => '“{var:1}” has no column this box can write: whoever may change the table adds one to it.', 'vars' => $table['name']))
                 : ws_flow_list_gone($list));
+        }
+    }
+
+    if ($list === 'list_pages') {
+        foreach (ws_flow_records_pages_beside() as $page) {
+            $name = ($page['title'] !== '') ? $page['title'] . ' (' . $page['name'] . ')' : $page['name'];
+            $out[$page['id']] = array('name' => $name, 'text' => lang(array(
+                'string' => '“{var:1}” shows a single record beside its list, and its feed gives that record\'s part in the place of the list: choose a page that shows the list alone.', 'vars' => $name)));
         }
     }
 
@@ -468,6 +545,14 @@ function ws_flow_list_reaches($viewer, $list, $chosen)
             $target = ws_can_schedule($viewer) ? ws_scheduled_action((int) $chosen) : null;
 
             return $target && !in_array($target['status'], array('cancelled', 'done'), true);
+
+        case 'flows':
+            // Its own flow, a draft: ws_flow_chain_check() says what is wrong.
+            return in_array(ws_flow_access($viewer, ws_flow((int) $chosen)), array('run', 'edit'), true);
+
+        case 'channels':
+            // Each box says itself what is wrong with a channel it names.
+            return true;
     }
 
     return false;
@@ -481,9 +566,10 @@ function ws_flow_list_reaches($viewer, $list, $chosen)
  * @param array      $viewer
  * @param string     $list
  * @param string|int $chosen '' or 0 for none
+ * @param int        $flow_id the flow the box is in
  * @return string
  */
-function ws_flow_list_refusal($viewer, $list, $chosen)
+function ws_flow_list_refusal($viewer, $list, $chosen, $flow_id = 0)
 {
     $chosen = in_array($chosen, array('', '0', 0), true) ? '' : (string) $chosen;
 
@@ -491,7 +577,7 @@ function ws_flow_list_refusal($viewer, $list, $chosen)
         return '';
     }
 
-    $items = ws_flow_list_items($viewer, $list);
+    $items = ws_flow_list_items($viewer, $list, $flow_id);
 
     if (($chosen !== '') && in_array($chosen, array_map('ws_flow_list_value', $items), true)) {
         return '';
@@ -524,15 +610,16 @@ function ws_flow_list_refusal($viewer, $list, $chosen)
  *                               id is read only for a graph with such a box
  * @param callable   $refusal  ws_flow_list_refusal()
  * @param bool|null  $workspace_on ws_enabled() when null
+ * @param int        $flow_id  the flow, which is no choice of its own box
  * @return array[] ws_flow_problem()
  */
-function ws_flow_list_problems($problems, $graph, $viewer, $refusal = 'ws_flow_list_refusal', $workspace_on = null)
+function ws_flow_list_problems($problems, $graph, $viewer, $refusal = 'ws_flow_list_refusal', $workspace_on = null, $flow_id = 0)
 {
     $names = null;
     $said = array();
 
     foreach ((array) $graph['nodes'] as $node) {
-        $choice = ws_flow_box_choice($node);
+        $choice = ws_flow_node_choice($node, $graph);
 
         if ($choice === null) {
             continue;
@@ -549,7 +636,7 @@ function ws_flow_list_problems($problems, $graph, $viewer, $refusal = 'ws_flow_l
         }
 
         $key = $choice['list'] . ':' . $choice['chosen'];
-        $said[$key] = $said[$key] ?? (string) $refusal($viewer, $choice['list'], $choice['chosen']);
+        $said[$key] = $said[$key] ?? (string) $refusal($viewer, $choice['list'], $choice['chosen'], $flow_id);
 
         if ($said[$key] === '') {
             continue;
@@ -559,7 +646,11 @@ function ws_flow_list_problems($problems, $graph, $viewer, $refusal = 'ws_flow_l
         $id = (string) $node['id'];
         $name = $names[$id] ?? ws_flow_box_name($node);
         $lacks = function ($config) use ($node, $name) {
-            return ($node['kind'] === 'row') ? ws_flow_anchor_problems('row', $config, $name) : ws_step_config_problems($node['kind'], $config, $name);
+            if ($node['kind'] === 'start_flow') {
+                return ws_flow_chain_problems($config, $name);
+            }
+
+            return in_array($node['kind'], array('row', 'mention'), true) ? ws_flow_anchor_problems($node['kind'], $config, $name) : ws_step_config_problems($node['kind'], $config, $name);
         };
         $asks = array_diff($lacks($node['config']), $lacks($choice['filled'] + $node['config']));
 
@@ -609,7 +700,7 @@ function ws_flow_empty_notes($viewer, $graph, $why = null)
     };
 
     foreach ((array) $graph['nodes'] as $node) {
-        $choice = ws_flow_box_choice($node);
+        $choice = ws_flow_node_choice($node, $graph);
 
         if (($choice === null) || isset($lists[$choice['list']]) || ws_flow_list_box_refused($viewer, $node)) {
             continue;
@@ -632,7 +723,7 @@ function ws_flow_empty_notes($viewer, $graph, $why = null)
  * @param array  $viewer
  * @param string $to ws-ai, ws-agents, ws-mcp (cards of Assistants and
  *                   agents), features, update, studio, data, groups,
- *                   channels, mcp, '' for none
+ *                   channels, flows, mcp, '' for none
  * @return array url, label ('' for none)
  */
 function ws_flow_list_door($viewer, $to)
@@ -667,7 +758,7 @@ function ws_flow_list_door($viewer, $to)
             return $staff ? array('url' => $base . 'view_contact_groups.php', 'label' => lang('Open Contact Groups')) : $none;
     }
 
-    $pages = array('data' => array('workspace_wtables.php', lang('Open Data')), 'channels' => array('workspace.php', lang('Open the Workspace')), 'mcp' => array('workspace_mcp.php', lang('Open My MCP connections')));
+    $pages = array('data' => array('workspace_wtables.php', lang('Open Data')), 'channels' => array('workspace.php', lang('Open the Workspace')), 'flows' => array('workspace_flows.php', lang('Open Flows')), 'mcp' => array('workspace_mcp.php', lang('Open My MCP connections')));
 
     return (isset($pages[$to]) && !empty($viewer['member'])) ? array('url' => $base . $pages[$to][0], 'label' => $pages[$to][1]) : $none;
 }
@@ -697,6 +788,18 @@ function ws_flow_lists_form($viewer, $steps)
             'why'   => ($why === null) ? null : array('text' => $why['text']) + ws_flow_list_door($viewer, $why['to']),
             'gone'  => (($limit > 0) && ($read >= $limit)) ? '' : ws_flow_list_gone($list),
             'unfit' => (object) ws_flow_list_unfit($viewer, $list, $items),
+        );
+    }
+
+    // The canvas takes these entries from what it holds itself, the flow
+    // list and the channels, so the reason goes along whatever there is.
+    foreach (array('flows', 'channels') as $list) {
+        $why = ws_flow_list_why($viewer, $list, array());
+
+        $out[$list] = array(
+            'why'   => array('text' => $why['text']) + ws_flow_list_door($viewer, $why['to']),
+            'gone'  => ($list === 'flows') ? ws_flow_list_gone($list) : '',
+            'unfit' => (object) array(),
         );
     }
 

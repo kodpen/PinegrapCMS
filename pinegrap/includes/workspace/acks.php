@@ -19,7 +19,9 @@
  *
  * A day after it was asked, or a day after they joined the channel when that
  * is later, the people who have not said so get one line in their inbox; the
- * reminder runs with the scheduled actions (ws_scheduled_run()).
+ * reminder runs with the scheduled actions (ws_scheduled_run()). Somebody who
+ * joined after a request was asked is told of it only while it is no older
+ * than WS_ACK_LATE_DAYS; an older one they may still read and answer.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +38,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * who have not read a message are reminded, in seconds.
  */
 define('WS_ACK_REMIND_AFTER', 86400);
+
+/**
+ * How old a request may be, in days since it was asked, for somebody who
+ * joined the channel after it to be told of it. A channel keeps its requests
+ * open for years: without a bound a newcomer gets a line for every rule and
+ * price list ever sent there. Two weeks hold what is still going on, and the
+ * newcomer's first days, the reminder waiting a day after they joined.
+ */
+define('WS_ACK_LATE_DAYS', 14);
 
 /**
  * Are the tables there (2026.4.8, 8.89)?
@@ -162,6 +173,66 @@ function ws_ack_before_change($acked_at, $edited_at)
 }
 
 /**
+ * What a request is to one person of the channel: "read" when their receipt
+ * is for the present words, "late" when they joined after it was asked, never
+ * answered and it is older than WS_ACK_LATE_DAYS, so nothing tells them of
+ * it, "ask" otherwise: somebody who answered an earlier version is a reader
+ * of the message whenever they joined. The scheduled reminder, Ask again, its
+ * count and the list of readers all go by it. Pure.
+ *
+ * @param int $requested_at
+ * @param int $joined_at when they came into the channel, the last time
+ * @param int $acked_at  0 without a receipt
+ * @param int $edited_at ws_messages.edited_at
+ * @param int $now
+ * @return string read | late | ask
+ */
+function ws_ack_ask_state($requested_at, $joined_at, $acked_at, $edited_at, $now)
+{
+    if (((int) $acked_at > 0) && !ws_ack_before_change($acked_at, $edited_at)) {
+        return 'read';
+    }
+
+    $late = ((int) $acked_at === 0) && ((int) $joined_at > (int) $requested_at) && ((int) $requested_at < (int) $now - WS_ACK_LATE_DAYS * 86400);
+
+    return $late ? 'late' : 'ask';
+}
+
+/**
+ * When each member came into a channel, the last time they did.
+ *
+ * @param int $channel_id
+ * @return array user id => moment
+ */
+function ws_ack_joined($channel_id)
+{
+    $joined = array();
+
+    foreach ((array) db_items("SELECT user_id, joined_at FROM ws_channel_members WHERE channel_id = '" . (int) $channel_id . "'") as $member) {
+        $joined[(int) $member['user_id']] = (int) $member['joined_at'];
+    }
+
+    return $joined;
+}
+
+/**
+ * The receipts given on a message, the oldest first.
+ *
+ * @param int $message_id
+ * @return array user id => moment
+ */
+function ws_ack_given($message_id)
+{
+    $given = array();
+
+    foreach ((array) db_items("SELECT user_id, acked_at FROM ws_acks WHERE message_id = '" . (int) $message_id . "' ORDER BY acked_at") as $ack) {
+        $given[(int) $ack['user_id']] = (int) $ack['acked_at'];
+    }
+
+    return $given;
+}
+
+/**
  * Takes a request for one round of telling people: reminded_at moves from
  * the value the caller read to now, so of two that read the same one goes on.
  *
@@ -184,7 +255,9 @@ function ws_ack_claim($message_id, $looked_at, $now)
  *
  * @param array $viewer
  * @param array $message
- * @return array ok, error, request, user_ids (without a receipt for the present words)
+ * @return array ok, error, request, user_ids (who would be told: without a
+ *               receipt for the present words, neither the one who asks nor
+ *               who joined too late)
  */
 function ws_ack_again_check($viewer, $message)
 {
@@ -198,12 +271,26 @@ function ws_ack_again_check($viewer, $message)
         return array('ok' => false, 'error' => lang('Nobody asked for a read receipt on this message.'));
     }
 
-    $current = array_map('intval', (array) db_values("SELECT user_id FROM ws_acks
-        WHERE message_id = '" . (int) $message['id'] . "' AND acked_at >= '" . (int) $message['edited_at'] . "'"));
-    $user_ids = array_values(array_diff(ws_ack_counted_ids($message['channel_id'], ws_ack_author($message)), $current));
+    $joined = ws_ack_joined($message['channel_id']);
+    $given = ws_ack_given($message['id']);
+    $now = time();
+    $user_ids = array();
+    $late = false;
+
+    foreach (ws_ack_counted_ids($message['channel_id'], ws_ack_author($message)) as $user_id) {
+        $state = ws_ack_ask_state($request['requested_at'], $joined[$user_id] ?? 0, $given[$user_id] ?? 0, $message['edited_at'], $now);
+
+        if ($state === 'late') {
+            $late = true;
+        } elseif (($state === 'ask') && ($user_id !== (int) $viewer['id'])) {
+            $user_ids[] = $user_id;
+        }
+    }
 
     if (empty($user_ids)) {
-        return array('ok' => false, 'error' => lang('Everybody has read it.'));
+        return array('ok' => false, 'error' => $late
+            ? lang(array('string' => 'Nobody is left to ask: who has not read it joined later, and is not asked about a request older than {var:1} days.', 'vars' => WS_ACK_LATE_DAYS))
+            : lang('Everybody has read it.'));
     }
 
     return array('ok' => true, 'error' => '', 'request' => $request, 'user_ids' => $user_ids);
@@ -235,18 +322,14 @@ function ws_ack_again($viewer, $message)
 
     db("DELETE FROM ws_acks WHERE message_id = '" . $id . "' AND acked_at < '" . (int) $message['edited_at'] . "'");
 
-    $tell = array_values(array_diff($checked['user_ids'], array((int) $viewer['id'])));
+    // A reminder still unread would swallow the new line and ring nobody.
+    ws_inbox_delete("user_id IN (" . implode(',', $checked['user_ids']) . ") AND kind = 'ack_reminder' AND message_id = '" . $id . "' AND read_at = 0");
 
-    if (!empty($tell)) {
-        // A reminder still unread would swallow the new line and ring nobody.
-        ws_inbox_delete("user_id IN (" . implode(',', $tell) . ") AND kind = 'ack_reminder' AND message_id = '" . $id . "' AND read_at = 0");
-
-        foreach ($tell as $user_id) {
-            ws_notify($user_id, 'ack_reminder', array('channel_id' => (int) $message['channel_id'], 'message_id' => $id, 'actor_id' => (int) $viewer['id'], 'batch' => true));
-        }
-
-        ws_push_batch_done(true);
+    foreach ($checked['user_ids'] as $user_id) {
+        ws_notify($user_id, 'ack_reminder', array('channel_id' => (int) $message['channel_id'], 'message_id' => $id, 'actor_id' => (int) $viewer['id'], 'batch' => true));
     }
+
+    ws_push_batch_done(true);
 
     ws_message_touch($id);
 
@@ -456,7 +539,9 @@ function ws_acks_map($rows, $viewer)
  *
  * @param array $viewer
  * @param array $message
- * @return array ok, error, read (id, name, avatar, time, at, before_change), unread (id, name, avatar)
+ * @return array ok, error, read (id, name, avatar, asks, time, at,
+ *               before_change), unread (id, name, avatar, asks, joined_later);
+ *               asks is whether Ask again would tell them
  */
 function ws_ack_people($viewer, $message)
 {
@@ -471,11 +556,10 @@ function ws_ack_people($viewer, $message)
     }
 
     $counted = ws_ack_counted_ids($message['channel_id'], ws_ack_author($message));
-    $when = array();
-
-    foreach ((array) db_items("SELECT user_id, acked_at FROM ws_acks WHERE message_id = '" . (int) $message['id'] . "' ORDER BY acked_at") as $ack) {
-        $when[(int) $ack['user_id']] = (int) $ack['acked_at'];
-    }
+    $when = ws_ack_given($message['id']);
+    $joined = ws_ack_joined($message['channel_id']);
+    $requested_at = (int) db_value("SELECT requested_at FROM ws_ack_requests WHERE message_id = '" . (int) $message['id'] . "'");
+    $now = time();
 
     $people = ws_people($counted);
     $read = array();
@@ -484,6 +568,8 @@ function ws_ack_people($viewer, $message)
     foreach ($counted as $user_id) {
         $person = $people[$user_id] ?? array('id' => $user_id, 'name' => ws_person_name($user_id), 'avatar' => '');
         $entry = array('id' => $user_id, 'name' => (string) $person['name'], 'avatar' => (string) ($person['avatar'] ?? ''), 'avatar_kind' => (string) ($person['avatar_kind'] ?? ''));
+        $state = ws_ack_ask_state($requested_at, $joined[$user_id] ?? 0, $when[$user_id] ?? 0, $message['edited_at'], $now);
+        $entry['asks'] = ($state === 'ask') && ($user_id !== (int) $viewer['id']);
 
         if (isset($when[$user_id])) {
             $entry['time'] = ws_time_label($when[$user_id]);
@@ -491,6 +577,7 @@ function ws_ack_people($viewer, $message)
             $entry['before_change'] = ws_ack_before_change($when[$user_id], $message['edited_at']);
             $read[] = $entry;
         } else {
+            $entry['joined_later'] = ($state === 'late');
             $unread[] = $entry;
         }
     }
@@ -523,7 +610,8 @@ function ws_ack_reminder_due($requested_at, $joined_at, $looked_at, $now)
 /**
  * The requests with somebody to look at: those a day old nobody was reminded
  * of (idx_remind), then those of a channel somebody joined whose day in it
- * ended since the request was looked at.
+ * ended since the request was looked at. A request older than
+ * WS_ACK_LATE_DAYS tells no late joiner anything, so it takes no place here.
  *
  * @param int $now
  * @param int $limit
@@ -546,7 +634,8 @@ function ws_acks_due_requests($now, $limit)
         INNER JOIN ws_messages m ON m.id = r.message_id AND m.deleted_at = 0
         INNER JOIN (SELECT channel_id, MAX(joined_at) AS joined_at FROM ws_channel_members
             WHERE joined_at <= '" . $before . "' GROUP BY channel_id) j ON j.channel_id = m.channel_id
-        WHERE r.reminded_at > 0 AND r.requested_at <= '" . $before . "' AND j.joined_at + " . WS_ACK_REMIND_AFTER . " > r.reminded_at
+        WHERE r.reminded_at > 0 AND r.requested_at <= '" . $before . "' AND r.requested_at >= '" . ((int) $now - WS_ACK_LATE_DAYS * 86400) . "'
+            AND j.joined_at + " . WS_ACK_REMIND_AFTER . " > r.reminded_at
         ORDER BY r.reminded_at LIMIT " . ($limit - count($rows))));
 }
 
@@ -582,8 +671,9 @@ function ws_ack_told_ids($request, $user_ids)
 
 /**
  * Reminds the people who have not said they read a message, each once: a day
- * after it was asked, or a day after they joined the channel. Run with the
- * scheduled actions; a few requests at a time.
+ * after it was asked, or a day after they joined the channel when it is no
+ * older than WS_ACK_LATE_DAYS then. Run with the scheduled actions; a few
+ * requests at a time.
  *
  * @param int $limit
  * @return int how many were reminded
@@ -611,17 +701,17 @@ function ws_acks_run($limit = 20)
             continue;
         }
 
-        $read = array_flip(array_map('intval', (array) db_values("SELECT user_id FROM ws_acks WHERE message_id = '" . (int) $message['id'] . "'")));
-        $joined = array();
-
-        foreach ((array) db_items("SELECT user_id, joined_at FROM ws_channel_members WHERE channel_id = '" . (int) $message['channel_id'] . "'") as $member) {
-            $joined[(int) $member['user_id']] = (int) $member['joined_at'];
-        }
-
+        $given = ws_ack_given($message['id']);
+        $joined = ws_ack_joined($message['channel_id']);
         $due = array();
 
         foreach (ws_ack_counted_ids($message['channel_id'], ws_ack_author($message)) as $user_id) {
-            if (!isset($read[$user_id]) && ws_ack_reminder_due($request['requested_at'], $joined[$user_id] ?? 0, $request['reminded_at'], $now)) {
+            $joined_at = $joined[$user_id] ?? 0;
+
+            // An old receipt stops the reminder too: asking for the changed
+            // words is the writer's own press (ws_ack_again()).
+            if (!isset($given[$user_id]) && (ws_ack_ask_state($request['requested_at'], $joined_at, 0, 0, $now) === 'ask')
+                && ws_ack_reminder_due($request['requested_at'], $joined_at, $request['reminded_at'], $now)) {
                 $due[] = $user_id;
             }
         }
@@ -708,6 +798,7 @@ function ws_acks_js_strings()
         'ack_unread'       => lang('Not yet'),
         'ack_nobody_left'  => lang('Everybody has read it.'),
         'ack_before_change' => lang('before the change'),
+        'ack_joined_later' => lang('joined later'),
         'ack_again'        => lang('Ask again'),
         'ack_again_done'   => lang('Asked again'),
         'ack_home'         => lang('Messages waiting for your read receipt'),

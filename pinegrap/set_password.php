@@ -59,7 +59,7 @@ $user = db_item(
     WHERE token = '" . e($token_hash) . "'" . pg_user_enabled_sql());
 
 // If query to database return no results for token
-if (!is_array($user) || !$user['id']) {
+if (!is_array($user) || !$user['id'] || pg_set_password_token_refused($token)) {
 
     log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
 
@@ -142,7 +142,7 @@ if (mysqli_affected_rows(db::$con) < 1) {
 // first proof of a member account's address also removes its passkeys,
 // second step and provider links (pg_set_password_proof_removes()); then the
 // address is stamped, which writes nothing before the upgrade adds the column.
-$pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+$pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], pg_encryption_key_own());
 $pg_proof_notice = pg_set_password_proof_notice_text(pg_set_password_link_proof_apply($user['id'], $pg_link_proves));
 
 // Setting a password (via the reset link) invalidates every remembered session

@@ -158,3 +158,56 @@ function test_workspace_ack_again_keeps_the_receipts_after_the_change()
 	pg_assert_contains('before_change', $script);
 	pg_assert_contains("again: 1", $script);
 }
+
+// Whom a request is still put to: who joined after it is asked about the last
+// fourteen days alone, everybody who was there whatever its age.
+function test_workspace_ack_late_joiner_is_asked_about_fourteen_days()
+{
+	workspace_acks_test_load();
+
+	$day = 86400;
+	$now = 1700000000;
+	$old = $now - 15 * $day;
+	$edge = $now - WS_ACK_LATE_DAYS * $day;
+
+	pg_assert_same(14, WS_ACK_LATE_DAYS);
+
+	pg_assert_same('ask', ws_ack_ask_state($old, $old - $day, 0, 0, $now), 'was there when it was asked');
+	pg_assert_same('ask', ws_ack_ask_state($old, $old, 0, 0, $now), 'joined in the second it was asked');
+	pg_assert_same('late', ws_ack_ask_state($old, $old + 1, 0, 0, $now), 'joined after it, and it is older');
+	pg_assert_same('ask', ws_ack_ask_state($edge, $now - $day, 0, 0, $now), 'fourteen days to the second');
+	pg_assert_same('late', ws_ack_ask_state($edge - 1, $now - $day, 0, 0, $now), 'a second more');
+
+	// Its age counts from the request, not from the day they joined.
+	pg_assert_same('late', ws_ack_ask_state($now - 100 * $day, $now - 99 * $day, 0, 0, $now));
+
+	pg_assert_same('read', ws_ack_ask_state($old, $old - $day, $now - $day, 0, $now));
+	pg_assert_same('read', ws_ack_ask_state($old, $now - 2 * $day, $now - $day, 0, $now), 'a late joiner who read it all the same');
+	pg_assert_same('ask', ws_ack_ask_state($old, $old - $day, $now - 3 * $day, $now - $day, $now), 'read before the change');
+	pg_assert_same('read', ws_ack_ask_state($old, $old - $day, $now - $day, $now - 3 * $day, $now), 'read after it');
+
+	// Who answered an earlier version is a reader of the message, whenever
+	// they joined; who never did is not asked, edited or not.
+	pg_assert_same('ask', ws_ack_ask_state($old, $old + $day, $now - 3 * $day, $now - $day, $now), 'a late joiner who read it before the change');
+	pg_assert_same('late', ws_ack_ask_state($old, $old + $day, 0, $now - $day, $now), 'a late joiner who never answered');
+}
+
+// The scheduled run, Ask again, its count and the list decide by the one
+// function, so the button never names a number it does not ask.
+function test_workspace_ack_late_joiner_is_decided_in_one_place()
+{
+	$acks = 'includes/workspace/acks.php';
+
+	foreach (array('ws_acks_run', 'ws_ack_again_check', 'ws_ack_people') as $name) {
+		pg_assert_contains('ws_ack_ask_state(', workspace_acks_test_function($acks, $name), $name);
+	}
+
+	pg_assert_same(1, substr_count(workspace_acks_test_function($acks, 'ws_ack_ask_state'), 'WS_ACK_LATE_DAYS'));
+	pg_assert_contains('WS_ACK_LATE_DAYS', workspace_acks_test_function($acks, 'ws_acks_due_requests'), 'an older request takes no place in a run for a late joiner');
+	pg_assert_contains('$limit = 20', workspace_acks_test_function($acks, 'ws_acks_run'));
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_acks.js');
+
+	pg_assert_contains("t('ack_again') + ' (' + asked + ')'", $script, 'the button says how many');
+	pg_assert_contains("t('ack_joined_later')", $script);
+}

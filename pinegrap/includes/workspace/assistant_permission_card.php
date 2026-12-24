@@ -35,6 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php');
 
 /** A permission card's id: this and its request's. */
 if (!defined('WS_AI_PERMISSION_CARD')) {
@@ -160,15 +161,17 @@ function ws_ai_permission_merge($kept, $scopes, $app_id, $agent, $now)
  *
  * @param array    $row    ws_ai_requests
  * @param string[] $scopes the permissions the server found lacking
+ * @param string   $by     whose application lacks them, ai or claude; '' the
+ *                         assistant's that was asked
  * @return bool a card will ask for them
  */
-function ws_ai_permission_keep($row, $scopes)
+function ws_ai_permission_keep($row, $scopes, $by = '')
 {
     if (empty($scopes) || (ws_ai_permission_origin($row) === '')) {
         return false;
     }
 
-    $agent = (string) ($row['agent'] ?? 'claude');
+    $agent = ($by !== '') ? $by : (string) ($row['agent'] ?? 'claude');
     $app = pg_assistant_permission_app($agent);
 
     if (!$app) {
@@ -200,9 +203,9 @@ function ws_ai_permission_note()
 }
 
 /**
- * The one place each tool call of Pinegrap AI passes (ws_ai_step()): a stop
- * for a permission of its application is kept for the card, and the
- * assistant is told of the card.
+ * The one place each tool call of Pinegrap AI passes
+ * (ws_ai_permission_tool_run()): a stop for a permission of its application
+ * is kept for the card, and the assistant is told of the card.
  *
  * @param array $row    ws_ai_requests
  * @param mixed $result the tool's result
@@ -230,18 +233,31 @@ function ws_ai_permission_stop($row, $result)
  */
 function ws_ai_permission_claude_stop($scope)
 {
+    $row = ws_ai_permission_claude_row();
+
+    return $row && ws_ai_permission_keep($row, array((string) $scope));
+}
+
+/**
+ * The request Claude's routine is working on, null when the call is not
+ * Claude's or it cannot be told which one.
+ *
+ * @return array|null ws_ai_requests
+ */
+function ws_ai_permission_claude_row()
+{
     if (!function_exists('ws_api_is_claude')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
     }
 
     if (!ws_api_is_claude()) {
-        return false;
+        return null;
     }
 
     $own = (function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? ' AND claimed_device_id = 0' : '';
     $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE status = 'running'" . ws_ai_agent_where('claude') . $own . " ORDER BY id LIMIT 2");
 
-    return (count($rows) === 1) && ws_ai_permission_keep($rows[0], array((string) $scope));
+    return (count($rows) === 1) ? $rows[0] : null;
 }
 
 /* ---------------------------------------------------------------------------

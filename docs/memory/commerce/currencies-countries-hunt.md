@@ -21,7 +21,6 @@ module: store_currencies, store_regions
 - Text: every user message on the four screens goes through `lang()` (the bare `output_error('Query failed.')` lines aside, as across the panel); names and codes are printed through `h()`.
 
 ## What was seen and left?
-- In a currency without decimals (JPY, KRW) chosen with the classic picker (no markets), `prepare_price_for_output()` prints two decimals (`¥1,234.57 JPY`). The order is charged in the base currency, so only the printed figure is affected. A market cart rounds to whole units (`market-currency-whole-units.md`). Left as display.
 - The All Currencies quick edit that makes a currency the base does not show Edit Currency's warning about a rate the new base could not rebase (`pg_store_currency_rebase_unwritten()`). That rate keeps its old value until the next Update Exchange Rates. Only a rate past the column's limits reaches it.
 - `pg_money_format_json()` and `pg_plain_text_currency_symbol()` decode a symbol only when it starts with `&`. A mixed symbol like `R&#36;` reaches the storefront script and plain-text mail undecoded. The money reader removes non-digits anyway, and no shipped currency stores such a symbol.
 - A currency symbol is stored and printed as HTML (`&#8378;`), unescaped. The 10-character column keeps a script out, but a tag like `<b>` fits.

@@ -555,7 +555,8 @@ function pg_subscription_operator_event_label($kind)
 /**
  * An event's stored detail as the history shows it: the operator's
  * "operator: <name> (#<id>)" as "Staff: <name>", the customer's "customer"
- * as "Customer" and a price notice's Y-m-d date in the panel's date format;
+ * as "Customer", a price notice's Y-m-d date in the panel's date format with
+ * its reason, and a VAT id check in words;
  * any other text as stored. The stored value stays what it is.
  *
  * @param string        $kind   subscription_events.kind
@@ -577,15 +578,29 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
             . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
-    if (((string) $kind === 'price_notice') && (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $detail, $match) === 1)
-        && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $timestamp = mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]);
-
-        if ($date === null) {
+    if ($date === null) {
+        $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
-        }
+        };
+    }
 
-        return (string) call_user_func($date, $timestamp);
+    $notice = ((string) $kind === 'price_notice') ? pg_subscription_notice_parts($detail) : array('date' => '', 'reason' => '');
+
+    if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
+        && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+
+        return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
+            . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');
+    }
+
+    $vat = ((string) $kind === 'vat_check') ? pg_subscription_vat_parts($detail) : null;
+
+    if ($vat !== null) {
+        return ($vat['status'] === 'ended')
+            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array($vat['id'], call_user_func($date, $vat['checked_at']))))
+            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array($vat['id'], call_user_func($date, $vat['confirmed_at']))))
+                . (($vat['request_id'] !== '') ? ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($vat['request_id']))) : '');
     }
 
     return $detail;

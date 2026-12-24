@@ -127,7 +127,7 @@ function pg_comment_announce_targets($row)
     }
 
     return array(
-        'submitter' => pg_comment_submitter_mail_due((string) $row['item_type'], (int) $row['item_id'], (int) $row['comments_submitter_email_page_id'], (int) $row['created_user_id'], (int) $row['submitter_user_id']),
+        'submitter' => pg_comment_submitter_mail_due((string) $row['item_type'], (int) $row['item_id'], (int) $row['comments_submitter_email_page_id'], (int) $row['created_user_id'], (int) $row['submitter_user_id'], !empty($row['filled_for_other'])),
         'watchers'  => ((int) $row['comments_watcher_email_page_id'] > 0),
     );
 }
@@ -159,7 +159,16 @@ function pg_comment_announce_row($comment_id)
         LEFT JOIN forms ON (comments.item_type = 'submitted_form') AND (forms.id = comments.item_id)
         WHERE comments.id = '" . (int) $comment_id . "'");
 
-    return (is_array($row) && $row) ? $row : null;
+    if (!is_array($row) || !$row) {
+        return null;
+    }
+
+    $row['filled_for_other'] = ((int) $row['created_user_id'] > 0)
+        && ((int) $row['created_user_id'] === (int) $row['submitter_user_id'])
+        && ((int) $row['comments_submitter_email_page_id'] > 0)
+        && pg_comment_form_filled_for_other(pg_comment_record_id($row['item_type'], $row['item_id']), $row['created_user_id']);
+
+    return $row;
 }
 
 /**

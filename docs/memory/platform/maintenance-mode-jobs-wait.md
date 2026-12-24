@@ -6,12 +6,12 @@ module: cron
 
 ## Which scheduled sends wait while maintenance mode holds?
 - One list, `pg_cron_maintenance_waiting()` in `includes/fn/cron.php`; the pure `pg_cron_waits_in_maintenance($name, $maintenance)` answers, `pg_cron_waits($name)` asks it with `pg_maintenance_active()` (end time passed = over).
-- Waiting: `email_campaign_job` (campaigns, the abandoned-cart e-mails among them), `membership_job` (expiry warnings), `erp_overdue_job` (customer reminders), `sms_marketing` (SMS campaigns queued by `job.php` and the queue's marketing lane), `site_push` (visitor notifications, in `job.php` and `push_job.php`).
-- Waiting inside their run functions (#17082): `whatsapp_marketing` (the WhatsApp queue's marketing rows, inside `pg_whatsapp_queue_run()`), `store_credit_notice` (the credit_expiring mails, inside `pg_credit_mails_run()`), `stock_notify` (back-in-stock notices and the event waiting list), `volunteer_calls` (shift calls and day-before reminders, inside `pg_volunteer_job_run()`). How each part waits: `maintenance-mode-jobs-wait-parts.md`.
+- Waiting: `email_campaign_job` (campaigns, the abandoned-cart e-mails among them), `membership_job` (expiry warnings), `erp_overdue_job` (customer reminders), `sms_marketing` (SMS campaigns queued by `job.php` and the queue's marketing lane), `site_push` (`job.php` and `push_job.php`).
+- Waiting inside their run functions: `whatsapp_marketing` (the WhatsApp queue's marketing rows, `pg_whatsapp_queue_run()`), `store_credit_notice` (`pg_credit_mails_run()`), `access_ending_notice` (`pg_access_ending_mails_run()`), `stock_notify` (back-in-stock notices and the event waiting list), `volunteer_calls` (shift calls, day-before reminders, `pg_volunteer_job_run()`). How each part waits: `maintenance-mode-jobs-wait-parts.md`.
 - The rule for a new job: does it go to a customer or visitor, and does it call them to the site (503 while maintenance holds)? Then it goes on the list.
 - Why (#15174; the last four added by #17082): links in those messages led to a 503 page.
 - Architect (2026-12-20, agent channel message 4592): back-in-stock notices and volunteer shift calls wait too. What keeps running as an answer to a person's own act is a message expected then, in the same visit (password reset, order confirmation); a back-in-stock notice comes days later and only calls the person to the product page.
-- `store_credit_notice` and `stock_notify` also wait while the shop is off (`pg_cron_waits_for_shop()`, #17930).
+- `store_credit_notice`, `access_ending_notice` and `stock_notify` also wait while the shop is off (`pg_cron_waits_for_shop()`, #17930).
 
 ## What keeps running?
 - Cleanup, backups, marketplace and stock syncs, order import, İYS, payment and subscription jobs, staff notices (bell, staff device push), the mail queue, the service SMS and WhatsApp rows (password reset, order confirmation: answers expected in the same visit), the volunteer waiting list and document notices.

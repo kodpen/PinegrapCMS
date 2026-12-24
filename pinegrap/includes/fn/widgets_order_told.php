@@ -62,6 +62,8 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
 
     $notes = pg_order_receipt_notes($order_id);
     $told['no_renewal'] = pg_order_receipt_no_renewal_text($notes);
+    // A card saved without a payment has no token: it stands above the order.
+    $told['card_saved'] = $notes['card_saved'];
     $told['contents'] = $notes['contents'];
 
     foreach (array_keys($notes['members']) as $order_item_id) {
@@ -163,6 +165,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {
         $lines[] = h($told['no_renewal']);
+    }
+
+    if (($told['card_saved'] ?? '') !== '') {
+        $lines[] = h($told['card_saved']);
     }
 
     return ($lines === array())

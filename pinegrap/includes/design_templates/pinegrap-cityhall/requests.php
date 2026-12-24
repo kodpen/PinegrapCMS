@@ -471,7 +471,7 @@ $request_pages[] = array(
     'title'    => lang('Citizen Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $cy_messages_settings(lang('There is a new message about your request')),
+    'comments' => $cy_messages_settings(pg_comment_mail_subject(lang('There is a new message about your request'), 'topic')),
     'tree'     => $page(array(
         $widget('request_detail'),
         $comments_section(lang('Messages'), 'request_messages'),
@@ -541,7 +541,7 @@ $request_pages[] = array(
     'title'    => lang('Meeting Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $cy_messages_settings(lang('There is a new message about your meeting request')),
+    'comments' => $cy_messages_settings(pg_comment_mail_subject(lang('There is a new message about your meeting request'), 'subject')),
     'tree'     => $page(array(
         $widget('meeting_detail'),
         $comments_section(lang('Messages'), 'meeting_messages'),

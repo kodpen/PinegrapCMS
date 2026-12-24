@@ -13,7 +13,7 @@ description: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what 
 ## What read clean?
 - Both separators at four places on the product screen and the containers; a kilogram round trip returns the typed figure; the posted `convert_to_metric_system` is ignored; the column missing reads as pounds and inches and the settings choice is not drawn.
 - The settings search finds the choice by "units", "kg" and "birim"; a new installation writes 1, an upgraded site keeps 0.
-- The API, the templates' `__weight`, `shipping.php` and the carriers' requests take the stored pounds and inches.
+- `shipping.php` and the carriers' requests take the stored pounds and inches. The designed pages' `__weight` was listed here as clean and was not: it follows the site's units since #19894 (`designer/widget-entity-measures.md`). The API and the product sheet name their unit: #19887, #19892.
 - A product copy copies the stored columns; group mode writes the converted figures to every variant; a container's quick edit converts only the changed figure.
 
 ## What was left as it is?

@@ -937,6 +937,9 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'not_due':
             $reminder_lines[] = lang('Not yet due.');
             break;
+        case 'on_road':
+            $reminder_lines[] = lang('The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.');
+            break;
         case 'below':
             $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.', 'vars' => array($reminder['days'], $reminder['threshold'])));
             break;
@@ -1334,7 +1337,7 @@ if (((string) $invoice['direction'] === 'sales')
             // every order that ships with it: the method of the recipient
             // the invoice's carrier is read from, not of the first one.
             $edoc_fix_method = ((int) $invoice['order_id'] > 0)
-                ? erp_order_shipment_pick(erp_order_shipment_recipients((int) $invoice['order_id']), date('Y-m-d'))['carrier']
+                ? erp_order_shipment_pick(erp_order_shipment_recipients((int) $invoice['order_id']))['carrier']
                 : null;
             $edoc_fix_method_note = (is_array($edoc_fix_method) && ((string) $edoc_fix_method['name'] !== '') && (trim((string) $edoc_fix_method['carrier_vkn']) === ''))
                 ? ' <a href="edit_shipping_method.php?id=' . (int) $edoc_fix_method['shipping_method_id'] . '" class="pg-link-body-emphasis">' . h(lang(array('string' => 'Write the carrier on the "{var:1}" shipping method once and the next orders bring it along.', 'vars' => (string) $edoc_fix_method['name']))) . '</a>'

@@ -83,7 +83,7 @@ $limit = 500;
 $badges = array('active' => 'badge theme-success', 'past_due' => 'badge theme-warning', 'paused' => 'badge theme-secondary', 'cancelled' => 'badge theme-danger', 'ended' => 'badge theme-secondary');
 
 $output_amount = function ($amount, $currency) {
-    return h(trim(pg_format_number((int) $amount / 100, 2) . ' ' . (string) $currency));
+    return h(trim(pg_money_figure((int) $amount / 100, (string) $currency) . ' ' . (string) $currency));
 };
 
 $output_date = function ($time) {
@@ -149,6 +149,13 @@ if ($subscription_id > 0) {
     if ($pending !== null) {
         $facts[] = array(lang('New amount'), $output_amount($pending['amount'], $row['currency'])
             . ' <span class="small fg-secondary">' . h(lang(array('string' => 'from {var:1}', 'vars' => array(prepare_form_data_for_output($pending['date'], 'date', false))))) . '</span>');
+    }
+
+    // Why nothing is charged for tax, and whether it stays so.
+    $tax_fact = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_tax_fact_of($row, $pending) : '';
+
+    if ($tax_fact !== '') {
+        $facts[] = array(lang('Tax'), h($tax_fact));
     }
 
     if ((int) $row['cancelled_at'] > 0) {
