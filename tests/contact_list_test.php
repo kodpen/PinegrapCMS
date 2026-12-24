@@ -370,7 +370,7 @@ function test_contact_list_screen_wiring()
 	pg_assert_contains("array('filter' => \$filter)", $source, 'the period links keep the view');
 	pg_assert_contains('csv_cell($value)', $source, 'the export guards formula cells');
 	pg_assert_true(strpos($source, '$show_hide_contact_group_select = ($filter == \'all_duplicate_contacts\')') < strpos($source, '$output_contact_group_selection = \''), 'the duplicates view hides the group picker before its markup is built');
-	pg_assert_true(strpos($source, "db_q(\$query, \$list_filter['params']) or output_error('Query failed.');\n\n    pg_csv_download_start('contacts.csv')") !== false, 'the export queries before the download starts');
+	pg_assert_contains("ORDER BY contacts.last_name, contacts.first_name, contacts.id\", \$list_filter['params'])", $source, 'the export reads the ids of the view it is on');
 }
 
 function test_contact_list_organized_count_counts_changed_contacts_once()

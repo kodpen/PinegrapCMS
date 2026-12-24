@@ -414,6 +414,31 @@ function ws_change_types()
             ),
             'create'   => array(
                 'parent_id'   => array('ids', 'product_group', lang('Parent group'), ''),
+                // The category by its name, made when the shop has none.
+                'parent_name' => array('text', 100, lang('Parent group'), ''),
+                // Shared by the group and every variant, as POST
+                // /product-groups/variant-sets takes them.
+                'title'                   => array('text', 255, lang('Title'), ''),
+                'meta_description'        => array('text', 255, lang('Meta description'), ''),
+                'keywords'                => array('text', 255, lang('Search keywords'), ''),
+                'details'                 => array('long', 20000, lang('Details'), ''),
+                'images'                  => array('images', array(30, 100), lang('Pictures'), ''),
+                'brand'                   => array('text', 100, lang('Brand'), ''),
+                'mpn'                     => array('text', 50, lang('MPN'), ''),
+                'google_product_category' => array('text', 255, lang('Google Product Category'), ''),
+                'taxable'                 => array('bool', 0, lang('Taxable'), ''),
+                'tax_rate'                => array('decimal', array(0, 100, 3, true), lang('Tax rate'), ''),
+                'shippable'               => array('bool', 0, lang('Shippable'), ''),
+                'free_shipping'           => array('bool', 0, lang('Free Shipping'), ''),
+                'weight'                  => array('decimal', array(0, 99999999, 4, false), lang('Weight'), ''),
+                'length'                  => array('decimal', array(0, 99999999, 4, false), lang('Length'), ''),
+                'width'                   => array('decimal', array(0, 99999999, 4, false), lang('Width'), ''),
+                'height'                  => array('decimal', array(0, 99999999, 4, false), lang('Height'), ''),
+                'notes'                   => array('long', 2000, lang('Notes'), ''),
+                'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), ''),
+                // The attributes the set varies on and their options, in
+                // the order the picker shows them.
+                'axes'        => array('axes', 20, lang('Options'), ''),
                 // The base the rules price from; a row's own price stays.
                 'price'       => array('money', 2147483647, lang('Base price'), ''),
                 'price_rules' => array('price_rules', 0, lang('Price rules'), ''),
@@ -818,7 +843,7 @@ function ws_change_types()
         ws_pr_load();
 
         if (!pg_compare_at_price_ready()) {
-            unset($types['product']['fields']['compare_at_price']);
+            unset($types['product']['fields']['compare_at_price'], $types['variant_set']['create']['compare_at_price']);
         }
 
         if (!pg_market_prices_ready()) {
@@ -869,7 +894,8 @@ function ws_change_types()
         $types += ws_ai_wk_kinds();
     }
 
-    return $types;
+    // Weights and sizes, which take and show their unit (change_measures.php).
+    return $types = ws_change_measures_marked($types);
 }
 
 /**
@@ -984,6 +1010,11 @@ function ws_change_value($field, $value)
                 return '';
             }
 
+            // A weight or size with its unit, "300 g", as the column keeps it.
+            if (is_string($value) && (ws_change_measure($field) !== '')) {
+                $value = ws_change_measure_value(ws_change_measure($field), $value);
+            }
+
             if (is_string($value)) {
                 $value = str_replace(',', '.', trim($value));
             }
@@ -1055,6 +1086,9 @@ function ws_change_value($field, $value)
             $rules = ws_change_price_rules($value);
 
             return is_array($rules) ? $rules : null;
+
+        case 'axes':
+            return pg_variant_whole_axes($value);
 
         case 'texts':
             // [at most, longest]: an object of string id => translation.
@@ -1241,12 +1275,17 @@ function ws_change_value_refusal($field, $value, $label)
         return '';
     }
 
+    if ($field[0] === 'axes') {
+        return lang(array('string' => '{var:1} is a list of {name, options}: each attribute once, each of its options once.', 'vars' => (string) $label));
+    }
+
     // An order's parcels say what they take.
     if ($field[0] === 'parcels') {
         return lang(array('string' => '{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.', 'vars' => array((string) $label, (int) $field[1][0], (int) $field[1][1])));
     }
 
-    $number = $value;
+    $measure = ws_change_measure($field);
+    $number = ($measure === '') ? $value : ws_change_measure_value($measure, $value);
 
     if (($field[0] === 'decimal') && is_string($number)) {
         $number = str_replace(',', '.', trim($number));
@@ -1260,6 +1299,12 @@ function ws_change_value_refusal($field, $value, $label)
 
     if ($out_of_range) {
         return lang(array('string' => '{var:1}: the value is out of range.', 'vars' => (string) $label));
+    }
+
+    if ($measure !== '') {
+        return ($measure === 'weight')
+            ? lang(array('string' => '{var:1} is a figure with its unit, such as 300 g, 0.3 kg or 0.5 lb.', 'vars' => (string) $label))
+            : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
     }
 
     return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => (string) $label));
@@ -1609,9 +1654,10 @@ function ws_change_erp_line_text($line, $currency = '')
  * The rows of a variant set as a change carries them: a list of objects,
  * one product each, with the fields POST /product-groups/variant-sets takes
  * for a row (name, the SKU; short_description; gtin; attributes, the
- * {attribute_id, option_id} pairs that make it that variant; price in whole
- * minor units, left out to be priced by the rules; quantity, the stock,
- * which tracks it). Whether the SKUs are free and the pairs this shop's is
+ * {attribute_id, option_id} or {attribute, option} pairs that make it that
+ * variant (pg_variant_whole_pairs()); price in whole minor units, left out
+ * to be priced by the rules; quantity, the stock, which tracks it; barcode,
+ * images and compare_at_price of its own). Whether the SKUs are free and the pairs this shop's is
  * asked when the set is checked (ws_change_variant_set_refusal()).
  *
  * Pure: reads nothing, so a proposal and a test meet the same refusals.
@@ -1620,7 +1666,8 @@ function ws_change_erp_line_text($line, $currency = '')
  * @param array  $limit [at most, longest SKU or short description]
  * @param string $label the field as a refusal names it
  * @return array|string the rows (name, short_description, gtin, attributes,
- *                      price and quantity, null when left out), or why
+ *                      price and quantity, null when left out; barcode,
+ *                      images and compare_at_price where given), or why
  *                      they are refused
  */
 function ws_change_variant_rows($value, $limit, $label = 'variants')
@@ -1645,7 +1692,7 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
 
         $row = array();
 
-        foreach (array('name' => (int) $limit[1], 'short_description' => (int) $limit[1], 'gtin' => 50) as $name => $longest) {
+        foreach (array('name' => (int) $limit[1], 'short_description' => (int) $limit[1], 'gtin' => 50, 'barcode' => 100) as $name => $longest) {
             $text = $entry[$name] ?? '';
 
             if (!is_scalar($text) && ($text !== null)) {
@@ -1672,25 +1719,13 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
         $skus[] = mb_strtolower($row['name']);
 
         // A variant is the options it is made of: one per attribute.
-        $pairs = array();
+        $barcode = $row['barcode'];
+        unset($row['barcode']);
+        $row['attributes'] = pg_variant_whole_pairs($entry['attributes'] ?? null);
 
-        foreach ((is_array($entry['attributes'] ?? null) ? $entry['attributes'] : array()) as $pair) {
-            $attribute_id = (is_array($pair) && is_numeric($pair['attribute_id'] ?? null)) ? (int) $pair['attribute_id'] : 0;
-            $option_id = (is_array($pair) && is_numeric($pair['option_id'] ?? null)) ? (int) $pair['option_id'] : 0;
-
-            if (($attribute_id <= 0) || ($option_id <= 0) || isset($pairs[$attribute_id])) {
-                $pairs = array();
-                break;
-            }
-
-            $pairs[$attribute_id] = array('attribute_id' => $attribute_id, 'option_id' => $option_id);
+        if ($row['attributes'] === null) {
+            return lang(array('string' => '{var:1} needs the options that make it that variant: {attribute, option} by name or {attribute_id, option_id}, one per attribute.', 'vars' => $where . '.attributes'));
         }
-
-        if (empty($pairs)) {
-            return lang(array('string' => '{var:1} needs the option pairs that make it that variant: {attribute_id, option_id}, one per attribute.', 'vars' => $where . '.attributes'));
-        }
-
-        $row['attributes'] = array_values($pairs);
 
         // Never rounded: 99.5 meant as lira would be a price nobody asked for.
         $row['price'] = null;
@@ -1713,6 +1748,26 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
             $row['quantity'] = $entry['quantity'];
         }
 
+        if ($barcode !== '') {
+            $row['barcode'] = $barcode;
+        }
+
+        if (!empty($entry['images'])) {
+            $row['images'] = ws_pr_value(array('images', array(30, 100)), $entry['images']);
+
+            if ($row['images'] === null) {
+                return lang(array('string' => '{var:1} does not have a value of the right kind.', 'vars' => $where . '.images'));
+            }
+        }
+
+        if (!empty($entry['compare_at_price'])) {
+            if (!pg_catalog_variant_set_minor_units($entry['compare_at_price'])) {
+                return $where . '.compare_at_price: ' . lang('A price is a whole number of minor units, from 0 to 2147483647.');
+            }
+
+            $row['compare_at_price'] = $entry['compare_at_price'];
+        }
+
         $rows[] = $row;
     }
 
@@ -1721,9 +1776,9 @@ function ws_change_variant_rows($value, $limit, $label = 'variants')
 
 /**
  * The price rules of a variant set as a change carries them: the list POST
- * /product-groups/variant-sets takes ({attribute_id, mode set|multiply|adjust,
- * options: {option_id, amount|factor|percent}}), laid out as the catalogue
- * keeps them (pg_variant_price_rules_normalize()). An amount is whole minor
+ * /product-groups/variant-sets takes ({attribute_id or attribute, mode
+ * set|multiply|adjust, options: {option_id or option, amount|factor|percent}}),
+ * laid out as the catalogue keeps them (pg_variant_whole_rules()). An amount is whole minor
  * units: the normaliser would round it. Whether the options are this shop's
  * is asked when the set is checked.
  *
@@ -1738,7 +1793,7 @@ function ws_change_price_rules($value)
         return array();
     }
 
-    $refused = lang('price_rules is a list of {attribute_id, mode, options}: mode set, multiply or adjust, each attribute once, at most one that sets the price.');
+    $refused = lang('price_rules is a list of {attribute or attribute_id, mode, options}: mode set, multiply or adjust, each attribute once, at most one that sets the price, each option with a value its mode can use.');
 
     if (!is_array($value) || (array_keys($value) !== range(0, count($value) - 1))) {
         return $refused;
@@ -1754,9 +1809,9 @@ function ws_change_price_rules($value)
         }
     }
 
-    $rules = function_exists('pg_variant_price_rules_normalize') ? pg_variant_price_rules_normalize(array('attributes' => $value)) : null;
+    $rules = pg_variant_whole_rules($value);
 
-    return $rules ? $rules['attributes'] : $refused;
+    return ($rules === null) ? $refused : $rules;
 }
 
 /**
@@ -1766,11 +1821,11 @@ function ws_change_price_rules($value)
  * (pg_catalog_variant_set_price(): the rules through
  * pg_variant_price_compute() on the base, unless the row has its own).
  *
- * @param array $values the change's values (price, price_rules, variants)
+ * @param array $values the change's values (price, price_rules, variants), in ids
  * @param array $labels attributes => id => name, options => id => label
  *                      (ws_change_variant_set_labels()); a missing one is
  *                      shown by its number
- * @return array axes (names), rows (sku, options, price, manual)
+ * @return array axes (names), rows (sku, options, price, manual, stock: null when not tracked)
  */
 function ws_change_variant_set_matrix($values, $labels)
 {
@@ -1806,6 +1861,7 @@ function ws_change_variant_set_matrix($values, $labels)
             'options' => $options,
             'price'   => pg_catalog_variant_set_price(array('price' => $manual ? $row['price'] : $base, 'price_manual' => $manual) + $row, $base, $rules),
             'manual'  => $manual,
+            'stock'   => $row['quantity'] ?? null,
         );
     }
 
@@ -1815,43 +1871,76 @@ function ws_change_variant_set_matrix($values, $labels)
 /**
  * The names of the attributes and options a variant set's rows name.
  *
- * @param array $rows ws_change_variant_rows()
+ * @param array $plan pg_variant_whole_plan()
  * @return array attributes => id => name, options => id => label
  */
-function ws_change_variant_set_labels($rows)
+function ws_change_variant_set_labels($plan)
 {
     $out = array('attributes' => array(), 'options' => array());
-    $attribute_ids = array();
-    $option_ids = array();
 
-    foreach ((array) $rows as $row) {
-        foreach ((array) ($row['attributes'] ?? array()) as $pair) {
-            $attribute_ids[(int) $pair['attribute_id']] = (int) $pair['attribute_id'];
-            $option_ids[(int) $pair['option_id']] = (int) $pair['option_id'];
-        }
-    }
-
-    if ($attribute_ids) {
-        foreach ((array) db_items("SELECT id, name, label FROM product_attributes WHERE id IN (" . implode(',', $attribute_ids) . ")") as $item) {
-            $out['attributes'][(int) $item['id']] = pg_product_attribute_title($item['label'], $item['name']);
-        }
-    }
-
-    if ($option_ids) {
-        foreach ((array) db_items("SELECT id, label FROM product_attribute_options WHERE id IN (" . implode(',', $option_ids) . ")") as $item) {
-            $out['options'][(int) $item['id']] = (string) $item['label'];
-        }
+    foreach ($plan['axes'] as $id => $axis) {
+        $out['attributes'][$id] = $axis['title'];
+        $out['options'] += $axis['options'];
     }
 
     return $out;
 }
 
 /**
+ * The columns a variant set's card shows after the stock: what any row
+ * carries of its own beside its options, SKU, price and stock, so nothing
+ * is applied that the card did not show.
+ *
+ * @param array $rows ws_change_variant_rows()
+ * @return array head (column names), cells (a list per row)
+ */
+function ws_change_variant_set_more($rows)
+{
+    $names = array('short_description' => lang('Short description'), 'gtin' => lang('GTIN'), 'barcode' => lang('Barcode'),
+        'compare_at_price' => lang('Compare-at Price'), 'images' => lang('Pictures'));
+    $names = array_filter($names, function ($name) use ($rows) {
+        return (bool) array_filter(array_column($rows, $name));
+    }, ARRAY_FILTER_USE_KEY);
+    $cells = array();
+
+    foreach ($rows as $row) {
+        $cells[] = array_map(function ($name) use ($row) {
+            $value = $row[$name] ?? '';
+            $value = is_array($value) ? implode(', ', $value) : ((($name === 'compare_at_price') && $value) ? ws_money_out($value) : (string) $value);
+
+            return ($value === '') ? '—' : $value;
+        }, array_keys($names));
+    }
+
+    return array('head' => array_values($names), 'cells' => $cells);
+}
+
+/**
+ * What a proposed variant set names of the shop, as
+ * pg_variant_whole_plan() reads it.
+ *
+ * @param array $values
+ * @return array
+ */
+function ws_change_variant_set_words($values)
+{
+    return array(
+        'name'        => pg_catalog_variant_set_name($values),
+        'parent_id'   => (int) (((array) ($values['parent_id'] ?? array()))[0] ?? 0),
+        'parent_name' => (string) ($values['parent_name'] ?? ''),
+        'axes'        => (array) ($values['axes'] ?? array()),
+        'price_rules' => (array) ($values['price_rules'] ?? array()),
+        'variants'    => (array) ($values['variants'] ?? array()),
+    );
+}
+
+/**
  * A proposed variant set as pg_catalog_variant_set_create() takes it: the
  * group, the columns every variant shares (the starting row a Workspace
  * product gets: off sale unless the change says so, taxable, shippable),
- * the rows priced from the base where they have no price of their own, and
- * the axes in the order the rows name them.
+ * and the rows priced from the base where they have no price of their own.
+ * The axes, the options and the rules are laid over it in ids by
+ * pg_variant_whole_lay().
  *
  * @param array $values  the change's values
  * @param int   $user_id who applies it
@@ -1863,15 +1952,28 @@ function ws_change_variant_set_data($values, $user_id)
     $base = (int) ($values['price'] ?? 0);
 
     $common = array(
-        'enabled' => $enabled ? '1' : '0', 'taxable' => '1', 'shippable' => '1', 'free_shipping' => '0',
-        'brand' => '', 'mpn' => '', 'keywords' => '', 'weight' => 0, 'length' => 0, 'width' => 0, 'height' => 0,
-        'user' => (int) $user_id, 'meta_keywords' => '', 'notes' => '', 'seo_analysis' => '', 'code' => '',
+        'enabled' => $enabled ? '1' : '0', 'user' => (int) $user_id, 'meta_keywords' => '', 'seo_analysis' => '', 'code' => '',
         'out_of_stock_message' => '', 'order_receipt_message' => '', 'add_comment_message' => '', 'gift_card_email_body' => '',
-        'google_product_category' => '', 'tax_rate' => null,
+        'tax_rate' => (($values['tax_rate'] ?? '') === '') ? null : (float) $values['tax_rate'],
     );
 
+    foreach (array('taxable' => true, 'shippable' => true, 'free_shipping' => false) as $name => $default) {
+        $common[$name] = ($values[$name] ?? $default) ? '1' : '0';
+    }
+
+    foreach (array('brand', 'mpn', 'keywords', 'notes', 'google_product_category') as $name) {
+        $common[$name] = (string) ($values[$name] ?? '');
+    }
+
+    foreach (array('weight', 'length', 'width', 'height') as $name) {
+        $common[$name] = (float) ($values[$name] ?? 0);
+    }
+
+    if (!empty($values['compare_at_price'])) {
+        $common['compare_at_price'] = (int) $values['compare_at_price'];
+    }
+
     $variants = array();
-    $axes = array();
 
     foreach ((array) ($values['variants'] ?? array()) as $row) {
         $variants[] = array(
@@ -1881,30 +1983,26 @@ function ws_change_variant_set_data($values, $user_id)
             'price_manual'       => ($row['price'] !== null),
             'inventory'          => ($row['quantity'] !== null) ? '1' : '0',
             'inventory_quantity' => (int) $row['quantity'],
-            'images'             => array(),
+            'images'             => $row['images'] ?? array(),
             'attributes'         => $row['attributes'],
             'recurring'          => array(),
             'gtin'               => $row['gtin'],
-            'barcode'            => '',
+            'barcode'            => $row['barcode'] ?? '',
+            'compare_at_price'   => $row['compare_at_price'] ?? null,
         );
-
-        foreach ($row['attributes'] as $pair) {
-            $axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);
-        }
     }
 
     return array(
         'name'              => (string) ($values['name'] ?? ''),
         'short_description' => (string) ($values['short_description'] ?? ''),
         'full_description'  => (string) ($values['full_description'] ?? ''),
-        'details'           => '',
+        'details'           => (string) ($values['details'] ?? ''),
         'parent_id'         => (int) (((array) ($values['parent_id'] ?? array()))[0] ?? 0),
         'enabled'           => $enabled,
-        'keywords'          => '',
-        'images'            => array(),
-        'title'             => '',
-        'meta_description'  => '',
-        'attribute_meta'    => array_values($axes),
+        'keywords'          => $common['keywords'],
+        'images'            => (array) ($values['images'] ?? array()),
+        'title'             => (string) ($values['title'] ?? ''),
+        'meta_description'  => (string) ($values['meta_description'] ?? ''),
         'common'            => $common,
         'zone_ids'          => array(),
         'price_base'        => $base,
@@ -1916,17 +2014,18 @@ function ws_change_variant_set_data($values, $user_id)
 /**
  * Why a proposed variant set cannot be written, or '': what POST
  * /product-groups/variant-sets asks of the shop before it writes (names
- * free, the parent there, the option pairs and rules this shop's, a row
- * without a price priced by rules), then the set writer's own check
- * (pg_catalog_variant_set_check()). Asked at proposal and at apply.
+ * free, the parent there, the words and ids of the options and rules read
+ * against this shop (pg_variant_whole_plan()), a row without a price priced
+ * by rules, the pictures ones this person may use), then the set writer's
+ * own check (pg_catalog_variant_set_check()). Asked at proposal and at apply.
  *
+ * @param array $viewer
  * @param array $values
  * @return string
  */
-function ws_change_variant_set_refusal($values)
+function ws_change_variant_set_refusal($viewer, $values)
 {
-    $name = (string) ($values['short_description'] ?? '');
-    $name = ($name !== '') ? $name : (string) ($values['name'] ?? '');
+    $name = pg_catalog_variant_set_name($values);
 
     if (($name !== '') && ($taken = (int) db_value("SELECT id FROM product_groups WHERE name = '" . e($name) . "' LIMIT 1"))) {
         return lang(array('string' => 'A product group with the name {var:1} already exists (id {var:2}).', 'vars' => array($name, $taken)));
@@ -1939,26 +2038,36 @@ function ws_change_variant_set_refusal($values)
     $rows = (array) ($values['variants'] ?? array());
 
     foreach ($rows as $row) {
-        if ($taken = (int) db_value("SELECT id FROM products WHERE name = '" . e($row['name']) . "' LIMIT 1")) {
-            return lang(array('string' => 'A product with the name {var:1} already exists (id {var:2}).', 'vars' => array($row['name'], $taken)));
-        }
-
-        foreach ($row['attributes'] as $pair) {
-            if (!db_value("SELECT id FROM product_attribute_options WHERE id = '" . (int) $pair['option_id'] . "' AND product_attribute_id = '" . (int) $pair['attribute_id'] . "' LIMIT 1")) {
-                return lang(array('string' => 'Option {var:1} does not belong to attribute {var:2}.', 'vars' => array((int) $pair['option_id'], (int) $pair['attribute_id'])));
-            }
-        }
-
         if (($row['price'] === null) && empty($values['price_rules'])) {
-            return lang('A variant without a price needs price rules to be priced by.');
+            return $row['name'] . ': ' . lang('A variant without a price needs price rules to be priced by.');
         }
     }
 
-    if (!empty($values['price_rules']) && !pg_variant_price_rules_owned(array('version' => 1, 'attributes' => $values['price_rules']))) {
-        return lang('The price rules do not describe this shop\'s options: at most one attribute sets the price, and every option belongs to its attribute.');
+    $plan = pg_variant_whole_plan(ws_change_variant_set_words($values));
+
+    if ($plan['error'] !== '') {
+        return $plan['error'];
     }
 
-    $errors = pg_catalog_variant_set_check(ws_change_variant_set_data($values, 0));
+    if ($problem = pg_variant_whole_row_problem($rows)) {
+        return $problem['message'];
+    }
+
+    ws_pr_load();
+
+    if (array_filter(array_column($rows, 'compare_at_price')) && !pg_compare_at_price_ready()) {
+        return lang('The database has to be updated first.');
+    }
+
+    foreach (array_merge(array(array('name' => '', 'images' => $values['images'] ?? array())), $rows) as $row) {
+        $refused = empty($row['images']) ? '' : ws_pr_check($viewer, 'create', null, array('images' => $row['images']));
+
+        if ($refused !== '') {
+            return (($row['name'] !== '') ? $row['name'] . ': ' : '') . $refused;
+        }
+    }
+
+    $errors = pg_catalog_variant_set_check(pg_variant_whole_lay(ws_change_variant_set_data($values, 0), $plan));
 
     return $errors ? $errors[0]['message'] : '';
 }
@@ -3022,7 +3131,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ($action === 'invoice') ? ws_change_erp_quote_invoice_refusal($record) : ws_change_erp_quote_refusal($values);
 
         case 'variant_set':
-            return ws_change_variant_set_refusal($values);
+            return ws_change_variant_set_refusal($viewer, $values);
 
         case 'task_note':
             foreach ((array) ($values['task_id'] ?? array()) as $task_id) {
@@ -4079,20 +4188,27 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'role':
             return pg_user_role_name((int) $value);
 
+        // A day, and a moment in the site's zone, in the site's date order
+        // and clock; what is neither stays as it is.
         case 'date':
-            $parts = explode('-', (string) $value);
-
             if ((string) $value === '') {
                 return lang('(empty)');
             }
 
-            return (count($parts) === 3) ? $parts[2] . '.' . $parts[1] . '.' . $parts[0] : (string) $value;
+            $day = ws_customer_date_text($value);
+
+            return ($day !== '') ? $day : (string) $value;
 
         case 'datetime':
-            return mb_substr((string) $value, 0, 16);
+            $at = (int) strtotime((string) $value);
+
+            return ($at > 0) ? pg_short_time_text($at) : mb_substr((string) $value, 0, 16);
 
         case 'decimal':
-            return ((string) $value === '') ? lang('(empty)') : (string) $value;
+            // A weight or size in the site's Units, as Edit Product shows it.
+            $measured = (ws_change_measure($field) !== '') ? ws_change_measure_show($field, $value) : null;
+
+            return $measured ?? (((string) $value === '') ? lang('(empty)') : (string) $value);
 
         case 'lines':
             $lines = array_filter(array_map('strval', (array) $value), 'strlen');
@@ -4129,6 +4245,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'variants':
             $text = implode(', ', array_map(function ($row) {
                 return (string) ($row['name'] ?? '');
+            }, array_filter((array) $value, 'is_array')));
+
+            return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
+
+        case 'axes':
+            $text = implode('; ', array_map(function ($axis) {
+                return ($axis['attribute'] ?? '#' . ($axis['attribute_id'] ?? 0)) . ': ' . implode(', ', (array) ($axis['options'] ?? array()));
             }, array_filter((array) $value, 'is_array')));
 
             return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
@@ -4483,12 +4606,25 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
+            if ($field[0] === 'axes') {
+                continue;
+            }
+
             if ($field[0] === 'variants') {
-                $matrix = ws_change_variant_set_matrix($values, ws_change_variant_set_labels($item['to'] ?? array()));
+                $plan = pg_variant_whole_plan(ws_change_variant_set_words($values));
+                $laid = pg_variant_whole_lay($values, $plan);
+                $matrix = ws_change_variant_set_matrix(array('price_rules' => $plan['price_rules']) + $laid, ws_change_variant_set_labels($plan));
+                $more = ws_change_variant_set_more($values['variants']);
+                $made = pg_variant_whole_new_lines($plan);
                 $cells = array();
 
-                foreach ($matrix['rows'] as $variant) {
-                    $cells[] = array('sku' => $variant['sku'], 'options' => $variant['options'], 'price' => ws_money_out($variant['price']), 'manual' => $variant['manual']);
+                foreach ($matrix['rows'] as $index => $variant) {
+                    $cells[] = array('sku' => $variant['sku'], 'options' => $variant['options'], 'price' => ws_money_out($variant['price']), 'manual' => $variant['manual'],
+                        'stock' => ($variant['stock'] === null) ? '—' : (string) $variant['stock'], 'more' => $more['cells'][$index]);
+                }
+
+                if ($made) {
+                    $items[] = array('label' => lang('New with this set'), 'from' => '', 'to' => implode(' · ', $made), 'html' => '');
                 }
 
                 $items[] = array(
@@ -4497,8 +4633,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'to'     => ws_change_show($type, $name, $item['to'] ?? array()),
                     'html'   => '',
                     'matrix' => array(
-                        'head'   => array_merge($matrix['axes'], array(lang('SKU'), lang('Price'))),
+                        'head'   => array_merge($matrix['axes'], array(lang('SKU'), lang('Price'), lang('Stock')), $more['head']),
                         'rows'   => $cells,
+                        // The column of the prices; the stock is the next.
+                        'price'   => count($matrix['axes']) + 1,
+                        'count'   => lang(array('string' => '{var:1} variants', 'vars' => array(count($cells)))),
+                        'compare' => lang('Compare'),
                         'manual' => lang('Price typed for this variant'),
                     ),
                 );
@@ -4597,6 +4737,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
+        } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
+            $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -6037,6 +6179,14 @@ function ws_change_write_stock($viewer, $action, $record, $values)
     // the total.
     pg_stock_tracking_sync(array((int) $record['id']));
 
+    // The orders that already wait take their units first; what is left is
+    // announced below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    if (pg_stock_give_waiting((int) $record['id'], ((int) $record['inventory'] === 1) ? (int) $record['inventory_quantity'] : null) > 0) {
+        $quantity = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $record['id'] . "'");
+    }
+
     ws_change_log(lang(array('string' => 'Stock for product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 
     pg_announce('inventory.changed', array(
@@ -6929,7 +7079,9 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
  * histories and the rules kept on the group. Then what the Workspace's own
  * product and group creates do: each product in the audit trail (the
  * groups table is not followed), scored for SEO and announced
- * (product.created per product, product_group.created once).
+ * (product.created per product, product_group.created once). What the set
+ * names and the shop has not (attributes, options, its category) is made
+ * with it (pg_variant_whole_write()).
  *
  * @param array      $viewer
  * @param string     $action create
@@ -6943,15 +7095,32 @@ function ws_change_write_variant_set($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }
 
+    // A picture drawn in the person's talk is copied to a public folder first,
+    // as a product's is (ws_change_write_product()).
+    foreach (array_merge(array('set'), array_keys($values['variants'])) as $key) {
+        $images = ($key === 'set') ? ($values['images'] ?? array()) : ($values['variants'][$key]['images'] ?? array());
+
+        if (empty($images) || !function_exists('ws_talk_picture_publish')) {
+            continue;
+        }
+
+        $published = ws_talk_picture_publish($viewer, $images);
+
+        if (!$published['ok']) {
+            return array('ok' => false, 'error' => $published['error'], 'id' => 0);
+        }
+
+        if ($key === 'set') {
+            $values['images'] = $published['names'];
+        } else {
+            $values['variants'][$key]['images'] = $published['names'];
+        }
+    }
+
     $data = ws_change_variant_set_data($values, (int) $viewer['id']);
     $data['zone_ids'] = pg_pb_new_product_zone_ids();
 
-    // Parent 0 would be a second catalogue root, which the storefront, search and feeds never read.
-    if ($data['parent_id'] <= 0) {
-        $data['parent_id'] = pg_catalog_group_top_id();
-    }
-
-    $created = pg_catalog_variant_set_create($data, $viewer, array(
+    $created = pg_variant_whole_write(ws_change_variant_set_words($values), $data, $viewer, array(
         'submit_form'  => array(),
         'barcode_auto' => false,
     ));
@@ -7393,6 +7562,53 @@ function ws_change_calendar_event_room_refusal($record, $values)
 }
 
 /**
+ * Whether a change moves a stored calendar event to another first day, so
+ * that its cancelled dates, stored by their number in the series, would
+ * stand on other days (pg_calendar_event_exceptions_moved()). The repeat
+ * pattern is not written from here; a new clock time or end keeps them. Pure.
+ *
+ * @param array|null $record calendar_events row
+ * @param array      $values field => new value
+ * @return bool
+ */
+function ws_change_calendar_event_clears_dates($record, $values)
+{
+    $move = ws_change_calendar_event_move($record, $values);
+
+    return ($move !== null) && pg_calendar_event_exceptions_moved(array('start_time' => (string) $record['start_time']), array('start_time' => $move[0]));
+}
+
+/**
+ * What the card of a waiting change says of the cancelled dates it clears.
+ *
+ * @param int   $event_id
+ * @param array $values field => new value
+ * @return string '' when it clears none
+ */
+function ws_change_calendar_event_dates_warning($event_id, $values)
+{
+    if (!isset($values['start_time'])) {
+        return '';
+    }
+
+    $record = db_item("SELECT id, start_time, end_time FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+
+    if (!is_array($record) || !ws_change_calendar_event_clears_dates($record, $values)) {
+        return '';
+    }
+
+    $dates = (int) db_value("SELECT COUNT(DISTINCT recurrence_number) FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'");
+
+    if ($dates === 0) {
+        return '';
+    }
+
+    return ($dates === 1)
+        ? lang('This moves a repeating event to another day. Its one cancelled date is no longer cancelled: every date takes place.')
+        : lang(array('string' => 'This moves a repeating event to another day. Its {var:1} cancelled dates are no longer cancelled: every date takes place.', 'vars' => $dates));
+}
+
+/**
  * A calendar event: a new one on the calendars named, a change to one, or
  * one deleted with what goes with it, as the event screens do.
  *
@@ -7474,8 +7690,8 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     $id = (int) $record['id'];
     $parts = array();
 
-    foreach ($set as $column => $value) {
-        $parts[] = $column . " = '" . e($value) . "'";
+    foreach (array_keys($set) as $column) {
+        $parts[] = $column . ' = ?';
     }
 
     // The reminders that wait for the event go with it to its new time.
@@ -7483,8 +7699,27 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
 
-    db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
-        WHERE id = '" . $id . "' LIMIT 1");
+    // The new times and the cancelled dates they clear are written together.
+    $clears = ws_change_calendar_event_clears_dates($record, $values);
+
+    if ($clears) {
+        db_q("START TRANSACTION");
+    }
+
+    $saved = db_q("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $id . "' LIMIT 1", array_values($set));
+
+    if ($saved && $clears) {
+        $saved = db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
+    }
+
+    if ($clears) {
+        $saved = db_q($saved ? "COMMIT" : "ROLLBACK") && $saved;
+    }
+
+    if (!$saved) {
+        return array('ok' => false, 'error' => lang('The event could not be saved.'), 'id' => $id);
+    }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
 

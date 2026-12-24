@@ -54,6 +54,8 @@ function pg_list_table_definitions()
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
+        'view_gift_cards' => array('file' => 'includes/fn/gift_card_list.php', 'source' => 'pg_gift_card_list_source'),
+        'view_key_codes' => array('file' => 'includes/fn/key_code_list.php', 'source' => 'pg_key_code_list_source'),
         'view_log' => array('file' => 'includes/fn/site_log_list.php', 'source' => 'pg_site_log_list_source'),
         'view_audit_log' => array('file' => 'includes/fn/audit_list.php', 'source' => 'pg_audit_list_source'),
         'view_waf_log' => array('file' => 'includes/fn/waf_log_list.php', 'source' => 'pg_waf_log_list_source'),
@@ -771,7 +773,7 @@ function pg_list_table_search_terms(array $source, $search)
     $phones = false;
 
     foreach ($source['search']['columns'] ?? array() as $column) {
-        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_digits'));
+        $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_national'));
     }
 
     return pg_list_search_terms($search, $phones);
@@ -1613,7 +1615,7 @@ function pg_list_table_printed_lists()
 {
     return array(
         'view_menus', 'view_short_links',
-        'view_gift_cards', 'view_key_codes', 'view_shipping_methods',
+        'view_shipping_methods',
         'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',

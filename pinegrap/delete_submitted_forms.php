@@ -31,6 +31,7 @@ $liveform = new liveform('view_submitted_forms');
 // rights (pg_submitted_form_list_selected_ids()).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_contacts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 
 // The filters the page was drawn with: a whole-list selection is read by
@@ -52,8 +53,9 @@ if ($form_ids === false) {
 }
 
 // The question Delete Selected asks, with the rows of Record rows fields
-// that go with the selected forms the user may delete (the list's script
-// asks it as the selection changes). Nothing is deleted.
+// that go with the selected forms the user may delete, and the contacts the
+// forms made (asked as the button is pressed, data-confirm-ask). Nothing is
+// deleted.
 if (!empty($_POST['rows_count'])) {
     $rows_form_ids = array();
 
@@ -67,12 +69,33 @@ if (!empty($_POST['rows_count'])) {
 
     $rows_held = pg_coll_rows_held_ids($rows_form_ids);
 
+    $question = pg_coll_rows_delete_question(
+        lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),
+        is_array($rows_held) ? count($rows_held) : 0,
+        true);
+
+    // Who may delete no contact reads how many stay and gets no switch.
+    $rows_contacts = pg_submitted_form_contacts_read($rows_form_ids);
+    $may_delete_contacts = (validate_contacts_access($user, true) == true);
+    $contacts_part = pg_submitted_form_contacts_question(count($rows_contacts),
+        ($rows_contacts && $may_delete_contacts) ? pg_submitted_form_contacts_kept($rows_contacts, $rows_form_ids, $user) : array(),
+        $may_delete_contacts);
+
+    // The number of rows, which the list adds to a button's own question.
+    $rows_selected = ' ' . lang(array('string' => 'Rows selected: {var:1}', 'vars' => array(pg_format_number(count((array) $form_ids), 0))));
+
+    // More forms than one action takes: the plain question, and the refusal
+    // after it says how many may be selected.
+    if ($form_ids === null) {
+        $rows_selected = '';
+    }
+
     header('Content-Type: application/json; charset=utf-8');
     print json_encode(array(
-        'question' => pg_coll_rows_delete_question(
-            lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),
-            is_array($rows_held) ? count($rows_held) : 0,
-            true),
+        'message' => trim($question . ' ' . $contacts_part['stay']) . $rows_selected,
+        'check' => ($contacts_part['check'] !== null)
+            ? array('label' => $contacts_part['check']['label'], 'message' => trim($question . ' ' . $contacts_part['check']['content']) . $rows_selected)
+            : null,
     ));
     exit;
 }
@@ -93,6 +116,24 @@ if ($bulk_gone_text !== '') {
 // if at least one form was selected
 if ($form_ids) {
     $number_of_forms = 0;
+    $deleted_form_ids = array();
+
+    // Hundreds of forms, each with its files, comments and bell rows.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+
+    // The contacts the forms name, read while the forms are there.
+    $form_contacts = array();
+    $contact_ids_of_forms = array();
+
+    foreach (array_chunk(array_map('intval', $form_ids), 500) as $form_ids_chunk) {
+        foreach ((array) db_items("SELECT id, contact_id FROM forms WHERE id IN (" . implode(',', $form_ids_chunk) . ")") as $form_row) {
+            $contact_ids_of_forms[(int) $form_row['id']] = (int) $form_row['contact_id'];
+        }
+    }
+
+    $form_contacts = pg_submitted_form_contacts_read($form_ids);
 
     // loop through all forms that were selected for deletion
     foreach ($form_ids as $form_id) {
@@ -119,6 +160,7 @@ if ($form_ids) {
             }
 
             $number_of_forms++;
+            $deleted_form_ids[(int) $form_id] = true;
         }
     }
     
@@ -126,6 +168,25 @@ if ($form_ids) {
     if ($number_of_forms > 0) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were deleted','vars'=>$number_of_forms)), $_SESSION['sessionusername']);
         $liveform->add_notice(lang(array('string'=>'{var:1} form(s) have been deleted.','vars'=>$number_of_forms)) );
+
+        // Only the contacts of forms that did go; one whose other form was
+        // left is kept for that form.
+        $form_contacts = array_intersect_key($form_contacts, array_flip(array_intersect_key($contact_ids_of_forms, $deleted_form_ids)));
+
+        if ($form_contacts && !empty($_POST['delete_contacts']) && (validate_contacts_access($user, true) == true)) {
+            $contacts_done = pg_submitted_form_contacts_delete($form_contacts, $user);
+
+            if ($contacts_done['deleted'] > 0) {
+                log_activity(lang(array('string'=>'{var:1} contact(s) were deleted','vars'=>pg_format_number($contacts_done['deleted'], 0))), $_SESSION['sessionusername']);
+                $liveform->add_notice(lang(array('string'=>'{var:1} contact(s) were deleted','vars'=>pg_format_number($contacts_done['deleted'], 0))));
+            }
+
+            if ($contacts_done['kept']) {
+                $liveform->add_notice(h(lang(array('string' => 'Contacts that stay: {var:1}, because of: {var:2}.', 'vars' => array(pg_format_number(count($contacts_done['kept']), 0), pg_submitted_form_contacts_reasons_text($contacts_done['kept']))))));
+            }
+        } elseif ($form_contacts) {
+            $liveform->add_notice(h(pg_submitted_form_contacts_question(count($form_contacts), array(), false)['stay']));
+        }
     } else {
         $liveform->mark_error('no_forms_selected_error', lang('No forms were deleted'));
     }

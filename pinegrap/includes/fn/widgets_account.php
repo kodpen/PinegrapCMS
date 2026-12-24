@@ -918,6 +918,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
     _pg_acct_fill_values($tree, $fill, array(
@@ -1725,7 +1726,8 @@ function _pg_sec_apply_action_bindings(&$node, $ctx, &$found)
 // way in remains; pg_sw_fit_google_disconnect() gives a Google block saved
 // before its pair existed the same rule),
 // signin_connectable (a provider that is on can still be connected),
-// has_password, password_not_set, has_devices, no_devices, mfa_ready,
+// has_password, password_not_set, has_devices, no_devices,
+// only_this_device (the one row is this browser), mfa_ready,
 // mfa_off, mfa_no_key, mfa_pending, mfa_codes, mfa_on, mfa_key_unreadable,
 // mfa_can_regenerate, mfa_required, and for passkeys: passkeys_shown (the
 // section says something: the site can use them, or the account keeps
@@ -1770,7 +1772,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
             'has_microsoft' => false, 'microsoft_removable' => false, 'microsoft_only' => false,
             'has_apple' => false, 'apple_removable' => false, 'apple_only' => false,
             'signin_connectable' => false,
-            'has_devices' => false, 'no_devices' => false, 'mfa_ready' => false,
+            'has_devices' => false, 'no_devices' => false, 'only_this_device' => false, 'mfa_ready' => false,
             'passkeys_shown' => false, 'has_passkeys' => false, 'no_passkeys' => false, 'passkey_can_change' => false,
             'passkey_can_add' => false, 'passkey_needs_mfa' => false, 'passkey_limit' => false, 'passkey_unavailable' => false,
             'passkey_asks_password' => false, 'passkey_asks_code' => false, 'passkey_asks_email_code' => false,
@@ -1796,11 +1798,8 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     // This browser's own token, to mark "this device".
     $current_selector = pg_sign_in_cookie_selector();
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
-    $pk_column  = pg_auth_tokens_have_passkey();
-    $devices = (array)db_items(
-        "SELECT selector, user_agent, ip_address, created_at, last_used_at" . ($pin_column ? ", pinned" : "") . ($pk_column ? ", passkey_id" : "") . (pg_auth_tokens_have_kind() ? ", kind" : "") . "
-         FROM auth_tokens WHERE user_id = '" . $user_id . "'
-         ORDER BY (last_used_at = 0) ASC, last_used_at DESC, created_at DESC");
+    $current_selector = pg_account_current_selector($current_selector);
+    $devices = pg_account_devices($user_id, $current_selector);
 
     // Two-step verification: the same states pg_mfa_account_section() draws.
     // An operator signed in as this person sees the state and nothing to
@@ -1883,6 +1882,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
         'password_not_set'    => $algo === 3,
         'has_devices'         => count($devices) > 0,
         'no_devices'          => count($devices) === 0,
+        'only_this_device'    => pg_account_only_this_device($devices, $current_selector),
         'mfa_ready'           => $mfa_ready,
         'mfa_off'             => $live && !$show_codes && !$enabled && $available && !$pending,
         'mfa_no_key'          => $live && !$show_codes && !$enabled && !$available,
@@ -1989,6 +1989,45 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // account_invoices
 // ============================================================================
 
+/**
+ * Gives a returned invoice a badge in a My Invoices row that has no element
+ * for invoice_is_returned: the row's Paid badge, shown for this state with
+ * the status text and without the colour of a paid one. A Paid element with
+ * parts of its own is left alone, as its words cannot be told. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw a returned invoice with
+ */
+function _pg_acct_invoices_returned_badge($row_tree)
+{
+    $shown_for = function ($node) {
+        return (is_array($node) && isset($node['props']['_bindings']['eo_visible_if'])) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+    };
+    $has = function ($node) use (&$has, $shown_for) {
+        if ($shown_for($node) === 'invoice_is_returned') return true;
+        foreach ((is_array($node) && !empty($node['children'])) ? $node['children'] : array() as $child) {
+            if ($has($child)) return true;
+        }
+        return false;
+    };
+    if ($has($row_tree)) return $row_tree;
+
+    $fit = function ($node) use (&$fit, $shown_for) {
+        if (!is_array($node)) return $node;
+        if ($shown_for($node) === 'invoice_is_paid' && empty($node['children'])) {
+            $node['props']['_bindings']['eo_visible_if'] = 'invoice_is_returned';
+            $node['props']['_bindings']['text'] = '__invoice_status';
+            if (isset($node['props']['cssClass'])) {
+                $node['props']['cssClass'] = str_replace(array('text-bg-success', 'bg-success', 'text-success'), array('text-bg-secondary', 'bg-secondary', 'text-secondary'), (string)$node['props']['cssClass']);
+            }
+            return $node;
+        }
+        foreach (!empty($node['children']) ? $node['children'] : array() as $i => $child) $node['children'][$i] = $fit($child);
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2003,14 +2042,19 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
 // ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
+// invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
 // paid, not yet due), invoice_is_overdue; invoice_is_open (anything still
-// owed), invoice_has_order.
+// owed), invoice_has_order. A tree from before invoice_is_returned shows its
+// Paid badge with the status on it (_pg_acct_invoices_returned_badge()).
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
-// owes), has_credit (the store owes the member), no_balance, has_overdue.
+// owes), has_credit (the store owes the member), no_balance, has_overdue,
+// has_held_money (the account holds money no invoice has taken).
 // Tokens: ^^__account_title^^, ^^__balance^^, ^^__overdue_total^^,
-// ^^__document_count^^, ^^__statement_url^^.
+// ^^__document_count^^, ^^__statement_url^^, ^^__held_money^^ (the sentence
+// on that money, one per currency). A tree without it gets the sentence as a
+// note above its documents (_pg_acct_invoices_held_note()).
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
 // cfg: max_results (default 50, at most 500).
@@ -2034,6 +2078,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     $endpoint  = _pg_acct_software_path() . '/get_account_document.php';
 
     _pg_inject_messages_node($tree, 'account_invoices');
+    if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
 
     $split = _split_widget_tree($tree);
     _eo_apply_visibility_bindings($split['static_tree'], array(
@@ -2043,13 +2088,15 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         'has_credit'    => $figures['balance'] < 0,
         'no_balance'    => $figures['balance'] === 0,
         'has_overdue'   => $figures['overdue_count'] > 0,
+        'has_held_money' => count($figures['held']) > 0,
     ));
 
     $status_text = array(
-        'return'  => lang('Return'),
-        'paid'    => lang('Paid'),
-        'partial' => lang('Partially paid'),
-        'open'    => lang('Open'),
+        'return'   => lang('Return'),
+        'returned' => lang('Returned'),
+        'paid'     => lang('Paid'),
+        'partial'  => lang('Partially paid'),
+        'open'     => lang('Open'),
     );
 
     $rows = '';
@@ -2058,11 +2105,12 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
-            $t = $row_tree;
+            $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
                 'invoice_is_paid'    => $state === 'paid',
+                'invoice_is_returned' => $state === 'returned',
                 'invoice_is_unpaid'  => $state === 'open',
                 'invoice_is_partial' => $state === 'partial',
                 'invoice_is_overdue' => $state === 'overdue',
@@ -2096,7 +2144,51 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__overdue_total'  => ($figures['overdue'] > 0) ? erp_money_out($figures['overdue']) : '',
         '__document_count' => (string)count($documents),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
+        '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
     )));
+}
+
+/**
+ * Gives a My Invoices widget without an element for __held_money a note that
+ * shows it, above the first element that is drawn with or without documents:
+ * a widget saved before the token would ask for its invoices and keep quiet
+ * about money the account holds. Pure.
+ *
+ * @param array $tree the widget's tree, its Messages node in place
+ * @return array
+ */
+function _pg_acct_invoices_held_note($tree)
+{
+    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+
+    $note = array('type' => 'semantic', 'props' => array(
+        'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
+        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+    ), 'children' => array());
+
+    $lists = function ($node) {
+        $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
+        return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
+    };
+    $placed = false;
+    $place = function ($node) use (&$place, &$placed, $lists, $note) {
+        if ($placed || !is_array($node) || empty($node['children'])) return $node;
+        foreach ($node['children'] as $i => $child) {
+            if ($placed || !is_array($child)) break;
+            if ($lists($child)) {
+                array_splice($node['children'], $i, 0, array($note));
+                $placed = true;
+                break;
+            }
+            $node['children'][$i] = $place($child);
+        }
+        return $node;
+    };
+    $tree = $place($tree);
+
+    if (!$placed) $tree['children'] = array_merge(isset($tree['children']) ? (array)$tree['children'] : array(), array($note));
+
+    return $tree;
 }
 
 // The address of the staff page a widget setting names, for a signed-in

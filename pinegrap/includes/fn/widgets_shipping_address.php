@@ -290,6 +290,8 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         . 'if(!c)return;'
         . 'function lab(from,to){if(!from||!to||!from.id||!to.id)return;'
         .   'f.querySelectorAll("label[for=\""+from.id+"\"]").forEach(function(x){x.htmlFor=to.id;});}'
+        . 'function star(o,on){if(!o||!o.id)return;f.querySelectorAll("label[for=\""+o.id+"\"]").forEach(function(x){'
+        .   'x.querySelectorAll("span").forEach(function(y){if(y.textContent.trim()==="*")y.hidden=!on;});});}'
         . 'var cur=c.value,at=0;'
         . 'function fold(v){return String(v||"").replace(/[\u0130I\u0131]/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}'
         . 'function pick(v){var i,o=l.options;for(i=0;i<o.length;i++)if(o[i].value===v)return v;'
@@ -301,7 +303,9 @@ function pg_sa_state_script($form_id, $states, $zip, $prefix = '')
         .     'l.name=d.name;l.hidden=false;l.required=c.required;'
         .     'if(t){t.name="";t.hidden=true;t.required=false;lab(t,l);}}'
         .   'else if(t){if(!first)t.value=keep;t.name=d.name;t.hidden=false;'
-        .     'if(l){l.name="";l.hidden=true;l.required=false;lab(l,t);}}'
+        .     'if(l){l.name="";l.hidden=true;l.required=false;l.removeAttribute("data-pg-eo-req");lab(l,t);}'
+        .     'if(!s){t.required=false;t.removeAttribute("data-pg-eo-req");}}'
+        .   'star(l&&l.name?l:t,!!s);'
         .   'if(z)z.required=c.required&&d.zip.indexOf(c.value)!==-1;}'
         . 'if(t)["input","change"].forEach(function(y){t.addEventListener(y,function(){if(y==="input")at=Date.now();'
         .   'if(!l||!l.name||!t.value)return;var k=pick(t.value);if(k!==""&&k!==l.value){l.value=k;l.dispatchEvent(new Event("change",{bubbles:true}));}});});'
@@ -655,6 +659,8 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
             _pg_member_set_attr($node, 'required', null);
         } else {
             _pg_member_set_attr($node, 'hidden', null);
+            // The handlers ask for a state only where the country has some.
+            if (!$is_list) _pg_member_set_attr($node, 'required', null);
         }
     });
 }

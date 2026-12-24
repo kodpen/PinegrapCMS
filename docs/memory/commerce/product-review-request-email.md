@@ -5,7 +5,7 @@ description: The e-mail asking a buyer for a review (order_review_request; 2026.
 
 ## What starts it?
 - `update_order()` (`update_order.php`), right after it starts the `order_shipped` campaign: `pg_review_request_start()` (`includes/fn/reviews.php`) runs the enabled profiles of `order_review_request` through `create_auto_email_campaigns()`. A profile has no item; its delay is the usual "after" schedule.
-- So the first shipment that mails the customer starts it, and it asks about every bought line of the order, shipped or not; later ones do not ask again (`old-order-breaks-hunt.md`). An order that never ships (downloads, services) gets none.
+- So the first shipment that mails the customer starts it, and it asks about every bought line, shipped or not; later ones do not ask again (`old-order-breaks-hunt.md`). Never shipped: none. Paid later: `order-mails-follow-its-state.md`.
 
 ## When is nothing started?
 - A save that keeps the shipping mail back: API `POST /orders/{id}/shipment` without `notify=true` (the default, so a backfill mails no one), the Workspace's tracking edit. `shipworks.php` and the marketplace import do not go through `update_order()`.

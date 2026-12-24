@@ -956,21 +956,23 @@ function get_catalog($properties) {
             
         // else mode is search so if the search query is not blank then get items that match search
         } else if ($search_query != '') {
-            $items = get_catalog_search_results($search_query, $product_group_id);
+            $items = pg_shop_search_items(get_catalog_search_results($search_query, $product_group_id), $search_query);
         }
         
         $output_search_result_message = '';
         
-        // if mode is search and at least one item was found, then prepare to output search result message
-        if (($mode == 'search') && (count($items) > 0)) {
-            $plural_suffix = '';
-            
-            // if the number of items is greater than 1, then prepare to output plural suffix
-            if (count($items) > 1) {
-                $plural_suffix = 's';
+        // A search prints its best matches only: cut before anything is read
+        // for an item. The message names the total found.
+        if ($mode == 'search') {
+            $best = pg_catalog_search_best($items);
+            $items = $best['items'];
+
+            if ($best['total'] > 0) {
+                $plural_suffix = ($best['total'] > 1) ? 's' : '';
+                $output_limited = $best['limited'] ? '<br>' . pg_catalog_search_best_text(count($items), $search_query) : '';
+
+                $output_search_result_message = '<div style="margin-bottom: 1em; font-weight: bold">' . lang(array('string'=>'Found {var:1} item{suffix:1} for "{var:2}".','vars'=>array( pg_format_number($best['total'], 0),h($search_query) ),'suffix'=>$plural_suffix)) . $output_limited . '</div>';
             }
-            
-            $output_search_result_message = '<div style="margin-bottom: 1em; font-weight: bold">' . lang(array('string'=>'Found {var:1} item{suffix:1} for "{var:2}".','vars'=>array( pg_format_number(count($items), 0),h($search_query) ),'suffix'=>$plural_suffix)) . '</div>';
         }
         
         $output_items = '';
@@ -1535,7 +1537,23 @@ function get_catalog($properties) {
         } else {
             $mode = 'search';
 
-            $items = get_catalog_search_results($query, $product_group_id);
+            $items = pg_shop_search_items(get_catalog_search_results($query, $product_group_id), $query);
+        }
+
+        $number_of_items = count($items);
+        $output_limited = '';
+
+        // A search lists its best matches only: cut before anything is read
+        // for an item. $number_of_items stays the total found, and the
+        // sentence stands above the layout, as a layout file that was written
+        // without it cannot print it.
+        if ($mode == 'search') {
+            $best = pg_catalog_search_best($items);
+            $items = $best['items'];
+
+            if ($best['limited']) {
+                $output_limited = '<div style="margin-bottom: 1em; font-weight: bold">' . pg_catalog_search_best_text(count($items), $query) . '</div>';
+            }
         }
 
         $edit = false;
@@ -1726,7 +1744,7 @@ function get_catalog($properties) {
             'edit_end' => $edit_end,
             'full_description' => $full_description,
             'items' => $items,
-            'number_of_items' => count($items),
+            'number_of_items' => $number_of_items,
             'code' => $code,
             'back_button_url' => $back_button_url,
             'back_button_label' => $back_button_label));
@@ -1737,7 +1755,7 @@ function get_catalog($properties) {
 
         return
             '<div class="software_catalog">
-                ' . $content . '
+                ' . $output_limited . $content . '
             </div>';
 
     }

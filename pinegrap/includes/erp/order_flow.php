@@ -664,8 +664,10 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 
     // A document dated inside the locked period cannot be cancelled: the
     // step offers the return instead, before the provider or the
-    // allocations are touched.
+    // allocations are touched. So does one whose money came in inside it, as
+    // that money cannot be taken off the invoice.
     $locked = ((string) $invoice['status'] !== 'cancelled') && (erp_lock_refusal((string) $invoice['issue_date']) !== '');
+    $money_locked = ((string) $invoice['status'] !== 'cancelled') && !$locked && (erp_invoice_settlements_lock_refusal($invoice_id) !== '');
 
     if ((string) $invoice['status'] === 'cancelled') {
         $step['state'] = 'done';
@@ -675,7 +677,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (erp_order_flow_returned_in_full($grand, $returned, count($returns))) {
         $step['state'] = 'done';
         $step['title'] = lang('Returned in full');
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
         // money about on paper: the same cash right the invoice screen's
@@ -683,7 +685,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), false);
         $step['links'][] = array('label' => lang('View'), 'url' => 'edit_erp_invoice.php?id=' . $invoice_id);
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)) {
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)) {
         $step['action'] = 'invoice_cancel';
         // Cancelling cannot be undone, so the button asks first, the way the
         // invoice screen's cancel button does.
@@ -716,6 +718,8 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             $step['reason'] = lang(array('string' => 'Part of the invoice has been returned ({var:1} of {var:2}); the return form comes up with what is left.', 'vars' => array(erp_money_out_currency($returned, $currency), erp_money_out_currency($grand, $currency))));
         } elseif ($locked) {
             $step['reason'] = lang(array('string' => 'The invoice is dated inside the books locked up to {var:1}, so it cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
+        } elseif ($money_locked) {
+            $step['reason'] = lang(array('string' => 'Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
@@ -822,58 +826,19 @@ function erp_order_flow_money($order, $invoice)
 {
     $invoice_id = (int) $invoice['id'];
     $order_id = (int) $order['id'];
-    $linked = erp_overdue_column_exists('erp_cash_transactions', 'order_id');
-    $not_reversed = "NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)";
     $currency = erp_order_flow_money_currency($invoice);
 
-    $receipts = (array) db_items("SELECT s.doc_date, s.amount, s.amount_base,
-            COALESCE(t.currency, '" . escape((string) $invoice['currency']) . "') AS currency,
-            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate
-        FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
-
-    $refunds = array();
-
-    if ($linked) {
-        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
-              AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-                  INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)"));
-
-        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
-            ORDER BY c.doc_date ASC, c.id ASC");
-    }
-
-    foreach ($receipts as $key => $receipt) {
-        $receipts[$key]['currency'] = erp_order_flow_money_currency($receipt);
-    }
-    foreach ($refunds as $key => $refund) {
-        $refunds[$key]['currency'] = erp_order_flow_money_currency($refund);
-    }
-
+    $rows = erp_order_money_rows($invoice, $order_id);
+    $receipts = $rows['receipts'];
+    $refunds = $rows['refunds'];
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
-    // A document booked one to one is not read at a rate of the history: old
-    // versions wrote one fixed code on every row.
-    $fixed = ($rate <= 0) || erp_rate_same($rate, 1);
-    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($base, $currency, $rate, $fixed) {
-        if ($code === $base) {
-            return 1.0;
-        }
-        if (($code === $currency) && $fixed) {
-            return 1.0;
-        }
-
-        $known = erp_fx_rate_for($code, $date);
-
-        return is_array($known) ? (float) $known['rate'] : (($code === $currency) ? $rate : 0.0);
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
     });
     $money += array('refunds' => $refunds, 'guessed' => false);
 
@@ -917,21 +882,6 @@ function erp_order_flow_money($order, $invoice)
 }
 
 /**
- * The currency an invoice's or a till movement's money is in for the refund
- * step: its code, or the home currency for a row booked one to one under a
- * code the ERP does not use (erp_fx_money_currency()).
- *
- * @param array $row  currency, exchange_rate
- * @return string
- */
-function erp_order_flow_money_currency($row)
-{
-    $currency = erp_fx_money_currency($row);
-
-    return erp_fx_currency_allowed($currency) ? $currency : erp_fx_money_currency($row, false);
-}
-
-/**
  * What of an order's money is still owed back, in the currency it came in.
  *
  * That is the invoice's, except when all of it came in one other currency
@@ -952,27 +902,10 @@ function erp_order_flow_money_count(array $receipts, array $refunds, $worth, $st
     $slack = 0;
     $received_rate = 0.0;
     $sum = function (array $rows, $code) use ($rate_of, &$slack, &$received_rate) {
-        $total = 0;
+        $counted = erp_fx_money_sum($rows, $code, $rate_of, $received_rate);
+        $slack += $counted['slack'];
 
-        foreach ($rows as $row) {
-            if ((string) $row['currency'] === $code) {
-                $total += (int) $row['amount'];
-                continue;
-            }
-
-            // Without a known rate, the one the receipts were booked at.
-            $rate = (float) call_user_func($rate_of, $code, (string) $row['doc_date']);
-            $rate = ($rate > 0) ? $rate : (($received_rate > 0) ? $received_rate : 1.0);
-            $total += (int) round((int) $row['amount_base'] / $rate);
-
-            // A home cent is worth more than one unit of a small currency:
-            // what its rounding hides is not owed.
-            if ($rate < 1) {
-                $slack += (int) ceil(0.5 / $rate);
-            }
-        }
-
-        return $total;
+        return $counted['amount'];
     };
 
     $in = $sum($receipts, $currency);
@@ -1280,6 +1213,13 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 return array('success' => false, 'messages' => array(), 'error' => $refusal);
             }
 
+            // Before the provider lets the document go: an allocation the
+            // period lock holds would leave the invoice standing here.
+            $refusal = erp_invoice_settlements_lock_refusal($cancel_id);
+            if ($refusal !== '') {
+                return array('success' => false, 'messages' => array(), 'error' => $refusal);
+            }
+
             // The provider first: a draft there is deleted, a document there
             // must have been let go. If it will not, nothing changes here.
             // It refuses a document in the locked period before asking the
@@ -1491,7 +1431,7 @@ function erp_order_flow_card($order_id, $state = null)
     <div class="card-header bg-reset border-0 d-flex justify-content-between align-items-center">
         <h2 class="pg-title-section mb-0">' . lang('Invoice and delivery documents') . '</h2>
         ' . ($all_done ? '<span class="small fg-success"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>' . lang('Every document is done.') . '</span>' : '') . '
-    </div>' . erp_order_flow_answer_take($order_id) . '
+    </div>' . erp_order_flow_answer_take($order_id) . erp_auto_receipt_card_note($order_id) . '
     <ul class="list-group list-group-flush">' . $output_steps . '
     </ul>
 </div>

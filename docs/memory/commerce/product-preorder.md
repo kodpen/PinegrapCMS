@@ -10,19 +10,21 @@ module: preorder
 - No backfill: a line placed before the step stays NULL and shows no note. Probe: `pg_order_item_preorder_ready()`; select: `pg_preorder_line_select_sql($alias, $ready)` (`line_preorder_date`).
 
 ## How is a pre-order product sold?
-- On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with the pre-order, so every stock gate of cart and checkout lets it through unchanged. No totals code knows about pre-orders (plan decision).
+- On the back order path: the product screen (`pg_preorder_from_post()`) and the API turn `backorder` on with the pre-order, so every stock gate of cart and checkout lets it through unchanged.
 - Turned on it needs a date after today (`pg_preorder_problem()`); the screen and the API refuse otherwise instead of saving it off.
 
 ## When does a pre-order run?
 - `pg_preorder_active()`: flag set, date after today, and no stock in hand (a tracked product with quantity above 0 ships now; untracked: the date alone). Readers decide live, so an ended pre-order disappears at once.
-- `pg_preorder_end_hourly()` (job.php) clears the flag where the date has come or stock is in, 500 rows a pass; the date and the back order stay (the operator turns the back order off).
+- `pg_preorder_end_hourly()` (job.php) clears the flag where the date has come or stock is in, 500 rows a pass; both others stay.
 - A copied product keeps a running pre-order, never an ended one (`pg_product_copy_preorder_date()`, `duplicate-product-copy-parts.md`).
+
+- A bundle takes the latest date still to come among its products: [[product-bundle-parts-told]].
 
 ## Where is the note shown?
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), next to the `__out_of_stock` family; the product starter places `__preorder_label`.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
-- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255). The note stays after the date passes. Before the step they decide from today's product.
-- Product feeds: `book-launch-hunt.md`. Not yet in the panel's order screen or list, the express order lines or marketplaces.
+- Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()`, not today's product (#13255); the receipt e-mail, drawn before the line is stored, reads the product. The note stays after the date passes. Before the step they decide from today's product.
+- Product feeds: `book-launch-hunt.md`. Not in the panel's orders, express order lines or marketplaces.
 
 ## How is the arrival date bound?
 - `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).

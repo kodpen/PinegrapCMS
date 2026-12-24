@@ -152,6 +152,38 @@ function test_api_customers_email_suppressed_field()
 	pg_assert_same('boolean', api_customer_schema()['email_suppressed'], 'declared');
 }
 
+// What a create or an update stored is read back: opt_in, and whether it is
+// off only because nobody was asked.
+function test_api_customers_opt_in_fields()
+{
+	$row = array(
+		'id' => '4', 'member_id' => null, 'first_name' => null, 'last_name' => null, 'email_address' => 'a@example.com',
+		'company' => null, 'mobile_phone' => null, 'business_phone' => null, 'home_phone' => null,
+		'business_address_1' => null, 'business_city' => null, 'business_state' => null, 'business_zip_code' => null,
+		'business_country' => null, 'lead_source' => null,
+	);
+
+	foreach (array(array('1', '0', true, false), array('0', '0', false, false), array('0', '1', false, true)) as $case) {
+		$seen = api_customer_present($row + array('opt_in' => $case[0], 'opt_in_unasked' => $case[1]));
+
+		pg_assert_same($case[2], $seen['opt_in']);
+		pg_assert_same($case[3], $seen['opt_in_unasked']);
+	}
+
+	pg_assert_same('boolean', api_customer_schema()['opt_in'], 'declared');
+	pg_assert_same('boolean', api_customer_schema()['opt_in_unasked'], 'declared');
+	pg_assert_contains('contacts.opt_in, contacts.opt_in_unasked,', api_customer_opt_in_select_sql(true));
+	pg_assert_contains('contacts.opt_in, 0 AS opt_in_unasked,', api_customer_opt_in_select_sql(false), 'before the upgrade');
+
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'customers.create') {
+			$text = array_column($route['params'], 'description', 'name')['opt_in'];
+			pg_assert_contains('Left out, the customer is not subscribed', $text);
+			pg_assert_contains('true only for a person who agreed', $text);
+		}
+	}
+}
+
 // Allow again lifts only a standing block, through the contact card's call,
 // with every check above the rehearsal's stop.
 function test_api_customers_allow_mail()

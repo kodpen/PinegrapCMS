@@ -1032,17 +1032,19 @@ function pg_credit_checkout_box($order_id, $balance)
  *
  * @param array  $box           pg_credit_checkout_box()
  * @param string $button_class
+ * @param array  $classes       box, label, input: a designed page's classes instead of the classic look
  * @return string  HTML
  */
-function pg_credit_checkout_box_html(array $box, $button_class = 'software_input_submit_small_secondary')
+function pg_credit_checkout_box_html(array $box, $button_class = 'software_input_submit_small_secondary', array $classes = array())
 {
     if (empty($box['show'])) {
         return '';
     }
 
-    return '<div class="store_credit" style="margin-bottom: 1em">'
+    return ($classes ? '<div class="store_credit ' . h($classes['box']) . '">' : '<div class="store_credit" style="margin-bottom: 1em">')
         . '<input type="hidden" name="store_credit_shown" value="1">'
-        . '<label><input type="checkbox" name="use_store_credit" value="1" class="software_input_checkbox"'
+        . ($classes ? '<label class="' . h($classes['label']) . '">' : '<label>')
+        . '<input type="checkbox" name="use_store_credit" value="1" autocomplete="off" class="' . ($classes ? h($classes['input']) : 'software_input_checkbox') . '"'
         . (!empty($box['checked']) ? ' checked' : '')
         . ' onchange="var b = this.form.elements[\'submit_store_credit\']; if (b) { b.click(); }"> '
         . h(lang('Use my store credit')) . ' (' . prepare_price_for_output($box['balance'], false, '', 'html') . ')</label> '

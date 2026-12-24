@@ -60,7 +60,9 @@ function pg_cf_form_mail_subject($subject, $form_name)
  * @param array $settings pg_cf_form_mails_columns() values
  * @param array $mail     submitter_email_address, watcher_email_address,
  *                        administrator_email_addresses (from the chosen
- *                        options), fee_owed
+ *                        options), fee_owed, address_held (the sender's
+ *                        address is over its limit for the day and gets
+ *                        nothing, pg_cf_address_limit_outcome())
  * @return array submitter (addresses), administrator (To addresses),
  *               administrator_send (bool)
  */
@@ -74,8 +76,15 @@ function pg_cf_form_mails_plan(array $settings, array $mail)
 
     if ((int) ($settings['submitter_email'] ?? 0) === 1) {
         foreach (array('submitter_email_address', 'watcher_email_address') as $key) {
-            if ((string) ($mail[$key] ?? '') !== '') {
-                $plan['submitter'][] = (string) $mail[$key];
+            $address = (string) ($mail[$key] ?? '');
+
+            // Held back whichever way it is named, a watcher's own included.
+            if (!empty($mail['address_held']) && (strcasecmp($address, (string) ($mail['submitter_email_address'] ?? '')) === 0)) {
+                continue;
+            }
+
+            if ($address !== '') {
+                $plan['submitter'][] = $address;
             }
         }
     }
@@ -289,6 +298,67 @@ function pg_cf_form_mails_confirm_link($form_id, $page_id, $contact_id)
 }
 
 /**
+ * Takes the messages of deleted submissions out of the queues: e-mails and
+ * WhatsApp messages that still wait. One being sent is left to its run, one
+ * sent or given up to the Sends list. Every door that deletes a submission
+ * comes here, so nobody is answered about a message that is gone.
+ *
+ * The queue is read once a request, then only the rows written since: a
+ * waiting row holds its whole message, and five hundred submissions may be
+ * deleted at once.
+ *
+ * @param int[] $form_ids
+ * @return int how many were taken out
+ */
+function pg_submitted_form_mails_drop(array $form_ids)
+{
+    static $waiting = array();
+    static $read_to = 0;
+
+    $form_ids = array_values(array_unique(array_filter(array_map('intval', $form_ids))));
+    $dropped = 0;
+
+    if (!$form_ids) {
+        return 0;
+    }
+
+    if (pg_mail_queue_ready()) {
+        // 'source' as pg_mail_properties_encode() writes it; a quote inside
+        // the message's own text is escaped there, so no text can match.
+        $rows = (array) db_items(
+            "SELECT id, SUBSTRING_INDEX(SUBSTRING_INDEX(properties, '\"source\":\"form:', -1), '\"', 1) AS form_id
+            FROM mail_outbox
+            WHERE (status = 'queued') AND (id > '" . (int) $read_to . "') AND (mail_type = 'form')
+                AND (properties LIKE '%\"source\":\"form:%')
+            ORDER BY id");
+
+        foreach ($rows as $row) {
+            $waiting[(int) $row['form_id']][] = (int) $row['id'];
+            $read_to = (int) $row['id'];
+        }
+
+        $ids = array();
+
+        foreach ($form_ids as $form_id) {
+            $ids = array_merge($ids, $waiting[$form_id] ?? array());
+            unset($waiting[$form_id]);
+        }
+
+        if ($ids) {
+            db("DELETE FROM mail_outbox WHERE (status = 'queued') AND (id IN (" . implode(',', $ids) . "))");
+            $dropped += max(0, (int) mysqli_affected_rows(db::$con));
+        }
+    }
+
+    if (pg_schema_has('whatsapp_outbox')) {
+        db("DELETE FROM whatsapp_outbox WHERE (status = 'queued') AND (reference IN ('form:" . implode("', 'form:", $form_ids) . "'))");
+        $dropped += max(0, (int) mysqli_affected_rows(db::$con));
+    }
+
+    return $dropped;
+}
+
+/**
  * Sends a submitted form's e-mails (pg_cf_form_mails_plan() decides who
  * gets them).
  *
@@ -297,7 +367,7 @@ function pg_cf_form_mails_confirm_link($form_id, $page_id, $contact_id)
  * @param array $settings pg_cf_form_mails_columns() values
  * @param array $mail     submitter_email_address, watcher_email_address,
  *                        administrator_email_addresses, contact_id,
- *                        key_code, fee_owed
+ *                        key_code, fee_owed, address_held
  * @return void
  */
 function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
@@ -308,10 +378,15 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
     // The form's WhatsApp message to its sender goes when its e-mails do:
     // not while a fee is owed, once the record is paid. So does the support
-    // request the form opens (support_forms.php).
+    // request the form opens (support_forms.php). A sender whose address is
+    // over its limit gets no message; the request is staff's and is opened,
+    // without the box's automatic answer.
     if (empty($mail['fee_owed'])) {
-        pg_whatsapp_form_message($page_id, $form_id);
-        pg_support_form_request($page_id, $form_id);
+        if (empty($mail['address_held'])) {
+            pg_whatsapp_form_message($page_id, $form_id);
+        }
+
+        pg_support_form_request($page_id, $form_id, !empty($mail['address_held']));
     }
 
     $submitter_email_address = (string) ($mail['submitter_email_address'] ?? '');
@@ -322,14 +397,16 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     $submitter_email_from_email_address = (string) $settings['submitter_email_from_email_address'];
     $submitter_email_subject = (string) $settings['submitter_email_subject'];
 
-    // The sender's copy reads in the language the form was sent in, its
-    // subject too: pg_tr_extract_forms() offers the subject for translation
-    // as it is stored, before any field value is filled in.
-    if (function_exists('pg_tr_text')) {
-        $submitter_email_subject = (string) pg_tr_text($submitter_email_subject);
-    }
     $submitter_email_format = (string) $settings['submitter_email_format'];
     $submitter_email_body = (string) $settings['submitter_email_body'];
+
+    // The sender's copy reads in the language the form was sent in, its
+    // subject and plain-text body too: pg_tr_extract_forms() offers both for
+    // translation as they are stored, before any field value is filled in.
+    if (function_exists('pg_tr_text')) {
+        $submitter_email_subject = (string) pg_tr_text($submitter_email_subject);
+        $submitter_email_body = (string) pg_tr_text($submitter_email_body);
+    }
     $submitter_email_page_id = (int) $settings['submitter_email_page_id'];
     $administrator_email_bcc_email_address = (string) $settings['administrator_email_bcc_email_address'];
     $administrator_email_subject = (string) $settings['administrator_email_subject'];

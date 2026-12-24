@@ -206,3 +206,24 @@ function test_workspace_event_form_line_says_where_the_item_goes()
 
 	pg_assert_same(0, preg_match("/'event_where_[a-z]+'\\s+=> lang\\('[^']*\\b(see|sees|only)\\b/i", $screen), 'no sentence promises who sees it');
 }
+
+// Somebody who may correct a leave alone (ws_leave_kept()) sees its kind and
+// its people closed, with the sentence a refused save would say.
+function test_workspace_event_form_closes_what_a_leave_keeps()
+{
+	$form = workspace_plan_drawers_look_test_event_form();
+	$actions = workspace_plan_drawers_look_test_source('includes/workspace/actions.php');
+	$schedule = workspace_plan_drawers_look_test_source('includes/workspace/schedule.php');
+
+	pg_assert_contains("\$event['kept_reason'] = (ws_event_edit_right_of(\$viewer, \$event) === 'leave') ? ws_leave_kept_reason() : '';", $actions, 'the reason comes with the item');
+	pg_assert_contains('return $fail(ws_leave_kept_reason(), ', $schedule, 'the save refuses with the same sentence');
+	pg_assert_contains('kept ? event.people : undefined', $form, 'only the people it names are listed');
+
+	$closed = substr($form, (int) strpos($form, 'if (kept) {'), 1100);
+	pg_assert_contains('part.help(kept)', $closed, 'the reason stands on the form');
+	pg_assert_contains('kind.disabled = true;', $closed);
+	pg_assert_contains("scopeSeg.node.querySelectorAll('button')", $closed);
+	pg_assert_contains("people.querySelectorAll('button, input')", $closed);
+	pg_assert_contains("setAttribute('aria-describedby', why.id)", $closed);
+	pg_assert_same(false, strpos($closed, 'start'), 'the days stay open');
+}

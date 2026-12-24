@@ -64,7 +64,7 @@ if ($_POST) {
     // posted as an array counts as not given: (int) read an array allocation
     // as allocation 1 and took that one off, (string) wrote "Array" into
     // the reason.
-    pg_request_single_values(array('erp_action', 'reason', 'settlement_id'));
+    pg_request_single_values(array('erp_action', 'reason', 'settlement_id', 'invoice_id', 'over_allocated'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
 
@@ -117,6 +117,27 @@ if ($_POST) {
         } else {
             // Escaped as the cancel's and the allocation's refusals are: a
             // failed write returns the database's error text.
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go($self_url);
+    }
+
+    // What a return left on an invoice, taken off this receipt's allocation;
+    // the amount the question named comes with the press.
+    if ($action === 'free') {
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go($self_url);
+        }
+
+        $result = ($ledger_id > 0)
+            ? erp_over_allocated_free((int) ($_POST['invoice_id'] ?? 0), (int) ($_POST['over_allocated'] ?? 0), (int) $user['id'], $ledger_id)
+            : array('success' => false, 'error' => lang('The receipt could not be found.'));
+
+        if ($result['success']) {
+            $liveform->add_notice(h(erp_over_allocated_done($result, (string) $receipt['currency'])));
+        } else {
             $liveform->mark_error('_error', h($result['error']));
         }
 
@@ -243,13 +264,16 @@ $output_header = '
 // in the questions below.
 $orders_to_wait = (!$readonly && !$is_cancelled) ? erp_txn_orders_to_wait($ledger_id) : array();
 
-// The allocations, and what is left over.
+// The allocations, and what is left over. Inside the locked books they stay:
+// the buttons are disabled with the reason under the table.
 $output_allocation_rows = '';
+$output_remove_locked = '';
 
 foreach ($settlements as $settlement) {
     $invoice_id = (int) $settlement['invoice_id'];
 
     $output_remove = '';
+    $remove_locked = erp_lock_refusal((string) $settlement['doc_date']);
     if (!$readonly && !$is_cancelled && ((string) $settlement['invoice_status'] !== 'cancelled')) {
         $remove_orders = erp_orders_waiting_text(array_intersect_key($orders_to_wait, array((int) $settlement['id'] => true)), false);
         $output_remove = '<form method="post" action="erp_receipt.php" class="d-inline">
@@ -258,8 +282,15 @@ foreach ($settlements as $settlement) {
                                         ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
+                                            ? ' disabled aria-describedby="erp_unsettle_locked"'
+                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
                                     </form>';
+
+        if ($remove_locked !== '') {
+            $output_remove_locked = '
+                    <p class="small fg-secondary mt-3 mb-0" id="erp_unsettle_locked">' . h($remove_locked) . '</p>';
+        }
     }
 
     $output_allocation_rows .= '
@@ -275,6 +306,20 @@ foreach ($settlements as $settlement) {
 
 if ($output_allocation_rows === '') {
     $output_allocation_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-5">' . ($is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.')) . '</td></tr>';
+}
+
+// What a return left on one of the invoices, more than it asks for.
+$output_over = '';
+
+foreach ($no_allocation ? array() : (erp_over_allocated_receipts(array($ledger_id))[$ledger_id] ?? array()) as $over_invoice_id => $over) {
+    $output_over .= erp_over_allocated_html($over['own'], $over['invoice'],
+        '<div class="mt-3"><a href="edit_erp_invoice.php?id=' . (int) $over_invoice_id . '" class="pg-link-body-emphasis">' . h($over['invoice']['full_number']) . '</a></div>',
+        erp_can_record_receipt() ? '<form method="post" action="erp_receipt.php" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $cash_id . '" />
+                                ' . $send_to_field . '
+                                <input type="hidden" name="erp_action" value="free" />
+                                <input type="hidden" name="invoice_id" value="' . (int) $over_invoice_id . '" />' : '');
 }
 
 $output_allocations = '
@@ -298,7 +343,7 @@ $output_allocations = '
                             <tbody>' . $output_allocation_rows . '
                             </tbody>
                         </table>
-                    </div>
+                    </div>' . $output_remove_locked . $output_over . '
                 </div>
             </div>';
 

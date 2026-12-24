@@ -1452,7 +1452,8 @@ function pg_tr_data_text($text, $format = 'text', $kind = 'content')
  * The designer's output carries the fixed lang="en" of
  * generate_style_code_from_tree(), which says nothing about the page; another
  * value was written into a style by hand and stands. Only the first <html>
- * tag is read, so one quoted in the body is left alone.
+ * tag is read, so one quoted in the body is left alone. A language written
+ * from right to left brings dir="rtl", unless the tag names a direction.
  *
  * @param string $content  the rendered document
  * @param string $language the language code to set
@@ -1474,16 +1475,16 @@ function pg_tr_html_lang($content, $language)
         $attrs = $match[1];
 
         if (!preg_match($pattern, $attrs, $lang)) {
-            return '<html' . $attrs . ' lang="' . h($language) . '">';
+            return '<html' . $attrs . ' lang="' . h($language) . '"' . pg_tr_dir_attr($language, $attrs) . '>';
         }
 
-        $value = $lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : '');
+        $value = trim($lang[1] . (isset($lang[2]) ? $lang[2] : '') . (isset($lang[3]) ? $lang[3] : ''));
 
-        if (strtolower(trim($value)) !== 'en') {
-            return $match[0];
+        if (strtolower($value) !== 'en') {
+            return '<html' . $attrs . pg_tr_dir_attr($value, $attrs) . '>';
         }
 
-        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . '>';
+        return '<html' . preg_replace($pattern, ' lang="' . h($language) . '"', $attrs, 1) . pg_tr_dir_attr($language, $attrs) . '>';
     }, $content, 1);
 }
 
@@ -1505,7 +1506,7 @@ function pg_tr_mail_html_lang($html, $language)
         return $html;
     }
 
-    return pg_tr_html_lang($html, $language);
+    return pg_tr_rtl_mail(pg_tr_html_lang($html, $language));
 }
 
 /**
@@ -1548,6 +1549,8 @@ function pg_tr_finalize($content)
         pg_tr_load();
         $content = pg_tr_render_finalize($content);
     }
+
+    $content = pg_tr_rtl_page($content);
 
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with

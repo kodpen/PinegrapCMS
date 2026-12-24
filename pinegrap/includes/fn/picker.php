@@ -924,6 +924,20 @@ function pg_picker_page_type_group($type)
 }
 
 /**
+ * Whether an item's folder asks a visitor who they are before it opens the
+ * item: any access but public. An item in the Recycle Bin opens for nobody.
+ * Pure.
+ *
+ * @param array  $item   pg_picker_item()
+ * @param string $access the folder's access type
+ * @return bool
+ */
+function pg_picker_item_asks($item, $access)
+{
+    return (($item['mark'] ?? '') !== 'binned') && !in_array((string) $access, array('', 'public'), true);
+}
+
+/**
  * What the dialog draws beside a page item: its address (none for a binned
  * page, which no visitor reaches), its type's name and chip group, and with
  * $paths the folders down to it.
@@ -946,6 +960,7 @@ function pg_picker_page_details($items, $paths = false, $granted = null)
         $item['address'] = ($item['mark'] === 'binned') ? '' : PATH . $item['text'];
         $item['type_label'] = ($label !== null) ? $label : $item['type'];
         $item['type_group'] = pg_picker_page_type_group($item['type']);
+        $item['asks'] = pg_picker_item_asks($item, (string) get_access_control_type((int) $item['folder']));
 
         if ($paths) {
             $item['path'] = pg_picker_visible_path(pg_picker_folder_path($item['folder'], $map), $granted);
@@ -1165,6 +1180,7 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $url = PATH . $item['text'];
         $item['size_label'] = convert_bytes_to_string($item['size'], 'auto');
         $item['access'] = $access[$folder];
+        $item['asks'] = pg_picker_item_asks($item, $access[$folder]);
         $item['url'] = $url;
         $item['thumb'] = pg_picker_has_picture($kind, $item['text'])
             ? pg_image_panel_thumb_url($url . ($item['modified'] ? '?v=' . $item['modified'] : ''))
@@ -2464,7 +2480,7 @@ function pg_picker_field_meta($item)
  */
 function pg_picker_field_view($kind, $value, $item)
 {
-    $view = array('state' => 'empty', 'text' => '', 'meta' => '', 'thumb' => '', 'icon' => '', 'note' => '', 'tone' => '');
+    $view = array('state' => 'empty', 'text' => '', 'meta' => '', 'thumb' => '', 'icon' => '', 'note' => '', 'tone' => '', 'asks' => false);
     $values = pg_picker_values(array($value), $kind['value']);
 
     if (!$values) {
@@ -2544,6 +2560,7 @@ function pg_picker_field_view($kind, $value, $item)
     $view['meta'] = pg_picker_field_meta($item);
     $view['thumb'] = (string) ($item['thumb'] ?? '');
     $view['icon'] = $page ? 'bi-file-earmark-text' : pg_picker_file_icon($item['type'] ?? '');
+    $view['asks'] = ($state !== 'binned') && !empty($item['asks']);
 
     if ($state === 'binned') {
         $view['note'] = $page
@@ -2583,7 +2600,10 @@ function pg_picker_field_view($kind, $value, $item)
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
  *                          (false: no Browse button nor row, for a kind
- *                          the dialog does not list)
+ *                          the dialog does not list), asks_note (the line
+ *                          under the field while the chosen page or file
+ *                          is not open to everyone; pg_picker.js shows and
+ *                          hides it)
  * @return string
  */
 function pg_picker_field_markup($kind_name, $name, $value, $view, $options = array())
@@ -2635,6 +2655,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-list" id="' . h($id) . '_list" role="listbox" aria-label="' . h($title) . '"></div>'
         . '</div>'
         . ($note ? '<div class="form-text pg-pfield-note" id="' . h($id) . '_note"><span class="bi ' . (($view['tone'] === 'danger') ? 'bi-trash3' : 'bi-exclamation-triangle-fill') . ' me-1" aria-hidden="true"></span>' . h($view['note']) . '</div>' : '')
+        . (!empty($options['asks_note']) ? '<div class="form-text" role="status" data-pg-picker-asks' . (empty($view['asks']) ? ' hidden' : '') . '>' . h((string) $options['asks_note']) . '</div>' : '')
         . '</div>';
 }
 

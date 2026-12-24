@@ -8,7 +8,7 @@ module: tax_oss_report, bulk_result, list_table
 - 20,047 products (3,000 in 600 variant sets), 120,000 orders over four years, 60,000 contacts, 200,000 visitors, 30,027 forms, 15,000 file rows, 40,000 messages, 5,000 tasks, 40,000 ERP invoices; `memory_limit` 128M, one machine with its database.
 
 ## What was fixed (PR #19330)?
-- Products export held the catalog and died at 128 MB: `pg_products_export_rows()` reads in batches; 255 MB → 10 MB, same file.
+- Products export held the catalog and died at 128 MB: `pg_export_rows()` reads in batches; 255 MB → 10 MB, same file.
 - VAT report of a year: `erp_vat_month_parts()`, a month at a time; 154 → 57 MB, same figures.
 - OSS report: one query an order; `pg_oss_report_read()` reads the lines of 500 orders at once; half a year 14,375 → 31 queries, 3.0 → 1.0 s, same figures.
 - ERP profit of a year with its uninvoiced orders ended in a 500: `erp_profit_order_lines()` gives its lines one by one (a generator, `erp_profit_order_batches()`, 500 orders); 94 MB, same figures.

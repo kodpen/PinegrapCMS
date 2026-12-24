@@ -43,7 +43,7 @@ function pg_explorer_file_usage_text_columns()
         'cregion' => array('cregion_content'),
         'dregion' => array('dregion_code'),
         'login_regions' => array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'),
-        'page' => array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', 'system_region_header', 'system_region_footer', 'page_custom_css', 'page_custom_js'),
+        'page' => array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', 'system_region_header', 'system_region_footer', 'page_custom_css', 'page_custom_js', 'comments_message', 'comments_disallow_new_comment_message'),
         'style' => array('style_code', 'style_head', 'style_tree_json', 'style_custom_css', 'style_custom_js', 'style_meta_tags'),
         'shared_components' => array('tree_json'),
         'system_theme_css_rules' => array('value'),
@@ -56,12 +56,41 @@ function pg_explorer_file_usage_text_columns()
         'menu_items' => array('link_url'),
         'auto_dialogs' => array('url'),
         'products' => array('image_name', 'full_description', 'details', 'short_description', 'order_receipt_message', 'out_of_stock_message', 'add_comment_message', 'gift_card_email_body', 'code'),
+        'offers' => array('description', 'upsell_message'),
         'product_groups' => array('image_name', 'full_description', 'details', 'short_description', 'code'),
         'calendar_events' => array('full_description', 'notes', 'no_remaining_spots_message'),
         'email_campaigns' => array('body'),
         'email_campaign_profiles' => array('body'),
         'ads' => array('content', 'caption'),
-        'config' => array('custom_css', 'opt_in_label', 'ecommerce_product_restriction_message', 'ecommerce_no_shipping_methods_message', 'ecommerce_preinfo_template', 'ecommerce_contract_template'));
+        'config' => array_keys(pg_explorer_usage_setting_labels()),
+        'config_text' => array('value'));
+}
+
+// The site settings that hold a text or an address, by their label on
+// screen: columns of config.
+function pg_explorer_usage_setting_labels()
+{
+    return array(
+        'custom_css' => lang('Panel CSS'),
+        'opt_in_label' => lang('Opt-In Label'),
+        'ecommerce_product_restriction_message' => lang('Product restriction message'),
+        'ecommerce_no_shipping_methods_message' => lang('No shipping methods message'),
+        'ecommerce_preinfo_template' => lang('Pre-Information Form'),
+        'ecommerce_contract_template' => lang('Distance Sales Contract'),
+        'cookie_consent_policy_url' => lang('Cookie Policy Address'),
+        'custom_jsonld' => lang('Site-Wide JSON-LD'),
+        'additional_sitemap_content' => lang('Additional sitemap.xml Content'),
+        'additional_robots_content' => lang('Additional robots.txt Content'),
+        'additional_llms_content' => lang('Additional llms.txt Content'));
+}
+
+// The same for the settings kept as rows of config_text, by their name; the
+// other rows hold keys, switches and state, no text a visitor reads.
+function pg_explorer_usage_setting_text_labels()
+{
+    return array(
+        'ecommerce_kvkk_consent_text' => lang('Explicit Consent Sentence'),
+        'booking_texts' => lang('Bookings'));
 }
 
 // The tables that hold a page type's own settings, one row a page.
@@ -307,6 +336,240 @@ function pg_explorer_file_usage_contact_item($row)
         'url' => 'edit_contact.php?id=' . (int) $row['id']);
 }
 
+// The tables of the shared list that hold one record a row, each with where
+// its rows are read from, what names them, their label and how a found row is
+// shown: its name for everyone who may ask, a link only where its own screen
+// admits the viewer. A file's search and a page's both walk this list, so a
+// table added to it and to pg_explorer_file_usage_text_columns() is found by
+// both. The settings of a page's type and the site settings are read apart.
+function pg_explorer_usage_text_sources($user, $usage_open, $usage_page_folder_editable)
+{
+    $sources = array();
+    $usage_role = (int) $user['role'];
+    $usage_commerce = defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE;
+
+    // Page regions, named by the page they belong to: a region id means
+    // nothing to anybody, and the page is where it is edited from.
+    $sources['pregion'] = array(
+        'from' => 'pregion LEFT JOIN page ON pregion.pregion_page = page.page_id',
+        'select' => 'pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder',
+        'label' => lang('Page Regions'),
+        'item' => function ($row) use ($usage_open, $usage_page_folder_editable) {
+            return array(
+                'name' => ($row['page_name'] !== null) ? (string) $row['page_name'] : (string) $row['pregion_name'],
+                'note' => (string) $row['pregion_name'],
+                'url' => (($row['page_id'] > 0) && $usage_open('page', $usage_page_folder_editable($row['page_folder']))) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
+        });
+
+    $sources['cregion'] = array(
+        'from' => 'cregion',
+        'select' => 'cregion_id, cregion_name, cregion_designer_type',
+        'label' => lang('Common Regions'),
+        'item' => function ($row) use ($usage_open) {
+            return array(
+                'name' => (string) $row['cregion_name'],
+                'note' => '',
+                'url' => $usage_open('designer', false) ? ((($row['cregion_designer_type'] == 'yes') ? 'edit_designer_region.php?id=' : 'edit_common_region.php?id=') . (int) $row['cregion_id']) : '');
+        });
+
+    $sources['dregion'] = array(
+        'from' => 'dregion',
+        'select' => 'dregion_id, dregion_name',
+        'label' => lang('Dynamic Regions'),
+        'item' => function ($row) use ($usage_open) {
+            return array('name' => (string) $row['dregion_name'], 'note' => '', 'url' => $usage_open('administrator', false) ? ('edit_dynamic_region.php?id=' . (int) $row['dregion_id']) : '');
+        });
+
+    $sources['login_regions'] = array(
+        'from' => 'login_regions',
+        'select' => 'id, name',
+        'label' => lang('Login Regions'),
+        'item' => function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_login_region.php?id=' . (int) $row['id']) : '');
+        });
+
+    // The visual designer keeps a page's markup on the page itself and
+    // the design's assets on the style; both columns arrived in 4.4. A
+    // page's meta tags and structured data may name its share picture.
+    $sources['page'] = array(
+        'from' => 'page',
+        'select' => 'page_id, page_name, page_folder, page_type',
+        'label' => lang('Pages'),
+        'item' => function ($row) use ($usage_open, $usage_page_folder_editable) {
+            return array('name' => (string) $row['page_name'], 'note' => '', 'url' => $usage_open('page', $usage_page_folder_editable($row['page_folder'])) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
+        });
+
+    $sources['style'] = array(
+        'from' => 'style',
+        'select' => 'style_id, style_name, style_layout',
+        'label' => lang('Styles'),
+        'item' => function ($row) use ($usage_open) {
+            // The visual designer admits Managers and users at content
+            // level (pg_designer_access()); a classic style is Designer's.
+            if ($row['style_layout'] == 'visual_designer') {
+                $url = 'edit_system_style.php?id=' . (int) $row['style_id'];
+            } else {
+                $url = $usage_open('designer', false) ? ('edit_custom_style.php?id=' . (int) $row['style_id']) : '';
+            }
+
+            return array(
+                'name' => (string) $row['style_name'],
+                'note' => '',
+                'url' => $url);
+        });
+
+    // A field's information text, named by its page. A product form's field
+    // has no page and opens by the commerce right (edit_field.php).
+    $sources['form_fields'] = array(
+        'from' => 'form_fields LEFT JOIN page ON page.page_id = form_fields.page_id',
+        'select' => 'form_fields.id, form_fields.name, form_fields.form_type, page.page_name, page.page_folder',
+        'label' => lang('Form Fields'),
+        'item' => function ($row) use ($usage_open, $usage_commerce, $usage_page_folder_editable) {
+            if ($row['page_name'] !== null) {
+                $open = $usage_open('page', $usage_page_folder_editable($row['page_folder']));
+            } else {
+                $open = in_array($row['form_type'], array('product', 'product_group'), true) && $usage_open('commerce', $usage_commerce);
+            }
+
+            return array(
+                'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
+                'note' => (string) $row['page_name'],
+                'url' => $open ? ('edit_field.php?id=' . (int) $row['id']) : '');
+        });
+
+    // A menu item's typed address, named with its menu. A role-3 user opens
+    // the items of the menus they edit.
+    $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
+
+    $sources['menu_items'] = array(
+        'from' => 'menu_items LEFT JOIN menus ON menus.id = menu_items.menu_id',
+        'select' => 'menu_items.id, menu_items.name, menu_items.menu_id, menus.name AS menu_name',
+        'label' => lang('Menu Items'),
+        'item' => function ($row) use ($usage_open, $usage_menus) {
+            return array(
+                'name' => (string) $row['name'],
+                'note' => (string) $row['menu_name'],
+                'url' => $usage_open('menu', in_array((int) $row['menu_id'], $usage_menus, true)) ? ('edit_menu_item.php?id=' . (int) $row['id']) : '');
+        });
+
+    $sources['auto_dialogs'] = array(
+        'from' => 'auto_dialogs',
+        'select' => 'id, name',
+        'label' => lang('Auto Dialogs'),
+        'item' => function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('manager', false) ? ('edit_auto_dialog.php?id=' . (int) $row['id']) : '');
+        });
+
+    // The pictures and styles chosen in the theme designer; the theme is
+    // named by its own file, and once however many of its rules match.
+    $sources['system_theme_css_rules'] = array(
+        'from' => 'system_theme_css_rules INNER JOIN files ON files.id = system_theme_css_rules.file_id',
+        'select' => 'files.id, files.name',
+        'label' => lang('Themes'),
+        'item' => function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_theme_css.php?id=' . (int) $row['id']) : '');
+        });
+
+    // Shared components and system widgets have no screen of their own
+    // -- they are edited inside whichever design uses them -- so they
+    // are reported by name and without a link rather than with one that
+    // goes nowhere.
+    $sources['shared_components'] = array(
+        'from' => 'shared_components',
+        'select' => 'id, name',
+        'label' => lang('Shared Components'),
+        'item' => function ($row) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => '');
+        });
+
+    if (defined('ECOMMERCE') && ECOMMERCE === true) {
+        $sources['products'] = array(
+            'from' => 'products',
+            'select' => 'id, name, short_description',
+            'label' => lang('Products'),
+            'item' => function ($row) use ($usage_open, $usage_commerce) {
+                return array(
+                    'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
+                    'note' => trim(strip_tags((string) ($row['short_description'] ?? ''))),
+                    'url' => $usage_open('commerce', $usage_commerce) ? ('edit_product.php?id=' . (int) $row['id']) : '');
+            });
+
+        $sources['offers'] = array(
+            'from' => 'offers',
+            'select' => 'id, code',
+            'label' => lang('Offers'),
+            'item' => function ($row) use ($usage_open, $usage_commerce) {
+                return array('name' => ((string) $row['code'] !== '') ? (string) $row['code'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $usage_open('commerce', $usage_commerce) ? ('edit_offer.php?id=' . (int) $row['id']) : '');
+            });
+
+        $sources['product_groups'] = array(
+            'from' => 'product_groups',
+            'select' => 'id, name',
+            'label' => lang('Product Groups'),
+            'item' => function ($row) use ($usage_open, $usage_commerce) {
+                return array('name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $usage_open('commerce', $usage_commerce) ? ('edit_product_group.php?id=' . (int) $row['id']) : '');
+            });
+    }
+
+    // A calendar event's description and an e-mail campaign's body are rich
+    // text with pictures; a campaign already sent still loads them from the
+    // site.
+    $usage_calendars = (bool) validate_calendars_access($user, true);
+
+    $sources['calendar_events'] = array(
+        'from' => 'calendar_events',
+        'select' => 'id, name, published',
+        'label' => lang('Calendar Events'),
+        'item' => function ($row) use ($usage_role, $usage_calendars, $user) {
+            $open = pg_explorer_usage_event_open($usage_role, $usage_calendars, ($usage_role < 3) || ($usage_calendars && validate_calendar_event_access((int) $row['id'])), !empty($user['publish_calendar_events']), !empty($row['published']));
+
+            return array('name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_calendar_event.php?id=' . (int) $row['id']) : '');
+        });
+
+    $sources['email_campaigns'] = array(
+        'from' => 'email_campaigns',
+        'select' => 'id, subject, created_user_id',
+        'label' => lang('Email Campaigns'),
+        'item' => function ($row) use ($usage_role, $user) {
+            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
+
+            return array('name' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_email_campaign.php?id=' . (int) $row['id']) : '');
+        });
+
+    // A profile opens by a campaign's rule (edit_email_campaign_profile.php).
+    $sources['email_campaign_profiles'] = array(
+        'from' => 'email_campaign_profiles',
+        'select' => 'id, name, created_user_id',
+        'label' => lang('Campaign Profiles'),
+        'item' => function ($row) use ($usage_role, $user) {
+            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
+
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $open ? ('edit_email_campaign_profile.php?id=' . (int) $row['id']) : '');
+        });
+
+    if (defined('ADS') && ADS === true) {
+
+        // A role-3 user opens an ad only in a region they edit (edit_ad.php).
+        $usage_ad_regions = array();
+
+        if ($usage_role == 3) {
+            foreach ((array) get_items_user_can_edit('ad_regions', $user['id']) as $usage_ad_region) {
+                $usage_ad_regions[] = (int) $usage_ad_region;
+            }
+        }
+
+        $sources['ads'] = array(
+            'from' => 'ads',
+            'select' => 'id, name, ad_region_id',
+            'label' => lang('Ads'),
+            'item' => function ($row) use ($usage_open, $usage_ad_regions) {
+                return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('ad', in_array((int) $row['ad_region_id'], $usage_ad_regions, true)) ? ('edit_ad.php?id=' . (int) $row['id']) : '');
+            });
+    }
+
+    return $sources;
+}
+
 // "Can I delete this?" is the question the file manager could not
 // answer, and the way it was answered instead was by deleting it and
 // waiting to see what broke.
@@ -426,7 +689,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         }
 
         $rows = db_items(
-            "SELECT " . $select . "
+            "SELECT DISTINCT " . $select . "
             FROM " . $table . "
             WHERE (" . pg_explorer_file_usage_like_where($columns, $usage_likes) . ")
             LIMIT " . ($usage_cap + 1));
@@ -450,81 +713,9 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_groups[] = array('label' => $label, 'items' => $items);
     };
 
-    // Page regions, named by the page they belong to: a region id means
-    // nothing to anybody, and the page is where it is edited from.
-    $usage_scan(
-        'pregion LEFT JOIN page ON pregion.pregion_page = page.page_id',
-        $usage_texts('pregion'),
-        'pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder',
-        lang('Page Regions'),
-        function ($row) use ($usage_open, $usage_page_folder_editable) {
-            return array(
-                'name' => ($row['page_name'] !== null) ? (string) $row['page_name'] : (string) $row['pregion_name'],
-                'note' => (string) $row['pregion_name'],
-                'url' => (($row['page_id'] > 0) && $usage_open('page', $usage_page_folder_editable($row['page_folder']))) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
-        });
-
-    $usage_scan(
-        'cregion',
-        $usage_texts('cregion'),
-        'cregion_id, cregion_name, cregion_designer_type',
-        lang('Common Regions'),
-        function ($row) use ($usage_open) {
-            return array(
-                'name' => (string) $row['cregion_name'],
-                'note' => '',
-                'url' => $usage_open('designer', false) ? ((($row['cregion_designer_type'] == 'yes') ? 'edit_designer_region.php?id=' : 'edit_common_region.php?id=') . (int) $row['cregion_id']) : '');
-        });
-
-    $usage_scan(
-        'dregion',
-        $usage_texts('dregion'),
-        'dregion_id, dregion_name',
-        lang('Dynamic Regions'),
-        function ($row) use ($usage_open) {
-            return array('name' => (string) $row['dregion_name'], 'note' => '', 'url' => $usage_open('administrator', false) ? ('edit_dynamic_region.php?id=' . (int) $row['dregion_id']) : '');
-        });
-
-    $usage_scan(
-        'login_regions',
-        $usage_texts('login_regions'),
-        'id, name',
-        lang('Login Regions'),
-        function ($row) use ($usage_open) {
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_login_region.php?id=' . (int) $row['id']) : '');
-        });
-
-    // The visual designer keeps a page's markup on the page itself and
-    // the design's assets on the style; both columns arrived in 4.4. A
-    // page's meta tags and structured data may name its share picture.
-    $usage_scan(
-        'page',
-        $usage_texts('page'),
-        'page_id, page_name, page_folder',
-        lang('Pages'),
-        function ($row) use ($usage_open, $usage_page_folder_editable) {
-            return array('name' => (string) $row['page_name'], 'note' => '', 'url' => $usage_open('page', $usage_page_folder_editable($row['page_folder'])) ? ('edit_page.php?id=' . (int) $row['page_id']) : '');
-        });
-
-    $usage_scan(
-        'style',
-        $usage_texts('style'),
-        'style_id, style_name, style_layout',
-        lang('Styles'),
-        function ($row) use ($usage_open) {
-            // The visual designer admits Managers and users at content
-            // level (pg_designer_access()); a classic style is Designer's.
-            if ($row['style_layout'] == 'visual_designer') {
-                $url = 'edit_system_style.php?id=' . (int) $row['style_id'];
-            } else {
-                $url = $usage_open('designer', false) ? ('edit_custom_style.php?id=' . (int) $row['style_id']) : '';
-            }
-
-            return array(
-                'name' => (string) $row['style_name'],
-                'note' => '',
-                'url' => $url);
-        });
+    foreach (pg_explorer_usage_text_sources($user, $usage_open, $usage_page_folder_editable) as $usage_table => $usage_source) {
+        $usage_scan($usage_source['from'], $usage_texts($usage_table), $usage_source['select'], $usage_source['label'], $usage_source['item']);
+    }
 
     // The settings of a page's type: a form's e-mails and messages, the
     // receipt e-mail's texts, a form view's layouts. Each page is listed
@@ -576,42 +767,6 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_groups[] = array('label' => lang('Page Settings'), 'items' => $usage_setting_page_items);
     }
 
-    // A field's information text, named by its page. A product form's field
-    // has no page and opens by the commerce right (edit_field.php).
-    $usage_scan(
-        'form_fields LEFT JOIN page ON page.page_id = form_fields.page_id',
-        $usage_texts('form_fields'),
-        'form_fields.id, form_fields.name, form_fields.form_type, page.page_name, page.page_folder',
-        lang('Form Fields'),
-        function ($row) use ($usage_open, $usage_commerce, $usage_page_folder_editable) {
-            if ($row['page_name'] !== null) {
-                $open = $usage_open('page', $usage_page_folder_editable($row['page_folder']));
-            } else {
-                $open = in_array($row['form_type'], array('product', 'product_group'), true) && $usage_open('commerce', $usage_commerce);
-            }
-
-            return array(
-                'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
-                'note' => (string) $row['page_name'],
-                'url' => $open ? ('edit_field.php?id=' . (int) $row['id']) : '');
-        });
-
-    // A menu item's typed address, named with its menu. A role-3 user opens
-    // the items of the menus they edit.
-    $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
-
-    $usage_scan(
-        'menu_items LEFT JOIN menus ON menus.id = menu_items.menu_id',
-        $usage_texts('menu_items'),
-        'menu_items.id, menu_items.name, menu_items.menu_id, menus.name AS menu_name',
-        lang('Menu Items'),
-        function ($row) use ($usage_open, $usage_menus) {
-            return array(
-                'name' => (string) $row['name'],
-                'note' => (string) $row['menu_name'],
-                'url' => $usage_open('menu', in_array((int) $row['menu_id'], $usage_menus, true)) ? ('edit_menu_item.php?id=' . (int) $row['id']) : '');
-        });
-
     // A short link leads to a file by its id, or by a typed address. Only
     // the column of the destination it has now is read.
     if (count($usage_columns('short_links', array('destination_type', 'file_id', 'url'))) == 3) {
@@ -641,61 +796,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         }
     }
 
-    $usage_scan(
-        'auto_dialogs',
-        $usage_texts('auto_dialogs'),
-        'id, name',
-        lang('Auto Dialogs'),
-        function ($row) use ($usage_open) {
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('manager', false) ? ('edit_auto_dialog.php?id=' . (int) $row['id']) : '');
-        });
-
-    // The pictures and styles chosen in the theme designer; the theme is
-    // named by its own file, and once however many of its rules match.
-    $usage_scan(
-        'system_theme_css_rules INNER JOIN files ON files.id = system_theme_css_rules.file_id',
-        $usage_texts('system_theme_css_rules'),
-        'DISTINCT files.id, files.name',
-        lang('Themes'),
-        function ($row) use ($usage_open) {
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_theme_css.php?id=' . (int) $row['id']) : '');
-        });
-
-    // Shared components and system widgets have no screen of their own
-    // -- they are edited inside whichever design uses them -- so they
-    // are reported by name and without a link rather than with one that
-    // goes nowhere.
-    $usage_scan(
-        'shared_components',
-        $usage_texts('shared_components'),
-        'id, name',
-        lang('Shared Components'),
-        function ($row) {
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => '');
-        });
-
     if (defined('ECOMMERCE') && ECOMMERCE === true) {
-
-        $usage_scan(
-            'products',
-            $usage_texts('products'),
-            'id, name, short_description',
-            lang('Products'),
-            function ($row) use ($usage_open, $usage_commerce) {
-                return array(
-                    'name' => (string) $row['name'],
-                    'note' => (string) $row['short_description'],
-                    'url' => $usage_open('commerce', $usage_commerce) ? ('edit_product.php?id=' . (int) $row['id']) : '');
-            });
-
-        $usage_scan(
-            'product_groups',
-            $usage_texts('product_groups'),
-            'id, name',
-            lang('Product Groups'),
-            function ($row) use ($usage_open, $usage_commerce) {
-                return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('commerce', $usage_commerce) ? ('edit_product_group.php?id=' . (int) $row['id']) : '');
-            });
 
         // Gallery photos: every photo but the cover, kept by file name, so
         // renaming or converting one drops it from the gallery.
@@ -731,66 +832,6 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
             $usage_total += count($usage_gallery_items);
             $usage_groups[] = array('label' => $usage_gallery['label'], 'items' => $usage_gallery_items);
         }
-    }
-
-    // A calendar event's description and an e-mail campaign's body are rich
-    // text with pictures; a campaign already sent still loads them from the
-    // site.
-    $usage_calendars = (bool) validate_calendars_access($user, true);
-
-    $usage_scan(
-        'calendar_events',
-        $usage_texts('calendar_events'),
-        'id, name, published',
-        lang('Calendar Events'),
-        function ($row) use ($usage_role, $usage_calendars, $user) {
-            $open = pg_explorer_usage_event_open($usage_role, $usage_calendars, ($usage_role < 3) || ($usage_calendars && validate_calendar_event_access((int) $row['id'])), !empty($user['publish_calendar_events']), !empty($row['published']));
-
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => $open ? ('edit_calendar_event.php?id=' . (int) $row['id']) : '');
-        });
-
-    $usage_scan(
-        'email_campaigns',
-        $usage_texts('email_campaigns'),
-        'id, subject, created_user_id',
-        lang('Email Campaigns'),
-        function ($row) use ($usage_role, $user) {
-            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
-
-            return array('name' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_email_campaign.php?id=' . (int) $row['id']) : '');
-        });
-
-    // A profile opens by a campaign's rule (edit_email_campaign_profile.php).
-    $usage_scan(
-        'email_campaign_profiles',
-        $usage_texts('email_campaign_profiles'),
-        'id, name, created_user_id',
-        lang('Campaign Profiles'),
-        function ($row) use ($usage_role, $user) {
-            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
-
-            return array('name' => (string) $row['name'], 'note' => '', 'url' => $open ? ('edit_email_campaign_profile.php?id=' . (int) $row['id']) : '');
-        });
-
-    if (defined('ADS') && ADS === true) {
-
-        // A role-3 user opens an ad only in a region they edit (edit_ad.php).
-        $usage_ad_regions = array();
-
-        if ($usage_role == 3) {
-            foreach ((array) get_items_user_can_edit('ad_regions', $user['id']) as $usage_ad_region) {
-                $usage_ad_regions[] = (int) $usage_ad_region;
-            }
-        }
-
-        $usage_scan(
-            'ads',
-            $usage_texts('ads'),
-            'id, name, ad_region_id',
-            lang('Ads'),
-            function ($row) use ($usage_open, $usage_ad_regions) {
-                return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('ad', in_array((int) $row['ad_region_id'], $usage_ad_regions, true)) ? ('edit_ad.php?id=' . (int) $row['id']) : '');
-            });
     }
 
     // Records that hold the file by id rather than by name: submitted form
@@ -972,13 +1013,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     }
 
     // The settings that hold a text, or the panel's own CSS, may link to it.
-    $usage_text_settings = array(
-        'custom_css' => lang('Panel CSS'),
-        'opt_in_label' => lang('Opt-In Label'),
-        'ecommerce_product_restriction_message' => lang('Product restriction message'),
-        'ecommerce_no_shipping_methods_message' => lang('No shipping methods message'),
-        'ecommerce_preinfo_template' => lang('Pre-Information Form'),
-        'ecommerce_contract_template' => lang('Distance Sales Contract'));
+    $usage_text_settings = pg_explorer_usage_setting_labels();
     $usage_text_selects = array();
 
     foreach ($usage_texts('config') as $usage_column) {
@@ -990,6 +1025,18 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     foreach ($usage_text_settings as $usage_column => $usage_label) {
         if ($usage_config && !empty($usage_config[$usage_column])) {
             $usage_setting_hits[] = array('name' => $usage_label, 'note' => '', 'url' => '');
+        }
+    }
+
+    $usage_text_settings = pg_explorer_usage_setting_text_labels();
+
+    if ($usage_texts('config_text')) {
+        foreach ((array) db_items(
+            "SELECT name FROM config_text
+            WHERE name IN ('" . implode("', '", array_keys($usage_text_settings)) . "')
+            AND (" . pg_explorer_file_usage_like_where(array('value'), $usage_likes) . ")
+            ORDER BY name") as $usage_row) {
+            $usage_setting_hits[] = array('name' => $usage_text_settings[$usage_row['name']], 'note' => '', 'url' => '');
         }
     }
 

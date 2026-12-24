@@ -821,7 +821,7 @@ function erp_stock_count_apply($count_id, $user_id)
             }
 
             $changed++;
-            $touched[] = (int) $item['product_id'];
+            $touched[(int) $item['product_id']] = $before;
         }
 
         if ($ok === false) {
@@ -844,9 +844,15 @@ function erp_stock_count_apply($count_id, $user_id)
         return $fail($error);
     }
 
-    // A marketplace that lists these products hears about the new counts.
-    if (function_exists('pg_marketplace_product_changed')) {
-        foreach ($touched as $product_id) {
+    // Pieces the count found go to the orders that already wait for them
+    // first, after the commit: a take holds a transaction of its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    foreach ($touched as $product_id => $before) {
+        pg_stock_give_waiting($product_id, $before);
+
+        // A marketplace that lists these products hears about the new counts.
+        if (function_exists('pg_marketplace_product_changed')) {
             pg_marketplace_product_changed($product_id);
         }
     }

@@ -72,14 +72,15 @@ function test_search_results_page_stops_at_100_catalog_items()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_search_results.php');
 	$search = strpos($src, '$catalog_items = get_catalog_search_results(');
-	$limited = strpos($src, '$catalog_limited = (count($catalog_items) > 100);');
-	$cut = strpos($src, '$catalog_items = array_slice($catalog_items, 0, 100);');
+	$best = strpos($src, '$best = pg_catalog_search_best($catalog_items);');
+	$cut = strpos($src, "\$catalog_items = \$best['items'];");
+	$limited = strpos($src, "\$catalog_limited = \$best['limited'];");
 	$named = strpos($src, "\$catalog_items[\$key]['short_description'] = pg_product_store_name(");
 
-	pg_assert_true($search !== false && $limited !== false && $cut !== false, 'the catalog items are counted and cut');
-	pg_assert_true($search < $limited && $limited < $cut && $cut < $named, 'before any work is done for each of them');
+	pg_assert_true($search !== false && $best !== false && $limited !== false && $cut !== false, 'the catalog items are counted and cut');
+	pg_assert_true($search < $best && $best < $cut && $cut < $named, 'before any work is done for each of them');
 	pg_assert_contains('if ((count($results) == 100) || $catalog_limited) {', $src, 'the advanced heading');
 	pg_assert_contains('if ($catalog_limited) {', $src, 'the simple heading');
 	pg_assert_contains("if (((SEARCH_TYPE == 'advanced') and (count(\$results) == 100)) or \$catalog_limited) {", $src, 'the layout');
-	pg_assert_same(2, substr_count($src, "'Showing {var:1} of the most relevant results for: {var:2}'"), 'both headings say so');
+	pg_assert_same(2, substr_count($src, 'pg_catalog_search_best_text($number_of_results, $query)'), 'both headings say so');
 }

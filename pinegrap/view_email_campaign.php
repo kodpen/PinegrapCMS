@@ -23,6 +23,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 // given.
 $_GET['r'] = (isset($_GET['r']) && is_string($_GET['r'])) ? $_GET['r'] : '';
 
+// A recipient's own link: what the page says itself is in the site's
+// language, as the e-mail was. Without a code it is the staff's preview.
+if ($_GET['r'] !== '') {
+    pg_guest_page_language();
+}
+
 // if there is a reference code, check to see if it exists
 if ($_GET['r']) {
     $row = null;

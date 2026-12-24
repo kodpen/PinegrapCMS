@@ -116,35 +116,40 @@ if (!$_POST) {
         }
     }
 
-    // An account at zero in its own currency that still carries a home currency
-    // balance says so here, and one press writes it. Dated the day of the
-    // movement that brought it to zero, which a locked period refuses.
+    // What the exchange rates left for each currency whose movements are at
+    // zero, a line each, and one press writes it.
     $output_fx_square = '';
     $output_fx_square_form = '';
-    $fx_square = erp_fx_square_left($account);
+    $fx_square = erp_fx_square_lines($account);
 
-    if ($fx_square !== null) {
-        $output_fx_square = '<span>' . h(lang(array(
+    foreach ($fx_square['lines'] as $line) {
+        $output_fx_square .= '<div class="d-flex flex-column align-items-start gap-3"><span>' . h(lang(array(
             'string' => 'The balance in {var:1} is zero, but the exchange rates left {var:2} ({var:3}).',
-            'vars' => array($account_currency, erp_money_out(abs($fx_square['base'])), ($fx_square['base'] > 0) ? lang('owes you') : lang('you owe')),
-        ))) . '</span>';
+            'vars' => array($line['currency'], erp_money_out(abs($line['base'])), ($line['base'] > 0) ? lang('owes you') : lang('you owe')),
+        ))) . ' ' . h(erp_fx_square_line_day($line)) . '</span>'
+            . ($readonly ? '' : '<button type="submit" form="erp_fx_square_form" name="fx_currency" value="' . h($line['currency']) . '" class="pg-button pg-button-quiet pg-button-sm">'
+                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>') . '</div>';
+    }
 
-        if (!$readonly) {
-            $fx_square_locked = erp_lock_refusal($fx_square['last_date']);
-            $output_fx_square .= '<button type="submit" form="erp_fx_square_form" class="pg-button pg-button-quiet pg-button-sm"'
-                . (($fx_square_locked !== '') ? ' disabled aria-describedby="erp_fx_square_locked"' : '') . '>'
-                . '<i class="bi bi-currency-exchange" aria-hidden="true"></i>' . h(lang('Write the exchange difference')) . '</button>'
-                . (($fx_square_locked !== '') ? '<span id="erp_fx_square_locked" class="fg-secondary">' . h($fx_square_locked) . '</span>' : '');
-            // Outside the account form, which its button stands in.
-            $output_fx_square_form = '
+    if (!empty($fx_square['open'])) {
+        $output_fx_square .= '<span class="fg-secondary">' . h(lang(array(
+            'string' => 'No exchange difference is offered for {var:1}: the movements in it are not at zero, so what is left there is still open.',
+            'vars' => implode(', ', $fx_square['open']),
+        ))) . '</span>';
+    }
+
+    if (!empty($fx_square['lines']) && !$readonly) {
+        // Outside the account form, which its buttons stand in.
+        $output_fx_square_form = '
     <form id="erp_fx_square_form" action="' . $self_action . '" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $account_id . '">
         <input type="hidden" name="step" value="fx_square">
     </form>';
-        }
+    }
 
-        $output_fx_square = '<div class="d-flex flex-column align-items-start gap-3 small">' . $output_fx_square . '</div>';
+    if ($output_fx_square !== '') {
+        $output_fx_square = '<div class="d-flex flex-column align-items-start gap-5 small">' . $output_fx_square . '</div>';
     }
 
     $balance = (int) $account['balance'];
@@ -152,6 +157,10 @@ if (!$_POST) {
     // Saying which way round it is beats a minus sign the reader has to read
     // the sign convention off.
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
+
+    // Money no invoice has taken, which the balance does not tell apart, and
+    // the invoices some of it still stands on after a return.
+    $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
 
     // The credit limit beside the balance: what is left of it, or by how
     // much the account is over.
@@ -315,6 +324,7 @@ if (!$_POST) {
                         ' . (($output_balance_fc !== '') ? '<div>' . $output_balance_fc . '</div>' : '') . '
                         ' . $output_credit . '
                     </div>
+                    ' . (($output_held !== '') ? '<div class="card-footer bg-reset" id="erp_account_held">' . $output_held . '</div>' : '') . '
                     ' . (($output_fx_square !== '') ? '<div class="card-footer bg-reset">' . $output_fx_square . '</div>' : '') . '
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '
                 </div>
@@ -376,7 +386,7 @@ if (!$_POST) {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array id as 1 and saved over that account,
     // (string) wrote "Array" onto the card with a notice.
-    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step')));
+    pg_request_single_values(array_merge(erp_account_form_single_fields(), array('id', 'step', 'fx_currency')));
 
     // The Balance card's button, a form of its own beside the account's.
     if (($_POST['step'] ?? '') === 'fx_square') {
@@ -389,7 +399,7 @@ if (!$_POST) {
             go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php'));
         }
 
-        $written = erp_fx_square_post($account_id, (int) $user['id']);
+        $written = erp_fx_square_post($account_id, (int) $user['id'], (string) ($_POST['fx_currency'] ?? ''));
 
         if ($written['success']) {
             log_activity(lang(array(

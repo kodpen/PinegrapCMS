@@ -393,6 +393,9 @@ if (pg_contact_list_reads_period($filter)) {
 
 // if user requested to export contacts, export contacts
 if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
+
     $output_affiliate_headings = '';
     $output_affiliate_values = '';
 
@@ -403,7 +406,25 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
     $number_of_contacts = 0;
 
-    $query = "SELECT
+    // Nothing is sent before the last contact was read (export_hold.php).
+    pg_list_excel_capture(array('expiration_date' => 'date', 'affiliate_commission_rate' => 'number'), lang('Contacts'));
+    pg_export_hold_start();
+
+    // Every contact as it was at one moment, though the rows are read a
+    // portion at a time.
+    db('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
+    $contact_ids = pg_export_ids("SELECT contacts.id
+             " . $list_filter['from'] . "
+             " . $list_filter['where'] . "
+             GROUP BY contacts.id
+             ORDER BY contacts.last_name, contacts.first_name, contacts.id", $list_filter['params']);
+
+    $mail_status_sql = pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) . ", '')" : "''";
+
+    $contacts = pg_export_rows($contact_ids, function ($ids) use ($mail_status_sql) {
+        return db_items("SELECT
+                contacts.id,
                 contacts.image,
                 contacts.file_id,
                 contacts.first_name,
@@ -433,7 +454,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 contacts.email_address,
                 contacts.website,
                 contacts.lead_source,
-                contacts.opt_in,
+                " . (pg_contact_unasked_ready() ? "IF((contacts.opt_in = '0') AND (contacts.opt_in_unasked = '1'), '', contacts.opt_in)" : "contacts.opt_in") . " AS opt_in,
                 contacts.description,
                 contacts.member_id,
                 contacts.expiration_date,
@@ -443,31 +464,24 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 contacts.affiliate_commission_rate,
                 contacts.salutation,
                 contacts.suffix,
-                " . (pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) . ", '')" : "''") . " AS mail_status
-             " . $list_filter['from'] . "
-             " . $list_filter['where'] . "
-             GROUP BY contacts.id
-             ORDER BY contacts.last_name, contacts.first_name";
+                " . $mail_status_sql . " AS mail_status
+            FROM contacts
+            WHERE contacts.id IN (" . implode(',', $ids) . ")", 'id');
+    });
 
-    // Export to Excel holds the file back from here; an error screen still
-    // passes through as it is.
-    pg_list_excel_capture(array('expiration_date' => 'date', 'affiliate_commission_rate' => 'number'), lang('Contacts'));
-
-    // The query runs before the download starts, so a failure shows the
-    // error screen instead of writing its HTML into the file.
-    $result = db_q($query, $list_filter['params']) or output_error('Query failed.');
-
-    pg_csv_download_start('contacts.csv');
+    echo "\xEF\xBB\xBF";
     print 'first_name,last_name,nickname,company,title,department,office_location,business_address_1,business_address_2,business_city,business_state,business_country,business_zip_code,business_phone,business_fax,home_address_1,home_address_2,home_city,home_state,home_country,home_zip_code,home_phone,home_fax,mobile_phone,email_address,website,lead_source,opt_in,description,member_id,expiration_date' . $output_affiliate_headings . ',salutation,suffix,mail_status' . "\n";
 
     // Contact text often comes from visitors (forms, sign-ups, orders), so a
     // text cell gets the formula guard (csv_cell()); the number and date
     // cells stay as they are, a guard would turn them into text.
+    // opt_in is empty for a contact nobody asked: a 0 would be a refusal when
+    // the file is imported.
     // mail_status is the kind that stops e-mail to the address (hard, soft,
     // complaint, manual), empty while it is mailed.
     $export_plain_columns = array('mail_status', 'opt_in', 'expiration_date', 'affiliate_approved', 'affiliate_commission_rate');
 
-    while($row = mysqli_fetch_assoc($result)) {
+    foreach ($contacts as $row) {
         foreach ($row as $key => $value) {
             $row[$key] = '"' . (in_array($key, $export_plain_columns, true) ? escape_csv($value) : csv_cell($value)) . '"';
         }
@@ -481,7 +495,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         $number_of_contacts++;
     }
 
+    db('COMMIT');
+    pg_export_hold_ready();
+
     log_activity(lang(array('string'=>'{var:1} contacts were exported','vars'=>$number_of_contacts)), $_SESSION['sessionusername']);
+
+    pg_export_hold_send(pg_csv_download_headers('contacts.csv'));
      
 // if mass deletion is allowed and user requested to delete contacts, delete contacts
 } elseif ((MASS_DELETION == true) && (($_GET['submit_data'] ?? '') == 'Delete Contacts')) {
@@ -1079,10 +1098,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     if ($filter == 'all_duplicate_contacts') {
         $output_merge_contacts_button = '
          <div class="btn-group btn-group-sm">
-             <button type="submit" name="submit_data" value="Merge Contacts" class="pg-button pg-button-ghost fg-emphasis-warning" data-confirm-content="' . lang('WARNING: All contacts that match the filters will be permanently merged together. This includes contacts from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to merge. An update will allow you to see which contacts will be merged before you actually merge them. If you would like to continue with the merge, please click OK. Otherwise, please click Cancel.') . ' ' . h(lang('Different notes (Description) of one person are all kept, one under the other.')) . '"><span class="material-icons" aria-hidden="true">healing</span>' . lang(array('string'=>'Merge') ) . '</button>
+             <button type="submit" name="submit_data" value="Merge Contacts" class="pg-button pg-button-ghost fg-emphasis-warning" data-confirm-content="' . lang('WARNING: All contacts that match the filters will be permanently merged together. This includes contacts from all result pages that might exist. Please make sure that you perform an update to the filters before you attempt to merge. An update will allow you to see which contacts will be merged before you actually merge them. If you would like to continue with the merge, please click OK. Otherwise, please click Cancel.') . ' ' . h(lang('Different notes (Description) of one person are all kept, one under the other.') . ' ' . lang('An address whose contacts have different first names is left as it is.')) . '"><span class="material-icons" aria-hidden="true">healing</span>' . lang(array('string'=>'Merge') ) . '</button>
          </div>';
         
-        $output_modify_selected_buttons = '<button type="button" value="Merge Selected" class="btn btn-sm btn-solid theme-warning" data-confirm-content="' . h(lang(array('string'=>'WARNING: The selected duplicate {var:1} will be merged together.','vars'=>array(lang('contacts')))) . ' ' . lang('Different notes (Description) of one person are all kept, one under the other.')) . '"><i class="bi bi-bandaid me-1" aria-hidden="true"></i>' . lang('Merge Selected') . '</button>';
+        $output_modify_selected_buttons = '<button type="button" value="Merge Selected" class="btn btn-sm btn-solid theme-warning" data-confirm-ask="merge_question" data-confirm-content="' . h(pg_contact_merge_selected_text()) . '"><i class="bi bi-bandaid me-1" aria-hidden="true"></i>' . lang('Merge Selected') . '</button>';
     } else {
         $output_modify_selected_buttons = '<button type="button" value="Opt-In Selected" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h(lang(array('string'=>'WARNING: The selected {var:1} will be opted-in.','vars'=>array(lang('contacts'))))) . '"><i class="bi bi-record-circle me-1" aria-hidden="true"></i>' . lang('Opt-In Selected') . '</button>'
             . '<button type="button" value="Opt-Out Selected" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h(lang(array('string'=>'WARNING: The selected {var:1} will be opted-out.','vars'=>array(lang('contacts'))))) . '"><i class="bi bi-circle me-1" aria-hidden="true"></i>' . lang('Opt-Out Selected') . '</button>';

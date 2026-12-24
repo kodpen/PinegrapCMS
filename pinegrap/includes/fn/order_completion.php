@@ -1357,7 +1357,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
 
     // The order_completed auto e-mail campaigns.
-    pg_order_complete_campaigns($contact_id);
+    pg_order_complete_campaigns($contact_id, $order_id);
 
     // What each line does, and the reward points and contact groups the
     // lines collect. The lines' e-mails (gift cards, form answers, the
@@ -1438,6 +1438,9 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
         pg_accounting_sync_order_paid($order_id);
     }
+
+    // The receipt of what was taken now, after the answer is sent.
+    pg_order_auto_receipt($order_id, true);
 
     // A page experiment whose goal is an order counts it for the variant the
     // buyer's pg_exp cookie holds; a payment service's own request has none.
@@ -1692,7 +1695,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // campaigns.
         pg_order_complete_line_comments($product, $variable_fields, $product_form_variable_fields, $forms);
         pg_order_complete_line_email_page($product, $order['billing_email_address'], $variable_fields, $product_form_variable_fields, $forms);
-        pg_order_complete_line_campaigns($product, $contact_id);
+        pg_order_complete_line_campaigns($product, $contact_id, $order_id);
     }
 
     // Every line has taken its stock (a bundle's components inside its line,
@@ -1945,6 +1948,64 @@ function pg_order_gift_card_email_line(array $line, $page_exists)
 }
 
 /**
+ * An order receipt's stored e-mail subject, or $word when the shop wrote
+ * none: an empty one, or one of the built-in texts, which an earlier view of
+ * the checkout page stored in the language of its visitor. Pure.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @param string      $word   the built-in subject in the language of the mail
+ * @param string[]    $known  the built-in subject in every language
+ * @return string
+ */
+function pg_order_receipt_subject_pick($stored, $word, array $known)
+{
+    $text = trim((string) $stored);
+
+    return (($text === '') || in_array($text, $known, true)) ? (string) $word : (string) $stored;
+}
+
+/**
+ * An order receipt's e-mail subject with the built-in one worded in a
+ * language; the subject the shop wrote is returned as it is stored.
+ *
+ * @param string|null $stored   order_receipt_email_subject
+ * @param string      $language a language code
+ * @return string
+ */
+function pg_order_receipt_subject_in($stored, $language)
+{
+    $word = pg_tr_hold_language($language, function () {
+        return lang('Order Receipt #');
+    });
+
+    return pg_order_receipt_subject_pick($stored, $word, pg_lang_wordings('Order Receipt #'));
+}
+
+/**
+ * The subject an order receipt is e-mailed with, before the order number, in
+ * the language the request speaks (the order's, pg_order_complete()): the
+ * site's translation of it, else the shop's own text or the built-in one.
+ * Outside a translated page that is the site's source language, whatever the
+ * panel's is.
+ *
+ * @param string|null $stored order_receipt_email_subject
+ * @return string
+ */
+function pg_order_receipt_subject($stored)
+{
+    $subject = pg_order_receipt_subject_in($stored, pg_tr_source_language());
+    $translated = (string) pg_tr_text($subject);
+
+    // The space it may end with, before the order number, is no part of a
+    // stored translation.
+    if ($translated !== $subject) {
+        return rtrim($translated) . substr($subject, strlen(rtrim($subject)));
+    }
+
+    return pg_order_receipt_subject_in($stored, pg_tr_active() ? pg_tr_language() : pg_tr_source_language());
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each
@@ -1975,7 +2036,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
     $format = (string) ($receipt['format'] ?? '');
     $header = (string) ($receipt['header'] ?? '');
     $footer = (string) ($receipt['footer'] ?? '');
-    $subject = (string) ($receipt['subject'] ?? '');
+    $subject = pg_order_receipt_subject($receipt['subject'] ?? '');
 
     // A receipt whose page was deleted goes out as the plain-text receipt.
     if (($format != 'plain_text') && !pg_order_mail_page_exists($receipt['page_id'] ?? 0, $subject . $order_number)) {
@@ -2058,7 +2119,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             'bcc' => $receipt_copy['bcc'],
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject' => (function_exists('pg_tr_text') ? pg_tr_text($subject) : $subject) . $order_number,
+            'subject' => $subject . $order_number,
             'format' => $format,
             'body' => $body,
             // The customer's copy may carry the set password link, which
@@ -2174,12 +2235,34 @@ function pg_order_ship_date_adjusted($ship_date, $adjustment, $order_date)
 }
 
 /**
+ * Whether a shipping method says nothing about how long it takes: no
+ * handling time and no transit time, the recipient's country included. Its
+ * columns hold 0 for an empty box and for a typed 0 alike, so a method that
+ * ships the same day is known by its own End of Day Time (00:00:00 when none
+ * was typed) or by the location it is collected at. Pure.
+ *
+ * @param array $method       handle_days, end_of_day, stock_location_id
+ * @param int   $transit_days base transit time plus the country's days
+ * @return bool
+ */
+function pg_order_method_knows_no_time(array $method, $transit_days)
+{
+    return ((int) ($method['handle_days'] ?? 0) === 0)
+        && ((int) $transit_days === 0)
+        && in_array((string) ($method['end_of_day'] ?? ''), array('', '00:00:00'), true)
+        && ((int) ($method['stock_location_id'] ?? 0) === 0);
+}
+
+/**
  * Writes each recipient's ship and estimated delivery dates, and, for an
  * order whose customer auto-registration created ('new') or found
  * ('existing') an account, adds the recipients to that account's address
  * book (an existing account only gains a name it does not have, so one
  * customer never overwrites another's book). A recipient whose ship date
- * cannot be worked out keeps its dates and goes on to the next.
+ * cannot be worked out keeps its dates and goes on to the next. A method
+ * that knows no time gives no estimate: without a requested arrival date the
+ * delivery date stays empty, and the ship date too unless a product's
+ * preparation time gives one.
  *
  * @param int    $order_id
  * @param int    $order_date        unix time the order was placed
@@ -2220,6 +2303,9 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             ship_tos.phone_number,
             ship_tos.arrival_date,
             shipping_methods.id AS shipping_method_id,
+            shipping_methods.handle_days,
+            shipping_methods.end_of_day,
+            " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
             shipping_methods.base_transit_days,
             shipping_methods.adjust_transit,
             shipping_methods.transit_on_sunday,
@@ -2307,6 +2393,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         $ship_date = '';
+        $knows_no_time = pg_order_method_knows_no_time($ship_to, $transit_days);
 
         // Arrival at once: the ship date follows from the longest
         // preparation time of the recipient's products.
@@ -2316,6 +2403,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE order_items.ship_to_id = '" . e($ship_to['id']) . "'");
+
+            // Nobody said how long anything takes: neither date is stored.
+            if ($knows_no_time && ((int) $preparation_time === 0)) {
+                continue;
+            }
 
             require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
@@ -2362,8 +2454,9 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
         }
 
         // Arrival at once with a known method: the delivery date is the ship
-        // date plus the transit time. Otherwise it is the requested date.
-        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id']) {
+        // date plus the transit time, none when no time on the way is known.
+        // Otherwise it is the requested date.
+        if ($ship_to['arrival_date'] == '0000-00-00' and $ship_to['shipping_method_id'] and !$knows_no_time) {
             $delivery_date = pg_order_transit_date($ship_date, $transit_days, 1, ($ship_to['transit_on_sunday'] == 1), ($ship_to['transit_on_saturday'] == 1), $method_excluded);
         } else {
             $delivery_date = $ship_to['arrival_date'];
@@ -4228,7 +4321,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
             if ($submitter_email_format == 'plain_text') {
                 // An empty body becomes the list of the form's fields (pg_cf_email_body_or_default()).
-                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['submitter_email_body'], true), $mail_link_values, 'plain_text'), false);
+                $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, (string) pg_tr_text((string) $custom_form_page['submitter_email_body']), true), $mail_link_values, 'plain_text'), false);
             } else {
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
@@ -4361,14 +4454,18 @@ function pg_order_complete_line_watcher(array $line, array $watcher, $submitted_
 
 /**
  * Starts the order_completed auto e-mail campaigns of the order's contact.
+ * They name the order, so its cancellation finds those still waiting
+ * (pg_order_state_mails_withdraw()).
  *
  * @param int $contact_id the order's contact
+ * @param int $order_id
  * @return void
  */
-function pg_order_complete_campaigns($contact_id)
+function pg_order_complete_campaigns($contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'order_completed',
+        'order_id' => (int) $order_id,
         'contact_id' => $contact_id));
 }
 
@@ -4692,16 +4789,19 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
 }
 
 /**
- * Starts the product_ordered auto e-mail campaigns of the line's product.
+ * Starts the product_ordered auto e-mail campaigns of the line's product,
+ * naming the order as pg_order_complete_campaigns() does.
  *
  * @param array $line       product_id
  * @param int   $contact_id the order's contact
+ * @param int   $order_id
  * @return void
  */
-function pg_order_complete_line_campaigns(array $line, $contact_id)
+function pg_order_complete_line_campaigns(array $line, $contact_id, $order_id)
 {
     create_auto_email_campaigns(array(
         'action' => 'product_ordered',
+        'order_id' => (int) $order_id,
         'action_item_id' => $line['product_id'],
         'contact_id' => $contact_id));
 }

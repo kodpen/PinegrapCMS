@@ -31,6 +31,10 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// Opening the order reads its bell rows for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('order_id', $id, $user);
+
 include_once('liveform.class.php');
 $liveform = new liveform('view_order');
 
@@ -713,7 +717,7 @@ if (!$_POST) {
         : '';
 
     $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
-        . pg_order_view_kv(lang('Phone'), h($billing_phone_number))
+        . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
@@ -861,6 +865,10 @@ if (!$_POST) {
 
     // The booking a deposit's line pays for, under that line.
     $booking_lines = pg_booking_deposit_order_lines($id, $user);
+
+    // What a product inside a bundle line gives when it is sold alone: staff
+    // hand it over. Nothing to hand over for a cancelled order.
+    $bundle_gift_lines = pg_bundle_order_gift_lines($id);
 
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
@@ -1076,16 +1084,11 @@ if (!$_POST) {
                     // "Automatic" resolves to the carrier the shipping method
                     // names, else to the guess every screen makes from the
                     // method code, the site's default and the number.
-                    $shipment_method = (string) $recipient['shipping_method_code'];
-
-                    if ($recipient['shipping_method_id'] && pg_shipment_rows_ready()) {
-                        $shipment_method_carrier = (string) db_value("SELECT carrier FROM shipping_methods WHERE id = '" . (int) $recipient['shipping_method_id'] . "'");
-
-                        if (pg_shipping_carrier_exists($shipment_method_carrier)) {
-                            $shipment_method = $shipment_method_carrier;
-                        }
+                    if (!isset($shipment_methods)) {
+                        $shipment_methods = pg_shipment_methods(array_column($ship_tos, 'ship_to_id'));
                     }
 
+                    $shipment_method = $shipment_methods[$ship_to_id] ?? '';
                     $shipment_default = pg_shipping_default_carrier();
 
                     foreach ($shipment_rows as $shipment_row) {
@@ -1096,7 +1099,8 @@ if (!$_POST) {
                             continue;
                         }
 
-                        $head_addresses[$ship_to_id]['parcels'][] = (string) $shipment['status'];
+                        require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+                        $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
 
                         $shipment_automatic = pg_shipment_view(array('number' => $shipment['number']), $shipment_method, $shipment_default);
 
@@ -1285,7 +1289,7 @@ if (!$_POST) {
                     $ship_mark_shown = true;
                     $output_ship_mark =
                         '<div class="pg-shipment-mark pg-print-none mt-5">
-                            <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
+                            <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"' . pg_order_ship_mark_ask_attribute($ship_mark['ask']) . '><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
                             <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
                             ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
                         </div>';
@@ -1378,7 +1382,7 @@ if (!$_POST) {
                 $shipping_address['first_name'] = trim($ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name']);
                 $shipping_address_id = 'pg_ship_address_' . (int) $ship_tos[$key]['ship_to_id'];
                 $shipping_address_meta = implode(' · ', array_filter(array(
-                    h($ship_tos[$key]['phone_number']),
+                    pg_phone_call_link($ship_tos[$key]['phone_number']),
                     pg_order_view_address_type($ship_tos[$key]['address_type']),
                 ), 'strlen'));
 
@@ -1548,6 +1552,7 @@ if (!$_POST) {
                 }
 
                 $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+                $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
                 
                 $output_shipped_quantity_field = '';
                 
@@ -1731,6 +1736,7 @@ if (!$_POST) {
                     'name_html' => $output_product_name,
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
+                        pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
                         $output_recurring_payment_period,
@@ -1876,6 +1882,7 @@ if (!$_POST) {
             }
 
             $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
+            $output_line_meta[] = ($status == 'cancelled') ? '' : ($bundle_gift_lines[(int) $order_item_id] ?? '');
             
             $output_recurring_payment_period = '';
             $output_recurring_number_of_payments = '';
@@ -2024,6 +2031,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
+                    pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
                     $output_recurring_payment_period,
@@ -2324,6 +2332,7 @@ if (!$_POST) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
                 <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
@@ -2432,6 +2441,7 @@ if (!$_POST) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="order-refund-modal-label">' . lang('Mark refund as processed') . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
@@ -3534,12 +3544,28 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
+        // The payment the page asked about, never another one the order waits
+        // for by now: a page left open while somebody recorded the gift
+        // cards' part would record the order's own payment.
+        $paid_part = (string) $liveform->get_field_value('payment_part');
+        $paid_refusal = pg_order_payment_shown_refusal($paid_row, $paid_part);
+
         // The helper clears the part the gift cards left unpaid, writes
         // paid_at and the activity log entries; it is a no-op when another
         // path recorded the payment in the meantime.
-        pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0));
+        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row))) {
+            pg_audit_record('update', 'orders', $order_id, $audit_before);
+        } elseif ($paid_refusal === '') {
+            // Somebody recorded it since the read above; the order may wait
+            // for its other payment now.
+            $paid_row = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
+            $paid_refusal = ($paid_row && pg_order_awaiting_payment($paid_row)) ? pg_order_payment_shown_text() : '';
+        }
 
-        pg_audit_record('update', 'orders', $order_id, $audit_before);
+        if ($paid_refusal !== '') {
+            $liveform->mark_error('_error', h($paid_refusal));
+            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+        }
 
         $liveform->add_notice(lang('Payment recorded.'));
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3593,10 +3619,15 @@ if (!$_POST) {
             output_error(lang('Order not found.'));
         }
 
+        // The amount the dialog showed: when the order owes another one by
+        // now, nothing is recorded. A page without the field showed none.
+        $refund_shown = $liveform->get_field_value('refund_owed_was');
+        $refund_shown = is_numeric($refund_shown) ? (int) $refund_shown : -1;
+
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
         if ($liveform->get_field_value('refund_as') == 'credit') {
-            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0));
+            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown);
 
             if (!$refund_credit['ok']) {
                 $liveform->mark_error('_error', h($refund_credit['error']));
@@ -3624,38 +3655,14 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
-        // Only from a state that actually owes money. Refuses to overwrite an
-        // order already marked refunded, and refuses to invent a refund on an
-        // order that never had one pending — either would corrupt the record
-        // this button exists to keep.
-        if (!in_array((string) $refund_row['refund_status'], array('manual_required', 'failed', 'pending'), true)) {
-            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
+        // The one writer of the record, the Site API's too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown);
+
+        if (!$refund_marked['ok']) {
+            $liveform->mark_error('_error', h($refund_marked['error']));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
-
-        $refund_reference = trim(mb_substr((string) $liveform->get_field_value('refund_reference'), 0, 255));
-
-        db(
-            "UPDATE orders SET
-                refund_status    = 'refunded',
-                refunded_at      = '" . time() . "',
-                refund_reference = '" . escape($refund_reference) . "',
-                " . pg_order_touch_sql() . "
-             WHERE id = '" . e($order_id) . "' AND refund_status IN ('manual_required', 'failed', 'pending')");
-
-        // Somebody else recorded the refund since the read above: their
-        // reference and the time stay.
-        if (mysqli_affected_rows(db::$con) < 1) {
-            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // Says "marked", not "refunded": the log is an audit trail and must
-        // not claim the software saw money move. log_activity() attaches the
-        // signed-in username on its own.
-        log_activity(($refund_reference !== '')
-            ? lang(array('string' => 'Refund marked as processed by operator for order #{var:1}. Reference: {var:2}', 'vars' => array(pg_order_log_number($refund_row), $refund_reference)))
-            : lang(array('string' => 'Refund marked as processed by operator for order #{var:1}', 'vars' => array(pg_order_log_number($refund_row)))));
 
         pg_audit_record('update', 'orders', $order_id, $audit_before);
 
@@ -3703,6 +3710,12 @@ if (!$_POST) {
         $restored_subscriptions = pg_order_subscriptions_not_restarted_text(pg_order_subscriptions_stopped_count($order_id));
         if ($restored_subscriptions !== '') {
             $liveform->add_notice(h($restored_subscriptions));
+        }
+
+        // The restore stands without the e-mail to the customer; staff tell
+        // them another way.
+        if (pg_order_state_restored_unsent($order_id)) {
+            $liveform->add_warning(h(lang('The e-mail that tells the customer that the order stands could not be sent. Tell the customer yourself.')));
         }
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 

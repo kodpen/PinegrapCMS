@@ -41,7 +41,7 @@ function test_message_values_erp_are_escaped()
 		array('edit_erp_invoice.php', '$liveform->add_notice(h($provider_cancel[\'message\']));', 1),
 		array('edit_erp_invoice.php', '$liveform->add_notice(h($result[\'message\']));', 6),
 		array('edit_erp_invoice.php', '$liveform->mark_error(\'_error\', h($provider_cancel[\'error\']));', 1),
-		array('edit_erp_invoice.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 8),
+		array('edit_erp_invoice.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 9),
 		array('edit_erp_invoice_draft.php', '$liveform->mark_error($saved[\'field\'] ?? \'_error\', h($saved[\'error\']));', 1),
 		array('edit_erp_invoice_draft.php', '$liveform->mark_error(\'_error\', $issued[\'success\'] ? erp_db_error() : h($issued[\'error\']));', 1),
 		array('edit_erp_invoice_draft.php', '$liveform_document->add_notice(lang(array(\'string\' => \'Invoice {var:1} created.\', \'vars\' => h($issued[\'full_number\']))));', 1),
@@ -53,7 +53,7 @@ function test_message_values_erp_are_escaped()
 		array('erp_inbox.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 1),
 		array('erp_inbox_document.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 4),
 		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($error));', 1),
-		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 2),
+		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 3),
 		array('erp_reconciliation.php', '$liveform->add_notice(lang(array(\'string\' => \'The reconciliation letter was e-mailed to {var:1}.\', \'vars\' => h($to))));', 1),
 	);
 

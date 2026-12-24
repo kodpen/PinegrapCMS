@@ -17,6 +17,11 @@
  * the flag once the date has come or the stock is in; the back order switch
  * stays as it is.
  *
+ * A bundle ships when its last product does: beside a pre-order of its own it
+ * takes the latest pre-order date still to come among its products, read
+ * live as preorder_parts_date (pg_preorder_parts_date_sql()), so a product
+ * put on pre-order later moves the bundle too. A placed line keeps its date.
+ *
  * Every reader asks pg_product_preorder_ready() first: files land before
  * the upgrade adds the columns.
  *
@@ -51,15 +56,17 @@ function pg_product_preorder_ready()
 }
 
 /**
- * The two columns for a SELECT on the products table (or its alias), with a
- * comma in front; before the upgrade the same names with "no pre-order", so
- * a reader needs no second branch.
+ * The columns for a SELECT on the products table (or its alias), with a
+ * comma in front: the product's two and, once there are bundles,
+ * preorder_parts_date. Before the upgrade the same names with "no
+ * pre-order", so a reader needs no second branch.
  *
- * @param  string $table The products table's name or alias in the query.
- * @param  bool   $ready pg_product_preorder_ready()
+ * @param  string    $table   The products table's name or alias in the query.
+ * @param  bool      $ready   pg_product_preorder_ready()
+ * @param  bool|null $bundles null reads pg_bundles_ready()
  * @return string
  */
-function pg_preorder_select_sql($table, $ready)
+function pg_preorder_select_sql($table, $ready, $bundles = null)
 {
     $table = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $table));
 
@@ -67,7 +74,48 @@ function pg_preorder_select_sql($table, $ready)
         return ', 0 AS preorder, NULL AS preorder_date';
     }
 
-    return ', ' . $table . '.preorder, ' . $table . '.preorder_date';
+    $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
+
+    return ', ' . $table . '.preorder, ' . $table . '.preorder_date' . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
+}
+
+/**
+ * The latest day a product inside a bundle ships from, as an SQL expression
+ * over a products row; NULL for a plain product, and for a bundle that cannot
+ * be sold now (sold out, no back orders): nobody can order it for that day.
+ * A product with stock in hand ships now, as pg_preorder_active() reads it.
+ * The latest date of all is still to come whenever any is, so the reader
+ * compares it with today.
+ *
+ * @param  string $table The products table's name or alias in the query.
+ * @return string
+ */
+function pg_preorder_parts_date_sql($table)
+{
+    return "IF(" . $table . ".bundle = 1 AND (" . $table . ".inventory = 0 OR " . $table . ".inventory_quantity > 0 OR " . $table . ".backorder = 1),
+            (SELECT MAX(bundle_part.preorder_date)
+            FROM product_bundle_items
+            INNER JOIN products AS bundle_part ON bundle_part.id = product_bundle_items.product_id
+            WHERE product_bundle_items.bundle_id = " . $table . ".id AND bundle_part.preorder = 1
+                AND NOT (bundle_part.inventory = 1 AND bundle_part.inventory_quantity > 0)), NULL)";
+}
+
+/**
+ * A stored product's row for the readers below.
+ *
+ * @param  int $product_id
+ * @return array empty before the upgrade and for no product
+ */
+function pg_preorder_product_row($product_id)
+{
+    if (((int) $product_id <= 0) || !pg_product_preorder_ready()) {
+        return array();
+    }
+
+    $row = db_item("SELECT products.inventory, products.inventory_quantity" . pg_preorder_select_sql('products', true) . "
+        FROM products WHERE products.id = '" . (int) $product_id . "' LIMIT 1");
+
+    return is_array($row) ? $row : array();
 }
 
 /**
@@ -160,7 +208,7 @@ function pg_preorder_from_post($post)
 }
 
 /**
- * Whether a product row is on pre-order now: the flag is set, its date is
+ * Whether a product row is on a pre-order of its own now: the flag is set, its date is
  * after today and no stock is in hand. The row needs preorder and
  * preorder_date; inventory and inventory_quantity are read when present.
  *
@@ -188,7 +236,9 @@ function pg_preorder_active($product, $today)
 }
 
 /**
- * The running pre-order's date of a product row, or ''.
+ * The day a product row ships from, or '' when it ships now: its running
+ * pre-order's date or, for a bundle, the latest of its products' dates still
+ * to come (preorder_parts_date) when that is later. Every reader asks here.
  *
  * @param  array  $product
  * @param  string $today
@@ -196,7 +246,10 @@ function pg_preorder_active($product, $today)
  */
 function pg_preorder_active_date($product, $today)
 {
-    return pg_preorder_active($product, $today) ? (string) $product['preorder_date'] : '';
+    $own = pg_preorder_active($product, $today) ? (string) $product['preorder_date'] : '';
+    $parts = pg_preorder_date_parse(is_array($product) ? (string) ($product['preorder_parts_date'] ?? '') : '');
+
+    return (($parts !== false) && ($parts > (string) $today)) ? max($own, $parts) : $own;
 }
 
 /**
@@ -316,16 +369,18 @@ function pg_preorder_earliest_arrival($products, $today)
  * @param  int    $order_id
  * @param  int    $ship_to_id 0 for every line.
  * @param  string $active     pg_order_item_active_sql('order_items') or ''.
+ * @param  bool|null $bundles null reads pg_bundles_ready()
  * @return string
  */
-function pg_preorder_order_lines_sql($order_id, $ship_to_id, $active)
+function pg_preorder_order_lines_sql($order_id, $ship_to_id, $active, $bundles = null)
 {
     $ship_to_id = (int) $ship_to_id;
+    $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
 
-    return "SELECT products.preorder, products.preorder_date, products.inventory, products.inventory_quantity
+    return "SELECT products.inventory, products.inventory_quantity" . pg_preorder_select_sql('products', true, $bundles) . "
         FROM order_items
         JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . (int) $order_id . "' AND products.preorder = 1"
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND " . ($bundles ? '(products.preorder = 1 OR products.bundle = 1)' : 'products.preorder = 1')
         . (($ship_to_id > 0) ? " AND order_items.ship_to_id = '" . $ship_to_id . "'" : '')
         . $active;
 }
@@ -471,11 +526,11 @@ function pg_preorder_line_select_sql($table, $ready)
 }
 
 /**
- * The date an order line stores when it is placed: the running pre-order's
- * date of its product, read before the sale takes stock, or '' (NULL) when
- * the product ships from stock.
+ * The date an order line stores when it is placed: the day its product ships
+ * from (pg_preorder_active_date()), read before the sale takes stock, or ''
+ * (NULL) when the product ships from stock.
  *
- * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  array  $product pg_preorder_product_row()
  * @param  string $today
  * @return string YYYY-MM-DD or ''
  */
@@ -490,17 +545,21 @@ function pg_preorder_line_date($product, $today)
  * from stock says nothing after its product goes on pre-order, and a line
  * sold on pre-order keeps its note after the stock comes in; a line placed
  * before the upgrade has no date and no note. Before the upgrade the note is
- * decided from today's product as before. Plain text.
+ * decided from today's product as before; so it is in the order's receipt
+ * e-mail, which is drawn just before the line is given its date. Plain text.
  *
  * @param  array  $row        line_preorder_date, and the product's preorder,
  *                            preorder_date, inventory, inventory_quantity
  * @param  string $today
  * @param  bool   $line_ready pg_order_item_preorder_ready()
+ * @param  string|null $audience null reads pg_order_receipt_audience()
  * @return string
  */
-function pg_preorder_order_line_label($row, $today, $line_ready)
+function pg_preorder_order_line_label($row, $today, $line_ready, $audience = null)
 {
-    if (!$line_ready) {
+    $audience = ($audience === null) ? pg_order_receipt_audience() : $audience;
+
+    if (!$line_ready || (($audience !== 'screen') && empty($row['line_preorder_date']))) {
         return pg_preorder_label($row, $today);
     }
 
@@ -532,9 +591,7 @@ function pg_preorder_line_store($order_item_id, $product_id, $today)
         return '';
     }
 
-    $product = db_item("SELECT preorder, preorder_date, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
-
-    $date = is_array($product) ? pg_preorder_line_date($product, $today) : '';
+    $date = pg_preorder_line_date(pg_preorder_product_row($product_id), $today);
 
     if ($date === '') {
         return '';
@@ -560,18 +617,47 @@ function pg_preorder_address_ready()
  * A condition on an order line joined with its product: it was sold on
  * pre-order and the product is not out yet. The product's own date decides,
  * not the one the line was sold with: it follows a day that was moved and
- * stock that came early (pg_preorder_active()). Never NULL, so it can be
- * negated: a line whose product was deleted does not wait.
+ * stock that came early (pg_preorder_active()). A bundle line waits for the
+ * last of the products it was sold with, whatever the bundle holds today.
+ * Never NULL, so it can be negated: a line whose product was deleted does not
+ * wait.
  *
- * @param  string $today YYYY-MM-DD in the site's time zone.
+ * @param  string    $today YYYY-MM-DD in the site's time zone.
+ * @param  bool|null $parts null reads whether the sale keeps a bundle's contents
  * @return string
  */
-function pg_preorder_line_waits_sql($today)
+function pg_preorder_line_waits_sql($today, $parts = null)
 {
+    $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
+
     return "(order_items.preorder_date IS NOT NULL
-                AND IFNULL(products.preorder, 0) = 1
-                AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
-                AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(products.inventory_quantity, 0) > 0))";
+                AND ((IFNULL(products.preorder, 0) = 1
+                    AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(products.inventory_quantity, 0) > 0))" . ($parts ? "
+                    OR EXISTS (SELECT 1 FROM order_item_components
+                        INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
+                        WHERE order_item_components.order_item_id = order_items.id
+                            AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
+                            AND NOT (sold_part.inventory = 1 AND sold_part.inventory_quantity > 0))" : '') . "))";
+}
+
+/**
+ * The day a line sold on pre-order could be sent from, as an SQL expression
+ * over order_items and products: the product's own day, which may have been
+ * moved since the sale, else the line's; for a bundle the latest day of the
+ * products it was sold with when that is later.
+ *
+ * @param  bool|null $parts as pg_preorder_line_waits_sql()
+ * @return string
+ */
+function pg_preorder_line_day_sql($parts = null)
+{
+    $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
+    $day = 'IFNULL(products.preorder_date, order_items.preorder_date)';
+
+    return $parts ? "GREATEST(" . $day . ", IFNULL((SELECT MAX(sold_part.preorder_date) FROM order_item_components
+                INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
+                WHERE order_item_components.order_item_id = order_items.id), '1970-01-01'))" : $day;
 }
 
 /**
@@ -608,7 +694,7 @@ function pg_preorder_address_waits_sql($today, $active)
  */
 function pg_preorder_address_from_sql($today, $now, $active)
 {
-    return "(SELECT IFNULL(MAX(LEAST(UNIX_TIMESTAMP(IFNULL(products.preorder_date, order_items.preorder_date)), " . (int) $now . ")), 0)
+    return "(SELECT IFNULL(MAX(LEAST(UNIX_TIMESTAMP(" . pg_preorder_line_day_sql() . "), " . (int) $now . ")), 0)
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.ship_to_id = ship_tos.id
