@@ -15,7 +15,7 @@ module: files, widgets_folder_view
 - The visitors' list of 2,675 files: 0.15 s, 630 KB; no file of a private or member folder.
 
 ## What was left?
-- Issues, their files held by other PRs on the day: "Where is it used?" on a phone (#19225). What the site search finds of a document (#19222, #19223, #19224) is a fix of its own.
+- Issues, their files held by other PRs on the day: "Where is it used?" on a phone (#19225). What the site search finds of a document (#19222, #19223, #19224): [[site-search-document-text]].
 - A renamed document's old address answers 404 with no redirect offered: #19200, needs a decision.
 - The product has no end date for a file, no "replace this file" button for a document, and no size, date, search or paging in the folder list.
 

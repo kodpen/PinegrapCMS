@@ -257,7 +257,7 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
  */
 function pg_search_index_changed_files_sql()
 {
-    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type"
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type, files.size"
         . " FROM search_items INNER JOIN files ON files.name = search_items.title"
         . " INNER JOIN folder ON folder.folder_id = files.folder"
         . " WHERE search_items.page_id = 0"

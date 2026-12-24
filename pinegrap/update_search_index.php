@@ -41,6 +41,7 @@ pg_cron_start_wait(dirname(__FILE__));
 include('init.php');
 
 require_once(dirname(__FILE__) . '/get_page_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_text.php');
 
 // init.php only defines this when there is an HTTP host. Run from the command
 // line it is missing, and a custom form page reads it for its send_to field:
@@ -1681,7 +1682,8 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         files.name,
         files.folder AS folder_id,
         files.description,
-        files.type
+        files.type,
+        files.size
     FROM files
     LEFT JOIN folder ON files.folder = folder.folder_id
     WHERE
@@ -1732,8 +1734,16 @@ foreach ($files as $file) {
             // The bytes of a file in the object store are read from its
             // cached copy; one that cannot be had keeps its last text.
             $file_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
+            $file_type = mb_strtolower($file['type']);
 
-            if (in_array(mb_strtolower($file['type']), array('doc', 'docx', 'pdf', 'ppt', 'pptx', 'txt', 'xls', 'xlsx'), true)) {
+            // The size is asked before the file is: of the file itself, or of
+            // its row where it is kept in object storage. A file too large to
+            // read is found by its name and description.
+            if (!pg_document_readable_size(is_file($file_path) ? filesize($file_path) : $file['size'])) {
+                $file_type = '';
+            }
+
+            if (in_array($file_type, array('doc', 'docx', 'pdf', 'ppt', 'pptx', 'txt', 'xls', 'xlsx'), true)) {
                 $file_path = pg_file_reader_path($file['name']);
 
                 if ($file_path === '') {
@@ -1743,7 +1753,7 @@ foreach ($files as $file) {
 
             // Get the content in different ways depending on the type of file.
             // We only get content for certain file types.
-            switch (mb_strtolower($file['type'])) {
+            switch ($file_type) {
                 case 'doc':
                     $content = convert_doc_to_text($file_path);
                     break;
@@ -1798,7 +1808,7 @@ foreach ($files as $file) {
                     break;
 
                 case 'txt':
-                    $content = @file_get_contents($file_path);
+                    $content = @file_get_contents($file_path, false, null, 0, PG_DOCUMENT_TEXT_MAX);
                     break;
 
                 case 'xls':
@@ -1821,7 +1831,7 @@ foreach ($files as $file) {
             pg_error_throws($saved_error_throws);
         }
 
-        $content = (string) $content;
+        $content = pg_document_text_cut($content);
 
         $description = trim($file['description']);
 
@@ -2012,6 +2022,9 @@ function update_linked_item_names($content, $linked_item_names)
 }
 
 /*****************************************************************
+A .doc is read by its own table of pieces (pg_document_doc_text()).
+For a file that has none (an older Word's, another format under the
+name) the text is guessed at.
 This approach uses detection of NUL (chr(00)) and end line (chr(13))
 to decide where the text is:
 - divide the file contents up by chr(13)
@@ -2022,6 +2035,17 @@ to decide where the text is:
 
 function convert_doc_to_text($file_path) 
 {
+    $text = pg_document_older_text($file_path, 'doc');
+
+    if ($text !== null) {
+        return $text;
+    }
+
+    // The guess takes the whole file, so a large one is passed over.
+    if (!pg_document_readable_size(@filesize($file_path), PG_DOCUMENT_GUESS_MAX)) {
+        return '';
+    }
+
     $line = pg_search_index_file_bytes($file_path);
     $lines = explode(chr(0x0D),$line);
     $outtext = "";
@@ -2040,43 +2064,25 @@ function convert_doc_to_text($file_path)
 
 function convert_docx_to_text($file_path)
 {
-    // Only the part with the text is read: its declared size is measured
-    // against an office part's ceiling before anything is inflated, and it
-    // is read no further than that size. The rest of the package (a video,
+    // Only the part with the text is read; the rest of the package (a video,
     // say) is not looked at.
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    $error = '';
-    $content = pg_zip_entry_contents($zip, 'word/document.xml', PG_OFFICE_MAX_PART, $error);
-    $zip->close();
-
-    // No such part, or one that is too large or damaged: no text.
-    if ($content === null) {
-        return '';
-    }
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    return pg_document_package_text($file_path, array('~^word/document\d*\.xml$~'));
 }
 
 function convert_ppt_to_text($file_path)
 {
+    $text = pg_document_older_text($file_path, 'ppt');
+
+    if ($text !== null) {
+        return $text;
+    }
+
     // This approach uses detection of the string "chr(0f).Hex_value.chr(0x00).chr(0x00).chr(0x00)" to find text strings, which are then terminated by another NUL chr(0x00). [1] Get text between delimiters [2] 
+    // The guess takes the whole file, so a large one is passed over.
+    if (!pg_document_readable_size(@filesize($file_path), PG_DOCUMENT_GUESS_MAX)) {
+        return '';
+    }
+
     $line = pg_search_index_file_bytes($file_path);
     $lines = explode(chr(0x0f),$line);
     $outtext = '';
@@ -2098,48 +2104,7 @@ function convert_ppt_to_text($file_path)
 
 function convert_pptx_to_text($file_path)
 {
-    // Read like a docx (convert_docx_to_text()).
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    $error = '';
-    $content = '';
-
-    // The slides together are held to what one part may be.
-    $room = PG_OFFICE_MAX_PART;
-
-    // Create a loop in order to get content for every slide.
-    for ($slide_number = 1; true; $slide_number++) {
-        $slide = pg_zip_entry_contents($zip, 'ppt/slides/slide' . $slide_number . '.xml', $room, $error);
-
-        // No such slide is the end of the slides; one past the room left, or
-        // a damaged one, ends the text there.
-        if ($slide === null) {
-            break;
-        }
-
-        $room -= strlen($slide);
-        $content .= $slide;
-    }
-
-    $zip->close();
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    return pg_document_package_text($file_path, array('~^ppt/slides/slide\d+\.xml$~'));
 }
 
 function convert_xls_to_text($file_path)
@@ -2180,35 +2145,9 @@ function convert_xls_to_text($file_path)
 
 function convert_xlsx_to_text($file_path)
 {
-    // Read like a docx (convert_docx_to_text()).
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    // The shared strings hold the workbook's text.
-    $error = '';
-    $content = pg_zip_entry_contents($zip, 'xl/sharedStrings.xml', PG_OFFICE_MAX_PART, $error);
-    $zip->close();
-
-    if ($content === null) {
-        return '';
-    }
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    // The shared strings hold the workbook's text; a program other than Excel
+    // may keep it in the sheets instead (inlineStr).
+    return pg_document_package_text($file_path, array('~^xl/sharedStrings\.xml$~i', '~^xl/worksheets/[^/]+\.xml$~'));
 }
 
 // This function looks for HTML tags with a specific class ("promote-on-keyword"),
