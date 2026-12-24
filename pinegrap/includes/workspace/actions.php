@@ -3891,9 +3891,13 @@ function ws_handle_action($action, $request)
                 return $result['ok'] ? ws_action_ok(array('read' => $result['read'], 'unread' => $result['unread'])) : ws_action_error($result['error']);
             }
 
-            $result = ($action === 'ws_ack')
-                ? ws_ack_set($viewer, $message)
-                : ws_ack_request($viewer, $message, !empty($request['on']));
+            if ($action === 'ws_ack') {
+                $result = ws_ack_set($viewer, $message);
+            } elseif (!empty($request['again'])) {
+                $result = ws_ack_again($viewer, $message);
+            } else {
+                $result = ws_ack_request($viewer, $message, !empty($request['on']));
+            }
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
