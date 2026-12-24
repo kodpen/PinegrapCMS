@@ -2039,8 +2039,11 @@ function ws_change_variant_set_data($values, $user_id)
         'tax_rate' => (($values['tax_rate'] ?? '') === '') ? null : (float) $values['tax_rate'],
     );
 
-    foreach (array('taxable' => true, 'shippable' => true, 'free_shipping' => false) as $name => $default) {
-        $common[$name] = ($values[$name] ?? $default) ? '1' : '0';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+    $defaults = pg_new_product_defaults();
+
+    foreach (array('taxable', 'shippable', 'free_shipping') as $name) {
+        $common[$name] = ($values[$name] ?? $defaults[$name]) ? '1' : '0';
     }
 
     foreach (array('brand', 'mpn', 'keywords', 'notes', 'google_product_category') as $name) {
@@ -6213,14 +6216,8 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
         // The same starting row the external API's create writes: not on sale
         // unless the proposal says so, taxable, shippable, no stock tracking.
-        $product = array(
-            'name' => $values['name'], 'enabled' => '0', 'price' => 0, 'taxable' => '1', 'shippable' => '1', 'free_shipping' => '0',
-            'title' => '', 'short_description' => '', 'meta_description' => '', 'brand' => '', 'gtin' => '', 'mpn' => '', 'keywords' => '',
-            'weight' => 0, 'length' => 0, 'width' => 0, 'height' => 0, 'inventory' => '0', 'inventory_quantity' => 0,
-            'user' => (int) $viewer['id'], 'full_description' => '', 'meta_keywords' => '', 'notes' => '', 'details' => '',
-            'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '', 'order_receipt_message' => '', 'add_comment_message' => '',
-            'gift_card_email_body' => '', 'google_product_category' => '', 'tax_rate' => null,
-        );
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+        $product = array_merge(pg_new_product_row((int) $viewer['id']), array('name' => $values['name']));
 
         foreach ($values as $name => $value) {
             if (!isset($fields[$name]) || in_array($name, array_merge(ws_pr_field_names(), ws_pf_field_names()), true)) {
