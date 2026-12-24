@@ -548,6 +548,31 @@ function erp_auto_receipts_fields()
 }
 
 /**
+ * The card on ERP Settings, a form with its own Save; '' while it is not to
+ * be drawn.
+ *
+ * @return string HTML
+ */
+function erp_auto_receipts_card()
+{
+    $fields = erp_auto_receipts_fields();
+
+    if ($fields === '') {
+        return '';
+    }
+
+    return '
+            <form action="erp_settings.php" method="post" id="erp_auto_receipts_card" class="card my-7">
+                ' . get_token_field() . '
+                <input type="hidden" name="auto_receipts" value="1">
+                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Automatic receipts') . '</h2>
+                <div class="card-body">' . $fields . '
+                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
+                </div>
+            </form>';
+}
+
+/**
  * The entries of the card's "How does this work?" drawer
  * (pg_accounting_guide_body()).
  *

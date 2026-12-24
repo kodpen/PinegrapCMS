@@ -70,7 +70,7 @@ function test_workspace_change_names_who_sees()
 
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
-	pg_assert_contains('if (!$sees && ws_change_decision_private($type)) {', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ', $map, 'nor is the customer\'s name the card\'s title');
 }
 
 // A change that leaves the name as it is names the record it was made on; a
@@ -178,7 +178,7 @@ function test_workspace_change_names_points_in_the_decision()
 // The record an update is made on, by its name for a reader who may open it.
 function test_workspace_change_names_the_card_of_an_update()
 {
-	$source = pg_test_function_source('ws_change_reader_name');
+	$source = pg_test_function_source('ws_change_reader_record');
 
 	foreach (array("ws_note_for(\$viewer, \$id, 'view')", 'ws_note_group_reached($viewer, $id)', 'ws_can_read_channel($viewer, $channel)', "ws_flow_for(\$viewer, \$id, 'view')",
 		'ws_wtable_access($viewer, ', 'ws_can_edit_event($viewer, $record)', 'ws_change_allowed($viewer, $type, $id)') as $gate) {

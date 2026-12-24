@@ -48,7 +48,7 @@ function test_erp_settings_intros_cards_post_the_same_names()
 
 	// "form" names the template's form element, posted by none.
 	pg_assert_same(array(
-		'auto_receipts', 'doc', 'efatura_threshold', 'form', 'late_fee', 'reset', 'rules', 'stock_plan', 'submit', 'template',
+		'doc', 'efatura_threshold', 'form', 'late_fee', 'reset', 'rules', 'stock_plan', 'submit', 'template',
 	), erp_settings_intros_test_names('erp_settings.php'), 'ERP Settings posts the same names');
 }
 

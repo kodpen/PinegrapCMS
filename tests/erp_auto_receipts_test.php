@@ -207,6 +207,6 @@ function test_erp_auto_receipts_card_waits_for_the_writer()
 	}
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_settings.php');
-	pg_assert_contains('$auto_receipt_fields = $can_site_settings ? \'\' : erp_auto_receipts_fields();', $screen, 'the screen asks the module');
+	pg_assert_contains('$output_auto_receipts = $can_site_settings ? \'\' : erp_auto_receipts_card();', $screen, 'the screen asks the module');
 	pg_assert_contains("'auto_receipts' => array('#erp_auto_receipts_card'", $screen, 'a post of the card never reaches the template form');
 }

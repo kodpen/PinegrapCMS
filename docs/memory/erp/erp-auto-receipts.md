@@ -22,10 +22,10 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## Which methods are listed?
 - `pg_payment_method_values()`, so a module's provider shows by itself, and "Payment on delivery" beside "Bank transfer". An order stores both as `Offline Payment`; `erp_auto_receipt_method($payment_method, $on_account, $cod_on)` tells them apart by `pg_order_is_cod()`. Two entries, because one would change its meaning with the text message switch.
-- A currency is listed for a method only when the method can charge it (`pg_payment_method_takes_currency_decide()`).
+- A currency is listed for a method only when the method can charge it.
 
 ## What is left out, and why?
-- A gift card or store credit: no money comes in when it is spent; `erp_settle_gift_card()` settles that part.
+- A gift card or store credit: no money comes in when it is spent (`erp_settle_gift_card()`).
 - The customer's account: the order is a debt, nobody has paid yet.
 - A counter sale: the cashier picks the till and the receipt is written there (`includes/fn/local_order.php`).
 - A marketplace order: its money comes with the marketplace's payout.

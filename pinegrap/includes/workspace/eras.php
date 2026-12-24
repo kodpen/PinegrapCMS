@@ -488,6 +488,11 @@ function ws_channel_clear($viewer, $channel, $title = '')
     // What waited for an agent there cannot be answered any more.
     ws_agent_requests_freeze($channel_id, $last_id);
 
+    // Nor can the read receipts asked for there be given.
+    if (function_exists('ws_acks_freeze')) {
+        ws_acks_freeze($channel_id, $last_id);
+    }
+
     // What stayed unread is in the version before now: nobody is counted
     // unread for lines they can no longer see in front of them.
     db("UPDATE ws_channel_members SET last_read_id = GREATEST(last_read_id, " . (int) $last_id . ") WHERE channel_id = '" . $channel_id . "'");

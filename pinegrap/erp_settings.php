@@ -41,7 +41,6 @@ $doc_url = $self_url . (($doc === 'invoice') ? '' : '?doc=' . $doc);
 // Every field of the three forms is one value. One posted as an array counts
 // as not given: (string) read it as "Array" and saved that as the template.
 pg_request_single_values(array('rules', 'vat_net_withholding', 'vat_exemption_code', 'late_fee', 'late_fee_rate', 'late_fee_tax_rate', 'efatura_threshold', 'erp_efatura_web_threshold', 'erp_efatura_general_threshold', 'stock_plan', 'stock_plan_safety_days', 'stock_plan_cover_days', 'stock_plan_dead_days', 'reset', 'template'));
-pg_request_single_values(array('auto_receipts', 'erp_auto_receipts'));
 
 // The Site Settings dialog and screens are for role < 3. For them the
 // seller, the accounting rules, the late payment fee and the e-Fatura
@@ -60,6 +59,8 @@ $card_forms = array(
     'stock_plan' => array('#erp_stock_plan', lang('The Stock Planning settings were saved.')),
     'auto_receipts' => array('#erp_auto_receipts_card', lang('The automatic receipt settings were saved.')),
 );
+
+pg_request_single_values(array('auto_receipts'));
 
 foreach ($card_forms as $card => $card_form) {
 
@@ -344,21 +345,7 @@ if ($stock_plan_fields !== '') {
             </form>';
 }
 
-$output_auto_receipts = '';
-$auto_receipt_fields = $can_site_settings ? '' : erp_auto_receipts_fields();
-
-if ($auto_receipt_fields !== '') {
-    $output_auto_receipts = '
-            <form action="erp_settings.php" method="post" id="erp_auto_receipts_card" class="card my-7">
-                ' . get_token_field() . '
-                <input type="hidden" name="auto_receipts" value="1">
-                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Automatic receipts') . '</h2>
-                <div class="card-body">
-                    ' . $auto_receipt_fields . '
-                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
-                </div>
-            </form>';
-}
+$output_auto_receipts = $can_site_settings ? '' : erp_auto_receipts_card();
 
 if (!$can_site_settings && erp_late_fee_ready()) {
     $output_late_fee = '
@@ -430,7 +417,7 @@ if (!$can_site_settings) {
         $output_guides .= pg_accounting_guide_drawer($guide_card, (string) ($guide_face['name'] ?? ''), pg_accounting_guide_body($guide_entries));
     }
 
-    if ($auto_receipt_fields !== '') {
+    if ($output_auto_receipts !== '') {
         $output_guides .= pg_accounting_guide_drawer('auto-receipts', lang('Automatic receipts'), pg_accounting_guide_body(erp_auto_receipts_guide()));
     }
 }
