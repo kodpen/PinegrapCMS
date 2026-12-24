@@ -72,6 +72,18 @@
             return (data.labels && data.labels[key]) ? String(data.labels[key]) : fallback;
         }
 
+        // The stock note of product `p` as its page is drawn: its own
+        // message (markup), else "Out of stock" for one that cannot be
+        // bought for want of stock.
+        function stockNote(p, message) {
+            var note = String(message || '');
+            if (note.replace(/<[^>]*>|&nbsp;|\s/g, '') !== '' || String(p.out_of_stock) !== '1') return note;
+            return label('out_of_stock', 'Out of stock').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        }
+        data.products.forEach(function (p) {
+            p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
+        });
+
         // The address the refreshes post to, carrying the language a page
         // drawn in another language says it is in (<html data-pg-lang>), as
         // frontend.js adds it to the software's jQuery requests: api.php
@@ -675,6 +687,7 @@
                     // whatever the stock; the element bound to it shows the
                     // notice, which is empty while the variant is in stock.
                     p.out_of_stock_message = ('out_of_stock_notice' in p) ? p.out_of_stock_notice : '';
+                    p.out_of_stock_message = stockNote(p, p.out_of_stock_message);
                     // The price as the page draws it (__price_formatted,
                     // __price_range): the strike-through block while an
                     // offer lowers it, else the amount. price_formatted is
