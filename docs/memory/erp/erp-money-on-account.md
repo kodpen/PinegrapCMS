@@ -23,7 +23,7 @@ description: Money an ERP account holds that no document has taken (unallocated 
 - Aging's column is in the base currency like the rest of its row, at the average rate the money was booked at, with the foreign amount under it. No rate of today is used.
 
 ## Where is it shown?
-- `erp_aging.php` both sides and its CSV, both through `erp_aging_report()`. The amount is never taken off the total.
+- `erp_aging.php` both sides, its CSV and the API's aging report (`unallocated`), all through `erp_aging_report()`. The amount is never taken off the total.
 - Nobody sends a reminder by hand: the invoice screen only puts one off or resumes it.
 
 Tests: `tests/erp_money_on_account_test.php`, `tests/erp_overdue_money_held_test.php`.
