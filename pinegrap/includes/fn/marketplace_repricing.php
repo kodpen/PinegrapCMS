@@ -693,7 +693,7 @@ function mp_repricing_product_list_source($user, $params)
         'id' => 'map.id',
         'id_order' => 'asc',
         'select' => 'map.id, map.product_id',
-        'search' => array('columns' => array('products.short_description', 'products.name', 'map.remote_code')),
+        'search' => array('columns' => array_merge(pg_product_search_columns(), array('map.remote_code'))),
         'levels' => mp_repricing_product_list_sort()['sort_levels'],
         'rows' => function ($records) use ($account) {
             $listings = mp_repricing_listings($account, array_column($records, 'product_id'));
@@ -788,7 +788,7 @@ function mp_repricing_log_list_source($user, $params)
         'id_order' => 'desc',
         'select' => 'log.id, log.product_id, log.old_price, log.new_price, log.reason, log.sent, log.at,
             products.name, products.short_description, products.title',
-        'search' => array('columns' => array('products.short_description', 'products.name')),
+        'search' => array('columns' => pg_product_search_columns()),
         'levels' => array(array('sort' => 'time', 'order' => 'desc')),
         'rows' => function ($entries) {
             return array_map('mp_repricing_log_list_row', $entries);

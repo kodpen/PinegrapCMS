@@ -294,6 +294,14 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A calendar event that waits for being published
+	// (includes/fn/calendar_event_waits.php): the shared line for whoever may
+	// publish it, while it is unpublished.
+	if ($action == 'event_waits') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+		return pg_calendar_event_waits_visible($notification, $rights);
+	}
+
 	// A bulk campaign held because it was over a day late
 	// (includes/fn/campaign_hold.php): the shared line for whoever manages
 	// every campaign, manager and above; its maker's own line for them.
@@ -1135,6 +1143,22 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = $held_words['url'];
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'event_waits') {
+
+		// title is the event's name and reference_id its id; the words are
+		// made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+
+		$waits_words = pg_calendar_event_waits_display($notification);
+		$display['title']       = h($waits_words['title']);
+		$display['short']       = h($waits_words['short']);
+		$display['description'] = h($waits_words['description']);
+		$display['url']         = $waits_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-calendar-event';
 		$display['action']      = $action;
 
 	} elseif ($action == 'connection_stopped') {
@@ -1984,7 +2008,7 @@ function pg_notification_module($action)
 		return 'erp';
 	}
 
-	if (in_array($action, array('form_submited', 'new_comment', 'content_change', 'content_applied', 'content_dismissed', 'content_stale', 'prototype_comment', 'prototype_verdict'), true)) {
+	if (in_array($action, array('form_submited', 'new_comment', 'content_change', 'content_applied', 'content_dismissed', 'content_stale', 'prototype_comment', 'prototype_verdict', 'event_waits'), true)) {
 		return 'content';
 	}
 

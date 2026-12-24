@@ -51,6 +51,7 @@ function pg_notification_record_kinds()
         'connection'        => array('column' => 'reference_id', 'table' => 'connect_accounts', 'actions' => array('connection_stopped')),
         'membership'        => array('column' => 'reference_id', 'table' => 'contacts', 'actions' => array('membership_waits', 'membership_refused')),
         'launch_line'       => array('column' => 'reference_id', 'table' => 'launch_summary_lines', 'actions' => array('launch_answer')),
+        'calendar_event'    => array('column' => 'reference_id', 'table' => 'calendar_events', 'actions' => array('event_waits')),
     );
 
     foreach ($kinds as $name => $kind) {

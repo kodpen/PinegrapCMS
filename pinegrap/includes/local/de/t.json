@@ -8591,6 +8591,7 @@
     "The shipping label was created. Tracking number: {var:1}": "Das Versandetikett wurde erstellt. Sendungsnummer: {var:1}",
     "The shipping label {var:1} of order {var:2} was issued without collection: {var:3} will not be collected on delivery.": "Das Versandetikett {var:1} der Bestellung {var:2} wurde ohne Nachnahme ausgestellt: {var:3} wird bei der Lieferung nicht kassiert.",
     "The shipping method could not be found.": "Die Versandart wurde nicht gefunden.",
+    "The shipping methods cannot be read now. They will be asked for again when there is a connection.": "Die Versandarten können gerade nicht geladen werden. Sie werden erneut abgefragt, sobald eine Verbindung besteht.",
     "The shipping rate must be an amount, 0 for free shipping, or empty.": "Der Versandpreis muss ein Betrag, 0 für kostenlosen Versand oder leer sein.",
     "The shirt is too small.": "Das Hemd ist zu klein.",
     "The shoot": "Das Shooting",

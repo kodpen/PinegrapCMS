@@ -51,10 +51,13 @@ function erp_profitability_figures()
 }
 
 /**
- * An order's profit split over its lines. Pure.
+ * An order's profit split over its lines. A gift card's line is no sale: it
+ * takes no revenue and no goods' cost, and its share of the fees is on a row of
+ * no product. Pure.
  *
  * @param array $profit      erp_order_profit row: order_id, channel, state, revenue, cost_*, net
- * @param array $lines       the order's lines: id, product_id, quantity, weight (the line's gross)
+ * @param array $lines       the order's lines: id, product_id, quantity, weight (the line's gross),
+ *                           gift_card
  * @param array $item_costs  order_item_id => the product cost of the line's own row (item:<id>)
  * @return array  one row per line: order_id, product_id, channel, state, quantity, the figures
  */
@@ -82,8 +85,26 @@ function erp_profitability_split($profit, $lines, $item_costs)
 
     $shares = array();
 
-    foreach (array('revenue', 'cost_payment', 'cost_marketplace', 'cost_shipping', 'cost_other') as $figure) {
-        $shares[$figure] = erp_allocate((int) ($profit[$figure] ?? 0), $weights);
+    // A gift card is no sale: the revenue and the goods' cost are the other
+    // lines', and the card bears its share of the order's fees alone, on the
+    // row of no product. An order of cards alone has nobody else to bear them.
+    $cards = array();
+
+    foreach ($lines as $index => $line) {
+        if (!empty($line['gift_card'])) {
+            $cards[$index] = true;
+            $lines[$index] = array('id' => 0, 'product_id' => 0, 'quantity' => 0) + $line;
+        }
+    }
+
+    $goods = (count($cards) < count($lines)) ? array_diff_key($weights, $cards) : $weights;
+
+    if (array_sum($goods) <= 0) {
+        $goods = array_fill_keys(array_keys($goods), 1);
+    }
+
+    foreach (array('revenue' => $goods, 'cost_payment' => $weights, 'cost_marketplace' => $weights, 'cost_shipping' => $weights, 'cost_other' => $weights) as $figure => $by) {
+        $shares[$figure] = erp_allocate((int) ($profit[$figure] ?? 0), $by);
     }
 
     // Product cost: a line's own row first, the rest by weight over the lines
@@ -93,13 +114,13 @@ function erp_profitability_split($profit, $lines, $item_costs)
     $own = array();
     $rest_weights = array();
 
-    foreach ($lines as $index => $line) {
+    foreach (array_intersect_key($lines, $goods) as $index => $line) {
         $id = (int) ($line['id'] ?? 0);
 
         if (($id > 0) && array_key_exists($id, (array) $item_costs)) {
             $own[$index] = (int) $item_costs[$id];
         } else {
-            $rest_weights[$index] = $weights[$index];
+            $rest_weights[$index] = $goods[$index];
         }
     }
 
@@ -119,7 +140,7 @@ function erp_profitability_split($profit, $lines, $item_costs)
             $product[$index] += $amount;
         }
     } elseif ($left !== 0) {
-        foreach (erp_allocate($left, $weights) as $index => $amount) {
+        foreach (erp_allocate($left, $goods) as $index => $amount) {
             $product[$index] += $amount;
         }
     }
@@ -137,7 +158,12 @@ function erp_profitability_split($profit, $lines, $item_costs)
         );
 
         foreach (array('revenue', 'cost_product', 'cost_payment', 'cost_marketplace', 'cost_shipping', 'cost_other') as $figure) {
-            $row[$figure] = (int) $shares[$figure][$index];
+            $row[$figure] = (int) ($shares[$figure][$index] ?? 0);
+        }
+
+        // A card that bears nothing has no row.
+        if (isset($cards[$index]) && !array_filter(array_intersect_key($row, $shares))) {
+            continue;
         }
 
         $row['net'] = $row['revenue'] - $row['cost_product'] - $row['cost_payment'] - $row['cost_marketplace']
@@ -712,6 +738,7 @@ function erp_profitability_report($from, $to, $channel = '')
 
     $rows = array();
     $product_ids = array();
+    $order_count = 0;
 
     foreach (array_chunk($profits, ERP_PROFITABILITY_CHUNK) as $chunk) {
         $ids = array();
@@ -725,13 +752,13 @@ function erp_profitability_report($from, $to, $channel = '')
 
         $items = array();
 
-        foreach ((array) db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
                 order_items.recurring_start_date, products.start AS product_start
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . implode(',', $ids) . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC") as $item) {
+            ORDER BY order_items.id ASC")) as $item) {
             $items[(int) $item['order_id']][] = $item;
         }
 
@@ -755,7 +782,12 @@ function erp_profitability_report($from, $to, $channel = '')
         foreach ($chunk as $profit) {
             $order_id = (int) $profit['order_id'];
 
-            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id] ?? array(), $item_costs[$order_id] ?? array()) as $row) {
+            $order_rows = erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id] ?? array(), $item_costs[$order_id] ?? array());
+
+            // An order of gift cards alone has no row and is no sale to count.
+            $order_count += $order_rows ? 1 : 0;
+
+            foreach ($order_rows as $row) {
                 $rows[] = $row;
             }
         }
@@ -787,7 +819,7 @@ function erp_profitability_report($from, $to, $channel = '')
         'channel' => $channel,
         'groups' => $groups,
         'totals' => erp_profitability_totals($groups),
-        'orders' => count($profits),
+        'orders' => $order_count,
         'capped' => $capped,
         'products' => $products,
         'uncomputed' => ($channel === '') ? $uncomputed : 0,
@@ -802,9 +834,9 @@ function erp_profitability_report($from, $to, $channel = '')
  *
  * @param int       $order_date     Unix time the order was placed
  * @param array     $items          order_items rows: id, product_id, quantity, price, tax_total,
- *                                  recurring_payment_period, recurring_start_date, product_start
+ *                                  recurring_payment_period, recurring_start_date, product_start, gift_card
  * @param bool|null $clearcommerce  See erp_order_charged_items()
- * @return array  list of id, product_id, quantity, weight (the line's gross)
+ * @return array  list of id, product_id, quantity, weight (the line's gross), and gift_card on a gift card's line
  */
 function erp_profitability_lines($order_date, $items, $clearcommerce = null)
 {
@@ -816,7 +848,7 @@ function erp_profitability_lines($order_date, $items, $clearcommerce = null)
             'product_id' => (int) $item['product_id'],
             'quantity' => (float) $item['quantity'],
             'weight' => erp_order_profit_line_gross($item),
-        );
+        ) + (!empty($item['gift_card']) ? array('gift_card' => true) : array());
     }
 
     return $lines;
@@ -964,7 +996,7 @@ function erp_profitability_workbook($report, $accounts, $path)
 
     foreach ($report['groups'] as $group) {
         $name = erp_profitability_product_name($group, $report['products']);
-        $state = ((int) $group['incomplete'] > 0) ? lang('Incomplete') : (((int) $group['estimate'] > 0) ? lang('Estimate') : '');
+        $state = ((int) $group['incomplete'] > 0) ? lang('Incomplete') : (((int) $group['estimate'] > 0) ? lang('Estimated') : '');
         $product_rows[] = array_merge(array(
             (string) $name['sku'],
             (string) $name['title'],

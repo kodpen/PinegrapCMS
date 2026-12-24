@@ -1058,6 +1058,14 @@ function pg_privacy_erase_tables()
         'audit_log' => array('find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
+        // What flows hold of the person (includes/fn/privacy_flows.php): the
+        // events and starts no run has taken yet go, their runs still going
+        // are cancelled, and every run about them stays without its names
+        // and values. Before the records that find them.
+        'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        'ws_flow_runs'                 => array('find' => array('id' => 'flow_run_ids'), 'action' => 'anonymise', 'fields' => array('subject_type' => '', 'subject_id' => 0, 'context' => '')),
         // The Data table rows a flow added for the person's submissions
         // carry a copy of the answers: they go with them, out of the table
         // (_pg_privacy_erase_apply_ws_wtable_added()) and out of its bin.
@@ -1370,6 +1378,10 @@ function pg_privacy_erase_labels()
         'cart_quotes'                  => lang('Cart quotes'),
         'privacy_requests'             => lang('Privacy requests'),
         'audit_log'                    => lang('Audit trail'),
+        'ws_events_in'                 => lang('Events waiting for flows'),
+        'ws_scheduled_queue'           => lang('Queued starts of flows'),
+        'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_flow_runs'                 => lang('Flow runs, emptied of names and values'),
         'ws_wtable_added'              => lang('Data table rows a flow added for the submissions'),
         'ws_wtable_bin_added'          => lang('Deleted Data table rows a flow had added for the submissions'),
         'record_revisions'             => lang('Item revisions'),
@@ -2713,6 +2725,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     // rules build too: it looks through the whole trail.
     $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
     $scope['erp_audit_ids'] = array_keys($trail['changes']);
+
+    // So is what the flows hold of them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+    $scope = pg_privacy_flow_scope($scope);
     $result['erp_audit_left'] = $trail['left'];
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['tables'] = pg_privacy_erase_run($scope, false);
