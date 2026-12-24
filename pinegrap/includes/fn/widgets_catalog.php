@@ -6325,6 +6325,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     foreach (array_keys(_civ_list_part_marks()) as $_civ_list_source) _civ_list_part_mark($tree_decoded, $_civ_list_source);
     $split = _split_widget_tree($tree_decoded);
 
+    // Without a product the layout drawn below is thrown away for the message
+    // area alone, and its Messages node has used up the refusal of the Add to
+    // Cart that sent the buyer back here: kept for that area.
+    $_civ_refusal = '';
+    if (!$_civ_pre_p && !pg_sw_messages_held_back()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+        $_civ_refusal = pg_catalog_refusal_pending($_SESSION['software']['liveforms']['catalog_detail'][0] ?? null);
+    }
+
     if ($split['loop_children'] === null) {
         // No loop_area → render the whole tree as the per-product template.
         $loop_template = trim(_render_tree_node($tree_decoded, 0, 0));
@@ -7608,8 +7617,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // opened from old e-mails, in a tab with nothing to go back to.
     if (!$p) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
+        if ($_civ_refusal !== '') {
+            // Read in place of the not-found message, by this visitor alone.
+            $_civ_lf = new liveform('catalog_detail');
+            $_civ_lf->mark_error('product_id', $_civ_refusal, false);
+            pg_page_cache_personal('message');
+        }
         return '<div class="pg-sw-civ-not-found">'
-             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', h($not_found_message), 'warning', pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0)))
+             . _pg_sw_render_message_only($tree_decoded, 'catalog_detail', ($_civ_refusal !== '') ? '' : h($not_found_message), 'warning', pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0)))
              . '</div>';
     }
 

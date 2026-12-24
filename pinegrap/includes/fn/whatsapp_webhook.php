@@ -553,9 +553,12 @@ function pg_whatsapp_inbox_receive($event, $now)
 
     $inbox_id = (int) mysqli_insert_id(db::$con);
 
-    create_notification(pg_whatsapp_inbox_notice($inbox_id, $event));
+    $notification_id = (int) create_notification(pg_whatsapp_inbox_notice($inbox_id, $event));
 
-    pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);
+    $ingested = pg_whatsapp_inbox_to_channel($event, $contact_id, $at, $now);
+
+    // After the conversation: only it knows whether its holder was told.
+    pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event, is_array($ingested) && !empty($ingested['told']));
 
     // Flows that start on "A WhatsApp message arrived", and the API's
     // webhooks; the payload names the message's type as type.
@@ -569,6 +572,101 @@ function pg_whatsapp_inbox_receive($event, $now)
     }
 
     return true;
+}
+
+/**
+ * Whether a received message is something the customer wrote or sent. A
+ * reaction, a correction or a deletion of a message sent before and
+ * WhatsApp's own lines (a changed number) ring in the bell and wake no
+ * device. Pure.
+ *
+ * @param string $kind pg_whatsapp_webhook_events()'s kind
+ * @return bool
+ */
+function pg_whatsapp_inbox_wakes($kind)
+{
+    return !in_array((string) $kind, array('reaction', 'edit', 'revoke', 'system'), true);
+}
+
+/**
+ * Wakes the devices of whoever sees the bell row of a customer's message:
+ * once for a burst, again for a message an hour later while the first is
+ * unread (pg_notice_wakes()). Nobody by this row when the holder of the
+ * conversation is told of the same message; the row is then marked for the
+ * bell alone, so that the holder's own wake-up does not draw it as well.
+ *
+ * @param int   $notification_id the bell row
+ * @param int   $inbox_id        the whatsapp_inbox row
+ * @param array $event           pg_whatsapp_webhook_events()'s message
+ * @param bool  $holder_told
+ */
+function pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event, $holder_told)
+{
+    if ((int) $notification_id <= 0) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+    if ($holder_told || !pg_whatsapp_inbox_wakes($event['kind'])) {
+        db_q("UPDATE notifications SET send_to = ? WHERE id = ?", array(PG_NOTICE_BELL_ONLY, (int) $notification_id));
+
+        return;
+    }
+
+    $earlier = null;
+
+    pg_push_enqueue_notification(array(
+        'id'      => (int) $notification_id,
+        'action'  => 'whatsapp_message',
+        'form_id' => (int) $inbox_id,
+    ), function ($user_id) use (&$earlier, $notification_id, $inbox_id, $event) {
+        if ($earlier === null) {
+            $earlier = pg_whatsapp_inbox_earlier_notices($notification_id, $inbox_id, $event);
+        }
+
+        $unread = array();
+
+        foreach ($earlier as $row) {
+            if (!pg_notification_is_read($row, $user_id)) {
+                $unread[] = (int) $row['timestamp'];
+            }
+        }
+
+        return pg_notice_wakes($unread, time());
+    });
+}
+
+/**
+ * The bell rows of the same sender's messages before this one, without those
+ * for the bell alone: they woke nobody.
+ *
+ * @param int   $notification_id
+ * @param int   $inbox_id
+ * @param array $event pg_whatsapp_webhook_events()'s message
+ * @return array[] id, timestamp, readed
+ */
+function pg_whatsapp_inbox_earlier_notices($notification_id, $inbox_id, $event)
+{
+    // A user known only by a WhatsApp username has no number.
+    $sender = ((string) $event['from'] !== '')
+        ? "from_number = '" . e((string) $event['from']) . "'"
+        : "from_user_id = '" . e((string) $event['from_user_id']) . "'";
+
+    $ids = (array) db_values("SELECT id FROM whatsapp_inbox
+        WHERE " . $sender . " AND id < " . (int) $inbox_id . "
+        ORDER BY id DESC
+        LIMIT 200");
+
+    if (!$ids) {
+        return array();
+    }
+
+    // form_id is a varchar column: compared as the strings it holds.
+    return (array) db_items("SELECT id, timestamp, readed FROM notifications
+        WHERE action = 'whatsapp_message' AND id < " . (int) $notification_id . "
+            AND form_id IN ('" . implode("', '", array_map('intval', $ids)) . "')
+            AND send_to <> '" . e(PG_NOTICE_BELL_ONLY) . "'");
 }
 
 /**

@@ -111,6 +111,7 @@
 - erp-export-direction-and-dates.md: ERP Export screen — which formats take a direction, how its typed dates are read, who gets the receipts file, the record limit warning
 - erp-file-map-features.md: Where ERP work lives, part 2: stock, accountant pack, period lock, expenses, reports, rules, quotes, purchase orders, recurring documents, prices, cheques, bank statements, storefront, CSV.
 - erp-file-map.md: Where ERP work lives, part 1: the core (entry, money, ledger, accounts, settlement, orders, invoices, waybills, documents, aging, e-documents, API seam). Part 2: erp-file-map-features.md.
+- erp-free-over-allocated.md: Money a return left on an ERP invoice: "more than the invoice asks for" on the receipt and the invoice, the button that frees it for a later invoice, what bounds it (#19117)
 - erp-fx-rate-on-a-document.md: Which exchange rate a saved foreign-currency form takes (empty box, typed, a recorded rate shown again on edit), how its source is shown, and the rate bounds of an expense [decision: decisions-made-schema-64.md]
 - erp-fx-rate-typed-check.md: What an ERP Exchange Rate box takes (one number, one decimal separator), which forms ask erp_fx_rate_typed_ok() before erp_fx_rate_in(), and why amounts keep erp_typed_number_ok() (#16649)
 - erp-fx-square-account.md: An ERP account kept in a foreign currency and at zero in it has no home currency balance: when the difference is written, on which date, what takes it back, the press for an old one [decision: decisions-made-product-317.md]
@@ -133,7 +134,7 @@
 - erp-isbasi-internet-sale.md: What an internet sale adds to the İşbaşı SimpleInv body: the e-Arşiv block, the payment date format, the carrier and its title, the payment type codes.
 - erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes. [decision: decisions-made-product-208.md]
 - erp-isbasi-poll-documents-screens.md: İşbaşı poll status mapping, fetch_document pitfalls and the e-Arşiv portal printer, taking a document back, the invoice card and list column, the edoc_changed event, 4.62 schema.
-- erp-isbasi-product-card.md: How İşbaşı keeps a product card per item code and reads the withholding from it, and why a withholding line's item code names its withholding (2026-11-17).
+- erp-isbasi-product-card.md: How İşbaşı keeps a product card per item code and reads the withholding from it; a product's code there is PG-<id>, never the SKU or its image block; the one-time "new card" note on the invoice
 - erp-isbasi-sales-return.md: The İşbaşı sales return endpoint and body found in the test environment (2026-11-17), why the driver still sends no return, and what Logo was asked.
 - erp-kept-pdf-replaced.md: When the kept PDF of an issued ERP invoice is replaced (Move to today, the buyer repair form) and why it never is while the object store does not answer (PR #17596)
 - erp-late-fee-hunt.md: Bug hunt of the ERP late payment fee (includes/erp/late_fee.php, the Late payment fee card): the typed percent fixed, what read clean
@@ -144,6 +145,7 @@
 - erp-line-product-code.md: The product's code (Product ID / SKU) under a line's name on the ERP papers and screens: the template field product_code, where it is read from, when a line prints none (#19416)
 - erp-line-quantity-places.md: Line quantities are priced at the four places they are stored with: erp_quantity_round(), erp_decimal_units() (float units, 32-bit safe), the editor's quantityRound(), the e-invoice inbox fold.
 - erp-line-total-and-rate-rounding.md: Line totals and rates round half away from zero on the exact product of the written decimals (erp_multiply_units(), #1243): every PHP version and width, the editor, the checkout (#1329).
+- erp-line-unit-shown.md: The unit's name beside every quantity of an ERP document line, on screens, papers and the customer's quote page: one rule, its language, long names, a shop's own template, what prints none (#19488)
 - erp-list-edit-screen-pattern.md: How ERP list and add/edit screens are built (list table driver, separate edit pages, liveform fields, menu highlight), which lists stay plain tables and how they sort, list filters.
 - erp-list-invoice-date-range.md: ERP > Invoices read for a date range: Start and End by the issue date, how the days are read, what follows them (count, e-Document badges, Excel file, bulk action), where the range is kept
 - erp-list-screens-look.md: Expenses, Expense Categories, Cheques and Bank Statements in look A (E2): look cards and titles, the figures recipe, erp-list-card, cell width classes, field widths
@@ -157,6 +159,7 @@
 - erp-manual-invoice-issue-checks.md: What issuing a typed ERP invoice draft checks again: the e-document buyer on the account card (not the draft's copy), a delivery note's account and side, the enabled currency.
 - erp-module-basics.md: ERP module switch and gate areas, the four permission columns, defensive constants, why tables always install, step names, menu slot 22 and titles, naming traps, where open ERP work is tracked.
 - erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
+- erp-money-on-account.md: Money an ERP account holds that no document has taken: how it is measured per currency, when it stops the overdue reminder, where Aging and the invoice screen show it [decision: here]
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
 - erp-money-screens-hunt.md: The bug hunt of the ERP Expenses, Bank statements, Purchase orders and Quotes list screens (2026-12-10): three silent list limits fixed, what was read clean and what was left
 - erp-negative-price-lines.md: An order line of a product priced below zero: how the checkout, the ERP invoice, ERP returns and Paraşüt treat it (Paraşüt refuses it, #1297), and where such a line can still come from
@@ -227,6 +230,7 @@
 - erp-parasut-legacy-stale-ids.md: Legacy Paraşüt buttons on an order keeping the id of a record deleted on Paraşüt's screen: read first, a 404 naming it as not found left out and its id cleared, any other answer refused (#1544)
 - erp-parasut-legacy-token-401.md: The order screen's Paraşüt buttons, inbox and VKN lookup renew a token Paraşüt answers 401 for while the cache still holds it: forget, renew once, send again (#7569)
 - erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part [decision: here]
+- erp-parasut-product-card-code.md: The code of a new Paraşüt product card is the SKU; a card refused with its code is asked for once more without it; the SKU behind the name on an invoice line
 - erp-parasut-product-card-not-opened.md: An invoice line whose own Paraşüt card is not opened is refused in Paraşüt's words; the default product/service takes only lines without a product (erp_edoc_parasut_line_product_pick(), #1631)
 - erp-parasut-product-card-opening-stock.md: The stock a tracked Paraşüt product card opens with: Pinegrap's count plus the units the documented sale already took out of it (#1630); what each caller adds, and the orders still counted out twice
 - erp-parasut-product-card.md: The Paraşüt product card of a Pinegrap product (parasut_sync_product()): who opens it, what the create sends, the price's currency (#1631), why no stock_updates follows (#1517)

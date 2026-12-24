@@ -21,6 +21,9 @@ module: payments
 - PayPal is only asked about an amount due today, so no return is waited for and the visitor goes back to the checkout page.
 - Asked twice: before anything is written, from the order's lines and shipping (`pg_payment_express_order_due()`), and in `submit_order()` once the total with its discounts and gift cards is known.
 
+## Which cart does it pay?
+- What is paid is the cart the payment was started for: `pg_payment_express_refusal()` asks `pg_payment_checkout_methods()`, which decides it for the checkout page too, and compares the total kept with the token (`paypal_express_totals`). Otherwise nothing is charged and the visitor is told.
+
 ## A visitor who was at PayPal while the shop updated to 2026.11.0?
 - The session holds no `paypal_express` key at all. The return goes on only with an amount due and a token: PayPal is asked about that token. Once the key is there, for whichever order, only a kept token counts.
 

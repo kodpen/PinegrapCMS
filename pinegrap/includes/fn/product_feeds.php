@@ -274,6 +274,28 @@ function pg_product_feed_image_extension($url)
     return ($dot === false) ? '' : strtolower(substr($path, $dot + 1));
 }
 
+// The pictures of an item a feed takes, by the kinds of file it names
+// ($types). A picture on another site often has no extension in its address
+// (images.example.com/photo-1523?w=800): it goes out unless its extension is
+// that of another kind of file, because the software does not open it to look.
+function pg_product_feed_images($item, $types)
+{
+    $outside = isset($item['outside_image_urls']) ? (array) $item['outside_image_urls'] : array();
+    $images = array();
+
+    foreach ($item['image_urls'] as $image_url) {
+        $extension = pg_product_feed_image_extension($image_url);
+
+        if (in_array($extension, $types, true)
+            || (in_array($image_url, $outside, true)
+                && !preg_match('/^(?:jpe?g|jpe|jfif|png|gif|webp|avif|bmp|tiff?|hei[cf]|svgz?|ico|psd|pdf|html?|mp4|m4v|webm|mov|zip)$/D', $extension))) {
+            $images[] = $image_url;
+        }
+    }
+
+    return $images;
+}
+
 // ---------------------------------------------------------------------------
 // Catalog structure
 // ---------------------------------------------------------------------------
@@ -465,18 +487,19 @@ function pg_product_feed_item($product, $extra, $site)
     $detail_page = (string) $site['detail_page'];
 
     $image_urls = array();
+    $outside_image_urls = array();
 
     foreach (array_merge(array(isset($product['image_name']) ? $product['image_name'] : ''), isset($extra['gallery']) ? (array) $extra['gallery'] : array()) as $file_name) {
-        $file_name = trim((string) $file_name);
+        $image_url = pg_product_picture_url($file_name, $base_url);
 
-        if ($file_name === '') {
+        if (($image_url === '') || in_array($image_url, $image_urls, true)) {
             continue;
         }
 
-        $image_url = $base_url . encode_url_path($file_name);
+        $image_urls[] = $image_url;
 
-        if (!in_array($image_url, $image_urls, true)) {
-            $image_urls[] = $image_url;
+        if (pg_product_picture_outside($file_name) !== '') {
+            $outside_image_urls[] = $image_url;
         }
     }
 
@@ -542,6 +565,7 @@ function pg_product_feed_item($product, $extra, $site)
         'description'             => ($description !== '') ? $description : $title,
         'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
         'image_urls'              => $image_urls,
+        'outside_image_urls' => $outside_image_urls,
         'price'                   => $price,
         'sale_price'              => $sale_price,
         'sale_window'             => ($sale_price === null) ? null : pg_product_feed_sale_window(isset($extra['sale_end']) ? $extra['sale_end'] : '', time()),
@@ -615,25 +639,34 @@ function pg_product_feed_market_for($market_id, $markets, $rates, $base)
         'currency' => $code,
         'rate'     => $rate,
         'rounding' => function_exists('pg_market_rounding_code') ? pg_market_rounding_code($markets[$market_id]['rounding']) : 'none',
-        // The currency's smallest unit in hundredths; a market in the base
-        // currency keeps its prices as typed, as the cart does.
-        'step'     => ($code === $base) ? 1 : pg_currency_minor_step($code),
+        // The currency's smallest unit in hundredths, as the cart counts.
+        'step'     => pg_currency_minor_step($code),
     );
 }
 
 // A product's price and sale price (base minor units, sale null for none) as
-// the feed's market charges them. No market: as they are. In a market the
+// the feed's market charges them. No market: as they are, in whole units
+// where the shop's own currency has no decimals. In a market the
 // price is the product's fixed price there, else the base price at the rate
 // rounded by the market's rule (pg_market_price_minor(), as the cart and the
 // site print it). An offer's saving is converted at the rate, as the cart
 // converts an offer's amount, and taken off that price; it is a sale price
-// only while it stays above 0 and below the price. Pure.
+// only while it stays above 0 and below the price.
 function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
 {
     $price = (int) $price;
 
     if (!is_array($market)) {
-        return array('price' => $price, 'sale_price' => ($sale_price === null) ? null : (int) $sale_price);
+        $own_step = pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+        $own_price = (int) pg_round_to_step($price, $own_step);
+        $own_sale = ($sale_price === null) ? null : (int) pg_round_to_step((int) $sale_price, $own_step);
+
+        // Rounding may leave nothing of the saving.
+        if (($own_step > 1) && ($own_sale !== null) && (($own_sale <= 0) || ($own_sale >= $own_price))) {
+            $own_sale = null;
+        }
+
+        return array('price' => $own_price, 'sale_price' => $own_sale);
     }
 
     $step = (int) ($market['step'] ?? 1);
@@ -688,13 +721,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';
@@ -775,13 +802,7 @@ function pg_product_feed_google_row($item, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';

@@ -2035,10 +2035,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // next query into "product_id = ''", which MySQL reads as 0 and which
     // matches every row that belongs to no product — page forms, and since
     // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
+    // gone has no form left, only what the buyer answered.
+    $product_id = max(0, (int) $product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
@@ -2061,7 +2059,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
         FROM form_fields
 
-        WHERE (product_id = ?) AND (form_type = 'product')
+        WHERE (product_id = ?) AND (product_id > 0) AND (form_type = 'product')
 
         ORDER BY sort_order";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
@@ -2593,7 +2591,8 @@ function get_form_review_info($properties)
                 . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
-            $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
+            // Product 0 would match the forms that belong to no product.
+            $sql_field_where = "product_id = '" . (int) $product_id . "' AND product_id > 0 AND form_type = 'product'";
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             break;
     }
@@ -2802,10 +2801,16 @@ function send_user_to_login_home()
     $user = validate_user();
     // get home page name, '' for one this user cannot open now
     $home_page_name = pg_user_start_page_name($user['id'], $user['role'], $user['home']);
-    // if there is a send to, then forward user to the send to; not to the
-    // site's own page after the sign-in while it is closed to this user
-    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $_REQUEST['send_to'])) {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));
+    // if there is a send to, then forward user to the send to; a page that
+    // refused the visitor only when this account may open it, and the site's
+    // own page after the sign-in only while it is not closed to this user
+    $send_to = '';
+    if ((isset($_REQUEST['send_to']) == true) && ($_REQUEST['send_to'] != '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+        $send_to = pg_sign_in_landing($_REQUEST['send_to'], $user['id']);
+    }
+    if (($send_to != '') && !pg_sign_in_site_page_closed($user['id'], $user['role'], $send_to)) {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         exit();
         // else if user has a home page, then forward user to that page; not
         // when the country restriction keeps the user to the control panel,

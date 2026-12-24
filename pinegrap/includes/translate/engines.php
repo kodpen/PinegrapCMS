@@ -249,14 +249,39 @@ function pg_tr_browser_pages_html()
    --------------------------------------------------------------------------- */
 
 /**
- * The fixed parts of a text: data tokens the renderer fills in, and the
- * placeholders of the language file.
+ * The patterns of the fixed parts of a text, for a /u pattern: a field the
+ * renderer or an e-mail fills in, with its format (^^date^^%%d.m.Y%%), and a
+ * placeholder of the language file. A form's owner names its fields, so a
+ * name may hold spaces and letters of any script (^^Full Name^^). In a text
+ * with a field, the marks of a block drawn only while the field has a value
+ * ("[[Dear ^^name^^||Hello]]") are fixed too: with one of them lost, the
+ * e-mail would print the rest.
+ *
+ * @param string $text
+ * @return array of pattern fragments
+ */
+function pg_tr_token_patterns($text)
+{
+    $patterns = array(
+        '\^\^[^\^\r\n<>]+\^\^(?:%%[^%]*%%)?',
+        '\{(?i:[a-z_]+)(?::[0-9]+)?(?:\|(?i:[a-z]))?\}',
+    );
+
+    if (preg_match('/\[\[.*?\^\^.*?\]\]/s', (string) $text)) {
+        array_push($patterns, '\[\[', '\]\]', '\|\|');
+    }
+
+    return $patterns;
+}
+
+/**
+ * The fixed parts of a text (pg_tr_token_patterns()), in order.
  */
 function pg_tr_tokens_of($text)
 {
-    preg_match_all('/\^\^[a-z0-9_]+\^\^(?:%%[^%]*%%)?|\{[a-z_]+(?::[0-9]+)?(?:\|[a-z])?\}/i', (string) $text, $matches);
+    preg_match_all('/' . implode('|', pg_tr_token_patterns($text)) . '/u', (string) $text, $matches);
 
-    return $matches[0];
+    return $matches[0] ?? array();
 }
 
 /**
@@ -309,7 +334,8 @@ function pg_tr_keep_patterns($keep_terms)
  * A text split into pieces: the runs of words an engine translates and the
  * fixed pieces (tags, tokens) that are put back around its answers.
  *
- * An inline text is split at every tag; a plain text only at its tokens. A
+ * An inline text is split at every tag, a plain text at its line breaks; both
+ * at their tokens. A
  * run of whitespace alone is a fixed piece.
  *
  * @param string $text   normalised text
@@ -318,13 +344,13 @@ function pg_tr_keep_patterns($keep_terms)
  */
 function pg_tr_runs_split($text, $format = 'text', $keep_terms = array())
 {
-    $fixed = array(
-        '\^\^(?i:[a-z0-9_]+)\^\^(?:%%[^%]*%%)?',
-        '\{(?i:[a-z_]+)(?::[0-9]+)?(?:\|(?i:[a-z]))?\}',
-    );
+    $fixed = pg_tr_token_patterns($text);
 
     if ($format === 'inline') {
         array_unshift($fixed, '<[^>]+>');
+    } else {
+        // The lines of a plain text (an e-mail's body) stay its lines.
+        $fixed[] = '\n+';
     }
 
     // Glossary terms that are never translated are fixed pieces too.

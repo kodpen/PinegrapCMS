@@ -2565,6 +2565,9 @@ function parasut_currency_code($currency)
  * the card ends below Pinegrap's count by that order's units. Which earlier
  * orders will ever be documented at Paraşüt cannot be told here.
  *
+ * The card's code is the SKU (products.name), whole: a cut one could be
+ * another product's. products.code is the image block, never sent.
+ *
  * A card opened for an invoice line takes that line's VAT rate ($vat_rate):
  * the line is what the sale charged, and a catalogue rate Paraşüt no longer
  * takes (18 %) would make it refuse the card and stop the invoice. A caller
@@ -2601,11 +2604,16 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
 
     $attributes = [
         'name' => $product['short_description'] ?: ($product['name'] ?: lang('No Product Name')),
+        'code' => trim((string) $product['name']),
         'list_price' => round($product['price'] / 100, 2),
         'currency' => $currency_code,
         'vat_rate' => $rate,
         'inventory_tracking' => $track_stock,
     ];
+
+    if ($attributes['code'] === '') {
+        unset($attributes['code']);
+    }
 
     if (($currency_code === '') || !isset($product['price'])) {
         unset($attributes['list_price'], $attributes['currency']);
@@ -2616,6 +2624,29 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
     }
 
     return $attributes;
+}
+
+/**
+ * The create to try again after Paraşüt refused a product card: the same
+ * card without its code, or null when there is nothing to try. Which codes
+ * Paraşüt takes (their length, one already on another card) is not known
+ * here, and a code must not stop the invoice; a card refused for anything
+ * else is refused again, in Paraşüt's words for it. Only a refusal (400,
+ * 422) is tried again: after no answer or a 5xx the card may be there.
+ *
+ * @param array $body    The body of the refused POST products
+ * @param array $result  _parasut_request()'s answer to it
+ * @return array|null
+ */
+function parasut_product_body_without_code($body, $result)
+{
+    if (!in_array((int) ($result['http_code'] ?? 0), array(400, 422), true) || !isset($body['data']['attributes']['code'])) {
+        return null;
+    }
+
+    unset($body['data']['attributes']['code']);
+
+    return $body;
 }
 
 /**
@@ -2874,6 +2905,11 @@ function parasut_sync_product($product_id, $token, $taken_out = 0, $vat_rate = n
     ];
 
     $api_result = _parasut_request('POST', _parasut_prefix() . '/products', $body, $token);
+    $without_code = parasut_product_body_without_code($body, $api_result);
+
+    if ($without_code !== null) {
+        $api_result = _parasut_request('POST', _parasut_prefix() . '/products', $without_code, $token);
+    }
 
     if (!in_array($api_result['http_code'], [200, 201]) || empty($api_result['body']['data']['id'])) {
         return ['success' => false, 'parasut_product_id' => null, 'track_stock' => $track_stock, 'error' => _parasut_extract_error($api_result)];

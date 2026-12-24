@@ -5684,8 +5684,12 @@ function ws_api_approvals_list($params)
         $where[] = "a.record_id = '" . (int) $params['task_id'] . "'";
     }
 
+    // One asked for before the conversation was cleared is kept, but takes no
+    // answer any more: it is listed with the rest, not among the open ones.
+    $live = ($state === 'open') ? ws_approvals_live_join_sql() : '';
+
     $rows = db_items("SELECT a.* FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id
+        INNER JOIN ws_messages m ON m.id = a.message_id" . $live . "
         WHERE " . implode(' AND ', $where) . "
         ORDER BY a.id DESC LIMIT " . max(1, $limit));
     $rows = is_array($rows) ? $rows : array();
@@ -6247,6 +6251,7 @@ function ws_api_task_detail_schema()
  * The newest approval request about a task that still waits for an answer,
  * in a channel the owner may read; null when none. One whose deadline has
  * passed is not waiting any more, though the hourly look has not closed it.
+ * Nor is one asked for before its channel's conversation was cleared.
  *
  * @param array $viewer
  * @param array $task
@@ -6259,7 +6264,7 @@ function ws_api_task_waiting_approval($viewer, $task)
     }
 
     $rows = (array) db_items("SELECT a.id, a.message_id, a.channel_id, a.title, a.closes_at FROM ws_approvals a
-        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+        INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0" . ws_approvals_live_join_sql() . "
         WHERE a.record_type = 'task' AND a.record_id = '" . (int) $task['id'] . "'
             AND a.closed_at = 0 AND (a.closes_at = 0 OR a.closes_at > '" . time() . "')
         ORDER BY a.id DESC LIMIT 10");
@@ -7699,6 +7704,14 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         // gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+        }
+
+        // New records it names that are not made yet (change_new.php), beside
+        // the ones that are there.
+        if (!empty($item['new'])) {
+            $shown['to_shown'] = implode(', ', array_column(array_filter((array) ($entry['fields'] ?? array()), function ($one) use ($name) {
+                return (string) ($one['name'] ?? '') === $name;
+            }), 'to'));
         }
 
         $out[] = $shown;

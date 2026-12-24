@@ -5263,25 +5263,27 @@ function pg_visitor_enum_lists($type, $value)
  * behind one address (an office, a phone operator) took the first one's visit
  * and gave it their own campaign. A medium beside a tracking code counts
  * without a source too (pg_visitor_code_tags()). A request without tags is
- * matched as before. Pure.
+ * matched as before. An address the column cannot hold is matched by its
+ * digest, never by the 0 all of them are stored as. Pure.
  *
  * @param string $ip_address
  * @param int    $since
  * @param string $tracking_code
  * @param string $affiliate_code
  * @param array  $utm utm_source, utm_medium, utm_campaign of the request
+ * @param string|null $ip_match pg_visitor_ip_match(), null to match by the address
  * @return array array(SQL, values)
  */
-function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array())
+function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affiliate_code, array $utm = array(), $ip_match = null)
 {
     $sql = "SELECT id
         FROM visitors
         WHERE
-            (ip_address = IFNULL(INET_ATON(?), 0))
+            " . (($ip_match === null) ? '(ip_address = IFNULL(INET_ATON(?), 0))' : '(ip_match = UNHEX(?))') . "
             AND (stop_timestamp > ?)
             AND (tracking_code = ?)
             AND (affiliate_code = ?)";
-    $values = array((string) $ip_address, (string) $since, (string) $tracking_code, (string) $affiliate_code);
+    $values = array(($ip_match === null) ? (string) $ip_address : (string) $ip_match, (string) $since, (string) $tracking_code, (string) $affiliate_code);
 
     if (((string) ($utm['utm_source'] ?? '') !== '') || ((string) ($utm['utm_medium'] ?? '') !== '')) {
         foreach (array('utm_source', 'utm_medium', 'utm_campaign') as $tag) {
@@ -5357,6 +5359,7 @@ function init_tracking()
 	// that belongs to an open visit is written on that visit below. One that
 	// only comes back from the cookie is no new campaign.
 	$visit_is_open = !empty($_SESSION['software']['visitor_id']);
+	pg_visitor_visit_returned($visit_is_open);
 	$code_arrived = false;
 	$code_tags = null;
 	// if there is a tracking code in the query string, then store tracking code in session and cookie (overwrite existing cookie, if there is one)
@@ -5629,7 +5632,8 @@ function init_tracking()
 		//
 		// ORDER BY + LIMIT make the choice deterministic now that more than
 		// one row can match; the most recently active record wins.
-		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array());
+		$visitor_ip_match = pg_visitor_ip_match_ready() ? pg_visitor_ip_match($visitor_ip_address) : null;
+		list($query, $values) = pg_visitor_same_visit_query($visitor_ip_address, $thirty_minutes_ago, $tracking_code, $affiliate_code, $_SESSION['software'] ?? array(), $visitor_ip_match);
 		$result = db_q($query, $values) or output_error(lang('Query failed.'));
 		// if a matching visitor was found, connect visitor to existing record
 		if (mysqli_num_rows($result) > 0)
@@ -5744,6 +5748,12 @@ function init_tracking()
 			$visitor_country = function_exists('pg_geo_country_code') ? pg_geo_country_code() : '';
 			$visitor_country = ($visitor_country === 'T1') ? '' : $visitor_country;
 			$visitor_city = function_exists('pg_geo_city') ? pg_geo_city() : '';
+
+			// Hex digits only (pg_visitor_ip_match()).
+			if ($visitor_ip_match !== null) {
+				$sql_text_columns .= ' ip_match,';
+				$sql_text_values .= " UNHEX('" . $visitor_ip_match . "'),";
+			}
 
 			$query = "INSERT INTO visitors (
 
@@ -5937,12 +5947,17 @@ function update_visitor_page_data($page_name, $page_id = 0)
         $sql_landing_page_name = '';
         $values = array((string) $visitor_id);
     }
+    // The browser came back with its visit: nothing looks for it by its
+    // address any more.
+    $sql_ip_match = (pg_visitor_visit_returned() && pg_visitor_ip_match_ready()) ? 'ip_match = NULL,' : '';
     // update visitor record
     $query = "UPDATE visitors
 
              SET
 
                 $sql_landing_page_name
+
+                $sql_ip_match
 
                 page_views = page_views + 1,
 

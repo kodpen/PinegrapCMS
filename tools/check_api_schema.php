@@ -644,13 +644,17 @@ if ($catalogue_body === null) {
 
 $used = array();
 
+// The 409s an endpoint answers: free to stay out of the catalogue, and not
+// stale when one is explained there.
+$conflicts = array();
+
 foreach ($sources as $file => $source) {
 
 	if (preg_match_all("/api_fail\(\s*([0-9]{3})\s*,\s*'([a-z_]+)'/", $source, $calls, PREG_SET_ORDER)) {
 
 		foreach ($calls as $call) {
 
-			if ((int)$call[1] === 409) { continue; }
+			if ((int)$call[1] === 409) { $conflicts[$call[2]] = true; continue; }
 
 			$used[$call[2]] = (int)$call[1];
 
@@ -696,7 +700,7 @@ foreach ($used as $code => $status) {
 
 foreach ($documented as $code) {
 
-	if (!isset($used[$code]) && !in_array($code, array('idempotency_key_reused'), true)) {
+	if (!isset($used[$code]) && !isset($conflicts[$code]) && !in_array($code, array('idempotency_key_reused'), true)) {
 
 		$warnings[] = 'api_error_catalogue() explains ' . $code . ', which nothing answers with any more.';
 

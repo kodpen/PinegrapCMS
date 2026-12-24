@@ -4257,6 +4257,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $comments_for_search_index = ($comments_record !== null)
                     && defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
 
+                // The author of a public thread is a follower like anybody else:
+                // counted, and offered to stop, as one.
+                if (($form_submitter_email_address != '') && $system_region_properties['comments_submitter_email_page_id']
+                    && pg_comment_author_follows($system_region_properties['page_id'], $item_id, USER_LOGGED_IN && !$comments_for_search_index)) {
+                    $system_region_properties['comments_submitter_email_page_id'] = 0;
+                }
+
                 // Who reads the thread: staff (edit access to this page), the
                 // shown record's form editor, and the comments this browser
                 // session added.
@@ -6939,6 +6946,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
     }
+
+    // The regions are filled in: the cookie notice is drawn, and what waits
+    // for an answer in any of them is held (pg_consent_inject() above).
+    $content = pg_consent_finish($content);
 
     return $content;
 }

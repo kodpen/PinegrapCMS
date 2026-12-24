@@ -643,7 +643,7 @@ function api_customers_subscriptions($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (pg_subscription_rows_price_pending($rows) as $row) {
 
 		$out[] = api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes()));
 
@@ -697,11 +697,15 @@ function api_subscription_order_data_shown($scopes) {
 
 }
 
+// $row: a row of api_customer_subscriptions_select_sql() with price_pending
+// (pg_subscription_rows_price_pending()).
 // $order_data: api_subscription_order_data_shown() for the calling key; false
 // leaves the buyer's name, e-mail and card digits out.
 function api_subscription_present($row, $order_data = false) {
 
 	$order_data = ($order_data === true);
+
+	$told = pg_subscription_price_pending_fields($row);
 
 	return array(
 		'id'             => (int)$row['id'],
@@ -720,6 +724,9 @@ function api_subscription_present($row, $order_data = false) {
 		// The stored date outlives the last charge: an ended row, and one
 		// cancelled with a payment due, is never charged on it.
 		'next_charge_at' => api_time(pg_subscription_operator_next_charge($row)),
+		// A price change told but not charged yet, named as the webhooks do.
+		'new_amount'     => $told['new_amount'],
+		'new_amount_date' => $told['new_amount_date'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
@@ -747,6 +754,8 @@ function api_subscription_schema() {
 		'amount'         => 'integer',
 		'currency'       => 'string',
 		'next_charge_at' => 'datetime?',
+		'new_amount'     => 'integer?',
+		'new_amount_date' => 'date?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',
@@ -847,7 +856,9 @@ function api_customer_subscription_move($row, $action) {
 
 	}
 
-	api_ok(api_subscription_present(api_row(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"), api_subscription_order_data_shown(api_current_scopes())));
+	$rows = pg_subscription_rows_price_pending(api_rows(api_customer_subscriptions_select_sql() . " WHERE s.id = '" . (int)$row['id'] . "' LIMIT 1"));
+
+	api_ok(api_subscription_present($rows[0], api_subscription_order_data_shown(api_current_scopes())));
 
 }
 

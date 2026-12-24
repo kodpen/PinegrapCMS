@@ -830,7 +830,7 @@ function pg_payment_callback_receive()
             $answer['amount'] = 0;
         }
 
-        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')));
+        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id'], 'saved' => ($answer['status'] === 'saved')), $key);
 
         if ($completion['status'] === 'completed') {
             // The visitor may never come back from the payment page: the

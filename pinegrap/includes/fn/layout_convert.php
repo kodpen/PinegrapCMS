@@ -1927,18 +1927,19 @@ function _pg_lc_account_form_map($type, $none)
     }
     // E-mail preferences: the mailing lists are the widget's list, a row's
     // box named by the widget; the SMS box under the widget's flag (its
-    // label holds words of its own).
+    // label holds words of its own). A list's description is the site owner's
+    // own note: the page shows none.
     $map['echo'] += array(
         'h(OPT_IN_LABEL)' => 'token:__opt_in_label',
         'h(pg_sms_opt_in_label())' => 'token:__opt_in_sms_label',
         "\$contact_group['id']" => 'token:__group_id',
         "h(\$contact_group['name'])" => 'token:__group_name',
-        "h(\$contact_group['description'])" => 'token:__group_description',
+        "h(\$contact_group['description'])" => '',
     );
     $map['if'] += array(
         '$sms_opt_in' => $flag('shows_opt_in_sms'),
         '$contact_groups' => $flag('has_contact_groups'),
-        "\$contact_group['description']" => $flag('group_has_description'),
+        "\$contact_group['description']" => array('becomes' => 'widget'),
     );
     $map['loop'] = array('$contact_groups as $contact_group' => 'list');
     $map['flag_list'] = true;

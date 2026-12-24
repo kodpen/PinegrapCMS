@@ -409,6 +409,7 @@ function pg_install_owed_step($key, array $owed)
 
         // Everyone added to a new site starts on the new dashboard (pg_dashboard_v2_enabled()).
         case 'new_site_mark':
+            pg_install_players_wait_write();
             if (pg_install_mark_new_site(time()) == true) {
                 $answer['line'] = array(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'), 'ok');
             }

@@ -3345,6 +3345,10 @@ function ws_change_delete_blocked($type, $record)
  * The changes an answer proposes, checked and laid against what the records
  * hold now.
  *
+ * A new record may carry a name (new), and a later change of the list may
+ * name it as "new:<name>" where a field takes ids (change_new.php). Each new
+ * record of the list is one of its own, named or not.
+ *
  * On a task handed to an assistant (delegation.php) the changes wait on the
  * task: a note proposed for it goes on that task unless it names another,
  * and nothing is proposed for a channel or for many records at once.
@@ -3358,9 +3362,12 @@ function ws_change_delete_blocked($type, $record)
  *                            it is proposed to, not of an answer
  * @param bool  $drafts       an answer that may hold a flow draft (Claude's in
  *                            a channel), as a proposal may
- * @return array ok, error, rows (type, action, record_id, fields, reason, snapshot)
+ * @param array $named        name => kind of the new records proposed beside
+ *                            these changes, which they may name
+ * @return array ok, error, rows (type, action, record_id, fields, reason,
+ *               snapshot; new and replaces where given)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false)
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array())
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -3488,6 +3495,17 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         $record_id = (int) ($change['id'] ?? 0);
 
+        // The new record's name within the list (change_new.php).
+        $new = ($action === 'create') ? ws_change_new_name($change['new'] ?? '') : '';
+
+        if (($new === '') && ($action === 'create') && !in_array($change['new'] ?? '', array('', null), true)) {
+            return $refuse(lang(array('string' => 'new is one word of at most {var:1} letters, digits, - and _.', 'vars' => WS_CHANGE_NEW_NAME_MAX)));
+        }
+
+        if (isset($named[$new])) {
+            return $refuse(lang(array('string' => 'Another new record is already named {var:1}.', 'vars' => 'new:' . $new)));
+        }
+
         // The site's settings are one row.
         if ($type === 'setting') {
             $record_id = 1;
@@ -3519,6 +3537,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         $fields = is_array($change['fields'] ?? null) ? $change['fields'] : array();
         $list = array();
         $snapshot = null;
+        $waits = false;
 
         // A group's products come as product_ids, beside or inside fields.
         if ((($action === 'add') || ($action === 'remove')) && isset($change['product_ids'])) {
@@ -3566,10 +3585,30 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 }
 
                 $field = $allowed[$name];
-                $to = ws_change_value($field, $value);
+                // New records of this answer, named before they exist; the
+                // ones that exist are checked as any value is.
+                $split = ws_change_new_split($field, $value);
+
+                if ($split !== null) {
+                    $problem = ws_change_new_refusal($field, $split['names'], ($action === 'remove') ? array() : $named);
+
+                    if ($problem !== '') {
+                        return $refuse($problem);
+                    }
+
+                    $value = $split['rest'];
+                }
+
+                $to = ($value === array() && ($split !== null)) ? array() : ws_change_value($field, $value);
 
                 if ($to === null) {
                     return $refuse(ws_change_value_refusal($field, $value, $name));
+                }
+
+                if ($split !== null) {
+                    $list[] = array('name' => $name, 'from' => ($action === 'update') ? ws_change_current_value($field, $record) : null, 'to' => $to, 'new' => $split['names']);
+                    $waits = true;
+                    continue;
                 }
 
                 if (($field[0] === 'email') && ($to !== '') && function_exists('validate_email_address') && !validate_email_address($to)) {
@@ -3677,7 +3716,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             if ($action === 'create') {
-                $check = ws_change_create_check($type, $list);
+                $check = ws_change_create_check($type, ws_change_new_counted($list));
 
                 if ($check !== '') {
                     return $refuse($check);
@@ -3709,7 +3748,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
-        $check = ws_change_check($asker, $type, $action, $record, $proposed);
+        // The kind's own check reads the records it names, so a change that
+        // names one not made yet meets it when it is applied.
+        $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
 
         if ($check !== '') {
             return $refuse($check);
@@ -3738,7 +3779,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             'fields'    => $list,
             'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
             'snapshot'  => $snapshot,
-        );
+        ) + (($new !== '') ? array('new' => $new) : array())
+            // An application never sets a card aside (proposals.php).
+            + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array());
+
+        if ($new !== '') {
+            $named[$new] = $type;
+        }
     }
 
     return $out;
@@ -3826,8 +3873,10 @@ function ws_change_create_check($type, $list)
  * @param array $request the ws_ai_requests row
  * @param int   $message_id the answer
  * @param array $rows from ws_changes_input()
+ * @param array $made name => "draft:<id>" of the tasks proposed beside them,
+ *                    which they may name (change_new.php)
  */
-function ws_changes_store($request, $message_id, $rows)
+function ws_changes_store($request, $message_id, $rows, $made = array())
 {
     $now = time();
     $task_id = (int) ($request['task_id'] ?? 0);
@@ -3848,10 +3897,20 @@ function ws_changes_store($request, $message_id, $rows)
                 '" . e($row['type']) . "',
                 '" . e($row['action']) . "',
                 '" . (int) $row['record_id'] . "',
-                '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
+                '" . e(json_encode(ws_change_new_bound($row['fields'], $made), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
                 '" . e($row['reason']) . "',
                 " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
                 '" . $now . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
+
+        $change_id = (int) mysqli_insert_id(db::$con);
+
+        if ((string) ($row['new'] ?? '') !== '') {
+            $made[(string) $row['new']] = 'change:' . $change_id;
+        }
+
+        if (isset($row['replaces']) && ($change_id > 0)) {
+            ws_change_new_replace($request, $row['replaces']);
+        }
     }
 }
 
@@ -4178,6 +4237,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $types = ws_change_types();
     $people_ids = array();
     $tokens = array();
+    // The new records they name (change_new.php).
+    $new_cards = ws_change_new_cards($rows);
+    $rows = $new_cards['rows'];
 
     foreach ($rows as $row) {
         $people_ids[] = (int) $row['requested_by'];
@@ -4380,6 +4442,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
+            // New records it names that are not made yet.
+            if (!empty($item['new'])) {
+                $items[] = ws_change_new_card_row($viewer, $field, $item, $new_cards['named']);
+
+                if (empty($item['to'])) {
+                    continue;
+                }
+            }
+
             // The task a note or a file goes on heads its card.
             if (in_array($type, array('task_note', 'task_file'), true) && ($name === 'task_id')) {
                 $note_task = (int) (((array) ($item['to'] ?? array()))[0] ?? 0);
@@ -4526,6 +4597,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
+        } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
+            $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -4738,6 +4811,19 @@ function ws_change_apply_check($viewer, $change_id)
         return $fail($held);
     }
 
+    // The new records of its answer it names, by the ids they have now; it
+    // waits while one of them does (change_new.php).
+    $resolved = ws_change_new_resolve($change);
+
+    if (!$resolved['ok']) {
+        return $fail($resolved['error']);
+    }
+
+    if ($resolved['fields'] !== (string) $change['fields']) {
+        $change['fields'] = $resolved['fields'];
+        $change['new_laid'] = true;
+    }
+
     return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel);
 }
 
@@ -4805,8 +4891,8 @@ function ws_change_apply_record_check($viewer, $change)
         }
 
         // A record the change names (a product for a group, a parent group)
-        // that is gone since.
-        if (($field[0] === 'ids') && (ws_change_value($field, $item['to']) === null)) {
+        // that is gone since. A deletion names none to be kept.
+        if (($field[0] === 'ids') && ($action !== 'delete') && (ws_change_value($field, $item['to']) === null)) {
             $moved = true;
         }
 
@@ -4912,12 +4998,18 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
 
+    // The new records it named are kept as the ids they were made with.
+    if (!empty($change['new_laid'])) {
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     $release = function ($status, $error = '') use ($change, $viewer) {
         db("UPDATE ws_ai_changes SET status = '" . e($status) . "', error = '" . e(mb_substr((string) $error, 0, 250)) . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
         ws_message_touch($change['message_id']);
         ws_change_told_job($change);
+        ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
     };
 
     if ($mcp) {
@@ -4991,6 +5083,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
         ws_change_told_job($change);
+        ws_change_new_decided('change:' . (int) $change['id'], 0);
 
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
@@ -5047,6 +5140,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
+    ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id);
 }
@@ -5446,6 +5540,7 @@ function ws_change_sweep_stuck($limit = 20)
             $marked++;
             ws_message_touch($row['message_id']);
             ws_change_told_job($row);
+            ws_change_new_decided('change:' . (int) $row['id'], (int) $row['message_id']);
         }
     }
 
@@ -5547,6 +5642,7 @@ function ws_change_dismiss($viewer, $change_id)
 
     ws_message_touch($change['message_id']);
     ws_change_told_job($change);
+    ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
     return array('ok' => true, 'error' => '');
 }
@@ -6125,7 +6221,9 @@ function ws_change_contact_address_kept($contact_id, $stored, $values)
     $opt_in = array_key_exists('opt_in', $values) ? ($values['opt_in'] ? '1' : '0') : null;
 
     if (pg_email_given($old, $email) && !pg_email_opt_in_answered($stored['opt_in'] ?? 0, $opt_in)) {
-        pg_email_keep_opt_out($contact_id, $email);
+        // The 0 a new contact starts with where the change says nothing of
+        // the opt-in is no opt-out.
+        pg_email_keep_opt_out($contact_id, $email, false, !empty($stored) || ($opt_in !== null));
     } elseif ($opt_in !== null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
         pg_contact_form_sync_opt_in($contact_id, $email, $opt_in);
@@ -6184,6 +6282,11 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
     if ($action === 'create') {
         $set[] = "user = '" . (int) $viewer['id'] . "'";
+
+        // A change that says nothing of the opt-in: nobody was asked.
+        if (!array_key_exists('opt_in', $values)) {
+            $set[] = pg_contact_opt_in_sql(false, true, 0);
+        }
 
         db("INSERT INTO contacts SET " . implode(', ', $set));
         $id = (int) mysqli_insert_id(db::$con);
@@ -7292,6 +7395,53 @@ function ws_change_calendar_event_room_refusal($record, $values)
 }
 
 /**
+ * Whether a change moves a stored calendar event to another first day, so
+ * that its cancelled dates, stored by their number in the series, would
+ * stand on other days (pg_calendar_event_exceptions_moved()). The repeat
+ * pattern is not written from here; a new clock time or end keeps them. Pure.
+ *
+ * @param array|null $record calendar_events row
+ * @param array      $values field => new value
+ * @return bool
+ */
+function ws_change_calendar_event_clears_dates($record, $values)
+{
+    $move = ws_change_calendar_event_move($record, $values);
+
+    return ($move !== null) && pg_calendar_event_exceptions_moved(array('start_time' => (string) $record['start_time']), array('start_time' => $move[0]));
+}
+
+/**
+ * What the card of a waiting change says of the cancelled dates it clears.
+ *
+ * @param int   $event_id
+ * @param array $values field => new value
+ * @return string '' when it clears none
+ */
+function ws_change_calendar_event_dates_warning($event_id, $values)
+{
+    if (!isset($values['start_time'])) {
+        return '';
+    }
+
+    $record = db_item("SELECT id, start_time, end_time FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+
+    if (!is_array($record) || !ws_change_calendar_event_clears_dates($record, $values)) {
+        return '';
+    }
+
+    $dates = (int) db_value("SELECT COUNT(DISTINCT recurrence_number) FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'");
+
+    if ($dates === 0) {
+        return '';
+    }
+
+    return ($dates === 1)
+        ? lang('This moves a repeating event to another day. Its one cancelled date is no longer cancelled: every date takes place.')
+        : lang(array('string' => 'This moves a repeating event to another day. Its {var:1} cancelled dates are no longer cancelled: every date takes place.', 'vars' => $dates));
+}
+
+/**
  * A calendar event: a new one on the calendars named, a change to one, or
  * one deleted with what goes with it, as the event screens do.
  *
@@ -7373,8 +7523,8 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     $id = (int) $record['id'];
     $parts = array();
 
-    foreach ($set as $column => $value) {
-        $parts[] = $column . " = '" . e($value) . "'";
+    foreach (array_keys($set) as $column) {
+        $parts[] = $column . ' = ?';
     }
 
     // The reminders that wait for the event go with it to its new time.
@@ -7382,8 +7532,27 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
 
-    db("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
-        WHERE id = '" . $id . "' LIMIT 1");
+    // The new times and the cancelled dates they clear are written together.
+    $clears = ws_change_calendar_event_clears_dates($record, $values);
+
+    if ($clears) {
+        db_q("START TRANSACTION");
+    }
+
+    $saved = db_q("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
+        WHERE id = '" . $id . "' LIMIT 1", array_values($set));
+
+    if ($saved && $clears) {
+        $saved = db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
+    }
+
+    if ($clears) {
+        $saved = db_q($saved ? "COMMIT" : "ROLLBACK") && $saved;
+    }
+
+    if (!$saved) {
+        return array('ok' => false, 'error' => lang('The event could not be saved.'), 'id' => $id);
+    }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
 

@@ -707,7 +707,7 @@ function test_subscription_price_in_another_currency_is_no_price_change()
 	pg_assert_true(pg_subscription_price_comparable($row, ''), 'no base known');
 
 	$pending = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
-	$pending = substr($pending, strpos($pending, 'function pg_subscription_price_pending('), 260);
+	$pending = substr($pending, strpos($pending, 'function pg_subscription_rows_price_pending('), 460);
 	pg_assert_contains('pg_subscription_price_comparable($row)', $pending, 'the lists do not promise it either');
 }
 
