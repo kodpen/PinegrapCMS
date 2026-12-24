@@ -20,7 +20,7 @@ module: company_renamed
 
 ## What does the save say?
 
-- For the old name, first address line and e-mail address, each when it changed: the settings that still say it (`pg_company_renamed_settings()`), the places Find & Replace changes, and those opened one by one, with counts. A new place that holds such text goes into `pg_company_renamed_places()`.
+- For the old name, first address line and e-mail address, each when it changed: the settings that still say it (`pg_company_renamed_settings()`), the places Find & Replace changes, and those opened one by one, with counts. A new place that holds such text goes into `pg_company_renamed_places()`; a new recipient or hidden copy into `includes/fn/mail_recipients.php`, which both this save and deleting an account read.
 - A new name that holds the old one ("Acme" to "Acme Group") does not count places already changed; a text under three characters is not looked for.
 - A Workspace proposal shows none of these lines; the stored texts follow all the same.
 

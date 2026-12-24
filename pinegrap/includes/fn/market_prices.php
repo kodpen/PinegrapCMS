@@ -62,8 +62,8 @@ function pg_market_prices_for_product($product_id)
 
 /**
  * The fixed price of a product in a market, null when it has none (the
- * base price converted and rounded is used). Read once a request per
- * market and product.
+ * base price converted and rounded is used). A page with many products
+ * reads them together first (pg_market_fixed_prices()).
  *
  * @param int $market_id
  * @param int $product_id
@@ -71,30 +71,55 @@ function pg_market_prices_for_product($product_id)
  */
 function pg_market_fixed_price($market_id, $product_id)
 {
+    return pg_market_fixed_prices($market_id, array($product_id))[(int) $product_id] ?? null;
+}
+
+/**
+ * The fixed prices of several products in a market, in one query. Each
+ * product is read once a request, one without a fixed price too, so a list
+ * that asks here first costs one query whatever pg_market_fixed_price() is
+ * asked after it.
+ *
+ * @param int   $market_id
+ * @param array $product_ids
+ * @return array  product id => minor units, only products that have one
+ */
+function pg_market_fixed_prices($market_id, array $product_ids)
+{
     static $kept = array();
 
     $market_id = (int) $market_id;
-    $product_id = (int) $product_id;
+    $product_ids = array_unique(array_filter(array_map('intval', $product_ids), function ($id) {
+        return $id > 0;
+    }));
 
-    if (($market_id < 1) || ($product_id < 1)) {
-        return null;
+    if (($market_id < 1) || !$product_ids || !pg_market_prices_ready()) {
+        return array();
     }
 
-    $key = $market_id . ':' . $product_id;
+    $unread = array_values(array_filter($product_ids, function ($id) use (&$kept, $market_id) {
+        return !isset($kept[$market_id][$id]);
+    }));
 
-    if (!array_key_exists($key, $kept)) {
-        $kept[$key] = null;
+    if ($unread) {
+        foreach ($unread as $id) {
+            $kept[$market_id][$id] = false;
+        }
 
-        if (pg_market_prices_ready()) {
-            $price = db_value("SELECT price FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id = '" . $product_id . "' LIMIT 1");
-
-            if (($price !== null) && ($price !== '') && ($price !== false)) {
-                $kept[$key] = (int) $price;
-            }
+        foreach ((array) db_items("SELECT product_id, price FROM market_prices WHERE market_id = '" . $market_id . "' AND product_id IN (" . implode(',', $unread) . ")") as $row) {
+            $kept[$market_id][(int) $row['product_id']] = (int) $row['price'];
         }
     }
 
-    return $kept[$key];
+    $prices = array();
+
+    foreach ($product_ids as $id) {
+        if ($kept[$market_id][$id] !== false) {
+            $prices[$id] = $kept[$market_id][$id];
+        }
+    }
+
+    return $prices;
 }
 
 /**
@@ -529,4 +554,401 @@ function pg_market_price_import_row(array $row, array $positions)
     }
 
     return $prices;
+}
+
+// ── The price a page shows ──────────────────────────────────────────────
+
+/**
+ * How the visitor's market converts, as the cart's own state
+ * (pg_market_cart_state_for()); null for a visitor in no market.
+ *
+ * @return array|null
+ */
+function pg_market_visitor_state()
+{
+    if (!pg_market_pricing()) {
+        return null;
+    }
+
+    return pg_market_cart_state_for(
+        VISITOR_MARKET_ID,
+        defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '',
+        VISITOR_CURRENCY_EXCHANGE_RATE,
+        defined('VISITOR_MARKET_ROUNDING') ? VISITOR_MARKET_ROUNDING : 'none',
+        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''
+    );
+}
+
+/**
+ * The offers on each product that get_discounted_product_prices() last read
+ * in this request, product id => rows of amount and percentage. It keeps
+ * them here for a visitor in a market, whose price is worked out on the
+ * market's list price. Reads them itself when a page has not.
+ *
+ * @param bool       $for_member the signed-in visitor's view, or everybody's
+ * @param array|null $set        what get_discounted_product_prices() found
+ * @return array
+ */
+function pg_market_visitor_offers($for_member = true, $set = null)
+{
+    static $offers = array();
+
+    $view = $for_member ? 1 : 0;
+
+    if ($set !== null) {
+        $offers[$view] = $set;
+    } elseif (!isset($offers[$view])) {
+        $offers[$view] = array();
+        get_discounted_product_prices($for_member);
+    }
+
+    return $offers[$view];
+}
+
+/**
+ * What a product costs the visitor in their market
+ * (pg_market_product_price_for()), in the market's currency; null for a
+ * visitor in no market, whose price is the base one. A list calls
+ * pg_market_prices_read() first, so the fixed prices take one query.
+ *
+ * @param int              $product_id
+ * @param int|float|string $base_minor products.price
+ * @param bool             $for_member false: the price everybody gets
+ * @return array|null  list, price, source, offer
+ */
+function pg_market_visitor_price($product_id, $base_minor, $for_member = true)
+{
+    $state = pg_market_visitor_state();
+
+    if ($state === null) {
+        return null;
+    }
+
+    $product_id = (int) $product_id;
+    $offers = pg_market_visitor_offers($for_member);
+    $members = $for_member ? pg_erp_member_prices() : array();
+
+    return pg_market_product_price_for(
+        $state,
+        $base_minor,
+        pg_market_fixed_price($state['market_id'], $product_id),
+        $offers[$product_id] ?? array(),
+        $members[$product_id] ?? null
+    );
+}
+
+/**
+ * A product's list price in the visitor's market, before any offer; null for
+ * a visitor in no market.
+ *
+ * @param int              $product_id
+ * @param int|float|string $base_minor products.price
+ * @return int|null
+ */
+function pg_market_visitor_list_price($product_id, $base_minor)
+{
+    $state = pg_market_visitor_state();
+
+    return ($state === null) ? null
+        : pg_market_list_price_for($state, $base_minor, pg_market_fixed_price($state['market_id'], (int) $product_id));
+}
+
+/**
+ * Reads the fixed prices of a list's products together, before the list
+ * asks for them one by one. Nothing for a visitor in no market.
+ *
+ * @param array $products ids, or rows with an id (a product group's row is left out)
+ * @return void
+ */
+function pg_market_prices_read($products)
+{
+    if (!pg_market_pricing()) {
+        return;
+    }
+
+    $ids = array();
+
+    foreach ((array) $products as $product) {
+        if (!is_array($product)) {
+            $ids[] = $product;
+        } elseif (isset($product['id']) && (!isset($product['type']) || ($product['type'] === 'product'))) {
+            $ids[] = $product['id'];
+        }
+    }
+
+    pg_market_fixed_prices(VISITOR_MARKET_ID, $ids);
+}
+
+/**
+ * The two figures a page prints: the price, and the list price it is struck
+ * through beside, the same figure when nothing is. An agreed price at or
+ * above the list price stands alone. Pure.
+ *
+ * @param array $price pg_market_product_price_for()
+ * @return array  list, price
+ */
+function pg_market_price_pair($price)
+{
+    return array('list' => max((int) $price['list'], (int) $price['price']), 'price' => (int) $price['price']);
+}
+
+/**
+ * A product's list price and the price the visitor pays, as a page shows
+ * them: in a market in its currency ('market' is true: print them with
+ * pg_shown_money(), never convert them again), otherwise the base figures
+ * given.
+ *
+ * @param int                   $product_id
+ * @param int|float|string      $base_minor  products.price
+ * @param int|float|string|null $offer_minor the product's entry in
+ *                                           get_discounted_product_prices(), null for none
+ * @param bool                  $for_member  false: the price everybody gets
+ * @return array  list, price, market
+ */
+function pg_product_price_shown($product_id, $base_minor, $offer_minor = null, $for_member = true)
+{
+    $price = pg_market_visitor_price($product_id, $base_minor, $for_member);
+
+    if ($price !== null) {
+        return pg_market_price_pair($price) + array('market' => true);
+    }
+
+    $base_minor = (int) round((float) $base_minor);
+
+    return array(
+        'list' => $base_minor,
+        'price' => is_numeric($offer_minor) ? (int) round((float) $offer_minor) : $base_minor,
+        'market' => false,
+    );
+}
+
+/**
+ * prepare_price_for_output() for a product: in a market it prints the
+ * product's price there, worked out from its base price; otherwise what it
+ * is given.
+ *
+ * @param int              $product_id
+ * @param int|float|string $original_price   products.price
+ * @param bool             $discounted
+ * @param int|float|string $discounted_price
+ * @param string           $format           html or plain_text
+ * @param bool             $show_code
+ * @param bool             $show_html_entity_symbol
+ * @return string
+ */
+function pg_product_price_output($product_id, $original_price, $discounted, $discounted_price, $format, $show_code = true, $show_html_entity_symbol = true)
+{
+    pg_market_cache_note();
+    $price = pg_market_visitor_price($product_id, $original_price);
+
+    if ($price === null) {
+        return prepare_price_for_output($original_price, $discounted, $discounted_price, $format, $show_code, $show_html_entity_symbol);
+    }
+
+    $pair = pg_market_price_pair($price);
+
+    return pg_shown_price_output($pair['list'], $pair['price'] < $pair['list'], $pair['price'], $format, $show_code, $show_html_entity_symbol);
+}
+
+/**
+ * prepare_price_for_output() for figures already worked out for the visitor
+ * (pg_product_price_shown(), pg_price_range_shown()): in a market they are
+ * in its currency and are printed as they are.
+ *
+ * @param int|float|string $original_price
+ * @param bool             $discounted
+ * @param int|float|string $discounted_price
+ * @param string           $format
+ * @param bool             $show_code
+ * @param bool             $show_html_entity_symbol
+ * @return string
+ */
+function pg_shown_price_output($original_price, $discounted, $discounted_price, $format, $show_code = true, $show_html_entity_symbol = true)
+{
+    return pg_market_as_shown(function () use ($original_price, $discounted, $discounted_price, $format, $show_code, $show_html_entity_symbol) {
+        return prepare_price_for_output($original_price, $discounted, $discounted_price, $format, $show_code, $show_html_entity_symbol);
+    });
+}
+
+/**
+ * pg_visitor_money() for such a figure.
+ *
+ * @param int|float   $minor
+ * @param string|null $symbol
+ * @return string HTML
+ */
+function pg_shown_money($minor, $symbol = null)
+{
+    return pg_market_as_shown(function () use ($minor, $symbol) {
+        return pg_visitor_money($minor / 100, $symbol);
+    });
+}
+
+/**
+ * pg_visitor_money_text() for such a figure.
+ *
+ * @param int|float   $minor
+ * @param string|null $symbol
+ * @return string
+ */
+function pg_shown_money_text($minor, $symbol = null)
+{
+    return pg_market_as_shown(function () use ($minor, $symbol) {
+        return pg_visitor_money_text($minor / 100, $symbol);
+    });
+}
+
+/**
+ * _pg_format_price_with_discount() for such figures.
+ *
+ * @param int         $list
+ * @param int         $price
+ * @param string|null $symbol
+ * @return string HTML
+ */
+function pg_shown_price_block($list, $price, $symbol)
+{
+    return pg_market_as_shown(function () use ($list, $price, $symbol) {
+        return _pg_format_price_with_discount($list, $price, $symbol);
+    });
+}
+
+/**
+ * Runs a money function with the visitor's market currency as the display
+ * (pg_order_display()), so it prints its amounts as they are; the display
+ * before is put back. Outside a market it only runs it.
+ *
+ * @param callable $print
+ * @return string
+ */
+function pg_market_as_shown($print)
+{
+    pg_market_cache_note();
+
+    if (!pg_market_pricing()) {
+        return $print();
+    }
+
+    $before = pg_order_display();
+
+    pg_order_display(array(
+        'code'   => pg_order_currency_code(defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : ''),
+        'symbol' => defined('VISITOR_CURRENCY_SYMBOL') ? (string) VISITOR_CURRENCY_SYMBOL : '',
+        'suffix' => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string) VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
+        'rate'   => 1.0,
+    ));
+
+    try {
+        return $print();
+    } finally {
+        pg_order_display_end($before);
+    }
+}
+
+/**
+ * A group's price range in a market with one more product in it, or with
+ * the range of a group below it. Pure.
+ *
+ * @param array|null $range      smallest_price, largest_price, original_price,
+ *                               discounted; null to start
+ * @param array      $pair       list, price; a range's smallest price for a group
+ * @param int|null   $original   the group below's original price
+ * @param bool|null  $discounted whether the group below has a reduced product
+ * @return array
+ */
+function pg_market_range_with($range, $pair, $original = null, $discounted = null)
+{
+    $discounted = ($discounted === null) ? ($pair['price'] < $pair['list']) : $discounted;
+    $original = ($original === null) ? $pair['list'] : $original;
+
+    if ($range === null) {
+        $range = array('smallest_price' => $pair['price'], 'largest_price' => $pair['price'], 'original_price' => 0, 'discounted' => false);
+    }
+
+    $range['smallest_price'] = min($range['smallest_price'], $pair['price']);
+    $range['largest_price'] = max($range['largest_price'], $pair['price']);
+
+    if ($discounted) {
+        $range['original_price'] = $original;
+        $range['discounted'] = true;
+    }
+
+    return $range;
+}
+
+/**
+ * A get_price_range() result with the figures to print
+ * (pg_shown_price_output()): the market's own when the visitor is in one.
+ * The result itself keeps the base figures, which a site's page layout may
+ * read. Pure.
+ *
+ * @param array $range
+ * @return array
+ */
+function pg_price_range_shown($range)
+{
+    if (!isset($range['market']) || !is_array($range['market'])) {
+        return $range;
+    }
+
+    foreach (array('smallest_price', 'largest_price', 'original_price') as $key) {
+        $range[$key] = $range['market'][$key];
+    }
+
+    $range['discounted_products_exist'] = $range['market']['discounted'];
+
+    return $range;
+}
+
+/**
+ * Offer rows as amounts off a product's list price in a market: an amount
+ * converted at the rate, a percentage as what it takes off that list price
+ * in the currency's smallest unit, as the cart charges it. Pure.
+ *
+ * @param array|null $state
+ * @param array      $offers rows with 'amount' (base minor units) and 'percentage'
+ * @param int        $list   the product's list price in the market
+ * @return array
+ */
+function pg_market_offers_for($state, $offers, $list)
+{
+    if ($state === null) {
+        return $offers;
+    }
+
+    foreach ($offers as $key => $offer) {
+        $price = pg_market_product_price_for($state, 0, $list, array($offer))['price'];
+        $offers[$key]['amount'] = (int) $list - $price;
+        $offers[$key]['percentage'] = 0;
+    }
+
+    return $offers;
+}
+
+/**
+ * A product's reference price (pg_price_history_reference()) in the
+ * visitor's market. A fixed price has no history there, so its window is
+ * not covered and the line names it as the current price; a compare-at
+ * price is a base figure and says nothing beside it. A converted price
+ * keeps its lowest price, and its current one is the price shown. Pure.
+ *
+ * @param array $reference price, kind, days
+ * @param int   $shown     the price the page shows, in the market's currency
+ * @param bool  $fixed     the product has a fixed price in the market
+ * @return array|null  with 'market' => true when the price is in the
+ *                     market's currency already
+ */
+function pg_market_reference_for($reference, $shown, $fixed)
+{
+    if ($fixed && ($reference['kind'] === 'manual')) {
+        return null;
+    }
+
+    if ($fixed || ($reference['kind'] === 'current')) {
+        $reference['price'] = (int) $shown;
+        $reference['kind'] = 'current';
+        $reference['market'] = true;
+    }
+
+    return $reference;
 }

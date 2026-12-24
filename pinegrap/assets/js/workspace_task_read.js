@@ -116,11 +116,15 @@
         }
     }
 
-    // "Mon 16.11", as the list's rows write a day.
+    // "Mon 16.11" ("Mon 11/16" with the month first), as the list's rows
+    // write a day.
     function dayText(iso) {
-        var part = String(iso).split('-');
+        return dateName(iso, { weekday: 'short' }) + ' ' + window.PGWsDates.text(Date.parse(iso + 'T12:00:00Z') / 1000, 'day', 'UTC');
+    }
 
-        return dateName(iso, { weekday: 'short' }) + ' ' + part[2] + '.' + part[1];
+    // A time field's "16:05" on the site's clock; '' for none.
+    function clockText(value) {
+        return value ? window.PGWsDates.text(Date.parse('2000-01-01T' + value.slice(0, 5) + ':00Z') / 1000, 'time', 'UTC') : '';
     }
 
     // ── The chips and "Add to the task" (pure) ───────────────────────────
@@ -1208,7 +1212,7 @@
                 remind.time.value = time.value;
                 remind.time.dispatchEvent(new Event('change'));
                 closePicker(true);
-                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + time.value : ''));
+                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + clockText(time.value) : ''));
             });
         }
 
@@ -1448,7 +1452,15 @@
             department: { name: t('department'), fill: function (box) {
                 var items = [{ key: 0, node: h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
-                (boot.departments || []).forEach(function (item) {
+                // One in the archive is listed only while the task has it.
+                var own = ctx.task && ctx.task.department;
+                var listed = (boot.departments || []).slice();
+
+                if (own && !listed.some(function (item) { return item.id === own.id; })) {
+                    listed.push(own);
+                }
+
+                listed.forEach(function (item) {
                     var node = dotText(ctx, 'gray', item.name);
 
                     if (item.color) {
@@ -2747,6 +2759,24 @@
 
     // ── The page ─────────────────────────────────────────────────────────
 
+    // The form's department select lists the departments in use. A task keeps
+    // one moved to the archive, and every save sends the form whole: it is put
+    // in the select, chosen, or the save would take it off the task.
+    function keepDepartment(ctx) {
+        var department = ctx.task.department;
+        var select = ctx.drawer.fields.department;
+
+        if (!department || Array.prototype.some.call(select.options, function (option) { return String(option.value) === String(department.id); })) {
+            return;
+        }
+
+        var kept = ctx.h.el('option', '', department.name);
+
+        kept.value = String(department.id);
+        select.appendChild(kept);
+        select.value = kept.value;
+    }
+
     function page(drawer, task, h) {
         var node = drawer.node;
         var body = node.querySelector('.drawer-body');
@@ -2765,6 +2795,8 @@
         if (opened.task !== task.id) {
             opened = { task: task.id, keys: {} };
         }
+
+        keepDepartment(ctx);
 
         // The form stays, hidden: a row writes its field and saves the whole
         // task, as the form's "Save" did.
@@ -2901,7 +2933,7 @@
                 return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
             case 'due':
                 var today = localToday();
-                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + f.remind.time.value : '';
+                var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + clockText(f.remind.time.value) : '';
 
                 return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,
                     opts('due', { tone: dueTone({ due_date: values.due_date, overdue: values.due_date < today }, today) }));

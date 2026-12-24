@@ -682,19 +682,24 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return pg_audience_sql_in("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within');
 
         case 'bought_product':
-            $params[] = $value;
-
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
-                . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE " . $complete . " AND order_items.product_id = ?", $op === 'yes');
-
         case 'bought_product_group':
-            $params[] = $value;
+            // On a line of its own, or inside a bundle: a bundle's line names
+            // the bundle, what it was sold with is in order_item_components.
+            // Two sub-queries rather than a UNION, which MySQL would run
+            // again for every contact.
+            $bought = array();
 
-            return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
-                . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " INNER JOIN products_groups_xref ON products_groups_xref.product = order_items.product_id"
-                . " WHERE " . $complete . " AND products_groups_xref.product_group = ?", $op === 'yes');
+            foreach (array('order_items', 'order_item_components') as $table) {
+                $params[] = $value;
+                $bought[] = pg_audience_sql_in("SELECT orders.contact_id FROM orders"
+                    . " INNER JOIN " . $table . " ON " . $table . ".order_id = orders.id"
+                    . (($c['key'] === 'bought_product')
+                        ? " WHERE " . $complete . " AND " . $table . ".product_id = ?"
+                        : " INNER JOIN products_groups_xref ON products_groups_xref.product = " . $table . ".product_id"
+                            . " WHERE " . $complete . " AND products_groups_xref.product_group = ?"), $op === 'yes');
+            }
+
+            return '(' . implode(($op === 'yes') ? ' OR ' : ' AND ', $bought) . ')';
 
         case 'left_cart':
             $params[] = $since;

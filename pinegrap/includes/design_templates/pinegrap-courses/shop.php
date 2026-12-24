@@ -335,8 +335,8 @@ $gift_box = $col(array(
                 $link($gift_cards[0]['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(), array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
             )),
             $el('div', 'pco-card-text small text-body-secondary', lang('Description'), array(), array('text' => $gift_cards[0]['description'], '_bindings' => array('text' => '__description'))),
-            $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                $price(lang('$50.00'), 'fs-5 fw-bold'),
+            $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                $price(lang('$50.00'), 'fs-5 fw-bold', 'col'),
                 $button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap', array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
             )),
         )),

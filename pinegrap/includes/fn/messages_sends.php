@@ -278,13 +278,29 @@ function pg_messages_sends_queue_door($get)
 }
 
 /**
+ * An e-mail campaign's send time as SQL over email_campaigns c, never NULL.
+ * None (the zero date, 1000-01-01, NULL) reads below any day it was made. A
+ * complete campaign whose send time is still ahead was sent by Send now,
+ * which stores no time of its own: it reads 0, never a day to come.
+ * start_time is the site's clock (pg_site_unixtime_sql()).
+ *
+ * @param int $since the period's first moment
+ * @param int $now
+ * @return string
+ */
+function pg_messages_sends_campaign_start_sql($since, $now)
+{
+    // From a day before the period, so a send time beside its first moment
+    // is read with the offset of its own moment too.
+    $start = pg_site_unixtime_sql('c.start_time', (int) $since - 86400, (int) $now + 5 * 366 * 86400);
+
+    return "(CASE WHEN c.status = 'complete' AND c.start_time > '" . date('Y-m-d H:i:s', (int) $now) . "' THEN 0 ELSE COALESCE(" . $start . ', 0) END)';
+}
+
+/**
  * The moment a manual e-mail campaign goes out, as SQL over
  * email_campaigns c: its send time, or the day it was made when it has none
- * (the zero date, 1000-01-01 and NULL all read below it) or one already past
- * when it was made, as the job then sends it at once. A complete campaign
- * whose send time is still ahead was sent by Send now, which stores no time
- * of its own: it reads the day it was made, never a day to come. start_time
- * is the site's clock (pg_site_unixtime_sql()).
+ * or one already past when it was made, as the job then sends it at once.
  *
  * @param int $since the period's first moment
  * @param int $now
@@ -292,11 +308,21 @@ function pg_messages_sends_queue_door($get)
  */
 function pg_messages_sends_campaign_at_sql($since, $now)
 {
-    // From a day before the period, so a send time beside its first moment
-    // is read with the offset of its own moment too.
-    $start = pg_site_unixtime_sql('c.start_time', (int) $since - 86400, (int) $now + 5 * 366 * 86400);
+    return 'GREATEST(c.created_timestamp, ' . pg_messages_sends_campaign_start_sql($since, $now) . ')';
+}
 
-    return "GREATEST(c.created_timestamp, (CASE WHEN c.status = 'complete' AND c.start_time > '" . date('Y-m-d H:i:s', (int) $now) . "' THEN 0 ELSE COALESCE(" . $start . ', 0) END))';
+/**
+ * The reads a branch is made of: the automatic messages are two, those
+ * without a delay by the day they were made and those with one by their send
+ * time, each on its own index (one OR over both columns reads the whole
+ * table for a long period). Both give branch 6's row ids.
+ *
+ * @param string $branch a value of pg_messages_sends_branches()
+ * @return array the names pg_messages_sends_branch_sql() takes
+ */
+function pg_messages_sends_branch_reads($branch)
+{
+    return ($branch === 'automatic') ? array('automatic', 'automatic_delayed') : array($branch);
 }
 
 /**
@@ -309,17 +335,24 @@ function pg_messages_sends_campaign_at_sql($since, $now)
  * what, source, state, done, total, error, attempts, next_at, owner,
  * expires.
  *
- * @param string $branch  a value of pg_messages_sends_branches()
+ * @param string $branch  a value of pg_messages_sends_branches(), or
+ *                        'automatic_delayed' (pg_messages_sends_branch_reads())
  * @param array  $filters pg_messages_sends_filters()'s answer
  * @param array  $user    the session user (id, role)
  * @param int    $now
+ * @param array  $indexes pg_messages_sends_campaign_indexes()'s answer
  * @return array|null array('sql', 'params')
  */
-function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now)
+function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now, array $indexes = array())
 {
     $role = (int) $user['role'];
     $since = (int) $now - ((int) $filters['period'] * 86400);
     $numbers = array_flip(pg_messages_sends_branches());
+    $delayed = ($branch === 'automatic_delayed');
+
+    if ($delayed) {
+        $branch = 'automatic';
+    }
 
     if (!isset($numbers[$branch])) {
         return null;
@@ -395,7 +428,7 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
                 FROM email_campaigns c";
             $params[] = $now_datetime;
             // A manual campaign has no profile: that column's index keeps the
-            // read off the automatic sends, as start_time has none.
+            // read off the automatic sends, which start_time's holds too.
             $where[] = "c.type = 'manual'";
             $where[] = 'c.email_campaign_profile_id = 0';
             $where[] = '((c.created_timestamp >= ?) OR (c.start_time >= ?))';
@@ -418,14 +451,25 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             // (start_time is the site's clock: pg_site_unixtime_sql()).
             $next = "(CASE WHEN r.complete = 1 THEN r.next_attempt_at
                 ELSE GREATEST(COALESCE(r.next_attempt_at, 0), COALESCE(" . pg_site_unixtime_sql('c.start_time', $since, (int) $now + 5 * 366 * 86400) . ", 0)) END)";
-            $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'message' AS row_kind,
+            // A send time after the day it was made is a delay. The value is
+            // never NULL, so the condition and its negation part the rows
+            // between the two reads. The index is named because for a long
+            // period the server would count on the whole table, bodies
+            // included; only one that is there, as a hint on a missing index
+            // fails the query.
+            $start = pg_messages_sends_campaign_start_sql($since, $now);
+            $at = $delayed ? $start : 'c.created_timestamp';
+            $index = $delayed ? 'start_time' : 'created_timestamp';
+            $hint = in_array($index, $indexes, true) ? " FORCE INDEX ($index)" : '';
+            $select = "c.id AS rid, c.id * 8 + $number AS sid, $at AS at, 'email' AS channel, 'message' AS row_kind,
                 r.email_address AS recipient, c.subject AS what, 'profile' AS source, $state AS state,
                 0 AS done, 0 AS total, r.last_error AS error, r.attempts AS attempts, $next AS next_at, c.created_user_id AS owner, 0 AS expires
-                FROM email_campaigns c
+                FROM email_campaigns c$hint
                 LEFT JOIN email_recipients r ON r.id = (SELECT MIN(r2.id) FROM email_recipients r2 WHERE r2.email_campaign_id = c.id)";
             $where[] = "c.type = 'automatic'";
-            $where[] = 'c.created_timestamp >= ?';
-            $params[] = $since;
+            $where[] = $delayed ? 'c.start_time >= ?' : 'c.created_timestamp >= ?';
+            $params[] = $delayed ? date('Y-m-d H:i:s', $since) : $since;
+            $where[] = ($delayed ? '' : 'NOT ') . '(' . $start . ' > c.created_timestamp)';
             break;
 
         case 'sms_campaign':
@@ -512,6 +556,29 @@ function pg_messages_sends_ready_branches()
 }
 
 /**
+ * Which of the indexes the automatic reads name are on email_campaigns: the
+ * files of an update stand before its database steps have run. Asked like
+ * install_index_exists(), whose file the panel does not load.
+ *
+ * @return array index names
+ */
+function pg_messages_sends_campaign_indexes()
+{
+    if (!isset(db::$con) || !db::$con) {
+        return array();
+    }
+
+    $names = array();
+    $result = db_q("SHOW INDEX FROM email_campaigns WHERE Key_name IN ('created_timestamp', 'start_time')");
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $names[] = (string) $row['Key_name'];
+    }
+
+    return $names;
+}
+
+/**
  * The list's derived table: the branches the filters and rights leave, as
  * one UNION ALL. A filter that leaves no branch reads an empty table.
  *
@@ -519,22 +586,25 @@ function pg_messages_sends_ready_branches()
  * @param array $user
  * @param int   $now
  * @param array $branches the branch keys this site can read
+ * @param array $indexes  pg_messages_sends_campaign_indexes()'s answer
  * @return array array('sql' => '(…) AS sends', 'params', 'branches' => each
  *               branch's array('sql', 'params') for the driver)
  */
-function pg_messages_sends_from(array $filters, array $user, $now, array $branches)
+function pg_messages_sends_from(array $filters, array $user, $now, array $branches, array $indexes = array())
 {
     $parts = array();
     $params = array();
     $read = array();
 
     foreach ($branches as $branch) {
-        $sql = pg_messages_sends_branch_sql($branch, $filters, $user, $now);
+        foreach (pg_messages_sends_branch_reads($branch) as $name) {
+            $sql = pg_messages_sends_branch_sql($name, $filters, $user, $now, $indexes);
 
-        if ($sql !== null) {
-            $parts[] = '(' . $sql['sql'] . ')';
-            $params = array_merge($params, $sql['params']);
-            $read[] = $sql;
+            if ($sql !== null) {
+                $parts[] = '(' . $sql['sql'] . ')';
+                $params = array_merge($params, $sql['params']);
+                $read[] = $sql;
+            }
         }
     }
 
@@ -849,7 +919,7 @@ function pg_messages_sends_list_source($user, $params, $now = null)
 
     $now = ($now === null) ? time() : (int) $now;
     $filters = pg_messages_sends_filters((is_array($params) && isset($params['filters']) && is_array($params['filters'])) ? $params['filters'] : array());
-    $from = pg_messages_sends_from($filters, $user, $now, pg_messages_sends_ready_branches());
+    $from = pg_messages_sends_from($filters, $user, $now, pg_messages_sends_ready_branches(), pg_messages_sends_campaign_indexes());
     $columns = pg_messages_sends_columns();
     $levels = pg_list_state('messages_sends', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'at', 'order' => 'desc'))['sorts'];
 

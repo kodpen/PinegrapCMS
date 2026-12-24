@@ -120,7 +120,7 @@ function test_ws_customer_history_build_one_list_newest_first()
 	), $by_kind['order'], 'an order, in the site\'s currency');
 
 	pg_assert_same(array(
-		'kind' => 'invoice', 'id' => 70, 'at' => 1060, 'title' => lang('Invoice') . ' PGF2026000012', 'detail' => 'Demir Ltd · 02.10.2026',
+		'kind' => 'invoice', 'id' => 70, 'at' => 1060, 'title' => lang('Invoice') . ' PGF2026000012', 'detail' => 'Demir Ltd · ' . pg_short_time_text(mktime(12, 0, 0, 10, 2, 2026), 'date'),
 		'status_label' => lang('Partially paid'), 'amount' => 50000, 'amount_text' => '[50000 TRY]', 'url' => '/p/edit_erp_invoice.php?id=70',
 	), $by_kind['invoice'], 'an invoice, in its own currency, with the day it was issued');
 
