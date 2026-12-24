@@ -198,7 +198,7 @@ $category_url = function ($key) {
 $announcement = function () use ($el, $icon, $span) {
     return $el('p', 'd-flex align-items-center gap-2 mb-0 text-body-secondary', lang('Announcement'), array(
         $icon('bi-truck', 'text-primary'),
-        $span(lang('Free shipping on orders over $50 · Returns within 14 days'), ''),
+        $span(lang('Sent the same working day · Returns within 14 days'), ''),
     ));
 };
 
@@ -484,7 +484,7 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
     return $el('section', $class, lang('Benefits'), array(
         $container(array(
             $rise($row(array(
-                $item('bi-truck', lang('Free shipping'), lang('On every order over $50, sent the same working day.')),
+                $item('bi-truck', lang('Fast dispatch'), lang('Orders placed by 3 pm on a working day leave the same day.')),
                 $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
                 $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
@@ -1017,13 +1017,13 @@ $pages[] = array(
                         $fx($el('div', 'h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', lang('Campaign'), array(
                             $span(lang('New season'), 'badge text-bg-secondary align-self-start mb-3', lang('Badge')),
                             $heading('h1', lang('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
-                            $para(lang('Fresh arrivals in every category, free shipping over $50 and returns within 14 days.'), 'lead mb-4'),
+                            $para(lang('Fresh arrivals in every category, sent the same working day, and returns within 14 days.'), 'lead mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
                                 $link(lang('Shop Now'), '{{page:shop}}', 'btn btn-secondary btn-lg px-4'),
                                 $link(lang('See the Offers'), $category_url('electronics'), 'btn btn-link btn-lg text-reset'),
                             )),
                             $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small fw-semibold mb-0', lang('Promises'), array(
-                                $campaign_promise('bi-truck', lang('Free shipping')),
+                                $campaign_promise('bi-truck', lang('Fast dispatch')),
                                 $campaign_promise('bi-arrow-repeat', lang('Easy returns')),
                                 $campaign_promise('bi-shield-check', lang('Secure payment')),
                             )),
@@ -1384,7 +1384,7 @@ $pages[] = array(
         $el('section', 'py-5', lang('Help Topics'), array(
             $container(array(
                 $row(array(
-                    $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. Shipping is free over $50.')),
+                    $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. The checkout shows the shipping cost before you pay.')),
                     $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money is refunded to the card you paid with within a week.')),
                     $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
@@ -3307,7 +3307,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.2',
+    'version'     => '1.6.3',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

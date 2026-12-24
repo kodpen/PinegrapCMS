@@ -947,7 +947,7 @@ if ($page_type == 'form item view') {
                 (form_field_options.page_id = ?)
                 AND (form_data.form_id = ?)
                 AND (form_field_options.email_address != '')
-                AND (form_data.data = form_field_options.value)";
+                AND " . pg_cf_option_answer_sql($submitted_form['custom_form_page_id']);
         $result = db_q($query, array((string) $submitted_form['custom_form_page_id'], (string) $item_id)) or output_error('Query failed.');
         
         // An option may name several addresses, separated by commas

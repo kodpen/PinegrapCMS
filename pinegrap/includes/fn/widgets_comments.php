@@ -6304,7 +6304,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                         (form_field_options.page_id = '" . (int) $record['custom_form_page_id'] . "')
                         AND (form_data.form_id = '" . $post_id . "')
                         AND (form_field_options.email_address LIKE '%" . e(escape_like($email)) . "%')
-                        AND (form_data.data = form_field_options.value)") > 0);
+                        AND " . pg_cf_option_answer_sql($record['custom_form_page_id'])) > 0);
             }
 
             if (!$notified && $submitter_mailed) {

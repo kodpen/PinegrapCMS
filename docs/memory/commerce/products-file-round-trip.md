@@ -5,7 +5,7 @@ description: Products file round trip: fixed headings win over custom field labe
 
 ## Which name wins, a fixed heading or a custom field's label?
 - The fixed heading. `convert_column_name()` (`import_products.php`) asks `pg_products_import_fixed_column()` (`includes/fn/ecommerce.php`) first: every fixed heading read with `pg_import_heading()`, plus `custom_field_1` to `custom_field_4`, which always mean the custom fields. A custom field's label is matched (case-insensitive) only when the heading is no fixed one.
-- The export (`pg_products_export_custom_heading()`, `export_products_f.php`) writes a custom field whose label reads as a fixed heading ("Brand", " notes ", "Weight", "custom_field_2") under `custom_field_<n>`; every other label stays the heading, as in older files.
+- The export (`pg_products_export_custom_heading()`, `export_products_f.php`) writes a custom field whose label reads as a fixed heading ("Brand", " notes ", "Weight", "custom_field_2") under `custom_field_<n>`; every other label stays the heading, as in older files. A label like "Length (cm)" reads as a fixed heading too (`products-sheet-units.md`).
 - The product settings refuse no label: a site with such a label keeps saving its settings.
 - Symptom fixed (#13964, PR #14007): a custom field labelled "Brand" took both `Brand` and `brand` of an exported file; the later `brand` cell overwrote the custom value and the fixed column was never written. An old file holding both now fills the fixed column and leaves the custom field as stored.
 - Architect (2026-12-06): fixed heading wins; export moves only a label that reads as a fixed heading; no refusal in the settings. Why: an exported file then comes back whole.

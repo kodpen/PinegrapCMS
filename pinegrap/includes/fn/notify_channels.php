@@ -649,8 +649,8 @@ function pg_notify_post($target, $body)
 
 /**
  * Sends one queued chat row (webhook_id 0), for api_webhook_deliver(): the
- * same retry ladder as a webhook; given up, the failure is noted on the
- * target, never on a subscription.
+ * same retry ladder as a webhook; the failure is noted on the target, never on
+ * a subscription, after as many attempts (api_webhook_failing_after()).
  *
  * @param array     $row     id, event, payload, attempts
  * @param bool|null $reached set to whether the target took the row: false
@@ -699,11 +699,13 @@ function pg_notify_deliver($row, &$reached = null)
             next_attempt_at = '" . ($exhausted ? 0 : (time() + $retry_in)) . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    if ($exhausted || ($attempts >= api_webhook_failing_after())) {
+        pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => substr($outcome['error'], 0, 300)));
+    }
+
     if (!$exhausted) {
         return false;
     }
-
-    pg_notify_target_note($id, array('status' => (int) $outcome['status'], 'at' => time(), 'reason' => substr($outcome['error'], 0, 300)));
 
     $kinds = pg_notify_channel_kinds();
 

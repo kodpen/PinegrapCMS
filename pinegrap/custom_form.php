@@ -1827,7 +1827,7 @@ if ($liveform->check_form_errors() == false) {
                         (form_field_options.page_id = '" . e($_POST['page_id'] ?? '') . "')
                         AND (form_data.form_id = '$form_id')
                         AND (form_field_options.email_address LIKE '%" . e(escape_like(USER_EMAIL_ADDRESS)) . "%')
-                        AND (form_data.data = form_field_options.value)")
+                        AND " . pg_cf_option_answer_sql($_POST['page_id'] ?? 0))
             )
         )
     ) {

@@ -731,12 +731,17 @@ function pg_form_payment_charge($page_id, $method, $token)
     }
 
     $total = (int) $order['total'];
+    $key = ($method === 'Offline Payment') ? '' : pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
+    $earlier = pg_form_payment_earlier($order, $key, $pending);
+
+    if ($earlier !== null) {
+        return $earlier;
+    }
 
     if ($method === 'Offline Payment') {
         return pg_form_payment_finish($order, $method, '', 'paid', array(), '');
     }
 
-    $key = pg_payment_order_driver((string) $method, (string) ECOMMERCE_PAYMENT_GATEWAY);
     $return_mode = pg_payment_return_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();
@@ -775,6 +780,31 @@ function pg_form_payment_charge($page_id, $method, $token)
     pg_form_payment_pending_set($page_id, $pending);
 
     return pg_form_payment_answered($order, $method, $answer, $key, false);
+}
+
+/**
+ * Asks about the payment a fee or a deposit was started with before it is
+ * paid another way (pg_payment_earlier()).
+ *
+ * @param array  $order   the orders row
+ * @param string $key     the driver about to be asked, '' for an offline payment
+ * @param array  $pending the open payment the session keeps
+ * @return array|null pg_form_payment_answer_outcome(); null to go on
+ */
+function pg_form_payment_earlier($order, $key, $pending)
+{
+    $driver = (string) ($pending['driver'] ?? '');
+    $earlier = pg_payment_earlier($order, (int) $order['total'], (string) $key, ($driver !== '') ? array($driver => $pending['state'] ?? array()) : array());
+
+    if ($earlier['answer'] !== null) {
+        return pg_form_payment_answered($order, $earlier['method'], $earlier['answer'], $earlier['driver'], false);
+    }
+
+    foreach ($earlier['log'] as $line) {
+        log_activity($line);
+    }
+
+    return null;
 }
 
 /**

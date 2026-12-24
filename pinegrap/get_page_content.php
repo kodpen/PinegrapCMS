@@ -5053,7 +5053,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                             (form_field_options.page_id = ?)
                                             AND (form_data.form_id = ?)
                                             AND (form_field_options.email_address LIKE ?)
-                                            AND (form_data.data = form_field_options.value)";
+                                            AND " . pg_cf_option_answer_sql($custom_form_page_id);
                                     $result = db_q($query, array((string) $custom_form_page_id, (string) $item_id, '%' . escape_like(USER_EMAIL_ADDRESS) . '%')) or output_error('Query failed.');
                                     $row = mysqli_fetch_row($result);
 

@@ -17,8 +17,8 @@ module: contact_of_person
 
 ## Who goes along when one contact moves to another address?
 - `pg_contacts_going_along($rows, $contact_id)`: the contact and those not told apart from it, as guest orders and forms make a contact each.
-- Told apart (`pg_person_told_apart()`): by first names only. The last name says nothing: a family shares it, a marriage changes it. A missing first name, an initial and a second name ("Ayşe Nur", "Nur") tell nobody apart.
-- Used by `pg_eap_confirm()`; a signed-in member's change does not yet (#19094).
+- Told apart (`pg_person_told_apart()`): by first names only. The last name says nothing: a family shares it, a marriage changes it. A missing first name, an initial and a second name ("Ayşe Nur", "Nur") tell nobody apart; a mover without a name still leaves a family of several people.
+- Used by `pg_eap_confirm()` and by a signed-in member's change on Email Preferences ([[member-moves-shared-address]]).
 
 Test: `tests/contact_of_person_test.php`.
 

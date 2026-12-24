@@ -1463,7 +1463,7 @@ $pages[] = array(
 $gift_tabs = array(
     array('jewellery', 'gift_jewellery', lang('Something that sparkles'), lang('For birthdays and anniversaries: a piece of jewellery is worn long after the day itself.'), lang('See all jewellery')),
     array('eyewear', 'gift_eyewear', lang('Everyday classics'), lang('A watch or a pair of sunglasses, chosen to go with everything they already own.'), lang('See all eyewear & watches')),
-    array('gifts', 'gift_gifts', lang('Little treats'), lang('Thank-yous, host gifts and small surprises, all under $60 and wrapped for free.'), lang('See all gifts')),
+    array('gifts', 'gift_gifts', lang('Little treats'), lang('Thank-yous, host gifts and small surprises, wrapped for free.'), lang('See all gifts')),
     array('gift_cards', 'gift_cards', lang('A gift card'), lang('When only they can choose: a card sent by e-mail with its code, on the day you pick, to spend on anything in the boutique.'), lang('See all gift cards')),
 );
 $tab_buttons = array();
@@ -3549,7 +3549,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.2',
+    'version'     => '1.6.3',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

@@ -1079,7 +1079,7 @@ function api_list_items_are_whole($param, $raw) {
 
 	foreach ($raw as $item) {
 
-		if (($item === true) || (is_scalar($item) && ((int)$item !== 0) && ((string)(int)$item !== trim((string)$item)))) {
+		if (($item === true) || (is_scalar($item) && ((int)$item !== 0) && !pg_is_whole_number($item))) {
 
 			return false;
 
