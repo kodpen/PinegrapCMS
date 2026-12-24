@@ -99,7 +99,8 @@ if (isset($qu_input['n'])) {
         . '<div class="text-center mb-7" role="status" aria-live="polite">'
         . '<p class="h5 mb-2" data-pg-queue-field="headline">' . h($qu_status['headline']) . '</p>'
         . '<p class="mb-0" data-pg-queue-field="line">' . h($qu_status['line']) . '</p>'
-        . '<p class="pg-text-meta mt-2 mb-0" data-pg-queue-field="note"' . (($qu_status['note'] === '') ? ' hidden' : '') . '>' . h($qu_status['note']) . '</p></div>';
+        . '<p class="pg-text-meta mt-2 mb-0" data-pg-queue-field="note"' . (($qu_status['note'] === '') ? ' hidden' : '') . '>' . h($qu_status['note']) . '</p></div>'
+        . ($qu_status['final'] ? '' : '<div role="status"><p class="alert theme-warning mb-7" data-pg-queue-stale hidden>' . h(lang('This page could not be refreshed, so what it shows may be out of date. Trying again.')) . '</p></div>');
     $qu_hidden = get_token_field() . '<input type="hidden" name="n" value="' . (int) $qu_ticket['id'] . '"><input type="hidden" name="t" value="' . h($qu_token) . '">';
 
     // Both forms are drawn while the number is not over, hidden when they
