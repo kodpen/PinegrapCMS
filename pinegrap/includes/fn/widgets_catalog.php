@@ -1972,6 +1972,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             }
         }
         if ($asked) pg_sw_item_missing(true);
+        else pg_sw_catalog_left('catalog_listing');
         return '<div class="pg-sw-cl-not-found">'
              . _pg_sw_render_message_only(json_decode($tree_json, true), 'catalog_listing', h($empty_message), 'warning')
              . '</div>';
@@ -6577,6 +6578,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             }
         }
         if ($asked) pg_sw_item_missing(true);
+        elseif ($product_address_name !== '') pg_sw_catalog_left('catalog_item_view');
     }
     // The bare product page asked for none: noindex (pg_sw_item_view_bare()).
     if (!$p && $product_address_name === '' && $product_id_direct === 0 && pg_sw_request_segment() === '') {
@@ -7921,6 +7923,29 @@ function _pg_find_system_widget_on_page($page_id, $region_type)
 function _pg_find_drawn_system_widget_in_list($widgets, $region_type, $features = null)
 {
     return (pg_sw_feature_off($region_type, $features) === '') ? _pg_find_system_widget_in_list($widgets, $region_type) : null;
+}
+
+/**
+ * An address a catalog widget found nothing for and left to the other catalog
+ * widget of the page: the list to the product detail, the detail to the list.
+ * When both left it, the address names nothing (pg_sw_item_missing()).
+ *
+ * @param string|false|null $mark the widget's region type; false to clear
+ *                                (get_page_content() before its widget pass);
+ *                                nothing to ask whether both left it
+ * @return bool
+ */
+function pg_sw_catalog_left($mark = null)
+{
+    static $left = array();
+
+    if ($mark === false) {
+        $left = array();
+    } elseif ($mark !== null) {
+        $left[(string) $mark] = true;
+    }
+
+    return isset($left['catalog_listing'], $left['catalog_item_view']);
 }
 
 // The widget of $region_type with the lowest id among $widgets (as

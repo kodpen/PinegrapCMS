@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -29,30 +30,23 @@ $liveform->add_fields_to_session();
 // form's own message instead of a fatal error or "Array" in the mail.
 pg_liveform_single_values($liveform, array('current_page_id', 'link_url', 'from_email_address', 'recipients_email_address', 'subject', 'message', 'send_me_a_copy'));
 
-// Check current page to make sure it is an email a friend page, in order to make sure that a visitor is allowed to use the e-mail a friend feature
-$query = "SELECT page_folder FROM page WHERE (page_id = ?) AND (page_type = 'email a friend')";
-$result = db_q($query, array((string) $liveform->get_field_value('current_page_id'))) or output_error('Query failed.');
-
-// if the page does not exist or it is not an e-mail a friend page, then log activity and output error
-if (mysqli_num_rows($result) == 0) {
-    log_activity(pg_log_lang(array('string' => 'access denied to e-mail a link to a friend because the page that the visitor came from no longer existed or was not an e-mail a friend page')), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('The e-mail could not be sent because the page you came from no longer exists or it is not an e-mail a friend page.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
-// get folder id for later when we check if user has edit rights to folder
-$row = mysqli_fetch_assoc($result);
-$folder_id = $row['page_folder'];
-
-// The page's folder decides who may send from it, as it decides who may see
-// it: a page in a private or membership folder is no form for everyone.
+// if user is logged into software, then get user info
 if (isset($_SESSION['sessionusername']) == true) {
     $user = validate_user();
 }
 
-if (check_view_access($folder_id) == false) {
+// The form is sent from an e-mail a friend page the visitor may open: the page's folder decides
+// who may send from it, as it decides who may see it. Anything else is one "not found" screen
+// (includes/fn/page_answer.php).
+$page = pg_page_for_visitor($liveform->get_field_value('current_page_id'), 'email a friend');
+
+if ($page === null) {
     log_activity(pg_log_lang(array('string' => 'access denied to e-mail a link to a friend because the visitor does not have access to the e-mail a friend page')), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('You do not have access to send an e-mail from this page.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    pg_page_not_found();
 }
+
+// get folder id for later when we check if user has edit rights to folder
+$folder_id = $page['page_folder'];
 
 $liveform->validate_required_field('from_email_address', lang('Your E-mail Address is required.'));
 $liveform->validate_required_field('recipients_email_address', lang('Recipient\'s E-mail Address is required.'));
@@ -82,14 +76,9 @@ if ($liveform->check_form_errors() == false) {
     // assume that the visitor does not have edit rights to the page's folder, until we find out otherwise
     $edit_rights = false;
     
-    // if user is logged into software, then get user info and check to see if user has edit rights
-    if (isset($_SESSION['sessionusername']) == true) {
-        $user = validate_user();
-        
-        // if the user has edit rights to the page's folder, then remember that
-        if (check_edit_access($folder_id) == true) {
-            $edit_rights = true;
-        }
+    // if the user is logged in and has edit rights to the page's folder, then remember that
+    if ((isset($_SESSION['sessionusername']) == true) && (check_edit_access($folder_id) == true)) {
+        $edit_rights = true;
     }
     
     // if the visitor does not have edit rights to the page's folder, then check to see if the user has reached the usage limit for this feature
@@ -108,7 +97,7 @@ if ($liveform->check_form_errors() == false) {
 
 // if an error exists, then send user back to previous screen
 if ($liveform->check_form_errors() == true) {
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($liveform->get_field_value('current_page_id')));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($page['page_name']));
     exit();
 }
 
@@ -170,7 +159,7 @@ $sent = email(array(
 // message instead of on to the page that says the link was sent.
 if (!$sent) {
     $liveform->mark_error('', lang('The e-mail could not be sent. Please try again later.'));
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($liveform->get_field_value('current_page_id')));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($page['page_name']));
     exit();
 }
 
@@ -182,7 +171,7 @@ $query =
     "SELECT next_page_id
     FROM email_a_friend_pages
     WHERE page_id = ?";
-$result = db_q($query, array((string) $liveform->get_field_value('current_page_id'))) or output_error('Query failed.');
+$result = db_q($query, array((string) $page['page_id'])) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 $next_page_id = $row['next_page_id'];
 
