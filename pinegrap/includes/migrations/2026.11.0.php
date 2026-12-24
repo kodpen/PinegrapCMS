@@ -361,6 +361,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_report_levels();    // 11.0.372
 	upgrade_2026_11_0_damaged_stock();          // 11.0.373
 	upgrade_2026_11_0_form_list_view_fields();  // 11.0.374
+	upgrade_2026_11_0_visitor_ip_match();       // 11.0.375
+	upgrade_2026_11_0_stock_changed();          // 11.0.376
+	upgrade_2026_11_0_subscription_address();   // 11.0.377
+	upgrade_2026_11_0_attribute_several();      // 11.0.378
 
 }
 
@@ -4041,6 +4045,7 @@ function upgrade_2026_11_0_subscriptions() {
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		address_book_id INT UNSIGNED NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -12759,5 +12764,78 @@ function upgrade_2026_11_0_form_list_view_fields() {
 	}
 
 	install_note(lang('Form List View: a new field to sort or filter by no longer needs a database step. The lists already set up are not changed.'));
+
+}
+
+// 11.0.375 - What two visits of one address are matched by: visitors.ip_match,
+// eight bytes, NULL on every row from before this step. ip_address holds IPv4
+// alone, so every IPv6 visitor is 0 there. idx_ip_match serves the look for a
+// visit of the last minutes. The column is added in place where the server
+// can; elsewhere it copies the table, and so may the index: neither is
+// started once this pass's budget is spent (install_pass_spent()), it waits
+// for the next pass. No row is filled.
+function upgrade_2026_11_0_visitor_ip_match() {
+
+	$columns = array('ip_match' => "BINARY(8) NULL DEFAULT NULL");
+
+	if (!install_add_columns_instant('visitors', $columns)) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'ip_match')));
+
+		}
+
+		install_add_column('visitors', 'ip_match', $columns['ip_match']);
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('visitors', 'idx_ip_match')) {
+
+		install_pause(lang(array('string' => 'visitors: {var:1} follows in the next pass', 'vars' => 'idx_ip_match')));
+
+	}
+
+	install_add_index('visitors', 'idx_ip_match', "INDEX idx_ip_match (ip_match, stop_timestamp)");
+
+	install_note(lang('The visitor records have room to tell IPv6 visitors apart. The records already there are not changed.'));
+
+}
+
+// 11.0.376 - The units a stock move really changed:
+// erp_stock_moves.stock_changed. A sale larger than the stock stops it at 0,
+// so a cancel or a return may put back only what the move took. NULL is "not
+// recorded": every move from before this step, counted by its whole quantity
+// as before. No row is filled.
+function upgrade_2026_11_0_stock_changed() {
+
+	install_add_column('erp_stock_moves', 'stock_changed', "INT NULL DEFAULT NULL");
+
+	install_note(lang('Each ERP stock move has room for the units it really changed. The moves already there are not changed.'));
+
+}
+
+// 11.0.377 - The delivery address chosen for a subscription's renewals:
+// subscriptions.address_book_id (address_book.id). NULL is no choice: the
+// renewal goes to the first order's address. No foreign key and no index: it
+// is read with its own row, and an entry deleted since is met at the renewal.
+function upgrade_2026_11_0_subscription_address() {
+
+	install_add_column('subscriptions', 'address_book_id', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note(lang('A subscription has room for a delivery address of its own. The subscriptions already there keep the first order\'s address.'));
+
+}
+
+// 11.0.378 - An attribute a product can have several options of (a part that
+// fits thirty machines): product_attributes.several. 1 marks a quality of the
+// product, never a shopper's choice; 0 is every attribute from before this
+// step. The options need no column: products_attributes_xref holds several
+// rows of one attribute already.
+function upgrade_2026_11_0_attribute_several() {
+
+	install_add_column('product_attributes', 'several', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('A product attribute has room for a mark that a product can have several of its options. The attributes already there are not changed.'));
 
 }

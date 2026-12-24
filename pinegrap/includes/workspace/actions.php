@@ -165,19 +165,6 @@ function ws_action_approval_deadline($request)
 }
 
 /**
- * May this person override a clash with somebody's leave on this task?
- *
- * @param array $viewer
- * @param int   $department_id
- * @return bool
- */
-function ws_may_override($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (((int) $department_id > 0) && in_array((int) $department_id, ws_lead_departments($viewer['id']), true));
-}
-
-/**
  * Only the fields a task save may carry, in the shape ws_task_create() and
  * ws_task_update() read.
  *
@@ -2901,9 +2888,10 @@ function ws_handle_action($action, $request)
                         $out['tab_counts'] = ws_channel_tab_counts($channel);
                     }
 
-                    // The board open on the screen: a mark that moves when a
-                    // card of it would (channel_board.php).
-                    if (!empty($request['board']) && ws_channel_board_available($channel)) {
+                    // The board open on the screen, or the Tasks tab of a
+                    // room without one: a mark that moves when a card of it
+                    // would (channel_board.php).
+                    if (!empty($request['board']) && !ws_channel_is_thread($channel)) {
                         $out['board_stamp'] = ws_channel_board_stamp($channel);
                     }
 
@@ -2978,14 +2966,17 @@ function ws_handle_action($action, $request)
                     }
 
                     // Task cards in this channel that changed since the last
-                    // look, drawn again with their new state.
+                    // look, drawn again with their new state; also the cards
+                    // the screen names, once, after a change of the task
+                    // fields made on it, which changes no task.
                     $since = (int) ($request['since_ts'] ?? 0);
+                    $cards = array_slice(array_filter(array_map('intval', is_array($request['cards'] ?? null) ? $request['cards'] : array())), -WS_SYNC_CARDS_MAX);
 
                     if ($since > 0) {
                         $changed = (array) db_items("SELECT t.* FROM ws_tasks t
                             INNER JOIN ws_messages m ON m.task_id = t.id AND m.channel_id = '" . $channel_id . "' AND m.kind = 'task'
-                            WHERE t.updated_at >= '" . $since . "' AND " . ws_task_live_sql('t') . "
-                            LIMIT 50");
+                            WHERE " . (empty($cards) ? "t.updated_at >= '" . $since . "'" : "(t.updated_at >= '" . $since . "' OR t.id IN (" . implode(',', $cards) . "))") . " AND " . ws_task_live_sql('t') . "
+                            LIMIT " . (50 + count($cards)));
 
                         $ids = array();
 
@@ -5853,8 +5844,12 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
+            // The stamp the Tasks tab compares its look's with (ws_sync),
+            // read before the tasks: a change between the two is seen.
+            $stamp = !empty($request['stamp']) ? array('stamp' => ws_channel_board_stamp($channel)) : array();
+
             // after is where the batch before ended.
-            return ws_action_ok(ws_channel_board_list($viewer, $channel, array(
+            return ws_action_ok($stamp + ws_channel_board_list($viewer, $channel, array(
                 'status'   => (string) ($request['status'] ?? 'all'),
                 'q'        => trim((string) ($request['q'] ?? '')),
                 'priority' => (string) ($request['priority'] ?? ''),
