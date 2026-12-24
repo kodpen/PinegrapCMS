@@ -29,8 +29,8 @@ module: preorder
 - The classic checkout's Shipping Address and Arrival step (`shipping_address_and_arrival.php`, classic page and widget) refuses the same day where it is chosen (`pg_sa_preorder_arrival_message()`).
 
 ## When is an advance order sent?
-- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now lets it all through.
-- A file opens on its day: `preorder-file-opens-on-its-day.md`.
+- An address with only running pre-orders is in no pick wave and gets no automatic label until the pre-order ends (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now frees all.
+- Files: `preorder-file-opens-on-its-day.md`.
 
 ## What does the API carry?
 - `products.preorder_date`: the running pre-order's day or null; a write with a date after today starts it (back order on), null or '' ends it, 422 otherwise, 503 before the step.
