@@ -22,7 +22,7 @@ description: Flow boxes that choose from a list (table, contact group, list page
 
 ## What does a new list cost?
 - A case in `ws_flow_box_choice()`, `ws_flow_list_items()`, `ws_flow_list_reason()`, `ws_flow_list_gone()`, its key in `ws_flow_lists_form()`, one `listChoice()` call, `ws_flow_list_refusal()` in the box's check.
-- Not there yet: "Start a flow" (another flow to start), whose list the canvas makes itself from the flow list, and the channel selects.
+- "Start a flow" (another flow to start) and the channel selects take their entries on the canvas, from the flow list and the channels the person reads; their reasons are worded in the same file.
 
 Tests: `tests/workspace_flow_box_lists_test.php`.
 
