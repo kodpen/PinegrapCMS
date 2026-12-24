@@ -64,3 +64,22 @@ function test_grown_large_product_export_counts_without_reading()
 	pg_assert_contains('pg_products_export_count(', site_grown_large_hunt_source('export_products.php'));
 	pg_assert_contains('pg_products_export_count(', site_grown_large_hunt_source('view_products.php'));
 }
+
+function test_grown_large_vat_report_reads_a_month_at_a_time()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/profit.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/vat_report.php';
+
+	pg_assert_same(array(
+		array('2025-12-10', '2025-12-31'),
+		array('2026-01-01', '2026-01-31'),
+		array('2026-02-01', '2026-02-28'),
+		array('2026-03-01', '2026-03-05'),
+	), erp_vat_month_parts('2025-12-10', '2026-03-05'));
+	pg_assert_same(array(array('2026-02-03', '2026-02-04')), erp_vat_month_parts('2026-02-03', '2026-02-04'));
+	pg_assert_same(array(array('', '')), erp_vat_month_parts('', ''), 'a period without months is read whole');
+
+	$source = site_grown_large_hunt_source('includes/erp/vat_report.php');
+	pg_assert_same(false, strpos($source, 'erp_accountant_documents($from, $to)'), 'the whole period is not read at once');
+	pg_assert_contains('unset($documents, $lines);', $source);
+}
