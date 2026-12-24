@@ -1306,6 +1306,8 @@ function _eo_fit_tax_number_field(&$tree, $store_country = null)
     }
     $hint = pg_vat_tax_number_hint($store_country);
     if ($hint === '') return;
+    // A VAT id says nothing to a buyer of a store outside the EU.
+    if (!pg_vat_tax_boxes_offered($store_country)) $hint = lang('Your tax number, printed on the invoice.');
     $source = '11 digits for a person, 10 for a company.';
     $digits_hints = array($source, lang($source));
     $walk = function (&$node) use (&$walk, $store_country, $hint, $digits_hints) {

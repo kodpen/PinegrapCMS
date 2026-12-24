@@ -1,5 +1,6 @@
 {
     "T": "G",
+    "TAX INVOICE": "VERGİ FATURASI",
     "TTL": "TTL",
     "Tab": "Sekme",
     "Tab ": "Sekme ",
@@ -7744,6 +7745,7 @@
     "The period lock comes with the software update; run the update to use it.": "Dönem kilidi yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "The period lock was lifted.": "Dönem kilidi kaldırıldı.",
     "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.": "Mali müşavir için dönemin rakamları ve paketleri: paket; satışlar, alışlar, iadeler, KDV, tahsilatlar, bakiyeler ve stok değeri içeren bir çalışma kitabı ile kesildikleri hâliyle belgelerden oluşan tek bir ZIP dosyasıdır.",
+    "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, {var:1}, receipts, balances and stock value, and the documents as they were issued.": "Mali müşavir için dönemin rakamları ve paketleri: paket; satışlar, alışlar, iadeler, {var:1}, tahsilatlar, bakiyeler ve stok değeri içeren bir çalışma kitabı ile kesildikleri hâliyle belgelerden oluşan tek bir ZIP dosyasıdır.",
     "The permission could not be given.": "İzin verilemedi.",
     "The permission picker opens here, as Application Access draws it.": "İzin seçici burada, Uygulama Erişimi'nin çizdiği gibi açılır.",
     "The permission was given and the request was asked again.": "İzin verildi ve istek yeniden soruldu.",

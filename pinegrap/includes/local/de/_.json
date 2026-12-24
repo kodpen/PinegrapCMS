@@ -2967,6 +2967,8 @@
     "{var:1} {var:2}": "{var:1} {var:2}",
     "{var:1} {var:2} have been imported.": "{var:1} {var:2} wurden importiert.",
     "{var:1} {var:2} have been updated.": "{var:1} {var:2} wurden aktualisiert.",
+    "{var:1} {var:2} in most of the country": "{var:1} {var:2} im größten Teil des Landes",
+    "{var:1} {var:2} in part of the country": "{var:1} {var:2} in einem Teil des Landes",
     "{var:1} {var:2} is not a working day.": "{var:1} {var:2} ist kein Arbeitstag.",
     "{var:1} {var:2} of {var:3}": "{var:1} {var:2} von {var:3}",
     "{var:1} {var:2} were skipped because they belong to another user.": "{var:1} {var:2} wurden übersprungen, weil sie einem anderen Benutzer gehören.",

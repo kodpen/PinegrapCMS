@@ -7956,6 +7956,8 @@ function get_style_designer_regions_as_json()
     // The city and state label words of the store's default country, for
     // the address widgets' starters and canvas (İlçe and İl for Turkey).
     $data['address_labels'] = pg_address_labels_editor_config(pg_address_default_country());
+    // The store's word for its tax and whether an order asks a tax office.
+    $data['country_words'] = pg_country_words_editor_config();
 
     // JSON_HEX_TAG ensures < and > are Unicode-escaped (\u003C / \u003E),
     // so a value containing "</script>" never closes the surrounding <script> tag.
@@ -9247,7 +9249,8 @@ function pg_design_template($id)
     if (array_key_exists($id, $one)) return $one[$id];
     $file = PG_FUNCTIONS_DIR . '/includes/design_templates/' . $id . '.php';
     if (is_file($file)) {
-        $tpl = _pg_tpl_builtin_load($file);
+        // In the words of the store's country (its tax, the sample number).
+        $tpl = pg_design_template_for_store(_pg_tpl_builtin_load($file));
     } else {
         $tpl = function_exists('pg_design_template_custom_get') ? pg_design_template_custom_get($id) : null;
         if ($tpl && !_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) $tpl = null;
@@ -11257,7 +11260,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
         $tree = ($kind !== '' && isset($starters[$kind]))
-            ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
+            ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {

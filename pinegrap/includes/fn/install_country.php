@@ -170,16 +170,22 @@ function pg_install_country_rate($rate)
 // What a site starts with, with "{currency}" and "{place}" left to be filled:
 // the tax and the shipping it has are named, those it has not are said to be
 // set up later. $tax is pg_install_country_tax()'s answer, $shipping the
-// number of sample methods.
-function pg_install_country_sentence($tax, $shipping)
+// number of sample methods. The tax has the name of $country, an ISO code,
+// where it is not VAT (pg_country_tax_name_text()).
+function pg_install_country_sentence($tax, $shipping, $country = '')
 {
     $parts = array('{currency}', lang(array('string' => '{var:1} time', 'vars' => array('{place}'))));
 
     if ($tax !== null) {
         $rate = pg_install_country_rate($tax['rate']);
+        $name = pg_country_tax_name_text($country);
 
         if ($tax['where'] === 'state') {
             $parts[] = lang(array('string' => '{var:1} sales tax in {var:2}', 'vars' => array($rate, $tax['state'])));
+        } elseif ($name !== '') {
+            $parts[] = ($tax['where'] === 'most')
+                ? lang(array('string' => '{var:1} {var:2} in most of the country', 'vars' => array($rate, $name)))
+                : (($tax['where'] === 'part') ? lang(array('string' => '{var:1} {var:2} in part of the country', 'vars' => array($rate, $name))) : $rate . ' ' . $name);
         } elseif ($tax['where'] === 'most') {
             $parts[] = lang(array('string' => '{var:1} VAT in most of the country', 'vars' => array($rate)));
         } elseif ($tax['where'] === 'part') {
@@ -232,7 +238,7 @@ function pg_install_country_starts()
             }
 
             $timezone = $region['config']['timezone'];
-            $starts['sentences'][] = pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region));
+            $starts['sentences'][] = pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region), $country);
             $sentence = count($starts['sentences']) - 1;
             unset($region);
         }

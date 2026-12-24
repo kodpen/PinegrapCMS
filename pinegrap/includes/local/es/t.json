@@ -1,5 +1,6 @@
 {
     "T": "T",
+    "TAX INVOICE": "FACTURA FISCAL",
     "TTL": "TTL",
     "Tab": "Pestaña",
     "Tab ": "Pestaña ",
@@ -7320,6 +7321,7 @@
     "The period lock comes with the software update; run the update to use it.": "El bloqueo de periodo llega con la actualización del software; ejecute la actualización para usarlo.",
     "The period lock was lifted.": "Se levantó el bloqueo de periodo.",
     "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, VAT, receipts, balances and stock value, and the documents as they were issued.": "Las cifras del periodo y los paquetes para el contable: un paquete es un ZIP con un libro de cálculo de ventas, compras, devoluciones, IVA, cobros, saldos y valor de las existencias, y los documentos tal como se emitieron.",
+    "The period's figures and packs for the accountant: a pack is one ZIP with a workbook of sales, purchases, returns, {var:1}, receipts, balances and stock value, and the documents as they were issued.": "Las cifras del periodo y los paquetes para el contable: un paquete es un ZIP con un libro de cálculo de ventas, compras, devoluciones, {var:1}, cobros, saldos y valor de las existencias, y los documentos tal como se emitieron.",
     "The permission could not be given.": "No se pudo dar el permiso.",
     "The permission picker opens here, as Application Access draws it.": "El selector de permisos se abre aquí, tal como lo dibuja Acceso de aplicaciones.",
     "The permission was not given, so nothing was connected.": "No se dio el permiso, así que no se conectó nada.",
