@@ -9239,7 +9239,7 @@
     "The start page": "Başlangıç sayfası",
     "The start page does not exist.": "Başlangıç sayfası bulunamadı.",
     "The start page must be a draft of this design.": "Başlangıç sayfası bu tasarımın bir taslağı olmalıdır.",
-    "The start page {var:1} is in a private folder this user cannot view: signing in would end on a refusal. Give access to its folder or choose another start page.": "{var:1} başlangıç sayfası bu kullanıcının görüntüleyemediği özel bir klasörde: oturum açınca erişim reddedilir. Klasörüne erişim verin ya da başka bir başlangıç sayfası seçin.",
+    "The start page {var:1} is in a private folder this user cannot view, so signing in passes it over. Give access to its folder or choose another start page.": "{var:1} başlangıç sayfası bu kullanıcının görüntüleyemediği özel bir klasörde; bu yüzden oturum açınca bu sayfa atlanır. Klasörüne erişim verin ya da başka bir başlangıç sayfası seçin.",
     "The start text comes with the Workspace: switch it on to give an agent a channel.": "Başlangıç metni Çalışma Alanı ile gelir: bir ajana kanal vermek için onu aç.",
     "The start value of a number needs to be a number, such as 0 or 12.5.": "Bir sayının başlangıç değeri 0 ya da 12.5 gibi bir sayı olmalı.",
     "The starter site is installed as it is, with its own pages and page styles.": "Başlangıç sitesi kendi sayfaları ve sayfa stilleriyle olduğu gibi kurulur.",

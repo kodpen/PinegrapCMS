@@ -345,7 +345,7 @@ function _render_system_widget_folder_view($tree_json, $widget_id, $cfg = array(
     // of a Preview has none.
     $start_url = '';
     if (!pg_preview_as_viewer()['preview'] && defined('USER_START_PAGE_ID') && USER_START_PAGE_ID != 0 && USER_START_PAGE_ID != $page_id) {
-        $start_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
         if ($start_name != '') $start_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($start_name);
     }
 
