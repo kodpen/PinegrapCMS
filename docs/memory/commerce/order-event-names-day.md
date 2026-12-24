@@ -1,0 +1,21 @@
+---
+name: order-event-names-day
+description: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
+module: widgets_starters
+---
+
+## Where does a designed order say which event was bought?
+- Under the product's name, in the order page and in the receipt e-mail: the event's name and, under it, its date and time (`__item_event_name`, `__item_event_date`). Each is left out when it is empty, so a line without an event looks as before.
+- Every design template that lists an order's lines has both, not only those that sell places today: a shop adds an event's product to any template later.
+
+## How does a template place them?
+- `pg_sw_order_event_lines($attrs)` (`fn/widgets_starters.php`) gives the two nodes. The receipt's row calls it after the quantity; the order page is the editor's starter and takes them through `starter_add`, after `__item_short_description` ([[design-template-starter-add]]).
+
+## In which words is the date written?
+- As the event's page writes it (`pg_calendar_event_date_range()`): the page's or mail's language, the site's date order and its 12 or 24 hour clock. Event times are the site's own local times and are not moved to another zone.
+- An all-day event has no hour; an event whose end is not shown has only its start; a date of a series is that occurrence's.
+
+## Why?
+- Two dates of one class read the same on the order page and in the mail; without event tickets nothing the customer keeps said which one was bought (#19348).
+
+Related: docs/memory/designer/widget-entity-fields-order.md, docs/memory/commerce/booking-deposit-order-names-day.md
