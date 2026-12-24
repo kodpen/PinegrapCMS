@@ -26,7 +26,7 @@ The plan's holder marks lines `free`; a line without the word waits. Red tests f
 - PT6 (M) after PT2: the shop window. Product page, lists, search and cart say "Tax included" beside a price the software draws; feeds and structured data send the price as stored.
   - Edit Product, the quick edit and a change card name the price "with tax"; the products and orders routes, their schema and the MCP tools say `prices_include_tax`. No new permission.
 - PT7 (S) after PT3 to PT6: the switch. Site Settings › Commerce, beside Tax: a `pg-switch` row "Prices include tax" with one sentence under it; turning it on or off asks once and says what changes.
-  - A new installation starts with it on in the countries of the owner's answer, one list in `includes/fn/install_region.php`; the release notes get one line. The screen is opened on a sandbox.
+  - A new installation starts with it on in every country but the United States and Canada, one list in `includes/fn/install_region.php`; the release notes get one line. The screen is opened on a sandbox.
 - PT8 (S) after all, by the architect: `commerce/tax-automatic-rules.md` and `subscriptions-renewal-tax-rate.md` corrected, an overview file, this plan deleted.
 
 ## What is not in the plan?
