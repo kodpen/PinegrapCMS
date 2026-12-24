@@ -349,6 +349,8 @@ function pg_panel_actions()
         // role and the token.
         'clean_up_list' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'clean_up_run' => array('file' => 'security.php', 'handler' => 'pg_panel_clean_up_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'signature_left_list' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_list', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
+        'signature_left_run' => array('file' => 'security.php', 'handler' => 'pg_panel_signature_left_run', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         // Site Settings > Assistants and agents > Use by person: the figures,
         // and a person's switch saved at once; the handler checks the token,
         // then Administrators only.

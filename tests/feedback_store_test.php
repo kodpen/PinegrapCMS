@@ -202,7 +202,7 @@ function test_feedback_store_export()
 		isset($read[1][0]) ? $read[1][0] : '',
 		'columns'
 	);
-	pg_assert_contains("pg_feedback_person_hashes(array_merge(\$emails, \$feedback_phones))", $source, 'found by the hashes too');
+	pg_assert_contains("pg_feedback_person_hashes(array_merge(\$emails, \$phones))", $source, 'found by the hashes too');
 	pg_assert_contains('pg_feedback_export_row(', $source, 'each row made readable');
 }
 

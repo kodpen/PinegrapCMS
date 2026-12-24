@@ -17,7 +17,7 @@ description: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #1043
 
 ## Where is the test e-mail sent?
 - To the site's address (`EMAIL_ADDRESS`), said in the Send a test row. The pane sends it (`pg_mail_settings_send_test()`) when drawn again after the save: the posting request's SMTP constants still hold the old settings. Never while the search index draws the categories (`$_GET['search']`).
-- The result is kept in config_text `mail_test_last` (time, sent or not, the reason); the row's line and pill and its one result line read it.
+- The result is kept in config_text `mail_test_last` (time, result, reason, sent with); the row's line and pill and its one result line read it.
 - The dialog's save reads the pane again; `send()` (`backend.src.js`) keeps its warnings and errors atop the pane, its notices in the "saved" toast.
 
 ## What happened to the old screen?

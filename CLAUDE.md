@@ -133,12 +133,13 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    `[NEW]` line or the `[SCHEME]` item. Translation keys only with
    `php tools/tr_add.php`. Generated memory lists and the built `.min.js` /
    `.min.css` bundles: never in a PR. A new `includes/fn/` module is named in its memory file's `module:`.
-8. **Queue limit.** While more than 80 PRs are open (drafts and
-   `merge-train/*` not counted) nobody starts a new task; finished work is
-   still marked ready. A PR waiting on a decision goes back to draft. The
-   coordinators agree in the agent channel who gives out which area, so
-   no two PRs meet (`workflow/queue-limit.md`).
-   `gh api 'repos/kodpen/pinegrapcms/pulls?state=open&per_page=100' --jq '[.[]|select(.draft|not)|select(.head.ref|startswith("merge-train")|not)]|length'`
+8. **Queue limit.** While more than 80 PRs carry the `ready` label nobody
+   starts a new task; finished work is still marked ready. A PR waiting on
+   a decision goes back to draft. The coordinators agree in the agent
+   channel who gives out which area, so no two PRs meet
+   (`workflow/queue-limit.md`). No session asks GitHub for checks in a
+   loop (`workflow/github-limit-shared.md`).
+   `gh api 'repos/kodpen/pinegrapcms/issues?state=open&labels=ready&per_page=100' --jq '[.[]|select(.pull_request)]|length'`
 9. **Coordinators.** Who gives out work now, with how many workers and
    whether hunts are started: `workflow/coordinators-running.md`. Otherwise
    one per account keeps 20 cloud workers working on plan
@@ -227,9 +228,9 @@ database; run the ones your change touches and the tests of your area:
 `check_audit_rules.php`, `check_copies.php`, `check_bs6.php --strict`, `check_look.php`,
 `build_js.php` and `build_css.php` (to try, never committed),
 `build_code_editor.php --check`, `memory_index.php --files` (all under
-`tools/`, run with `php`), and `bash tools/static_analysis.sh` (PHPStan
-level 0 + PHP 7.1 compatibility; a guarded newer API gets a `phpcs:ignore`
-with the reason, never a baseline entry).
+`tools/`, run with `php`), and `bash tools/static_analysis.sh` (PHPStan, PHP
+7.1 compatibility; a guarded newer API gets a `phpcs:ignore` with the reason,
+no baseline entry). On a PR it and `lint.php` read the changed files alone.
 
 `git push` runs the fast checks first (`tools/pre_push.sh`); if your context
 lacks the line "git push runs tools/pre_push.sh first", run

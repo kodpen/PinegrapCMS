@@ -682,3 +682,19 @@ function test_referral_reward_row_and_credit_stay_together()
 	pg_assert_true(preg_match('/if \(!db_q\(\s*"INSERT INTO commissions.*?pg_referral_issue_credit\(.*?DELETE FROM commissions/s', $source) === 1, 'the row first, removed when the credit fails');
 	pg_assert_true(preg_match('/function pg_referral_order_restored\(.*?if \(\$card_id <= 0\).*?status\s+= \'ineligible\'/s', $source) === 1, 'a restore whose credit failed puts the row back');
 }
+
+// Sales a cashier rang up at the counter counted as their own orders: they
+// opened their referral code, and refused a reward for the cashier's own
+// first order as a friend.
+function test_referral_counter_sales_are_not_the_cashiers_orders()
+{
+	$own = "((orders.user_id = '9') AND NOT (orders.type <=> 'local'))";
+	$sql = pg_referral_friend_orders_sql(array('id' => 30), 9, array('friend@example.com'), $own);
+
+	pg_assert_contains('(' . $own . ' OR (LOWER(TRIM(billing_email_address))', $sql, 'the account\'s own orders or its e-mail');
+	pg_assert_false(strpos($sql, "(user_id = '9')") !== false, 'never by user_id alone');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/referral.php');
+	pg_assert_contains('$own_sql = ($user_id > 0) ? pg_order_rights_orders_sql($user_id) : \'\';', $source, 'the friend\'s orders');
+	pg_assert_contains('WHERE (" . pg_order_rights_orders_sql((int) $row[\'user_id\']) . " OR (contact_id', $source, 'the referrer\'s orders');
+}

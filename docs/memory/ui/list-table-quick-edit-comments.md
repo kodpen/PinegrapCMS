@@ -11,6 +11,9 @@ module: comment_list_edit
 ## How do Published and the schedule map to the screen's publish choice?
 - `pg_comment_quick_form_values()` starts from the stored choice (`pg_comment_form_publish_state()`: published / schedule / not_published). Published Yes publishes now (the schedule is cleared); No takes a published comment off the site and leaves a scheduled one scheduled. A date schedules (Cancel starts on, as the screen's switch, unless it was already scheduled); an empty date takes a scheduled comment off the schedule, unpublished.
 
+## Which bulk action has the list?
+- Delete Selected: posts `selection` (ids, one field, so PHP's `max_input_vars` cuts nothing off) to `delete_comments.php`, which checks each comment's page folder and calls `pg_comment_delete()`.
+
 ## Who may change them?
 - The comment screen's rights: role below User or a User with edit rights (`no_acl_check()`), answered by `view_comments.php` before its own access check; then `check_edit_access()` on the comment's page folder in `pg_comment_quick_update()` (403 `denied`).
 

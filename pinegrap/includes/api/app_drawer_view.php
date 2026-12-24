@@ -393,7 +393,7 @@ function api_app_drawer_view($parts) {
 function api_app_drawer_overview_html($fields_script) {
 
 	$fact = function ($id, $label) {
-		return '<div class="pg-card pg-figure"><div class="pg-figure-label">' . h($label) . '</div><b class="pg-figure-value" id="' . $id . '"></b></div>';
+		return '<div class="pg-card pg-figure"><div class="pg-figure-label">' . h($label) . '</div><b class="pg-figure-value text-wrap" id="' . $id . '"></b></div>';
 	};
 
 	return '
@@ -410,6 +410,9 @@ function api_app_drawer_overview_html($fields_script) {
 				</div>
 				<div class="alert theme-warning py-3 px-5 small mb-5 d-none" id="d_unused_note">
 					<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('Not in use: the oldest OAuth app applies. The site serves one OAuth app, so the scopes chosen here reach no connection; change them on the app in use, or delete this one.')) . '
+				</div>
+				<div class="alert theme-warning py-3 px-5 small mb-5 d-none" id="d_owner_note">
+					<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h(lang('The account that owns this application is disabled or deleted: its calls are refused, and nothing is sent to it either.')) . '
 				</div>
 
 				<div class="pg-text-meta mb-2">' . lang('Details') . '</div>

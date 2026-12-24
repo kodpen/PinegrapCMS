@@ -265,3 +265,19 @@ function test_zone_form_labels_tell_twin_countries_apart()
 	pg_assert_same('Holy See (XA) – Holy See', $same_code['6']);
 	pg_assert_same('holy see (XA) – holy see', $same_code['7']);
 }
+
+// The list says after Create, Save and Delete what happened to the zone, as
+// All Tax Zones does; the notices of the first zone and of a zone with no
+// country follow it.
+function test_zone_form_screens_leave_a_notice()
+{
+	$add = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_zone.php');
+	$edit = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_zone.php');
+	$list = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_zones.php');
+
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been created.'))", $add, 'Create');
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been saved.'))", $edit, 'Save');
+	pg_assert_contains("(new liveform('view_zones'))->add_notice(lang('The shipping zone has been deleted.'))", $edit, 'Delete');
+	pg_assert_true(strpos($add, 'has been created.') < strpos($add, 'This is the first shipping zone'), 'what was done is said first');
+	pg_assert_contains('$liveform->output_notices()', $list, 'the list prints the notices');
+}

@@ -4462,8 +4462,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        // A customer's name is one of the values the reader may not see.
-        if (!$sees && ws_change_decision_private($type)) {
+        // A customer's name is one of the values the reader may not see, and
+        // so is the name of a record only some people open.
+        if (!$sees && (ws_change_decision_private($type) || ($right === ''))) {
             $label = '';
         }
 
@@ -6135,6 +6136,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
         }
     }
 
+    // Switched on, a contact nobody had asked has its answer. A 0 written over
+    // a 0 is one only for its address (ws_change_contact_address_kept()).
+    if (!empty($values['opt_in']) && pg_contact_unasked_ready()) {
+        $set[] = "opt_in_unasked = '0'";
+    }
+
     $set[] = "timestamp = '" . time() . "'";
 
     if ($action === 'create') {
@@ -7079,6 +7086,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('This site has no recycle bin, so a file is not deleted from here.'), 'id' => $id);
         }
 
+        pg_cloudflare_note_files(array($id));
         db("UPDATE files SET folder = '" . $bin_id . "' WHERE id = '" . $id . "' LIMIT 1");
 
         // The name goes out of circulation with the row, so the same file can
@@ -7121,6 +7129,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
         $parts[] = "size = '" . (int) @filesize($path) . "'";
     }
 
+    pg_cloudflare_note_files(array($id));
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
 

@@ -30,6 +30,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `cart-recovery-*`: 6 files.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
+- `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
 - `express-order-*`: 17 files; start at `express-order-overview.md`.
@@ -38,8 +39,9 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-cancel-*`: 13 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 12 files; start at `order-completion.md`.
 - `order-report-*`: 7 files.
-- `order-returns-*`: 18 files; start at `order-returns.md`.
+- `order-returns-*`: 19 files; start at `order-returns.md`.
 - `order-screen-*`: 11 files; start at `order-screen-overview.md`.
+- `order-view-*`: 6 files.
 - `orders-list-*`: 9 files.
 - `payment-driver-*`: 11 files; start at `payment-drivers.md`.
 - `payment-iyzico-*`: 6 files.
@@ -52,12 +54,12 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.
 - `shop-off-*`: 6 files.
-- `stock-locations-*`: 8 files.
+- `stock-locations-*`: 9 files.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 8 files.
-- `walk-in-*`: 16 files; start at `walk-in-overview.md`.
+- `walk-in-*`: 17 files; start at `walk-in-overview.md`.
 
 ## Files
 

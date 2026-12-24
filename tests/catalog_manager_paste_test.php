@@ -89,6 +89,23 @@ function test_catalog_product_paste_undo_steps()
 	pg_assert_same(array(), pg_explorer_catalog_product_paste_undo('cut', 9, 7, 7, true), 'a cut into its own group');
 }
 
+// Undo of a move also gives back what the old group's listing held: its
+// place, the featured mark with its order, and the New on Date.
+function test_catalog_product_paste_undo_keeps_the_listing()
+{
+	$listing = array('sort_order' => 3, 'featured' => 1, 'featured_sort_order' => 2, 'new_date' => '2026-12-01');
+	$steps = pg_explorer_catalog_product_paste_undo('cut', 9, 5, 7, false, $listing);
+
+	pg_assert_same(array('kind' => 'product', 'id' => 9, 'listing' => $listing), $steps[0]['items'][0], 'the step carries it');
+	pg_assert_same($listing, pg_explorer_catalog_paste_listing(json_decode(json_encode($steps[0]['items'][0]), true)), 'and the paste reads it back');
+
+	pg_assert_same(null, pg_explorer_catalog_paste_listing(array('kind' => 'product', 'id' => 9)), 'an ordinary paste names no place');
+	pg_assert_same(null, pg_explorer_catalog_paste_listing(array('listing' => 'x')), 'not a list');
+	pg_assert_same(null, pg_explorer_catalog_paste_listing(array('listing' => array())), 'the old group did not list it');
+	pg_assert_same(array('sort_order' => 0, 'featured' => 1, 'featured_sort_order' => 0, 'new_date' => '0000-00-00'),
+		pg_explorer_catalog_paste_listing(array('listing' => array('sort_order' => array(1), 'featured' => '5', 'featured_sort_order' => null, 'new_date' => "2026-13-45' OR 1"))), 'anything else is held to the columns');
+}
+
 // The search pages rebuilt after a paste cover the target, every group pasted
 // and, for a cut of products, the group they were taken out of.
 function test_catalog_paste_cloud_groups()

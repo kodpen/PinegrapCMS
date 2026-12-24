@@ -37,6 +37,10 @@ function submit_order($type) {
     // the request before the form's values are kept in the session.
     $payment_blik_code = pg_payment_posted_secret('payment_blik_code');
 
+    // A return from a payment page belongs to a payment this visit started for
+    // this order.
+    pg_payment_return_gate($type_value, $_GET['mode'] ?? '');
+
     $liveform = new liveform($type_value);
 
     $ghost = $_SESSION['software']['ghost'] ?? false;
@@ -199,15 +203,12 @@ function submit_order($type) {
         // The contact starts opted out: an answer of the e-mail box is
         // written below, and only when the buyer lets the contact be updated.
         $query =
-            "INSERT INTO contacts (
-                opt_in,
-                user,
-                timestamp)
-            VALUES (
-                ?,
-                ?,
-                UNIX_TIMESTAMP())";
-        $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
+            "INSERT INTO contacts
+            SET
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                user = ?,
+                timestamp = UNIX_TIMESTAMP()";
+        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
         $contact_made_here = true;
         pg_audit_site_record('create', 'contacts', (int) $contact_id);
@@ -704,7 +705,7 @@ function submit_order($type) {
                 // The box's answer where the screen drew it; without the box a
                 // contact made above starts at 0 and one found keeps its own opt_in.
                 $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in);
-                $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "',") : '';
+                $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), $contact_made_here, $opt_in) . ', ') : '';
 
                 $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -741,6 +742,11 @@ function submit_order($type) {
 
                 if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
                     pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
+                }
+
+                // A no on the drawn box is the address's: its other contacts go off too.
+                if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
+                    pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
                 }
 
                 pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
@@ -2127,8 +2133,10 @@ function submit_order($type) {
 
         // What the driver keeps for the visitor's return stays in the session,
         // never in the page; an answer without it ends the wait.
-        if ($payment_answer['state'] !== array()) {
-            $_SESSION['ecommerce']['payment_state'][$payment_driver] = $payment_answer['state'];
+        $payment_state = pg_payment_return_state($payment_answer, $payment_return_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
+        if ($payment_state !== array()) {
+            $_SESSION['ecommerce']['payment_state'][$payment_driver] = $payment_state;
         } else {
             unset($_SESSION['ecommerce']['payment_state'][$payment_driver]);
         }
@@ -3727,7 +3735,21 @@ function submit_order($type) {
     // feature that ran above.
     // paid_at: a gateway-confirmed payment lands when the order is placed; an
     // offline payment has no confirmed moment here, so it stays 0, and so does
-    // a payment its service left pending (pg_order_checkout_paid_at()).
+    // a payment its service left pending (pg_order_checkout_paid_at()) and a
+    // card with no gateway, which the store charges by hand. A gateway that
+    // charged the card is paid whether or not it named a transaction.
+    $order_method = (string) $liveform->get_field_value('payment_method');
+    $order_paid_at = pg_order_card_was_charged($order_method, $nonrecurring_transaction, ($payment_driver !== '') ? $payment_driver : (string) ECOMMERCE_PAYMENT_GATEWAY,
+            (string) $payment_status, defined('ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE') && (ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE == 'Authorize'))
+        ? (int) $order_date
+        : pg_order_checkout_paid_at($order_method, (string) $transaction_id, (string) $payment_status, (int) $order_date);
+
+    // The first order placed on an uncharged card opens the reading of them,
+    // before its own e-mails are made.
+    if (($order_method === 'Credit/Debit Card') && ((string) $transaction_id === '') && ($order_paid_at === 0) && ($total > 0)) {
+        pg_card_charge_open((int) $order_date);
+    }
+
     // The ad services' purchase rows with the buyer's ids (consent read
     // here, in the visitor's request); completion below queues them.
     pg_ad_conversion_payment_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -3755,7 +3777,7 @@ function submit_order($type) {
         + array(
             'last_modified_timestamp' => $order_date,
             'transaction_id' => $transaction_id,
-            'paid_at' => pg_order_checkout_paid_at((string) $liveform->get_field_value('payment_method'), (string) $transaction_id, (string) $payment_status, (int) $order_date),
+            'paid_at' => $order_paid_at,
             'authorization_code' => $authorization_code,
         )
         + $tracking_values

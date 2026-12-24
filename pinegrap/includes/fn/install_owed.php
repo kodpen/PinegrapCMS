@@ -39,6 +39,8 @@ function pg_install_owed_keys()
         'shipping_mail',
         'metric_units',
         'sample_pictures',
+        // The installer's last screen shows the end of its list without scrolling, and this line is read there.
+        'search_closed',
         'site_purpose',
         'design_later',
     );
@@ -82,6 +84,9 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
         'user_id' => (int) $user_id,
         'admin_created' => (bool) $admin_created,
         'design' => $owed_design,
+        // A new site's only, and said here: the state of an installation begun with an older
+        // package may still wait when a running site is updated, which is not closed then.
+        'search_closed' => ((string) $starter_language !== ''),
         'done' => array(),
     );
 }
@@ -155,6 +160,7 @@ function pg_install_owed_pending($owed)
         'shipping_mail' => $starter && !$design,
         'metric_units' => $starter,
         'sample_pictures' => $starter && !empty($owed['baseline']),
+        'search_closed' => $starter && !empty($owed['search_closed']),
         'site_purpose' => $starter && isset($owed['answers']['purpose']) && ((string) $owed['answers']['purpose'] !== ''),
         'design_later' => $starter && !$design && !empty($owed['answers']['design_later']),
     );
@@ -306,6 +312,13 @@ function pg_install_owed_step($key, array $owed)
                 pg_outside_moved($owed['moved']['hostname'], $owed['moved']['path'], $here['hostname'], $here['path']);
                 pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
             }
+            break;
+
+        // The texts, products and addresses of a new site are samples: search engines come in
+        // with "Go live", which takes the rule away. Visitors are not kept out.
+        case 'search_closed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+            $answer['line'] = pg_install_search_closed_write();
             break;
 
         // A site installed in Turkish asks for the pre-information form and the distance

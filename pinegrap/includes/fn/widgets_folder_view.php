@@ -252,6 +252,96 @@ function pg_fv_chat_ready()
     return $ready;
 }
 
+/**
+ * The folders whose files the folder view pages lying in $page_folders list
+ * between them: each page's folder and those below it, none that is archived
+ * or offline nor what lies below such a one, as the pages walk them. Whoever
+ * may view a folder is not asked. Pure.
+ *
+ * @param int[] $page_folders
+ * @param array $folders     every folder: id, parent, archived
+ * @param int[] $offline_ids pg_fv_offline_folder_ids()
+ * @return array folder id => true
+ */
+function pg_fv_listed_folders($page_folders, $folders, $offline_ids)
+{
+    $children = array();
+    $open = array();
+    foreach ((array)$folders as $f) {
+        if (!empty($f['archived'])) continue;
+        $open[(int)$f['id']] = true;
+        $children[(int)$f['parent']][] = (int)$f['id'];
+    }
+    foreach ((array)$offline_ids as $id) unset($open[(int)$id]);
+    $listed = array();
+    $queue = array_map('intval', (array)$page_folders);
+    while ($queue) {
+        $id = array_shift($queue);
+        if (isset($listed[$id]) || !isset($open[$id])) continue;
+        $listed[$id] = true;
+        foreach (isset($children[$id]) ? $children[$id] : array() as $child) $queue[] = $child;
+    }
+    return $listed;
+}
+
+// pg_fv_listed_folders() over the site's folders.
+function _pg_fv_listed_folders_read($page_folders)
+{
+    static $folders = null, $offline = null;
+    if ($folders === null) {
+        $folders = (array)db_items("SELECT folder_id AS id, folder_parent AS parent, folder_archived AS archived FROM folder");
+        $offline = pg_fv_offline_folder_ids(pg_recycle_bin_folder_ids(), pg_page_draft_folder_id(false), pg_workspace_folder_id());
+    }
+    return pg_fv_listed_folders($page_folders, $folders, $offline);
+}
+
+// The pages that list files, the Recycle Bin left out: the classic folder
+// view pages with files on, and the designed pages placing a Folder View
+// widget (on the page or inside a component placed there) whose settings list
+// them. Rows of page_id, page_name, page_folder by page id.
+// Reads every designed page's tree when such a widget exists, so it is asked
+// on demand only.
+function pg_fv_pages_listing_files()
+{
+    $pages = array();
+    $columns = "page.page_id, page.page_name, page.page_folder, folder_view_pages.pages, folder_view_pages.files";
+    $from = "FROM page LEFT JOIN folder_view_pages ON folder_view_pages.page_id = page.page_id";
+    foreach ((array)db_items("SELECT " . $columns . " " . $from . " WHERE page.page_type = 'folder view' AND folder_view_pages.files = '1'") as $row) {
+        $pages[(int)$row['page_id']] = $row;
+    }
+    $settings = array();
+    if (function_exists('pg_shared_component_usage') && pg_schema_has('shared_components')) {
+        foreach ((array)db_items("SELECT id, system_region_config FROM shared_components WHERE system_region_config LIKE '%\"regionType\":\"folder_view\"%'") as $row) {
+            $cfg = json_decode((string)$row['system_region_config'], true);
+            if (is_array($cfg) && isset($cfg['regionType']) && $cfg['regionType'] === 'folder_view') $settings[(int)$row['id']] = $cfg;
+        }
+    }
+    foreach ($settings ? pg_shared_component_usage(array_keys($settings)) : array() as $sid => $places) {
+        foreach ((array)$places as $place) {
+            $row = ((int)$place['page_id'] > 0) ? db_item("SELECT " . $columns . " " . $from . " WHERE page.page_id = '" . (int)$place['page_id'] . "'") : null;
+            if ($row && pg_fv_settings($row, $settings[(int)$sid])['files']) $pages[(int)$row['page_id']] = $row;
+        }
+    }
+    $binned = array_flip(pg_recycle_bin_folder_ids());
+    foreach ($pages as $id => $row) {
+        if (isset($binned[(int)$row['page_folder']])) unset($pages[$id]);
+    }
+    return $pages;
+}
+
+// The pages that list a file (a files row: name, folder, attachment), in name
+// order. A form's or comment's attachment and the signing key are listed by
+// none (pg_fv_files_sql()).
+function pg_fv_pages_listing_file($file)
+{
+    if (!empty($file['attachment']) || strtolower((string)$file['name']) === 'dkim.key') return array();
+    $showing = array();
+    foreach (pg_fv_pages_listing_files() as $row) {
+        if (isset(_pg_fv_listed_folders_read(array($row['page_folder']))[(int)$file['folder']])) $showing[] = $row;
+    }
+    return pg_geo_sort_by_label($showing, 'page_name');
+}
+
 // What the folder view of $root_id may show, read as the classic page reads
 // it, in the shape pg_sw_list_folder_view_rows() takes. A folder is read
 // once, whatever its parents say.
@@ -345,7 +435,7 @@ function _render_system_widget_folder_view($tree_json, $widget_id, $cfg = array(
     // of a Preview has none.
     $start_url = '';
     if (!pg_preview_as_viewer()['preview'] && defined('USER_START_PAGE_ID') && USER_START_PAGE_ID != 0 && USER_START_PAGE_ID != $page_id) {
-        $start_name = pg_live_page_name(USER_START_PAGE_ID);
+        $start_name = pg_user_start_page_name(USER_ID, USER_ROLE, USER_START_PAGE_ID);
         if ($start_name != '') $start_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($start_name);
     }
 

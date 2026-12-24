@@ -5713,6 +5713,10 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
+    // An order's address that asked for this sign-in goes before that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $order_return = pg_order_sign_in_return(_pg_member_query_path('send_to'));
+    if ($order_return !== '') $send_to = $order_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');
 
@@ -6823,7 +6827,8 @@ function pg_sw_feed_page_access($page_id)
 // One <item> of a form feed. $item holds title, link and description as
 // text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
 // optionally creator as text (the record's author). A teaser leaves out the
-// description, the enclosure and the author. Pure.
+// description, the enclosure and the author; an empty description leaves its
+// element out, which RSS allows beside a title. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
     return '
@@ -6831,7 +6836,7 @@ function pg_sw_feed_item_xml($item, $teaser)
             <title>' . h((string)$item['title']) . '</title>
             <link>' . h((string)$item['link']) . '</link>
             ' . $item['guid'] . '
-            ' . ($teaser ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
+            ' . (($teaser || trim((string)$item['description']) === '') ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
             ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
@@ -7173,7 +7178,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),
             'link'        => $link,
             'guid'        => $guid,
-            'description' => $text['description'] !== '' ? $text['description'] : lang('There is not an RSS description specified in the form.'),
+            'description' => $text['description'],
             'pubDate'     => date('r', (int)$record['feed_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,
@@ -9422,6 +9427,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         return $render_not_found();
     }
 
+    // A visitor who is not signed in signs in first and comes back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    pg_order_sign_in_first($order_id);
+
     $oid_esc = e($order_id);
 
     // Fetch order — comprehensive column list. Tokens map 1:1 so designers
@@ -9780,6 +9789,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (isset($pm_pretty_map[$payment_method_raw])) {
         $payment_method_pretty = $pm_pretty_map[$payment_method_raw];
     }
+    // "Bank transfer" when the buyer is told the shop's account.
+    $payment_method_pretty = pg_transfer_order_name($payment_method_pretty, (int)$order['id']);
     // An order put on the customer's account (ERP, 10.60) is stored as an
     // offline payment and says what it was.
     if (($payment_method_raw === 'Offline Payment')
@@ -10188,6 +10199,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     }
+    // Where the money of a bank transfer still awaited goes.
+    pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
 
     // The cancel and return request forms' parts (widgets_parts_forms.php):
     // their address, hidden fields and controls' names are the system's.
@@ -10699,7 +10712,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     $cf_folder   = 0;
     if ($form_page_id > 0) {
         $cf_page_row = db_item(
-            "SELECT form_name, confirmation_type, confirmation_message, confirmation_page_id
+            "SELECT form_name, enabled, confirmation_type, confirmation_message, confirmation_page_id,
+                return_type, return_message, return_page_id, return_alternative_page,
+                return_alternative_page_contact_group_id, return_alternative_page_id
              FROM custom_form_pages WHERE page_id = '" . e($form_page_id) . "' LIMIT 1"
         );
         if (!is_array($cf_page_row)) $cf_page_row = array();
@@ -10742,6 +10757,27 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // alone. Never in the SEO pass.
     $cf_payment = ($form_page_id > 0 && !pg_seo_rendering()) ? pg_form_payment_render($form_page_id, $cf_liveform) : array('kind' => '', 'html' => '');
     if ($cf_payment['kind'] === 'replace') return $cf_payment['html'];
+
+    // Switched off ("Form Enabled"): custom_form.php refuses whatever is
+    // sent, so the visitor is told before filling anything in. The designer
+    // still sees the form, in edit mode and in the Preview.
+    if (pg_cf_form_closed($cf_page_row, $mode)) {
+        return '<div class="alert alert-secondary mb-0" role="status">' . h(lang('This form does not take entries at the moment.')) . '</div>';
+    }
+
+    // Sent before by this signed-in visitor ("If User has already submitted
+    // form in the past, then show"): the message or the page takes the form's
+    // place, by the rule of the classic page and of custom_form.php.
+    $cf_answered = pg_cf_answered_screen($form_page_id, $cf_page_row,
+        $mode === 'edit' || $mode === 'background' || pg_seo_rendering() || ($_GET['from'] ?? '') === 'control_panel');
+    if ($cf_answered['show'] === 'message') {
+        return '<div class="return_message alert alert-info">' . $cf_page_row['return_message'] . '</div>';
+    }
+    if ($cf_answered['show'] === 'page') {
+        // The form may stand on that very page as well: nothing in its place.
+        if ($cf_answered['page_id'] !== (int)$rendered_page_id) go($cf_answered['url']);
+        return '';
+    }
 
     // Staff view: the page in edit mode, seen by someone who may edit it. The
     // same gate custom_form.php applies before it reads an office-use-only
@@ -10891,6 +10927,15 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     );
 
     return _pg_member_apply_tokens($rendered, $values);
+}
+
+// Whether a designed form is drawn as closed: its page has a form that is
+// switched off, and the page is neither edited nor previewed in the editor
+// (mode 'background'). A page whose form was never saved is not closed.
+function pg_cf_form_closed($form, $mode)
+{
+    if (!is_array($form) || !isset($form['enabled']) || $mode === 'edit' || $mode === 'background') return false;
+    return (int)$form['enabled'] !== 1;
 }
 
 // ============================================================================

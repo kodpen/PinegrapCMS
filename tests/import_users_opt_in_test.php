@@ -79,7 +79,7 @@ function test_import_users_writes_the_answer()
 
 	$insert = strpos($source, 'INSERT INTO contacts (');
 	$rule = strpos($source, 'pg_contact_import_row_opt_in(');
-	$kept = strpos($source, '(opt_in = 0) AND (email_address = ');
+	$kept = strpos($source, 'pg_contact_refused_sql() . " AND (email_address = ');
 	$consent = strpos($source, 'pg_contact_import_consent($email_address, $contact_id, $user_id)');
 	$skipped = strpos($source, 'is already used by an earlier row of the file');
 

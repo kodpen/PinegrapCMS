@@ -278,6 +278,17 @@ function test_local_order_rights_user()
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
 
+// The order screen offers a refund as store credit by the buyer's account,
+// never by the operator's who rang the sale up.
+function test_local_order_screen_offers_credit_to_the_buyer()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_contains("\$order_customer_id = pg_order_rights_user_id(array('id' => (int) \$id) + \$row);", $screen, 'the account the order belongs to');
+	pg_assert_same(2, substr_count($screen, 'pg_credit_refund_possible($order_customer_id)'), 'the refund card and the cancel window ask with it');
+	pg_assert_same(0, preg_match('/pg_credit_refund_possible\(\$row/', $screen), 'never the order\'s user_id');
+}
+
 // The tax rate (or a price) changes while the cart is open at the till: the
 // total the operator read out is not the one the sale would be written at.
 function test_local_order_check_refuses_a_total_that_moved()
@@ -300,4 +311,29 @@ function test_local_order_check_refuses_a_total_that_moved()
 	pg_assert_contains("'shown_total' => (string) (\$_POST['shown_total'] ?? '')", (string) file_get_contents($root . 'add_order.php'), 'the screen hands it over');
 	// Read as the request leaves: a scan still on its way moves the total first.
 	pg_assert_contains("body.append('shown_total', state.total);", (string) file_get_contents($root . 'assets/js/add_order.js'), 'the script sends it');
+}
+
+// Two sales completed at once each found the last units free and both stood:
+// twelve calls for the last three units made six sales. The stock is read,
+// checked and taken under one lock.
+function test_local_order_complete_holds_the_stock_lock()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	$code = substr($source, strpos($source, 'function pg_local_order_complete('));
+
+	$taken = strpos($code, 'SELECT GET_LOCK(');
+	$read = strpos($code, '$lines = local_sale_lines(');
+	$stock = strpos($code, "'stock_source' => 'local_sale'");
+	$released = strrpos($code, 'SELECT RELEASE_LOCK(');
+
+	pg_assert_true(($taken !== false) && ($taken < $read), 'taken before the stock is read');
+	pg_assert_true(($stock !== false) && ($stock < $released), 'given back after the lines took theirs');
+	pg_assert_same(4, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
+}
+
+function test_local_order_stock_lock_held()
+{
+	pg_assert_true(pg_local_order_stock_lock_held('1'), 'the lock');
+	pg_assert_false(pg_local_order_stock_lock_held('0'), 'the wait ran out');
+	pg_assert_true(pg_local_order_stock_lock_held(null), 'a server that hands no lock out does not stop the till');
 }

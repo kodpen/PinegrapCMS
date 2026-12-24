@@ -39,6 +39,7 @@ require_once($pg_api_directory . '/devices.php');
 require_once(dirname($pg_api_directory) . '/oauth/server.php');
 require_once($pg_api_directory . '/ratelimit.php');
 require_once($pg_api_directory . '/idempotency.php');
+require_once($pg_api_directory . '/idempotency_key.php');
 require_once($pg_api_directory . '/dry_run.php');
 require_once($pg_api_directory . '/schema.php');
 require_once($pg_api_directory . '/router.php');
@@ -417,7 +418,7 @@ function api_run() {
 	// before the handler starts rather than at the line it happens to check.
 	if ((!$public) && (in_array($method, array('POST', 'PUT', 'PATCH', 'DELETE'), true)) && (!api_dry_run_requested())) {
 
-		$key = api_idempotency_scoped_key($app, api_idempotency_key());
+		$key = api_idempotency_column_key(api_idempotency_scoped_key($app, api_idempotency_key()));
 
 		if ($key !== '') {
 

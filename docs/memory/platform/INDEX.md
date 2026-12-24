@@ -30,6 +30,7 @@
 - auto-dialog-browser-dialog.md: Auto dialogs on the site: the browser's <dialog> in place of jQuery UI, software.open_dialog() as its wrapper, the pick in the browser (cookie, sessionStorage), a page cached for all [decision: decisions-made-schema-23.md, decisions-made-schema-28.md]
 - auto-dialog-content.md: What an auto dialog shows: content url (its address in an iframe) or component (a shared component drawn into a template and copied into the dialog); columns, readers, the page, the script, the API [decision: decisions-made-schema-28.md]
 - auto-dialog-open-settings.md: When, to whom and where an auto dialog opens: open_on (delay, scroll, leave), open_scroll, audience (all, cart), place (centre, top, bottom, corner); defaults, readers, triggers, the cart rule [decision: decisions-made-schema-23.md]
+- auto-dialog-page-gone.md: An auto dialog whose address is a page off the site (draft, scheduled off, Recycle Bin, archived) is not printed: an urgent notice's bar ends with its page (#19309)
 - auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what [decision: decisions-made-schema-23.md, decisions-made-schema-28.md, decisions-made-schema-29.md]
 - auto-dialogs-hunt.md: Bug hunt of Auto Dialogs (list, Create, Edit, the site's pick, open and close): what was fixed, what read clean, what was left
 - aws-sigv4-signing.md: includes/fn/aws_sign.php: AWS Signature Version 4 without an SDK (header signing, presigned links), tested against the AWS test suite; used by Amazon SES, written for object storage too
@@ -47,6 +48,7 @@
 - backups-designer-and-administrator.md: Backups: Designer and Administrator see, take and download (pg_backup_role_allowed()); the Administrator alone changes or restores (pg_backup_change_role_allowed()); a Manager sees none
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
+- busy-news-day-hunt.md: Bug hunt of a local news site on a very busy day (2026-12-24, #19344): one story written, corrected, moved, taken back and shared; what each list, feed, card and mail says of it
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
 - cache-control-shared-caches.md: Which answers may carry a Cache-Control a CDN or proxy keeps; pg_cache_control_shared_safe() and the guard test over literal header('Cache-Control: …') lines
@@ -68,6 +70,7 @@
 - cloudflare-account-token.md: Connections › Cloudflare "Check the token" accepts an account-owned API token: user/tokens/verify refuses it as unknown, so its zones' account verifies it (#14239, PR #14268)
 - cloudflare-connection.md: The Cloudflare connection: token sealed in connect_apps row "cloudflare", zone in its options, checked and saved on Connections, read by pg_cloudflare_connection()
 - cloudflare-dns-dialog.md: Cloudflare Tools DNS records (#3628): hidden dialog groups disabled, MX priority into Edit, Content required where shown, Edit keeps comment/tags/settings, every page of records listed
+- cloudflare-file-not-public.md: When a file stops being public, its addresses are cleared from the connected Cloudflare cache: when, which addresses, the limit, what the screen says, which writers call it
 - cloudflare-image-vary-rule-plan.md: How Cloudflare Tools writes the WebP Cache Rule: create, add, update, none or failed from the entrypoint read; a rule added by hand and one set to Bypass cache
 - cloudflare-image-vary-rule.md: WebP at the own address through a CDN: Cloudflare Tools Cache Rule (Vary Accept), the token-free self-test that sets bit 8 only on cache hits, or picks private or original (#5536, #6144, #6667) [decision: decisions-made-product-21.md]
 - cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles [decision: decisions-made-product-183.md]
@@ -117,6 +120,7 @@
 - docker-decisions.md: Owner's Docker decisions (2026-10-19/20): docker/ in the release tree, an addition only, no env in the product, nginx only, Software Update in the container left as it is
 - docker-image-publishing.md: Docker images on GHCR (PR #737): docker-publish.yml per published release (no pre-release), pinegrap-app/-web on amd64 and arm64, tags v<version> and latest, re-run by tag, PG_IMAGE_TAG, visibility
 - docker.md: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), MariaDB 10.11, cron gated on the database version, one-shot install service, data volume, nginx rules in step, CI check
+- document-archive-hunt.md: Bug hunt of an institution's document archive (2026-12-23, 3,400 files): same-name uploads at one moment, "Where is it used?" of a file a folder view page lists; what read clean, what was left
 - download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, streamed https-only download capped at 300 MB, package always removed, own headers, one-card screen (#12681)
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
@@ -184,7 +188,7 @@
 - guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
 - guarded-frame-hunt.md: Bug hunt of the guarded frame (2026-12-17, PR #16133): the reading pane that grew without end under a mail sized by its window, and what was read clean
 - guarded-frame.md: The guarded frame (#8802): how a stored page or a mail's HTML is shown in the panel: the shell, srcdoc, the three modes and their policies, the messages, live_page.php, the browser proofs [decision: decisions-made-workspace-16.md, decisions-made-workspace-17.md]
-- heic-photo-refused.md: A HEIC phone photo is refused with what to do at the doors that take pictures alone (product pictures, editor Image dialog, picker, launch summary); read from its bytes
+- heic-photo-refused.md: A HEIC phone photo is refused with what to do at the doors that take pictures alone (product pictures, form image fields, editor Image dialog, picker, launch summary); read from its bytes
 - home-page-website-jsonld.md: What JSON-LD the home page writes (2026.11.0): Organization with @id and an ImageObject logo, and a WebSite block beside it naming the site and its language.
 - host-403-after-burst.md: The web server's own 403 page on every address after a burst of heavy requests is the host blocking the client's address, not Pinegrap's firewall; how to tell them apart (2026-12-10)
 - hostname-in-mail-links.md: HOSTNAME (request Host header) for redirects back to the visitor, HOSTNAME_SETTING for links that leave the request (e-mails, documents); the mails that used the request host [decision: decisions-made-product-39.md]
@@ -229,6 +233,7 @@
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers
 - import-shopify.md: Shopify products and customers CSV import (2026.11.0, #6236): rows grouped by handle, product items as WooCommerce, the contact writer, consent line, tag groups, undo
+- import-skipped-rows.md: Content import: when an item counts as imported before (another shop's handle, deleted since, after 30 days) and what a skipped row still does: its no to marketing e-mail, the old address named
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers [decision: decisions-made-schema-53.md]
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
@@ -245,13 +250,14 @@
 - install-baseline-census-turkish.md: Census IB1: turkish_default's rows that differ, sorted into words (IB3), region (IB4a, IB4b) and sample; zones, shipping methods and country names, outside the plan's first lists
 - install-baseline-census.md: Census of the starter dumps after every version has run (2026-12-11, 2026.11.0): how it was measured, the four lists and where each table went; start file of the install-baseline-census cluster
 - install-baseline-path.md: IB5: a new site with a template or "later" loads includes/install/baseline.sql, then its words and region and the owed steps; the classic sample site loads english_default for every language [decision: here]
-- install-baseline-why.md: Why a new site starts from one language-free baseline (owner 2026-12-11): the installer's three paths, what was not built, the old starter name on the command line [decision: decisions-made-product-203.md, decisions-made-product-206.md]
+- install-baseline-why.md: Why a new site starts from one language-free baseline (owner 2026-12-11): the installer's three paths, what was not built, the old starter name on the command line [decision: decisions-made-product-203.md, decisions-made-product-206.md, decisions-made-product-327.md]
 - install-command-line.md: php install/index.php install (PR #621): a starter site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]
 - install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px [decision: decisions-made-product-151.md, decisions-made-product-35.md]
-- install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: here]
+- install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock follow its language: date_format and time_format in pg_software_language_catalog(), from the CLDR data, laid over the region file's config
+- install-memory-limit.md: The installer under the default memory_limit of 128 MB: how the Design step reads the templates, what a thinned one lacks, the measured peaks
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
 - install-other-states.md: The installer's other states in its frame (ND7): lock screen, existing site, upgrade with checks and roll-back, its end and stop, demo notice, reinstall question; the step machine still inline
@@ -297,6 +303,7 @@
 - link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373, #13374): other schemes, old /pages/ addresses, short link stored form, panel directory, language directory
 - list-excel-export-limits.md: When Export to Excel sends the CSV instead (memory, 1,048,575 rows) and the text it cleans (UTF-8, 32,767 characters); the bug hunt of #10619 [decision: decisions-made-product-178.md]
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through [decision: decisions-made-product-186.md]
+- mail-domain-change-hunt.md: Bug hunt of a firm that moves to a new e-mail domain and sending service in one week: other sender domains, last test, queued mail; fixed, clean, left
 - mail-domain-health-hunt.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC from DNS, the record to copy, 7-day bounce and complaint rates) and the mail_reputation operations alert
 - mail-reputation-rates.md: Bounce and complaint rates of the Sending domain card and the mail_reputation alert: one 7-day window for sends, bounces and complaints, the limits, why not 30 days (#13372) [decision: here]
@@ -319,12 +326,14 @@
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
 - new-site-census-leftovers.md: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
+- new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does [decision: decisions-made-product-324.md]
 - new-site-design-choice-hunt.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
 - not-found-log-hunt.md: Bug hunt of the 404 log (2026-12-17, #16144): a one-time link's token kept out of the log, the dashboard card's Recycle Bin state; what read clean, what is left
 - not-found-log-screen.md: The 404 log screen (view_not_found_log.php): rows and their state, the search in the stored form with the Turkish rule, wrapping cells, Create redirect
 - not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094) [decision: decisions-made-product-260.md]
 - not-found-log.md: The 404 log (2026.11.0, 11.0.30, not_found_log): which 404s are recorded and which not, bots and verified crawlers, the end-of-request write, row cap and 90 days, the screen and its Create redirect
 - not-found-redirects-hunt.md: Bug hunt of the 404 log and redirect patterns (2026-12-11, #15088): the API target of a link whose page was deleted fixed, the slash-variant gap sent to the architect (#15094), what read clean
+- not-installed-opens-installer.md: A folder without an installation (#19261) sends a page visit to install/ with a 302; which requests keep an error status, and the page the router and the panel share
 - notification-channels-delivery.md: Slack, Teams and Telegram delivery: targets in the sealed notify_channels entry, api_webhook_queue rows with webhook_id 0, the retry ladder, secrets masked
 - notification-channels-hunt.md: The second bug hunt of the Slack, Teams and Telegram chat notifications (2026-12-18): what it fixed, what read clean, what it left
 - notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button [decision: here]
@@ -419,6 +428,7 @@
 - office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-frozen-pane-shift.md: What an inserted or deleted row or column does to an .xlsx sheet's frozen pane: the frozen part grows and shrinks with a line inside it; the first scrolling cell is a scroll position [decision: here]
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
+- office-sheet-hidden-rows.md: Rows and columns hidden in an Excel file (by hand, by a stored filter, size 0) are left out of the preview's grid; "3 hidden rows, 1 hidden column" and Show under the sheet; find, CSV, edits, saves [decision: here]
 - office-sheet-live-dates.md: Dates and times in the sheet editor's live formulas (#18165): a typed date read as its day count, a result drawn under the Date or a time format, looks' `t`, what stays not known before the save
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns-hunt.md: Bug hunt of inserting and deleting Excel rows and columns (office_shift.php, PR #16306): the four faults fixed, what read clean, what was left
@@ -465,6 +475,7 @@
 - picture-motion-hunt.md: Bug hunt of the picture motion twin (includes/fn/picture_motion.php against pg_image_editor_model.js, #14798): two faults fixed, what was read clean
 - place-coordinates-fields.md: Which fields "Find from the address" and "Find missing coordinates" use: the Map of places block's chosen fields first, then the name rule; whose block wins for a form on several pages (#10628)
 - place-coordinates.md: Coordinates of a collection's places (#10000): fields found by name, "Find from the address" on a record, "Find missing coordinates" on the record list, place_coordinates.php, always Photon [decision: decisions-made-product-67.md]
+- place-list-cards.md: What a card of the Map of places block shows (hours by line, a link per phone number), its samples out of the published page, a refused list, where the map goes after "Near me" (#19083)
 - place-list-fields.md: Fields of a "Map of places" answer (#10535): the block's pickers in its Options panel, data-pg-map-fields on the saved page, fit and office-use rules, name-rule fallback
 - place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept [decision: here]
 - place-list.md: The "Map of places" block's list (#10062, #10535): places.php and its gate, the records an answer carries, the cut at 500, the designer's note, pg_map.js, the locations-map block [decision: decisions-made-product-74.md]
@@ -546,11 +557,13 @@
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
+- signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
 - site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
 - site-jquery-version.md: The jQuery and jQuery UI that site pages load (get_page_content.php): jQuery 3.7.1 and jQuery UI 1.13.3 from code.jquery.com with SRI, the local copy when CDN is off, how to update them (#13082)
+- site-left-alone-hunt.md: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
@@ -604,7 +617,10 @@
 - test-copy-of-live-site-hunt.md: A backup of a live site restored at another address (test copy) - what the copy holds back by itself (file store, people's calendars), how it knows, and what it still sends.
 - test-copy-what-goes-out.md: What the scheduled task of a restored copy still sends, sender by sender - with a new encryption key and with config.php copied too - and what stops the rest. [decision: decisions-made-product-292.md]
 - theme-activation-page-styles.md: What turning a theme file on or off does to the pages' styles: preview_styles rows per theme and device type, written when it goes off (replaced or turned off alone), applied when it comes on
+- three-branches-hunt.md: Bug hunt of a business with three branches (#19083): map cards, "Near me" and bookings past midnight fixed; what read clean; four issues that need a decision
+- town-hall-week-hunt.md: Bug hunt of a small town hall's week (2026-12-23, #19309): a notice that ends by itself, a replaced tender document, a request between departments, minutes in the search; fixed, clean, left
 - turn-of-the-year-hunt.md: Bug hunt of the turn of the year (2026-12-22): days of another year shown without their year, the expense years; how the clock was moved, what read clean, what was left
+- two-sites-become-one-hunt.md: Bug hunt along one story (2026-12-23): a company buys another and takes its site into its own; imports, redirects, merging and taking an import back, and what falls between them
 - unsplash-access-key.md: The Unsplash access key: kept as the client_id of the connect_apps row "unsplash", typed on its page of Connections, read by pg_unsplash_key(); the constant UNSPLASH_ACCESS_KEY is no longer read [decision: here]
 - update-backup-resumable.md: The update backup step a unit at a time (#17145, issue #16345): 20 s calls, batch sizes, the state folder data/temp/update_backup_*, the screens' shared step runner and the failure reason they show
 - update-backup-rollback.md: Backup a software update or repair writes before replacing files (pre-update-*.zip) and the rollback on Repair Software: contents, hash record, effect on files and config.version
@@ -655,6 +671,7 @@
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
 - visitor-slow-connection-hunt.md: Bug hunt of visitor pages on a slow line: forms sent once (pg_send_once.js), booking holds and lost confirmations, site chat sends, related products; what read clean, what is left
+- visitor-without-scripts-hunt.md: Bug hunt of a visitor without cookies or scripts, with a tracker blocker, in an in-app browser, or on a page left open overnight (2026-12-23, #19086): what was fixed, what read clean, what was left
 - whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature

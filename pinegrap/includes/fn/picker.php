@@ -1881,7 +1881,7 @@ function pg_picker_erp_account_code($query)
 
 /**
  * The condition of an account search: the columns the ERP's account list
- * searches (name, tax number, e-mail), and the account number.
+ * searches (name, tax number, e-mail, phone), and the account number.
  *
  * @param string $query
  * @return string
@@ -1892,6 +1892,7 @@ function pg_picker_erp_account_search_sql($query)
     $code = pg_picker_erp_account_code($query);
 
     return "((LOWER(title) LIKE '%" . $term . "%') OR (tax_number LIKE '%" . $term . "%') OR (LOWER(email) LIKE '%" . $term . "%')"
+        . pg_phone_search_or_sql(array('phone'), $query)
         . (($code > 0) ? " OR (id = " . $code . ")" : '') . ")";
 }
 
@@ -1908,6 +1909,7 @@ function pg_picker_erp_account_matches($rows, $query)
 {
     $needle = pg_picker_fold($query);
     $code = pg_picker_erp_account_code($query);
+    $digits = pg_phone_search_digits($query);
     $groups = array(array(), array(), array());
 
     if ($needle === '') {
@@ -1930,6 +1932,12 @@ function pg_picker_erp_account_matches($rows, $query)
             }
         }
 
+        $found = ($digits !== '') ? strpos(str_replace(pg_sms_number_separators(), '', (string) ($row['phone'] ?? '')), $digits) : false;
+
+        if ($found !== false) {
+            $at[] = $found;
+        }
+
         if ($at) {
             $groups[(min($at) === 0) ? 1 : 2][] = $row;
         }
@@ -1948,7 +1956,7 @@ function pg_picker_erp_account_matches($rows, $query)
  */
 function pg_picker_erp_account_answer($request)
 {
-    $columns = 'id, title, tax_number, email, city';
+    $columns = 'id, title, tax_number, email, phone, city';
     $live = "status = 'active'";
 
     switch ($request['request']) {

@@ -12,7 +12,7 @@ description: One list of checkout payment methods (pg_payment_checkout_methods()
 
 ## Who reads it?
 - submit_order.php: `$known_payment_methods` = `pg_payment_method_values()`; `$allowed_payment_methods` = `pg_payment_checkout_methods()`; the "nothing to prepare" switch lets an enabled driver's method through (its driver pays it).
-- Designer express order widget (`_eo_render_payment_methods*()`): the whole list with `card_brands` (card only while a brand, Troy included, is on); no recurring or offline-allowed filter, as before.
+- Designer express order widget (`_eo_render_payment_methods*()`): the whole list with `card_brands` (card only while a brand, Troy included, is on), then the account, both through `_eo_payment_methods_offered()`. An order with a recurring line gets no redirect method and not the account (#18870; before, the submit refused them). With none left it says there is not an available payment method. No offline-allowed filter: the widget switches the page's own setting on.
 - Classic order preview and express order (get_order_preview.php, get_express_order.php, both layouts and both templates): built-in methods keep their own markup; the drivers' methods get a radio after them (`$payment_driver_methods` in custom layouts), count in the block condition, the "only method" checks, the surcharge note and the "no payment method" error.
 - order_preview.php: CSRF skip and page id check use `pg_payment_is_return_mode()`, as express_order.php.
 - view_orders.php filter, view_order_report.php options, `pg_legal_document_payment_methods()`, `erp_payment_method_code()` (a driver's method is ODEMEARACISI): append the drivers' methods.

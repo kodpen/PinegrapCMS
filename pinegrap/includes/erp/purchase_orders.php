@@ -227,6 +227,25 @@ function erp_purchase_order_account_refusal($account, $kept_account_id = 0)
 }
 
 /**
+ * What the edit form posts back of the order it was opened on, as one hash:
+ * the columns a save writes from the form, the lines included. The status
+ * stays out, so marking the order sent does not stop a save.
+ *
+ * @param array $order  An erp_purchase_orders row
+ * @return string  64 hex characters
+ */
+function erp_purchase_order_shown_hash($order)
+{
+    $shown = array();
+    foreach (array('account_id', 'issue_date', 'expected_date', 'currency', 'exchange_rate', 'line_data', 'notes') as $column) {
+        $shown[] = (string) ($order[$column] ?? '');
+    }
+
+    // serialize() takes any bytes; json_encode() answers false for broken UTF-8.
+    return hash('sha256', serialize($shown));
+}
+
+/**
  * Save a new purchase order, which takes its number, or rewrite one that can
  * still be changed (erp_purchase_order_editable()).
  *
@@ -234,9 +253,12 @@ function erp_purchase_order_account_refusal($account, $kept_account_id = 0)
  *                         the day the goods are expected ('' for none)
  * @param int   $order_id  0 for a new order
  * @param int   $user_id
- * @return array ['success' => bool, 'order_id' => int, 'full_number' => string, 'error' => string, 'field' => string]
+ * @param string $shown_hash  erp_purchase_order_shown_hash() of the order the
+ *                            form was opened on; '' for a caller that has none
+ * @return array ['success' => bool, 'order_id' => int, 'full_number' => string, 'error' => string, 'field' => string],
+ *               and 'changed_meanwhile' => true when somebody saved it since
  */
-function erp_purchase_order_save($data, $order_id, $user_id)
+function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
 {
     $fail = function ($message, $field = '_error') {
         return array('success' => false, 'order_id' => 0, 'full_number' => '', 'error' => $message, 'field' => $field);
@@ -323,7 +345,7 @@ function erp_purchase_order_save($data, $order_id, $user_id)
     }
 
     if ((int) $order_id > 0) {
-        $existing = db_item("SELECT id, status, full_number FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE");
+        $existing = db_item("SELECT * FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1 FOR UPDATE");
 
         if (!is_array($existing)) {
             erp_tx_rollback();
@@ -333,6 +355,13 @@ function erp_purchase_order_save($data, $order_id, $user_id)
         if (!erp_purchase_order_editable($existing)) {
             erp_tx_rollback();
             return $fail(lang('Only an open or sent purchase order can be changed.'));
+        }
+
+        // Saved by somebody else since the form was opened: writing the
+        // whole form over it would take their lines away unseen.
+        if (((string) $shown_hash !== '') && !hash_equals(erp_purchase_order_shown_hash($existing), (string) $shown_hash)) {
+            erp_tx_rollback();
+            return $fail(lang('Somebody changed this purchase order while you were editing it. What you typed is still here: look at the saved purchase order in another tab, then save again to replace it.')) + array('changed_meanwhile' => true);
         }
 
         if (erp_query("UPDATE erp_purchase_orders SET " . $set . " WHERE id = '" . (int) $order_id . "'") === false) {
@@ -547,6 +576,8 @@ function erp_purchase_order_set_status($order_id, $to)
  */
 function erp_purchase_order_document_source($order)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+
     $account = db_item("SELECT * FROM erp_accounts WHERE id = '" . (int) $order['account_id'] . "' LIMIT 1");
     $account = is_array($account) ? $account : array();
 
@@ -564,7 +595,7 @@ function erp_purchase_order_document_source($order)
         'parent_invoice_id' => 0,
         'currency' => (string) $order['currency'],
         'exchange_rate' => (float) $order['exchange_rate'],
-        'exchange_rate_date' => (string) $order['issue_date'],
+        'exchange_rate_date' => erp_invoice_form_rate_origin($order)['rate_date'],
         'grand_total_base' => (int) $order['grand_total_base'],
         'is_internet_sale' => 0,
         'payment_method' => '',

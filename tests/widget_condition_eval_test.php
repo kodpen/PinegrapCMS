@@ -458,3 +458,32 @@ function test_widget_condition_eval_sample_order_adds_up()
 	pg_assert_same(0, $code, $printed);
 	pg_assert_same(array(true, true, true, true, true, true), json_decode($printed, true), $printed);
 }
+
+// A page in another language: the compared text is translated, a choice's
+// stored value is not yet, so both readings of the value are compared.
+function test_widget_condition_reads_a_choice_in_the_pages_language()
+{
+	$en = array('Bugün tükendi' => 'Sold out today', 'Vejetaryen' => 'Vegetarian', 'Kuruyemiş içerir' => 'Contains nuts');
+	$tr = function ($text) use ($en) { return isset($en[$text]) ? $en[$text] : $text; };
+
+	pg_assert_true(pg_sw_cond_eval_words('eq', 'Bugün tükendi', 'Sold out today', $tr), 'a choice equals its translated text');
+	pg_assert_false(pg_sw_cond_eval_words('neq', 'Bugün tükendi', 'Sold out today', $tr), 'and is not something else');
+	pg_assert_true(pg_sw_cond_eval_words('neq', 'Yeni', 'Sold out today', $tr), 'another choice is');
+	pg_assert_true(pg_sw_cond_eval_words('starts', 'Bugün tükendi', 'Sold', $tr), 'starts with');
+	pg_assert_true(pg_sw_cond_eval_words('eq', 'Sold out today', 'Sold out today', $tr), 'a value translated before');
+	pg_assert_true(pg_sw_cond_eval_words('eq', 'Bugün tükendi', 'Bugün tükendi', $tr), 'a compared text without a translation');
+	pg_assert_true(pg_sw_cond_eval_words('neq', '', 'Sold out today', $tr), 'no answer is no choice');
+
+	pg_assert_true(pg_sw_cond_eval_words('contains', 'Vejetaryen, Kuruyemiş içerir', 'Contains nuts', $tr), 'one of several answers');
+	pg_assert_false(pg_sw_cond_eval_words('not_contains', 'Vejetaryen, Kuruyemiş içerir', 'Contains nuts', $tr), 'the same turned round');
+	pg_assert_true(pg_sw_cond_eval_words('contains', 'Glütensiz, Kuruyemiş içerir', 'Contains nuts', $tr), 'beside an answer without a translation');
+	pg_assert_true(pg_sw_cond_eval_words('eq', 'Vejetaryen, Kuruyemiş içerir', 'Vegetarian, Contains nuts', $tr), 'all of them');
+
+	$never = function ($text) { throw new Exception('asked for a translation'); };
+	pg_assert_true(pg_sw_cond_eval_words('gt', '12,50', '12', $never), 'numbers are not translated');
+	pg_assert_true(pg_sw_cond_eval_words('not_empty', 'Yeni', '', $never), 'nor asked for when nothing is compared');
+	pg_assert_true(pg_sw_cond_eval_words('eq', 'Yeni', 'Yeni', $never), 'nor when the stored text answers');
+
+	pg_assert_false(pg_sw_cond_eval_all('all', array(array('neq', 'Bugün tükendi', 'Sold out today'), array('not_empty', '9,00', '')), $tr), 'joined conditions read it too');
+	pg_assert_true(pg_sw_cond_eval_all('any', array(array('eq', 'Bugün tükendi', 'Sold out today'), array('empty', '9,00', '')), $tr), 'either way round');
+}

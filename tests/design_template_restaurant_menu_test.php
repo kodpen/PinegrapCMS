@@ -31,7 +31,7 @@ function _test_rtm_load()
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/parts.php';
 	$menu_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/menu.php';
 	$out = array('part' => $menu_part, 'courses' => $courses, 'dishes' => $dishes, 'events' => $events,
-		'course_titles' => $course_titles, 'diet_titles' => $diet_titles, 'badges' => $badges);
+		'course_titles' => $course_titles, 'diet_titles' => $diet_titles, 'badges' => $badges, 'event_time_choice' => $event_time_choice);
 	return $out;
 }
 
@@ -153,6 +153,9 @@ function test_restaurant_menu_form_and_dishes()
 		pg_assert_true(in_array($f, $names, true), "the form asks for $f");
 	}
 	pg_assert_same(count($d['dishes']), count($form['sample_records']), 'a sample record per dish');
+	// The first record is dated the newest, the lists start at the oldest.
+	pg_assert_same(array_column($d['dishes'], 'name'), array_reverse(array_column($form['sample_records'], 'name')), 'the menu opens in the order of the dishes');
+	pg_assert_same('ASC', $w['menu_snacks']['config']['order_by_direction'], 'the oldest dish first');
 	foreach ($form['sample_records'] as $n => $r) {
 		pg_assert_same(array(), array_diff(array_keys($r), $names), "record $n: only the form's fields");
 		pg_assert_true(in_array($r['course'], $d['course_titles'], true), "record $n: a Course answer");
@@ -193,6 +196,7 @@ function test_restaurant_events_form_lists_and_links()
 		pg_assert_same('{{tab:event}}', $cfg['detail_page_id'], "$key: the event page");
 	}
 	pg_assert_same(3, $w['home_events']['config']['max_results'], 'three on the home');
+	pg_assert_same($w['events_list']['config']['filters'], $w['event_detail']['config']['filters'], 'the page of an event that is over offers no place');
 	$links = 0;
 	foreach (array($w['events_list']['tree'], $w['event_detail']['tree']) as $tree) {
 		$nodes = array();
@@ -201,7 +205,11 @@ function test_restaurant_events_form_lists_and_links()
 			if (!isset($n['props']['_bindParams']['href'])) continue;
 			$p = $n['props']['_bindParams']['href'];
 			pg_assert_same('{{tab:reserve}}', $p['page_id'], 'the link opens the reservation');
-			pg_assert_same(array(array('name' => 'event', 'token' => 'title')), $p['params'], 'with the event chosen');
+			pg_assert_same(array(
+				array('name' => 'event', 'token' => 'title'),
+				array('name' => 'day', 'token' => 'event_date'),
+				array('name' => 'time', 'text' => $d['event_time_choice']),
+			), $p['params'], 'with the event, its day and its own hour chosen');
 			$links++;
 		}
 	}

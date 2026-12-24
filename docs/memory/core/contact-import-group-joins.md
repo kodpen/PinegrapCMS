@@ -13,7 +13,8 @@ module: contacts
 ## Who is not mailed?
 - An import run is worked in slices of a few seconds across requests (the screen's polls, the general job), so the platform importers announce at the end of each slice, not once after the file: a group with joins in three slices gets three announces, each contact still once. Chosen because the held joins live only for the request; keeping them in the cursor file would lose them when a run fails.
 - The announce runs after every row of the file or slice, so the import's `opt_in` rows of 0 (`pg_contact_import_list_opt_outs()`, `pg_contact_import_keep_list_opt_outs()`) are there first: a commercial profile skips a contact opted out of the list (`auto-campaign-group-opt-out.md`) or with `contacts.opt_in` 0.
-- A profile mails only what it already would for any door; no new mail kind. A file of thousands is as a rule recompute pass: one count of enabled profiles for the group first, then one `create_auto_email_campaigns()` a contact; flow events are worked off by the event run's batches.
+- A person already mailed through another contact of the group is not mailed again when the file is imported again (`contact-group-joined-once.md`).
+- A profile mails only what it already would for any door; no new mail kind. A file of thousands is as a rule recompute pass: one count of enabled profiles for the group first, then one `create_auto_email_campaigns()` an address; flow events are worked off by the event run's batches.
 
 ## What does the screen say?
 - Both import screens show under "Select Contact Groups to Import into": "The contacts put into a group start the campaign profiles and Workspace flows that follow joining it."

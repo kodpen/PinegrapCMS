@@ -323,6 +323,8 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
         $renamed = true;
     }
 
+    pg_cloudflare_note_files(array($id));
+
     $audit_before = pg_audit_fetch('files', $id);
     $values[] = (string) (int) $user_id;
     $values[] = (string) $id;

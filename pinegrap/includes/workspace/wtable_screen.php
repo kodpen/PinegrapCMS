@@ -173,6 +173,12 @@ function ws_wtable_screen_error_text($code)
             return lang('Only text, number, money, date, list and checkbox columns change their type.');
         case 'cells_not_converted':
             return lang('Some cells do not fit the new type: change or empty them, then try again.');
+        // Flows that name the column (wtable_retype_flows.php).
+        case 'flows_not_converted':
+            return lang('Nothing was changed: what some flows typed for the column does not fit the new type.');
+        case 'flows_carried':
+        case 'run_values_left':
+            return lang('Nothing was changed yet: flows use this column. Look at them under the column, then go on.');
         case 'no_conversion':
             return lang('This value has no form in the new type.');
         case 'list_many':
@@ -1272,14 +1278,17 @@ function ws_wtable_screen_column_refused($table, $column, $result)
 
 /**
  * The reason of ws_wtable_screen_column_refused() under its column's form;
- * '' when the cells at fault are listed there, which say it themselves.
+ * '' when the cells or flows at fault are listed there, which say it
+ * themselves.
  *
  * @param array $refused
  * @return string HTML
  */
 function ws_wtable_screen_column_refused_html($refused)
 {
-    return empty($refused['faults']) ? '<div class="alert theme-danger small mt-3 mb-0" role="alert">' . h((string) ($refused['text'] ?? '')) . '</div>' : '';
+    $listed = !empty($refused['faults']) || !empty($refused['flows']['faults']) || !empty($refused['flows']['post']);
+
+    return !$listed ? '<div class="alert theme-danger small mt-3 mb-0" role="alert">' . h((string) ($refused['text'] ?? '')) . '</div>' : '';
 }
 
 /**

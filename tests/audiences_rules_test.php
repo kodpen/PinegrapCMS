@@ -149,7 +149,9 @@ function test_audiences_all_and_any_nesting()
 
 	pg_assert_same(
 		"SELECT contacts.id FROM contacts WHERE ((COALESCE(contacts.business_country, '') = ? OR COALESCE(contacts.home_country, '') = ?)"
-		. " AND ((contacts.id NOT IN (SELECT orders.contact_id FROM orders WHERE orders.status IN ('complete', 'exported') AND orders.contact_id <> 0))"
+		. " AND (((contacts.id NOT IN (SELECT orders.contact_id FROM orders WHERE orders.status IN ('complete', 'exported') AND orders.contact_id <> 0))"
+		. " AND COALESCE(contacts.email_address, '') NOT IN (SELECT same.email_address FROM contacts AS same WHERE same.email_address <> '' AND same.id IN"
+		. " (SELECT orders.contact_id FROM orders WHERE orders.status IN ('complete', 'exported') AND orders.contact_id <> 0)))"
 		. " OR (COALESCE(contacts.member_id, '') <> '')))",
 		$query['sql']
 	);
@@ -157,7 +159,7 @@ function test_audiences_all_and_any_nesting()
 
 	$rules['match'] = 'any';
 	$query = pg_audience_sql($rules, 1800000000);
-	pg_assert_true(strpos($query['sql'], "= ?) OR ((contacts.id NOT IN") !== false, 'the top level joined by OR');
+	pg_assert_true(strpos($query['sql'], "= ?) OR (((contacts.id NOT IN") !== false, 'the top level joined by OR');
 }
 
 function test_audiences_placeholders_never_carry_raw_text()

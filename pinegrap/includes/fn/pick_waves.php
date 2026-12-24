@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 
 // How far back an address is looked for: order_date is indexed, paid_at
 // is not.
@@ -138,13 +139,32 @@ function pg_pick_payment_ready_sql($cod_on = null, $on_account_known = null, $sh
 }
 
 /**
+ * pg_pick_ship_by() of an address that may hold advance orders: neither its
+ * own ship date nor its handling days start before the day they came out. Pure.
+ *
+ * @param int $ship_date     the address's ship_date, 0 when none
+ * @param int $payable_from  when the order became ready by its payment
+ * @param int $preorder_from pg_preorder_address_from_sql(), 0 for none
+ * @param int $handling_days
+ * @return int unix time of the day's start, 0 when neither is known
+ */
+function pg_pick_waiting_ship_by($ship_date, $payable_from, $preorder_from, $handling_days)
+{
+    $ship_date = ((int) $ship_date > 0) ? max((int) $ship_date, (int) $preorder_from) : 0;
+
+    return pg_pick_ship_by($ship_date, max((int) $payable_from, (int) $preorder_from), $handling_days);
+}
+
+/**
  * Every address that could be picked now, as pg_pick_wave_rule_match()
  * reads them: of an order placed in the last PG_PICK_WAITING_DAYS days that
  * is complete or exported and paid, free or cash on delivery
  * (pg_pick_payment_ready_sql()), with a unit to send. Shipped, packed
- * and in an open wave are flags the rule reads, not left out here.
+ * and in an open wave are flags the rule reads, not left out here; an
+ * address with nothing but advance orders of products not out yet is.
  *
- * @param array|null $ship_to_ids only these addresses, null for all
+ * @param array|null $ship_to_ids only these addresses (waiting advance
+ *                                orders too), null for all
  * @return array rows: order_id, ship_to_id, status, paid, shipped, packed,
  *               in_wave, carrier, marketplace, location_id, ship_by, units
  */
@@ -173,11 +193,35 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
     $cod_columns = $cod_on ? "
             " . pg_order_is_cod_sql(true, $on_account_known) . " AS cod," : '';
 
+    // Advance orders: an address whose every line still waits for its
+    // product's day is not picked, though a scanned order (ids given) opens;
+    // once out it counts from that day, however long ago it was placed.
+    $now = time();
+    $recent = "orders.order_date >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "'";
+    $preorder_from = '0';
+
+    if (pg_preorder_address_ready()) {
+        $active = pg_order_item_active_sql();
+        $today = pg_preorder_today();
+        $preorder_from = pg_preorder_address_from_sql($today, $now, $active);
+        $days = pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, $now);
+
+        if ($days > PG_PICK_WAITING_DAYS) {
+            $recent = "orders.order_date >= '" . ($now - $days * 86400) . "'
+            AND (" . $recent . " OR " . $preorder_from . " >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "')";
+        }
+
+        if ($ship_to_ids === null) {
+            $where .= " AND NOT " . pg_preorder_address_waits_sql($today, $active);
+        }
+    }
+
     $rows = db_items(
         "SELECT
             ship_tos.id AS ship_to_id,
             ship_tos.order_id,
             ship_tos.ship_date,
+            " . $preorder_from . " AS preorder_from,
             orders.status,
             orders.paid_at,
             orders.order_date,
@@ -199,7 +243,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         INNER JOIN orders ON orders.id = ship_tos.order_id
         LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
         WHERE
-            orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
+            " . $recent . "
             AND orders.status IN ('complete', 'exported')
             AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where . "
         ORDER BY ship_tos.id");
@@ -231,7 +275,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             'carrier' => (string) $row['carrier'],
             'marketplace' => ((int) $row['marketplace'] > 0) ? (string) (int) $row['marketplace'] : '',
             'location_id' => pg_pick_location_of($row['stock_location_id']),
-            'ship_by' => pg_pick_ship_by($ship_date, $payable_from, (int) $row['handle_days']),
+            'ship_by' => pg_pick_waiting_ship_by($ship_date, $payable_from, (int) $row['preorder_from'], (int) $row['handle_days']),
             'units' => (int) $row['units'],
         );
     }
@@ -510,12 +554,40 @@ function pg_pick_pack_pill($status)
     return '<span class="pg-pill pg-tone-amber">' . h(lang('Waiting')) . '</span>';
 }
 
+// The name an address of ship_tos is told by: first and last name, else the
+// name it was given in the cart ("Ship to"), '' without one.
+function pg_pick_recipient_sql()
+{
+    return "COALESCE(NULLIF(TRIM(CONCAT(ship_tos.first_name, ' ', ship_tos.last_name)), ''), ship_tos.ship_to_name, '')";
+}
+
+/**
+ * The recipients' names of these addresses, plain text: escape them where
+ * they are drawn.
+ *
+ * @param int[] $ship_to_ids
+ * @return array ship_tos.id => name
+ */
+function pg_pick_recipients($ship_to_ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ship_to_ids));
+    $names = array();
+
+    if ($ids) {
+        foreach (db_items("SELECT ship_tos.id, " . pg_pick_recipient_sql() . " AS recipient FROM ship_tos WHERE ship_tos.id IN (" . implode(',', $ids) . ")") as $row) {
+            $names[(int) $row['id']] = (string) $row['recipient'];
+        }
+    }
+
+    return $names;
+}
+
 /**
  * A wave's addresses for its Addresses view: ship-by day first, those that
  * left the wave last.
  *
  * @param int $wave_id
- * @return array rows: ship_to_id, order_id, order_number, ship_by,
+ * @return array rows: ship_to_id, order_id, order_number, recipient, ship_by,
  *               removed_at, units, pack_status (-1 none), pack_missing
  *               (order_packs.missing, null none)
  */
@@ -527,6 +599,7 @@ function pg_pick_wave_addresses($wave_id)
         "SELECT
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
             COALESCE(orders.order_number, '') AS order_number,
+            " . pg_pick_recipient_sql() . " AS recipient,
             (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
             COALESCE(order_packs.status, -1) AS pack_status,
@@ -534,8 +607,40 @@ function pg_pick_wave_addresses($wave_id)
         FROM pick_wave_orders AS wave_row
         LEFT JOIN orders ON orders.id = wave_row.order_id
         LEFT JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id
+        LEFT JOIN ship_tos ON ship_tos.id = wave_row.ship_to_id
         WHERE wave_row.wave_id = '" . (int) $wave_id . "'
         ORDER BY (wave_row.removed_at > 0), (wave_row.ship_by = 0), wave_row.ship_by, wave_row.order_id, wave_row.ship_to_id");
+}
+
+/**
+ * The order codes a printed pick list ends with: one for each order, with
+ * the recipients whose addresses are in the wave. Every address of an order
+ * carries the same code. Pure.
+ *
+ * @param array $addresses pg_pick_wave_addresses()
+ * @return array rows: order_number, recipients
+ */
+function pg_pick_wave_order_codes(array $addresses)
+{
+    $codes = array();
+
+    foreach ($addresses as $address) {
+        $number = (string) $address['order_number'];
+
+        if ((int) $address['removed_at'] > 0 || $number === '') {
+            continue;
+        }
+
+        if (!isset($codes[$number])) {
+            $codes[$number] = array('order_number' => $number, 'recipients' => array());
+        }
+
+        if ((string) $address['recipient'] !== '') {
+            $codes[$number]['recipients'][] = (string) $address['recipient'];
+        }
+    }
+
+    return array_values($codes);
 }
 
 /**

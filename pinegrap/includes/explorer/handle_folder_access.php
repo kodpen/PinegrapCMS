@@ -270,6 +270,8 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
             respond(array('status' => 'error', 'message' => lang('Invalid request.')));
         }
 
+        pg_cloudflare_note_files(array(), array($folder_id));
+
         db(
             "UPDATE folder SET
                 folder_access_control_type = '" . e($access_control_type) . "',

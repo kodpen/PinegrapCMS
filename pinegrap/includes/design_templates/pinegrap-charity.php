@@ -168,7 +168,7 @@ $charity_css = implode("\n", array(
 
 return array(
     'name'        => lang('Charity'),
-    'version'     => '1.3.5',
+    'version'     => '1.3.6',
     'framework'   => 'bootstrap5',
     'order'       => 81,
     'icon'        => 'bi-heart',

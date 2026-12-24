@@ -1112,30 +1112,197 @@ function erp_bank_line_movement($line)
 }
 
 /**
- * Match the statement's open lines to the till's movements: the same amount,
- * the same way, within three days, and not matched to another line yet. A
- * cancel's reversing row and a cancelled movement never happened at the bank,
- * so neither is a candidate.
+ * Which till movement each statement line stands on: the same way and amount,
+ * at most three days apart, a movement for one line only. As many lines as can
+ * be are given one; among those choices the days between them add up to the
+ * least, and a tie goes to the line and the movement read first. Pure.
  *
- * @param int $statement_id
- * @return int  Lines matched
+ * Each line used to take the nearest free movement in turn. Sales of one price
+ * that the bank or the card provider books days later then took each other's,
+ * and the last lines were left with none, though the books had them all.
+ *
+ * @param array $lines      rows: id, doc_date, amount (signed)
+ * @param array $movements  rows: id, doc_date, amount, direction (in | out)
+ * @return array line id => movement id
  */
-function erp_bank_statement_match($statement_id)
+function erp_bank_pair_lines($lines, $movements)
 {
-    $matched = 0;
+    $by_day = function ($a, $b) {
+        return ($a['day'] - $b['day']) ?: ($a['id'] - $b['id']);
+    };
+    $row = function ($row) {
+        return array('id' => (int) $row['id'], 'day' => (int) round(strtotime($row['doc_date'] . ' UTC') / 86400));
+    };
+    $groups = array();
 
-    foreach ((array) db_items("SELECT id, cash_account_id, doc_date, amount FROM erp_bank_statement_lines
-        WHERE statement_id = '" . (int) $statement_id . "' AND status = 'new'") as $line) {
+    // The amount is compared as text: a cast would wrap a large one on
+    // 32-bit PHP.
+    foreach ((array) $lines as $line) {
+        $amount = (string) $line['amount'];
+        $out = (substr($amount, 0, 1) === '-');
+        $groups[($out ? 'out|' : 'in|') . ltrim($amount, '-')]['lines'][] = $row($line);
+    }
 
-        $cash_id = erp_bank_line_movement($line);
+    foreach ((array) $movements as $movement) {
+        $key = $movement['direction'] . '|' . $movement['amount'];
 
-        if ($cash_id > 0) {
-            db("UPDATE erp_bank_statement_lines SET status = 'matched', cash_id = '" . $cash_id . "' WHERE id = '" . (int) $line['id'] . "' AND status = 'new'");
-            $matched++;
+        if (isset($groups[$key])) {
+            $groups[$key]['movements'][] = $row($movement);
         }
     }
 
+    $pairs = array();
+
+    foreach ($groups as $group) {
+        if (empty($group['movements'])) {
+            continue;
+        }
+
+        usort($group['lines'], $by_day);
+        usort($group['movements'], $by_day);
+
+        $left = $group['lines'];
+        $right = $group['movements'];
+        $width = count($right);
+        $above = array_fill(0, $width + 1, 0);
+        $steps = array();
+
+        // Both sides in date order, the best pairing never crosses, so the
+        // best of the first lines with the first movements builds the next. A
+        // pair outweighs every day it could cost; the way back is kept a
+        // character a cell.
+        foreach ($left as $i => $line) {
+            $best = array(0);
+            $step = ' ';
+
+            for ($j = 1; $j <= $width; $j++) {
+                $apart = abs($line['day'] - $right[$j - 1]['day']);
+                $value = $above[$j];
+                $way = 'l';
+
+                if ($best[$j - 1] > $value) {
+                    $value = $best[$j - 1];
+                    $way = 'm';
+                }
+
+                if (($apart <= 3) && ($above[$j - 1] + 100000 - $apart > $value)) {
+                    $value = $above[$j - 1] + 100000 - $apart;
+                    $way = 'p';
+                }
+
+                $best[$j] = $value;
+                $step .= $way;
+            }
+
+            $above = $best;
+            $steps[$i] = $step;
+        }
+
+        for ($i = count($left) - 1, $j = $width; ($i >= 0) && ($j > 0);) {
+            $way = $steps[$i][$j];
+
+            if ($way === 'p') {
+                $pairs[$left[$i]['id']] = $right[$j - 1]['id'];
+            }
+
+            $i -= ($way === 'm') ? 0 : 1;
+            $j -= ($way === 'l') ? 0 : 1;
+        }
+    }
+
+    ksort($pairs);
+
+    return $pairs;
+}
+
+/**
+ * The movements the open lines of a statement stand on, read now
+ * (erp_bank_pair_lines()). A cancel's reversing row and a cancelled movement
+ * never happened at the bank, so neither is a candidate, nor is a movement
+ * another line stands on.
+ *
+ * @param array $lines  erp_bank_statement_lines rows of one bank account
+ * @return array line id => erp_cash_transactions.id
+ */
+function erp_bank_statement_pairs($lines)
+{
+    $open = array_values(array_filter((array) $lines, function ($line) {
+        return (string) $line['status'] === 'new';
+    }));
+
+    if (!$open) {
+        return array();
+    }
+
+    $days = array_column($open, 'doc_date');
+
+    return erp_bank_pair_lines($open, (array) db_items("SELECT t.id, t.direction, t.amount, t.doc_date FROM erp_cash_transactions t
+        WHERE t.cash_account_id = '" . (int) $open[0]['cash_account_id'] . "'
+          AND t.doc_date BETWEEN DATE_SUB('" . escape(min($days)) . "', INTERVAL 3 DAY) AND DATE_ADD('" . escape(max($days)) . "', INTERVAL 3 DAY)
+          AND t.doc_type <> 'cancel'
+          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = t.id)
+          AND NOT EXISTS (SELECT 1 FROM erp_bank_statement_lines l WHERE l.cash_id = t.id)"));
+}
+
+/**
+ * Match the statement's open lines to the till's movements
+ * (erp_bank_statement_pairs()).
+ *
+ * @param int $statement_id
+ * @param int $line_id  This line alone, 0 for all of them
+ * @return int  Lines matched
+ */
+function erp_bank_statement_match($statement_id, $line_id = 0)
+{
+    $matched = 0;
+    $only = (int) $line_id;
+
+    foreach (erp_bank_statement_pairs(db_items("SELECT id, cash_account_id, doc_date, amount, status FROM erp_bank_statement_lines
+        WHERE statement_id = '" . (int) $statement_id . "' AND status = 'new'")) as $line_id => $cash_id) {
+        if (($only > 0) && ((int) $line_id !== $only)) {
+            continue;
+        }
+
+        db("UPDATE erp_bank_statement_lines SET status = 'matched', cash_id = '" . (int) $cash_id . "' WHERE id = '" . (int) $line_id . "' AND status = 'new'");
+        $matched++;
+    }
+
     return $matched;
+}
+
+/**
+ * Match lines whose movement was recorded after the statement was taken in:
+ * a payout's transfer, say, is written with the statement in hand. Before,
+ * only taking the lines in matched them, and such a line could be recorded a
+ * second time or set aside, nothing else.
+ *
+ * @param array $statement  erp_bank_statement() row
+ * @param int   $line_id    This line alone, 0 for all of them
+ * @return array ['success' => bool, 'matched' => int, 'error' => string]
+ */
+function erp_bank_statement_match_again($statement, $line_id = 0)
+{
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'matched' => 0, 'error' => erp_tx_error());
+    }
+
+    // The till is held as the build holds it, so no two lines take one
+    // movement.
+    if (!erp_lock_rows('erp_cash_accounts', array((int) $statement['cash_account_id']))) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'matched' => 0, 'error' => $error);
+    }
+
+    $matched = erp_bank_statement_match((int) $statement['id'], (int) $line_id);
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'matched' => 0, 'error' => $error);
+    }
+
+    return array('success' => true, 'matched' => $matched, 'error' => '');
 }
 
 /**
@@ -1364,18 +1531,23 @@ function erp_bank_line_suggestion($line)
  * the later ones are left without a suggestion, since recording the first
  * closes it. A suggestion of an account alone can go to several lines.
  *
+ * A line whose money the books already have (erp_bank_statement_pairs()) gets
+ * none: recording it would count the money twice.
+ *
  * @param array    $lines   erp_bank_statement_lines() rows, in screen order
  * @param callable $suggest line => erp_bank_line_suggestion() shape
  * @param callable $locked  date => lock refusal text ('' when open)
+ * @param callable $pairs   lines => line id => movement id
  * @return array line id => account_id, invoice_id, why
  */
-function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal')
+function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs')
 {
     $suggestions = array();
     $taken = array();
+    $in_books = call_user_func($pairs, $lines);
 
     foreach ($lines as $line) {
-        if (((string) $line['status'] !== 'new') || (call_user_func($locked, (string) $line['doc_date']) !== '')) {
+        if (((string) $line['status'] !== 'new') || isset($in_books[(int) $line['id']]) || (call_user_func($locked, (string) $line['doc_date']) !== '')) {
             continue;
         }
 

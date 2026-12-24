@@ -16,13 +16,12 @@ module: event_tickets_page, widgets_event_tickets
 - The name: the guest's from the unit's product form (`pg_event_ticket_guest_name()`: first and last name fields mapped to the contact, else a field whose variable name holds `name`, `guest`, `attendee`, `ad_soyad` or `isim`), else the buyer's billing name.
 - A series ticket shows its first and last date (`event-tickets-series.md`).
 - A valid ticket reads "Event is over" a whole day after the event's end (`pg_event_ticket_event_over()`; a series: its last date): the QR stays, "Add to calendar" and the entrance sentence go.
-- "Add to calendar" per event ticket that is not void or over: `&ics=<event>-<occurrence>`, only for an occurrence the order holds a ticket for; `pg_calendar_event_ics()`, no repeat rule, a UID per occurrence.
+- "Add to calendar" per event ticket that is not void or over: `&ics=<event>-<occurrence>`, only for an occurrence the order holds a ticket for; `pg_calendar_event_ics()`, no repeat rule; UID: `calendar-event-ics.md`.
 - Print: `window.print()`; the buttons carry `pg-print-none` and a ticket is never split over two pages.
-
-- A ticket of a deleted event or a removed date reads "Not on the calendar", asks its holder to write to the site (`event-changed-after-sale-hunt.md`).
+- A ticket of a deleted event or a removed date reads "Not on the calendar" and asks to write to the site (`event-changed-after-sale-hunt.md`).
 
 ## What does My Account show?
-- Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the member's orders holding tickets, newest first, 50 at most (`pg_event_tickets_account_rows()`), each linking to its signed page, named by event, product or order line. Built even with the switch off, so tickets sold before still open.
+- Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the buyer's orders holding tickets (counter sales too), newest 50 (`pg_event_tickets_account_rows()`), each linking to its signed page, named by event, product or order line. Built even with the switch off, so tickets sold before still open.
 - List `account.tickets` (key `account_id`): `__tickets_order_no`, `__tickets_order_date`, `__tickets_events`, `__tickets_count`, `__tickets_count_label`, `__tickets_valid`, `__tickets_state_label`, `__tickets_tone` (success or secondary), `__tickets_url`. Filed by `pg_sw_list_account_ticket_rows()`.
 - Designer twins: `_sdAccountTicketsHtml()` (the section's canvas sample), `_sdAccountPart('tickets')` (the opened list, a badge per tone). In no starter; "Convert to design elements" opens it ([[account-tickets-requests-open-blocks]]).
 - The account part is site output (Bootstrap 5.3.8) in `includes/fn/widgets_event_tickets.php`; the page's in `includes/fn/event_tickets_page.php`.

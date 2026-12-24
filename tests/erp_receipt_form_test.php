@@ -83,3 +83,18 @@ function test_erp_invoice_settlement_icon_names_a_payment()
 
 	pg_assert_contains("(((string) \$settlement['source_type'] === 'payment') ? lang('Payment') : lang('Receipt'))", $src, 'the tooltip follows the source');
 }
+
+// Opened for an account made passive since (its last cents come in, a refund
+// goes back), the form keeps that account chosen: the list offers active ones
+// only, so it opened on "Choose an account" and nothing said why.
+function test_erp_receipt_form_keeps_a_passive_account()
+{
+	$src = erp_receipt_form_source('add_erp_receipt.php');
+	$list = (int) strpos($src, "erp_accounts(array('status' => 'active'))");
+	$keep = (int) strpos($src, '$account_options = erp_invoice_form_keep_account($account_options, ');
+
+	pg_assert_true($list > 0, 'the active accounts are listed');
+	pg_assert_true($keep > $list, 'the chosen account is added after them');
+	pg_assert_true($keep < (int) strpos($src, "'data-pg-combobox' => ''"), 'before the list is drawn');
+	pg_assert_contains("/includes/erp/invoice_form.php'", $src, 'the file of that helper is loaded');
+}

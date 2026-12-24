@@ -504,7 +504,7 @@ function pg_dtc_tokenize_form($settings, $ctx)
 {
     if (!is_array($settings)) return array();
     unset($settings['exists'], $settings['orphan']);
-    foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id') as $k) {
+    foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id', 'return_page_id') as $k) {
         if (!isset($settings[$k])) continue;
         $id = _pg_dtc_id_value($settings[$k]);
         if ($id > 0 && isset($ctx['page_ids'][$id])) $settings[$k] = '{{tab:' . $ctx['page_ids'][$id] . '}}';

@@ -32,7 +32,8 @@ function api_param_is_end_bound($name) {
 // Splits a date parameter into its parts, or null when it is not one of the
 // documented forms: a unix integer, a day (YYYY-MM-DD or the basic YYYYMMDD),
 // or a day with a time (T or space, seconds and fraction optional) and an
-// optional zone (Z, +hh:mm, +hhmm, +hh). strtotime() alone took relative
+// optional zone (Z, +hh:mm, +hhmm, +hh; a space for the +, which is what a +
+// not written as %2B in an address arrives as). strtotime() alone took relative
 // words ("next monday") and rolled a day the calendar lacks (2026-02-30)
 // into the next month; eight digits are read as a basic ISO day, never as a
 // 1970 unix stamp. Returns array('unix' => int) or array('day' => 'Y-m-d',
@@ -53,7 +54,7 @@ function api_time_split($value) {
 
 	}
 
-	if (!preg_match('/^(\d{4})-?(\d{2})-?(\d{2})(?:[T ](\d{2}):?(\d{2})(?::?(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i', $value, $parts)) {
+	if (!preg_match('/^(\d{4})-?(\d{2})-?(\d{2})(?:[T ](\d{2}):?(\d{2})(?::?(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?| \d{2}:?\d{2})?)?$/i', $value, $parts)) {
 
 		return null;
 
@@ -107,7 +108,7 @@ function api_time_split($value) {
 
 		}
 
-		$zone = $zone[0] . substr($digits, 0, 2) . ':' . substr($digits, 2, 2);
+		$zone = (($zone[0] === '-') ? '-' : '+') . substr($digits, 0, 2) . ':' . substr($digits, 2, 2);
 
 	}
 

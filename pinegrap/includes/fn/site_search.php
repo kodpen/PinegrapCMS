@@ -1124,9 +1124,156 @@ function pg_search_index_delta_records($rows, $forms)
 }
 
 /**
+ * The record lists of the visual editor whose records every visitor can
+ * open: a list on a searchable page of an open folder whose detail page,
+ * open and searchable too, shows the list's collection to everyone. Each
+ * list of a detail page with the same filters counts once.
+ *
+ * @return array[] page (page_id, page_name, page_title, page_folder: the
+ *                 detail page), form (the collection's page id), list and
+ *                 view (the two widgets' settings)
+ */
+function pg_search_open_lists()
+{
+    $pages = array();
+    $closed = pg_recycle_bin_folder_ids();
+    $closed[] = pg_page_draft_folder_id();
+
+    foreach ((array) db_items(
+        "SELECT page.page_id, page.page_name, page.page_title, page.page_folder
+        FROM page
+        INNER JOIN folder ON page.page_folder = folder.folder_id
+        WHERE (page.page_type = 'standard') AND (page.page_search = '1') AND (folder.folder_archived = '0')") as $page) {
+        if (!in_array((int) $page['page_folder'], $closed, true)
+            && pg_sw_search_index_folder_open(get_access_control_type((int) $page['page_folder']))) {
+            $pages[(int) $page['page_id']] = $page;
+        }
+    }
+
+    $lists = array();
+
+    foreach (pg_sw_form_list_types() as $type) {
+        foreach (pg_sw_widget_pages($type) as $host) {
+            if (!isset($pages[(int) $host['page_id']])) {
+                continue;
+            }
+
+            foreach (pg_sw_page_widgets((int) $host['page_id']) as $widget) {
+                $list = $widget['cfg'];
+                $detail = (int) ($list['detail_page_id'] ?? 0);
+
+                if ((($list['regionType'] ?? '') !== $type) || !isset($pages[$detail])) {
+                    continue;
+                }
+
+                $form = pg_sw_form_widget_form_page_id($list);
+                $views = pg_search_page_record_views($detail);
+
+                if (!isset($views[$form]) || !pg_sw_search_index_eligible($list, $views[$form])) {
+                    continue;
+                }
+
+                $key = $detail . '|' . $form . '|' . md5(serialize($list['filters'] ?? array()));
+                $lists[$key] = array('page' => $pages[$detail], 'form' => $form, 'list' => $list, 'view' => $views[$form]);
+            }
+        }
+    }
+
+    return array_values($lists);
+}
+
+/**
+ * The records one of those lists shows now, the newest first, each with its
+ * address as the index keeps it.
+ *
+ * @param array  $open  an entry of pg_search_open_lists()
+ * @param int    $limit
+ * @param string $where a further condition on forms, starting with AND
+ * @return array[] id, reference_code, url
+ */
+function pg_search_open_list_records(array $open, $limit, $where = '')
+{
+    $page_id = (int) $open['page']['page_id'];
+    $filter = pg_sw_list_record_filter_clause($open['form'], $open['list'], $open['view'], $page_id);
+    $pretty = pg_sw_record_named_on_page($page_id, $open['form']);
+    $records = array();
+
+    foreach ((array) db_items(
+        "SELECT forms.id, forms.reference_code, forms.address_name
+        FROM forms
+        " . $filter['join'] . "
+        WHERE (forms.page_id = '" . (int) $open['form'] . "') AND (forms.complete = 1) AND (forms.reference_code != '')
+            " . $filter['where'] . $where . "
+        ORDER BY forms.id DESC
+        LIMIT " . (int) $limit) as $row) {
+        $url = pg_sw_search_index_record_url($open['page']['page_name'], $row['reference_code'], $row['address_name'], $pretty);
+
+        if ($url !== '') {
+            $records[] = array('id' => (int) $row['id'], 'reference_code' => (string) $row['reference_code'], 'url' => $url);
+        }
+    }
+
+    return $records;
+}
+
+/**
+ * The records on the site that have no row in the index yet: one published
+ * since the last full pass was found by no search until the next one, up to
+ * a day later. The newest 500 of each list are looked at; the full pass
+ * reads the rest.
+ *
+ * @return array reference code => true
+ */
+function pg_search_index_delta_new_targets()
+{
+    $codes = array();
+
+    foreach (pg_search_open_lists() as $open) {
+        $records = pg_search_open_list_records($open, 500);
+        $urls = array();
+
+        foreach ($records as $record) {
+            $urls[] = "'" . e($record['url']) . "'";
+        }
+
+        $rows = $urls ? (array) db_values("SELECT url FROM search_items WHERE url IN (" . implode(', ', $urls) . ")") : array();
+        $codes += pg_search_index_delta_new($records, $rows);
+    }
+
+    return $codes;
+}
+
+/**
+ * The records whose address is not among the index's rows; the column's
+ * collation ignores case, and so does this. Pure.
+ *
+ * @param array[]  $records pg_search_open_list_records()
+ * @param string[] $urls    the addresses the index has
+ * @return array reference code => true
+ */
+function pg_search_index_delta_new(array $records, array $urls)
+{
+    $have = array();
+    $codes = array();
+
+    foreach ($urls as $url) {
+        $have[mb_strtolower((string) $url, 'UTF-8')] = true;
+    }
+
+    foreach ($records as $record) {
+        if (!isset($have[mb_strtolower((string) $record['url'], 'UTF-8')])) {
+            $codes[(string) $record['reference_code']] = true;
+        }
+    }
+
+    return $codes;
+}
+
+/**
  * What the delta stage re-indexes now: the pages of the index's scope whose
  * own row is older than the page's last change, and the reference codes of
- * the records whose row is older than the record's last change.
+ * the records whose row is older than the record's last change, and of
+ * those on the site that have no row yet.
  *
  * @return array pages (int[]), records (reference code => true)
  */
@@ -1184,7 +1331,7 @@ function pg_search_index_delta_targets()
 
     return array(
         'pages'   => pg_search_index_delta_pages($pages, $page_rows),
-        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets(),
+        'records' => pg_search_index_delta_records($record_rows, $forms) + pg_search_index_delta_named_targets() + pg_search_index_delta_new_targets(),
     );
 }
 

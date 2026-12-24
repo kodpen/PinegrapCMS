@@ -242,10 +242,14 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
 };
 
 // A drawer's foot: Cancel, which only closes it, then the pane's Save,
-// joined to the form, both at the end as every settings drawer's foot.
-$booking_drawer_foot = '<span class="flex-grow-1"></span>'
-    . '<button type="button" class="pg-button pg-button-quiet"' . ($booking_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
-    . '<button type="submit"' . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
+// joined to the form, both at the end as every settings drawer's foot. A Save
+// with a name is known from the pane's by the save module.
+$booking_drawer_foot_named = function ($name = '') use ($booking_in_dialog, $booking_joins) {
+    return '<span class="flex-grow-1"></span>'
+        . '<button type="button" class="pg-button pg-button-quiet"' . ($booking_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
+        . '<button type="submit"' . (($name !== '') ? ' name="' . h($name) . '" value="1"' : '') . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
+};
+$booking_drawer_foot = $booking_drawer_foot_named();
 
 $output_booking_services = '';
 $booking_next_order = 0;
@@ -507,7 +511,7 @@ if ($booking_candidates) {
                                     <select name="booking_staff_add"' . $booking_joins . ' id="booking_staff_add" class="form-control" data-pg-combobox data-pg-booking-pick>' . $options . '</select>
                                     <div class="form-text">' . lang('The hours below follow the user\'s working days in Team and working hours. Saving adds them with every service that can be booked and these hours.') . '</div>
                                 </div>' . $booking_hours_grid('booking_staff[new]', $booking_add_fields, lang('Weekly hours')) . $booking_zone_line . $booking_holidays_link . '
-                            </div>', $booking_in_dialog, $booking_drawer_foot);
+                            </div>', $booking_in_dialog, $booking_drawer_foot_named('booking_staff_add_save'));
 
     $booking_add_staff = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $booking_add_drawer . '" aria-controls="' . $booking_add_drawer . '"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Add a staff member')) . '</span></button>';
 }

@@ -19,7 +19,7 @@ module: calendar_month
 ## Which rows does get_calendar() hand back as an array?
 - With a panel user (the card): the screen's rows, whole weeks, `event_end_date` the last day the occurrence stands on.
 - Without one (the calendar system widget of the site): as before, the month's own days, an event on its first day and `event_end_date` that same day. The widget finds the later days itself (`pg_sw_calendar_view_occurrences()`).
-- The classic dashboard's small table (`widget_20.php`) still shows an event on its first day.
+- The classic dashboard's small table (`widget_20.php`) marks an event on each of its days too: `calendar-classic-card-days.md`.
 
 Tests: `tests/calendar_month_test.php`, `tests/dashboard_calendars_card_test.php`.
 

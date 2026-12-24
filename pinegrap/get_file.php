@@ -937,6 +937,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                 // Get all form list views that might show the attachment.
                 $form_list_views = db_items(
                     "SELECT
+                        page.page_id,
                         form_list_view_pages.layout,
                         form_list_view_pages.form_item_view_page_id,
                         form_list_view_pages.viewer_filter,
@@ -953,57 +954,53 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                 // Loop through the form list views in order to determine
                 // if they show the attachment.
                 foreach ($form_list_views as $form_list_view) {
-                    // If the layout contains a variable for the attachment field,
-                    // and the visitor has view access to the form list view,
-                    // then continue to check if the visitor should have access to
-                    // view attachment.
-                    if (
+                    // Whether the list prints the attachment on a page the visitor
+                    // may view, and whether its viewer filter lets the visitor in.
+                    $list_prints = (
                         ($attachment_field_media || (preg_match('/\^\^' . preg_quote($submitted_form['attachment_field_name'], '/') . '\^\^/i', $form_list_view['layout']) != 0))
                         && (check_view_access($form_list_view['folder_id']) == true)
-                    ) {
+                    );
+                    $list_viewer = false;
+
+                    if ($list_prints) {
                         // If there is a viewer filter for the form list view
                         // then determine if visitor has access to the submitted form
                         // that the attachment belongs to.
                         if ($form_list_view['viewer_filter'] == 1) {
                             // If the visitor is logged in, then continue to check if he/she has access.
                             if (USER_LOGGED_IN == true) {
-                                // If the editor filter is enabled, and this visitor is the form editor,
-                                // then grant access and break out of loop.
+                                // If the editor filter is enabled, then check if visitor is the form editor.
                                 if (
                                     ($form_list_view['viewer_filter_editor'] == 1)
                                     && (USER_ID == $submitted_form['form_editor_user_id'])
                                 ) {
-                                    $attachment_access = true;
-                                    break;
+                                    $list_viewer = true;
                                 }
 
                                 // If the submitter filter is enabled, then check if visitor is the submitter.
-                                if ($form_list_view['viewer_filter_submitter'] == 1) {
-                                    // If the visitor is the direct submitter of the form, then grant access,
-                                    // and break out of loop.
+                                if (($list_viewer == false) && ($form_list_view['viewer_filter_submitter'] == 1)) {
+                                    // If the visitor is the direct submitter of the form, then the list is for them.
                                     if (USER_ID == $submitted_form['submitter_user_id']) {
-                                        $attachment_access = true;
-                                        break;
-                                    }
+                                        $list_viewer = true;
+                                    } else {
+                                        $submitter_email_address = db_value(
+                                            "SELECT form_data.data
+                                            FROM form_data
+                                            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+                                            WHERE
+                                                (form_data.form_id = '" . $submitted_form['id'] . "')
+                                                AND (form_fields.contact_field = 'email_address')");
 
-                                    $submitter_email_address = db_value(
-                                        "SELECT form_data.data
-                                        FROM form_data
-                                        LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                                        WHERE
-                                            (form_data.form_id = '" . $submitted_form['id'] . "')
-                                            AND (form_fields.contact_field = 'email_address')");
-
-                                    // If this user has the same e-mail address as the connect-to-contact e-mail address
-                                    // field value for this submitted form, then the user has view access.
-                                    if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
-                                        $attachment_access = true;
-                                        break;
+                                        // If this user has the same e-mail address as the connect-to-contact e-mail address
+                                        // field value for this submitted form, then the list is for them.
+                                        if (pg_email_address_matches(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), $submitter_email_address)) {
+                                            $list_viewer = true;
+                                        }
                                     }
                                 }
 
                                 // If the watcher filter is enabled, then check if visitor is a watcher.
-                                if ($form_list_view['viewer_filter_watcher'] == 1) {
+                                if (($list_viewer == false) && ($form_list_view['viewer_filter_watcher'] == 1)) {
                                     if (
                                         db_value(
                                             "SELECT COUNT(*)
@@ -1018,24 +1015,28 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                                 AND (item_type = 'submitted_form')")
                                         > 0
                                     ) {
-                                        $attachment_access = true;
-                                        break;
+                                        $list_viewer = true;
                                     }
                                 }
                             }
 
-                        // Otherwise there is no viewer filter, so that means the visitor has access
-                        // to the attachment, so remember that and break out of loop.
+                        // Otherwise there is no viewer filter, so the list is for every visitor.
                         } else {
+                            $list_viewer = true;
+                        }
+
+                        // A record's file opens through the list when the list
+                        // shows the record.
+                        if ($list_viewer && get_file_classic_list_shows($form_list_view, $submitted_form)) {
                             $attachment_access = true;
                             break;
                         }
+                    }
 
-                    // Otherwise the layout of the form list view does not contain
-                    // a variable for the attachment, or the visitor does not have access
-                    // to view the form list view, so if there is a form item view,
-                    // then if the user would have access to the attachment via that page.
-                    } else if ($form_list_view['form_item_view_page_id']) {
+                    // The form item view the list names shows a record by its
+                    // own rule. It is asked unless the list's viewer filter
+                    // kept the visitor out.
+                    if ((!$list_prints || $list_viewer) && $form_list_view['form_item_view_page_id']) {
                         // Get various info for form item view.
                         $form_item_view = db_item(
                             "SELECT
@@ -1191,7 +1192,10 @@ if ($access_control_type == 'private') {
 $extension = mb_substr(strrchr($file['name'], '.'), 1);
 $extension = mb_strtolower($extension);
 
-$mimetype = array(
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/media_types.php');
+
+// Sounds and videos come from the list the feeds read too.
+$mimetype = pg_media_types() + array(
     'ez'=> 'application/andrew-inset',
     'hqx'=> 'application/mac-binhex40',
     'cpt'=> 'application/mac-compactpro',
@@ -1266,25 +1270,6 @@ $mimetype = array(
     'xhtml'=> 'application/xhtml+xml',
     'xht'=> 'application/xhtml+xml',
     'zip'=> 'application/zip',
-    'au'=> 'audio/basic',
-    'snd'=> 'audio/basic',
-    'mid'=> 'audio/midi',
-    'midi'=> 'audio/midi',
-    'kar'=> 'audio/midi',
-    'mpga'=> 'audio/mpeg',
-    'mp2'=> 'audio/mpeg',
-    'mp3'=> 'audio/mpeg',
-    'aif'=> 'audio/x-aiff',
-    'aiff'=> 'audio/x-aiff',
-    'aifc'=> 'audio/x-aiff',
-    'm3u'=> 'audio/x-mpegurl',
-    'ram'=> 'audio/x-pn-realaudio',
-    'rm'=> 'audio/x-pn-realaudio',
-    'rpm'=> 'audio/x-pn-realaudio-plugin',
-    'ra'=> 'audio/x-realaudio',
-    'wav'=> 'audio/x-wav',
-    'mp4a'=> 'audio/mp4',
-    'm4a'=> 'audio/x-m4a',
     'pdb'=> 'chemical/x-pdb',
     'xyz'=> 'chemical/x-xyz',
     'bmp'=> 'image/bmp',
@@ -1335,34 +1320,11 @@ $mimetype = array(
     // shown in place, never run, so neither needs the sandbox below.
     'json' => 'application/json',
     'webmanifest' => 'application/manifest+json',
-    'mpeg'=> 'video/mpeg',
-    'mpg'=> 'video/mpeg',
-    'mpe'=> 'video/mpeg',
-    'qt'=> 'video/quicktime',
-    'mov'=> 'video/quicktime',
-    'mxu'=> 'video/vnd.mpegurl',
-    'avi'=> 'video/x-msvideo',
-    'movie'=> 'video/x-sgi-movie',
-    'asf'=> 'video/x-ms-asf',
-    'asx'=> 'video/x-ms-asf',
-    'wmv'=> 'video/x-ms-wmv',
-    'mp4'=> 'video/mp4',
-    'mp4v'=> 'video/mp4',
-    'mpg4'=> 'video/mp4',
-    'm4v'=> 'video/x-m4v',
     'ice'=> 'x-conference/x-cooltalk',
     'svg' => 'image/svg+xml',
     'svgz' => 'image/svg+xml',
     'webp' => 'image/webp',
     'avif' => 'image/avif',
-    // Sounds and videos a browser plays in place, voice messages among them
-    // (.weba is WebM audio; a .webm is drawn as a video).
-    'weba' => 'audio/webm',
-    'webm' => 'video/webm',
-    'ogg' => 'audio/ogg',
-    'oga' => 'audio/ogg',
-    'opus' => 'audio/ogg',
-    'aac' => 'audio/aac'
 );
 
 // Everything this request needs from the session and the database has now
@@ -2146,6 +2108,29 @@ function get_file_own_record($file_id)
     require_once(dirname(__FILE__) . '/includes/record_files.php');
 
     return pg_record_file_own_access($file_id, (int) USER_ID);
+}
+
+// Whether a classic form list view shows the record a file was sent with to
+// this visitor (pg_record_file_classic_list_shows()); its viewer filter is
+// checked by the caller.
+function get_file_classic_list_shows($form_list_view, $submitted_form)
+{
+    if (!defined('PG_GET_FILE')) {
+        define('PG_GET_FILE', true);
+    }
+
+    require_once(dirname(__FILE__) . '/includes/record_files.php');
+
+    $viewer = array();
+
+    if (USER_LOGGED_IN == true) {
+        $viewer = array(
+            'username' => (string) ($_SESSION['sessionusername'] ?? ''),
+            'email_address' => pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
+        );
+    }
+
+    return pg_record_file_classic_list_shows($form_list_view, $submitted_form['custom_form_page_id'], $submitted_form['id'], $viewer);
 }
 
 /**

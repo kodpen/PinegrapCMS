@@ -66,7 +66,7 @@ function test_workspace_call_push_urgency()
 // The queue sends the urgency of the lines due, and the header carries it.
 function test_workspace_call_push_urgency_wiring()
 {
-	pg_assert_contains('pg_push_notify_user($user_id, pg_push_urgency(pg_push_queue_ws_kinds($relevant_rows)))', pg_test_function_source('pg_push_queue_run'));
+	pg_assert_contains('pg_push_notify_user($user_id, pg_push_urgency(pg_push_queue_ws_kinds($relevant_rows)), $relevant_rows)', pg_test_function_source('pg_push_queue_run'));
 	pg_assert_contains('pg_push_send_to_subscription($subscription, (int) $badge, $urgency)', pg_test_function_source('pg_push_notify_user'));
 	pg_assert_contains("'Urgency: ' . ((\$urgency === 'high') ? 'high' : 'normal')", pg_test_function_source('pg_push_send_to_subscription'));
 	pg_assert_contains("(string) (\$row['source'] ?? '') === 'ws'", pg_test_function_source('pg_push_queue_ws_kinds'), 'only Workspace rows name an inbox line');

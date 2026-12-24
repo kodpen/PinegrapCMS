@@ -37,10 +37,12 @@ if (!pg_audit_ready()) {
 // the erasure.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
-$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '');
+$privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false);
 $privacy_erase_apply = false;
 $privacy_erase_email_ok = true;
 
@@ -51,6 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $privacy_erase_input['user_id'] = is_scalar($_POST['user_id'] ?? null) ? (int) $_POST['user_id'] : 0;
     $privacy_erase_input['contact_id'] = is_scalar($_POST['contact_id'] ?? null) ? (int) $_POST['contact_id'] : 0;
     $privacy_erase_input['fediverse'] = is_string($_POST['fediverse'] ?? null) ? trim($_POST['fediverse']) : '';
+    $privacy_erase_input = pg_privacy_people_input($_POST) + $privacy_erase_input;
 
     if (($privacy_erase_input['email'] !== '') && (pg_privacy_normalize_email($privacy_erase_input['email']) === '')) {
         $liveform->mark_error('email', lang('Enter one e-mail address.'));
@@ -95,6 +98,11 @@ if ($privacy_erase_done) {
 $liveform->assign_field_value('email', $privacy_erase_done ? '' : $privacy_erase_input['email']);
 $liveform->assign_field_value('fediverse', $privacy_erase_done ? '' : $privacy_erase_input['fediverse']);
 
+// Several people share the address: staff tick who is meant.
+$privacy_erase_people_card = is_array($privacy_erase_result) && !$privacy_erase_done && !in_array($privacy_erase_result['status'], array('refused', 'self'), true)
+    ? pg_privacy_people_card('privacy_erase.php', $privacy_erase_result['found'], $privacy_erase_input, isset($_POST['choose']) || $privacy_erase_apply, (int) ($privacy_erase_result['left'] ?? 0))
+    : '';
+
 $privacy_erase_body = '';
 $privacy_erase_side = '';
 
@@ -110,9 +118,9 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     // An open request is answered or refused first; an erasure request is
     // done from its Answer tab with "Erase and send". A live download link
     // not yet used is waited for. No Erase card here, the export stays.
-    $privacy_erase_hidden = '';
+    $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach ($privacy_erase_input as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
@@ -220,9 +228,9 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
         $privacy_erase_actors .= '<div class="text-break">' . h($privacy_erase_actor) . '</div>';
     }
 
-    $privacy_erase_hidden = '';
+    $privacy_erase_hidden = pg_privacy_people_hidden($privacy_erase_input);
 
-    foreach ($privacy_erase_input as $privacy_erase_key => $privacy_erase_value) {
+    foreach (array_diff_key($privacy_erase_input, array('people' => 1, 'address_only' => 1)) as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
@@ -299,7 +307,7 @@ pg_page_shell(array(
             ' . $liveform->output_notices() . '
         </div>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . $privacy_erase_search . '
+            ' . $privacy_erase_search . $privacy_erase_people_card . '
             ' . $privacy_erase_body . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">

@@ -64,8 +64,21 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
         if ($requests_action === 'save') {
             pg_privacy_request_save($requests_request, array('assigned_user_id' => (int) ($_POST['assigned_user_id'] ?? 0), 'verified' => !empty($_POST['verified'])));
             $liveform->add_notice(lang('The request was saved.'));
+        } elseif ($requests_action === 'people') {
+            // Who is meant, for the gather; sending takes the same ticks.
+            if (!pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+                $liveform->add_error(pg_privacy_people_none_text());
+            }
+
+            $_SESSION['pg_privacy_request_draft'] = $requests_draft;
+        } elseif (($requests_action === 'send') && !pg_privacy_request_people_same((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+            // The ticks were changed after the records were shown: those of
+            // the people ticked now are shown first.
+            pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST));
+            $_SESSION['pg_privacy_request_draft'] = $requests_draft;
+            $liveform->add_error(lang('The people ticked have changed. Look at their records, then send.'));
         } elseif ($requests_action === 'send') {
-            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator);
+            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST));
             $requests_errors = array(
                 'open'       => lang('This request is already closed.'),
                 'empty'      => lang('Write the answer.'),
@@ -75,6 +88,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
+                'choose'     => pg_privacy_people_none_text(),
             );
 
             if ($requests_sent !== 'ok') {
@@ -82,18 +96,20 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             }
 
             if ($requests_sent === 'ok') {
+                unset($_SESSION['pg_privacy_request_people']);
                 $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
             } else {
                 $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
             }
         } elseif ($requests_action === 'link_new') {
-            $requests_sent = pg_privacy_link_resend($requests_request, $requests_operator);
+            $requests_sent = pg_privacy_link_resend($requests_request, $requests_operator, pg_privacy_people_input($_POST));
             $requests_errors = array(
                 'closed'  => lang('This request has no download link.'),
                 'refused' => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
                 'empty'   => lang('Nothing of this person was found.'),
                 'file'    => lang('The export file could not be written. Nothing was sent; try again.'),
                 'mail'    => lang('The e-mail could not be sent; try again.'),
+                'choose'  => pg_privacy_people_none_text(),
             );
 
             if ($requests_sent === 'ok') {
@@ -169,7 +185,7 @@ unset($_SESSION['pg_privacy_request_draft']);
 if ($requests_open !== null) {
     // The gather step runs once who asks has been checked: the export's
     // counts or the erase dry run, nothing written.
-    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator) : null;
+    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator, pg_privacy_request_people_kept((int) $requests_open['id'])) : null;
     $requests_tab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'request';
     $requests_drawers .= pg_privacy_request_drawer($requests_open, $requests_labels, $requests_now, $requests_tab, $requests_gathered, $requests_draft, $requests_messages);
 }

@@ -469,6 +469,11 @@ if (!$_POST) {
             'address'          => validate_email_address($reply_address) ? $reply_address : '',
             'conversation_url' => pg_form_reply_conversation_url($id),
             'rows'             => pg_form_reply_rows($id),
+            'request'          => pg_form_reply_request($id, function ($channel_id) use ($user) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+                return ws_can_read_channel(ws_rights_for_id((int) $user['id']), ws_channel($channel_id));
+            }),
             'message'          => $liveform->field_in_session('reply_message') ? (string) $liveform->get_field_value('reply_message') : '',
             'error'            => (string) ($liveform->field_error_texts()['reply_message'] ?? ''),
         ));
@@ -647,9 +652,14 @@ if (!$_POST) {
         // shown and the text stays; the next press sends it.
         $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
 
-        $reply_error = ($reply_newer !== null)
-            ? lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))))
-            : pg_form_reply_send($id, (int) $user['id'], $reply_message);
+        if ($reply_newer !== null) {
+            $reply_error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
+        } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
+            // The same for an answer sent from the submission's support request.
+            $reply_error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
+        } else {
+            $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+        }
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));
@@ -1084,6 +1094,10 @@ if (!$_POST) {
                                 // The file it replaces goes, with the field's rows
                                 // (the same replacement the API's update uses).
                                 $removed_file = pg_submitted_form_set_upload($id, $field, $file_id);
+
+                                // A corrected document sent under the same name keeps
+                                // the address the first one was shared by.
+                                pg_submitted_form_upload_take_name($file_id, (string) $_FILES[$field['id']]['name'], $removed_file);
 
                                 if ($removed_file !== '') {
                                     log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);

@@ -340,6 +340,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_waybill_ship_to();    // 11.0.351
 	upgrade_2026_11_0_session_kind();           // 11.0.352
 	upgrade_2026_11_0_campaign_start_index();   // 11.0.353
+	upgrade_2026_11_0_contact_unasked();        // 11.0.354
 	upgrade_2026_11_0_session_install();        // 11.0.355
 
 }
@@ -12122,6 +12123,19 @@ function upgrade_2026_11_0_campaign_start_index() {
 	install_add_index('email_campaigns', 'start_time', "INDEX start_time (start_time)");
 
 	install_note(lang('Communication, Sends lists an automatic message with a delay under the day it goes out.'));
+
+}
+
+// 11.0.354 - A contact nobody asked about campaign e-mail
+// (contacts.opt_in_unasked): 1 while the contact's opt_in of 0 was written by
+// the code because no screen asked. Such a 0 is no refusal of its address.
+// Every row that is there keeps 0 and counts as it did: which of them were
+// asked cannot be told.
+function upgrade_2026_11_0_contact_unasked() {
+
+	install_add_column('contacts', 'opt_in_unasked', "TINYINT(1) NOT NULL DEFAULT 0 AFTER opt_in");
+
+	install_note(lang('A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.'));
 
 }
 

@@ -34,7 +34,7 @@ function _test_rtr_load()
 	$tasting_links = array();
 	foreach (array_keys($tastings) as $k) $tasting_links[] = json_encode($tasting_card($k));
 	$out = array('part' => $part, 'menu' => $menu_part, 'tasting_links' => $tasting_links,
-		'tasting_choices' => $tasting_choices, 'time_choices' => $time_choices, 'occasion_choices' => $occasion_choices,
+		'tasting_choices' => $tasting_choices, 'time_choices' => $time_choices, 'event_time_choice' => $event_time_choice, 'occasion_choices' => $occasion_choices,
 		'guest_choices' => $guest_choices, 'statuses' => $reservation_statuses,
 		'header' => $email_header_tree(), 'footer' => $email_footer_tree());
 	return $out;
@@ -145,7 +145,10 @@ function test_restaurant_reservation_form_fields()
 		pg_assert_true(isset($f[$name]), "the form asks for $name");
 	}
 	pg_assert_same(array('min_date' => 'today'), $f['reservation_date']['props']['_cf']['rules'], 'no date in the past');
-	pg_assert_same($d['time_choices'], _test_rtr_options($f['time']), 'the sittings\' times');
+	pg_assert_same(array_merge($d['time_choices'], array($d['event_time_choice'])), _test_rtr_options($f['time']), 'the sittings\' times, then the hour of the event');
+	pg_assert_same('day', $f['reservation_date']['props']['_cf']['url_param'], 'the day is filled from ?day=');
+	pg_assert_same('day', pg_sw_url_param_name('day'), '?day= is a usable name');
+	pg_assert_same(array('field' => 'time', 'answers' => array($d['event_time_choice'])), $f['event']['props']['_cf']['rules']['required_when'], 'the hour of the event asks which event');
 	pg_assert_same($d['guest_choices'], _test_rtr_options($f['guests']), 'the guest counts');
 	pg_assert_same($d['tasting_choices'], _test_rtr_options($f['tasting']), 'à la carte or a tasting menu');
 	pg_assert_same($d['occasion_choices'], _test_rtr_options($f['occasion']), 'the occasions');

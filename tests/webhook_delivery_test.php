@@ -45,13 +45,27 @@ function webhook_delivery_test_function_body($name)
 // its subscriptions listen to, as only its status was read.
 function test_webhook_app_usable_follows_status_and_expiry()
 {
-	pg_assert_true(api_webhook_app_usable('active', 0, 1000), 'active, no expiry');
-	pg_assert_true(api_webhook_app_usable('active', '1000', 1000), 'expires this second: still usable, as the API answers');
-	pg_assert_true(api_webhook_app_usable('active', 2000, 1000), 'expires later');
-	pg_assert_false(api_webhook_app_usable('active', 999, 1000), 'expired');
-	pg_assert_false(api_webhook_app_usable('disabled', 0, 1000), 'switched off');
-	pg_assert_false(api_webhook_app_usable('revoked', 0, 1000), 'revoked');
-	pg_assert_false(api_webhook_app_usable(null, 0, 1000), 'application gone');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 0), 1000), 'active, no expiry');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => '1000'), 1000), 'expires this second: still usable, as the API answers');
+	pg_assert_true(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 2000), 1000), 'expires later');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'active', 'expires_at' => 999), 1000), 'expired');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'disabled', 'expires_at' => 0), 1000), 'switched off');
+	pg_assert_false(api_webhook_app_usable(array('status' => 'revoked', 'expires_at' => 0), 1000), 'revoked');
+	pg_assert_false(api_webhook_app_usable(array('status' => null, 'expires_at' => 0), 1000), 'application gone');
+}
+
+// "Owner unavailable" (api_app_state()): a key whose owner is disabled or
+// deleted is sent nothing, as a switched-off one. A device or OAuth
+// application calls as the person who signs in, so its owner is not asked.
+function test_webhook_app_usable_follows_the_owner()
+{
+	$key = array('kind' => 'server', 'status' => 'active', 'expires_at' => 0, 'owner_username' => 'ayse', 'owner_disabled_at' => 0);
+
+	pg_assert_true(api_webhook_app_usable($key, 1000), 'the owner signs in');
+	pg_assert_false(api_webhook_app_usable(array('owner_disabled_at' => 900) + $key, 1000), 'the owner is disabled');
+	pg_assert_false(api_webhook_app_usable(array('owner_username' => null) + $key, 1000), 'the owner was deleted');
+	pg_assert_true(api_webhook_app_usable(array('kind' => 'device', 'owner_disabled_at' => 900) + $key, 1000), 'a device application');
+	pg_assert_true(api_webhook_app_usable(array('id' => 4, 'kind' => 'oauth', 'owner_username' => null) + $key, 1000), 'an OAuth application');
 }
 
 function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
@@ -61,7 +75,8 @@ function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
 		$body = webhook_delivery_test_function_body($name);
 
 		pg_assert_true(strpos($body, 'api_webhook_app_usable(') !== false, $name . ' asks api_webhook_app_usable()');
-		pg_assert_true(strpos($body, 'expires_at') !== false, $name . ' reads the expiry');
+		pg_assert_true(strpos($body, "api_app_state_columns('app_')") !== false, $name . ' reads what the state is told from');
+		pg_assert_true(strpos($body, 'api_app_state_join()') !== false, $name . ' reads the owner');
 	}
 }
 

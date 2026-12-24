@@ -88,12 +88,15 @@ function pg_notification_data_kinds()
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
-// e-mails sent by itself (mail_app_limit). Mail
+// e-mails sent by itself (mail_app_limit), one stands in for somebody who is
+// away, on other days than before, or no longer (stand_in_named,
+// stand_in_moved, stand_in_released). Mail
 // is read with the Workspace off (ws_mail_on()), so the bell shows them
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit');
+	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
+		'stand_in_named', 'stand_in_moved', 'stand_in_released');
 }
 
 // The kinds of Workspace inbox line the bell shows with the Workspace off:
@@ -298,6 +301,12 @@ function pg_notification_visible($notification, $rights)
 		return (($target > 0) || ($rights['role'] < 3));
 	}
 
+	// A person's own connected account that stopped
+	// (includes/fn/connect_stopped.php): addressed to them.
+	if ($action == 'connection_stopped') {
+		return ($target > 0);
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
@@ -449,6 +458,12 @@ function pg_notification_visible($notification, $rights)
 		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
 	}
 
+	// A repeating invoice that ended or was not written, and a sales quote
+	// signed through its link: for whoever may use the ERP.
+	if (($action == 'erp_invoice_repeat') || ($action == 'erp_quote_signed')) {
+		return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+	}
+
 	// Unpaid bank transfer orders held back from being cancelled, and old
 	// ones cancelled although their payment is not known
 	// (includes/fn/transfer_cancel_wait.php): for whoever may manage orders,
@@ -539,9 +554,18 @@ function pg_notification_visible_to_user($notification, $user_row)
 	));
 }
 
+// Whether a comment is the reader's own: written from their account. A comment
+// written signed out or brought in from the Fediverse has no account (0) and
+// one that is gone has no row, so neither is anybody's own. Pure.
+function pg_notification_comment_own($writer_id, $reader_id)
+{
+	return ((int) $writer_id > 0) && ((int) $writer_id === (int) $reader_id);
+}
+
 // A comment notification is visible to whoever may edit the page it was left
-// on. Cached per request and per person: the list is walked twice on a dropdown
-// open, and once per account when a device notification is being prepared.
+// on, but not to the person who wrote it. Cached per request and per person:
+// the list is walked twice on a dropdown open, and once per account when a
+// device notification is being prepared.
 function pg_notification_comment_visible($notification, $rights)
 {
 	static $access = array();
@@ -551,12 +575,13 @@ function pg_notification_comment_visible($notification, $rights)
 
 	if (!isset($access[$key])) {
 
-		$folder_id = db_value("SELECT page.page_folder
+		$comment = db_item("SELECT page.page_folder, comments.created_user_id
 			FROM comments
 			LEFT JOIN page ON page.page_id = comments.page_id
 			WHERE comments.id = '" . escape($comment_id) . "'");
 
-		$access[$key] = (pg_folder_edit_access($folder_id, $rights['id'], $rights['role']) == true);
+		$access[$key] = !pg_notification_comment_own($comment['created_user_id'] ?? 0, $rights['id'])
+			&& (pg_folder_edit_access($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
@@ -1095,6 +1120,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'connection_stopped') {
+
+		// title is the account, order_total its provider and reference_id the
+		// connection; the words are made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+		$stopped_words = pg_connect_stopped_bell_display($notification);
+		$display['title']       = h($stopped_words['title']);
+		$display['description'] = h($stopped_words['description']);
+		$display['url']         = $stopped_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-plug';
+		$display['action']      = $action;
+
 	} elseif ($action == 'booking_refused') {
 
 		// The row's title names the booking; reference_id is its id, opened on
@@ -1324,6 +1364,61 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = 'erp_profitability.php?' . http_build_query(array('range' => 'dates', 'from' => date('Y-m-d', strtotime('-29 days', $day)), 'to' => date('Y-m-d', $day)));
 		$display['icon']        = 'assets/images/notification-order.png';
 		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_invoice_repeat') {
+
+		// title is what happened, form_id the repeat and order_total the date
+		// it happened at (erp_alert_invoice_repeat(), includes/erp/alerts.php).
+		// The link opens the repeat's card on the invoice it copies, where the
+		// reason stands and it is started again.
+		$repeat = db_item("SELECT r.source_invoice_id, a.title AS account_title
+			FROM erp_invoice_recurrences r
+			LEFT JOIN erp_accounts a ON a.id = r.account_id
+			WHERE r.id = '" . (int) ($notification['form_id'] ?? 0) . "' LIMIT 1");
+		$repeat = is_array($repeat) ? $repeat : array('source_invoice_id' => 0, 'account_title' => '');
+		$vars = array(h((string) $repeat['account_title']), h(prepare_form_data_for_output((string) ($notification['order_total'] ?? ''), 'date', false)));
+
+		switch ((string) $notification['title']) {
+			case 'ended':
+				$display['title']       = lang('A repeating invoice has ended');
+				$display['description'] = lang(array('string' => '{var:1}: the last date of the repeat was {var:2}. Start it again if the agreement goes on.', 'vars' => $vars));
+				break;
+
+			case 'skipped':
+				$display['title']       = lang('A repeating invoice was left out');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} was not written, as the books are locked for that day. The repeat goes on without it.', 'vars' => $vars));
+				break;
+
+			case 'stopped':
+				$display['title']       = lang('A repeating invoice has stopped');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice it repeats was cancelled, so the one of {var:2} was not written.', 'vars' => $vars));
+				break;
+
+			default:
+				$display['title']       = lang('A repeating invoice was not written');
+				$display['description'] = lang(array('string' => '{var:1}: the invoice of {var:2} could not be written and is tried again every day. The reason is on the repeat.', 'vars' => $vars));
+		}
+
+		$display['url']         = ((int) $repeat['source_invoice_id'] > 0) ? 'edit_erp_invoice.php?id=' . (int) $repeat['source_invoice_id'] . '#erp-recurring' : 'erp_invoice_recurrences.php';
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-arrow-repeat';
+		$display['action']      = $action;
+
+	} elseif ($action == 'erp_quote_signed') {
+
+		// title is the account, form_id the quote and order_total its total
+		// (erp_alert_quote_signed(), includes/erp/alerts.php).
+		$quote_id = (int) ($notification['form_id'] ?? 0);
+		$number   = (string) db_value("SELECT full_number FROM erp_quotes WHERE id = '" . $quote_id . "' LIMIT 1");
+
+		$display['title']       = lang('A sales quote was signed');
+		$display['description'] = lang(array('string' => '{var:1} signed and accepted quote {var:2} ({var:3}) through its link.', 'vars' => array(h($notification['title']), h($number), h($notification['order_total'] ?? ''))));
+		$display['url']         = 'edit_erp_quote.php?id=' . $quote_id;
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-pen';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {

@@ -1083,10 +1083,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 								{
 									$operand_1 = "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "'))";
 								}
-								// else if this custom field is a file upload field, then prepare operand so it contains file name
+								// else if this custom field is a file upload or a signature field, then prepare operand so it contains file name
 								
 							}
-							else if ($field_type == 'file upload')
+							else if (in_array($field_type, array('file upload', 'signature'), true))
 							{
 								$operand_1 = "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $filter['form_field_id'] . "') LIMIT 1)";
 								// else this custom field has any other type, so prepare operand in the default way
@@ -1315,12 +1315,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						if (($submitted_form['description'] ?? '') != '')
 						{
 							$output_rss_description = h($submitted_form['description']);
-							// Otherwise there is not a description, so output notice.
-							
-						}
-						else
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
 						}
 						
 						// Every media field's picture; a teaser carries none.
@@ -1357,7 +1351,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
             <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
             ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . pg_feed_item_content_xml($submitted_form['id'], $rss_content_field_id, $rss_teaser, URL_SCHEME . HOSTNAME_SETTING) . '
@@ -1570,11 +1564,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						{
 							$output_rss_title = lang('There is not an RSS title specified in the form.');
 						}
-						// if there is not an rss description from the database, then output error in XML
-						if ($output_rss_description == '')
-						{
-							$output_rss_description = lang('There is not an RSS description specified in the form.');
-						}
 						$output_form_item_view_page_link = '';
 						$output_rss_guid = '';
 						// if there is a form item view page, then add link to it
@@ -1605,7 +1594,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$output_rss_items .= '<item>
             ' . $output_rss_categories . '
             <title>' . $output_rss_title . '</title>
-            ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
+            ' . (($rss_teaser || ($output_rss_description === '')) ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
             <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
@@ -2890,6 +2879,17 @@ else
 				padding: 4px !important;
 				border-radius: 3px !important;
 				margin: 2px 3px 27px 2px !important;
+			}
+			/* While a dialog of the text editor is open (its backdrop is at
+			   10000) the editing buttons of the page go under it. */
+			body.cke_dialog_open .software_pinegrap_inline_edit_button,
+			body.cke_dialog_open #software_pinegrap_button_container,
+			body.cke_dialog_open #software_seo_panel {
+				z-index: 9998 !important;
+			}
+			/* The drop-downs of the editor stand above the buttons and its dialog. */
+			.cke_panel{
+				z-index: 100000000 !important;
 			}
 			.software_pinegrap_inline_edit_button .bi {
 				position: absolute;

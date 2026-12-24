@@ -839,40 +839,76 @@ function pg_event_tickets_return_place_lines(array $lines, array $quantities, ar
 }
 
 /**
- * The units of each line refunded before a return, from the units refunded
- * in all, which count the return's own (its refund date is set before its
- * places move). Lines with none are left out. Pure.
+ * The units of each line refunded so far. The order screen's refunds by
+ * lines and the returns are counted as the reward points count them
+ * (pg_credit_points_units_taken()), so a return recorded for units the
+ * order screen gave back does not count them twice. Lines with none are
+ * left out. Pure.
  *
- * @param array $refunded   order item id => units (pg_event_tickets_refunded_units())
- * @param array $quantities order item id => units of this return
+ * @param array $lines  order_item_id, quantity
+ * @param array $counts order item id => screen, paid, recorded
+ *                      (pg_credit_points_lines_counted())
  * @return array order item id => units
  */
-function pg_event_tickets_refunded_units_before(array $refunded, array $quantities)
+function pg_event_tickets_units_counted(array $lines, array $counts)
 {
-    $before = array();
+    $units = array();
 
-    foreach ($refunded as $order_item_id => $units) {
-        $units = (int) $units - (int) ($quantities[$order_item_id] ?? 0);
+    foreach ($lines as $line) {
+        $id = (int) $line['order_item_id'];
+        $taken = isset($counts[$id]) ? pg_credit_points_units_taken($line['quantity'], (array) $counts[$id]) : 0;
 
-        if ($units > 0) {
-            $before[(int) $order_item_id] = $units;
+        if ($taken > 0) {
+            $units[$id] = $taken;
         }
     }
 
-    return $before;
+    return $units;
 }
 
 /**
- * Gives back the event places of a refunded return's units, as a cancel
+ * The units a refund gives back that no refund gave back before, and the
+ * units refunded before it. Pure.
+ *
+ * @param array      $lines      order_item_id, quantity
+ * @param array      $counts     order item id => screen, paid, recorded: a
+ *                               return's own units left out, an order screen
+ *                               refund's own counted already (its note is
+ *                               written before its places move)
+ * @param array      $quantities order item id => units of this refund
+ * @param array|null $return     the return: id, amount (minor units); null
+ *                               for the order screen's refund by lines
+ * @return array units, before (each order item id => units)
+ */
+function pg_event_tickets_refund_units(array $lines, array $counts, array $quantities, $return = null)
+{
+    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    $add = array();
+
+    foreach ($quantities as $order_item_id => $quantity) {
+        $id = (int) $order_item_id;
+        $add[$id] = array($kind => max(0, (int) $quantity));
+
+        if ($kind === 'screen') {
+            $counts[$id]['screen'] = max(0, (int) ($counts[$id]['screen'] ?? 0) - $add[$id]['screen']);
+        }
+    }
+
+    return array(pg_credit_points_units_to_take($lines, $counts, $add), pg_event_tickets_units_counted($lines, $counts));
+}
+
+/**
+ * Gives back the event places of a refund's units, as a cancel
  * does (pg_order_event_places_cancelled()): only with tickets on and the
  * calendars on, for an event that takes reservations and limits its places;
  * those waiting for a date that got places are mailed.
  *
  * @param int   $order_id
- * @param array $quantities order item id => units returned
+ * @param array $quantities order item id => units refunded
+ * @param array $before     order item id => units refunded before
  * @return int the dates given places
  */
-function pg_event_tickets_return_places($order_id, array $quantities)
+function pg_event_tickets_return_places($order_id, array $quantities, array $before = array())
 {
     $order_id = (int) $order_id;
     $ids = array();
@@ -905,7 +941,6 @@ function pg_event_tickets_return_places($order_id, array $quantities)
             AND (order_items.id IN (" . implode(', ', $ids) . "))");
 
     $freed = array();
-    $before = pg_event_tickets_refunded_units_before(pg_event_tickets_refunded_units($order_id), $quantities);
 
     foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities, $before), true) as $place) {
         if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
@@ -921,59 +956,55 @@ function pg_event_tickets_return_places($order_id, array $quantities)
 }
 
 /**
- * A refunded return's tickets and places: the returned units' tickets
- * become void and their places come back. Called once per refund, by the
- * request that moved the return to refunded (pg_return_refund()).
+ * A refund's tickets and places: the tickets of the units given back become
+ * void and their places come back, each unit once
+ * (pg_event_tickets_refund_units()). Called once per refund: by the request
+ * that moved a return to refunded (pg_return_refund()), and by the order
+ * screen's refund by lines after its lines are noted on order_refunds.
  *
- * @param int   $order_id
- * @param array $quantities order item id => units returned
+ * @param int        $order_id
+ * @param array      $quantities order item id => units refunded
+ * @param array|null $return     the return: id, amount (minor units); null
+ *                               for the order screen's refund by lines
  * @return int the tickets voided
  */
-function pg_event_tickets_return_refunded($order_id, array $quantities)
+function pg_event_tickets_return_refunded($order_id, array $quantities, $return = null)
 {
-    if (!pg_event_tickets_return_voids('refunded')) {
+    if (!$quantities || !pg_event_tickets_return_voids('refunded')) {
         return 0;
     }
 
-    $voided = pg_event_tickets_lines_refunded($order_id, $quantities);
+    list($units, $before) = pg_event_tickets_refund_units(
+        pg_credit_points_order_lines($order_id),
+        pg_credit_points_lines_counted($order_id, is_array($return) ? (int) ($return['id'] ?? 0) : 0),
+        $quantities,
+        $return);
 
-    pg_event_tickets_return_places($order_id, $quantities);
+    $voided = pg_event_tickets_lines_refunded($order_id, $units);
+
+    pg_event_tickets_return_places($order_id, $units, $before);
 
     return $voided;
 }
 
 /**
- * The units each line of an order gave back through refunded returns: a
- * return counts once its money went back (refunded_at > 0, closed after it
- * too).
+ * The units each line of an order gave back: through refunded returns (a
+ * return counts once its money went back, closed after it too) and through
+ * the order screen's refunds by lines, as their order_refunds notes name
+ * them. A unit both name counts once (pg_event_tickets_units_counted()).
  *
  * @param int $order_id
  * @return array order item id => units
  */
 function pg_event_tickets_refunded_units($order_id)
 {
-    if (!function_exists('pg_returns_ready') || !pg_returns_ready()) {
-        return array();
-    }
+    $counts = pg_credit_points_lines_counted($order_id);
 
-    $rows = db_items(
-        "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
-        FROM order_return_items
-        JOIN order_returns ON order_returns.id = order_return_items.return_id
-        WHERE (order_returns.order_id = '" . (int) $order_id . "') AND (order_returns.refunded_at > 0)
-        GROUP BY order_return_items.order_item_id");
-
-    $units = array();
-
-    foreach ((array) $rows as $row) {
-        $units[(int) $row['order_item_id']] = (int) $row['quantity'];
-    }
-
-    return $units;
+    return $counts ? pg_event_tickets_units_counted(pg_credit_points_order_lines($order_id), $counts) : array();
 }
 
 /**
- * An order's reservation lines less the units its refunded returns took:
+ * An order's reservation lines less the units its refunds took:
  * those places came back with the refund, so a later cancel gives back, and
  * a restore takes again, only the rest. Never below 0. Pure.
  *
@@ -995,8 +1026,8 @@ function pg_event_tickets_places_left(array $lines, array $refunded)
 }
 
 /**
- * After a restore gave every void ticket back, the units refunded returns
- * took stay void: as many per line as those returns took, by the same pick.
+ * After a restore gave every void ticket back, the units refunds took stay
+ * void: as many per line as those refunds took, by the same pick.
  *
  * @param int $order_id
  * @return int the tickets voided again

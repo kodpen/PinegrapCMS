@@ -2733,7 +2733,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	$install_design_templates = pg_design_templates();
+	$install_design_templates = pg_install_ui_design_templates();
 
 	$install_design_selected = (string) $liveform->get_field_value('design_template');
 
@@ -2792,7 +2792,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		$install_design_purposes[$design_template['id']] = pg_launch_journey_template_purpose($design_template['id']);
 
 		$output_design_choices .= '
-			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
+			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode($design_template['starter_kinds'])) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
 				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="' . h($design_template['id']) . '" aria-labelledby="pg_design_name_' . $design_template_number . '"' . ($design_template_selected ? ' checked' : '') . '>
 				<div class="pg-design-tile-picture">
 					' . pg_design_live_picture($design_template_picture, array(

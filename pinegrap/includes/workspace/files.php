@@ -500,7 +500,13 @@ function ws_root_folder_id($user_id = 0)
     }
 
     if ($place !== 'gone') {
-        db("UPDATE folder SET folder_access_control_type = 'private' WHERE folder_id = '" . $stored . "' AND (folder_access_control_type IS NULL OR folder_access_control_type <> 'private')");
+        $open = "folder_id = '" . $stored . "' AND (folder_access_control_type IS NULL OR folder_access_control_type <> 'private')";
+
+        // Asked first: this runs in every Workspace request.
+        if ((int) db_value("SELECT COUNT(*) FROM folder WHERE " . $open) > 0) {
+            pg_cloudflare_note_files(array(), array($stored));
+            db("UPDATE folder SET folder_access_control_type = 'private' WHERE " . $open);
+        }
 
         return $cache = $stored;
     }
@@ -533,6 +539,7 @@ function ws_root_folder_id($user_id = 0)
     }
 
     if ($existing > 0) {
+        pg_cloudflare_note_files(array(), array($existing));
         db("UPDATE folder SET folder_access_control_type = 'private' WHERE folder_id = '" . $existing . "'");
         $folder_id = $existing;
     } else {

@@ -17,7 +17,7 @@ description: Working rule (2026-10-25) for the merging session: one merger, one 
 
 ## Which PRs go into a train?
 - Open PRs whose CI is green on their head and that carry the `ready` label, or that have had no push for an hour while green; never one from a fork, which no session merges ([[merge-train-forks]]). Oldest first, up to 20 a train. A PR over the size limit (`working-mode.md`) rides at the head of the next train, at most one a train ([[merge-train-order]]).
-- Green leaves out "report to the agent channel" (`php-checks.yml`) and "report the hand-over to the agent channel" (`agent-channel.yml`): `continue-on-error` reports, not checks; the first, queued an hour, kept two PRs off the train (#8770).
+- Green leaves out "report to the agent channel" and "report the hand-over to the agent channel": reports the workflows no longer have, still on heads checked before 2026-12-24; one queued an hour kept two PRs off the train (#8770).
 
 ## How is the train built?
 - `php tools/merge_train.php` does it ([[merge-train-tool]]); by hand when it stops.

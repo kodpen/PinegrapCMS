@@ -8,7 +8,7 @@ description: Social Community 1.0.4 (social-2): home, post, member and photo-gri
 - Home newest posts: Social: Feed Post (label Social (Feed Post)): `home_latest_posts` (now 3 feed cards in one column) beside `$social_aside` (parts.php): five most-used sample tags ranked (`pg-social-tags`), the six topics.
 - Post page (`post_view` widget): one feed post card (byline, date, topic badge, photo, `pg-social-actions` with the comment count and "Report this photo" at the end, caption as h1, place, tags) beside `$social_aside('h2')`.
 - Member page: Social: Member Profile (label Social (Member Profile)): `member_profile` in a card (`$profile_view`: large picture, name h1, city, topic, words, website as text, Meet All the Members) beside `member_posts`.
-- Photo grids (explore, tag, saved, featured, member posts, topics page): the family tile `pg-social-tile` with the count chip `pg-social-count` (`$tile_count`, bound to `number_of_comments` in lists). The old `psc-tile`/`-info`/`-col` rules are gone.
+- Photo grids (explore, tag, saved, featured, member posts, topics page): the family tile `pg-social-tile` with the count chip `pg-social-count` (`$tile_count`, bound to `number_of_comments`) in lists; the samples on Topics carry none ([[design-template-social-true-texts]]). The old `psc-tile`/`-info`/`-col` rules are gone.
 - Feed cards (`$post_live_card`: home, My Posts): member, place and date, topic badge, photo, actions (comments, Open the post, "Report a post"; "Report" alone is a document in Turkish), caption, tags.
 
 ## Motion?

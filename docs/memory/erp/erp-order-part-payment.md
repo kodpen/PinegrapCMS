@@ -7,7 +7,7 @@ module: order_part_payment
 ## What does an order say when a receipt covers only a part of it?
 - View Order's payment pill reads "Partially paid", the counter sale's word and pill (`pg_order_view_part_paid_pill()`), and its Payment card names "Received so far" and "Still to be paid" (#18673, PR #18934). Before, it read only "Awaiting bank transfer".
 - My Account's order page (both layouts) carries a notice above the order with the same two amounts; Print Order names the rest beside the status.
-- Amounts are in the order's own currency. What came in is `pg_order_erp_received()`, what is left while the order waits is `pg_order_cod_remainder()`: no second rule.
+- Amounts are in the order's own currency. What came in is `pg_order_erp_received()`, what is left while the order waits is `pg_order_cod_remainder()`: no second rule. Goods on a return invoice are not owed (`pg_order_erp_returned()`, #19390); a refund of the same goods is counted once.
 - Only an `Offline Payment` order with something received; an order on the customer's account, a gift card shortfall and an order paid in full read as before.
 
 ## What does Payment Received do with the rest?

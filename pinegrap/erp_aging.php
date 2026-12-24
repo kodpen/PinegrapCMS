@@ -23,6 +23,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_aging');
 
@@ -103,6 +104,9 @@ $output_fx_note = erp_fx_enabled()
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Foreign-currency documents are counted at the rate they were booked at.') . '</p>'
     : '';
 
+$openings = erp_openings_side_total($direction, $as_of);
+$output_openings_note = erp_openings_aging_note($openings['accounts'], $openings['amount'], $direction);
+
 // Nothing open on the date: a sentence in the table's place. A message row
 // spanning every column sat in the middle of a table wider than a phone
 // and was cut off at its edge.
@@ -175,7 +179,7 @@ pg_page_shell(array(
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
                 <div class="pg-report-frame-body">' . $output_table . '</div>
-                ' . $output_fx_note . '
+                ' . $output_openings_note . $output_fx_note . '
             </section>
         </div>
     </div>

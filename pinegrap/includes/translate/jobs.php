@@ -1051,7 +1051,7 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
                       WHERE u.string_id > 0" . ($where !== '' ? " AND ($where)" : '') . ($only_pending ? ' AND t.id IS NULL' : '') . "
                       ORDER BY s.id");
 
-    return pg_tr_csv_build(is_array($rows) ? $rows : array());
+    return pg_tr_csv_build(is_array($rows) ? $rows : array(), $language);
 }
 
 /**
@@ -1062,12 +1062,15 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
  * its backslash escape; written by fputcsv(), "C:\" ran into the next cell
  * and row, and that row's translation was lost.
  *
- * @param array $rows
+ * The last column marks the translation as it was exported (pg_tr_csv_mark()).
+ *
+ * @param array  $rows
+ * @param string $language
  * @return string
  */
-function pg_tr_csv_build($rows)
+function pg_tr_csv_build($rows, $language = '')
 {
-    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation'), ';');
+    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation', 'exported'), ';');
 
     foreach ((array) $rows as $row) {
         $csv .= pg_sheet_import_csv_line(array(
@@ -1076,10 +1079,40 @@ function pg_tr_csv_build($rows)
             ($row['text'] === null) ? 'pending' : $row['status'],
             pg_csv_formula_guard($row['source_text']),
             ($row['text'] === null) ? '' : pg_csv_formula_guard($row['text']),
+            ($row['text'] === null) ? '' : pg_tr_csv_mark($language, $row['text']),
         ), ';');
     }
 
     return $csv;
+}
+
+/**
+ * The mark of an exported translation: what a row says of the wording it
+ * left with. Line breaks and spaces at the ends are left out of it, as a
+ * spreadsheet may rewrite them; the language is part of it, so a file read
+ * into another language is written there as any other.
+ *
+ * @param string $language
+ * @param string $text
+ * @return string 40 hexadecimal characters
+ */
+function pg_tr_csv_mark($language, $text)
+{
+    return sha1($language . '|' . trim(str_replace(array("\r\n", "\r"), "\n", (string) $text)));
+}
+
+/**
+ * Whether a row still carries the wording it was exported with. False for a
+ * file without the mark, and for a mark that belongs to another row.
+ *
+ * @param string $mark        the row's "exported" cell
+ * @param string $language
+ * @param string $translation the row's translation, its formula guard taken off
+ * @return bool
+ */
+function pg_tr_csv_row_untouched($mark, $language, $translation)
+{
+    return strtolower(trim((string) $mark)) === pg_tr_csv_mark($language, $translation);
 }
 
 /**
@@ -1095,7 +1128,9 @@ function pg_tr_csv_build($rows)
  * and not written: the export lists every text, so a file sent back after a
  * few fixes carries every other row untouched, and writing those would mark
  * unread machine translations reviewed (or reviewed ones machine) and
- * relabel them as imported.
+ * relabel them as imported. So is a row that still carries the wording it
+ * was exported with, when the stored translation was changed since: the later
+ * correction stays.
  *
  * @return array('written' => int, 'unchanged' => int, 'skipped' => int, 'stale' => int,
  *               'rejected' => int, 'problems' => array of string, 'error' => string)
@@ -1175,7 +1210,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
 
         $stored = db_value("SELECT text FROM translations WHERE string_id = '" . (int) $string['id'] . "' AND language = '" . e($language) . "' LIMIT 1");
 
-        if (pg_tr_csv_import_unchanged($stored, $clean)) {
+        if (pg_tr_csv_import_unchanged($stored, $clean) || (($stored !== null) && pg_tr_csv_row_untouched(isset($columns['exported']) && isset($row[$columns['exported']]) ? $row[$columns['exported']] : '', $language, $translation))) {
             $summary['unchanged']++;
             continue;
         }

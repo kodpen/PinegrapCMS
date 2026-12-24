@@ -150,8 +150,11 @@ if ($question_post) {
     $rating = 0;
 }
 
-// The questions form speaks of a question, as its widget does.
-$comment_label = get_comment_label(array('label' => $question_post ? lang('Question') : $comments_label));
+// The questions form speaks of a question, as its widget does, and of an
+// answer under one.
+$comment_label = get_comment_label(array('label' => $question_post
+    ? ((pg_product_question_state(pg_comment_parent_posted_id($parent_id_posted))['kind'] === 'question') ? lang('Answer') : lang('Question'))
+    : $comments_label));
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
@@ -207,9 +210,14 @@ if ($sent_already_id > 0) {
     go(pg_comment_return_url(pg_safe_redirect_path($send_to), $sent_already_id, false) . '#' . $form_names['anchor']);
 }
 
-// if CAPTCHA is enabled then validate CAPTCHA
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_write_limit.php');
+
+// if CAPTCHA is enabled then validate CAPTCHA, which asks StopForumSpam after
+// a right answer; without it the service is asked here.
 if (CAPTCHA == TRUE) {
     validate_captcha_answer($liveform);
+} else {
+    pg_visitor_write_spam_check($liveform);
 }
 
 // An attachment PHP did not take in whole (larger than upload_max_filesize,
@@ -618,9 +626,39 @@ if (
     );
 }
 
+// Staff's answer in a customer's conversation carries the site's name when
+// none was typed (includes/fn/comments.php).
+$name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
+    pg_comment_is_conversation($item_type, $comment_record, $form_item_view['submitter_security'] ?? 0),
+    pg_comments_widget_name_mode(
+        isset($_SESSION['sessionusername']),
+        $user['role'],
+        check_folder_access_in_array($folder_id, $folders_that_user_has_access_to ?? array()) == true,
+        ((int) $user_id > 0) && ((int) $user_id === (int) $submitted_form['form_editor_user_id']),
+        ($comments_allow_user_to_select_name == 1)
+    ),
+    $user_id,
+    $submitted_form['submitter_user_id']
+);
+$name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
+
+// The answer to a product question is the shop's, whatever name was posted.
+if ($comment_kind === 'answer') {
+    $name = pg_product_question_shop_name();
+}
+
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
+}
+
+// Every comment rings the staff (bell, device, e-mail), so what one address
+// may send in a while is limited. Counted here, once every check has passed
+// and before the attachment is stored; the form comes back with what was
+// typed.
+if (pg_visitor_write_throttled('comment')) {
+    $liveform->add_error(lang('Too many comments in a short time. Try again in a few minutes.'));
+    go(pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
 }
 
 $file_id = 0;
@@ -920,7 +958,10 @@ if ($page_type == 'form item view') {
     $form_editor_email_address = (string) ($submitted_form['form_editor_email_address'] ?? '');
 }
 
-$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address);
+// A published comment needs nothing from its own writer. One still held keeps
+// the writer's address: that e-mail carries the link to publish it.
+$administrator_email_addresses = pg_comment_admin_addresses($comments_administrator_email_to_email_address, $conditional_option_addresses, $form_editor_email_address,
+    (($published == '1') && USER_LOGGED_IN) ? USER_EMAIL_ADDRESS : '');
 
 // if there is at least one administrator e-mail address to e-mail, then prepare to send an e-mail to the administrator
 if (count($administrator_email_addresses) > 0) {
@@ -978,12 +1019,19 @@ if (count($administrator_email_addresses) > 0) {
         $body, $output_submitter_name, $published, $comments_administrator_email_subject,
         $item_type, $page_id, $item_id, $page_type, $comments_label,
         $name, $comment_parent, $message, $file_id, $file_name, $file_size,
-        $publish_date_and_time, $publish_cancel, $comment_id
+        $publish_date_and_time, $publish_cancel, $comment_id, $comment_kind
     ) {
         // The label in the software language: the one worked out above for
         // the visitor's messages is in the page's.
-        $comment_label = get_comment_label(array('label' => $comments_label));
+        $comment_label = get_comment_label(array('label' => pg_product_question_mail_label($comment_kind, $comments_label)));
         $comment_label_lowercase = mb_strtolower($comment_label);
+
+        // A product question has a subject of its own.
+        $question_subject = pg_product_question_mail_subject($comment_kind, ($comment_kind === 'question') ? pg_comment_item_name($item_type, $item_id) : '');
+
+        if ($question_subject !== '') {
+            $comments_administrator_email_subject = $question_subject;
+        }
 
         $attachment_line = '';
     
@@ -1128,8 +1176,10 @@ if (count($administrator_email_addresses) > 0) {
 // if comment is published, and if this is a form item view, and if there is a page to send
 // then send e-mail to submitter letting them know a comment has been added
 // (not when the one writing is the submitter: nobody needs an e-mail about
-// their own reply)
-if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0')
+// their own reply; a guest is known by the form sent in this session)
+$writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
+    && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+if (($published == '1') && ($page_type == 'form item view') && ($comments_submitter_email_page_id != '0') && !$writer_is_guest_submitter
     && !(USER_LOGGED_IN && isset($submitted_form['submitter_user_id']) && ((int)$submitted_form['submitter_user_id'] > 0)
          && ((int)USER_ID === (int)$submitted_form['submitter_user_id']))) {
     send_comment_email_to_custom_form_submitter($comment_id);

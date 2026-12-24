@@ -503,8 +503,8 @@ if (!$_POST) {
     }
     // The same reading of a typed rate as erp_quantity_in(), which the save
     // uses: with both marks the last is the decimal one, a single point is
-    // a decimal point, a single comma is one too unless three digits follow
-    // it on a store that writes a decimal point.
+    // a decimal point, a single comma is one too unless it groups
+    // thousands (1,500, never 0,385) on a store that writes a decimal point.
     function rate(value) {
         var text = String(value || "").replace(/\u00a0/g, " ").trim();
         if (text === "") { return 0; }
@@ -518,7 +518,7 @@ if (!$_POST) {
         } else if (dots === 1) {
             mark = ".";
         } else if (commas === 1) {
-            mark = (raw.length - raw.lastIndexOf(",") - 1 === 3 && !comma) ? "" : ",";
+            mark = (!comma && /^[1-9][0-9]{0,2},[0-9]{3}$/.test(raw)) ? "" : ",";
         }
         if (mark === "") { return parseFloat(raw.replace(/[^0-9]/g, "")); }
         var position = raw.lastIndexOf(mark);

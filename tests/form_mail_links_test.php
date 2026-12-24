@@ -258,9 +258,9 @@ function test_form_mail_links_submit_order_order()
 	// A form an order line creates (includes/fn/order_completion.php).
 	pg_test_form_mail_links_path('includes/fn/order_completion.php', 'if ($to_email_address == $billing_email_address)', array(
 		'values'            => '$mail_link_values = pg_cf_mail_link_values();',
-		'subject'           => "\$subject = get_variable_submitted_form_data_for_content(\$page_id, \$submitted_form_id, pg_cf_fill_mail_links(\$custom_form_page['submitter_email_subject'], \$mail_link_values, 'plain_text')",
+		'subject'           => "\$subject = get_variable_submitted_form_data_for_content(\$page_id, \$submitted_form_id, pg_cf_fill_mail_links(pg_tr_text((string) \$custom_form_page['submitter_email_subject']), \$mail_link_values, 'plain_text')",
 		'plain body'        => "pg_cf_fill_mail_links(pg_cf_email_body_or_default(\$page_id, \$custom_form_page['submitter_email_body'], true), \$mail_link_values, 'plain_text')",
-		'html page'         => "\$body = get_page_content(\$custom_form_page['submitter_email_page_id']",
+		'html page'         => "\$body = pg_tr_email(get_page_content(\$custom_form_page['submitter_email_page_id']",
 		'html tokens'       => "pg_cf_fill_mail_link_tokens(\$body, \$mail_link_values, 'html')",
 		'send'              => 'email(array(',
 		'clear'             => 'pg_cf_mail_links_context(false);',

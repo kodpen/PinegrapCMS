@@ -52,18 +52,38 @@ function mp_sync_run($seconds = 25) {
 
 	$deadline = microtime(true) + $seconds;
 
-	// Poll first. A batch that finished while the last run was asleep frees its
-	// rows before this run decides what else to send, which keeps a slow
-	// marketplace from being handed a second batch of the same products.
-	mp_sync_poll($deadline, $summary);
+	mp_sync_revive();
 
-	mp_sync_push($deadline, $summary);
+	// Two rounds: the accounts whose marketplace answered the last time, then
+	// the ones it did not. One call that is not answered can use up the whole
+	// run, and asked first on every run it would keep the others on old stock
+	// and their orders out for as long as it lasts.
+	$silent = mp_sync_silent_accounts();
 
-	// Orders last. Importing one takes stock off, which queues a push - and a
-	// push queued now goes out on the next pass rather than being sent inside
-	// the same run, which keeps a busy morning of orders from turning into one
-	// request per order.
-	mp_sync_orders($deadline, $summary);
+	foreach (array(false, true) as $of_silent) {
+
+		if ($of_silent && !$silent) {
+
+			break;
+
+		}
+
+		$only = mp_sync_accounts_sql($silent, $of_silent);
+
+		// Poll first. A batch that finished while the last run was asleep frees
+		// its rows before this run decides what else to send, which keeps a slow
+		// marketplace from being handed a second batch of the same products.
+		mp_sync_poll($deadline, $summary, $only);
+
+		mp_sync_push($deadline, $summary, $only);
+
+		// Orders last. Importing one takes stock off, which queues a push - and
+		// a push queued now goes out on the next pass rather than being sent
+		// inside the same run, which keeps a busy morning of orders from turning
+		// into one request per order.
+		mp_sync_orders($deadline, $summary, $silent, $of_silent);
+
+	}
 
 	// Where the listings stand comes after both, as the least urgent: a slow
 	// product read then cannot use up the time the stock and the orders need.
@@ -85,9 +105,79 @@ function mp_sync_run($seconds = 25) {
 
 }
 
+// Stock and price rows that used up their tries get one more as soon as the
+// marketplace has answered anything since, and else every hour.
+//
+// The marketplace still offers the figure it had before the outage, and
+// nothing else would send the product again until it changes. Only a row no
+// later one of its product has replaced, on an account and a listing that
+// still send (a match in error sends falling stock alone, and its row is
+// closed when it has none); a refusal closes a row before its tries are used
+// up, so it stays closed.
+function mp_sync_revive() {
+
+	$ids = array_map('intval', (array) db_values("SELECT MAX(marketplace_sync_queue.id) AS last_id
+		FROM marketplace_sync_queue
+		INNER JOIN marketplace_accounts ON marketplace_accounts.id = marketplace_sync_queue.account_id
+		INNER JOIN marketplace_product_map
+			ON  (marketplace_product_map.account_id = marketplace_sync_queue.account_id)
+			AND (marketplace_product_map.product_id = marketplace_sync_queue.product_id)
+		WHERE (marketplace_sync_queue.operation = 'stock_price')
+		  AND (marketplace_accounts.status = 'active')
+		  AND (marketplace_product_map.status IN ('active', 'error'))
+		GROUP BY marketplace_sync_queue.account_id, marketplace_sync_queue.product_id
+		HAVING last_id = MAX(CASE WHEN (marketplace_sync_queue.status = 'failed')
+			AND (marketplace_sync_queue.attempts >= '" . (int)mp_max_attempts() . "')
+			AND (marketplace_sync_queue.run_after <= UNIX_TIMESTAMP())
+			AND ((marketplace_accounts.last_success > marketplace_sync_queue.updated_timestamp)
+				OR (marketplace_sync_queue.updated_timestamp <= UNIX_TIMESTAMP() - 3600)) THEN marketplace_sync_queue.id ELSE 0 END)
+		LIMIT 500"));
+
+	if (!$ids) {
+
+		return;
+
+	}
+
+	db("UPDATE marketplace_sync_queue
+		SET status = 'waiting', attempts = '" . (mp_max_attempts() - 1) . "', run_after = 0,
+			remote_task_id = '', updated_timestamp = UNIX_TIMESTAMP()
+		WHERE id IN (" . implode(',', $ids) . ")
+		  AND (status = 'failed')
+		  AND (attempts >= '" . (int)mp_max_attempts() . "')");
+
+}
+
+// The accounts whose marketplace did not answer the last time it was asked:
+// the last call that writes the account's outcome failed, or a queue row
+// waits to be tried again.
+function mp_sync_silent_accounts() {
+
+	return array_map('intval', (array) db_values("SELECT id FROM marketplace_accounts
+		WHERE ((last_error <> '') AND (last_failure > last_success))
+		   OR id IN (SELECT account_id FROM marketplace_sync_queue
+			WHERE (status IN ('waiting', 'sent')) AND (attempts > 0) AND (last_error <> ''))"));
+
+}
+
+// The WHERE fragment that keeps a queue query to the silent accounts, or to
+// all the others. Pure.
+function mp_sync_accounts_sql($silent, $of_silent) {
+
+	if (!$silent) {
+
+		return $of_silent ? ' AND (1 = 0)' : '';
+
+	}
+
+	return ' AND (account_id ' . ($of_silent ? 'IN' : 'NOT IN') . ' (' . implode(',', array_map('intval', $silent)) . '))';
+
+}
+
 /* --------------------------------------------------------------- sending */
 
-function mp_sync_push($deadline, &$summary) {
+// $only is mp_sync_accounts_sql(): the accounts of this round.
+function mp_sync_push($deadline, &$summary, $only = '') {
 
 	// While the shop moves to another base currency the queue waits: a price
 	// may still be the old base's figure. Also until the accounting records
@@ -105,7 +195,7 @@ function mp_sync_push($deadline, &$summary) {
 		// stock changes without starving them.
 		$next = db_item("SELECT account_id
 			FROM marketplace_sync_queue
-			WHERE (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())
+			WHERE (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())" . $only . "
 			ORDER BY priority ASC, id ASC
 			LIMIT 1");
 
@@ -137,9 +227,13 @@ function mp_sync_push($deadline, &$summary) {
 		// price and do not wait on anything.
 		mp_sync_send_listing_updates($account, $summary);
 
-		if (!mp_sync_send_batch($account, $summary)) {
+		// Nothing (more) to send for this account; its rows that cannot go are
+		// closed. The others may still have theirs, so the look goes on without
+		// it. Sold out products whose match is in error go first: they are few,
+		// and still on sale over there.
+		if (!mp_sync_send_batch($account, $summary, true) && !mp_sync_send_batch($account, $summary)) {
 
-			return;
+			$only .= ' AND (account_id <> ' . (int)$account['id'] . ')';
 
 		}
 
@@ -147,10 +241,19 @@ function mp_sync_push($deadline, &$summary) {
 
 }
 
-// One batch for one account. Answers false when there was nothing to send.
-function mp_sync_send_batch($account, &$summary) {
+// One batch for one account: its active matches, or with $falling the ones in
+// error whose product sold out (mp_falling_stock_sql()). Those go without a
+// price, and whatever the marketplace answers, their match is left as it is.
+// Answers false when there was nothing to send.
+function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 	$account_id = (int) $account['id'];
+
+	if ($falling) {
+
+		$account['push_price'] = 0;
+
+	}
 
 	$join = "FROM marketplace_sync_queue
 		INNER JOIN marketplace_product_map
@@ -159,7 +262,7 @@ function mp_sync_send_batch($account, &$summary) {
 		WHERE (marketplace_sync_queue.account_id = '" . e($account_id) . "')
 		  AND (marketplace_sync_queue.status = 'waiting')
 		  AND (marketplace_sync_queue.operation = 'stock_price')
-		  AND (marketplace_product_map.status = 'active')";
+		  AND " . ($falling ? mp_falling_stock_sql($account) : "(marketplace_product_map.status = 'active')");
 
 	// The provider's ceiling is a thousand; this stays under it and under the
 	// weight of a single request the marketplace has to parse.
@@ -167,6 +270,12 @@ function mp_sync_send_batch($account, &$summary) {
 		  AND (marketplace_sync_queue.run_after <= UNIX_TIMESTAMP())
 		ORDER BY marketplace_sync_queue.priority ASC, marketplace_sync_queue.id ASC
 		LIMIT 500"));
+
+	if (!$due && $falling) {
+
+		return false;
+
+	}
 
 	if (!$due) {
 
@@ -239,6 +348,21 @@ function mp_sync_send_batch($account, &$summary) {
 
 		}
 
+		// In stock again since it was queued, or never sold out: a match in
+		// error is not told, and the row has nothing left to do.
+		if ($falling && !mp_stock_has_fallen($product)) {
+
+			mp_sync_finish_row((int)$row['id'], 'done', '');
+
+			$summary['done']++;
+
+			// Closed here, whatever becomes of the batch.
+			array_pop($ids);
+
+			continue;
+
+		}
+
 		$payload[] = $product;
 
 	}
@@ -285,9 +409,13 @@ function mp_sync_send_batch($account, &$summary) {
 
 		mp_sync_finish_row((int)$row['id'], 'failed', (string)$refused[$product_id]);
 
-		db("UPDATE marketplace_product_map
-			SET last_error = '" . e(mb_substr((string)$refused[$product_id], 0, 500)) . "'
-			WHERE (account_id = '" . e($account_id) . "') AND (product_id = '" . e($product_id) . "')");
+		if (!$falling) {
+
+			db("UPDATE marketplace_product_map
+				SET last_error = '" . e(mb_substr((string)$refused[$product_id], 0, 500)) . "'
+				WHERE (account_id = '" . e($account_id) . "') AND (product_id = '" . e($product_id) . "')");
+
+		}
 
 		$summary['failed']++;
 
@@ -334,9 +462,13 @@ function mp_sync_send_batch($account, &$summary) {
 
 	if ($task_id === '' && $pushed) {
 
-		db("UPDATE marketplace_product_map
-			SET last_pushed = UNIX_TIMESTAMP(), last_error = ''
-			WHERE (account_id = '" . e($account_id) . "') AND (product_id IN (" . implode(',', $pushed) . "))");
+		if (!$falling) {
+
+			db("UPDATE marketplace_product_map
+				SET last_pushed = UNIX_TIMESTAMP(), last_error = ''
+				WHERE (account_id = '" . e($account_id) . "') AND (product_id IN (" . implode(',', $pushed) . "))");
+
+		}
 
 		$summary['pushed'] += count($pushed);
 
@@ -366,6 +498,7 @@ function mp_sync_send_batch($account, &$summary) {
 
 	db("UPDATE marketplace_sync_queue
 		SET status = 'sent',
+			attempts = 0,
 			remote_task_id = '" . e($task_id) . "',
 			last_error = '',
 			run_after = UNIX_TIMESTAMP() + 30,
@@ -497,7 +630,8 @@ function mp_sync_batch_failed($ids, $result, &$summary) {
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id IN (" . $list . ")");
 
-		// Rows that have used up their attempts stop here, whatever the reason.
+		// Rows that have used up their attempts stop here, whatever the reason;
+		// a stock and price row is tried again by mp_sync_revive().
 		db("UPDATE marketplace_sync_queue
 			SET status = 'failed', updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id IN (" . $list . ") AND attempts >= '" . (int)mp_max_attempts() . "'");
@@ -661,6 +795,7 @@ function mp_sync_send_listings($account, &$summary) {
 
 		db("UPDATE marketplace_sync_queue
 			SET status = 'sent',
+				attempts = 0,
 				remote_task_id = '" . e($task_id) . "',
 				last_error = '',
 				run_after = UNIX_TIMESTAMP() + 30,
@@ -871,6 +1006,7 @@ function mp_sync_send_listing_updates($account, &$summary) {
 
 	db("UPDATE marketplace_sync_queue
 		SET status = 'sent',
+			attempts = 0,
 			remote_task_id = '" . e($task_id) . "',
 			last_error = '',
 			run_after = UNIX_TIMESTAMP() + 30,
@@ -891,13 +1027,13 @@ function mp_listing_update_batch_size() {
 
 /* --------------------------------------------------------------- polling */
 
-function mp_sync_poll($deadline, &$summary) {
+function mp_sync_poll($deadline, &$summary, $only = '') {
 
 	while (microtime(true) < $deadline) {
 
 		$next = db_item("SELECT account_id, remote_task_id
 			FROM marketplace_sync_queue
-			WHERE (status = 'sent') AND (remote_task_id != '') AND (run_after <= UNIX_TIMESTAMP())
+			WHERE (status = 'sent') AND (remote_task_id != '') AND (run_after <= UNIX_TIMESTAMP())" . $only . "
 			ORDER BY run_after ASC, id ASC
 			LIMIT 1");
 
@@ -941,6 +1077,7 @@ function mp_sync_poll($deadline, &$summary) {
 			// thousand takes minutes rather than seconds.
 			db("UPDATE marketplace_sync_queue
 				SET attempts = attempts + 1,
+					last_error = '',
 					run_after = UNIX_TIMESTAMP() + " . (int)mp_sync_poll_delay($task_id) . ",
 					updated_timestamp = UNIX_TIMESTAMP()
 				WHERE (remote_task_id = '" . e($task_id) . "') AND (status = 'sent')");
@@ -1015,6 +1152,58 @@ function mp_sync_task_unreadable($task_id, $result, &$summary) {
 
 }
 
+// The status of the product's last stock and price row written after this
+// one on the account, or '' when there is none.
+function mp_sync_later_status($account_id, $product_id, $row_id) {
+
+	return (string) db_value("SELECT status FROM marketplace_sync_queue
+		WHERE (account_id = '" . e((int)$account_id) . "')
+		  AND (product_id = '" . e((int)$product_id) . "')
+		  AND (operation = 'stock_price')
+		  AND (id > '" . e((int)$row_id) . "')
+		ORDER BY id DESC
+		LIMIT 1");
+
+}
+
+// A batch reported done after a later one of the same product was: the
+// marketplace may have written the older figure over the newer one, so the
+// product is sent once more. A minute between the two answers tells this from
+// two batches read as done in the same run.
+function mp_sync_send_over_older($account_id, $product_id, $row_id) {
+
+	$later = db_item("SELECT status, updated_timestamp, UNIX_TIMESTAMP() AS now FROM marketplace_sync_queue
+		WHERE (account_id = '" . e((int)$account_id) . "')
+		  AND (product_id = '" . e((int)$product_id) . "')
+		  AND (operation = 'stock_price')
+		  AND (id > '" . e((int)$row_id) . "')
+		ORDER BY id DESC
+		LIMIT 1");
+
+	if (!$later || ((string)$later['status'] !== 'done') || ((int)$later['now'] - (int)$later['updated_timestamp'] < 60)) {
+
+		return;
+
+	}
+
+	db("INSERT INTO marketplace_sync_queue
+		(account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+		VALUES ('" . e((int)$account_id) . "', '" . e((int)$product_id) . "', 'stock_price', 1, 'waiting', 0,
+			UNIX_TIMESTAMP(), UNIX_TIMESTAMP())");
+
+}
+
+// Whether a row's verdict is written on its mapping, given the status of the
+// product's later row. A refusal is not while a later row went through or is
+// still to be answered: that one speaks for the listing, and an error written
+// here would stop its stock for good. An acceptance is not when the later row
+// was refused: it would clear the reason. Pure.
+function mp_sync_verdict_is_current($ok, $later_status) {
+
+	return $ok ? ($later_status !== 'failed') : in_array($later_status, array('', 'failed'), true);
+
+}
+
 // The per-SKU verdict, written back onto the rows and onto the mapping.
 //
 // A code the marketplace did not mention is treated as done. They answer per
@@ -1026,7 +1215,7 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 	$rows = (array) db_items("SELECT marketplace_sync_queue.id, marketplace_sync_queue.product_id,
 			marketplace_sync_queue.operation,
 			marketplace_product_map.id AS map_id, marketplace_product_map.remote_code,
-			marketplace_product_map.remote_id
+			marketplace_product_map.remote_id, marketplace_product_map.status AS map_status
 		FROM marketplace_sync_queue
 		LEFT JOIN marketplace_product_map
 			ON  (marketplace_product_map.account_id = marketplace_sync_queue.account_id)
@@ -1070,17 +1259,38 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 
 		}
 
+		// Whether this answer still speaks for the listing: a stock and price
+		// batch can be answered after a later one of the same product.
+		$current = ((string)$row['operation'] !== 'stock_price')
+			|| mp_sync_verdict_is_current(!empty($verdict['ok']),
+				mp_sync_later_status((int)$account['id'], (int)$row['product_id'], (int)$row['id']));
+
+		// A match in error keeps its error: what was sent for it since is
+		// falling stock alone (mp_falling_stock_sql()), and an answer to that
+		// says nothing about the line that was refused.
+		$keeps_error = ((string)$row['operation'] === 'stock_price') && ((string)$row['map_status'] === 'error');
+
 		if (!empty($verdict['ok'])) {
 
 			mp_sync_finish_row((int)$row['id'], 'done', '');
 
 			$summary['done']++;
 
-			if ($row['map_id']) {
+			if ($row['map_id'] && $current) {
 
-				db("UPDATE marketplace_product_map
-					SET last_pushed = UNIX_TIMESTAMP(), last_error = '', status = 'active'
-					WHERE id = '" . e((int)$row['map_id']) . "'");
+				if (!$keeps_error) {
+
+					db("UPDATE marketplace_product_map
+						SET last_pushed = UNIX_TIMESTAMP(), last_error = '', status = 'active'
+						WHERE id = '" . e((int)$row['map_id']) . "'");
+
+				}
+
+				if ((string)$row['operation'] === 'stock_price') {
+
+					mp_sync_send_over_older((int)$account['id'], (int)$row['product_id'], (int)$row['id']);
+
+				}
 
 			}
 
@@ -1098,11 +1308,20 @@ function mp_sync_apply_results($account, $task_id, $results, &$summary) {
 		// refuses is a mapping problem - a stock code that is not theirs, a
 		// listing that was closed - and the operator fixes it on the mapping
 		// screen, where the row now says why.
-		if ($row['map_id']) {
+		if ($row['map_id'] && $current && !$keeps_error) {
 
 			db("UPDATE marketplace_product_map
 				SET last_error = '" . e(mb_substr($error, 0, 500)) . "', status = 'error'
 				WHERE id = '" . e((int)$row['map_id']) . "'");
+
+			// The refused line may be the one that said the product sold out,
+			// refused for its price: the stock goes once more without it. A
+			// refusal of that one finds the match in error and ends here.
+			if (((string)$row['operation'] === 'stock_price') && !empty($account['push_price'])) {
+
+				mp_enqueue((int)$row['product_id'], 'stock_price', 1, (int)$account['id']);
+
+			}
 
 		}
 
@@ -1473,11 +1692,30 @@ function mp_sync_listing_window($ids, $start, $size) {
 // that failed halfway through leaves it where it was, so the next pass asks for
 // the same window again - which is safe, because the importer refuses a package
 // it has already seen.
-function mp_sync_orders($deadline, &$summary) {
+//
+// $silent and $of_silent name the round (mp_sync_run()). Several silent
+// accounts take turns, the one that failed longest ago first.
+function mp_sync_orders($deadline, &$summary, $silent = array(), $of_silent = false) {
 
 	$accounts = mp_accounts('', 'active');
 
+	if ($of_silent) {
+
+		usort($accounts, function ($a, $b) {
+
+			return ((int)$a['last_failure'] - (int)$b['last_failure']) ?: ((int)$a['id'] - (int)$b['id']);
+
+		});
+
+	}
+
 	foreach ($accounts as $account) {
+
+		if (in_array((int)$account['id'], $silent, true) !== $of_silent) {
+
+			continue;
+
+		}
 
 		if (microtime(true) >= $deadline) {
 
@@ -2174,13 +2412,23 @@ function mp_sync_close_account_rows($account_id, $error, &$summary) {
 
 }
 
-// Rows whose mapping was removed while they waited.
+// Rows whose mapping was removed while they waited. A stock and price row whose
+// mapping sends is left: it was written by a sale since the look for due rows,
+// and closing it would keep that sale from the marketplace. So is one of a
+// match in error that still gets falling stock.
 function mp_sync_close_unmapped($account_id, &$summary) {
 
-	$count = (int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue
-		WHERE (account_id = '" . e((int)$account_id) . "')
+	$account = mp_account((int)$account_id);
+
+	$where = "WHERE (account_id = '" . e((int)$account_id) . "')
 		  AND (status = 'waiting')
-		  AND (run_after <= UNIX_TIMESTAMP())");
+		  AND (run_after <= UNIX_TIMESTAMP())
+		  AND ((operation <> 'stock_price') OR NOT EXISTS (SELECT 1 FROM marketplace_product_map
+			WHERE (marketplace_product_map.account_id = marketplace_sync_queue.account_id)
+			  AND (marketplace_product_map.product_id = marketplace_sync_queue.product_id)
+			  AND ((marketplace_product_map.status = 'active')" . ($account ? ' OR ' . mp_falling_stock_sql($account) : '') . ")))";
+
+	$count = (int) db_value("SELECT COUNT(*) FROM marketplace_sync_queue " . $where);
 
 	if (!$count) {
 
@@ -2192,9 +2440,7 @@ function mp_sync_close_unmapped($account_id, &$summary) {
 		SET status = 'failed',
 			last_error = '" . e(lang('This product is no longer matched to the marketplace.')) . "',
 			updated_timestamp = UNIX_TIMESTAMP()
-		WHERE (account_id = '" . e((int)$account_id) . "')
-		  AND (status = 'waiting')
-		  AND (run_after <= UNIX_TIMESTAMP())");
+		" . $where);
 
 	$summary['failed'] += $count;
 

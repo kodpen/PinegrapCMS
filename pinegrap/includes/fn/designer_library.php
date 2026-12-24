@@ -1188,6 +1188,7 @@ function pg_library_delete($id)
     if (is_file($path) && !@unlink($path)) {
         return lang(array('string' => '{var:1} could not be written to disk.', 'vars' => $current['file']));
     }
+    pg_cloudflare_note_files(array($current['id']));
     db("DELETE FROM files WHERE id = '" . (int)$current['id'] . "'");
     return true;
 }

@@ -152,6 +152,8 @@ if ($order_awaiting_payment) {
         $output_status_note = ' (' . lang('On account') . ')';
     } elseif ($order_payment_pending) {
         $output_status_note = ' (' . pg_order_payment_pending_label($row) . ')';
+    } elseif (pg_order_card_uncharged($row)) {
+        $output_status_note = ' (' . pg_order_card_uncharged_label() . ')';
     } else {
         $part_payment = pg_order_part_payment_of($row);
         $output_status_note = ' (' . (is_array($part_payment)

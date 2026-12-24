@@ -15,7 +15,7 @@ module: record_old_address
 - There is no backfill: names are kept from the upgrade on. Import redirects stay short links (`import-redirects.md`).
 
 ## Which name wins?
-- A live name always does. A record that takes a name removes that name's old rows on the same form page, whether it is a rename back or another record taking it. Every lookup asks the live names first.
+- A live name always does. A complete record that takes a name removes that name's old rows on the same form page, whether it is a rename back or another record taking it. A draft removes none: before (#19469), a draft saved under a renamed record's old title turned that record's old address into a 404. Every lookup asks the live names first.
 
 ## How does an old name answer?
 - `pg_record_old_address_record()` joins `forms`, so a row whose record is gone, is a draft or has no code answers as an unknown name. When two records held the name, the newest row wins.
