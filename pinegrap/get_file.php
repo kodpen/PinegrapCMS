@@ -812,7 +812,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                             // If submitter security is enabled for the form item view,
                             // then check if the viewer is authorized to view the
                             // submitted form that this comment belongs to.
-                            if ($form_item_view['submitter_security'] == 1) {
+                            if (is_array($form_item_view) && ($form_item_view['submitter_security'] == 1)) {
                                 // If this visitor is logged in, then continue to check if visitor has view access.
                                 if (USER_LOGGED_IN == true) {
                                     // Get various info for the submitted form.
@@ -825,6 +825,12 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                         FROM forms
                                         LEFT JOIN page ON forms.page_id = page.page_id
                                         WHERE forms.id = '" . $comment['item_id'] . "'");
+
+                                    // The record the comment stood on may be gone: it is
+                                    // read as one nobody sent.
+                                    if (!is_array($submitted_form)) {
+                                        $submitted_form = array('id' => 0, 'form_editor_user_id' => null, 'submitter_user_id' => null, 'custom_form_folder_id' => null);
+                                    }
 
                                     // If this user has edit access to the custom form,
                                     // or is the form editor for this submitted form,
@@ -1971,10 +1977,12 @@ function db($query) {
 }
 
 // Create function that can be used to query for a single value (e.g. SELECT COUNT(*) FROM page).
+// No row answers null, as db_value() of includes/fn/core.php does: a warning
+// here would go out ahead of the file's bytes where errors are shown.
 function db_value($query) {
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     $row = mysqli_fetch_row($result);
-    return $row[0];
+    return isset($row[0]) ? $row[0] : null;
 }
 
 // Create function that can be used to get an array of values for a single item (e.g. the properties for a single page)
