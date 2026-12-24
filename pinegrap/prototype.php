@@ -68,6 +68,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');
 
+// The session cookie's name, which the bindings below read before init.php.
+pg_session_install_cookie();
+
 $pg_proto_link_mode = !$pg_proto_frame && !$pg_proto_watch && (isset($_GET['link']) || isset($_GET['l']));
 
 if (isset($_GET['link'])) {

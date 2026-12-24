@@ -49,7 +49,7 @@ function _site_kit_links($value, &$keys)
 // A part brings the parts it needs; an unknown one is dropped.
 function test_site_kit_resolve_parts()
 {
-	pg_assert_same(array('account', 'staff', 'blog'), pg_site_kit_resolve_parts(array('blog')));
+	pg_assert_same(array('account', 'staff', 'comment', 'blog'), pg_site_kit_resolve_parts(array('blog')));
 	pg_assert_same(array('account', 'inbox'), pg_site_kit_resolve_parts(array('inbox', 'nope')));
 	pg_assert_same(array('search', 'error'), pg_site_kit_resolve_parts(array('error', 'search')));
 	pg_assert_same(array(), pg_site_kit_resolve_parts(array()));

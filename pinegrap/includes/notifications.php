@@ -307,10 +307,27 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// An account that waits for a contact's membership, or an activation the
+	// reader of its e-mail refused (includes/fn/membership_activation.php):
+	// for whoever may edit the contact. An application's rights carry
+	// orders_read; it sees the row only when they say customers_read too.
+	if (($action == 'membership_waits') || ($action == 'membership_refused')) {
+		return ((!isset($rights['orders_read']) || !empty($rights['customers_read']))
+			&& pg_notification_whatsapp_visible($rights, (int) ($notification['reference_id'] ?? 0), 'pg_notification_whatsapp_contact_open'));
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
 		return ($target > 0);
+	}
+
+	// A booking its customer made, moved or cancelled
+	// (includes/fn/booking_staff_bell.php): for its staff member, or for
+	// whoever manages bookings; an application needs bookings:read.
+	if ($action == 'booking_customer') {
+		return ((!isset($rights['bookings_read']) || $rights['bookings_read'])
+			&& pg_booking_staff_bell_open_to((int) ($notification['reference_id'] ?? 0), $rights));
 	}
 
 	// A content change waiting for a designer, and what became of an editor's
@@ -1135,6 +1152,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['glyph']       = 'bi-plug';
 		$display['action']      = $action;
 
+	} elseif (($action == 'membership_waits') || ($action == 'membership_refused')) {
+
+		// reference_id is the contact; the words are made here, in the
+		// reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+		$membership_words = pg_membership_activation_bell_display($notification);
+		$display['title']       = h($membership_words['title']);
+		$display['description'] = h($membership_words['description']);
+		$display['url']         = $membership_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-person-vcard';
+		$display['action']      = $action;
+
 	} elseif ($action == 'booking_refused') {
 
 		// The row's title names the booking; reference_id is its id, opened on
@@ -1143,6 +1175,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = 'edit_booking.php?id=' . (int) ($notification['reference_id'] ?? 0);
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'booking_customer') {
+
+		// reference_id is the booking, order_total what happened and to which
+		// start; the service and the customer are read from the booking.
+		$booking_words = pg_booking_staff_bell_display($notification);
+		$display['title']       = h($booking_words['title']);
+		$display['short']       = h($booking_words['short']);
+		$display['details']     = h($booking_words['details']);
+		$display['url']         = $booking_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = $booking_words['glyph'];
 		$display['action']      = $action;
 
 	} elseif (in_array($action, array('content_change', 'content_applied', 'content_dismissed', 'content_stale'), true)) {
@@ -1925,7 +1971,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

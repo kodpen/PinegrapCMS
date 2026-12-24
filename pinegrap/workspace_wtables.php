@@ -1898,7 +1898,7 @@ if (!$table) {
             $faults .= ws_wtable_retype_flows_html((array) ($retype_state['flows'] ?? array()), $column, $self_url);
         }
 
-        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . ' ' . h(lang('Flows that use the column are named before anything changes.')) . '">
+        return '<form method="post" action="' . h($self_url) . '" class="disable_shortcut mt-4 pt-3 border-top" data-ws-confirm="' . h(lang(array('string' => 'Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.', 'vars' => $column['name']))) . ' ' . h(lang('Flows and pages of the site that use the column are named before anything changes.')) . '">
                 ' . get_token_field() . '
                 <input type="hidden" name="wt_action" value="column_retype">
                 <input type="hidden" name="wt_table" value="' . $id . '">

@@ -12,11 +12,11 @@ module: accounting_settings_fold
 - Test: `tests/settings_accounting_open_test.php`. Source tests that list a card's field names (`settings_accounting_test.php`, `settings_accounting_fold_test.php`) read `name="…"` and the first argument of the switch, choice and tick helpers.
 
 ## What does each row hold?
-- Documents (`pgset-erp`): series, document numbers, tax name, second tax, the sale's address (Turkey only, `d-none` elsewhere as before), payment term.
+- Documents (`pgset-erp`): series, next numbers (`erp/erp-next-number-typed.md`), document numbers, tax name, second tax, the sale's address (Turkey only, `d-none` elsewhere as before), payment term.
 - Sales (`pgset-erp-sales`): walk-in sales account (select), Prices on the till as radio rows, Invoices change stock.
 - Web orders (`pgset-erp-orders`): the invoice of a web order as three radio rows with the counter-sale line; its two filters, marketplace orders, the invoice e-mail with its message under it; Tax on shipping and surcharges as three radio rows.
 - Customer accounts (`pgset-erp-accounts`): A sale past a customer's credit limit as two radio rows (warn, block) with the limit's line; Account prices in the store and Put it on my account at checkout as switches.
-- Foreign currency (`pgset-erp-currency`): the switch, then the currencies allowed (ticks under one legend, `pg_accounting_settings_ticks('erp_fx_currencies', …)`) and the exchange difference switch under it, shown whatever its state. A `div role=group` drew them as setting lines until #12454.
+- Foreign currency (`pgset-erp-currency`): the switch, then the currencies allowed (ticks under one legend, `pg_accounting_settings_ticks('erp_fx_currencies', …)`) and the exchange difference switch under it, shown whatever its state.
 - Reminders and notices (`pgset-erp-notices`): two group labels. Overdue receivable reminders: threshold days, Frequency and Hour side by side (`col-6`, each in an inner `div` against the one-setting-a-line rule, #12454; stacked under 34rem), Send through as ticks, the customer reminder switch, Recipients.
 - Notices as they happen: collection switch with its amount under it, low stock, quotes about to expire with days, the Workspace follow-up.
 - E-Invoice (`pgset-invoice`): the provider radios and Test the connection as before, Hand the document to GİB a switch, Use Paraşüt a switch with the Paraşüt connection and its three fields under it (the popover `#ecommerce_parasut_configration_row` is gone).

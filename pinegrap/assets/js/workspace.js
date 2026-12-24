@@ -22652,7 +22652,7 @@
                             // A variant set: its attributes, a row per variant
                             // and the price each will be written with.
                             var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless mb-0 ws-change-matrix');
+                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
@@ -36753,6 +36753,10 @@
         if (data.picture) {
             section.appendChild(pictureLine(data.picture));
         }
+
+        (data.notices || []).forEach(function (line) {
+            section.appendChild(pictureLine(line));
+        });
 
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');

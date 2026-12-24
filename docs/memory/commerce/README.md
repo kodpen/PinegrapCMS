@@ -28,12 +28,12 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 13 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
-- `express-order-*`: 17 files; start at `express-order-overview.md`.
+- `express-order-*`: 18 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 13 files; start at `order-cancel-overview.md`.
@@ -59,7 +59,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
 - `variant-set-*`: 8 files.
-- `walk-in-*`: 17 files; start at `walk-in-overview.md`.
+- `walk-in-*`: 18 files; start at `walk-in-overview.md`.
 
 ## Files
 

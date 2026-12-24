@@ -19,10 +19,17 @@ function test_submitted_form_edit_look_pills_and_lines()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 
-	foreach (array('teal' => array('Complete', 'Paid'), 'amber' => array('Incomplete', 'Unpaid')) as $tone => $words) {
-		foreach ($words as $word) {
-			pg_assert_contains('<span class="pg-pill pg-tone-' . $tone . '">\' . lang(\'' . $word . '\')', $source, $word . ' is a ' . $tone . ' pill, as on the list');
-		}
+	foreach (array('teal' => 'Complete', 'amber' => 'Incomplete') as $tone => $word) {
+		pg_assert_contains('<span class="pg-pill pg-tone-' . $tone . '">\' . lang(\'' . $word . '\')', $source, $word . ' is a ' . $tone . ' pill, as on the list');
+	}
+
+	// The Payment pill is the list's own.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	pg_assert_contains('$payment_value = pg_submitted_form_list_payment_badge($form_payment);', $source);
+
+	foreach (array('teal' => array('Paid', 1700000000), 'amber' => array('Unpaid', 0)) as $tone => $pill) {
+		pg_assert_same('<span class="pg-pill pg-tone-' . $tone . '">' . h(lang($pill[0])) . '</span>',
+			pg_submitted_form_list_payment_badge(array('order_id' => 7, 'paid_at' => $pill[1], 'fee_ended' => '')), $pill[0] . ' is a ' . $tone . ' pill');
 	}
 
 	pg_assert_false(strpos($source, 'class="badge') !== false, 'no old badge');

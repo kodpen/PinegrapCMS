@@ -349,7 +349,7 @@ $wedding_widgets['wedding_detail'] = array(
                 ), '4', '', 'g-lg-5 mb-5'),
                 $el('section', '', lang('Packages'), array(
                     $section_header(lang('Your own day'), lang('Plan a wedding like this'), lang('See the Packages'), '{{page:packages}}'),
-                    $para(lang('Every wedding here began with an enquiry. Tell us your date and your guests and we will answer within a day.'), 'text-body-secondary mb-3'),
+                    $para(lang('Every wedding here began with an enquiry. Tell us your date and your guests and we will answer within two days.'), 'text-body-secondary mb-3'),
                     $link(lang('Enquire'), '{{page:enquiry}}', 'btn btn-primary px-4'),
                 )),
             ), $show_when('record_found')),

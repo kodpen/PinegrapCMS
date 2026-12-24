@@ -86,6 +86,13 @@ function test_settings_privacy_fold_lines()
 	pg_assert_same(lang('Customers accept both documents at checkout'), pg_privacy_fold_legal(true)['line'], 'legal documents on');
 	pg_assert_same(lang('The checkout asks for no document'), pg_privacy_fold_legal(false)['line'], 'legal documents off');
 
+	$legal = pg_privacy_fold_legal(true, 'sample');
+	pg_assert_same(lang('The organization\'s address is still the sample one'), $legal['line'], 'on with a sample address');
+	pg_assert_true($legal['attention'], 'a contract without a seller\'s address asks for attention');
+	pg_assert_same(lang('The organization\'s address is not filled in'), pg_privacy_fold_legal(true, 'empty')['line'], 'on with no address');
+	pg_assert_same(lang('Customers accept both documents at checkout'), pg_privacy_fold_legal(true, 'typed')['line'], 'on with a typed address');
+	pg_assert_same(lang('The checkout asks for no document'), pg_privacy_fold_legal(false, 'empty')['line'], 'off: no contract names it');
+
 	$kvkk = pg_privacy_fold_kvkk(true, true, 'I agree.');
 	pg_assert_same(lang('Notice page chosen') . ' · ' . lang('a consent box'), $kvkk['line'], 'page and box');
 	pg_assert_same(array(lang('In use'), 'pg-tone-teal'), $kvkk['pill'], 'in use while its own switch is on');

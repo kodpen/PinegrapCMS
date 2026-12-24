@@ -143,7 +143,6 @@ $catalog = array(
         lang('Change your receipt for a seat in its band at the box office, for any performance of the season while seats remain.'),
         lang('Friends join for a year from the day of the order and your friends card comes by e-mail within two working days; a gift card comes by e-mail with its code.'),
         lang('A gift to the theatre: type the amount you give in the cart; the suggested amount is only a start.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(

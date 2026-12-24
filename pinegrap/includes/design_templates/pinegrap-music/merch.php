@@ -92,7 +92,6 @@ $catalog = array(
     'details' => array(
         lang('Merch is posted within three working days of the order; a gift card is sent by e-mail within one working day, with its code.'),
         lang('A signed record is signed by all four of us before it is packed.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'merch' => array(

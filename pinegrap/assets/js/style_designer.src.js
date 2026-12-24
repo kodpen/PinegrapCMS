@@ -2078,8 +2078,9 @@ const StyleDesigner = (function () {
      *   rules               visitor rules (form_fields.rules): min_date
      *                       'today' on a day picker, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
-     *                       (or the first shape {field, answers}); on the
-     *                       field's first control
+     *                       (or the first shape {field, answers}), and
+     *                       kind {is, …} (_cfKindOf()); on the field's
+     *                       first control
      *   url_param           the page-address parameter the field starts with
      *                       (?topic=…), on the field's first control
      *                       (_cfFieldLeadOf); read when the page is drawn
@@ -3243,9 +3244,29 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        var fieldKind = _cfKindOf(ruleLead);
+        // A text box that takes the address of a video, and a date and time
+        // that tells when the record was updated (record_video_update.php).
+        if (_cfControlType(ruleLead) === 'text box') {
+            html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
+                    _cfSwitch('sd-cf-video', !!fieldKind && fieldKind.is === 'video', _sdT('Address of a video')) +
+                    _cfHint(esc(_sdT('A YouTube or Vimeo address; any other one is refused at the save. In Bind Data, "{var}: player" puts the video\'s play button on a page: nothing is asked of the service before the visitor presses it. It shows on every page that shows the record, so place it where the page\'s filters show only the records you approved.', _cfFieldLabelOf(w.tree, ruleLead)))) +
+                    '</div></div>';
+        }
+        if (_cfControlType(ruleLead) === 'date and time') {
+            var updatedKind = (fieldKind && fieldKind.is === 'updated') ? fieldKind : null;
+            html += '<div class="sd-prop-row"><div class="sd-prop-control">' +
+                    _cfSwitch('sd-cf-updated', !!updatedKind, _sdT('Tells when the record was updated')) +
+                    '</div></div>';
+            if (updatedKind) {
+                html += row(_sdT('Later than'), _cfSel('sd-cf-updated-after', updatedKind.after,
+                    _cfFieldsOf(w.tree).filter(function (f) { return f.lead !== ruleLead && ['date', 'date and time'].indexOf(f.type) !== -1; })
+                        .map(function (f) { return [f.name, f.label]; }), _sdT('— Any time —')) +
+                    _cfHint(esc(_sdT('The pages print this time only once it has come and when it is later than the field chosen here, the publication. Search engines read it as the date of the last change.'))));
+            }
+        }
         // A star rating: how many and in what shape. The numbers are its
         // options, so the Options panel stays closed for it.
-        var fieldKind = _cfKindOf(ruleLead);
         var ratingKind = (fieldKind && fieldKind.is === 'rating') ? fieldKind : null;
         if (ratingKind) {
             var counts = [];
@@ -3377,9 +3398,23 @@ const StyleDesigner = (function () {
 
     var CF_RATING_SHAPES = ['star', 'heart', 'number'];
 
+    // Whether a field of a form (list_form_fields) is a video's address.
+    function _swFieldIsVideo(ff) {
+        var r = (ff && ff.rules) || null;
+        try { if (typeof r === 'string') r = JSON.parse(r); } catch (e) { r = null; }
+        return !!(r && r.kind && r.kind.is === 'video' && ff.type === 'text box');
+    }
+
+    // The label a field's panel names it by.
+    function _cfFieldLabelOf(root, lead) {
+        var f = _cfFieldsOf(root).filter(function (x) { return x.lead === lead; })[0];
+        return f ? f.label : _cfControlName(lead);
+    }
+
     // The control's kind: a rating {is, count 3..10, shape}, a scale
-    // {is, from 0|1, to 5..10, left, right} or a table question's row
-    // {is, table, row}; null for any other control.
+    // {is, from 0|1, to 5..10, left, right}, a table question's row
+    // {is, table, row}, a video's address {is} or an update time
+    // {is, after}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
         if (!k || typeof k !== 'object') return null;
@@ -3390,6 +3425,10 @@ const StyleDesigner = (function () {
         if (k.is === 'picture') {
             var pType = _cfInputType(lead);
             return (pType === 'radio' || pType === 'checkbox') ? { is: 'picture' } : null;
+        }
+        if (k.is === 'video') return _cfControlType(lead) === 'text box' ? { is: 'video' } : null;
+        if (k.is === 'updated') {
+            return _cfControlType(lead) === 'date and time' ? { is: 'updated', after: typeof k.after === 'string' ? _cfCleanFieldName(k.after) : '' } : null;
         }
         if (_cfInputType(lead) !== 'radio') return null;
         if (k.is === 'table') {
@@ -4406,6 +4445,8 @@ const StyleDesigner = (function () {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                // An update time counts from the field it names.
+                if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
         }
         return true;
@@ -4639,6 +4680,15 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
+        var kindSet = function (kind) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (kind) r.kind = kind; else delete r.kind;
+            _cfWriteRules(fl, r);
+            commit(true);
+        };
+        on('sd-cf-video', 'change', function (el) { kindSet(el.checked ? { is: 'video' } : null); });
+        on('sd-cf-updated', 'change', function (el) { kindSet(el.checked ? { is: 'updated', after: '' } : null); });
+        on('sd-cf-updated-after', 'change', function (el) { kindSet({ is: 'updated', after: el.value }); });
         // A text box redraws only the canvas: redrawing the panel while it
         // loses focus would take the box out from under its own blur.
         var ratingSet = function (fn, is, keepPanel) {
@@ -20963,12 +21013,15 @@ const StyleDesigner = (function () {
         if (cfg.group === 'count') cfg.values = [];
         cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).filter(function (w) {
             var c = w ? byId[String(w.column)] : null;
+            // Empty and not empty on a checkbox: the column has another type
+            // by now and its list here is old; dropped, every row would show.
+            if (c && c.type === 'checkbox' && (w.op === 'empty' || w.op === 'not_empty')) return true;
             return c && (c.ops || []).some(function (o) { return o[0] === w.op; });
         }).slice(0, 3).map(function (w) {
             var v = (w.value == null) ? '' : String(w.value);
             // A checkbox as the site reads it (ws_wtable_where_value()):
             // ticked is 1, anything else an unticked box.
-            if (byId[String(w.column)].type === 'checkbox') v = (['1', 'true'].indexOf(v.trim().toLowerCase()) !== -1) ? '1' : '0';
+            if (byId[String(w.column)].type === 'checkbox' && w.op !== 'empty' && w.op !== 'not_empty') v = (['1', 'true'].indexOf(v.trim().toLowerCase()) !== -1) ? '1' : '0';
             return { column: parseInt(w.column, 10), op: w.op, value: v };
         });
         cfg.colours = (Array.isArray(cfg.colours) ? cfg.colours : []).filter(function (c) {
@@ -22303,6 +22356,8 @@ const StyleDesigner = (function () {
                     }
                 }
             }
+            // The play button of a video field.
+            if (!_ffPrev && node && /^[^_].*__player$/.test(String(fieldName || ''))) return '\u25B6 ' + _sdT('Video');
             if (_ffPrev) return _sdFormFieldSample(_ffPrev);
             if (fieldName && _SD_CURRENCY_TOKENS[fieldName]) {
                 return _sdGetCurrencyPlaceholder();
@@ -54156,7 +54211,7 @@ const StyleDesigner = (function () {
             ['__tracking_company_name', _sdT('Carrier name')]
         ]},
         { label: _sdT('Order history / document'), tokens: [
-            ['__order_invoice_pdf_url', _sdT('Printable invoice URL')],
+            ['__order_invoice_pdf_url', _sdT('Order summary URL')],
             ['__reorder_url',           _sdT('Reorder link')],
             ['__my_account_url',        _sdT('My Account')],
             ['__legal_preinfo_url',     _sdT('Pre-Information Form copy URL (kept with the order)')],
@@ -55244,7 +55299,7 @@ const StyleDesigner = (function () {
             var group = ' role="radiogroup" aria-labelledby="' + name + '_label" data-pg-civ-attr-control="' + aid + '">';
             var options = a.options || [];
             var mirror = function (cls, id) {
-                var s = '<select class="' + cls + '"' + (id ? ' id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
+                var s = '<select class="' + cls + '"' + (id ? ' name="attribute_' + aid + '" id="' + id + '"' : '') + ' data-pg-civ-attr="' + aid + '">'
                     + '<option value="">' + esc(_sdT('Select...')) + '</option>';
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0;
@@ -55259,7 +55314,7 @@ const StyleDesigner = (function () {
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<div class="form-check ' + esc(itmCls) + '">'
-                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                        + '<input class="form-check-input pg-civ-variant-attr-radio" type="radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="form-check-label" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label></div>';
                 });
@@ -55269,7 +55324,7 @@ const StyleDesigner = (function () {
                     + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
-                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="' + esc(name) + '" id="' + esc(rid) + '"'
+                    out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
                         + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
@@ -58200,7 +58255,7 @@ const StyleDesigner = (function () {
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_timeline',            _sdT('The order has a history')],
-            ['can_print_invoice',       _sdT('The invoice can be printed')],
+            ['can_print_invoice',       _sdT('The order summary can be printed')],
             ['has_legal_documents',     _sdT('Legal documents are kept with the order')],
             ['has_legal_preinfo',       _sdT('The pre-information form is kept with the order')],
             ['has_legal_contract',      _sdT('The distance sales contract is kept with the order')],
@@ -60082,6 +60137,8 @@ const StyleDesigner = (function () {
         var _swCfg = _isItemView ? _sdSystemWidgetCfgOf(node) : null;
         var _withLabels = !!(_swCfg && _swCfg.show_field_labels);
         var _labelToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__label'; };
+        // What prints a video field's play button (pg_sw_player_suffix()).
+        var _playerToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__player'; };
 
         // No form selected → render guidance instead of empty dropdowns
         if (!formId) {
@@ -60132,6 +60189,10 @@ const StyleDesigner = (function () {
                     var label = ff.label || ff.name || ('#' + ff.id);
                     if (ff.type) label += ' (' + ff.type + ')';
                     html += '<option value="' + esc(token) + '"' + (token === currentVal ? ' selected' : '') + '>' + esc(label) + '</option>';
+                    if (prop === 'text' && _swFieldIsVideo(ff)) {
+                        var player = _playerToken(ff);
+                        html += '<option value="' + esc(player) + '"' + (player === currentVal ? ' selected' : '') + '>' + esc(_sdT('{var}: player', ff.label || ff.name)) + '</option>';
+                    }
                 });
                 html += '</optgroup>';
             }
@@ -60164,6 +60225,7 @@ const StyleDesigner = (function () {
                               !_listRows.some(function (o) { return o.token === currentVal; }) &&
                               !formFields.some(function (ff) { return ((ff.name && ('' + ff.name).trim()) || ('field_' + ff.id)) === currentVal; }) &&
                               !(_withLabels && formFields.some(function (ff) { return _labelToken(ff) === currentVal; })) &&
+                              !(prop === 'text' && formFields.some(function (ff) { return _swFieldIsVideo(ff) && _playerToken(ff) === currentVal; })) &&
                               !_builtins.some(function (o) { return o[0] === currentVal; }));
             html += '<option value="__custom"' + (isCustom ? ' selected' : '') + '>' + esc(_sdT('Custom…')) + '</option>';
             return { html: html, isCustom: isCustom };
@@ -73190,7 +73252,7 @@ const StyleDesigner = (function () {
         var icon = btn.querySelector('.bi');
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff') + ' me-1';
         btn.disabled = !main || main.disabled || !_collab.mayEdit;
-        btn.title = draft ? _sdT('Saves the design. This page stays a draft, off the site.')
+        btn.title = draft ? _pgDraftSaveTip(_pgActivePage(), '')
                           : _sdT('Saves the design; its pages on the site show the changes at once.');
     }
 
@@ -81986,17 +82048,17 @@ const StyleDesigner = (function () {
                                     ])
                                 ]),
 
-                                // ── Print Invoice — logged-in owner only ────
+                                // ── Order summary — logged-in owner only ────
                                 // The endpoint re-checks ownership server-side;
                                 // can_print_invoice keeps the button off guest
                                 // views instead of offering a link that 403s.
                                 createNode('semantic', { tag: 'div',
-                                    cssClass: 'd-grid mb-3', customName: _sdT('Print Invoice'),
+                                    cssClass: 'd-grid mb-3', customName: _sdT('Order summary'),
                                     _bindings: { eo_visible_if: 'can_print_invoice' } }, [
                                     createNode('content', { contentType: 'link',
-                                        text: _sdT('Print Invoice'), href: '#', target: '_blank',
+                                        text: _sdT('Order summary'), href: '#', target: '_blank',
                                         cssClass: 'btn btn-outline-secondary',
-                                        customName: _sdT('Print Invoice Link'),
+                                        customName: _sdT('Order summary link'),
                                         _attrs: [{ name: 'rel', value: 'noopener' }],
                                         _bindings: { href: '__order_invoice_pdf_url' } })
                                 ]),
@@ -97144,7 +97206,11 @@ const StyleDesigner = (function () {
             if (_sharedDirty[k] && _sharedCache[k] && _sharedCache[k].tree) _normalizeToggleableShowState(_sharedCache[k].tree);
         });
         var had = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
-        _flushDirtyShared().then(function () {
+        _sdFormAnswersWord = [];
+        _flushDirtyShared().catch(function (err) {
+            // Stopped at the question about answers: the component stays unsaved.
+            if (err !== _sdFormAnswersStop) throw err;
+        }).then(function () {
             var left = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
             if (left) {
                 if (typeof opts.onError === 'function') opts.onError();
@@ -97490,8 +97556,10 @@ const StyleDesigner = (function () {
         // widgets and style count as changed but go live nowhere.
         var _liveToo  = _asDraft && !!(_design && _design.styleId) && (_pages.some(function (p) {
                             return !p.page_draft && p.access !== 'locked' && _pgPageDirty(p);
-                        }) || (_styleBaseline !== null && _pgStyleJSON() !== _styleBaseline)
-                           || Object.keys(_sharedDirty).length > 0);
+                        }) || Object.keys(_sharedDirty).length > 0);
+        var _asPage   = _pgActivePage();
+        var _asStyles = _asDraft && _pgDesignOnSite() &&
+                        _pgStylesGoLive(_pgStyleJSON(), _pgLeaveStart ? _pgLeaveStart.style : _styleBaseline, _pgRefOffSite);
         // Pages left out of this save (the Publish sheet): sent as unchanged,
         // so the server keeps their stored rows, and still unsaved after it.
         _pgSaveHold = {};
@@ -97503,6 +97571,7 @@ const StyleDesigner = (function () {
         var _asSaveStart = Date.now();
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
+        _sdFormAnswersWord = [];
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -97531,9 +97600,8 @@ const StyleDesigner = (function () {
             var _okDur = _okMsg ? 4500 : 2500;
             var _keptDraft = _asDraft && (Array.isArray(data.pages) ? data.pages : []).some(function (m) { return m && m.key === _asKey && m.draft; });
             if (!_okMsg && _keptDraft) {
-                _okMsg = _liveToo ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
-                                  : _sdT('Saved. This page is a draft, off the site.');
-                _okDur = _liveToo ? 4500 : 2500;
+                _okMsg = _pgDraftSavedText(_asPage, _liveToo, _asStyles);
+                _okDur = _asStyles ? 9000 : (_liveToo ? 4500 : 2500);
             }
             // The canvas's classic system regions are drawn from the saved pages.
             _sdLegacyRegionForget();
@@ -97599,15 +97667,22 @@ const StyleDesigner = (function () {
 
         // The widget trees first, then the page: the server derives a custom
         // form's fields from the widget tree it finds stored.
-        Promise.resolve(_sharedFlushPromise).then(function () {
+        var _send = function () {
+            fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(_sdSaveReply).then(function (res) {
+                if (!res.data || res.data.code !== 'form_answers') return res;
+                return _sdFormAnswersAsk([res.data]).then(function (yes) {
+                    if (yes) return _send();
+                    throw _sdFormAnswersStop;
+                });
             });
-        })
-        .then(_sdSaveReply)
+        };
+        Promise.resolve(_sharedFlushPromise).then(_send)
         .then(function (res) {
             _sdSaveButtonBusy(btn, false);
             if (res.data && res.data.status === 'success') {
@@ -97622,8 +97697,15 @@ const StyleDesigner = (function () {
             sdToast('<strong>' + esc(_asDraft ? _sdT('It could not be saved:') : _sdT('It could not be published:')) + '</strong><br>' + esc(msg), 'error');
             _abandon();
         })
-        .catch(function () {
+        .catch(function (err) {
             _sdSaveButtonBusy(btn, false);
+            // Stopped at the question about answers: nothing was sent, or the
+            // server refused it and stored nothing.
+            if (err === _sdFormAnswersStop) {
+                sdToast(esc(_sdT('The page was not saved. No answer was deleted.')), 'info', 5000);
+                _abandon();
+                return;
+            }
             _sdSaveLost = { key: _asSendKey, take: _take, tell: _tell };
             sdToast(_asDraft ? _sdT('Network error — the changes could not be saved.') : _sdT('Network error — the changes could not be published.'), 'error', 5000);
             _abandon();
@@ -97820,6 +97902,60 @@ const StyleDesigner = (function () {
             o[n] = el ? el.value : '';
         });
         return JSON.stringify(o);
+    }
+
+    // ── What a draft's save puts on the site ──
+    // A draft's layout waits (a new version, a release bundle's copy); the
+    // design's styles are one set for all its pages, so a change to them is
+    // on the site with the save. A running experiment's variant is drawn to
+    // its visitors from the draft itself: its layout does not wait either.
+
+    // What a _pgStyleJSON() text puts on the site's pages: the design's name
+    // is on none; a file switched off or empty, and one kept to pages
+    // `offSite(ref)` says are off the site, load for nobody. Pure.
+    function _pgStylesOnSite(text, offSite) {
+        var o = JSON.parse(text || '{}');
+        delete o.name;
+        ['style_custom_css', 'style_custom_js'].forEach(function (k) {
+            var list = null;
+            try { list = JSON.parse(o[k] || '[]'); } catch (e) { /* legacy plain text: compared as it is */ }
+            if (!Array.isArray(list)) return;
+            o[k] = list.map(function (f) {
+                if (!f || f.enabled === false || !f.content) return null;
+                var refs = (Array.isArray(f.pages) ? f.pages : []).map(String);
+                var on = refs.filter(function (ref) { return !offSite(ref); });
+                return (refs.length && !on.length) ? null : [f.type || (k === 'style_custom_css' ? 'css' : 'js'), f.meta || '', f.content, !!f.module, on];
+            }).filter(Boolean);
+        });
+        return JSON.stringify(o);
+    }
+    // Whether a save changes that, from the text `saved` to `now`. Pure.
+    function _pgStylesGoLive(now, saved, offSite) {
+        if (saved === null || now === saved) return false;
+        return _pgStylesOnSite(now, offSite) !== _pgStylesOnSite(saved, offSite);
+    }
+    function _pgRefOffSite(ref) {
+        var p = _pages.filter(function (q) { return _sdAssetPageRef(q) === ref; })[0];
+        return !!p && !!p.page_draft && !_pgVariantRunning(p);
+    }
+    function _pgDesignOnSite() {
+        return !!(_design && _design.styleId) && _pages.some(function (p) { return p.page_id > 0 && !p.page_draft && !p.pickedPending; });
+    }
+    function _pgVariantRunning(p) { var st = _pgExperimentOf(p); return !!st && st.role === 'variant' && st.status === 'running'; }
+    // The Save button's tip on a draft; `note` is its publish time's.
+    function _pgDraftSaveTip(p, note) {
+        var text = note ? _sdT('Saves the design.') + ' ' + note
+                 : (_pgVariantRunning(p) ? _sdT('Saves the design. Visitors who get this variant see the change at once.')
+                                         : _sdT('Saves the design. This page stays a draft, off the site.'));
+        return _pgDesignOnSite() ? text + ' ' + _sdT('The design\'s styles go on the site at once.') : text;
+    }
+    // What a draft's save did: `pages` a page on the site or a shared
+    // component changed with it, `styles` _pgStylesGoLive().
+    function _pgDraftSavedText(p, pages, styles) {
+        var text = _pgVariantRunning(p) ? _sdT('Saved. Visitors who get this variant see it now.')
+                 : (pages ? _sdT('Saved. This page is a draft, off the site; the changes made to pages on the site are live.')
+                          : _sdT('Saved. This page is a draft, off the site.'));
+        return styles ? text + ' ' + _sdT('The changes to the design\'s styles and settings (such as User Styles, theme, fonts, colours, scripts) are on the site now: every page of the design uses them.') : text;
     }
 
     // Replaces the old isDirty(): any page, or the shared design, changed.
@@ -101899,20 +102035,14 @@ const StyleDesigner = (function () {
     // 'site', pg_design_ai_site_op()): each opened by the server the way a
     // template opens (designer/ai_site_add) and added as draft tabs after
     // the design's, one after another so a folder is made once and a part
-    // another one needs is not added twice. A page is
-    // framed in the shared components the open page starts and ends with
-    // (its header and footer); an e-mail page keeps its mail frame.
+    // another one needs is not added twice. A page starts with the design's
+    // frame, as one the "+" adds does (_sdDesignFrame()), whichever page is
+    // open; an e-mail page keeps its mail frame.
     // Answers how many could not be added.
     function _sdAiSiteAll(items) {
         if (!items.length) return Promise.resolve(0);
-        var active = _pgActivePage();
-        var top = (active && tree && Array.isArray(tree.children)) ? tree.children : [];
-        var isRef = function (n) { return !!(n && n.type === 'shared_ref' && n.props && n.props.sharedId); };
-        var head = [];
-        var foot = [];
-        for (var i = 0; i < top.length && isRef(top[i]); i++) head.push(top[i]);
-        for (var j = top.length - 1; j >= head.length && isRef(top[j]); j--) foot.unshift(top[j]);
-        var ref = function (n) { return _sdSketchRef(n.props.sharedId, n.props.sharedName || ''); };
+        var frame = null;
+        var read = new Promise(function (done) { _sdDesignFrame(done); }).then(function (f) { frame = f; return 0; });
         return items.reduce(function (chain, it) {
             return chain.then(function (missed) {
                 // The kit pages the design has open already: not added
@@ -101933,14 +102063,38 @@ const StyleDesigner = (function () {
                     });
                     var mail = Array.isArray(res.email_pages) ? res.email_pages : [];
                     _pgTemplateApply(res, { kit: true, frame: function (pt, sp) {
-                        if (mail.indexOf(sp.key) !== -1 || !pt || !Array.isArray(pt.children)) return pt;
-                        pt.children = head.map(ref).concat(pt.children, foot.map(ref));
-                        return pt;
+                        return mail.indexOf(sp.key) !== -1 ? pt : _sdFramePut(frame, pt);
                     } });
                     return missed;
                 }, function () { return missed + 1; });
             });
-        }, Promise.resolve(0));
+        }, read);
+    }
+
+    // The page tree `pt` with the frame's shared components before and after
+    // its content, copies with ids of their own; one the page places already
+    // is not placed a second time. The twin of pg_design_frame_around()
+    // (includes/fn/design_frame.php) for a page that has its main element.
+    // No frame, no change.
+    function _sdFramePut(frame, pt) {
+        var parts = _sdFrameTree(frame);
+        if (!parts || !pt || !Array.isArray(pt.children)) return pt;
+        var placed = {};
+        pt.children.forEach(function walk(n) {
+            if (!n) return;
+            if (n.type === 'shared_ref') placed[_sdRefId(n)] = true;
+            (n.children || []).forEach(walk);
+        });
+        var head = [];
+        var foot = [];
+        var side = head;
+        parts.children.forEach(function (n) {
+            if (n.type !== 'shared_ref') side = foot;
+            else if (!placed[_sdRefId(n)]) side.push(n);
+        });
+        pt.children = head.concat(pt.children, foot);
+        if (parts.props.cssClass && !(pt.props || {}).cssClass) pt.props = Object.assign({}, pt.props, { cssClass: parts.props.cssClass });
+        return pt;
     }
 
     // A kept photo or drawing ({url, alt}) in an image of the page. Its size
@@ -103526,7 +103680,7 @@ const StyleDesigner = (function () {
         if (icon) icon.className = 'bi ' + (draft ? 'bi-floppy' : 'bi-rocket-takeoff');
         btn.classList.toggle('sd-publish-draft', draft);
         var note = _pgScheduleNote(a);
-        var title = (draft ? (note ? _sdT('Saves the design.') + ' ' + note : _sdT('Saves the design. This page stays a draft, off the site.'))
+        var title = (draft ? _pgDraftSaveTip(a, note)
                            : (note ? _sdT('Publish') + '. ' + note : _sdT('Publish'))) + ' (' + _SD_SAVE_KEYS + ')';
         if (!btn.classList.contains('sd-saving-blocked')) _sdSetButtonTitle(btn, title);
         btn.dataset.origTitle = title;
@@ -104292,10 +104446,45 @@ const StyleDesigner = (function () {
         });
     }
 
+    // ── Questions with answers a save would delete
+    // The server refuses such a save (code 'form_answers') and names the
+    // pages, the questions and the number of answers in its message. A yes
+    // adds the fields' ids to the word every later request of this save
+    // carries (`form_answers`), so one save asks about a field once. The
+    // word ends with the save (_saveAjaxImpl(), _sdSaveComponentOnly()).
+    var _sdFormAnswersWord = [];
+    // What a flush the person stopped is rejected with.
+    var _sdFormAnswersStop = { formAnswers: true };
+
+    function _sdFormAnswersAsk(refusals) {
+        var here = _pgActivePage();
+        // Another page's answers: the widget stands there too.
+        var others = refusals.some(function (r) {
+            return (Array.isArray(r.page_ids) ? r.page_ids : []).some(function (id) { return !here || id !== parseInt(here.page_id, 10); });
+        });
+        return sdChoose({
+            title: _sdT('Delete the answers?'),
+            html: '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>' +
+                  (others ? '<p class="mt-3 mb-0">' + esc(_sdT('To change the form on this page only, cancel and choose "Make a copy for this page" in the settings of its widget.')) + '</p>' : ''),
+            choices: [
+                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
+                { value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' }
+            ]
+        }).then(function (choice) {
+            if (choice !== 'delete') return false;
+            refusals.forEach(function (r) {
+                _sdFormAnswersWord = _sdFormAnswersWord.concat(Array.isArray(r.form_answers) ? r.form_answers : []);
+            });
+            return true;
+        });
+    }
+
     // Push updated tree_json for each dirty shared component. Returns a
     // promise that settles when every push has been answered: the page save
     // that follows reads the widget trees on the server (a custom form's
-    // fields come from there), so it must not overtake them.
+    // fields come from there), so it must not overtake them. It is rejected
+    // with _sdFormAnswersStop when the person kept the answers a push would
+    // delete: the save ends there.
     function _flushDirtyShared() {
         // A variant being edited is kept first: its props are on the nodes.
         _sdCoVarFinish();
@@ -104305,6 +104494,7 @@ const StyleDesigner = (function () {
                       (typeof software_directory !== 'undefined' ? software_directory + '/' : '') + 'api.php';
         var token   = (typeof software_token !== 'undefined') ? software_token : '';
         var pending = [];
+        var refused = [];   // pushes held back for the question about answers
         // A content-level operator writes only a component opened to them,
         // through content_update: the server takes what their level allows
         // (as it does for a page) and answers with the tree it stored.
@@ -104332,9 +104522,15 @@ const StyleDesigner = (function () {
                 credentials: 'same-origin',
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
-                    id: sid, tree_json: currentJson, token: token
+                    id: sid, tree_json: currentJson, token: token,
+                    form_answers: _sdFormAnswersWord
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
+                if (resp && resp.code === 'form_answers') {
+                    _sharedDirty[sid] = true;
+                    refused.push(resp);
+                    return;
+                }
                 // Refused — a loop of nested components, for one: it stays
                 // unsaved and the operator is told why.
                 if (!resp || resp.status !== 'success') {
@@ -104370,6 +104566,11 @@ const StyleDesigner = (function () {
         });
         return Promise.all(pending).then(function () {
             if (redraw) { _sdEditableInvalidate(); render(); }
+            if (!refused.length) return;
+            return _sdFormAnswersAsk(refused).then(function (yes) {
+                if (yes) return _flushDirtyShared();
+                throw _sdFormAnswersStop;
+            });
         });
     }
 

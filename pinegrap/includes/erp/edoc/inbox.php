@@ -819,6 +819,28 @@ function erp_edoc_inbox_lines($document)
 }
 
 /**
+ * The store's own tax number on the day an invoice was written, when the
+ * company changed its details since: a December invoice that arrives after
+ * the change is still addressed rightly. Pure.
+ *
+ * @param string $history     The kept details (config_text company_history)
+ * @param string $issue_date  Y-m-d
+ * @return string  digits only; '' when the details are today's
+ */
+function erp_edoc_inbox_number_then($history, $issue_date)
+{
+    if (((string) $history === '') || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $issue_date)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+
+    $company = pg_company_history_at($history, (int) strtotime($issue_date . ' 00:00:00'));
+
+    return ($company === null) ? '' : (string) preg_replace('/\D/', '', (string) $company['erp_seller_vkn']);
+}
+
+/**
  * What taking a document in would create, checked against the document.
  *
  * @param array $row  An erp_edoc_inbox_row()
@@ -892,7 +914,8 @@ function erp_edoc_inbox_proposal($row)
     $seller_vkn = defined('ERP_SELLER_VKN') ? preg_replace('/\D/', '', (string) ERP_SELLER_VKN) : '';
     $customer_vkn = (string) ($document['customer']['tax_number'] ?? '');
 
-    if (($seller_vkn !== '') && ($customer_vkn !== '') && ($customer_vkn !== $seller_vkn)) {
+    if (($seller_vkn !== '') && ($customer_vkn !== '') && ($customer_vkn !== $seller_vkn)
+        && ($customer_vkn !== erp_edoc_inbox_number_then(pg_config_text('company_history'), (string) $document['issue_date']))) {
         $warnings[] = lang(array('string' => 'The invoice is addressed to tax number {var:1}, not to the store\'s ({var:2}).', 'vars' => array($customer_vkn, $seller_vkn)));
     }
 

@@ -276,8 +276,8 @@ function test_order_access_bought_rows()
 	pg_assert_same(lang(array('string' => 'Ended on {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => true)));
 	pg_assert_same(lang(array('string' => 'Open until {var:1}', 'vars' => array($date))), pg_order_access_bought_until(array('until' => $date, 'ended' => false)));
 
-	foreach (array('my_account.php', 'my_account_system.php') as $template) {
-		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/includes/templates/' . $template), $template);
+	foreach (array('includes/templates/my_account.php', 'includes/templates/my_account_system.php', 'data/backups/english_default/layouts/971.php') as $template) {
+		pg_assert_contains("<?=h(\$access['name'])?>", file_get_contents(__DIR__ . '/../pinegrap/' . $template), $template);
 	}
 }
 
@@ -301,6 +301,55 @@ function test_order_access_receipt_texts()
 
 	pg_assert_same(array(4 => $sentence), pg_order_access_receipt_texts($lines, array('membership' => true) + $nothing, false), 'membership');
 	pg_assert_same(array(3 => '<p>This order was cancelled.</p>', 5 => '', 6 => '', 8 => '', 4 => ''), pg_order_access_receipt_texts($lines, $nothing, true), 'cancelled');
+}
+
+// Access that has ended: its last day in place of "Download now", once a day.
+function test_order_access_receipt_texts_ended()
+{
+	$line = function ($product_id, $folder) {
+		return array('product_id' => $product_id, 'grant_private_access' => '1', 'private_folder' => $folder, 'membership_renewal' => '0');
+	};
+
+	$lines = array($line('3', '7'), $line('4', '7'), $line('5', '8'), $line('6', '9'));
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+	$sentence = function ($day) {
+		return '<p>' . h(lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($day, 'date', false))))) . '</p>';
+	};
+
+	pg_assert_same(
+		array(3 => $sentence('2026-12-20'), 4 => '', 5 => $sentence('2026-11-02')),
+		pg_order_access_receipt_texts($lines, $nothing, false, array(7 => '2026-12-20', 8 => '2026-11-02')));
+	pg_assert_same('<p>This order was cancelled.</p>', pg_order_access_receipt_texts($lines, $nothing, true, array(7 => '2026-12-20'))[3], 'cancelled comes first');
+}
+
+// Two editions with the same message print it once; one kept off the page
+// does not take it from the others.
+function test_order_access_receipt_texts_same_message()
+{
+	$line = function ($product_id, $message, $folder = '0') {
+		return array('product_id' => $product_id, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => '0', 'order_receipt_message' => $message);
+	};
+	$nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0);
+
+	pg_assert_same(
+		array(4 => ''),
+		pg_order_access_receipt_texts(array($line('3', '<p>Download</p>'), $line('3', '<p>Download</p>'), $line('4', "<p>Download</p>\n"), $line('5', '<p>Other</p>'), $line('6', ''), $line('7', '')), $nothing, false));
+
+	$texts = pg_order_access_receipt_texts(array($line('3', '<p>Download</p>', '7'), $line('4', '<p>Download</p>')), array('folders' => array(7 => 'eBook')) + $nothing, false);
+	pg_assert_same(array(3), array_keys($texts), 'the open one keeps its message');
+}
+
+// The receipt e-mail is made before the order gives its access: a row that
+// ended before the order's own day is an earlier purchase's.
+function test_order_access_receipt_ended_day()
+{
+	$order = strtotime('2026-06-10 12:00:00');
+
+	pg_assert_same(true, pg_order_access_ended_since('2026-06-10', $order), 'the day of the order');
+	pg_assert_same(true, pg_order_access_ended_since('2027-06-10', $order));
+	pg_assert_same(false, pg_order_access_ended_since('2026-06-09', $order), 'bought again after it ended');
+	pg_assert_same(false, pg_order_access_ended_since('0000-00-00', $order));
+	pg_assert_same(false, pg_order_access_ended_since(null, $order));
 }
 
 // All the places a buyer reads the messages ask the same function.

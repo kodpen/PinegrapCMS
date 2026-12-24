@@ -360,7 +360,9 @@ if ($legal_documents_ready) {
         $legal_placeholder_rows .= '<tr><td class="text-nowrap"><code>^^' . h($legal_name) . '^^</code></td><td>' . h($legal_description) . '</td></tr>';
     }
 
-    $legal_template_fields = '';
+    // The language the built-in templates below are drawn in; the save tells an
+    // untouched one by it.
+    $legal_template_fields = '<input type="hidden" name="ecommerce_legal_templates_language" value="' . h(lang(array('info' => true))) . '"/>';
 
     foreach (pg_legal_document_types() as $legal_type => $legal_label) {
         $legal_field = 'ecommerce_' . $legal_type . '_template';

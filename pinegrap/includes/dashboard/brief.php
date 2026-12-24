@@ -226,13 +226,17 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // grow to a fortnight the moment the scan did.
         $greeting_prev_week_start = $greeting_week_start - 604800;
 
+        // A basket nobody put anything in is none (pg_order_cart_lines_sql()),
+        // on the Orders list the sentence opens as well.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
         $greeting_orders = db_item(
             "SELECT
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_day_start . " THEN 1 ELSE 0 END) AS orders_today,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_day_before . " AND order_date < " . (int) $greeting_day_start . " THEN 1 ELSE 0 END) AS orders_before,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS orders_week,
                 SUM(CASE WHEN status != 'incomplete' AND order_date >= " . (int) $greeting_prev_week_start . " AND order_date < " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS orders_prev_week,
-                SUM(CASE WHEN status =  'incomplete' AND order_date >= " . (int) $greeting_week_start . " THEN 1 ELSE 0 END) AS carts_week
+                SUM(CASE WHEN status =  'incomplete' AND order_date >= " . (int) $greeting_week_start . " AND " . pg_order_cart_lines_sql() . " THEN 1 ELSE 0 END) AS carts_week
              FROM orders
              WHERE order_date >= " . (int) $greeting_prev_week_start);
 

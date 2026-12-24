@@ -25,7 +25,7 @@ module: stock_pickup, bundles, ecommerce
 ## What guards it?
 - `tests/stock_pickup_cart_location_test.php`. Tried on a sandbox: product page to finished order on the classic checkout and on Express Order; the units came off Store.
 
-## What is left?
-- `pg_cart_restore_unavailable()` (a saved line's return) still counts at the order's own location, so a line only Store has stays saved.
+## Where is a saved line counted when it comes back?
+- At the place the cart will be counted at with the line in it (`pg_cart_restore_location()`, `includes/fn/ecommerce.php`): `cart-saved-line-return.md`.
 
 Related: docs/memory/commerce/stock-locations-pickup.md, docs/memory/commerce/stock-locations-completion.md

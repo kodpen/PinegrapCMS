@@ -1237,12 +1237,14 @@ class liveform {
     {
         if (isset($_SESSION['software']['liveforms'][$this->form][$this->index]) && $_SESSION['software']['liveforms'][$this->form][$this->index]) {
             $error_exists = FALSE;
+            $error_heading = FALSE;
             $error_messages = array();
 
             foreach ($_SESSION['software']['liveforms'][$this->form][$this->index] as $field) {
                 // if there is an error then remember that and determine if there is an error message to store
                 if (isset($field['error']) && $field['error'] == TRUE) {
                     $error_exists = TRUE;
+                    $error_heading = $error_heading || !isset($field['error_heading']);
                     
                     // if there is an error message, then add it to array
                     if ($field['error_message'] != '') {
@@ -1262,8 +1264,14 @@ class liveform {
                 $panel = self::panel_output();
                 $error_icon = self::alert_icon('bi-exclamation-triangle-fill', $panel);
 
-                // if there is not an error message, then just prepare description
-                if (count($error_messages) == 0) {
+                // if every error is a plain refusal, then output the sentences alone
+                if (!$error_heading) {
+                    foreach ($error_messages as $error_message) {
+                        $output_error_messages .= '<p class="error mb-0">' . $error_icon . $error_message . '</p>';
+                    }
+
+                // else if there is not an error message, then just prepare description
+                } else if (count($error_messages) == 0) {
                     $output_error_messages = '<h5 class="alert-heading description">' . $error_icon . lang('An error occurred') . ':</h5>';
 
                 // else if there is 1 error message, then output description and error message
@@ -1300,7 +1308,9 @@ class liveform {
     // An error of a field that holds a refused e-mail address also names the
     // letters at fault (pg_email_address_error_text()). A password is never
     // read: its letters must not be printed.
-    function mark_error($field, $error_message = '') {
+    // $heading false: a plain refusal, printed without "An error occurred:"
+    // while no other error stands beside it.
+    function mark_error($field, $error_message = '', $heading = true) {
         if (is_string($error_message) && ($error_message !== '') && !self::is_request_only($field)
             && (stripos((string) $field, 'password') === false) && function_exists('pg_email_address_error_text')) {
             $error_message = pg_email_address_error_text($error_message, $this->get_field_value($field));
@@ -1308,6 +1318,12 @@ class liveform {
 
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error'] = TRUE;
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_message'] = $this->defuse_message($error_message);
+
+        if ($heading) {
+            unset($_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_heading']);
+        } else {
+            $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['error_heading'] = false;
+        }
     }
 
     function unmark_error($field) {

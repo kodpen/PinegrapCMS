@@ -38,7 +38,7 @@ function erp_settings_intros_test_names($file)
 function test_erp_settings_intros_cards_post_the_same_names()
 {
 	pg_assert_same(array(
-		'erp_efatura_general_threshold', 'erp_efatura_web_threshold', 'late_fee_rate', 'late_fee_tax_rate',
+		'erp_efatura_general_threshold', 'erp_efatura_web_threshold', 'erp_remainder_limit', 'late_fee_rate', 'late_fee_tax_rate',
 		'vat_exemption_code', 'vat_net_withholding',
 	), erp_settings_intros_test_names('includes/erp/settings_cards.php'), 'the ERP cards post the same names');
 
@@ -48,13 +48,13 @@ function test_erp_settings_intros_cards_post_the_same_names()
 
 	// "form" names the template's form element, posted by none.
 	pg_assert_same(array(
-		'doc', 'efatura_threshold', 'form', 'late_fee', 'reset', 'rules', 'stock_plan', 'submit', 'template',
+		'doc', 'efatura_threshold', 'form', 'late_fee', 'remainder', 'reset', 'rules', 'stock_plan', 'submit', 'template',
 	), erp_settings_intros_test_names('erp_settings.php'), 'ERP Settings posts the same names');
 }
 
 function test_erp_settings_intros_every_card_line_is_one_line()
 {
-	foreach (array('erp-rules', 'late-fee', 'efatura-threshold', 'stock-plan') as $card) {
+	foreach (array('erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan') as $card) {
 		$help = pg_accounting_cards_help($card);
 		pg_assert_true(count($help) > 0, $card . ' has its help');
 
@@ -88,7 +88,7 @@ function test_erp_settings_intros_cards_keep_the_whole_text()
 	pg_assert_contains("pg_accounting_guide_button('erp-rules')", $source, 'the rules card carries its button');
 	pg_assert_contains('pg_accounting_guide_button($card)', $source, 'an intro carries its button');
 
-	foreach (array('late-fee', 'efatura-threshold', 'stock-plan') as $card) {
+	foreach (array('late-fee', 'remainder', 'efatura-threshold', 'stock-plan') as $card) {
 		pg_assert_contains("return erp_settings_card_intro('" . $card . "')", $source, $card . ': the card opens with its button and line');
 	}
 

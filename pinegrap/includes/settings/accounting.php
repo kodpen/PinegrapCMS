@@ -71,6 +71,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="text" class="form-control" id="erp_default_series" name="erp_default_series" value="' . h($erp_default_series) . '" maxlength="8" pattern="[A-Za-z0-9]{1,8}" autocapitalize="characters" spellcheck="false" autocomplete="off" aria-describedby="erp_default_series_help" />
                         <div class="form-text" id="erp_default_series_help">' . h(pg_accounting_help($accounting_guide, 'erp', lang('Invoice series'), lang('The letters every invoice number starts with, for example PGF.'), lang('The letters every invoice number starts with, for example PGF (three letters in Turkey). Delivery notes add S to them, returns I, purchase invoices A.'))) . '</div>
                     </div>
+' . erp_next_number_field($erp_default_series, $erp_number_style, $accounting_guide) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="erp_number_style">' . lang('Document numbers') . '</label>
                         <select class="form-control" id="erp_number_style" name="erp_number_style" aria-describedby="erp_number_style_help">' . $erp_number_options . '</select>
@@ -96,6 +97,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="number" class="form-control" id="erp_default_due_days" name="erp_default_due_days" value="' . (int) $erp_default_due_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_default_due_days_help" />
                         <div class="form-text" id="erp_default_due_days_help">' . lang('A new invoice falls due this many days after its date, unless the account carries its own term. 0 means due on the invoice date.') . '</div>
                     </div>
+' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . '
                 </div>
             </div>
         </div>
@@ -402,6 +404,22 @@ if (erp_late_fee_ready()) {
             </div>
         </div>
     </div>') + pg_accounting_fold_late_fee($accounting_late_fee['rate'], rtrim(rtrim(number_format((float) $accounting_late_fee['rate'], 3, $accounting_late_fee_mark, ''), '0'), $accounting_late_fee_mark));
+}
+
+// ── Small Remainders ──
+// Drawn once config_text is there; the save writes it only then.
+if (erp_remainder_ready()) {
+    $accounting_parts['remainder'] = array('html' => '
+    <div id="pgset-remainder" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Small remainders') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_remainder_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_remainder(erp_remainder_limit(), erp_money_out(erp_remainder_limit()));
 }
 
 // ── e-Fatura Threshold ──

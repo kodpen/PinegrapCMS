@@ -751,7 +751,8 @@ function api_notifications_rights($owner, $scopes = null) {
 		'manage_erp'       => (($role < 3) || !empty($owner['manage_erp'])),
 		'manage_erp_cash'  => (($role < 3) || !empty($owner['manage_erp_cash'])),
 		'manage_contacts'  => (($role < 3) || !empty($owner['manage_contacts'])),
-		'orders_read'      => api_has_scope($scopes, 'orders:read')
+		'orders_read'      => api_has_scope($scopes, 'orders:read'),
+		'bookings_read'    => api_has_scope($scopes, 'bookings:read')
 	);
 
 }
@@ -907,6 +908,7 @@ function api_notification_subjects() {
 	return array(
 		'new_order'     => array('order', 'order_id'),
 		'order_return'  => array('order', 'order_id'),
+		'booking_customer' => array('booking', 'reference_id'),
 		'out_stock'     => array('product', 'product_id'),
 		'oversold'      => array('order', 'order_id'),
 		'access_waits'  => array('order', 'order_id'),

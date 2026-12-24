@@ -239,6 +239,8 @@
     "Quote approval": "Aprobación de la cotización",
     "Quote cancelled": "Cotización cancelada",
     "Quote card": "Tarjeta de cita textual",
+    "Quote changed": "Cotización modificada",
+    "Quote changed, total was {var:1}": "Cotización modificada, el total era {var:1}",
     "Quote number": "Número de cotización",
     "Quote of the comment it answers (start of its text)": "Cita del comentario al que responde (inicio de su texto)",
     "Quote on request": "Precio a consultar",

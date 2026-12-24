@@ -1293,6 +1293,7 @@
     "Messages through the site's own WhatsApp Business account on Meta's Cloud API: templates WhatsApp approved, to one person at a time. E-mails go out as before. To remove the account from this site, switch WhatsApp off and empty the App ID.": "Sitenin kendi WhatsApp Business hesabıyla, Meta'nın Cloud API'si üzerinden giden mesajlar: WhatsApp'ın onayladığı şablonlar, her seferinde bir kişiye. E-postalar eskisi gibi gider. Hesabı bu siteden kaldırmak için WhatsApp'ı kapatıp Uygulama Kimliği'ni boşaltın.",
     "Messages up to {var:1}": "{var:1} tarihine kadar mesajlar",
     "Messages wait in a queue that the scheduled general job sends; they are listed on the SMS tab of the {var:1}.": "Mesajlar kuyrukta bekler ve zamanlanmış genel iş onları gönderir; {var:1} ekranının SMS sekmesinde listelenirler.",
+    "Messages waiting for the hour to have room: {var:1}": "Saatlik sınırda yer açılmasını bekleyen mesajlar: {var:1}",
     "Messages waiting for your read receipt": "Onayınızı bekleyen duyurular",
     "Messages with the desk": "Masayla yazışmalar",
     "Messages with the editors": "Editörlerle yazışmalar",

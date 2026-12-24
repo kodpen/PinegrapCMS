@@ -200,12 +200,6 @@ function ws_assist_up_record($type, $row)
         $replies = ws_assist_up_replies($row);
         $row['__reply'] = isset($replies[0]) ? trim(str_replace("\r\n", "\n", (string) $replies[0]['message'])) : '';
         $row['__reply_before'] = isset($replies[1]) ? trim(str_replace("\r\n", "\n", (string) $replies[1]['message'])) : '';
-        // The page's comment mails live on page, not on comments: read here so
-        // publishing mails the watchers and the submitter as the Comments
-        // screen does.
-        $page = db_item("SELECT comments_watcher_email_page_id, comments_submitter_email_page_id FROM page WHERE page_id = '" . (int) ($row['page_id'] ?? 0) . "'");
-        $row['__watcher_page'] = is_array($page) ? (int) $page['comments_watcher_email_page_id'] : 0;
-        $row['__submitter_page'] = is_array($page) ? (int) $page['comments_submitter_email_page_id'] : 0;
     }
 
     if ($type === 'redirect') {
@@ -367,17 +361,7 @@ function ws_change_write_comment($viewer, $action, $record, $values)
         }
 
         if ($publishing) {
-            $record_id = pg_comment_record_id((string) $record['item_type'], (int) $record['item_id']);
-            $submitter = ($record_id > 0) ? (int) db_value("SELECT user_id FROM forms WHERE id = '" . $record_id . "'") : 0;
-            $mails = ws_assist_up_publish_mails($record, $submitter);
-
-            if ($mails['submitter'] && function_exists('send_comment_email_to_custom_form_submitter')) {
-                send_comment_email_to_custom_form_submitter($id);
-            }
-
-            if ($mails['watchers'] && function_exists('send_comment_email_to_watchers')) {
-                send_comment_email_to_watchers($id);
-            }
+            pg_comment_announce($id);
 
             // A product question or its answer: the asker hears of the answer.
             if (function_exists('pg_product_question_published')) {
@@ -442,24 +426,6 @@ function ws_assist_up_comment_delete($record)
 }
 
 /**
- * The mails publishing a comment sends, as api_comments_update() sends
- * them: the page's watchers, and a form record's submitter when someone
- * else wrote the comment. Pure but for pg_comment_submitter_mail_due().
- *
- * @param array $record            ws_assist_up_record() of the comment
- * @param int   $submitter_user_id the user who submitted the record, 0 for none
- * @return array watchers, submitter (bool)
- */
-function ws_assist_up_publish_mails($record, $submitter_user_id)
-{
-    return array(
-        'watchers'  => ((int) ($record['__watcher_page'] ?? 0) > 0),
-        'submitter' => pg_comment_submitter_mail_due((string) ($record['item_type'] ?? ''), (int) ($record['item_id'] ?? 0), (int) ($record['__submitter_page'] ?? 0),
-            (int) ($record['created_user_id'] ?? 0), (int) $submitter_user_id),
-    );
-}
-
-/**
  * The person a comment's reply is written as: the one the assistant's job
  * runs for while a change of it is written (ws_assist_up_in_hand()), else
  * the person applying it.
@@ -513,7 +479,7 @@ function ws_assist_up_reply_write($record, $text, $author)
             return lang('The answer could not be saved.');
         }
 
-        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $saved, (int) $author['id'], 0), 0);
+        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $saved), 0);
 
         return '';
     }
@@ -560,9 +526,7 @@ function ws_assist_up_reply_write($record, $text, $author)
     }
 
     if (($step === 'insert') && ($reply_id > 0)) {
-        $record_id = pg_comment_record_id((string) $record['item_type'], (int) $record['item_id']);
-        $submitter = ($record_id > 0) ? (int) db_value("SELECT user_id FROM forms WHERE id = '" . $record_id . "'") : 0;
-        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $step, (int) $author['id'], $submitter), $reply_id);
+        ws_assist_up_reply_follow($record, ws_assist_up_reply_effects($record, $step), $reply_id);
     }
 
     return '';
@@ -573,18 +537,16 @@ function ws_assist_up_reply_write($record, $text, $author)
  * question's first answer mails the asker (edit_comment.php's Answer box,
  * the API's answer route); a reply is a new published comment, so, as
  * add_comment.php does, it ends the schedules that wait for a new comment,
- * mails the form record's submitter and the page's watchers, and goes back
- * to a Fediverse comment as a Note. An undo sets off nothing. Pure but for
- * pg_comment_submitter_mail_due().
+ * is announced to the form record's submitter and the page's watchers
+ * (pg_comment_announce()), and goes back to a Fediverse comment as a Note.
+ * An undo sets off nothing. Pure.
  *
- * @param array  $record            ws_assist_up_record() of the comment answered
- * @param string $done              a question's pg_product_question_answer_save(),
- *                                  else ws_assist_up_reply_step()
- * @param int    $author_id         the reply's writer
- * @param int    $submitter_user_id the user who submitted the record, 0 for none
- * @return string[] asker_mail | cancel_scheduled | submitter | watchers | fediverse
+ * @param array  $record ws_assist_up_record() of the comment answered
+ * @param string $done   a question's pg_product_question_answer_save(), else
+ *                       ws_assist_up_reply_step()
+ * @return string[] asker_mail | cancel_scheduled | announce | fediverse
  */
-function ws_assist_up_reply_effects($record, $done, $author_id, $submitter_user_id)
+function ws_assist_up_reply_effects($record, $done)
 {
     if ((string) ($record['kind'] ?? '') === 'question') {
         return ((string) $done === 'added') ? array('asker_mail') : array();
@@ -594,22 +556,7 @@ function ws_assist_up_reply_effects($record, $done, $author_id, $submitter_user_
         return array();
     }
 
-    // The reply's writer is the one the submitter rule weighs, not the
-    // comment's.
-    $mails = ws_assist_up_publish_mails(array('created_user_id' => (int) $author_id) + (array) $record, (int) $submitter_user_id);
-    $out = array('cancel_scheduled');
-
-    if ($mails['submitter']) {
-        $out[] = 'submitter';
-    }
-
-    if ($mails['watchers']) {
-        $out[] = 'watchers';
-    }
-
-    $out[] = 'fediverse';
-
-    return $out;
+    return array('cancel_scheduled', 'announce', 'fediverse');
 }
 
 /**
@@ -630,10 +577,8 @@ function ws_assist_up_reply_follow($record, $effects, $reply_id)
             db_q("UPDATE comments SET publish_date_and_time = '0000-00-00 00:00:00', publish_cancel = '0'
                 WHERE publish_cancel = '1' AND page_id = ? AND item_id = ? AND item_type = ?",
                 array((int) $record['page_id'], (int) $record['item_id'], (string) $record['item_type']));
-        } elseif (($effect === 'submitter') && function_exists('send_comment_email_to_custom_form_submitter')) {
-            send_comment_email_to_custom_form_submitter($reply_id);
-        } elseif (($effect === 'watchers') && function_exists('send_comment_email_to_watchers')) {
-            send_comment_email_to_watchers($reply_id);
+        } elseif ($effect === 'announce') {
+            pg_comment_announce($reply_id);
         } elseif (($effect === 'fediverse') && function_exists('pg_config_text') && (pg_config_text('ap_settings') !== '')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
             pg_ap_reply_send($reply_id);

@@ -76,7 +76,6 @@ $catalog = array(
     'details' => array(
         lang('Show the order receipt on your phone or on paper at the desk on the day of your visit; a ticket is valid for one visit.'),
         lang('A membership starts on the day of the order and lasts a year; your member card comes by e-mail within two working days.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'admission' => array(

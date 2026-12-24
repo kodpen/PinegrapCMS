@@ -34,10 +34,20 @@ function (test: `tests/approval_decide_past_test.php`).
 `ws_approvals_waiting()` (the Today page's Waiting for you, the dashboard's
 waiting card and widget, the briefing, My day, the AI runs tools) reads
 `ws_approvals_waiting_sql()`: open, the person's answer pending, and the
-deadline not passed. Before, a request whose deadline went by stayed listed
+deadline not passed, and asked for in the running version of the
+conversation. Before, a request whose deadline went by stayed listed
 and counted until `ws_approvals_run()` let it expire, and its Approve was
 refused as closed (test: `tests/approvals_waiting_test.php`). The channel's
 open-items line already left such requests out.
+
+## And a request of an earlier version of the conversation?
+
+It is kept as it was asked but waits for nobody (PR #19507, #19429): before,
+it stayed under Waiting for you for good and nobody could answer it.
+`ws_approvals_live_join_sql()` joins the channel and asks for a message past
+`ws_channels.era_floor` (nothing while `ws_eras_ready()` is false). The shared
+list, the calendar feed's deadlines and the dashboard's Flows card take the
+same join, and `ws_approvals_run()` sends no reminder for such a request.
 
 ## And taking a request back after its deadline?
 `ws_approval_close_check()` refuses it as closed with `expired` true, and

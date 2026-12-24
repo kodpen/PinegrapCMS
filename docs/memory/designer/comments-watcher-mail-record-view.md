@@ -17,4 +17,4 @@ description: How a form record's record view limits the watcher e-mail: no mail 
 - A `submitter_only` record view keeps its folder's rule: the view lets the record's watcher in by its own rule (the last condition of `pg_sw_submitted_form_visible()`), and a bare address there is the guest who sent the form in that session. Cutting it off would stop the mail of their own thread, so a hunt must not count it as a finding.
 
 ## How is it checked?
-- `tests/comment_watcher_mail_test.php`: the record check, `pg_comment_watcher_page_public()`, and the access filter under each view (logged_in: only the active user; submitter_only and no view: every watcher of a public folder).
+- `tests/comment_watcher_mail_test.php`: the record check, `pg_comment_watcher_page_public()`, and the access filter under each view (logged_in: only the active user; submitter_only and no view: every watcher of a public folder but a disabled account).
