@@ -28,7 +28,10 @@ description: The installer under the default memory_limit of 128 MB: the index o
 
 - `functions.php` alone is 71 MB on both. A translation adds some 20 MB, 40 with the compiled language cache, which is left out without OPcache (`core/lang-compiled-cache.md`).
 - A template's preview: up to 107. The request that installs the template: 94 (7.1, English), 120 (8.3, Turkish).
-- The installation's POST: 124 on 7.1 in English; over 128 on 8.3 in Turkish, stopped in `includes/workspace/bootstrap.php`, which `upgrade_2026_11_0_ws_channel_owner_gone()` loads even with no channel member to look at (#19313). Without that step: 112.
+
+## What remains tight?
+- The installation's POST, without OPcache: 124 of 128 on PHP 7.1 in English, so 4 MB left.
+- On PHP 8.3 in Turkish it stops over 128 in `includes/workspace/bootstrap.php`, which `upgrade_2026_11_0_ws_channel_owner_gone()` loads even with no channel member to look at (#19313, PR #19636). Without that step the POST takes 112 and the installation finishes.
 
 ## Which test holds it?
 - `tests/install_memory_limit_test.php` reads the step's list in Turkish in a process of its own with 128 MB, prints its peak (97 on 7.1) and fails when less than 10 MB is left. First see whether many templates are read from their files, then what `functions.php` loads.
