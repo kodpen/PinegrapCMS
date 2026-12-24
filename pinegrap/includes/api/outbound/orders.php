@@ -932,11 +932,18 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	$kept = mp_order_line_returned_values($item_id);
 
-	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
+	// Units a return of the order already said where they went stay there.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+	$settled = pg_return_stock_settled(array($order_id));
+
+	$stock_units = min($units, max(0, (int)$item['quantity'] - (isset($settled[$item_id]) ? $settled[$item_id] : 0)));
+
+	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $stock_units, 'marketplace') : false;
 
 	if (($bundle === false) && ((string)$item['inventory'] === '1')) {
 
-		$back = pg_stock_taken_put_back($item['stock_taken'], $units);
+		$back = pg_stock_taken_put_back($item['stock_taken'], $stock_units);
 
 		if ($back > 0) {
 
