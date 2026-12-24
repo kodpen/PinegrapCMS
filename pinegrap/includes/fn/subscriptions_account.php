@@ -17,6 +17,8 @@
  *                 proration.
  *   update_card   a running row: the payment service's own card page,
  *                 through the driver's update_card()
+ *   address       a running row: where its renewals are delivered
+ *                 (includes/fn/subscription_address_account.php)
  *
  * A past_due row was not paid for its period, so it cannot be paused (that
  * would stop the retries) and its cancel ends it at the next job run.
@@ -474,11 +476,14 @@ function pg_subscription_customer_event_label($kind)
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
  * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …"),
- * price (a price change told), card, event ("Last event: …"), confirm_url,
+ * price (a price change told), card, event ("Last event: …"), address
+ * ("Delivery address: …") and address_note (why it is not the one chosen),
+ * both '' for a row that delivers nothing, confirm_url,
  * and actions_html: the row's action forms with the form token (markup). The
  * section and the account.subscriptions list both read it.
  *
- * @param array  $rows       pg_subscription_customer_rows()
+ * @param array  $rows       pg_subscription_customer_rows(), with delivery
+ *                           (pg_subscription_address_account_rows())
  * @param string $action_url subscription_action.php
  * @param string $send_to    the page to come back to (a path)
  * @param string $token      the session's form token
@@ -507,8 +512,11 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'price'        => '',
             'card'         => '',
             'event'        => '',
+            'address'      => (string) ($row['delivery']['address'] ?? ''),
+            'address_note' => (string) ($row['delivery']['address_note'] ?? ''),
             'confirm_url'  => pg_subscription_customer_confirm_url($row, array('kind' => $row['renewal_kind'], 'detail' => $row['renewal_detail'])),
-            'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token),
+            'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token)
+                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
         );
 
         if (($next > 0) && $running) {
@@ -652,6 +660,14 @@ function pg_subscription_customer_view_html($view)
         }
 
         $html .= '</div>';
+
+        if ($s['address'] !== '') {
+            $html .= '<div class="small text-break">' . h($s['address']) . '</div>';
+        }
+
+        if ($s['address_note'] !== '') {
+            $html .= '<div class="small fw-semibold">' . h($s['address_note']) . '</div>';
+        }
 
         if ($s['confirm_url'] !== '') {
             $html .= '<div class="mt-2"><a href="' . h($s['confirm_url']) . '" class="btn btn-sm btn-warning" rel="noopener noreferrer">'

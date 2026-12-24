@@ -487,6 +487,8 @@ function get_my_account($properties) {
         'recipients' => $recipients));
 
     // The page asks before an address is removed, a site's own layout too.
+    // It names the subscriptions delivered there.
+    $recipients = pg_subscription_address_book_uses($recipients, USER_ID);
     $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
 
     $form->remove();
