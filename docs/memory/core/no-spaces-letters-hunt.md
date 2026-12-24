@@ -20,7 +20,9 @@ module: unspaced_text
 - "ハ" and "バ", hiragana and katakana are one name to the column's collation: a second item called only so is "taken".
 
 ## What was left?
-- Proposals to the architect: names and addresses in a country's own order at the checkout and in print, an e-mail address with a non-Latin domain, title and description lengths of full-width letters in the SEO score.
+- Proposed, not decided: a country's own order of names and addresses in print, mails and at the checkout (Japan: postcode first, family name first).
+- Proposed, not decided: an e-mail address with a non-Latin domain stored with the domain in its `xn--` form; today it is refused.
+- Proposed, not decided: a full-width letter counted as two in the SEO score's title and description lengths.
 - Files other than CSV imports in those code pages: #20057.
 - The simple search type compares kana and width strictly after its query.
 - An italic excerpt (Magazine search) slants Japanese letters.
