@@ -4,9 +4,9 @@ description: Tracking mail-merge fields of the order_shipped and order_delivered
 ---
 
 ## Which fields do the order e-mails get? (PR #1964)
-- Beside `^^order_number^^`: `^^tracking_numbers^^` (every numbered parcel, ", "), `^^carrier_name^^` (each carrier's name once, first met first) and `^^tracking_url^^` (the first parcel that has a link; one link is what an `href` holds).
+- Beside `^^order_number^^`: `^^tracking_numbers^^` (every numbered parcel, ", "), `^^carrier_name^^` (each carrier's name once, first met first) and `^^tracking_url^^` (the first parcel that has a link; one link is what an `href` holds). `^^recipient_names^^`: `shipment-mail-recipient-names.md`.
 - Built by `pg_shipment_merge_fields()` (pure, `tests/shipping_test.php`) from `pg_shipment_view()` of each row of `pg_shipment_rows()`; `pg_shipment_mail_fields($ship_to_ids)` reads the rows, the addresses' methods (`shipment-method-carrier.md`) and the site's default carrier, so the e-mail shows the carrier and link the order screen shows.
-- All three are always passed, empty when nothing is known, so `[[...^^tracking_url^^...||...]]` takes its else part. `replace_variables()` escapes them for HTML.
+- All four are always passed, empty when nothing is known, so `[[...^^tracking_url^^...||...]]` takes its else part. `replace_variables()` escapes them for HTML.
 
 ## How is ^^tracking_url^^ written as a link?
 - `<a href="^^tracking_url^^">`, or a button made with the editor's Link dialog, which stores `http://^^tracking_url^^`. `pg_mail_merge_address_hrefs()` (`includes/fn/mail.php`, default fields `review_url` and `tracking_url`) takes that `http://` off before the fields are filled; without it the e-mail linked to `http://https://…`. An `href` starting with `^^` gets no site address or tracking code (`tests/mail_merge_hrefs_test.php`).

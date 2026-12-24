@@ -7400,6 +7400,7 @@ function change_email_campaign_profile_action() {
     $('#schedule_base').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
+    $('#shipment_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
     $('#credit_fields_row').removeClass('show');
     $('#access_fields_row').removeClass('show');
@@ -7458,6 +7459,12 @@ function change_email_campaign_profile_action() {
         case 'subscription_cancelled':
         case 'subscription_price_changed':
             $('#subscription_fields_row').addClass('show');
+            $('#standard_schedule_period_and_base').addClass('show');
+            break;
+
+        case 'order_shipped':
+        case 'order_delivered':
+            $('#shipment_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
             break;
 
