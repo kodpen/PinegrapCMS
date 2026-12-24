@@ -490,7 +490,7 @@ function ws_bulk_work_shown($viewer, $type, $action, $list)
         // The records and tasks by their number alone: who reads the card
         // may not see them.
         if ($name === 'refs') {
-            return ws_plain_text(array('id' => 0), ws_task_whole_show('task', 'refs', $value, 2000), array(), false, true);
+            return ws_plain_text(array('id' => 0), ws_message_refs_as_numbers(ws_task_whole_show('task', 'refs', $value, 2000)), array(), false, true);
         }
 
         if ($name === 'blocked_by') {
@@ -1184,7 +1184,7 @@ function ws_bulk_work_guide()
 {
     return 'Work is one card: a week\'s plan, a team\'s work or any three or more tasks or plan items go into one propose_bulk_change with type task or plan_item, action create and rows, a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new one takes, each with its own title, people and day (task: title, assignees as user ids, due_date, due_time, checklist, priority, labels, column...; plan_item: title, start_date, start_time, end_time...), never one call or one answer for each. A task that names nobody is the asker\'s own; assignees [] leaves it to nobody. '
         . 'To change many tasks, action update with filter, a JSON object of person (a user id, or none), channel_id, department_id, status (open when left out; closed, all or a status), from and to (due dates), label, column (with channel_id), priority, search; or with scope ids and ids. Then operation set with field and value, or with fields, a JSON object of field => value; values, a JSON object of id => value or id => {field: value}, for a day or a person of its own each; or hand_over, where value takes the tasks of from (the filter\'s person when left out) and whoever else is on them stays: "everything of Maya\'s goes to Lucas" is filter {"person": Maya\'s id}, operation hand_over, value Lucas\'s id. Plan items take only ids or values. '
-        . 'A row the person may not give comes back in left_out and is named on the card with its reason: say it in the answer. ';
+        . 'A row the person may not give comes back in left_out and is named on the card with its reason: say it in the answer. ' . ws_ai_tw_guide();
 }
 
 /**

@@ -886,6 +886,8 @@ function ws_ai_pk_seen(&$state, $answer)
         ws_ai_bk_seen($state, $answer);
     }
 
+    ws_ai_tw_seen($state, (array) $answer);
+
     if ((string) ($answer['kind'] ?? '') === 'plan_items') {
         $read = (array) ($answer['read'] ?? array());
 

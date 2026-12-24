@@ -450,6 +450,12 @@ if (!$_POST) {
         return (bool) db_value("SELECT id FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
     };
 
+    // Addresses on another site are fetched into Files once the rows are
+    // written (includes/fn/product_picture_fetch.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    $picture_fetch = ($picture_position !== false) && pg_product_picture_fetch_ready();
+    $picture_fetch_products = array();
+
     // The yes/no columns, by position: a row whose cell in one of them is
     // neither is left out whole and named in the result.
     $flag_positions = array_flip(array_intersect($column_names, pg_products_import_flag_columns()));
@@ -818,7 +824,7 @@ if (!$_POST) {
 
                     // A picture the site cannot show leaves the one it can.
                     if ($picture_position !== false) {
-                        $row_picture = pg_products_import_picture_cell($row[$picture_position], $row_2['image_name'], $picture_base, $picture_exists);
+                        $row_picture = pg_products_import_picture_row($row[$picture_position], $row_2['image_name'], $picture_base, $picture_exists, $picture_fetch, 'pg_product_pictures_fetched');
                         $row[$picture_position] = $row_picture['cell'];
 
                         if ($row_picture['problem'] === 'address') {
@@ -1068,6 +1074,12 @@ if (!$_POST) {
                         $row_changed = true;
                     }
 
+                    // The address takes the main picture's place once fetched;
+                    // a file named instead takes the product off the list.
+                    if ($picture_fetch && pg_products_import_picture_after($product_id, $row_picture, $user['id'])) {
+                        $picture_fetch_products[] = (int) $product_id;
+                    }
+
                     // The row may have switched tracking: rows follow it.
                     if ($stock_locations) {
                         pg_stock_tracking_sync(array($product_id));
@@ -1197,7 +1209,7 @@ if (!$_POST) {
                 }
 
                 if ($picture_position !== false) {
-                    $row_picture = pg_products_import_picture_cell($row[$picture_position], '', $picture_base, $picture_exists);
+                    $row_picture = pg_products_import_picture_row($row[$picture_position], '', $picture_base, $picture_exists, $picture_fetch, 'pg_product_pictures_fetched');
                     $row[$picture_position] = $row_picture['cell'];
 
                     if ($row_picture['problem'] === 'address') {
@@ -1338,6 +1350,10 @@ if (!$_POST) {
                 
                 $product_id = mysqli_insert_id(db::$con);
 
+                if ($picture_fetch && pg_products_import_picture_after($product_id, $row_picture, $user['id'])) {
+                    $picture_fetch_products[] = (int) $product_id;
+                }
+
                 if ($stock_locations && ($stock_positions || ($row_quantity !== null))) {
                     pg_stock_import_write($product_id, $row_stock, $row_quantity);
                 }
@@ -1454,6 +1470,16 @@ if (!$_POST) {
     // history yet), so a file without a price column adds rows for the
     // products it created and leaves the rest.
     pg_price_history_flush();
+
+    // The first portion of the pictures, in the time this request has left;
+    // the general job fetches the rest. The products list says how many wait
+    // and which failed.
+    if ($picture_fetch_products) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+        pg_product_pictures_fetch_run(
+            pg_cron_tick_budget(10, (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)), (int) ini_get('max_execution_time'), microtime(true)),
+            $picture_fetch_products);
+    }
 
     // The converted spreadsheet has done its work. PHP would clear the temp
     // directory eventually; a file of ten thousand products is worth not
