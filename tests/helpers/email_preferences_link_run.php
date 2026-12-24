@@ -24,9 +24,9 @@ define('HOSTNAME_SETTING', 'example.com');
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
-require(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
+require(PG_FUNCTIONS_DIR . '/includes/authentication.php');
 
 echo json_encode(array_map(function ($call) {
 	return call_user_func_array($call[0], $call[1]);
