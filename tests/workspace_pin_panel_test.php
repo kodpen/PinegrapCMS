@@ -45,7 +45,7 @@ function test_workspace_pin_panel_screen_names_the_pin()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
-	pg_assert_true(strpos($source, "api('ws_pin_hide', { channel_id: self.channel.id, message_id: pin.id })") !== false, 'the close button names the pin it closes');
+	pg_assert_true(strpos($source, "api('ws_pin_hide', { channel_id: channel.id, message_id: pin.id })") !== false, 'Hide it for me names the pin it hides');
 	pg_assert_true(strpos($source, "shown: (!message && channel.pin) ? channel.pin.id : 0") !== false, 'Take the pin off names the pin it takes off');
 }
 
