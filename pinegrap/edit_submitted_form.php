@@ -1087,6 +1087,11 @@ if (!$_POST) {
                 }
             }
 
+            // The folder the stored choice files the uploads in, and the files
+            // this save stores: they follow the choice once it is written.
+            $option_folder = pg_submitted_form_option_folder($id, $page_id);
+            $stored_uploads = array();
+
             // Whether this save is the one that completes the record.
             $completed_now = $new_complete && pg_submitted_form_take_complete($id);
 
@@ -1132,6 +1137,7 @@ if (!$_POST) {
                                     continue;
                                 }
 
+                                $stored_uploads[] = $file_id;
                                 $files_changed[] = $field['id'];
                                 $replaced_changes[] = pg_submitted_form_replaced_file($field, $liveform->get_field_value($field['id'] . '_opened'), pg_submitted_form_stored_file($id, $field['id']));
 
@@ -1199,6 +1205,8 @@ if (!$_POST) {
                     }
                 }
             }
+
+            pg_submitted_form_files_follow_option($id, $page_id, $option_folder, $stored_uploads);
 
             if ($restore_revision) {
                 pg_record_revision_restore_files($id, $page_id, $restore_revision, $files_changed);

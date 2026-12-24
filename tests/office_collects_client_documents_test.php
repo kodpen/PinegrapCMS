@@ -77,3 +77,26 @@ function test_client_documents_record_page_names_the_files_to_choose_again()
 
 	pg_assert_true(($told !== false) && ($told < strpos($branch, "header('Location: '")), 'told before the visitor is sent back');
 }
+
+// A choice may name the folder of the form's uploads (one a client): the
+// files that come after the first send are filed there too.
+function test_client_documents_later_files_follow_the_chosen_folder()
+{
+	$files = array(
+		array('id' => 10, 'folder' => 5, 'home' => 5),
+		array('id' => 11, 'folder' => 7, 'home' => 5),
+		array('id' => 12, 'folder' => 9, 'home' => 5),
+	);
+
+	pg_assert_same(array(10 => 7), pg_submitted_form_files_to_move($files, array(10), 7, 7), 'a file added the next day joins the first ones');
+	pg_assert_same(array(10 => 8, 11 => 8), pg_submitted_form_files_to_move($files, array(10), 7, 8), 'a corrected choice takes its files along');
+	pg_assert_same(array(11 => 5), pg_submitted_form_files_to_move($files, array(), 7, 0), 'a choice without a folder: back to the field\'s own');
+	pg_assert_same(array(10 => 7), pg_submitted_form_files_to_move($files, array(), 0, 7), 'the first choice with a folder');
+	pg_assert_same(array(), pg_submitted_form_files_to_move($files, array(), 7, 7), 'a file somebody moved stays where they put it');
+
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$before = strpos($save, 'pg_submitted_form_option_folder(');
+	$after = strpos($save, 'pg_submitted_form_files_follow_option(');
+	pg_assert_true(($before !== false) && ($before < strpos($save, 'pg_submitted_form_save_value(')) && ($after > strpos($save, 'pg_submitted_form_save_value(')), 'read before the answers are written, followed after');
+	pg_assert_contains('pg_submitted_form_files_follow_option(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php'), 'a submission typed in by staff');
+}
