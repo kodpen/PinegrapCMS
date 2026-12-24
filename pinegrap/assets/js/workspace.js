@@ -19980,22 +19980,25 @@
             this.foldAppLines();
         },
 
+        // The day a message is of, cut at midnight in the site's zone like
+        // the time under it (clockText()).
         dayKey: function (message) {
-            var date = new Date(message.timestamp * 1000);
-            return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
+            return window.PGWsDates.text(message.timestamp, 'iso', CFG.timezone);
         },
 
         // The day line over a day's messages: "Thursday 31 December", the
-        // year too when it is not this year's.
+        // year too when it is not this year's, both in the zone of dayKey().
         dayLineText: function (timestamp) {
-            var date = new Date(timestamp * 1000);
             var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+            var year = function (seconds) {
+                return window.PGWsDates.text(seconds, 'iso', CFG.timezone).slice(0, 4);
+            };
 
-            if (date.getFullYear() !== new Date().getFullYear()) {
+            if (year(timestamp) !== year(Date.now() / 1000)) {
                 shape.year = 'numeric';
             }
 
-            return date.toLocaleDateString(CFG.locale || undefined, shape);
+            return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
         appendMessage: function (message, previous, pane) {

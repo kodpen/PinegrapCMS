@@ -21,7 +21,7 @@ description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's
 - A day written in words: the line over a day's messages (`dayLineText()`, "Thursday 31 December").
 
 ## Where does the line over a day's messages cut the days?
-- At midnight in the site's zone (`CFG.timezone`), as the time under a message and `ws_time_label()`'s "Yesterday" do; a person's own zone moves none of them. `dayKey()` is `PGWsDates.text(…, 'iso', CFG.timezone)`, and the line's year is compared with this year in that zone.
+- At midnight in the site's zone (`CFG.timezone`), as the time under a message and `ws_time_label()`'s "Yesterday" do; a person's own zone moves none of them. `dayKey()` is `PGWsDates.text(…, 'iso', CFG.timezone)`, the line `PGWsDates.words()`, and its year is compared with this year in that zone.
 - Symptom: both read the browser's zone, so a message of 23:30 stood under the next day for a reader further east.
 
 ## What else reads the options itself?
