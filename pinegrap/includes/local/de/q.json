@@ -148,6 +148,7 @@
     "Queue: number taken": "Warteschlange: Nummer gezogen",
     "Queued": "In Warteschlange",
     "Queued and campaign e-mails are sent with this address as their return path, written with a + and a code after its name. Delivery failures that come back are recorded and leave the channel; an address that keeps failing gets no more mail. The mail server must deliver such addresses to this mailbox, and the site's sending address must be on the same domain.": "Gesammelte und Kampagnen-E-Mails werden mit dieser Adresse als Rücksendepfad gesendet, geschrieben mit einem + und einem Code nach ihrem Namen. Zurückkommende Zustellfehler werden erfasst und verlassen den Kanal; eine Adresse, die immer wieder fehlschlägt, erhält keine Post mehr. Der Mailserver muss solche Adressen an dieses Postfach zustellen, und die Absenderadresse der Website muss auf derselben Domain liegen.",
+    "Queued and new messages are sent.": "Eingereihte und neue Nachrichten werden gesendet.",
     "Queued behind the job before it": "Hinter dem vorherigen Auftrag eingereiht",
     "Queued for sending": "Zum Senden eingereiht",
     "Queued starts of automation flows": "Eingereihte Starts von Automatisierungsabläufen",
