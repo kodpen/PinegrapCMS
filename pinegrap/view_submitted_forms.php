@@ -374,7 +374,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         // The stored values of this form, by field; a check box group keeps
         // one row per ticked box, joined with commas.
         $values = array();
-        $result = db_q("SELECT form_field_id, data FROM form_data WHERE form_id = ? ORDER BY id", array((string) $form['id'])) or output_error('Query failed.');
+        $result = db_q("SELECT form_field_id, " . pg_submitted_form_answer_text_sql() . " AS data FROM form_data WHERE form_id = ? ORDER BY id", array((string) $form['id'])) or output_error('Query failed.');
 
         while ($row = mysqli_fetch_assoc($result)) {
             $values[(string) $row['form_field_id']][] = (string) $row['data'];

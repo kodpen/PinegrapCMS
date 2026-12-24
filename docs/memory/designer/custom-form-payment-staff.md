@@ -9,7 +9,8 @@ module: form_payments
 
 ## What does the submitted forms list show? (#6406)
 - Once `pg_form_payment_ready()`, `pg_submitted_form_list_source()` reads `forms.order_id`, `forms.paid_at` and adds the Payment column after Status (`pg_submitted_form_list_columns(true)`, kind badge, not sorted, so the kept sort codes stay): `pg_submitted_form_list_payment_badge()`, empty for a record without a fee order. The row adds the cell only when the record has `order_id`, so cells and columns always match.
-- The toolbar's "Unpaid" toggle (shown only once the columns exist) sets the session filter `payment` = `unpaid` / `any`; `pg_submitted_form_list_payment_condition()` adds `pg_form_payment_unpaid_where('forms')` in the simple and the advanced view alike, so Export, Delete All and a whole-list selection follow it.
+- The badge and the filter read how the fee order ended too (`pg_form_payment_ended_sql()`): Refunded or Cancelled, whatever was paid before.
+- The toolbar's "Unpaid" toggle (shown only once the columns exist) sets the session filter `payment` = `unpaid` / `any`; `pg_submitted_form_list_payment_condition()` adds `pg_form_payment_unpaid_where('forms')` (not a cancelled or refunded order) in the simple and the advanced view alike, so Export, Delete All and a whole-list selection follow it.
 
 ## What do the API and webhooks say?
 - Submissions (`api_form_submission_present()`, MCP reads the same schema): `order_number` (string, null until the order is completed or without a fee) and `paid` (boolean, null without a fee), read-only. The select joins `orders` only behind `pg_form_payment_ready()`.

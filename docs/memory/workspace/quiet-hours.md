@@ -9,11 +9,11 @@ module: quiet_hours
 
 ## Where is it set?
 - The "Quiet hours" part in a channel's info panel, after its Notifications choices and the read-aloud check, above Channel settings (`quietHoursPart()` in `workspace.js`), for all the person's channels: Start time, End time (time fields, `pgDateField()`), "Also quiet on the days I do not work", Save, Clear (shown once a range is set), and the line saying what it does. Drawn for a channel the person has joined, once the column is there (`CFG.quiet_hours.ready`, a team member).
-- "From"/"To" are already "Kimden"/"Kime" in Turkish, so the labels are the existing keys "Start time" and "End time".
 
 ## Who sets it?
 - The person, for themselves: from the panel, action `ws_quiet_hours_save` (a `pg_panel_actions()` row), and from their team devices session, `POST /workspace/quiet-hours` (`api-workspace-quiet-hours.md` in `api/`), or by applying a card in their own talk with an assistant (`assistant-plan-writes.md`); all reach `ws_quiet_hours_save()` (`includes/workspace/notify.php`). No manager, no MCP tool, no site-wide default.
 - Saving times the person's waiting Workspace pushes again (`ws_quiet_hours_requeue()`, `pg_quiet_hours_send_after()`): to the end of the range in force, else within the chat delay, so clearing it at night does not hold them to the old end.
+- A changed leave, holiday, working day or zone is followed within 15 minutes: `ws_push_held_look()` in `pg_push_queue_run()` (#19072).
 - `pg_quiet_hours_save_check($viewer, $request)` (pure) refuses a viewer who is not a team member, a request naming another `user_id`, and a bad time (`pg_quiet_hours_input()`: HH:MM, 24-hour, error field `start` or `end`).
 
 ## What is kept?

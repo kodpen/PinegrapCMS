@@ -1733,6 +1733,7 @@
     "Drawing frames": "Dessin des images",
     "Drawing in the galleries and talking about how artists tell a story.": "Dessiner dans les salles et parler de la façon dont les artistes racontent une histoire.",
     "Drawing is paused on this server for a while after a drawing that did not finish. It is tried again by itself; until then pages keep the Default Share Image.": "Le dessin est en pause sur ce serveur pendant un moment après un dessin inachevé. Il est retenté de lui-même ; d’ici là, les pages gardent l’image de partage par défaut.",
+    "Drawing is paused on this server for a while, so no placeholder picture can be made now.": "Le dessin est suspendu un moment sur ce serveur ; aucune image provisoire ne peut donc être créée pour l’instant.",
     "Drawing of the chart": "Dessin du graphique",
     "Drawing of the chart (filled from the chosen Data table)": "Dessin du graphique (rempli depuis le tableau de données choisi)",
     "Drawing revision #{var}…": "Dessin de la révision n° {var}…",

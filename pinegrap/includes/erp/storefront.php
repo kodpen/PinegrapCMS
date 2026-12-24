@@ -304,11 +304,38 @@ function erp_storefront_document_figures($row, $aged, $today, $returned = 0)
 }
 
 /**
+ * The balance the customer reads, and its currency. Pure.
+ *
+ * An account kept in another currency reads in it only while that figure is
+ * the whole of what is owed: it counts the movements made in that currency
+ * alone, so a customer of a euro account who paid in dollars read that they
+ * still owed the euros, beside a statement that said nothing was owed. With
+ * money of another currency on the account, or foreign currencies switched
+ * off (new invoices are then in the base currency), it is the ledger's base
+ * balance, the figure the statement states first.
+ *
+ * @param array  $position  From erp_reconciliation_balance()
+ * @param string $base      erp_base_currency()
+ * @param bool   $fx_on     erp_fx_enabled()
+ * @return array  balance (kurus, signed: positive = the customer owes), currency
+ */
+function erp_storefront_balance($position, $base, $fx_on)
+{
+    $currency = (string) $position['currency'];
+
+    if (!$fx_on || ($currency === '') || ($currency === $base) || ((int) $position['other'] !== 0)) {
+        return array('balance' => (int) $position['base'], 'currency' => $base);
+    }
+
+    return array('balance' => (int) $position['fc'], 'currency' => $currency);
+}
+
+/**
  * The account's figures for the top of the widget.
  *
- * The balance is the ledger's as of today, in the account's own currency when
- * it keeps one (the way the statement letter states it); the overdue total is
- * what the aging module counts late, in the base currency.
+ * The balance is the ledger's as of today, in the currency
+ * erp_storefront_balance() picks; the overdue total is what the aging module
+ * counts late, in the base currency.
  *
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
@@ -319,8 +346,6 @@ function erp_storefront_account_figures($account_id)
     $account_id = (int) $account_id;
     $today = date('Y-m-d');
     $position = erp_reconciliation_balance($account_id, $today);
-    $base = erp_base_currency();
-    $foreign = ($position['currency'] !== '') && ($position['currency'] !== $base);
 
     $overdue = 0;
     $count = 0;
@@ -330,9 +355,7 @@ function erp_storefront_account_figures($account_id)
         $count++;
     }
 
-    return array(
-        'balance' => $foreign ? (int) $position['fc'] : (int) $position['base'],
-        'currency' => $foreign ? $position['currency'] : $base,
+    return erp_storefront_balance($position, erp_base_currency(), erp_fx_enabled()) + array(
         'overdue' => $overdue,
         'overdue_count' => $count,
     );

@@ -35,6 +35,14 @@ $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 // The action is one value; one posted as an array is no action.
 pg_request_single_values(array('erp_action'));
 
+// ?view=openings is the Opening balances screen, for who may write.
+if (!$readonly && (($_GET['view'] ?? '') === 'openings')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    erp_openings_screen($user);
+    exit();
+}
+
 if ($_POST && (($_POST['erp_action'] ?? '') === 'sync_contacts')) {
     validate_token_field();
 
@@ -43,7 +51,7 @@ if ($_POST && (($_POST['erp_action'] ?? '') === 'sync_contacts')) {
     log_activity(lang(array('string' => 'erp accounts were opened for {var:1} contact(s) with orders', 'vars' => (int) $synced['created'])), $_SESSION['sessionusername']);
 
     if ((int) $synced['created'] > 0) {
-        $liveform->add_notice(lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created'])));
+        $liveform->add_notice(lang(array('string' => '{var:1} account(s) opened from contacts with orders.', 'vars' => (int) $synced['created'])) . ' ' . lang('An account opens with nothing owed; what was owed before you started here goes in under Opening balances.'));
     } elseif (empty($synced['long_address'])) {
         $liveform->add_notice(lang('Every contact with an order already has an account.'));
     }
@@ -131,12 +139,13 @@ pg_page_shell([
 
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 ' . (!$readonly ? '<a class="pg-button pg-button-fill" href="add_erp_account.php"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . lang(array('string' => 'Create')) . '</a>' : '') . '
-                ' . (!$readonly ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_accounts_import.php"><i class="bi bi-upload me-1"></i>' . lang('Import CSV') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts_import.php"><i class="bi bi-upload" aria-hidden="true"></i>' . lang('Import CSV') . '</a>' : '') . '
+                ' . (!$readonly ? '<a class="pg-button pg-button-quiet" href="erp_accounts.php?view=openings"><i class="bi bi-journal-plus" aria-hidden="true"></i>' . lang('Opening balances') . '</a>' : '') . '
                 ' . ((!$readonly && ($unlinked_contacts > 0)) ? '
                 <form method="post" action="erp_accounts.php" class="d-inline">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_action" value="sync_contacts" />
-                    <button type="submit" class="btn btn-sm btn-outline theme-secondary" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus me-1"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
+                    <button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang(array('string' => '{var:1} contact(s) have placed orders but have no account. Open an account for each of them from their contact card?', 'vars' => $unlinked_contacts))) . '"><i class="bi bi-person-plus" aria-hidden="true"></i>' . h(lang(array('string' => 'Open accounts for {var:1} contact(s) with orders', 'vars' => $unlinked_contacts))) . '</button>
                 </form>' : '') . '
                 <div class="pg-toolbar-grow"></div>
                 ' . pg_list_table_search_box('erp_accounts') . '

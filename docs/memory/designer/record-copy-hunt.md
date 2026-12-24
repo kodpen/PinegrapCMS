@@ -12,10 +12,11 @@ module: page_copy_parts
 - A product group pasted in the Catalog Manager lost the number in a long name: `commerce/product-group-copy.md`.
 
 ## What read clean?
-- Copies of a product group, folder, menu, region, offer, short link, campaign profile, e-mail design, calendar event, Workspace task (screen and API), personal plan and volunteer week.
+- Copies of a product group, menu, region, offer, short link, campaign profile, e-mail design, calendar event, Workspace task (screen and API), personal plan and volunteer week.
 - ERP Copy screens and recurring invoices and expenses: new number, today's date, no payment or e-document id.
 - Kept flow, roadmap, scheduled action and application criteria templates.
 - Site translations are keyed by the text, so a copy that keeps its texts keeps them.
+- A folder's copy: its pages lead to one another since #19084 (`copied-pages-links.md`).
 
 ## What was left, and why?
 - A timed short link that has ended is copied with its end date; the copy keeps the time on purpose.

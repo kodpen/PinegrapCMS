@@ -157,14 +157,14 @@ function pg_design_template_event_times($item, $now)
 
 /**
  * Whether the site has a calendar event still to come: one that ends now or
- * later, or one that repeats.
+ * later (one stored without an end ends as it starts), or one that repeats.
  *
  * @param int $now
  * @return bool|null null when the query failed
  */
 function pg_design_template_events_site_has_upcoming($now)
 {
-    $result = db_q("SELECT 1 FROM calendar_events WHERE (end_time >= ?) OR (recurrence = 1) LIMIT 1", array(date('Y-m-d H:i:s', (int) $now)));
+    $result = db_q("SELECT 1 FROM calendar_events WHERE (GREATEST(start_time, end_time) >= ?) OR (recurrence = 1) LIMIT 1", array(date('Y-m-d H:i:s', (int) $now)));
     if (!$result) {
         return null;
     }
