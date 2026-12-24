@@ -220,7 +220,6 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 		$columns = array_keys(_card_to_be_charged_order());
 		$db = new PDO('sqlite::memory:');
 		$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-		$db->sqliteCreateFunction('UNIX_TIMESTAMP', 'time', 0);
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT, last_modified_timestamp INT)');
 
 		foreach ($samples as $id => $sample) {
@@ -252,8 +251,8 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 			pg_assert_same($samples[(int) $row['id']][1], $row['word'], 'the search word of ' . $row['id']);
 		}
 
-		$db->exec(str_replace('orders.', '', pg_order_unmark_paid_sql(3)));
-		$db->exec(str_replace('orders.', '', pg_order_unmark_paid_sql(7)));
+		$db->exec(str_replace(array('orders.', 'UNIX_TIMESTAMP()'), array('', '0'), pg_order_unmark_paid_sql(3)));
+		$db->exec(str_replace(array('orders.', 'UNIX_TIMESTAMP()'), array('', '0'), pg_order_unmark_paid_sql(7)));
 		pg_assert_same(array(3), $ids('id IN (3, 7) AND paid_at = 0'), 'only a card charged by hand is put back');
 	});
 }
