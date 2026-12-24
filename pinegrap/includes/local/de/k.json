@@ -33,6 +33,7 @@
     "Keep Original And Save": "Original behalten und speichern",
     "Keep a Telescope Night Free": "Einen Teleskopabend kostenlos halten",
     "Keep a berth": "Liegeplatz sichern",
+    "Keep a copy of data/config.php with your backups: a backup of the database alone cannot open the stored secrets.": "Bewahren Sie eine Kopie von data/config.php bei Ihren Backups auf: Ein Backup der Datenbank allein kann die gespeicherten Geheimnisse nicht öffnen.",
     "Keep a copy of each answer in the mailbox's sent folder": "Eine Kopie jeder Antwort im Ordner „Gesendet“ des Postfachs ablegen",
     "Keep a daily summary before records are removed": "Vor dem Löschen der Datensätze eine Tageszusammenfassung behalten",
     "Keep a daily summary of every day": "Für jeden Tag eine Tageszusammenfassung behalten",
