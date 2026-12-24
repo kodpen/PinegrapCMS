@@ -91,7 +91,8 @@ function pg_waiting_join_input($post, $place, $ask_priority = false, $takes_book
 /**
  * Whether a press of Take a number repeats the one before: the number this
  * browser (or kiosk) took a moment ago for the same service still waits.
- * Then that number is given again instead of a second one: two presses, or a form sent again, never take two. Pure but for the zone.
+ * Then that number is given again instead of a second one: two presses,
+ * or a form sent again, never take two. Pure but for the zone.
  *
  * @param array|null $kept    the number held in the session, as its row
  * @param string     $service the service asked for now
