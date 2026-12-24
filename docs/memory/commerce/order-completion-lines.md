@@ -9,7 +9,7 @@ module: order_completion
 - Fed by the line (an order item joined to its product) and the order's values and ids from the completion's context, never the session. `$variable_fields` and the product forms are reset per line.
 
 ## Which functions? (#2713)
-- `pg_order_complete_line_stock($line, &$stock_left, $actor)`, `_line_reservation($line, $contact_id)`, `_line_membership($line, $contact_id, $reference_code)` (`order-access-contact.md`), `_line_folder_access($line, $user_id)`. Pure: `pg_order_extended_until()`, `pg_order_folder_access_extends()`.
+- `pg_order_complete_line_stock($line, $actor)`, `_line_reservation($line, $contact_id)`, `_line_membership($line, $contact_id, $reference_code)` (`order-access-contact.md`), `_line_folder_access($line, $user_id)`. Pure: `pg_order_extended_until()`, `pg_order_folder_access_extends()`.
 
 ## How are gift cards issued? (#2740)
 - `pg_order_complete_line_gift_cards($line, $order_id, $created_user_id, $actor)` (#2740): one card per unit (at most 100) worth the line's price, from that unit's `order_item_gift_cards` row, and its `gift_card_ordered` e-mail campaign. A request without a visitor passes 0 and ''. Pure: `pg_order_gift_card_count()`, `pg_order_gift_card_expiration()` (validity days from the delivery date, else from today), `pg_order_gift_card_send_time()` (noon of the delivery date, else at once).

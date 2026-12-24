@@ -55,8 +55,7 @@ function test_bundle_sale_takes_components()
 }
 
 // The checkout's stock stage hands a bundle line to pg_bundle_take_stock()
-// with source checkout and the shared $stock_left, and returns before the
-// line's own decrement.
+// with the sale's source, and returns before the line's own take.
 function test_bundle_checkout_stock_stage_routes_a_bundle()
 {
 	$body = bundle_checkout_test_function_body(bundle_checkout_test_source('includes/fn/order_completion.php'), 'pg_order_complete_line_stock');
@@ -64,8 +63,8 @@ function test_bundle_checkout_stock_stage_routes_a_bundle()
 	pg_assert_true($body !== '', 'pg_order_complete_line_stock() found');
 
 	$route = strpos($body, 'pg_bundle_sale_takes_components(');
-	$take = strpos($body, "pg_bundle_take_stock(\$line['order_item_id'], \$product_id, \$line['quantity'], \$source, \$stock_left, \$location_id);");
-	$decrement = strpos($body, 'UPDATE products SET inventory_quantity');
+	$take = strpos($body, "pg_bundle_take_stock(\$line['order_item_id'], \$product_id, \$line['quantity'], \$source, \$location_id);");
+	$decrement = strpos($body, 'pg_stock_order_take(');
 
 	pg_assert_true($route !== false, 'the line is routed');
 	pg_assert_true($take !== false, 'a bundle line takes its components with the sale\'s source');

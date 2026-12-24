@@ -8,9 +8,9 @@
  * and the writers that work on the total (marketplace orders, ERP,
  * Workspace: pg_stock_total_write()).
  *
- * A site without locations takes none of these paths: each caller keeps its
- * own statement on products.inventory_quantity, so its writes are the ones
- * it made before. With locations every change goes through
+ * A site without locations takes none of these paths: an order's take is one
+ * statement on products.inventory_quantity (pg_stock_order_take()), the other
+ * callers keep their own. With locations every change goes through
  * pg_stock_change() (includes/fn/stock_locations.php), which keeps the
  * product's total as the sum of its rows.
  *
@@ -130,27 +130,6 @@ function pg_stock_taken_record($table, $id, $taken)
     }
 
     db("UPDATE " . $table . " SET stock_taken = '" . max(0, (int) $taken) . "' WHERE id = '" . (int) $id . "'");
-}
-
-/**
- * What a sale took from the stock: with stock locations what the location
- * gave ($given); without them the smaller of the stock before and what was
- * asked, the unsigned column stopping at 0. A later line of the same
- * product passes the stock the line before left, so each line records its
- * own share. Pure.
- *
- * @param int      $before the stock before this line
- * @param int      $asked  units the line asked for
- * @param int|null $given  units the location gave, null without locations
- * @return int
- */
-function pg_stock_taken_of($before, $asked, $given = null)
-{
-    if ($given !== null) {
-        return max(0, (int) $given);
-    }
-
-    return max(0, min((int) $before, (int) $asked));
 }
 
 /**
@@ -676,25 +655,12 @@ function pg_order_restore_stock_line($order_log_number, $taken, $short, $closed 
 }
 
 /**
- * How many units a restore takes again for a row a cancel put back: the
- * smaller of what was put back and the stock now, never below 0. Pure.
- *
- * @param mixed $returned the row's stock_returned
- * @param int   $stock    units the product has now (at the order's location)
- * @return int
- */
-function pg_stock_take_again_amount($returned, $stock)
-{
-    return max(0, min(max(0, (int) $returned), (int) $stock));
-}
-
-/**
  * Take again what a cancel put back, for a cancelled order that is
  * restored: every line and bundle component with stock_returned above 0
- * takes pg_stock_take_again_amount() at the order's location, raises
- * stock_taken by it and clears stock_returned. It works on the stored
- * component rows, so a bundle edited since the sale changes nothing. A
- * product that stopped tracking stock, or became a bundle, takes nothing and
+ * takes it at the order's location as far as the stock holds
+ * (pg_stock_order_take()), raises stock_taken by what it got and clears
+ * stock_returned. It works on the stored component rows, so a bundle edited
+ * since the sale changes nothing. A product that stopped tracking stock, or became a bundle, takes nothing and
  * is not short (pg_stock_row_moves_stock()).
  *
  * @param int    $order_id
@@ -750,26 +716,14 @@ function pg_order_stock_take_again($order_id, $source)
         $table = ($row['row_table'] === 'order_item_components') ? 'order_item_components' : 'order_items';
         $product_id = (int) $row['product_id'];
         $returned = max(0, (int) $row['stock_returned']);
-        $taken = 0;
-        $location = null;
-        $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
+        $take = array('taken' => 0, 'before' => 0, 'location' => null);
 
         if (pg_stock_row_moves_stock($row['inventory'], $row['bundle'])) {
-            $sale = pg_stock_sale_take($product_id, $returned, $location_id, $reason, $ref);
-
-            if ($sale === null) {
-                $taken = pg_stock_take_again_amount($returned, $before);
-
-                if ($taken > 0) {
-                    db("UPDATE products SET inventory_quantity = GREATEST(0, CAST(inventory_quantity AS SIGNED) - " . $taken . ") WHERE id = '" . $product_id . "'");
-                }
-            } else {
-                $taken = (int) $sale['taken'];
-                $location = $sale['location'];
-            }
-
-            $result['short'] += $returned - $taken;
+            $take = pg_stock_order_take($product_id, $returned, $location_id, $reason, $ref);
+            $result['short'] += $returned - $take['taken'];
         }
+
+        $taken = $take['taken'];
 
         db("UPDATE " . $table . "
             SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = NULL
@@ -797,7 +751,7 @@ function pg_order_stock_take_again($order_id, $source)
                 'product_id' => $product_id));
         }
 
-        pg_product_stock_changed($product_id, $before, null, $source, $location);
+        pg_product_stock_changed($product_id, $take['before'], null, $source, $take['location']);
     }
 
     return $result;
@@ -1161,16 +1115,18 @@ function pg_stock_change_from_row($product_id, $location_id, $delta_for, $reason
 
 /**
  * Take a sale's units off a product at the order's location. Answers null
- * when the site has no locations: the caller then runs its own decrement of
- * the total, as before. A location closed to sale gives none, whatever the
- * reason: a restored order names a person's one.
+ * when the site has no locations: pg_stock_order_take(), which every seller
+ * calls, then lowers the total itself. A location closed to sale gives none,
+ * whatever the reason: a restored order names a person's one.
  *
  * @param int    $product_id
  * @param int    $quantity
  * @param int    $location_id 0 = the default location
  * @param string $reason      checkout, local_sale or marketplace
  * @param string $ref         the order number or id
- * @return array|null taken (units), location (id, name, quantity left there)
+ * @return array|null taken (units), total_before (the product's stock before
+ *                    it, null for a refused write), location (id, name,
+ *                    quantity left there)
  */
 function pg_stock_sale_take($product_id, $quantity, $location_id, $reason, $ref = '')
 {
@@ -1191,13 +1147,89 @@ function pg_stock_sale_take($product_id, $quantity, $location_id, $reason, $ref 
     $rows = pg_stock_rows($product_id);
 
     return array(
-        'taken'    => $taken,
-        'location' => array(
+        'taken'        => $taken,
+        'total_before' => $result['total_before'],
+        'location'     => array(
             'id'       => $location_id,
             'name'     => pg_stock_location_name($location_id),
             'quantity' => isset($rows[$location_id]) ? (int) $rows[$location_id] : 0,
         ),
     );
+}
+
+/**
+ * The statement that takes a sale's units off a product's total, down to 0,
+ * and hands back the stock it found: LAST_INSERT_ID(value) keeps the value
+ * for this connection alone, so what was taken is read from the write and
+ * not from a SELECT another order can come between. It needs no transaction,
+ * so it holds on a MyISAM table too. A product that tracks no stock, or has
+ * none left, matches no row. Pure.
+ *
+ * @param int $product_id
+ * @param int $units
+ * @return string
+ */
+function pg_stock_order_take_sql($product_id, $units)
+{
+    return "UPDATE products
+        SET inventory_quantity = LAST_INSERT_ID(inventory_quantity) - LEAST(inventory_quantity, " . max(0, (int) $units) . ")
+        WHERE (id = '" . (int) $product_id . "') AND (inventory = '1') AND (inventory_quantity > 0)";
+}
+
+/**
+ * Take an order's units off a tracked product: the one take of every seller
+ * (checkout, counter sale, API order, renewal, marketplace import, a
+ * bundle's components, a restored order). What it answers comes from the
+ * write itself, so of two orders for the last piece one took 1 and the other
+ * 0, and their cancels give back one.
+ *
+ * Without stock locations one statement lowers the total
+ * (pg_stock_order_take_sql()); with them the units come off the order's
+ * location only (pg_stock_sale_take()). Each take is a write of its own, so
+ * two orders that take the same products in another order never wait for
+ * each other.
+ *
+ * @param int    $product_id
+ * @param int    $units       units the line asks for
+ * @param int    $location_id 0 = the default location
+ * @param string $reason      a key of pg_stock_reasons(), for the stock move
+ * @param string $ref         the order number, kept on the stock move
+ * @return array taken (units, 0 for an untracked product or none left),
+ *               before (the product's stock this take found), location (id,
+ *               name, quantity left there; null without locations)
+ */
+function pg_stock_order_take($product_id, $units, $location_id, $reason, $ref = '')
+{
+    $product_id = (int) $product_id;
+    $units = max(0, (int) $units);
+    $none = array('taken' => 0, 'before' => 0, 'location' => null);
+
+    if (($product_id <= 0) || ($units === 0)) {
+        return $none;
+    }
+
+    if (pg_stock_has_locations()) {
+        $now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+
+        if (!$now || ((string) $now['inventory'] !== '1') || ((int) $now['inventory_quantity'] <= 0)) {
+            return $none;
+        }
+
+        $sale = pg_stock_sale_take($product_id, $units, $location_id, $reason, $ref);
+
+        return array('taken' => (int) $sale['taken'], 'before' => (int) $sale['total_before'], 'location' => $sale['location']);
+    }
+
+    db(pg_stock_order_take_sql($product_id, $units));
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return $none;
+    }
+
+    // The value LAST_INSERT_ID() was given in the statement above.
+    $before = (int) mysqli_insert_id(db::$con);
+
+    return array('taken' => pg_stock_sale_amount($units, $before), 'before' => $before, 'location' => null);
 }
 
 /**

@@ -1528,11 +1528,6 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // The event tickets the lines made, for the tickets mail.
     $tickets = 0;
 
-    // The stock each product was left with by the rows above, so a product
-    // that comes twice (two recipients) announces its second row from what
-    // the first one left, not from the stock read before the loop.
-    $stock_left = array();
-
     // The location the order takes its units from, stored on the order (0
     // and nothing written when the site keeps no stock per location).
     $stock_location_id = pg_stock_order_location_save($order_id);
@@ -1556,7 +1551,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
-        pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
+        pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 
         // The units the line took are no longer held: kept until the end of
         // the completion they were counted twice (off the stock and as held)
@@ -2524,23 +2519,15 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  * (pg_product_stock_changed(): updated_since stamp, inventory.changed,
  * stock.low on the crossing, the marketplace queue).
  *
- * The first line of a product reads its stock again right before the
- * decrement (the line was read before the payment, and a sale or restock
- * made meanwhile would otherwise be the 'before' the stock.low crossing is
- * decided from); a later line of the same product (another recipient)
- * carries on from what the line above left, kept in $stock_left.
+ * What the line took and the stock it found come from the write itself
+ * (pg_stock_order_take()): the line was read before the payment, and a sale
+ * or restock made meanwhile, also in the same moment, is not counted from
+ * the old level. With stock per location the units come off the order's
+ * location only; the total and the out-of-stock flag follow from the rows.
  *
  * @param array  $line       an order line joined to its product: order_item_id,
  *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * With stock per location the units come off the order's location only
- * (pg_stock_sale_take()); the total and the out-of-stock flag follow from
- * the rows.
- *
- * @param array  $line       an order line joined to its product: order_item_id,
- *                           product_id, product_name, short_description,
- *                           quantity, inventory, inventory_quantity
- * @param array  $stock_left product id => stock left, carried between lines
+ *                           quantity
  * @param string $actor      user name on the out-of-stock notification
  * @param int    $location_id the order's location, 0 without locations
  * @param string $ref        the order number, kept on the stock move
@@ -2548,7 +2535,7 @@ function pg_order_folder_access_running_end($rights, $expiration_date)
  *                           source the stock move and the announcement carry
  * @return void
  */
-function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $location_id = 0, $ref = '', $source = 'checkout')
+function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $ref = '', $source = 'checkout')
 {
     $product_id = $line['product_id'];
 
@@ -2556,54 +2543,19 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
     // sold with (includes/fn/bundles.php); its own cached stock follows from
     // the refresh the components' announcements run.
     if (pg_bundle_sale_takes_components($product_id, $line['order_item_id'] ?? 0, pg_bundle_ids_among(array($product_id)))) {
-        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $stock_left, $location_id);
+        pg_bundle_take_stock($line['order_item_id'], $product_id, $line['quantity'], $source, $location_id);
         return;
     }
 
-    $inventory = $line['inventory'];
-    $inventory_quantity = $line['inventory_quantity'];
-
-    if (isset($stock_left[$product_id])) {
-        $inventory = 1;
-        $inventory_quantity = $stock_left[$product_id];
-    } else {
-        $stock_now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
-
-        if ($stock_now) {
-            $inventory = $stock_now['inventory'];
-            $inventory_quantity = $stock_now['inventory_quantity'];
-        }
-    }
+    $take = pg_stock_order_take($product_id, $line['quantity'], $location_id, $source, $ref);
 
     // The line keeps what its sale took (stock_taken), so a cancel puts back
     // only that. An untracked product took nothing and records 0, so a
     // cancel after tracking is switched on puts nothing back; NULL is left
     // for lines from before the column.
-    if ($inventory != 1) {
-        pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), 0);
-        return;
-    }
+    pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), $take['taken']);
 
-    $order_item_id = (int) ($line['order_item_id'] ?? 0);
-
-    if ($inventory_quantity <= 0) {
-        pg_stock_taken_record('order_items', $order_item_id, 0);
-        return;
-    }
-
-    $sale = pg_stock_sale_take($product_id, $line['quantity'], $location_id, $source, $ref);
-
-    if ($sale === null) {
-        db_q("UPDATE products SET inventory_quantity = (inventory_quantity - ?) WHERE id = ?",
-            array((string) $line['quantity'], (string) $product_id)) or output_error('Query failed.');
-    }
-
-    // Without locations the unsigned column stops at 0, so the sale took at
-    // most what was there; with them, what the location gave.
-    pg_stock_taken_record('order_items', $order_item_id, pg_stock_taken_of($inventory_quantity, $line['quantity'], ($sale === null) ? null : $sale['taken']));
-
-    if (($sale !== null) && ($sale['taken'] === 0)) {
-        // The location has none left: nothing is taken from another one.
+    if ($take['taken'] === 0) {
         return;
     }
 
@@ -2634,12 +2586,12 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
     // Queued, not sent: a completion never waits on somebody else's server.
     // The stock left is read back, because the decrement happened in the
     // UPDATE.
-    $stock_left[$product_id] = pg_product_stock_changed(
+    pg_product_stock_changed(
         $product_id,
-        (int) $inventory_quantity,
+        $take['before'],
         null,
         $source,
-        ($sale === null) ? null : $sale['location']);
+        $take['location']);
 }
 
 /**
