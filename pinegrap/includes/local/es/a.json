@@ -9793,6 +9793,7 @@
     "a record": "un registro",
     "a reserved address": "una dirección reservada",
     "a sales quote": "una cotización de venta",
+    "a sample shipping method": "un método de envío de ejemplo",
     "a scheduled action that is gone": "una acción programada que ya no existe",
     "a scheduled message was changed in #{var:1}": "se cambió un mensaje programado en #{var:1}",
     "a scheduled message was deleted in #{var:1}": "se eliminó un mensaje programado en #{var:1}",
