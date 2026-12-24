@@ -11,7 +11,7 @@ module: custom_form_steps, custom_form_outputs, submitted_form_list_edit
 - Staff could not save, complete or add an application whose required fields a rule had hidden ("Which allergy? is required." after "No"): a wrong birth date stayed. `pg_submitted_form_rule_hidden()` (`includes/forms/submitted_form_form.php`) reads the form's rules with the answers being saved; Edit Submitted Form, Add Submitted Form, the list's Complete and the API ask it. A new check of required fields asks it too.
 - A form sent back named only the refused file; the others were gone as well, and an optional photo was missing from the next try without a word. `pg_cf_files_again_message()` names them above the form, classic and designed.
 - The same after a reload of a stepped form: the browser draft keeps each file's name (never the file), and the line `data-pg-step-files` under the step titles asks for it until the box holds one.
-- A contact with only a last name read "[No Name]" on the Submitted Forms list and on Edit Submitted Form: `CONCAT()` with a NULL is NULL. It is `TRIM(CONCAT_WS(' ', …))`.
+- A contact with only a last name read "[No Name]" on the Submitted Forms list and on Edit Submitted Form: `CONCAT()` with a NULL is NULL. Both screens name it with `pg_person_name()` (#20214).
 - Edit Submitted Form on paper read "No file chosen" for a document that is there: buttons are not printed. The file's name is printed, the box to replace it is not.
 
 ## What read clean?
