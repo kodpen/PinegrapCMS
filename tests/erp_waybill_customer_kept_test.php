@@ -58,6 +58,7 @@ function log_activity($text, $user = '') {}
 function prepare_form_data_for_output($value) { return $value; }
 function waf_table_has_column($table, $column) { return $GLOBALS['has_copy'] || (strpos($column, 'account_') !== 0); }
 function pg_config_text($name) { return ''; }
+function pg_tr_held_language() { return ''; }
 function pg_request_row_values($row) { return is_array($row) ? array_filter($row, 'is_scalar') : array(); }
 function pg_geo_country_label_site($code) { return ($code === 'AT') ? 'Austria' : (string) $code; }
 function erp_db_error() { return 'stopped'; }

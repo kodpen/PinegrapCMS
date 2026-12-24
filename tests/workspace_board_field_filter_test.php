@@ -200,7 +200,7 @@ function el(tag, className, text) {
 	Object.defineProperty(node, 'textContent', { get: function () { return node.own + node.children.map(function (kid) { return kid.textContent; }).join(''); }, set: function (text) { node.own = text; } });
 	return node;
 }
-var window = { PGWsKit: { el: el, icon: function (name, more) { return el('i', name + ' ' + (more || '')); },
+var window = { addEventListener: function () {}, PGWsKit: { el: el, icon: function (name, more) { return el('i', name + ' ' + (more || '')); },
 	avatar: function () { return el('span', 'avatar'); },
 	t: function (key, one, two) { return (key === 'tf_named') ? one + ': ' + two : key; } } };
 JS
