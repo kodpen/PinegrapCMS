@@ -262,7 +262,7 @@ function test_products_import_names_the_reason_a_row_is_left_out()
 	pg_assert_contains("if (\$row_read['too_large']) {\n                    \$rows_price_too_large[] = ", $source, 'a price above the top has its own list');
 	pg_assert_contains('is too large (at most {var:1}): {var:2}.', $source, 'and says the top');
 	pg_assert_contains('pg_money_text(PG_PRODUCT_PRICE_MAX / 100', $source, 'the top in the base currency');
-	pg_assert_contains("\$decimals_problem = pg_products_import_row_decimals_problem(\$row, \$decimal_positions);", $source, 'the decimal cells say why');
+	pg_assert_contains("\$decimals_problem = pg_products_import_row_decimals_problem(\$row, \$decimal_positions, \$measure_units);", $source, 'the decimal cells say why');
 	pg_assert_contains("if (\$decimals_problem === 'too_large') {", $source, 'a weight or size above the top has its own list');
 	pg_assert_contains('a weight, length, width or height in them is too large: {var:1}.', $source, 'and its own message');
 	pg_assert_contains("if (pg_products_import_quantity_refusal(\$quantity_cell) === 'not_whole') {", $source, 'a stock cell says why');

@@ -48,7 +48,7 @@ function api_return_action_fields() {
 		'receive' => array(),
 		'close'   => array(),
 		'give_back' => array(),
-		'refund'  => array('amount', 'method', 'reference')
+		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere')
 	);
 
 }
@@ -311,7 +311,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$fields = api_return_action_fields();
 
-	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference') as $field) {
+	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere') as $field) {
 
 		if (array_key_exists($field, $params) && !in_array($field, $fields[$action], true)) {
 
@@ -482,7 +482,8 @@ function api_return_action_check($row, $params, $context = array()) {
 			$options = array(
 				'amount'    => $amount,
 				'method'    => $method,
-				'reference' => ($method === 'manual') && isset($params['reference']) ? (string)$params['reference'] : ''
+				'reference' => ($method === 'manual') && isset($params['reference']) ? (string)$params['reference'] : '',
+				'money_elsewhere' => !empty($params['confirm_money_elsewhere'])
 			);
 
 			break;
@@ -520,6 +521,9 @@ function api_return_write_refuse($code, $message) {
 
 		case 'order_cancelled':
 			api_fail(409, 'refund_order_cancelled', $message);
+
+		case 'money_elsewhere':
+			api_fail(409, 'refund_money_elsewhere', $message, 'confirm_money_elsewhere');
 
 		case 'amount':
 		case 'amount_exceeds':
@@ -586,6 +590,24 @@ function api_returns_update($params) {
 		}
 
 		api_fail($checked['http'], $checked['code'], $checked['message'], $checked['field']);
+
+	}
+
+	// A rehearsal hears that the money pays another invoice, too. The refund
+	// itself asks again under its locks.
+	if (($checked['to'] === 'refunded') && api_dry_run_requested()) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
+		$split = pg_return_refund_split($checked['options']['method'], $checked['options']['amount'], $context['plan']['remaining'], $context['plan']['gift_card_owed']);
+
+		$elsewhere = pg_refund_elsewhere((int)$row['order_id'], ($split === null) ? 0 : (int)$split['payment']);
+
+		if (pg_refund_elsewhere_asks($elsewhere, $checked['options']['money_elsewhere'])) {
+
+			api_return_write_refuse('money_elsewhere', pg_refund_elsewhere_text($elsewhere));
+
+		}
 
 	}
 

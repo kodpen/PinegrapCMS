@@ -17513,6 +17513,12 @@ const StyleDesigner = (function () {
             { __gift_card_code: '************5678', __gift_card_amount: '₺40,00', __gift_card_balance: '₺0,00', __gift_card_remove_url: '#' },
             { __gift_card_code: '************9012', __gift_card_amount: '₺10,00', __gift_card_balance: '₺90,00', __gift_card_remove_url: '#' }
         ],
+        // The second line of the sample order again: an item that may go to
+        // the address, under the card's restricted one. Its amount is read when
+        // the row is drawn, in the currency known by then.
+        'shipping.items': [
+            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '' }
+        ],
         'cart.offers': [
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
         ],
@@ -18803,6 +18809,12 @@ const StyleDesigner = (function () {
                     var _opSample = _sdOrderPreviewSectionSample(_sec, doc);
                     if (_opSample) _hint = _opSample;
                 }
+                // The items of a Shipping Method's recipient, likewise
+                // (_sdShippingMethodSectionSample()).
+                if (!_hasChildren && _getSystemWidgetRegionType(node) === 'shipping_method') {
+                    var _smSample = _sdShippingMethodSectionSample(_sec, doc);
+                    if (_smSample) _hint = _smSample;
+                }
                 if (_hint) {
                     // Canvas decoration: never part of a text edit, never
                     // read back into the node's text.
@@ -20075,9 +20087,9 @@ const StyleDesigner = (function () {
     }
 
     // The record statistics a form list can order by (the detail page's
-    // counters and the record's newest activity); the same list as
-    // pg_sw_form_order_counters() (includes/fn/widgets.php).
-    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time'];
+    // counters, the record's newest activity and its star rating); the same
+    // list as pg_sw_form_order_counters() (includes/fn/widgets.php).
+    var _SW_FORM_ORDER_COUNTERS = ['number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average'];
 
     // Preview values for the system fields of a submitted form and for the
     // account fields beside them. Without these a reference code would fall
@@ -20091,6 +20103,8 @@ const StyleDesigner = (function () {
         return part ? last : words.join(' ');
     }
     var _SD_STANDARD_FIELD_PREVIEWS = {
+        // The items of the Shipping Method's recipient, as its list draws them.
+        __recipient_items_count: '2',
         reference_code:                'ABC123XYZ',
         complete:                      _sdT('Complete'),
         address_name:                  'sample-record',
@@ -32990,6 +33004,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Recipients to ship to'), type: 'loop_area', icon: 'bi-people', extra: { listSource: 'checkout.ship_tos' } },
                 { label: _sdT('Items of the recipient'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'checkout.lines' } },
                 { label: _sdT('Gift cards of the item'), type: 'loop_area', icon: 'bi-gift', extra: { listSource: 'checkout.line_gift_cards' } },
+                { label: _sdT('Items of the recipient'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'shipping.items' } },
                 { label: _sdT('Sub-items of a menu item'), type: 'loop_area', icon: 'bi-diagram-3', extra: { listSource: 'menu.children' } },
                 { label: _sdT('Entries of a folder'), type: 'loop_area', icon: 'bi-folder2', extra: { listSource: 'folder_view.children' } },
                 { label: _sdT('Passkeys of the member'), type: 'loop_area', icon: 'bi-fingerprint', extra: { listSource: 'security.passkeys' } },
@@ -46228,6 +46243,7 @@ const StyleDesigner = (function () {
             'checkout.ship_tos':  _sdT('One row for every recipient with items in the order: where it ships, how and when. Put a list of the recipient\'s items inside the row.'),
             'checkout.lines':     _sdT('One row for every item of the recipient the row stands in: outside a list of recipients, the items that ship nowhere. Put a list of the item\'s gift cards inside the row.'),
             'checkout.line_gift_cards': _sdT('One row for every gift card of the item the row stands in that has a recipient.'),
+            'shipping.items':     _sdT('One row for every item sent to the recipient of the page. One that cannot go to the address carries the reason and a link that removes it from the cart.'),
             'security.passkeys':  _sdT('One row for every passkey of the signed-in member, oldest first. Put a form holding a Rename or Remove button in the row: the button carries its passkey.'),
             'menu.children':      _sdT('One row for every item under the menu item of the row it stands in, as the visitor may see them; outside the loop the top-level items. Put another list inside its row for the level below. The items are edited under Menus.'),
             'folder_view.children': _sdT('One row for every entry of the folder of the row it stands in, as the visitor may see them: its folders, then its pages, then its files; outside the loop the entries of the page\'s folder. Put another list inside a folder\'s row for the level below.'),
@@ -46886,6 +46902,7 @@ const StyleDesigner = (function () {
                         html += '<option value="number_of_comments"' + (selected === 'number_of_comments' ? ' selected' : '') + '>' + esc(_sdT('Number of Comments')) + '</option>';
                         html += '<option value="recent_views"'       + (selected === 'recent_views'       ? ' selected' : '') + '>' + esc(_sdT('Views in recent days')) + '</option>';
                         html += '<option value="newest_activity_date_and_time"' + (selected === 'newest_activity_date_and_time' ? ' selected' : '') + '>' + esc(_sdT('Newest Activity Date & Time')) + '</option>';
+                        html += '<option value="comment_rating_average"' + (selected === 'comment_rating_average' ? ' selected' : '') + '>' + esc(_sdT('Average star rating')) + '</option>';
                         html += '</optgroup>';
                         if (_ff.length) {
                             html += '<optgroup label="' + esc(_sdT('Form fields')) + '">';
@@ -53659,7 +53676,8 @@ const StyleDesigner = (function () {
             ['__recipient_zip',              _sdT('Zip / Postal Code')],
             ['__recipient_country',          _sdT('Country')],
             ['__requested_arrival_date',     _sdT('Requested arrival date')],
-            ['__no_shipping_methods_message', _sdT('Why no shipping method can be offered')]
+            ['__no_shipping_methods_message', _sdT('Why no shipping method can be offered')],
+            ['__recipient_items_count',      _sdT('Number of items')]
         ]},
         { label: _sdT('Shipping Method (loop_area)'), tokens: [
             ['__shipping_method_name',        _sdT('Shipping method name')],
@@ -54755,6 +54773,7 @@ const StyleDesigner = (function () {
         if (kind === 'data_view') return _sdDataViewOpens(node, _sdSystemWidgetCfgOf(node)) ? _sdDataViewOpenRow() : '';
         if (_sdOrderPreviewOpens(kind, section)) return _sdOrderPreviewOpenRow();
         if (_sdCartOpens(kind, section)) return _sdCartOpenRow();
+        if (_sdShippingMethodOpens(kind, section)) return _sdShippingMethodOpenRow();
         if (_sdAccountOpens(kind, section)) {
             return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
                     '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
@@ -56045,6 +56064,88 @@ const StyleDesigner = (function () {
         var hit = _sdAnyParent(node);
         if (hit && hit.sid) _sharedDirty[hit.sid] = true;
         return node;
+    }
+
+    // ── Shipping Method: the recipient's items ───────────────────────────
+    // The elements that take the section recipient_items' place when it is
+    // opened (pg_sm_part()): the list group around a list of the items.
+    /* @pg-site-output */
+    function _sdShippingMethodPart(section) {
+        if (section !== 'recipient_items') return [];
+        var bound = function (tag, cls, name, token) { return _sdPartEl(tag, cls, name, { _bindings: { text: token } }); };
+        return [_sdPartEl('ul', 'list-group pg-sm-items', _sdT('Items of the recipient'),
+            _sdPartWhen('__recipient_items_count', 'gt', '0'), [
+                createNode('loop_area', { source: 'shipping.items' }, [
+                    _sdPartEl('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2', _sdT('Item'), {}, [
+                        _sdPartEl('span', '', _sdT('Product'), {}, [
+                            bound('span', '', _sdT('Name'), '__item_short_description'),
+                            _sdPartSentence('span', 'text-muted', _sdT('Quantity'), '× {var:1}', '__item_qty')
+                        ]),
+                        bound('span', 'fw-semibold text-nowrap', _sdT('Amount'), '__item_total'),
+                        _sdPartEl('span', 'w-100 small text-danger', _sdT('Restriction'), _sdPartWhen('__item_restriction', 'not_empty'), [
+                            bound('span', '', _sdT('Text'), '__item_restriction'),
+                            _sdPartEl('a', 'link-danger', _sdT('Remove'), { text: _sdT('Remove'), href: '#', _bindings: { href: '__item_remove_url' } })
+                        ])
+                    ])
+                ])
+            ])];
+    }
+
+    // Whether a Shipping Method section opens into elements.
+    function _sdShippingMethodOpens(kind, section) {
+        return kind === 'shipping_method' && _sdShippingMethodPart(section).length > 0;
+    }
+
+    function _sdShippingMethodOpenRow() {
+        return '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-sd-op-open>' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Convert to design elements')) + '</button>' +
+            '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                esc(_sdT('Puts what the site prints here as elements you design, a list repeating its row for each item sent to the recipient. The site prints the same until you change them.')) +
+            '</div>';
+    }
+
+    // The Shipping Method section `node`, in place, as its part (as
+    // _sdCartSectionToTree()): the box keeps its classes and its other
+    // bindings. Returns the node, or null when it does not open.
+    function _sdShippingMethodSectionToTree(node) {
+        var p = (node && node.props) || {};
+        var section = (p._bindings || {}).section;
+        if (!_sdShippingMethodOpens(_getSystemWidgetRegionType(node), section)) return null;
+        delete p._bindings.section;
+        if (!Object.keys(p._bindings).length) delete p._bindings;
+        node.children = _sdShippingMethodPart(section);
+        var hit = _sdAnyParent(node);
+        if (hit && hit.sid) _sharedDirty[hit.sid] = true;
+        return node;
+    }
+
+    // The section's markup, twin of pg_sm_items_html(). `items`: rows of
+    // the list shipping.items; the link leads nowhere on the canvas.
+    /* @pg-site-output */
+    function _sdShippingMethodItemsHtml(items) {
+        return '<ul class="list-group pg-sm-items">' + items.map(function (it) {
+            return '<li class="list-group-item d-flex flex-wrap justify-content-between gap-2">' +
+                '<span>' + esc(it.__item_short_description) + ' <span class="text-muted">&times; ' + esc(it.__item_qty) + '</span></span>' +
+                '<span class="fw-semibold">' + esc(it.__item_total) + '</span>' +
+                (it.__item_restriction
+                    ? '<span class="w-100 small text-danger">' + esc(it.__item_restriction) + ' <a href="#" class="link-danger">' + esc(_sdT('Remove')) + '</a></span>'
+                    : '') +
+                '</li>';
+        }).join('') + '</ul>';
+    }
+
+    // The section unopened, as a canvas box: inert, never saved, the words
+    // under it saying the site fills it. null for any other section.
+    function _sdShippingMethodSectionSample(section, doc) {
+        if (section !== 'recipient_items') return null;
+        var one = Object.assign({}, _sdOrderSample(), _SD_LIST_CARD_SAMPLES['shipping.items']);
+        var box = doc.createElement('div');
+        box.className = 'sd-section-binding-hint sd-section-sample';
+        box.setAttribute('inert', '');
+        box.style.cssText = 'pointer-events:none';
+        box.innerHTML = _sdShippingMethodItemsHtml([one].concat(SD_LIST_SAMPLE_ROWS['shipping.items'])) +
+            '<div class="small text-body-secondary fst-italic mt-1">' + esc(_sdT('The site lists the items sent to the recipient; one that cannot go to the address says so, with a link that removes it.')) + '</div>';
+        return box;
     }
 
     // ── Order preview blocks (offers, gift cards, periods, installments) ──
@@ -65411,6 +65512,20 @@ const StyleDesigner = (function () {
         signature: function () { return _sdT('the signature field'); }
     };
 
+    // What choices of the converted form lose with the first save, a line a
+    // choice (pg_layout_form_choice_losses()); '' when nothing is lost.
+    function _sdLayoutChoiceLosses(list) {
+        var lines = (Array.isArray(list) ? list : []).map(function (c) {
+            var lost = [];
+            if (c.mail)   lost.push(_sdT('the answer no longer goes to {var}', c.mail));
+            if (c.folder) lost.push(_sdT('its upload folder is no longer used'));
+            if (c.list)   lost.push(_sdT('it no longer shortens another pick list'));
+            return '<li class="mt-1">' + esc(c.field + ' › ' + c.choice + ': ' + lost.join(', ')) + '</li>';
+        });
+        return lines.length ? '<div>' + esc(_sdT('Not carried over for these choices, from the first save on:')) + '</div>' +
+            '<ul class="ps-3 mb-0" style="max-height:40vh;overflow:auto">' + lines.join('') + '</ul>' : '';
+    }
+
     // A custom form page's layout as a Custom Form widget of design
     // elements, placed after the system region; the region stays until the
     // designer deletes it. One undo step; the page save writes the form's
@@ -65461,6 +65576,9 @@ const StyleDesigner = (function () {
                     var left = (Array.isArray(data.dropped) ? data.dropped : []).filter(function (c) { return SD_LAYOUT_DROPPED[c]; })
                         .map(function (c) { return SD_LAYOUT_DROPPED[c](); });
                     if (left.length) sdToast(esc(_sdT('Left out of the widget, still drawn by the region: {var}', left.join(', '))), 'warning', 12000);
+                    // Stays until closed: it is to be read before the save.
+                    var losses = _sdLayoutChoiceLosses(data.choices);
+                    if (losses) sdToast(losses, 'warning', 0);
                 });
             })
             .catch(function () { sdToast(esc(_sdT('Network error')), 'error'); });
@@ -68605,7 +68723,7 @@ const StyleDesigner = (function () {
             el.addEventListener('click', function () {
                 if (!selectedNode) return;
                 saveState();
-                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode);
+                var node = _sdOrderPreviewSectionToTree(selectedNode) || _sdAccountSectionToTree(selectedNode) || _sdCartSectionToTree(selectedNode) || _sdShippingMethodSectionToTree(selectedNode);
                 if (!node) return;
                 selectedNodes = [];
                 if (typeof expandAncestorsAnywhere === 'function') expandAncestorsAnywhere(node);
@@ -77595,6 +77713,18 @@ const StyleDesigner = (function () {
                 ['__period_subtotal', _sdT('Subtotal')]
             ]
         },
+        'shipping.items': {
+            label: _sdT('Items of the recipient'),
+            arg: '', argRequired: false,
+            kinds: ['shipping_method'],
+            rows: [
+                ['__item_short_description', _sdT('Short description (display name)')],
+                ['__item_qty',               _sdT('Quantity')],
+                ['__item_total',             _sdT('Row total')],
+                ['__item_restriction',       _sdT('Why the item cannot be sent to the address (empty when it can)')],
+                ['__item_remove_url',        _sdT('Remove from cart URL')]
+            ]
+        },
         'checkout.offers': {
             label: _sdT('Offers applied to the order'),
             arg: '', argRequired: false,
@@ -78085,6 +78215,7 @@ const StyleDesigner = (function () {
     var _SD_LIST_CARD_SAMPLES = {
         'cart.offers': { __offer_code: 'SHIRTS10', __offer_text: _sdT('10% off all shirts') },
         'cart.periods': { __period_name: _sdT('Monthly'), __period_subtotal: _sdMoney(19.9) },
+        'shipping.items': { __item_restriction: _sdT('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.'), __item_remove_url: '#' },
         'account.past_bookings': {
             __booking_id: '4', __booking_service: _sdT('Haircut'), __booking_status: 'done', __booking_status_label: _sdT('Done'),
             __booking_tone: 'secondary', __booking_details: '22.09.2026 10:00 – 10:45 · ' + _sdT('Sam Carter'), __booking_manage_url: '',
@@ -78163,6 +78294,7 @@ const StyleDesigner = (function () {
         // The offers and the recurring totals as the cart's parts draw them.
         if (source === 'cart.offers') return _sdCartPart('applied_offers')[0];
         if (source === 'cart.periods') return _sdCartPart('payment_periods')[0];
+        if (source === 'shipping.items') return _sdShippingMethodPart('recipient_items')[0];
         if (source === 'menu.children') {
             return createNode('semantic', { tag: 'ul', cssClass: bs ? 'list-unstyled ps-3' : '', customName: _sdT('Sub-items of a menu item') }, [
                 createNode('loop_area', { source: source }, [
@@ -84184,8 +84316,8 @@ const StyleDesigner = (function () {
                                     _bindings: { text: '__requested_arrival_date' } })
                             ])
                         ]),
-                        createNode('semantic', { tag: 'div', cssClass: 'mb-4', customName: _sdT('Items'),
-                            _bindings: { section: 'recipient_items' } }),
+                        createNode('semantic', { tag: 'div', cssClass: 'mb-4', customName: _sdT('Items') },
+                            _sdShippingMethodPart('recipient_items')),
                         createNode('semantic', { tag: 'div', cssClass: 'alert alert-warning', customName: _sdT('No Shipping Method'),
                             _bindings: { eo_visible_if: 'no_shipping_methods' } }, [
                             createNode('content', { contentType: 'paragraph', text: _sdT('Why no shipping method can be offered'), cssClass: 'mb-0',
@@ -106769,6 +106901,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each coming volunteer shift of the signed-in member.') },
             'l:cart.items': { v: 'l-cart-items', k: 'cart items products basket list repeat loop',
                                     d: _sdT('Repeats its row for each product in the cart, with its quantity and price.') },
+            'l:shipping.items': { v: 'l-cart-items', k: 'items products recipient shipping method restricted list repeat loop',
+                                    d: _sdT('Repeats its row for each item sent to the recipient, with its quantity and amount.') },
             'l:cart.offers': { v: 'l-offers', k: 'applied offers discounts cart basket list repeat loop',
                                     d: _sdT('Repeats its row for each offer applied to the cart, in the words the offer shows.') },
             'l:cart.periods': { v: 'l-periods', k: 'recurring totals periods subscription cart basket list repeat loop',

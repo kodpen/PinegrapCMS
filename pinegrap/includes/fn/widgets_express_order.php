@@ -210,8 +210,9 @@ function pg_express_order_quantity_written($order_item_id, $was, $now)
 /**
  * The express_order_pages row of a designer checkout page, added when the
  * page has none: the legacy handler's messages name its cart and special
- * offer labels (the widget's own labels, else the defaults). Also called
- * before a Terms Page is written to a checkout page not drawn yet.
+ * offer labels (the widget's own labels, else the defaults in the language
+ * of this request; pg_express_order_labels() words those for the reader).
+ * Also called before a Terms Page is written to a checkout page not drawn yet.
  *
  * @param int   $page_id the checkout page
  * @param array $cfg     the express order widget's settings
@@ -231,6 +232,55 @@ function pg_express_order_page_row_add($page_id, $cfg = array(), $offline = 0)
 
     return db("INSERT INTO express_order_pages (page_id, shopping_cart_label, special_offer_code_label, shipping_form, form, offline_payment_always_allowed)
          VALUES ('" . $page_id . "', '" . e($cart) . "', '" . e($offer) . "', 0, 0, '" . ((int) $offline ? 1 : 0) . "')") !== false;
+}
+
+/**
+ * A label of an express_order_pages row for the visitor who reads it. A
+ * built-in text, stored in the language of the page's first view
+ * (pg_express_order_page_row_add()), is worded in the language lang() speaks
+ * now, the site's own translation of it first. The shop's own label is
+ * returned as stored, and so is an empty one: the shop shows none.
+ *
+ * @param string|null $stored
+ * @param string      $english the built-in text in English
+ * @return string
+ */
+function pg_express_order_label($stored, $english)
+{
+    if (trim((string) $stored) === '') {
+        return (string) $stored;
+    }
+
+    $word = lang($english);
+
+    if (pg_tr_active()) {
+        $source = pg_tr_hold_language(pg_tr_source_language(), function () use ($english) {
+            return lang($english);
+        });
+        $translated = (string) pg_tr_text($source);
+        $word = ($translated !== $source) ? $translated : $word;
+    }
+
+    return pg_order_receipt_subject_pick($stored, $word, pg_lang_wordings($english));
+}
+
+/**
+ * An express_order_pages row with its cart and special offer labels as the
+ * visitor reads them (pg_express_order_label()); a column the row does not
+ * carry is not added. Every page and message for a visitor reads them here.
+ *
+ * @param array $row
+ * @return array
+ */
+function pg_express_order_labels(array $row)
+{
+    foreach (array('shopping_cart_label' => 'cart', 'special_offer_code_label' => 'Special Offer Code') as $column => $english) {
+        if (isset($row[$column])) {
+            $row[$column] = pg_express_order_label($row[$column], $english);
+        }
+    }
+
+    return $row;
 }
 
 // ── Designer bindings: walk tree for express-order section markers ──────────

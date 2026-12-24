@@ -603,16 +603,16 @@ if ($document_list !== '') {
 
     $columns = array(
         'date' => array('heading' => lang('Date'), 'kind' => 'date'),
-        'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
-        'account' => array('heading' => lang('Account')),
+        'number' => array('heading' => lang('Document Number'), 'kind' => 'link', 'card' => true),
+        'account' => array('heading' => lang('Account'), 'card' => true),
         'net' => array('heading' => lang('Taxable Amount'), 'kind' => 'money'),
         'vat' => array('heading' => erp_tax_label('tax'), 'kind' => 'money'),
     );
     if ($tab_totals['has_tax2']) {
         $columns['tax2'] = array('heading' => (erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax'), 'kind' => 'money');
     }
-    $columns['total'] = array('heading' => lang('Total'), 'kind' => 'money');
-    $columns['status'] = array('heading' => lang('Status'), 'kind' => 'badge');
+    $columns['total'] = array('heading' => lang('Total'), 'kind' => 'money', 'card' => true);
+    $columns['status'] = array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true);
 
     if (empty($list_rows)) {
         $output_panel = '<div class="pg-card-inner"><div class="ws-empty py-7"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No document in this period.')) . '</div></div>';
