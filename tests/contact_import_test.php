@@ -55,6 +55,59 @@ function test_contact_import_yes_no()
 	pg_assert_contains('Opt In', $read['problem'], 'with its heading');
 }
 
+// The languages the software ships and what a spreadsheet writes for TRUE and
+// FALSE in them, in any case, with and without the accent.
+function test_contact_import_yes_no_in_the_shipped_languages()
+{
+	foreach (array('evet', 'ja', 'JA', 'sí', 'SÍ', 'Si', 'SI', 'Sİ', "si\u{301}", 'Oui', 'OUI', 'WAHR', 'VRAI', 'VERDADERO', 'DOĞRU') as $yes) {
+		pg_assert_same(array('value' => '1', 'problem' => ''), pg_import_contact_value('opt_in', $yes), $yes);
+	}
+
+	foreach (array('hayır', 'HAYIR', 'hayir', 'HAYİR', 'nein', 'NEIN', 'No', 'NON', 'FALSCH', 'FAUX', 'FALSO', 'YANLIŞ', 'yanlis') as $no) {
+		pg_assert_same(array('value' => '0', 'problem' => ''), pg_import_contact_value('opt_in', $no), $no);
+	}
+
+	foreach (array('jamais', 'nej', 'tak') as $word) {
+		pg_assert_same(null, pg_import_yes_no($word), $word . ' is neither');
+	}
+}
+
+// Every word the reader knows, by language: one that is a yes in one language
+// and a no in another could only be read by a guess.
+function test_contact_import_yes_no_words_do_not_clash()
+{
+	$languages = array(
+		'signs' => array(array('1', 'x'), array('0', '-')),
+		'en' => array(array('yes', 'y', 'true', 'on'), array('no', 'n', 'false', 'off')),
+		'tr' => array(array('evet', 'e', 'doğru'), array('hayır', 'h', 'yanlış')),
+		'de' => array(array('ja', 'wahr'), array('nein', 'falsch')),
+		'es' => array(array('sí', 'verdadero'), array('no', 'falso')),
+		'fr' => array(array('oui', 'vrai'), array('non', 'faux')),
+	);
+	$seen = array();
+
+	foreach (pg_software_language_catalog() as $code => $language) {
+		pg_assert_true(isset($languages[$code]), $code . ' has its words here');
+	}
+
+	foreach ($languages as $code => $sides) {
+		foreach (array(1, 0) as $side => $answer) {
+			foreach ($sides[$side] as $word) {
+				$bare = pg_list_search_bare(pg_list_search_fold($word));
+
+				pg_assert_same($answer, pg_import_yes_no($word), $code . ' ' . $word);
+				pg_assert_same($answer, pg_import_yes_no($bare), $code . ' ' . $bare);
+				pg_assert_same($answer, $seen[$bare] ?? $answer, $code . ' ' . $bare . ' says the same in every language');
+				$seen[$bare] = $answer;
+			}
+		}
+	}
+
+	foreach (array_keys(pg_yes_no_words()) as $word) {
+		pg_assert_true(isset($seen[pg_list_search_bare(pg_list_search_fold($word))]), $word . ' of the shared list is listed here');
+	}
+}
+
 function test_contact_import_dates()
 {
 	pg_assert_same('2026-12-31', pg_import_contact_value('expiration_date', '31.12.2026')['value'], 'dotted');

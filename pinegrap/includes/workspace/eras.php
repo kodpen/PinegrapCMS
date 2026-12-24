@@ -77,6 +77,22 @@ function ws_channel_floor_forget()
 }
 
 /**
+ * The join that keeps a query to what stands in its channel's conversation
+ * now: what was asked before a clear is kept, takes no answer and is counted
+ * nowhere as waiting. For a query with ws_messages as m, or with the columns
+ * that name the channel and the message; '' on a database without the
+ * versions.
+ *
+ * @param string $channel_column
+ * @param string $message_column
+ * @return string SQL
+ */
+function ws_live_messages_join_sql($channel_column = 'm.channel_id', $message_column = 'm.id')
+{
+    return ws_eras_ready() ? 'INNER JOIN ws_channels live ON live.id = ' . $channel_column . ' AND ' . $message_column . ' > live.era_floor' : '';
+}
+
+/**
  * Is the message in an earlier version of its channel's conversation?
  *
  * @param array|null $message

@@ -26,6 +26,6 @@ description: Pinegrap AI proposes a table row, a flow switched or run, a plan it
 - Its routes: `workspace.table_rows.create` / `.update`, `workspace.flows.pause`, `workspace.plan_items.create`, `workspace.memory.create`, `workspace.mail_drafts.create` / `.send`, `workspace.mail_conversations.reply`. An application key may not resume or run a flow; Claude proposes those with `workspace.changes.propose`, which takes all five kinds.
 
 ## What is left out?
-- Deleting a row, a memory entry or a draft: never proposed. Changing a memory entry: not proposed yet. A plan item for other people (people): not taken yet.
+- Deleting a row, a memory entry or a draft: never proposed. Changing a memory entry: not proposed yet.
 
 Related: docs/memory/plans/pinegrap-ai-claude-parity.md, assistant-job-leave.md, agent-risk-tiers.md, workspace-record-changes.md

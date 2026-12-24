@@ -46,9 +46,9 @@ function ws_personal_plan_api_routes()
         array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => WS_PERSONAL_PLAN_NOTE_MAX, 'description' => 'A note of the person\'s own, plain text.'),
         array('name' => 'start', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD, in the site\'s time zone.'),
         array('name' => 'end', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The last day, YYYY-MM-DD; the first day when empty.'),
-        array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'true: the plan takes the whole days, start_time and end_time are not read.'),
+        array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'true: whole days, start_time and end_time are not read.'),
         array('name' => 'start_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the first day; needed unless all_day.'),
-        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the last day; one hour after the start when empty.'),
+        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the last day; not after start_time: the next day\'s. An hour after the start when empty.'),
         array('name' => 'remind', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'Minutes before the start to remind the person in their inbox (0, 15, 60, 1440 on My calendar; at most 40320), counted from 09:00 of the first day for an all-day plan; empty for no reminder.'),
         array('name' => 'visibility', 'in' => 'body', 'type' => 'enum', 'values' => array('me', 'people', 'team'), 'description' => 'Who else sees it on their My calendar: me (nobody, the default), people (the team members in people) or team (the whole team). They read it and change nothing.'),
         array('name' => 'people', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'User ids of the team members who may see it, with visibility people; anyone off the team is dropped.'),
@@ -236,6 +236,17 @@ function ws_api_personal_plan_merge($current, $params)
     }
 
     $data['all_day'] = !empty($data['all_day']) && ($data['all_day'] !== '0') ? '1' : '';
+
+    // A plan of one day, or of one night, that is changed without a new last
+    // day stays one; a longer plan keeps the last day it has.
+    if (is_array($current) && !isset($params['end']) && !empty($current['start']) && !empty($current['end']) && (strtotime((string) $data['start']) !== false)) {
+        $before = array('start' => $current['start'], 'end' => $current['end'], 'start_time' => (string) ($current['start_time'] ?? ''), 'end_time' => (string) ($current['end_time'] ?? ''));
+
+        if ($current['end'] === ws_plan_end_day($current['start'], $current['start'], $before['start_time'], $before['end_time'])) {
+            $data['end'] = ws_plan_kept_end_day($before, $data['start'], ($data['all_day'] === '') ? (string) ($data['start_time'] ?? '') : '', (string) ($data['end_time'] ?? ''));
+        }
+    }
+
     $data['people'] = array_values(array_map('intval', (array) ($data['people'] ?? array())));
 
     return $data;

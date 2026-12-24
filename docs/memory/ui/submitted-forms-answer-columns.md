@@ -21,7 +21,7 @@ module: submitted_form_list
 
 ## What does it cost?
 - One query more for a list narrowed to one form (its fields); none for [All]. With answers shown, one `form_data` query for each batch of rows, whatever the number of columns; with none shown, no `form_data` read.
-- One query more for the kinds of the shown fields, and one for each different record they name.
+- One query more for the kinds of the shown fields, and one for each different record a Reference names. The products or pages of a batch are read together, by their ids (`designer/reference-label-by-id.md`).
 - Answers are not sorted. The search box reads every answer (`visitor-enquiry-hunt.md`), and like the advanced filters' field boxes it also finds a Reference answer by the record's title.
 
 Related: docs/memory/ui/submitted-forms-export-columns.md, docs/memory/ui/forms-list-by-name.md, docs/memory/ui/list-table-lazy-columns.md

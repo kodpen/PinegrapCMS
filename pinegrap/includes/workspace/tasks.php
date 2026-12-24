@@ -906,7 +906,8 @@ function ws_task_ref_tokens($refs)
 }
 
 /**
- * Replaces the people on a task and tells the ones who were added.
+ * Replaces the people on a task and tells the ones who were added, and in
+ * the bell those somebody else took off it (task_taken.php).
  *
  * @param array $viewer
  * @param int   $task_id
@@ -937,6 +938,8 @@ function ws_task_set_assignees($viewer, $task_id, $user_ids, $is_new = false)
             ws_notify($user_id, 'assigned', array('task_id' => $task_id, 'actor_id' => $viewer['id']));
         }
     }
+
+    ws_task_taken_note((int) $viewer['id'], $task_id, $removed, $added);
 
     if (!empty($added) && !$is_new) {
         $task = ws_task($task_id);
