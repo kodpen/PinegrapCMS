@@ -79,6 +79,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_parts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_question.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_question_stack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/recurrence.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminders.php');
