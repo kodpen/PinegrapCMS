@@ -6821,6 +6821,7 @@
     "Allocations": "Affectations",
     "Allow": "Autoriser",
     "Allow AI Assistant Fetchers (IP Verified)": "Autoriser les lecteurs des assistants IA (IP vérifiée)",
+    "Allow AI Assistant Fetchers (Verified by IP or Signature)": "Autoriser les lecteurs des assistants IA (vérifiés par IP ou signature)",
     "Allow AI Search Indexers (IP Verified)": "Autoriser les indexeurs de recherche IA (IP vérifiée)",
     "Allow AI training": "Autoriser l’entraînement d’IA",
     "Allow Campaigns to send to this Contact Group": "Autoriser l’envoi de campagnes à ce groupe de contacts",

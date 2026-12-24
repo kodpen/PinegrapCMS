@@ -6982,6 +6982,7 @@
     "Allocations": "Tahsisler",
     "Allow": "İzin Ver",
     "Allow AI Assistant Fetchers (IP Verified)": "Yapay Zekâ Asistan Botlarına İzin Ver (IP Doğrulamalı)",
+    "Allow AI Assistant Fetchers (Verified by IP or Signature)": "Yapay Zekâ Asistan Botlarına İzin Ver (IP veya İmza Doğrulamalı)",
     "Allow AI Search Indexers (IP Verified)": "Yapay Zekâ Arama Botlarına İzin Ver (IP Doğrulamalı)",
     "Allow AI training": "Yapay zekâ eğitimine izin ver",
     "Allow Campaigns to send to this Contact Group": "Kampanyaların bu Rehber Grubuna gönderilmesine izin ver",
