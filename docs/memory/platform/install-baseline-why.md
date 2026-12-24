@@ -18,7 +18,7 @@ module: install_first_day
 ## Which paths does the installer have?
 - A template or "later": baseline, words, region, the open version's steps, then the template (`install-baseline-path.md`).
 - The classic sample site: `english_default` and every version, whatever the language.
-- A backup, and the command line and Docker: their folder, as before; with `PG_INSTALL_DESIGN=later` the last two take the first path (`install-command-line.md`).
+- A backup, and the command line and Docker: their folder, as before; with `PG_INSTALL_DESIGN=later` the last two take the first path (`install-command-line-country.md`).
 
 ## What does the old starter name answer on the command line?
 - Owner (2026-12-11, poll 101, `workflow/decisions-made-product-206.md`): `PG_INSTALL_STARTER=turkish_default` installs `english_default` with the software language Turkish, with one note line; `PG_INSTALL_LANGUAGE` wins. Detail: `install-starter-turkish-old-name.md`.

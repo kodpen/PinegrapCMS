@@ -1,6 +1,6 @@
 ---
 name: launch-journey-taxes-shipping
-description: "Set up your site" and the go-live check: the step "Taxes and shipping" of a shop with no tax zone or no shipping method; when it is listed, what a shop without taxes or shipping sees; the sample methods' sentence
+description: "Set up your site" and the go-live check: the step "Taxes and shipping" of a shop with no tax zone or shipping method, when it is listed, how it is finished; the sample methods' sentence
 module: launch_journey_site
 ---
 

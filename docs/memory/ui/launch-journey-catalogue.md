@@ -8,15 +8,16 @@ module: launch_journey
 - `includes/fn/launch_journey.php`, loaded by `functions.php`; all pure, tests in `tests/launch_journey_test.php`. The card, the go-live check and the API read it (`launch-journey.md`).
 - Purposes: shop, company, association, school, clinic, agency, blog, other (`pg_launch_journey_purposes()`); anything else is other.
 - Steps (`pg_launch_journey_steps()`): every path starts with domain_ssl.
-- A shop, or a site of any purpose with the shop on and a product on sale (fact `shop_sells`), adds payment_live, and taxes_shipping while a tax zone or shipping method is missing ([[launch-journey-taxes-shipping]]); a clinic, or a site whose published template places the booking widget (fact `booking_template`, [[design-template-booking]]), booking_hours after domain_ssl; a blog puts search_open and search_tools before mail; then mail, legal, search_open, search_tools, backups, cron, team. maintenance is a go-live check only, never a card step.
+- A shop, or a site of any purpose with the shop on and a product on sale (fact `shop_sells`), adds payment_live; a clinic, or a site whose published template places the booking widget (fact `booking_template`, [[design-template-booking]]), booking_hours after domain_ssl; a blog puts search_open and search_tools before mail; then mail, legal, search_open, search_tools, backups, cron, team. maintenance is a go-live check only, never a card step.
+- [[launch-journey-taxes-shipping]] too.
 
 ## What are the facts?
-- One array the caller fills from the functions that already decide each answer; the file header lists every key and its source. A missing key: the step is unknown and never blocks.
+- One array the caller fills from the deciding functions; the file header lists every key and its source. A missing key: the step is unknown and never blocks.
 
 ## When does a step block, warn or neither?
 - `pg_launch_journey_rule($key, $facts, $purpose)` answers state (done, todo, unknown), level (blocker, warning, none) and a reason code.
 - Blockers: robots catch-all closed (`pg_robots_catch_all_closed()` over the robots text with its extras) or home page noindex; maintenance mode on; payment in test mode or cards on with no gateway (`no_gateway`, `launch-journey-hunt.md`); no personal-data text on a shop or where `collects_data`; a shop's legal documents on with no or a sample address (`no_address`, `sample_address`, `seller-address-typed.md`); mail not sending; a scheduled task that ran and stopped.
-- Warnings: no HTTPS or a certificate expired or expiring; mail SPF, DKIM or DMARC not ok; no consent, a shop's legal documents off or its address not typed; no Search Console; no online payment way or its mode unknown; no tax zone or shipping method; no booking hours; no backup or an old one; scheduled tasks never ran; broken internal links or the SEO check never run (`broken_links`, go-live check only, `ui/launch-journey-go-live.md`).
+- Warnings: no HTTPS or a certificate expired or expiring; mail SPF, DKIM or DMARC not ok; no consent, a shop's legal documents off or its address not typed; no Search Console; no online payment way or its mode unknown; no booking hours; no backup or an old one; scheduled tasks never ran; broken internal links or the SEO check never run (`broken_links`, go-live check only, `ui/launch-journey-go-live.md`).
 - Neither (a step, not asked by the go-live check): Analytics not connected while Search Console is; no other enabled account signed in yet (team).
 
 ## How is payment live judged per driver?
