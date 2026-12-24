@@ -443,11 +443,17 @@ if (!$_POST) {
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
         if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
-            $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(lang('Record that the payment for this order has arrived?')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
+            // The payment asked about, which the press records or nothing: the
+            // part the gift cards left unpaid comes before the order's own.
+            $payment_question = pg_order_gift_card_short_waits($payment_order)
+                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'"), $payment_order['gift_card_short']))))
+                : lang('Record that the payment for this order has arrived?');
+            $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
             $output_payment_form = '
                     <form id="pg_record_offline_payment" action="edit_submitted_form.php?id=' . $id . '" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
+                        <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($payment_order)) . '" autocomplete="off" />
                     </form>';
         }
     }
@@ -623,12 +629,14 @@ if (!$_POST) {
 
         if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
+        } elseif (($payment_refusal = pg_order_payment_shown_refusal($payment_order, is_string($_POST['payment_part'] ?? null) ? $_POST['payment_part'] : '')) !== '') {
+            $liveform->mark_error('_error', h($payment_refusal));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
 
-            pg_order_record_payment($payment_order['id'], (int) $user['id']);
-
-            pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
+            if (pg_order_record_payment($payment_order['id'], (int) $user['id'], pg_order_record_payment_plan($payment_order))) {
+                pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
+            }
 
             $liveform->add_notice(lang('Payment recorded.'));
         }

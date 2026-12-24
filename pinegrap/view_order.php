@@ -2424,6 +2424,7 @@ if (!$_POST) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
+                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="order-refund-modal-label">' . lang('Mark refund as processed') . '</h5>
                                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
@@ -3560,10 +3561,15 @@ if (!$_POST) {
             output_error(lang('Order not found.'));
         }
 
+        // The amount the dialog showed: when the order owes another one by
+        // now, nothing is recorded. A page without the field showed none.
+        $refund_shown = $liveform->get_field_value('refund_owed_was');
+        $refund_shown = is_numeric($refund_shown) ? (int) $refund_shown : -1;
+
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
         if ($liveform->get_field_value('refund_as') == 'credit') {
-            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0));
+            $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown);
 
             if (!$refund_credit['ok']) {
                 $liveform->mark_error('_error', h($refund_credit['error']));
@@ -3593,7 +3599,7 @@ if (!$_POST) {
 
         // The one writer of the record, the Site API's too.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
-        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'));
+        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'), $refund_shown);
 
         if (!$refund_marked['ok']) {
             $liveform->mark_error('_error', h($refund_marked['error']));

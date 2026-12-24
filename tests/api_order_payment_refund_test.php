@@ -193,6 +193,21 @@ function test_api_order_refund_store_credit_refusals()
 	pg_assert_same('record', api_order_refund_decide($order, array('method' => 'store_credit'), $owed, 'USD', '')['do']);
 }
 
+// A refund recorded for another amount than the one shown writes nothing,
+// on the screen and over the API alike.
+function test_api_order_refund_another_amount_than_shown()
+{
+	$order = api_order_payment_refund_test_order();
+
+	pg_assert_same('', pg_order_refund_shown_refusal($order, 125050, 125050));
+	pg_assert_same('', pg_order_refund_shown_refusal($order, 125050, null), 'a caller that showed none');
+	pg_assert_true(pg_order_refund_shown_refusal($order, 100000, 125050) !== '', 'refunded in part since');
+	pg_assert_true(pg_order_refund_shown_refusal($order, 125050, -1) !== '', 'a page without the amount');
+
+	$locked = pg_test_function_source('pg_credit_refund_cancelled_order_locked');
+	pg_assert_true(strpos($locked, 'pg_order_refund_shown_refusal(') < strpos($locked, 'UPDATE orders'), 'asked before the first write');
+}
+
 // One writer each: the routes and the screen call the same functions, and
 // neither writes the columns itself.
 function test_api_order_payment_refund_write_through_the_screens_functions()

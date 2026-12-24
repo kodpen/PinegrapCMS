@@ -12295,7 +12295,7 @@
     "This order is not waiting for a refund.": "Bu sipariş iade beklemiyor.",
     "This order is older than the account's opening balance of {var:1}. If that balance already holds what was owed for it, the sale is now counted twice: cancel this invoice.": "Bu sipariş, cari hesabın {var:1} tarihli açılış bakiyesinden eski. Borcu o bakiyede zaten varsa satış şimdi iki kez sayılıyor: bu faturayı iptal edin.",
     "This order is still awaiting its bank transfer; the invoice has no payment date yet.": "Bu sipariş hâlâ havalesini bekliyor; faturanın henüz ödeme tarihi yok.",
-    "This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order below, and press Payment Received again if that payment arrived.": "Bu sipariş artık sayfanın gösterdiğinden başka bir ödeme bekliyor, bu yüzden hiçbir şey kaydedilmedi. Aşağıdaki siparişi kontrol ediniz, o ödeme geldiyse Ödeme Alındı düğmesine yeniden basınız.",
+    "This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order, and record the payment again if that one arrived.": "Bu sipariş artık sayfanın gösterdiğinden başka bir ödeme bekliyor, bu yüzden hiçbir şey kaydedilmedi. Siparişi kontrol ediniz, o ödeme geldiyse ödemeyi yeniden kaydediniz.",
     "This order request could not be found, or it is not yours to see.": "Bu sipariş talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This order request was not found.": "Bu sipariş talebi bulunamadı.",
     "This order ships to more than one address. Enter its tracking numbers on the order screen.": "Bu sipariş birden fazla adrese gönderiliyor. Takip numaralarını sipariş ekranında girin.",

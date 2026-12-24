@@ -30,6 +30,25 @@ function pg_order_refund_waits($refund_status)
 }
 
 /**
+ * Why a refund is not recorded when the order owes another amount than the
+ * one that was shown or read, or '' to go on: an order restored, refunded in
+ * part and cancelled again since. Pure but for the money's wording.
+ *
+ * @param array    $order the orders row (its currency)
+ * @param int      $owed  pg_order_cancel_refund_owed()'s total now
+ * @param int|null $shown the amount shown, minor units; null asks nothing
+ * @return string plain text the caller escapes
+ */
+function pg_order_refund_shown_refusal(array $order, $owed, $shown)
+{
+    if (($shown === null) || ((int) $shown === (int) $owed)) {
+        return '';
+    }
+
+    return lang(array('string' => 'What this order owes is {var:1} now, not the amount shown before, so nothing was recorded. Check it and record the refund again.', 'vars' => array(pg_order_money($order, (int) $owed))));
+}
+
+/**
  * Records that the refund of an order was made outside the software. No money
  * moves and nobody is mailed.
  *
@@ -40,10 +59,12 @@ function pg_order_refund_waits($refund_status)
  *
  * @param int    $order_id
  * @param string $reference the operator's note of the refund, cut at 255
- * @return array ok, code ('' or not_ready, not_found, not_waiting), error
+ * @param int|null $shown what the operator was told the order owes; another
+ *                        amount now records nothing
+ * @return array ok, code ('' or not_ready, not_found, not_waiting, changed), error
  *               (plain text the caller escapes)
  */
-function pg_order_refund_mark_processed($order_id, $reference = '')
+function pg_order_refund_mark_processed($order_id, $reference = '', $shown = null)
 {
     $order_id = (int) $order_id;
 
@@ -51,7 +72,7 @@ function pg_order_refund_mark_processed($order_id, $reference = '')
         return array('ok' => false, 'code' => 'not_ready', 'error' => lang('The refund columns do not exist yet. Please run the software upgrade to create them.'));
     }
 
-    $order = db_item("SELECT id, order_number, refund_status FROM orders WHERE id = '" . $order_id . "'");
+    $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
 
     if (!$order) {
         return array('ok' => false, 'code' => 'not_found', 'error' => lang('Order not found.'));
@@ -61,6 +82,12 @@ function pg_order_refund_mark_processed($order_id, $reference = '')
 
     if (!pg_order_refund_waits($order['refund_status'])) {
         return $not_waiting;
+    }
+
+    $changed = pg_order_refund_shown_refusal($order, pg_order_cancel_refund_owed($order)['total'], $shown);
+
+    if ($changed !== '') {
+        return array('ok' => false, 'code' => 'changed', 'error' => $changed);
     }
 
     $reference = trim(mb_substr((string) $reference, 0, 255));

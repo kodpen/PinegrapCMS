@@ -663,7 +663,7 @@ function api_orders_refund_record($params) {
 
 		if ($credit) {
 
-			$done = pg_credit_refund_cancelled_order($id, (int)$app['owner']['id']);
+			$done = pg_credit_refund_cancelled_order($id, (int)$app['owner']['id'], (int)$owed['total']);
 
 			$changed = $done['ok'];
 
@@ -678,7 +678,7 @@ function api_orders_refund_record($params) {
 
 		} else {
 
-			$done = pg_order_refund_mark_processed($id, isset($params['reference']) ? $params['reference'] : '');
+			$done = pg_order_refund_mark_processed($id, isset($params['reference']) ? $params['reference'] : '', (int)$owed['total']);
 
 			$changed = $done['ok'];
 

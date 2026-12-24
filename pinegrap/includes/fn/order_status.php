@@ -257,7 +257,7 @@ function pg_order_payment_shown_refusal(array $order, $shown)
  */
 function pg_order_payment_shown_text()
 {
-    return lang('This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order below, and press Payment Received again if that payment arrived.');
+    return lang('This order now waits for another payment than the one the page showed, so nothing was recorded. Check the order, and record the payment again if that one arrived.');
 }
 
 /**

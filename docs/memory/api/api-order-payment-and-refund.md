@@ -18,12 +18,13 @@ module: order_refund_processed
 - `amount` and `currency` are optional and only compared: 409 `amount_mismatch` / `currency_mismatch` names the right one and records nothing. A part is never recorded as the whole.
 - Awaited is `pg_order_cod_remainder()`: the total less what receipts on the ERP invoice brought. Owed is `pg_order_cancel_refund_owed()`.
 - Amounts are hundredths in every currency, as `totals.total`: 5000 yen is 500000.
+- Both refund writers take the amount shown as their last argument and refuse another one (`pg_order_refund_shown_refusal()`): the dialog posts it as `refund_owed_was` (a page without it is refused), the route passes what it read. Before, an order restored, refunded in part and cancelled again was marked for an amount nobody saw.
 
 ## Why does an order that waits for two payments need `part`?
 - The gift cards' part and the order's own payment are two presses on the screen. Without `part` (422) a repeat of the first call would record the transfer nobody reported.
 - The route passes the part to `pg_order_record_payment()` as `$only`: when a press on the screen recorded that part since the read, the writer records nothing.
 
-- View Order's form posts the part it asked about (`payment_part`). When the order waits for another one by now, `pg_order_payment_shown_refusal()` records nothing and says so; before, a page left open recorded the transfer in place of the gift cards' part. A page without the field goes on only while one payment waits.
+- View Order's form, and a form record's Record an offline payment, post the part they asked about (`payment_part`). When the order waits for another one by now, `pg_order_payment_shown_refusal()` records nothing and says so; before, a page left open recorded the transfer in place of the gift cards' part. A page without the field goes on only while one payment waits.
 
 ## What keeps two calls apart?
 - The writers' own guarded UPDATEs (`paid_at = 0`, the short amount read, the owing refund states). The payment route also takes the order's cancel lock (`pg_order_cancel_lock()`), so no payment is recorded on an order being cancelled; 409 `order_busy` when it cannot be had.
