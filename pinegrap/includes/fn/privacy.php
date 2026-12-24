@@ -1071,7 +1071,7 @@ function pg_privacy_erase_tables()
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
         'form_data_cells'              => array('table' => 'form_data', 'find' => array('id' => 'cell_ids'), 'action' => 'anonymise', 'fields' => array('data' => '')),
-        'form_data'                    => array('find' => array('form_id' => 'form_ids', 'order_id' => 'order_ids'), 'action' => 'delete', 'fields' => array()),
+        'form_data'                    => array('find' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'), 'action' => 'delete', 'fields' => array()),
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1088,7 +1088,22 @@ function pg_privacy_erase_tables()
             'name'  => '',
             'email' => '{token}',
         )),
-        'forms'                        => array('find' => array('id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // A submission other people answered on a public page stays in its
+        // place with their answers, as the person's own comments do: its
+        // texts are replaced, its files go and it names nobody
+        // (_pg_privacy_erase_apply_kept_forms()).
+        'kept_forms' => array('table' => 'forms', 'find' => array('id' => 'kept_form_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact', 'messages', 'ip_cookie'), 'fields' => array(
+            'user_id'        => 0,
+            'contact_id'     => 0,
+            'ip_address'     => 0,
+            'tracking_code'  => '',
+            'affiliate_code' => '',
+            'http_referer'   => '',
+            'quiz_score'     => 0,
+            // The address made from the title; its code still opens it.
+            'address_name'   => '',
+        )),
+        'forms'                        => array('find' => array('id' => 'gone_form_ids'), 'action' => 'delete', 'fields' => array()),
         'watchers'                     => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'wishlist_items'               => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The comments the person liked count one like fewer
@@ -1381,6 +1396,7 @@ function pg_privacy_erase_labels()
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),
         'application_reviewers'        => lang('Application reviewers'),
+        'kept_forms'                   => lang('Form submissions other people answered'),
         'forms'                        => lang('Form submissions'),
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
@@ -1543,7 +1559,10 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *
  * @param array $found  see pg_privacy_export_find()
  * @return array  user_ids, contact_ids, emails, tokens, phones, order_ids,
- *                form_ids, account_ids, conversation_ids, file_ids,
+ *                form_ids, of which gone_form_ids are deleted and
+ *                kept_form_ids stay with other people's answers (threads,
+ *                pg_privacy_kept_threads()), account_ids,
+ *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
  *                wtable_bin_added_ids, wtable_form_rows
@@ -1572,6 +1591,9 @@ function pg_privacy_erase_scope(array $found)
         'phones'           => array(),
         'order_ids'        => array(),
         'form_ids'         => array(),
+        'gone_form_ids'    => array(),
+        'kept_form_ids'    => array(),
+        'threads'          => array('kept' => array(), 'gone' => array()),
         'account_ids'      => array(),
         'conversation_ids' => array(),
         'file_ids'         => array(),
@@ -1629,6 +1651,8 @@ function pg_privacy_erase_scope(array $found)
     if ($where !== '') {
         $scope['form_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $where));
     }
+
+    $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
 
     // The applications of the person's submissions (application review).
     if ($scope['form_ids'] && pg_schema_has('application_entries', 'form_id')) {
@@ -1801,6 +1825,35 @@ function pg_privacy_erase_scope(array $found)
     $scope['wtable_bin_ids'] = array_values(array_diff(_pg_privacy_export_column(pg_privacy_wtable_rows($scope, 0, array(), 'bin')['rows'], 'id'), $scope['wtable_bin_added_ids']));
 
     return $scope;
+}
+
+/**
+ * The scope lists of a person's submissions: with them the records their
+ * Record rows fields list, which go with a submission as when it is deleted,
+ * and which of them stay with other people's answers.
+ *
+ * @param int[]    $form_ids
+ * @param int[]    $user_ids the person's accounts
+ * @param string[] $actors   the person's Fediverse accounts
+ * @return array  form_ids, gone_form_ids, kept_form_ids, threads
+ */
+function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $actors = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+
+    while ($form_ids && ($rows = pg_coll_rows_held_ids($form_ids))) {
+        $form_ids = array_merge($form_ids, $rows);
+    }
+
+    $form_ids = _pg_privacy_export_ids($form_ids);
+    $threads = pg_privacy_kept_threads($form_ids, $user_ids, $actors);
+
+    return array(
+        'form_ids'      => $form_ids,
+        'gone_form_ids' => array_values(array_diff($form_ids, array_keys($threads['kept']))),
+        'kept_form_ids' => array_values(array_intersect($form_ids, array_keys($threads['kept']))),
+        'threads'       => $threads,
+    );
 }
 
 /**
@@ -2618,6 +2671,11 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
         }
     }
 
+    // The pages kept drawn still show what was just replaced.
+    if ($apply && $result && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
     return $result;
 }
 
@@ -2644,7 +2702,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                link | not_found | ok), found, left (records left out as
  *                they name nobody), tables (see pg_privacy_erase_run()),
  *                wtables (the Data table rows linked to the submissions, see
- *                pg_privacy_wtable_form_tables()),
+ *                pg_privacy_wtable_form_tables()), threads (see
+ *                pg_privacy_kept_threads()), bookings (those still to come,
+ *                pg_privacy_erase_coming_bookings()),
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address)
@@ -2652,7 +2712,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array());
+    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array());
 
     // The checks also cover the accounts that hold one of the person's
     // addresses without being tied to them (a contact opened by id that has an
@@ -2713,6 +2773,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $scope['erp_audit_ids'] = array_keys($trail['changes']);
     $result['erp_audit_left'] = $trail['left'];
     $result['wtables'] = $scope['wtable_form_rows'];
+    $result['threads'] = $scope['threads'];
+    $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
 
@@ -3021,6 +3083,21 @@ function _pg_privacy_erase_apply_seo_record($where, array $fields, array $scope,
 }
 
 /**
+ * The answers of the submissions that go: the copies the site keeps of them
+ * (search, translations, the Fediverse) are found by them and go first.
+ */
+function _pg_privacy_erase_apply_form_data($where, array $fields, array $scope, $name)
+{
+    if (!empty($scope['gone_form_ids'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+
+        pg_privacy_forget_copies((array) $scope['gone_form_ids'], false);
+    }
+
+    _pg_privacy_erase_write('form_data', $where, $fields, $name);
+}
+
+/**
  * A submission takes what names it, as when it is deleted on its screen
  * (pg_submitted_form_delete()): the comments on it with their attachments,
  * watchers and counters, its bell rows, its view rows and its answers to
@@ -3030,7 +3107,7 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 
-    $form_ids = isset($scope['form_ids']) ? array_map('intval', (array) $scope['form_ids']) : array();
+    $form_ids = isset($scope['gone_form_ids']) ? array_map('intval', (array) $scope['gone_form_ids']) : array();
 
     if ($form_ids) {
         pg_notification_delete_for_record('form_id', $form_ids);
@@ -3043,6 +3120,46 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
     }
 
     _pg_privacy_erase_write('forms', $where, $fields, $name);
+}
+
+/**
+ * A submission that stays with other people's answers loses its texts, its
+ * name and the copies the site keeps of them (search, translations, the
+ * Fediverse) and its bell rows. Its thread, view counts and "Was this
+ * helpful?" answers are other people's and stay.
+ */
+function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+    $form_ids = array_map('intval', (array) $scope['kept_form_ids']);
+
+    pg_privacy_forget_copies($form_ids, true);
+    pg_notification_delete_for_record('form_id', $form_ids);
+    pg_privacy_kept_replace($form_ids, $fields, isset($scope['user_ids']) ? (array) $scope['user_ids'] : array(), isset($scope['gone_form_ids']) ? (array) $scope['gone_form_ids'] : array());
+}
+
+/**
+ * A comment stays in its thread without its writer's name; so do the bell
+ * rows that told the staff of it and the search rows of the pages that show
+ * it, which hold the name too. Those pages are read again by the next hourly
+ * index run. A name too short to stand for the person alone is left to the
+ * daily one.
+ */
+function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $name)
+{
+    foreach ((array) db_values("SELECT DISTINCT name FROM comments WHERE " . $where) as $written) {
+        if (mb_strlen((string) $written, 'UTF-8') >= 8) {
+            db("UPDATE search_items SET content = REPLACE(content, '" . e($written) . "', ''), timestamp = 0 WHERE content LIKE '%" . e(escape_like($written)) . "%'");
+        }
+    }
+
+    foreach (array_chunk((array) db_values("SELECT id FROM comments WHERE " . $where), 500) as $chunk) {
+        db("UPDATE notifications SET user = '' WHERE (action = 'new_comment') AND " . _pg_privacy_export_in('comment_id', array_map('strval', $chunk)));
+    }
+
+    _pg_privacy_erase_write('comments', $where, $fields, $name);
 }
 
 /**

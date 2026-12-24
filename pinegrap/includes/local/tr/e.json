@@ -1403,7 +1403,7 @@
     "Erase": "Sil",
     "Erase and send": "Sil ve gönder",
     "Erase inside": "İçini sil",
-    "Erase one person for a request under KVKK or GDPR: their account and contact go, orders and invoices stay without their personal fields.": "KVKK ya da GDPR kapsamındaki bir talep için bir kişiyi silin: hesabı ve kişi kaydı silinir, siparişler ve faturalar kişisel alanları olmadan kalır.",
+    "Erase one person who asked for it: their account and contact go; orders, invoices and submissions other people answered stay without their personal fields.": "Silinmesini isteyen bir kişinin verilerini silin: hesabı ve kişi kaydı gider; siparişler, faturalar ve başkalarının yanıtladığı gönderimler kişisel alanları olmadan kalır.",
     "Erase personal data": "Kişisel verileri sil",
     "Erased": "Kişisel verileri silindi",
     "Erased and adjusted areas move with the picture: they are not attached and follow nothing.": "Silinen ve ayarlanan alanlar resimle birlikte hareket eder: bağlanmazlar ve hiçbir şeyi takip etmezler.",
