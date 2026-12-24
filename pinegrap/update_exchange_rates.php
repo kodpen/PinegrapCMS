@@ -53,6 +53,11 @@ if ($wanted && !$refresh['reached']) {
 }
 
 foreach ($refresh['failed'] as $code) {
+    if (in_array($code, $refresh['refused'], true)) {
+        $liveform->mark_error('currency_' . $code, lang(pg_exchange_rates_refused_line(h($code))));
+        continue;
+    }
+
     $liveform->mark_error('currency_' . $code, lang(array(
         'string' => 'Failed to update exchange rate for currency {var:1}.',
         'vars' => array(h($code))
@@ -65,6 +70,10 @@ $log_line = pg_exchange_rates_log_line($updated, count($wanted));
 
 if ($log_line) {
     log_activity(pg_log_lang($log_line));
+}
+
+foreach ($refresh['refused'] as $code) {
+    log_activity(pg_log_lang(pg_exchange_rates_refused_line($code)));
 }
 
 // Scheduled-task health: record that this job finished. See pg_cron_ran().

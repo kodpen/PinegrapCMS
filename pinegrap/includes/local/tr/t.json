@@ -4756,6 +4756,7 @@
     "The exchange rate has changed since the screen was opened. Look at the new one and answer again.": "Ekran açıldıktan sonra döviz kuru değişti. Yeni kura bakıp yeniden yanıtlayın.",
     "The exchange rate is too large.": "Döviz kuru çok büyük.",
     "The exchange rate of the protected currency is missing.": "Korumalı para biriminin döviz kuru eksik.",
+    "The exchange rate received for {var:1} is more than double or less than half of the last one, so it was not used. If it is right, enter it on the currency by hand.": "{var:1} için gelen kur son kurun iki katından çok ya da yarısından az, bu yüzden kullanılmadı. Kur doğruysa para biriminin ekranında elle girin.",
     "The exchange rate services could not be reached, so the exchange rates were not changed.": "Döviz kuru hizmetlerine ulaşılamadı; bu yüzden döviz kurları değiştirilmedi.",
     "The exchange rates have been updated.": "Döviz kurları güncellendi.",
     "The exchange rates job is an optional feature which only needs to be enabled if you are using the multi-currency e-commerce feature and want exchange rates for currencies to be updated automatically. Exchange rates can be manually updated via the Admin Panel.": "Döviz kuru görevi, çok para birimli e-ticaret özelliğini kullanıyorsanız ve döviz kurlarının otomatik olarak güncellenmesini istiyorsanız etkinleştirilmesi gereken isteğe bağlı bir özelliktir. Döviz kurları Yönetim Paneli üzerinden manuel olarak da güncellenebilir.",

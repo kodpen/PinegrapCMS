@@ -570,8 +570,10 @@ function pg_store_currency_rate_storable($rate)
  *
  * @param int $user_id 0 for the scheduled job
  * @return array wanted (codes asked for), reached (whether a feed answered),
- *               failed (codes no feed answered, or a store currency whose
- *               rate the column cannot keep), updated (how many rates
+ *               failed (codes no feed answered, a store currency whose
+ *               rate the column cannot keep, or a refused one), refused
+ *               (codes whose rate is too far from the last one to be right,
+ *               pg_currency_rate_plausible()), updated (how many rates
  *               were written)
  */
 function pg_store_currency_rates_refresh($user_id)
@@ -593,7 +595,7 @@ function pg_store_currency_rates_refresh($user_id)
     // The rates count from the base this request began with: none is written
     // when another currency was made the base meanwhile, or is being made it.
     if (!pg_base_move_lock()) {
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
     }
 
     $base_now = strtoupper(trim((string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1")));
@@ -601,7 +603,7 @@ function pg_store_currency_rates_refresh($user_id)
     if (($base_now !== '') && ($base_now !== $base_code)) {
         pg_base_move_lock(false);
 
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
     }
 
     if (isset($store_currencies[$base_code])) {
@@ -619,6 +621,7 @@ function pg_store_currency_rates_refresh($user_id)
     }
 
     $failed = array();
+    $refused = array();
     $updated = 0;
     $changed = array();
 
@@ -637,6 +640,18 @@ function pg_store_currency_rates_refresh($user_id)
         // currency keeps its rate and is reported as failed.
         if (isset($store_currencies[$code]) && ($store_rate === '')) {
             $failed[] = $code;
+            continue;
+        }
+
+        // A decimal point moved or a rate turned upside down would sell the
+        // whole shop at a hundredth of its price until somebody saw it: the
+        // currency keeps its rate. A currency no feed answered for before
+        // has nothing to compare with, whatever rate it was added with.
+        $last_fetched = $history ? pg_currency_rate_last_fetched($base_code, $code, $today) : 0.0;
+
+        if (($last_fetched > 0) && !pg_currency_rate_plausible($fetched[$code]['rate'], array($last_fetched, (float) ($store_currencies[$code]['exchange_rate'] ?? 0)))) {
+            $failed[] = $code;
+            $refused[] = $code;
             continue;
         }
 
@@ -678,6 +693,7 @@ function pg_store_currency_rates_refresh($user_id)
         'wanted' => $wanted,
         'reached' => !empty($fetched),
         'failed' => $failed,
+        'refused' => $refused,
         'updated' => $updated,
     );
 }
@@ -698,6 +714,10 @@ function pg_store_currency_rates_run($user_id, $username)
 
     if ($log_line) {
         log_activity(pg_log_lang($log_line), $username);
+    }
+
+    foreach ($refresh['refused'] as $code) {
+        log_activity(pg_log_lang(pg_exchange_rates_refused_line($code)), $username);
     }
 
     pg_cron_ran('update_exchange_rates');
