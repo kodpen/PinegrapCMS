@@ -1495,12 +1495,14 @@ function pg_pb_variants_existing_options($variants, $attributes)
  * Why a Unit Price typed in the variant table cannot be stored, '' when all
  * can. pg_pb_price_to_cents() drops everything but digits and separators, so
  * "-5" would be 5, "1e5" 15 and "abc" 0; a currency beside the figure is
- * taken.
+ * taken. A fraction in a currency without decimals is refused unless it is
+ * the price of the product being edited.
  *
- * @param array $rows pg_pb_decode_variants()
+ * @param array    $rows   pg_pb_decode_variants()
+ * @param int|null $stored the price of the product being edited, in cents
  * @return string the translated sentence, starting with the row's code
  */
-function pg_pb_variant_prices_problem($rows)
+function pg_pb_variant_prices_problem($rows, $stored = null)
 {
     foreach ($rows as $row) {
         $price  = trim((string) $row['price']);
@@ -1520,6 +1522,12 @@ function pg_pb_variant_prices_problem($rows)
 
         if ($string !== '') {
             return $row['name'] . ': ' . lang(array('string' => $string, 'vars' => array(lang('Unit Price'))));
+        }
+
+        $refusal = pg_money_fraction_refusal(lang('Unit Price'), pg_pb_price_to_cents($price), pg_shop_currency_code(), $stored);
+
+        if ($refusal !== '') {
+            return $row['name'] . ': ' . $refusal;
         }
     }
 
@@ -5767,7 +5775,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             <label for="compare_at_price" class="form-label">' . lang('Amount') . '</label>
                             <label class="form-control form-adorn form-adorn-end">
                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                <input value="' . h($v('compare_at_price', '')) . '" type="text" name="compare_at_price" id="compare_at_price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_mask_html() . ' style="text-align:right;" />
+                                <input value="' . h($v('compare_at_price', '')) . '" type="text" name="compare_at_price" id="compare_at_price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
                             </label>
                             <div class="form-text">' . lang('Empty or zero is none.') . '</div>
                         </div>',
@@ -5859,7 +5867,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                         <label for="extra_shipping_cost" class="form-label">' . lang('Extra Shipping Cost') . '</label>
                                                         <label class="form-control form-adorn form-adorn-end">
                                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                            <input value="' . h($v('extra_shipping_cost', '0')) . '" type="text" name="extra_shipping_cost" id="extra_shipping_cost" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_mask_html() . ' style="text-align:right;" />
+                                                            <input value="' . h($v('extra_shipping_cost', '0')) . '" type="text" name="extra_shipping_cost" id="extra_shipping_cost" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
                                                         </label>
                                                     </div>
 
@@ -6350,7 +6358,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                         <label for="price" class="form-label">' . lang('Unit Price') . '</label>
                                         <label class="form-control form-adorn form-adorn-end">
                                             <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                            <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_mask_html() . ' style="text-align:right;" />
+                                            <input value="' . h($v('price', '0')) . '" type="text" name="price" id="price" class="form-ghost" maxlength="13" inputmode="decimal" inputmask=""' . pg_money_box_mask_html(pg_shop_currency_code()) . ' style="text-align:right;" />
                                         </label>
                                         ' . $output_opened_values . '
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Starting price for every variant; each row can differ.') . '</div>
@@ -7364,11 +7372,11 @@ function pg_pb_load_product($product_id)
     // Prices are stored in cents; the box shows currency, written with the
     // panel language's decimal separator the money mask reads
     // (pg_money_mask_attributes()).
-    $row['price'] = pg_format_input_amount(((int) $row['price']) / 100);
+    $row['price'] = pg_money_box((int) $row['price'], pg_shop_currency_code());
 
     // The same for the extra shipping cost, which was put in the box as
     // stored (500 for 5.00) and so read back a hundred times larger.
-    $row['extra_shipping_cost'] = pg_format_input_amount(((int) $row['extra_shipping_cost']) / 100);
+    $row['extra_shipping_cost'] = pg_money_box((int) $row['extra_shipping_cost'], pg_shop_currency_code());
 
     // The "was" price, NULL for none, and the switch that shows it. SELECT *
     // carries the column only on a site that has it.
@@ -7381,7 +7389,7 @@ function pg_pb_load_product($product_id)
     }
 
     $row['compare_at_price_enabled'] = is_int($compare_at);
-    $row['compare_at_price']         = is_int($compare_at) ? pg_format_input_amount($compare_at / 100) : '';
+    $row['compare_at_price']         = is_int($compare_at) ? pg_money_box($compare_at, pg_shop_currency_code()) : '';
 
     $row = pg_pb_blank_unlimited_zeros($row);
 
@@ -8170,6 +8178,25 @@ function pg_pb_validate_product_post($user, $product_id = 0)
         output_error(lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Compare-at Price')))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // So is a fraction in a currency without decimals, unless the product
+    // has that very amount already.
+    $stored_amounts = ($product_id && (pg_currency_decimals(pg_shop_currency_code()) === 0))
+        ? (array) db_item("SELECT * FROM products WHERE id = '" . (int) $product_id . "'")
+        : array();
+    $typed_amounts = array('price' => lang('Unit Price'), 'extra_shipping_cost' => lang('Extra Shipping Cost'));
+
+    if (pg_compare_at_price_ready() && !empty($_POST['compare_at_price_enabled'])) {
+        $typed_amounts['compare_at_price'] = lang('Compare-at Price');
+    }
+
+    foreach ($typed_amounts as $field => $label) {
+        $refusal = pg_money_fraction_refusal($label, pg_pb_price_to_cents(isset($_POST[$field]) ? $_POST[$field] : ''), pg_shop_currency_code(), $stored_amounts[$field] ?? null);
+
+        if ($refusal !== '') {
+            output_error(h($refusal) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        }
+    }
+
     // An HS code or a country of origin that cannot be stored is refused
     // before anything is written, rather than saved empty, which would fall
     // back to the shop default the operator did not choose.
@@ -8292,7 +8319,7 @@ function pg_pb_validate_product_post($user, $product_id = 0)
         $variant_rows = pg_pb_variants_existing_options($variant_rows, pg_pb_attributes());
     }
 
-    $price_problem = pg_pb_variant_prices_problem($variant_rows);
+    $price_problem = pg_pb_variant_prices_problem($variant_rows, $stored_amounts['price'] ?? null);
 
     if ($price_problem !== '') {
         output_error(h($price_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
@@ -8333,6 +8360,10 @@ function pg_pb_validate_product_post($user, $product_id = 0)
 
         if ($market_prices_read['refused']) {
             output_error(lang(array('string' => 'The price for {var:1} is not an amount.', 'vars' => array(h(implode(', ', $market_prices_read['refused']))))) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        }
+
+        if ($market_prices_read['fractions']) {
+            output_error(h(implode(' ', $market_prices_read['fractions'])) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
         }
     }
 }
@@ -8986,6 +9017,12 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
             }
 
             $value = pg_pb_price_to_cents($value);
+            $refusal = pg_money_fraction_refusal($label, $value, pg_shop_currency_code(), $current[$more['column']] ?? null);
+
+            if ($refusal !== '') {
+                return $fail($refusal);
+            }
+
             break;
 
         case 'decimal':
@@ -9218,7 +9255,7 @@ function pg_pb_list_cells($product)
 function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null)
 {
     if ($field === 'price') {
-        return pg_format_input_amount(((int) $product['price']) / 100);
+        return pg_money_box((int) $product['price'], pg_shop_currency_code());
     }
 
     $more = is_array($fields) ? $fields : pg_pb_quick_edit_more_fields();
@@ -9232,7 +9269,7 @@ function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null
             case 'switch':
                 return ($raw === '1') ? '1' : '0';
             case 'money':
-                return pg_format_input_amount(((int) $raw) / 100);
+                return pg_money_box((int) $raw, pg_shop_currency_code());
             case 'decimal':
                 // 1.5000 shows as 1.5, in the site's decimal style; the
                 // weight in the site's units.
@@ -9280,7 +9317,7 @@ function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null
     if ($field === 'compare_at_price') {
         $compare_at = pg_compare_at_price_value(isset($product['compare_at_price']) ? $product['compare_at_price'] : null);
 
-        return is_int($compare_at) ? pg_format_input_amount($compare_at / 100) : '';
+        return is_int($compare_at) ? pg_money_box($compare_at, pg_shop_currency_code()) : '';
     }
 
     return (string) $product[$field];
@@ -9375,6 +9412,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
                 return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['price']['label']))));
             }
 
+            $refusal = pg_money_fraction_refusal($columns['price']['label'], $change['price'], pg_shop_currency_code(), $current['price'] ?? null);
+
+            if ($refusal !== '') {
+                return array('ok' => false, 'code' => 'invalid', 'message' => $refusal);
+            }
+
             break;
 
         case 'compare_at_price':
@@ -9388,6 +9431,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
 
             if ($change['compare_at_price'] === false) {
                 return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['compare_at_price']['label']))));
+            }
+
+            $refusal = pg_money_fraction_refusal($columns['compare_at_price']['label'], (int) $change['compare_at_price'], pg_shop_currency_code(), $current['compare_at_price'] ?? null);
+
+            if ($refusal !== '') {
+                return array('ok' => false, 'code' => 'invalid', 'message' => $refusal);
             }
 
             break;

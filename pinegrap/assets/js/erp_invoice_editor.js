@@ -56,8 +56,6 @@
     var rateUrl = root.getAttribute('data-rate-url');
     var fxOn = root.getAttribute('data-fx') === '1';
     var baseCurrency = root.getAttribute('data-base-currency') || '';
-    // Codes of the select without a smaller unit (pg_currency_decimals()).
-    var wholeCurrencies = (root.getAttribute('data-whole-currencies') || '').split(' ');
     var dateFormat = root.getAttribute('data-date-format') || 'day_month';
     // How a single comma with three digits behind it is read (erp_decimal_comma()).
     var decimalComma = root.getAttribute('data-decimal-comma') !== '0';
@@ -436,7 +434,7 @@
         var amount = kurus / 100;
         code = (code === undefined) ? currentCurrency() : code;
         // A whole amount of a currency without a smaller unit prints none.
-        var whole = (wholeCurrencies.indexOf(code) !== -1) && (kurus % 100 === 0);
+        var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
         var format = whole ? wholeFormat : numberFormat;
         var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
         return code ? (text + ' ' + code) : text;

@@ -622,6 +622,12 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
         return $fail(lang('The fee cannot be more than the sum of the payments.'));
     }
 
+    $refusal = pg_money_fraction_refusal(lang('Fee kept from the payment'), $fee, $currency);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
     if (!erp_expense_number_typed($read('payments_fee_tax_rate'), false)) {
         return $fail(lang('Enter the tax rate as a number between 0 and 100.'));
     }

@@ -3034,6 +3034,7 @@
     "Prices on the till": "Kasada fiyatlar",
     "Prices per guest, written in the proposal, with no surprises after.": "Teklifte yazılı, misafir başına fiyatlar; sonradan sürpriz yok.",
     "Prices per traveller": "Kişi başı fiyatlar",
+    "Prices were rounded to whole amounts in {var:1} rows, because their currency has no decimals: {var:2}.": "{var:1} satırda fiyatlar, para biriminin ondalığı olmadığı için tam tutara yuvarlandı: {var:2}.",
     "Prices, mileage and equipment are given in good faith; please confirm them with us before you buy.": "Fiyat, kilometre ve donanım bilgileri iyi niyetle verilmiştir; lütfen satın almadan önce bizimle teyit edin.",
     "Prices, rents and practical guides for buyers, tenants and owners, from the agency's agents.": "Alıcılar, kiracılar ve mülk sahipleri için fiyatlar, kiralar ve pratik rehberler; emlak ofisinin danışmanlarından.",
     "Prices, rents and practical guides for buyers, tenants and owners, from the agents who sell and let in these streets.": "Alıcılar, kiracılar ve mülk sahipleri için fiyatlar, kiralar ve pratik rehberler; bu sokaklarda satan ve kiralayan danışmanlardan.",
