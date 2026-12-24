@@ -150,3 +150,17 @@ function test_panel_language_switched_expense_till_warning()
 	pg_assert_contains('$till_off && !$told_till_off', $source, 'the second warning asks it');
 	pg_assert_contains('h($last_error)', $source, 'and it is worded for the reader');
 }
+
+// The folder made for the first collection is found again after a switch,
+// though no collection page is in it yet.
+function test_panel_language_switched_collections_folder()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_pages.php');
+
+	$row = array('folder_id' => 21, 'folder_name' => 'İçerik koleksiyonları', 'folder_parent' => 12, 'folder_access_control_type' => 'private');
+	$names = pg_lang_wordings('Content collections');
+
+	pg_assert_same(21, pg_coll_pages_folder_pick(array($row), $names, 12, array()), 'made in Turkish');
+	pg_assert_same(0, pg_coll_pages_folder_pick(array(array('folder_name' => 'Koleksiyon') + $row), $names, 12, array()), 'another folder is not taken');
+	pg_assert_contains("pg_lang_wordings('Content collections')", pg_test_function_source('pg_coll_pages_folder_id'), 'the finder asks for every name');
+}
