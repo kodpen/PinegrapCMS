@@ -303,12 +303,13 @@ $out = array(
 
 function test_whole_typed_refund_screens_ask_in_the_order_currency()
 {
-	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	// View Order's refund and the Site API's share one check.
+	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 	$return = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
 	$receipt = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 
-	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$refund_cents, pg_order_amount_currency(\$order_row, BASE_CURRENCY_CODE), \$remaining_cents)", $order);
-	pg_assert_same(false, strpos($order, "'vars' => array(pg_format_number(\$refund_cents / 100, 2)"), 'the log line has the currency\'s decimals');
+	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$plan['cents'], pg_order_amount_currency(\$order, BASE_CURRENCY_CODE), \$plan['remaining'])", $order);
+	pg_assert_same(false, strpos($order, "'vars' => array(pg_format_number(\$done['cents'] / 100, 2)"), 'the log line has the currency\'s decimals');
 	pg_assert_contains("pg_money_fraction_refusal(lang('Amount to refund'), \$cents, pg_order_amount_currency(", $return);
 	pg_assert_contains("pg_money_fraction_refusal(lang('Amount'), erp_kurus(", $receipt);
 }
