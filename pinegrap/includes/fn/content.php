@@ -2035,10 +2035,8 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     // next query into "product_id = ''", which MySQL reads as 0 and which
     // matches every row that belongs to no product — page forms, and since
     // 2026.4 variant set form templates as well. An order line whose product is
-    // gone has no product form to print.
-    if ($product_id === NULL || $product_id === '' || (int) $product_id <= 0) {
-        return '';
-    }
+    // gone has no form left, only what the buyer answered.
+    $product_id = max(0, (int) $product_id);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     // get all fields for this form
     $query = "SELECT
@@ -2061,7 +2059,7 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
 
         FROM form_fields
 
-        WHERE (product_id = ?) AND (form_type = 'product')
+        WHERE (product_id = ?) AND (product_id > 0) AND (form_type = 'product')
 
         ORDER BY sort_order";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
@@ -2593,7 +2591,8 @@ function get_form_review_info($properties)
                 . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
-            $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
+            // Product 0 would match the forms that belong to no product.
+            $sql_field_where = "product_id = '" . (int) $product_id . "' AND product_id > 0 AND form_type = 'product'";
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
             break;
     }

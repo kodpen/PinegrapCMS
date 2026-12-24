@@ -26,6 +26,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - `ws_talk_leave_kinds()` classes every kind of `ws_change_types()` may or asks; a kind not listed asks and `tests/assistant_job_leave_test.php` fails. Asks: order (its fields reach the customer), comment (a reply goes to a visitor), page_publish (a post), user, setting, erp_account, erp_quote, return, gift_card.
 - A may kind still asks when `ws_change_tier()` gives tier 3 (deletion, invoice, money field, a field it does not know, an order's status).
 - Under a standing leave such a card says "This cannot be undone, so it is asked." (`asks` on the card).
+- A change that names a new record still asked waits with it, its card says so (`assistant-new-records.md`).
 - Bulk asks, but `mail_state` (`pinegrap-ai-mail-state.md`).
 - A change the person could not make is refused by `ws_change_apply()` and stays a proposal, with the refusal's sentence on its card (`refused` in the work file). Not reached: Studio, Console.
 

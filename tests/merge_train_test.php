@@ -81,6 +81,9 @@ function test_merge_train_generated_and_sources()
 	pg_assert_same('script', merge_train_source_of('pinegrap/assets/js/pg_image_editor_draw.js'));
 	pg_assert_same('style', merge_train_source_of('pinegrap/assets/css/pg_image_editor.src.css'));
 	pg_assert_same('', merge_train_source_of('pinegrap/includes/fn/image_editor.php'));
+	pg_assert_same('template', merge_train_generated('pinegrap/includes/design_templates/index.json'));
+	pg_assert_same('', merge_train_generated('pinegrap/includes/design_templates/pinegrap-zoo.php'));
+	pg_assert_same('template', merge_train_source_of('pinegrap/includes/design_templates/pinegrap-zoo/parts.php'));
 }
 
 function test_merge_train_checks_green()

@@ -284,9 +284,38 @@ function pg_rec_new_length($text)
  */
 function pg_rec_new_address_name($title, $typed, $slug)
 {
+    return create_address_name(pg_rec_new_address_text($title, $typed, $slug));
+}
+
+/**
+ * The text that address name is made from. Pure.
+ *
+ * @param string $title
+ * @param string $typed
+ * @param bool   $slug
+ * @return string
+ */
+function pg_rec_new_address_text($title, $typed, $slug)
+{
     $typed = trim((string) $typed);
 
-    return create_address_name(($slug && ($typed !== '')) ? $typed : strip_tags((string) $title));
+    return ($slug && ($typed !== '')) ? $typed : strip_tags((string) $title);
+}
+
+/**
+ * Whether another record of the form holds that address
+ * (pg_record_address_taken()), asked through the io's `taken`.
+ *
+ * @param string $text  pg_rec_new_address_text()
+ * @param int    $form
+ * @param array  $io
+ * @return bool
+ */
+function pg_rec_new_address_taken($text, $form, $io)
+{
+    return pg_record_address_taken($text, $form, '', function ($name) use ($form, $io) {
+        return $io['taken']((int) $form, $name);
+    });
 }
 
 /**
@@ -409,9 +438,9 @@ function pg_rec_new_address($user, $req, $io)
         return array('status' => $got['status'], 'message' => $got['message']);
     }
 
-    $name = pg_rec_new_address_name(pg_rec_new_scalar($req['title'] ?? ''), pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
+    $text = pg_rec_new_address_text(pg_rec_new_scalar($req['title'] ?? ''), pg_rec_new_scalar($req['address'] ?? ''), (int) $got['form']['slug'] > 0);
 
-    return array('status' => 'ok', 'address' => $name, 'taken' => ($name !== '') && $io['taken']((int) $req['form'], $name));
+    return array('status' => 'ok', 'address' => create_address_name($text), 'taken' => pg_rec_new_address_taken($text, (int) $req['form'], $io));
 }
 
 /**
@@ -453,9 +482,7 @@ function pg_rec_new_create($user, $req, $io)
         + pg_rec_new_number_refusals($set['asked'], $req['values'] ?? array());
 
     if (!$errors && !empty($got['form']['pretty'])) {
-        $name = pg_rec_new_address_name($values[$set['title']] ?? '', $address, $slug > 0);
-
-        if (($name !== '') && $io['taken']($form, $name)) {
+        if (pg_rec_new_address_taken(pg_rec_new_address_text($values[$set['title']] ?? '', $address, $slug > 0), $form, $io)) {
             $errors[($address !== '') ? 'address' : $set['title']] = lang('Another record has this address. Change the title or the address.');
         }
     }

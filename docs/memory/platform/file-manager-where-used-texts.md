@@ -4,7 +4,7 @@ description: Which text columns a file's "Where used" searches for a link to the
 ---
 
 ## Which texts of which tables are searched?
-- One list, `pg_explorer_file_usage_text_columns()` in `includes/explorer/handle_file_usage.php`: table => columns. A new column that can hold a link to a file is added there and in the test that names them all.
+- One list, `pg_explorer_file_usage_text_columns()` in `includes/explorer/handle_file_usage.php`: table => columns. A new column that can hold a link to a file is added there and in the test that names them all. A page's "Where is it used?" reads its texts from the same list (`file-manager-page-where-used.md`).
 - Products: descriptions, details, Order Receipt Message, Out of Stock Message, Add Comment Message, the gift card e-mail's body, the code. Product groups: `full_description`, details, code. Before (#19430) a file linked only in the receipt message read as not used, and groups were asked for a `description` column they do not have, so their full description was never searched.
 - Calendar events: also the notes and the message shown with no places left. Pages: also the system region's header and footer and the page's own CSS and JavaScript. Styles: also their meta tags.
 - Form Fields (the information text), Login Regions (four texts), Campaign Profiles (body), Menu Items and Auto Dialogs (typed address), Themes (a background picture chosen in the theme designer).

@@ -1426,17 +1426,9 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         && ($source = pg_coll_address_field(pg_submitted_form_address_rows($liveform, $page_id, $kinds)))
         && ((string) $source['id'] === (string) $field['id'])
     ) {
-        $address_name = create_address_name($source['data']);
-
-        // A new submitted form has no id yet, so every other one counts.
-        $sql_other_forms = '';
-
-        if ($form_id !== '') {
-            $sql_other_forms = " AND (id != '" . escape($form_id) . "')";
-        }
-
-        // If that address name is already in use, then output error.
-        if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($page_id) . "')" . $sql_other_forms . " AND (address_name = '" . escape($address_name) . "')") > 0) {
+        // If that address name is already in use, then output error. A new
+        // submitted form has no id yet, so every other one counts.
+        if (pg_record_address_taken($source['data'], $page_id, $form_id)) {
             $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h(pg_submitted_form_field_caption($field)))) );
         }
     }

@@ -7701,6 +7701,14 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
         }
 
+        // New records it names that are not made yet (change_new.php), beside
+        // the ones that are there.
+        if (!empty($item['new'])) {
+            $shown['to_shown'] = implode(', ', array_column(array_filter((array) ($entry['fields'] ?? array()), function ($one) use ($name) {
+                return (string) ($one['name'] ?? '') === $name;
+            }), 'to'));
+        }
+
         $out[] = $shown;
     }
 

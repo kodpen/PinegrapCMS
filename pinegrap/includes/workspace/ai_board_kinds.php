@@ -152,7 +152,7 @@ function ws_ai_bk_kinds()
                 'archived'   => array('bool', 0, lang('Bring archived cards as cancelled'), ''),
                 'brief'      => array('text', 1000, lang('It brings'), ''),
             ),
-            'guide'   => 'A Trello board\'s JSON export brought in as a new channel with its columns, labels and cards. Read it with read_module board_file first. message_id is the message that carries the .json file, or file_id a file of the file manager. name and topic are the board\'s when left out, kind public or private, people more members of the channel. lists is a JSON object of list name => todo, doing, waiting or done, members of board member => team member\'s id (0 for nobody), both as board_file names them; what is left out stays as board_file shows it. brief is never given',
+            'guide'   => 'A Trello board\'s JSON export brought in as a new channel with its columns, labels, custom fields (as task fields) and cards. Read it with read_module board_file first. message_id is the message that carries the .json file, or file_id a file of the file manager. name and topic are the board\'s when left out, kind public or private, people more members of the channel. lists is a JSON object of list name => todo, doing, waiting or done, members of board member => team member\'s id (0 for nobody), both as board_file names them; what is left out stays as board_file shows it. brief is never given',
         );
     }
 
@@ -325,6 +325,10 @@ function ws_ai_bk_brief_text($brief)
 {
     $lines = array(lang(array('string' => '{var:1} tasks in {var:2} columns, {var:3} labels, {var:4} comments.',
         'vars' => array((int) ($brief['tasks'] ?? 0), (int) ($brief['columns'] ?? 0), (int) ($brief['labels'] ?? 0), (int) ($brief['comments'] ?? 0)))));
+
+    if ((int) ($brief['fields'] ?? 0) > 0) {
+        $lines[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => (int) $brief['fields']));
+    }
 
     if ((int) ($brief['archived'] ?? 0) > 0) {
         $lines[] = lang(array('string' => 'Archived cards left out: {var:1}.', 'vars' => (int) $brief['archived']));
@@ -956,6 +960,7 @@ function ws_ai_bk_import_plan($viewer, $values)
             'tasks'    => count($order),
             'columns'  => (int) $layout['count'],
             'labels'   => count((array) $board['labels']),
+            'fields'   => count((array) $board['fields']),
             'comments' => $comments,
             'archived' => $choices['archived'] ? 0 : (int) $board['counts']['archived'],
             'left_out' => array_filter(array_map('intval', (array) $board['warnings'])),

@@ -1888,7 +1888,7 @@
     "{var:1} list item": "{var:1} élément de liste",
     "{var:1} list items": "{var:1} éléments de liste",
     "{var:1} lists": "{var:1} listes",
-    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people": "{var:1} listes, {var:2} cartes, {var:3} étiquettes, {var:4} personnes",
+    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields": "{var:1} listes, {var:2} cartes, {var:3} étiquettes, {var:4} personnes, {var:5} champs",
     "{var:1} locations": "{var:1} emplacements",
     "{var:1} locations, {var:2} off": "{var:1} emplacements, {var:2} désactivés",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} notes verrouillées ont été omises de cet export. Exportez une note verrouillée seule, une fois déverrouillée.",
