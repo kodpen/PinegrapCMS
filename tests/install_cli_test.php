@@ -371,6 +371,37 @@ function test_install_cli_step_line()
 	pg_assert_same('[1234.0 s] error: Version 2026.11.0 failed: Table x — ALTER TABLE x', install_cli_step_line(1234, 'Version 2026.11.0 failed', 'Table x — ALTER TABLE x', 'error'));
 }
 
+// The country and the time zone are posted when they are set, and only then.
+function test_install_cli_read_country_and_time_zone()
+{
+	$env = install_cli_test_env();
+	$unasked = install_cli_read($env, array(), install_cli_test_starters());
+	$fields = $unasked['fields'];
+	pg_assert_same(array(), $unasked['notes']);
+	pg_assert_true(!isset($fields['install_country']) && !isset($fields['install_timezone']), 'neither is posted unasked');
+
+	$read = install_cli_read($env + array('PG_INSTALL_COUNTRY' => ' de ', 'PG_INSTALL_TIMEZONE' => 'Asia/Tokyo'), array(), install_cli_test_starters());
+	pg_assert_same(array(), $read['problems']);
+	pg_assert_same('DE', $read['fields']['install_country']);
+	pg_assert_same('Asia/Tokyo', $read['fields']['install_timezone'], 'another country\'s time zone is the person\'s own');
+
+	pg_assert_same(1, count($read['notes']), 'one line says what the classic sample site keeps');
+	pg_assert_contains('keeps its own country', $read['notes'][0]);
+	pg_assert_same(1, count(install_cli_read($env + array('PG_INSTALL_TIMEZONE' => 'Asia/Tokyo'), array(), install_cli_test_starters())['notes']), 'the time zone alone');
+
+	foreach (array('Germany', 'AN', 'XX', '../tr', '419') as $country) {
+		$problems = install_cli_read($env + array('PG_INSTALL_COUNTRY' => $country), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $country);
+		pg_assert_contains('PG_INSTALL_COUNTRY', $problems[0]);
+	}
+
+	foreach (array('Mars/Olympus', '+03:00', 'CEST') as $timezone) {
+		$problems = install_cli_read($env + array('PG_INSTALL_TIMEZONE' => $timezone), array(), install_cli_test_starters())['problems'];
+		pg_assert_same(1, count($problems), $timezone);
+		pg_assert_contains('PG_INSTALL_TIMEZONE', $problems[0]);
+	}
+}
+
 // The usage text names every variable that is read.
 function test_install_cli_usage_lists_every_variable()
 {
@@ -382,5 +413,5 @@ function test_install_cli_usage_lists_every_variable()
 		pg_assert_contains('  ' . $name . ' ', $usage, $name);
 	}
 
-	pg_assert_same(12, count(install_cli_variables()), 'variables');
+	pg_assert_same(14, count(install_cli_variables()), 'variables');
 }

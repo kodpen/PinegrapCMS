@@ -55,6 +55,8 @@ function install_cli_variables() {
 		'PG_INSTALL_ADMIN_USERNAME' => 'username of the administrator (admin)',
 		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default)',
 		'PG_INSTALL_LANGUAGE' => 'software language: en or tr (the starter site\'s)',
+		'PG_INSTALL_COUNTRY' => 'two-letter code of the country the site is in, such as DE; the classic sample site keeps its own (the language\'s home country)',
+		'PG_INSTALL_TIMEZONE' => 'time zone of the site, such as Europe/Berlin; the classic sample site keeps its own (the country\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
 		'PG_INSTALL_PATH' => 'URL path of the site (/)',
 		'PG_INSTALL_WEB_SERVER' => 'apache, nginx or iis: which server rules file is written (found from the web root)'
@@ -143,6 +145,22 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
+	$country = strtoupper($value('PG_INSTALL_COUNTRY'));
+
+	if (($country !== '') && (!install_cli_country_valid($country))) {
+
+		$problems[] = 'PG_INSTALL_COUNTRY must be the two-letter code of a country, such as DE.';
+
+	}
+
+	$timezone = $value('PG_INSTALL_TIMEZONE');
+
+	if (($timezone !== '') && (!install_cli_timezone_valid($timezone))) {
+
+		$problems[] = 'PG_INSTALL_TIMEZONE must be a time zone this PHP knows, such as Europe/Berlin.';
+
+	}
+
 	$hostname = $value('PG_INSTALL_HOSTNAME', 'localhost');
 
 	if (!install_cli_hostname_valid($hostname)) {
@@ -184,8 +202,19 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	$password = $value('PG_INSTALL_ADMIN_PASSWORD');
 
+	// The command line installs the classic sample site, which brings its own region; the form's
+	// fields are read by an installation from the baseline alone.
+	if (($country !== '') || ($timezone !== '')) {
+
+		$notes[] = 'PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE are not used by the classic sample site, which keeps its own country, currency, time zone, taxes and shipping; change them in the control panel.';
+
+	}
+
+	// Posted only when they are set, so an installation without them posts what it always did.
+	$region = array_filter(array('install_country' => $country, 'install_timezone' => $timezone), 'strlen');
+
 	return array(
-		'fields' => array(
+		'fields' => $region + array(
 			'submit' => '1',
 			'install_type' => 'install',
 			'install_from_folder' => $starter,
@@ -213,6 +242,34 @@ function install_cli_read($env, $defaults, $starter_sites) {
 		'problems' => $problems,
 		'notes' => $notes
 	);
+
+}
+
+// Whether a two-letter code is a country a site can be in: one of the countries table, as
+// includes/install/countries.php lists them. Read only when the variable is set.
+function install_cli_country_valid($country) {
+
+	$data = include(dirname(__FILE__) . '/install/countries.php');
+
+	return isset($data['countries'][(string) $country]);
+
+}
+
+// Whether PHP takes a name as a site's time zone: a place, not an offset ("+03:00") or an
+// abbreviation ("CEST"), which PHP builds a zone from but refuses as the default.
+function install_cli_timezone_valid($timezone) {
+
+	try {
+
+		$zone = new DateTimeZone((string) $timezone);
+
+		return is_array($zone->getLocation());
+
+	} catch (Throwable $exception) {
+
+		return false;
+
+	}
 
 }
 
