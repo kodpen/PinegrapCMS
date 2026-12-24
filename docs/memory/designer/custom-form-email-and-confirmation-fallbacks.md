@@ -10,8 +10,8 @@ description: Custom form submit fallbacks (empty plain text body -> field list w
 - `pg_cf_email_body_or_default($page_id, $body, $for_submitter)` (`includes/fn/custom_form.php`) runs at all six plain text sites, a submitter (`true`) and an administrator one each in `includes/fn/form_mails.php`, `mail.php` and `order_completion.php`.
 - Empty after trim -> `label: ^^name^^` lines from `form_fields` (no `information` rows; empty label -> name, trailing colon dropped). No named field -> `Reference Code: ^^reference_code^^` + `Date Submitted: ^^submitted_date_and_time^^`. The stored body is not changed.
 - The sender's copy of a form holds only the fields the visitor sees: no `office_use_only` ones ("Hide This Field from Submitter").
-- A stored body of nothing but `label: ^^field^^` lines (`pg_cf_is_field_list()`) is an automatic list, read line by line at sending (`pg_cf_sender_list()`), a translation too; one other line and it is sent as written. Nothing left -> the empty body's list, or the Reference Code / Date body. The form's settings say it under Body.
-- A designer save writes a list anew only while it is the one it wrote (`pg_cf_list_is_generated()`); a field kept for its answers may be missing from it. The administrator's body keeps every field.
+- A body of nothing but one-field lines (`^^field^^`, `label:` and `%%format%%` optional; `pg_cf_is_field_list()`) is an automatic list, read line by line at sending (`pg_cf_sender_list()`), a translation too; else it goes as written. Nothing left -> the empty body's list, or the Reference Code / Date body. The form's settings say it under Body.
+- A designer save writes a list anew only while it is the one it wrote (`pg_cf_list_is_generated()`); a field kept for its answers may be missing from it. The administrator's keeps every field.
 - HTML mail with a missing page is not covered at send time; the screen refuses it instead.
 
 ## What does the legacy page screen refuse?

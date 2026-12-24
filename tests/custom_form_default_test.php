@@ -238,6 +238,9 @@ function test_custom_form_default_field_list_shape()
 		'no such field'       => "E-mail: ^^email^^\nGone: ^^gone^^",
 		'a French colon'      => "R\xC3\xA9sultat\xC2\xA0: ^^result^^",
 		'a wide colon'        => "\xE7\xB5\x90\xE6\x9E\x9C\xEF\xBC\x9A^^result^^",
+		'a format'            => "Date: ^^date^^%%d.m.Y%%\nAgreed: ^^agreed^^%%Yes|No%% ",
+		'an empty format'     => 'Date: ^^date^^%%%%',
+		'a field alone'       => "^^email^^\n^^date^^%%relative%%",
 		'a direction mark'    => "Result: ^^result^^\xE2\x80\x8F",
 	);
 	foreach ($lists as $case => $body) pg_assert_true(pg_cf_is_field_list($body), $case);
@@ -250,8 +253,11 @@ function test_custom_form_default_field_list_shape()
 		'words after a field' => "E-mail: ^^email^^ thanks",
 		'two fields a line'   => 'Name: ^^first^^ ^^last^^',
 		'a condition'         => '[[Result: ^^result^^ || -]]',
-		'a format'            => 'Agreed: ^^agreed^^%%Yes|No%%',
-		'no label'            => '^^email^^',
+		'two fields alone'    => '^^first^^ ^^last^^',
+		'a word before'       => 'Dear ^^name^^',
+		'an open format'      => 'Date: ^^date^^%%d.m.Y',
+		'a format apart'      => 'Date: ^^date^^ %%d.m.Y%%',
+		'words after a format' => 'Date: ^^date^^%%d.m.Y%% at noon',
 		'no name'             => 'E-mail: ^^^^',
 	);
 	foreach ($texts as $case => $body) pg_assert_true(!pg_cf_is_field_list($body), $case);
@@ -286,6 +292,10 @@ function test_custom_form_default_sender_body_sent()
 	$all = pg_cf_default_email_body(_test_cf_default_list_fields());
 
 	pg_assert_same("E-mail: ^^email^^\nPhone: ^^phone^^", $run($all), 'the list');
+	pg_assert_same("Date: ^^date^^%%d.m.Y%%", $run("Date: ^^date^^%%d.m.Y%%\nResult: ^^result^^"), 'a line with a format');
+	pg_assert_same("E-mail: ^^email^^", $run("E-mail: ^^email^^\nResult: ^^result^^%%Yes|No%%"), 'an office field with a format');
+	pg_assert_same("^^email^^", $run("^^email^^\n^^result^^"), 'fields without a label');
+	pg_assert_same("Dear ^^email^^\nResult: ^^result^^", $run("Dear ^^email^^\nResult: ^^result^^"), 'a greeting');
 	pg_assert_same($all, $run($all, null, false), 'the administrator\'s copy');
 	pg_assert_same("Thanks\n" . $all, $run("Thanks\n" . $all), 'one own word');
 	pg_assert_same("E-posta: ^^email^^", $run("E-posta: ^^email^^\nSonuc: ^^result^^", $all), 'a translation');

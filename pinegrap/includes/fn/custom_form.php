@@ -1365,10 +1365,11 @@ function pg_cf_line_trim($text)
 }
 
 /**
- * Whether a plain text body is an automatic list: nothing but lines of the
- * shape `label: ^^field^^`, blank lines aside. The label may be empty or hold
- * a colon, and the field need not exist; one other line and the body is
- * somebody's own text. Pure.
+ * Whether a plain text body is an automatic list: nothing but lines of one
+ * field each, blank lines aside. A line is `^^field^^`, with or without a
+ * label ending in a colon before it and a format (`%%relative%%`) right behind
+ * it, as get_variable_submitted_form_data_for_content() reads one; the field
+ * need not exist. One other line and the body is somebody's own text. Pure.
  */
 function pg_cf_is_field_list($body)
 {
@@ -1378,11 +1379,12 @@ function pg_cf_is_field_list($body)
         if ($line === '') continue;
 
         $parts = explode('^^', $line);
-        if (count($parts) !== 3 || $parts[1] === '' || $parts[2] !== '') return false;
+        if (count($parts) !== 3 || $parts[1] === '') return false;
+        if ($parts[2] !== '' && !preg_match('/^%%(?:(?!%%).)*%%$/D', $parts[2])) return false;
 
         // The wide colon is the one of a Chinese or Japanese translation.
         $label = pg_cf_line_trim($parts[0]);
-        if (substr($label, -1) !== ':' && substr($label, -3) !== "\xEF\xBC\x9A") return false;
+        if ($label !== '' && substr($label, -1) !== ':' && substr($label, -3) !== "\xEF\xBC\x9A") return false;
         $found = true;
     }
     return $found;
