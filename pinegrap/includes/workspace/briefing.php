@@ -758,7 +758,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
         AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
         // A group of files is one message, as the sidebar counts it.
-        . ws_file_group_counted_sql() . "
+        // One the reader deleted for themselves is not counted there either.
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql($me) . "
         GROUP BY sender_kind, sender_id") as $row) {
         $written = (int) $row['written'];
         $out['messages'] += $written;
@@ -941,7 +942,7 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
 
     $rows = array_reverse((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
-        AND kind <> 'system' AND sender_kind <> 'system'
+        AND kind <> 'system' AND sender_kind <> 'system'" . ws_unread_hidden_sql($viewer['id']) . "
         ORDER BY id DESC LIMIT " . max(1, (int) $limit)));
 
     if (empty($rows)) {

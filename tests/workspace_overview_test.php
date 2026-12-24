@@ -257,3 +257,10 @@ function test_workspace_overview_coming_up_reads_dated_tasks_first()
 		'the pressing ones, then the dated ones by their day (an undated 0000-00-00 task sorts before every date), then any'
 	);
 }
+
+// What the person deleted for themselves is not quoted back to them.
+function test_workspace_overview_leaves_out_messages_deleted_for_oneself()
+{
+	pg_assert_true(strpos(pg_test_function_source('ws_home_digest'), "ws_unread_hidden_sql(\$viewer['id'])") !== false, 'the last message of a channel');
+	pg_assert_true(strpos(pg_test_function_source('ws_home_talk'), 'ws_unread_hidden_sql($me)') !== false, 'the replies and mentions');
+}

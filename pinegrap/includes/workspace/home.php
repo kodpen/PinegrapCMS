@@ -499,7 +499,8 @@ function ws_home_digest($viewer, $channels, $limit = 5)
     foreach ((array) db_items("SELECT channel_id, MAX(id) AS id FROM ws_messages
         WHERE channel_id IN (" . implode(',', array_keys($unread)) . ") AND deleted_at = 0 AND sender_kind <> 'system'"
         // A group of files reads as its head, the one carrying the words.
-        . ws_file_group_counted_sql() . "
+        // One the person deleted for themselves is not quoted back to them.
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql($viewer['id']) . "
         GROUP BY channel_id") as $row) {
         $last[(int) $row['channel_id']] = (int) $row['id'];
     }
@@ -621,7 +622,7 @@ function ws_home_talk($viewer, $limit = 5)
     $rows = array();
 
     foreach ((array) db_items("SELECT * FROM ws_messages
-        WHERE id IN (" . implode(',', array_keys($found)) . ") AND deleted_at = 0
+        WHERE id IN (" . implode(',', array_keys($found)) . ") AND deleted_at = 0" . ws_unread_hidden_sql($me) . "
         ORDER BY id DESC") as $row) {
         $rows[] = $row;
     }

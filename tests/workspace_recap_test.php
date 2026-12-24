@@ -139,3 +139,10 @@ function test_workspace_recap_taken_over_task_is_not_news()
 		pg_assert_same(($file === '/includes/workspace/briefing.php') ? 1 : 0, substr_count($source, "kind = 'assigned' AND"), $file . ' has no count of its own');
 	}
 }
+
+// A message the reader deleted for themselves is neither counted nor quoted.
+function test_workspace_recap_leaves_out_messages_deleted_for_oneself()
+{
+	pg_assert_true(strpos(pg_test_function_source('ws_recap_channel'), 'ws_unread_hidden_sql($me)') !== false, 'the count');
+	pg_assert_true(strpos(pg_test_function_source('ws_recap_transcript'), "ws_unread_hidden_sql(\$viewer['id'])") !== false, 'the lines the model reads');
+}
