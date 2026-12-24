@@ -112,6 +112,15 @@ function pg_product_list_filters()
         'description' => lang('Products on sale that have no picture of their own, or only a placeholder.') . ' ' . lang('A picture whose file was deleted counts as none.'),
         'where' => pg_product_on_sale_no_picture_where());
 
+    if (pg_bundles_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+        $filters['off_sale_part_bundles'] = array(
+            'label' => lang('Bundles With a Product Off Sale'),
+            'description' => lang('Bundles on sale that hold a product switched off. They go on selling it.'),
+            'where' => pg_product_off_sale_part_bundles_where());
+    }
+
     // Offered only while the site runs a low-stock line: with none, nothing
     // runs low (the dashboard's "Running low" reads the same condition).
     $threshold = pg_product_stock_threshold();
@@ -218,7 +227,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // A custom field with no label has no column.

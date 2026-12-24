@@ -43,6 +43,7 @@ include_once('liveform.class.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
 
 $liveform = new liveform('edit_product');
 
@@ -175,6 +176,8 @@ if ($_POST) {
 
     $groups_before = pg_pb_product_group_ids($product_id);
 
+    $on_sale_before = pg_products_on_sale_among(array($product_id));
+
     $result = pg_pb_update_product($product_id);
 
     // A variant set joined through the group box gives the product its form.
@@ -199,15 +202,22 @@ if ($_POST) {
         ? lang(array('string' => 'The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.', 'vars' => array((int) $result['stock_kept'])))
         : '';
 
+    // Switched off with this save: where the product goes on being sold.
+    $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
+
     // Back to the list, the same place the create screen ends, unless the
     // operator asked to stay — editing a photo and a price in one sitting is
     // two visits otherwise. The notice goes with the operator either way.
-    // A kept stock count stays on the screen too when the save would land
-    // where no panel notice is drawn: the operator has to see it.
-    if (!empty($_POST['submit_save_and_stay']) || (($stock_warning !== '') && !$send_to_list)) {
+    // A kept stock count, or a product switched off that is still sold
+    // elsewhere, stays on the screen too when the save would land where no
+    // panel notice is drawn: the operator has to see it.
+    if (!empty($_POST['submit_save_and_stay']) || ((($stock_warning !== '') || ($off_sale_warning !== '')) && !$send_to_list)) {
         $liveform->add_notice($notice);
         if ($stock_warning !== '') {
             $liveform->add_warning($stock_warning);
+        }
+        if ($off_sale_warning !== '') {
+            $liveform->add_warning($off_sale_warning);
         }
         go(PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . $product_id . '&send_to=' . urlencode($send_to));
     }
@@ -217,6 +227,9 @@ if ($_POST) {
         $liveform_target->add_notice($notice);
         if ($stock_warning !== '') {
             $liveform_target->add_warning($stock_warning);
+        }
+        if ($off_sale_warning !== '') {
+            $liveform_target->add_warning($off_sale_warning);
         }
 
         $picture_warning = pg_product_no_picture_warning(array($product_id));
