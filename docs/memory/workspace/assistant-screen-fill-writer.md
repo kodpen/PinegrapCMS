@@ -15,7 +15,7 @@ module: assistant_panel
 
 ## What about a field that depends on another?
 - Fields are written in the screen's order. When the fields have stood still for 0.5 s (1.5 s while a choice is missing) and no request runs, a missing choice is tried again and a value a script took back is written once more.
-- What does not hold then is put back whole and listed under "fields were not filled" with its reason. Fields that changed by themselves are named under "Changed with them:".
+- What does not hold then is put back whole, also when another field took it off the screen (it is still sent with the form), and listed under "fields were not filled" with its reason. Fields that changed by themselves are named under "Changed with them:".
 
 ## When is nothing written?
 - The look is not of this page load, or its address, or the record of a filled field's form (its hidden `id`) changed: "Nothing was filled: the screen these values are for is not open, or it was loaded again."
