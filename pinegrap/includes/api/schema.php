@@ -128,9 +128,10 @@ function api_schema() {
 			'path'    => '/products',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_list',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. inventory.web_order_quantity is what one order of the web shop can take, the figure to offer: with several stock locations it is the most one of them holds, inventory.quantity their total. weight is in weight_unit, null for none.',
+			'description' => 'Cursor paged. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
 				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
@@ -152,9 +153,10 @@ function api_schema() {
 			'path'    => '/products/{id}',
 			'scope'   => 'products:read',
 			'handler' => 'api_products_get',
+			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
-			'description' => 'weight is in weight_unit, null for none. inventory.web_order_quantity is what one order of the web shop can take, inventory.quantity the total of every stock location.',
+			'description' => 'weight is in weight_unit, null for none.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: weight in pounds; site: in the unit the site\'s screens show (Units of measure). weight_unit and dimension_unit name the one answered.')

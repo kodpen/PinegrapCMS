@@ -353,7 +353,7 @@ function api_product_select() {
 			products.title, products.short_description, products.brand,
 			products.gtin, products.mpn, products.image_name, products.taxable,
 			products.shippable, products.free_shipping, products.weight,
-			products.inventory, products.inventory_quantity, " . pg_stock_web_sql('products', 'public') . " AS web_order_quantity, products.out_of_stock,
+			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.tax_rate,
 			" . api_product_fields_select() . "
 			" . (pg_event_tickets_product_mark_ready() ? "products.gives_tickets," : "0 AS gives_tickets,") . "
@@ -362,6 +362,7 @@ function api_product_select() {
 			" . (pg_bundles_ready() ? "products.bundle, products.bundle_pricing, products.bundle_discount_bp," : "0 AS bundle, 'fixed' AS bundle_pricing, 0 AS bundle_discount_bp,") . "
 			" . (pg_reviews_ready() ? "products.rating_avg, products.rating_count," : "0 AS rating_avg, 0 AS rating_count,") . "
 			" . (api_catalog_bin_columns() ? "products.recycled," : "0 AS recycled,") . "
+			" . pg_stock_web_sql('products', 'public') . " AS web_order_quantity,
 			products.timestamp,
 			" . api_seo_columns('products.') . "
 			(SELECT barcode FROM product_barcodes
