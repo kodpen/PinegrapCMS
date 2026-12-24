@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/launch_journey_site.php');
 
@@ -237,3 +238,10 @@ function test_launch_journey_mail_line_words()
 	pg_assert_same('{var:1} kaydı bulundu', $tr['{var:1} record found']);
 }
 
+function test_launch_journey_facts_team_step_counts_accounts_that_can_sign_in()
+{
+	$facts = pg_test_function_source('pg_launch_journey_facts');
+
+	pg_assert_contains('INNER JOIN user ON user.user_id = dashboard_layout.user_id', $facts, 'a deleted account left its row');
+	pg_assert_contains("pg_user_enabled_sql('user')", $facts, 'a switched off account is not in the team');
+}

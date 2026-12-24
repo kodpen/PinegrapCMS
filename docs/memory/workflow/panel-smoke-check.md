@@ -4,7 +4,7 @@ description: Panel smoke at the end of tools/check_install.sh (#12342): signs in
 ---
 
 ## What does the panel smoke do?
-- After the install and the reinstallation, `tools/check_install.sh` signs in as the administrator it installed with (`admin` / `Check-install-1`), opens the dashboard (`welcome.php`) and requests every address of the main menu's own links once with GET: about 150 screens, some 15 seconds.
+- After the install and the reinstallation, `tools/check_install.sh` signs in as the administrator it installed with (`admin` / `Check-Install-2026`), opens the dashboard (`welcome.php`) and requests every address of the main menu's own links once with GET: about 150 screens, some 15 seconds.
 - `tools/panel_smoke.php` holds the pure parts, tested in `tests/panel_smoke_test.php`: `urls` reads the links of `nav#menu` (rows and panel entries, nested `nav` included) in the saved dashboard; `check` judges one answer.
 - Why (owner 2026-11-29): #12325 landed with every check green and each panel page that draws the main menu stopped with "Call to undefined function pg_seo_schema_ready()" (#12342, fixed by #12345). `tools/test.php` runs all test files in one process, so a file an earlier test loaded hid the missing `require_once`; the install check opened no panel page.
 

@@ -442,6 +442,33 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
 }
 
 /**
+ * The bars of a field that points at records, products or pages, named by
+ * their titles. A title two bars share gets the code after it, as in the
+ * field's own choices (pg_coll_reference_labels()).
+ *
+ * @param array    $bars     pg_form_summary_choice()'s answer
+ * @param array    $kind     one of pg_submitted_form_reference_kinds()
+ * @param callable $label_of ($kind, $code) => label or null
+ * @return array the bars, in their order
+ */
+function pg_form_summary_reference_labels($bars, $kind, $label_of = 'pg_sw_feed_reference_label')
+{
+    foreach ($bars as $i => $bar) {
+        $bars[$i]['label'] = pg_submitted_form_reference_text($kind, $bar['value'], $label_of);
+    }
+
+    $shared = array_count_values(array_column($bars, 'label'));
+
+    foreach ($bars as $i => $bar) {
+        if (($shared[$bar['label']] > 1) && ($bar['label'] !== $bar['value'])) {
+            $bars[$i]['label'] = $bar['label'] . ' (' . $bar['value'] . ')';
+        }
+    }
+
+    return $bars;
+}
+
+/**
  * A ranking's entry: each option with its average place (1 is first,
  * rounded to two places, null when no answer placed it) and how many
  * answers placed it, first place first; options without a place last, in
@@ -723,6 +750,11 @@ function pg_form_summary($user, $page_ids, array $deps = array())
         }
     }
 
+    // A field that points at records, products or pages is read by their
+    // titles; its stored answers are codes.
+    $kinds = isset($deps['kinds']) ? $deps['kinds']
+        : pg_submitted_form_reference_kinds($fields ? array_merge(...array_column($fields, 'ids')) : array());
+
     $queries = pg_form_summary_queries($filter, $pages, $counted);
     $total = $run($queries['total']['sql'], $queries['total']['params']);
     $out['submissions'] = (int) (is_array($total) && isset($total[0]['total']) ? $total[0]['total'] : 0);
@@ -811,6 +843,10 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             $other = ($shape === 'choice') ? pg_cf_field_other($field) : null;
             $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other ? $other['label'] : null);
 
+            if (isset($kinds[$id])) {
+                $entry['options'] = pg_form_summary_reference_labels($entry['options'], $kinds[$id]);
+            }
+
             if ($other) {
                 $entry['other_latest'] = array();
 
@@ -864,6 +900,10 @@ function pg_form_summary($user, $page_ids, array $deps = array())
 
                 foreach ((is_array($rows) ? $rows : array()) as $row) {
                     $text = pg_form_summary_answer_text($row['answer'] ?? '', $row['type'] ?? '');
+
+                    if (isset($kinds[$id])) {
+                        $text = pg_submitted_form_reference_text($kinds[$id], $text);
+                    }
 
                     if ($text !== '') {
                         $entry['latest'][] = array('form_id' => (int) $row['form_id'], 'submitted' => (int) $row['submitted'], 'text' => $text);

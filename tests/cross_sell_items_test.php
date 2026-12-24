@@ -100,6 +100,7 @@ function e($value) { return addslashes((string) $value); }
 function lang($text) { return $text; }
 function error_response($message = '') { return array('status' => 'error', 'message' => $message); }
 function get_discounted_product_prices() { return array(); }
+function pg_market_prices_read($products) {}
 function get_page_name($id) { return $GLOBALS['db']['page_name']; }
 function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((string) $path)); }
 function get_price_info($properties) { return ''; }

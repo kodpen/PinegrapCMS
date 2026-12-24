@@ -11,7 +11,7 @@ module: image_editor
 - An assistant or an agent gives them in `gradient`, refused outside 0 to 1 and a centre refused on a linear one (`workspace/canvas-look-fields.md`).
 
 ## What is seen through a stop?
-- Behind a shape or a text: the layers under it. Behind a blank canvas's ground: the canvas's own colour (`doc.artboard.background`), and nothing where that is Transparent (the stage shows its checker, the PNG stays see-through).
+- Behind a shape or a text: the layers under it. Behind a blank canvas's ground: the canvas's own colour (`doc.artboard.background`), and nothing where that is Transparent (the stage shows its checker, the PNG stays see-through). A look recolours that colour too (`image-editor-looks-canvas-colour.md`).
 
 ## Why has the stage's CSS more stops than the document?
 - CSS mixes two stops with the opacity counted into the colour; SVG and a canvas mix colour and opacity apart. Shapes and saves are SVG and canvas, so that way is the truth: where colour and opacity both change between two stops, `M.gradCss()` puts 15 stops between them that follow it. A ground would else look different on the stage from its saved picture.

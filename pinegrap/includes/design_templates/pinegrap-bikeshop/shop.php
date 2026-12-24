@@ -231,7 +231,7 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
                 )),
                 $el('div', 'pbs-card-text small text-body-secondary', lang('Description'), array(),
                     array('text' => $summary, '_bindings' => array('text' => '__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),

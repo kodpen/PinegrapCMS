@@ -718,8 +718,7 @@ function pg_preview_as_viewer()
             'email'      => defined('USER_EMAIL_ADDRESS') ? (string)USER_EMAIL_ADDRESS : '',
             'first_name' => '',
             'last_name'  => '',
-            'returning'  => function_exists('pg_audience_returning') && defined('PG_AUDIENCE_RETURNING_COOKIE')
-                && pg_audience_returning(isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null, time()) === '1',
+            'returning'  => function_exists('pg_audience_returning_visitor') && pg_audience_returning_visitor() === '1',
         );
     }
     $visitor   = isset($current['visitor']) ? $current['visitor'] : 'signed_out';

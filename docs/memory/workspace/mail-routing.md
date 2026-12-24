@@ -4,7 +4,7 @@ description: Routing incoming Workspace e-mail (G6, mail_route.php): box routes 
 ---
 
 ## Where does a new conversation go?
-- `ws_mail_ingest()`: an answer stays in its conversation's channel; a new conversation takes `ws_mail_route_channel($box, $parsed)`: the first of the box's routes whose address the mail was written to, while that channel exists and is not archived, else the box's channel (missing or archived box channel is still `refused` / `no_channel`).
+- `ws_mail_ingest()`: an answer stays in its conversation's channel, unless that is archived (`mail-archived-channel.md`); a new conversation takes `ws_mail_route_channel($box, $parsed)`: the first of the box's routes whose address the mail was written to, while that channel exists and is not archived, else the box's channel (missing or archived box channel is still `refused` / `no_channel`).
 - Routes live in `ws_mail_boxes.settings` as `routes` (list of `match`, `channel_id`; at most `WS_MAIL_ROUTES_MAX` = 10), no column. `ws_mail_routes()` reads and cleans them.
 - `match` (`ws_mail_route_match()`): a whole address (an alias the provider delivers into the same box), or `+tag` (`[a-z0-9][a-z0-9._-]{0,63}`), which stands for the box's own address with that tag: `+billing` on `support@shop.test` is `support+billing@shop.test` only, never another address's tag.
 

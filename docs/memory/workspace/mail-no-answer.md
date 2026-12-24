@@ -13,7 +13,7 @@ description: Remind me if no answer comes (IB10b): the field on Reply by e-mail 
 - Due = the days from the sending (`ws_mail_no_answer_due()`): a mail sent later, or waiting for Undo (`mail-undo-send.md`), counts from its `send_at`. Send now on such a mail moves the waiting reminder to count from that moment (`ws_mail_no_answer_sent_now()`, `ws_mail_no_answer_due_now()`); before #15322 it stayed on the old time, up to 60 days late.
 - One row per writer and conversation in `ws_mail_reminders`, kind `no_answer` (`mail-remind-later.md` holds the table); a later mail with the choice moves it to the new item and time.
 - Woken by the same run as Remind me later (`ws_mail_reminders_run()`, both kinds). A mail undone into a draft, cancelled before its time, or whose item row is gone because the undone draft was deleted or sent again (`ws_mail_no_answer_left(null)`, #9684), or a channel the writer can no longer read, drops the row with nothing told.
-- Any incoming mail in the conversation deletes its no-answer rows, waiting or told (`ws_mail_remind_new_mail()` in `ws_mail_ingest()`).
+- Any incoming mail in the conversation deletes its no-answer rows, waiting or told (`ws_mail_remind_new_mail()` in `ws_mail_ingest()`), but not the row of a mail that still waits for its Send later time: that mail has not been answered (`ws_mail_no_answer_over_sql()`, #19034).
 
 ## Schema?
 - None of its own: IB10's table (step 11.0.212), owner 2026-11-15.

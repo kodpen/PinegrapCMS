@@ -11,6 +11,7 @@ description: Decisions made, product part 301 (2026-12-23, owner): an account bi
 - Owner (2026-12-23): "Doğrulanmış hesap kendisi bağlasın". The other choice was that staff joins them, as before.
 - A signed-in account whose e-mail is verified types the member number at the membership entrance. It binds only when the contact holding that number has the account's e-mail (trimmed, case ignored, no folding of a +tag).
 - It writes the member number and the later end date (no end wins) to the account's contact; the membership group follows. No contacts are merged and `orders.contact_id` stays. An account without a contact takes the matched one.
+- Architect (2026-12-23, #18909): the receipt page and its plain text write the member number only to a reader signed in to the order's account, or when this order opened the account; else the line says only that the membership is open in the account. The order e-mail keeps the number.
 - An account that already holds another member number, another or an unverified e-mail: staff, as before.
 - Every refusal says one same sentence. Ten failed tries in 24 hours per account, then 429 with Retry-After (`waf_rate`). One audit line. No schema.
 - Unchanged: membership days open no account (`commerce/order-access-account.md`); which account an order joins (`decisions-made-product-232.md`, `decisions-made-product-283.md`).

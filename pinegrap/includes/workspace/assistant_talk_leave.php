@@ -39,6 +39,14 @@ if (!defined('WS_TALK_JOB_MOST')) {
 }
 
 /**
+ * How long, in seconds, an answer stays taken by a "Go on" whose line was
+ * never sent (its request broke off).
+ */
+if (!defined('WS_TALK_JOB_CLAIM')) {
+    define('WS_TALK_JOB_CLAIM', 60);
+}
+
+/**
  * Every kind of record change, classed for a leave: "may" is applied at
  * once under a leave when its tier allows it; "asks" is asked one by one
  * whatever the leave, as it sends something out of the site (a reply to a
@@ -273,16 +281,19 @@ function ws_talk_leave_stands($leave, $owner_id, $asker_id)
 /**
  * What the leave card of a job shows: ask (its question and three buttons),
  * given (the quiet line with Take it back), back (the quiet line that says
- * it was taken back) or none. The card asks while a change of the job is
- * waiting or the job says more steps follow; "No" leaves nothing. Pure.
+ * it was taken back) or none. The card asks while something is left to
+ * decide: a change of the job waits, or the job says more steps follow and
+ * has proposed nothing yet. Once every change is decided it closes, and
+ * "Go on" is what stays. "No" leaves nothing. Pure.
  *
- * @param array|null $leave   ws_talk_leave_clean()
- * @param int        $cards   how many changes the job's first answer proposes
- * @param bool       $more    an answer of the job says more steps follow and was not taken up yet
- * @param int        $waiting how many changes of the job wait for a decision
+ * @param array|null $leave    ws_talk_leave_clean()
+ * @param int        $cards    how many changes the answer the card stands on proposes
+ * @param bool       $more     an answer of the job says more steps follow and was not taken up yet
+ * @param int        $waiting  how many changes of the job wait for a decision
+ * @param int|null   $proposed how many changes the whole job proposed; null: $cards
  * @return string ask | given | back | none
  */
-function ws_talk_leave_state($leave, $cards, $more, $waiting)
+function ws_talk_leave_state($leave, $cards, $more, $waiting, $proposed = null)
 {
     if (is_array($leave)) {
         if ($leave['choice'] === 'no') {
@@ -296,7 +307,9 @@ function ws_talk_leave_state($leave, $cards, $more, $waiting)
         return 'none';
     }
 
-    return (((int) $waiting > 0) || $more) ? 'ask' : 'none';
+    $proposed = ($proposed === null) ? (int) $cards : (int) $proposed;
+
+    return (((int) $waiting > 0) || ($more && ($proposed === 0))) ? 'ask' : 'none';
 }
 
 /**
@@ -406,7 +419,9 @@ function ws_talk_job_waiting($channel_id, $ids)
  * of a person's approval: a change the person could not make themselves is
  * refused there and stays a proposal. With $first_id, the job's leave is
  * read again before each change: taken back meanwhile, the one being
- * applied finishes and the next waits.
+ * applied finishes and the next waits. A change refused here keeps the
+ * refusal's sentence in its request's work file (refused), which its card
+ * says (ws_talk_cards_refused()).
  *
  * @param array   $viewer   the person
  * @param array[] $rows     ws_talk_job_waiting()
@@ -436,6 +451,10 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
 
         if ($done['ok']) {
             $applied++;
+        } else {
+            ws_talk_refused_keep((int) $row['request_id'], array(
+                (int) $row['id'] => ((string) ($done['error'] ?? '') !== '') ? (string) $done['error'] : lang('It could not be applied.'),
+            ));
         }
 
         if ($one) {
@@ -444,6 +463,26 @@ function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
     }
 
     return $applied;
+}
+
+/**
+ * Keeps why changes of a request were not applied, in its work file, for
+ * their cards while they still wait (ws_talk_cards_refused()).
+ *
+ * @param int   $request_id
+ * @param array $refused change id => sentence
+ */
+function ws_talk_refused_keep($request_id, $refused)
+{
+    if (((int) $request_id <= 0) || !$refused) {
+        return;
+    }
+
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($refused) {
+        $file['refused'] = (array) $refused + (array) ($file['refused'] ?? array());
+
+        return $file;
+    });
 }
 
 /**
@@ -471,7 +510,124 @@ function ws_talk_job_answered($row, $more)
         return $file;
     });
 
-    return ws_talk_job_leave_run($row);
+    $applied = ws_talk_job_leave_run($row);
+    ws_talk_job_settled($row);
+
+    return $applied;
+}
+
+/**
+ * Takes ws_talk_job_settle()'s mark off: the answer's changes are applied,
+ * or it was sent back and is not stored yet.
+ *
+ * @param array $row the request (id)
+ */
+function ws_talk_job_settled($row)
+{
+    if (!isset(ws_talk_work_file((int) $row['id'])['settling'])) {
+        return;
+    }
+
+    ws_talk_work_file_change((int) $row['id'], function ($file) {
+        unset($file['settling']);
+
+        return $file;
+    });
+}
+
+/**
+ * Before an answer of a talk's request is stored: its line stands in the
+ * talk before ws_talk_job_answered() has kept whether more steps follow and
+ * applied its changes. An open talk that read it in between would draw it
+ * half done and never go on, so it waits for the mark to go
+ * (ws_talk_job_settled_lines()).
+ *
+ * @param array $row the request (id, channel_id)
+ */
+function ws_talk_job_settle($row)
+{
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+
+    if (!is_array($channel) || !function_exists('ws_channel_is_assistant_talk') || !ws_channel_is_assistant_talk($channel)) {
+        return;
+    }
+
+    ws_talk_work_file_change((int) $row['id'], function ($file) {
+        $file['settling'] = time();
+
+        return $file;
+    });
+}
+
+/**
+ * Whether a request's answer is still being settled; a mark older than
+ * WS_TALK_JOB_CLAIM seconds was left by a call that broke off. Pure.
+ *
+ * @param array    $file the request's work file
+ * @param int|null $now
+ * @return bool
+ */
+function ws_talk_job_settling($file, $now = null)
+{
+    $at = (int) ($file['settling'] ?? 0);
+
+    return ($at > 0) && ((($now === null) ? time() : (int) $now) - $at <= WS_TALK_JOB_CLAIM);
+}
+
+/**
+ * The new lines an open talk may draw: the ones before the first answer
+ * still being settled. That one comes with the next read.
+ *
+ * @param array   $talk
+ * @param array[] $lines ws_talk_since()
+ * @return array[]
+ */
+function ws_talk_job_settled_lines($talk, $lines)
+{
+    $ids = array();
+
+    foreach ((array) $lines as $line) {
+        if (empty($line['mine']) && empty($line['quiet'])) {
+            $ids[] = (int) $line['id'];
+        }
+    }
+
+    if (!$ids) {
+        return (array) $lines;
+    }
+
+    $files = array();
+
+    foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE channel_id = '" . (int) $talk['id'] . "'
+        AND reply_message_id IN (" . implode(',', $ids) . ")") as $row) {
+        $files[(int) $row['reply_message_id']] = ws_talk_work_file((int) $row['id']);
+    }
+
+    return ws_talk_job_lines_before($lines, $files);
+}
+
+/**
+ * The lines before the first answer still being settled, all of them where
+ * none is. Pure.
+ *
+ * @param array[]  $lines
+ * @param array    $files answer line id => its request's work file
+ * @param int|null $now
+ * @return array[]
+ */
+function ws_talk_job_lines_before($lines, $files, $now = null)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        if (isset($files[(int) $line['id']]) && ws_talk_job_settling($files[(int) $line['id']], $now)) {
+            break;
+        }
+
+        $out[] = $line;
+    }
+
+    return $out;
 }
 
 /**
@@ -577,15 +733,82 @@ function ws_talk_leave_decide($viewer, $talk, $request_id, $choice)
  * their talk, answered, its answer saying more steps follow, not taken up
  * yet, and its job not at its most. Pure.
  *
- * @param array $row  ws_ai_requests
- * @param array $file its work file
- * @param int   $job  how many requests its job holds after its first
+ * @param array    $row  ws_ai_requests
+ * @param array    $file its work file
+ * @param int      $job  how many requests its job holds after its first
+ * @param int|null $now
  * @return bool
  */
-function ws_talk_job_can_go_on($row, $file, $job)
+function ws_talk_job_can_go_on($row, $file, $job, $now = null)
 {
     return is_array($row) && ((string) ($row['status'] ?? '') === 'answered') && !empty($file['more'])
-        && ((int) ($file['continued_by'] ?? 0) === 0) && ((int) $job < WS_TALK_JOB_MOST);
+        && !ws_talk_job_taken($file, $now) && ((int) $job < WS_TALK_JOB_MOST);
+}
+
+/**
+ * Whether an answered request was taken up: by the request its continued_by
+ * names, or by a "Go on" being sent now (a claim, the time it was made as a
+ * negative number, WS_TALK_JOB_CLAIM seconds long). Pure.
+ *
+ * @param array    $file the request's work file
+ * @param int|null $now
+ * @return bool
+ */
+function ws_talk_job_taken($file, $now = null)
+{
+    $by = (int) ($file['continued_by'] ?? 0);
+    $now = ($now === null) ? time() : (int) $now;
+
+    return ($by > 0) || (($by < 0) && ($now + $by <= WS_TALK_JOB_CLAIM));
+}
+
+/**
+ * Takes an answered request up before the "Go on" line is sent, under its
+ * work file's lock: of two presses, two tabs or a reload only the first
+ * sends a line.
+ *
+ * @param int      $request_id
+ * @param int|null $now
+ * @return int the claim, for ws_talk_job_continue() or
+ *             ws_talk_job_release(); 0 when it is taken already
+ */
+function ws_talk_job_claim($request_id, $now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+    $claim = 0;
+
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($now, &$claim) {
+        if (ws_talk_job_taken($file, $now)) {
+            return null;
+        }
+
+        $claim = -$now;
+        $file['continued_by'] = $claim;
+
+        return $file;
+    });
+
+    return $claim;
+}
+
+/**
+ * Gives a claim back: its line was not sent. Another's claim, or a request
+ * that took the answer up, stays.
+ *
+ * @param int $request_id
+ * @param int $claim ws_talk_job_claim()
+ */
+function ws_talk_job_release($request_id, $claim)
+{
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($claim) {
+        if (((int) $claim >= 0) || ((int) ($file['continued_by'] ?? 0) !== (int) $claim)) {
+            return null;
+        }
+
+        unset($file['continued_by']);
+
+        return $file;
+    });
 }
 
 /**
@@ -614,8 +837,8 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 /**
  * "Go on" sent: the request the new line asked is tied to the job of the
  * one it takes up, which cannot be taken up twice. Each step is decided
- * under its file's lock: the taken-up request is claimed only while no
- * other "Go on" took it, the job lists it only below its most, and the new
+ * under its file's lock: the taken-up request keeps the new one only where
+ * this "Go on" holds its claim, the job lists it only below its most, and the new
  * request names its job last, so a leave never reaches a request its job
  * does not list. An answer stored before the tie has its changes applied
  * under the leave here.
@@ -624,20 +847,24 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
  * @param int   $request_id the answered request taken up
  * @param int   $first_id   its job's first request
  * @param int   $message_id the "Go on" line
+ * @param int   $claim      ws_talk_job_claim() of the request taken up
  * @return int the new request, 0 when none was asked
  */
-function ws_talk_job_continue($talk, $request_id, $first_id, $message_id)
+function ws_talk_job_continue($talk, $request_id, $first_id, $message_id, $claim)
 {
     $new = (int) db_value("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id = '" . (int) $message_id . "' ORDER BY id LIMIT 1");
 
     if ($new <= 0) {
+        // The line asked nobody: "Go on" is offered again.
+        ws_talk_job_release((int) $request_id, (int) $claim);
+
         return 0;
     }
 
     $claimed = false;
 
-    ws_talk_work_file_change((int) $request_id, function ($file) use ($new, &$claimed) {
-        if ((int) ($file['continued_by'] ?? 0) !== 0) {
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($new, $claim, &$claimed) {
+        if (((int) $claim >= 0) || ((int) ($file['continued_by'] ?? 0) !== (int) $claim)) {
             return null;
         }
 
@@ -710,20 +937,138 @@ function ws_talk_job_add($first_id, $file, $new)
 }
 
 /**
+ * The newest request of a job that was answered: the one its asking card
+ * stands on. The first one while none is.
+ *
+ * @param int[] $ids ws_talk_job_ids()
+ * @return int
+ */
+function ws_talk_job_last_answered($ids)
+{
+    $ids = array_values(array_map('intval', (array) $ids));
+
+    if (count($ids) < 2) {
+        return (int) ($ids[0] ?? 0);
+    }
+
+    $last = (int) db_value("SELECT MAX(id) FROM ws_ai_requests WHERE id IN (" . implode(',', $ids) . ") AND reply_message_id > 0");
+
+    return ($last > 0) ? $last : $ids[0];
+}
+
+/**
+ * What becomes of a job once an answer's cards are decided: it goes on by
+ * itself where its leave stands, the answer says more steps follow, the
+ * answer is the talk's newest and nothing of the job waits. A card that
+ * failed or was refused, or that the person dismissed or undid, stops it.
+ * Pure.
+ *
+ * @param array   $entry the answer's of ws_talk_leave_lines()
+ * @param array[] $cards the answer's cards (status, trouble)
+ * @return string on | failed | dismissed | '' ("Go on" is pressed, or
+ *                something still waits)
+ */
+function ws_talk_job_next($entry, $cards)
+{
+    if (empty($entry['stands']) || ((int) ($entry['go_on'] ?? 0) <= 0) || empty($entry['newest'])) {
+        return '';
+    }
+
+    $seen = array();
+
+    foreach ((array) $cards as $card) {
+        $status = (string) ($card['status'] ?? '');
+        $seen[(($status === 'pending') && ((string) ($card['trouble'] ?? '') !== '')) ? 'failed' : $status] = true;
+    }
+
+    if (isset($seen['failed']) || isset($seen['stale'])) {
+        return 'failed';
+    }
+
+    if (isset($seen['dismissed']) || isset($seen['undone'])) {
+        return 'dismissed';
+    }
+
+    return (isset($seen['pending']) || isset($seen['applying']) || ((int) ($entry['waiting'] ?? 0) > 0)) ? '' : 'on';
+}
+
+/**
+ * Why a job did not go on by itself, above its "Go on"; '' where nothing
+ * stopped it. Pure but for lang().
+ *
+ * @param string $next ws_talk_job_next()
+ * @return string
+ */
+function ws_talk_job_stopped($next)
+{
+    if ($next === 'failed') {
+        return lang('The job stopped here: a step could not be applied. Its card says why.');
+    }
+
+    return ($next === 'dismissed') ? lang('The job stopped here: you did not take one of its steps.') : '';
+}
+
+/**
+ * What the answers of a job show after a decision on one of them: the leave
+ * card, "Go on", why the job stopped, and the request that goes on by itself
+ * now (on). The screen draws these again beside the decided card.
+ *
+ * @param array $viewer
+ * @param array $talk
+ * @param int   $message_id an answer of the person's talk
+ * @return array[] id, leave, go_on, stopped, on
+ */
+function ws_talk_job_marks($viewer, $talk, $message_id)
+{
+    $row = ((int) $message_id > 0) ? db_item("SELECT id, channel_id, requested_by FROM ws_ai_requests
+        WHERE reply_message_id = '" . (int) $message_id . "' AND channel_id = '" . (int) $talk['id'] . "' ORDER BY id DESC LIMIT 1") : null;
+
+    if (!is_array($row) || ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        return array();
+    }
+
+    $first = ws_talk_job_first_of($row);
+    $ids = ws_talk_job_ids($first, ws_talk_work_file($first));
+    $requests = array();
+    $counts = array();
+
+    foreach ((array) db_items("SELECT r.id, r.reply_message_id, r.channel_id, r.requested_by, r.status,
+            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.request_id = r.id) AS changes
+        FROM ws_ai_requests r WHERE r.id IN (" . implode(',', $ids) . ") AND r.reply_message_id > 0 ORDER BY r.id") as $one) {
+        $requests[(int) $one['reply_message_id']] = $one;
+        $counts[(int) $one['reply_message_id']] = (int) $one['changes'];
+    }
+
+    $out = array();
+
+    foreach (ws_talk_leave_lines($viewer, $requests, $counts) as $line_id => $entry) {
+        $next = ($entry['go_on'] > 0) ? ws_talk_job_next($entry, ws_talk_answer_all_cards($viewer, (int) $line_id)) : '';
+        $out[] = array('id' => (int) $line_id, 'leave' => $entry['leave'], 'go_on' => (int) $entry['go_on'],
+            'stopped' => ws_talk_job_stopped($next), 'on' => ($next === 'on') ? (int) $entry['go_on'] : 0);
+    }
+
+    return $out;
+}
+
+/**
  * The leave card and "Go on" of the answers of a talk, by answer line:
- * leave (state, request, waiting) on the first answer of a job whose card
- * stands, go_on (the request) under an answer that says more steps follow,
- * asks (change ids that stay asked though a leave stands).
+ * leave (state, request, waiting) - the card that asks on the job's newest
+ * answer, where what waits stands, its quiet line on the first one -, go_on
+ * (the request) under an answer that says more steps follow, asks (change
+ * ids that stay asked though a leave stands), refused (change id => why it
+ * was not applied under the leave), and what ws_talk_job_next() reads
+ * (stands, waiting, newest).
  *
  * @param array   $viewer
  * @param array[] $requests answer line id => ws_ai_requests (id, channel_id, requested_by, status)
  * @param array   $cards    answer line id => how many changes it proposes
- * @return array answer line id => leave, go_on, asks
+ * @return array answer line id => leave, go_on, asks, refused, stands, waiting, newest
  */
 function ws_talk_leave_lines($viewer, $requests, $cards)
 {
     $out = array();
     $types = null;
+    $newest = array();
 
     foreach ((array) $requests as $line_id => $row) {
         if ((int) $row['requested_by'] !== (int) $viewer['id']) {
@@ -735,16 +1080,26 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
         $head = ($first === (int) $row['id']) ? $file : ws_talk_work_file($first);
         $ids = ws_talk_job_ids($first, $head);
         $leave = ws_talk_leave_clean($head['leave'] ?? null);
-        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array());
+        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array(), 'refused' => (array) ($file['refused'] ?? array()),
+            'stands' => ws_talk_leave_stands($leave, (int) $row['requested_by'], (int) $viewer['id']), 'waiting' => 0, 'newest' => false);
+
+        $waiting = ws_talk_job_waiting((int) $row['channel_id'], $ids);
+        $entry['waiting'] = count($waiting);
+        $types = ($types === null) ? ws_change_types() : $types;
 
         if (ws_talk_job_can_go_on($row, $file, count($ids) - 1)) {
             $entry['go_on'] = (int) $row['id'];
+            $channel_id = (int) $row['channel_id'];
+
+            // Asked something else since, the person began a new job.
+            if (!isset($newest[$channel_id])) {
+                $newest[$channel_id] = (int) db_value("SELECT MAX(id) FROM ws_ai_requests WHERE channel_id = '" . $channel_id . "' AND requested_by = '" . (int) $viewer['id'] . "'");
+            }
+
+            $entry['newest'] = ($newest[$channel_id] === (int) $row['id']);
         }
 
-        $waiting = ws_talk_job_waiting((int) $row['channel_id'], $ids);
-        $types = ($types === null) ? ws_change_types() : $types;
-
-        if (ws_talk_leave_stands($leave, (int) $row['requested_by'], (int) $viewer['id'])) {
+        if ($entry['stands']) {
             foreach ($waiting as $change) {
                 // A kind a person presses every time says so itself: it can
                 // be taken back, which the line under these would deny.
@@ -755,12 +1110,12 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
             }
         }
 
-        if ($first === (int) $row['id']) {
+        if ((int) $row['id'] === (($leave !== null) ? $first : ws_talk_job_last_answered($ids))) {
             $more = false;
 
             foreach ($ids as $id) {
                 $one = ($id === (int) $row['id']) ? $file : ws_talk_work_file($id);
-                $more = $more || (!empty($one['more']) && ((int) ($one['continued_by'] ?? 0) === 0));
+                $more = $more || (!empty($one['more']) && !ws_talk_job_taken($one));
             }
 
             $may = 0;
@@ -769,10 +1124,20 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
                 $may += ws_talk_leave_row_may($change, $types) ? 1 : 0;
             }
 
-            $state = ws_talk_leave_state($leave, (int) ($cards[$line_id] ?? 0), $more, count($waiting));
+            // What the whole job proposed is asked only where it decides:
+            // nothing waits and more steps follow.
+            $proposed = max((int) ($cards[$line_id] ?? 0), count($waiting));
+
+            if (($leave === null) && $more && ($proposed === 0)) {
+                $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE request_id IN (" . implode(',', $ids) . ")");
+            }
+
+            // With nothing to follow, only what a leave could apply is left
+            // to it: a card that is asked every time has its own buttons.
+            $state = ws_talk_leave_state($leave, max((int) ($cards[$line_id] ?? 0), count($waiting)), $more, $more ? count($waiting) : $may, $proposed);
 
             if ($state !== 'none') {
-                $entry['leave'] = array('state' => $state, 'request' => (int) $row['id'], 'once' => $may > 0);
+                $entry['leave'] = array('state' => $state, 'request' => $first, 'once' => $may > 0);
             }
         }
 

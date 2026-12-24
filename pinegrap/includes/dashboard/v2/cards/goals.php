@@ -443,6 +443,23 @@ function pg_dashboard_v2_goal_text($metric, $value)
 }
 
 /**
+ * The line under a goal narrowed to one record. A Visits goal narrowed to a
+ * page counts that page's views, not visits, and says so.
+ *
+ * @param string $metric
+ * @param string $name   the record's name
+ * @return string plain text
+ */
+function pg_dashboard_v2_goal_only_text($metric, $name)
+{
+    if ($metric === 'visits') {
+        return lang(array('string' => 'Only for {var:1}, in page views', 'vars' => array($name)));
+    }
+
+    return lang(array('string' => 'Only for {var:1}', 'vars' => array($name)));
+}
+
+/**
  * The time a goal's span has left, as text: hours under a day, days after.
  *
  * @param int $seconds
@@ -521,7 +538,7 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
 
         if ($only > 0) {
             $only_name = $names[$narrowing[$goal['metric']] . ':' . $only] ?? '';
-            $only_text = ($only_name === '') ? lang('Only for a record that was deleted') : lang(array('string' => 'Only for {var:1}', 'vars' => $only_name));
+            $only_text = ($only_name === '') ? lang('Only for a record that was deleted') : pg_dashboard_v2_goal_only_text($goal['metric'], $only_name);
         }
 
         $value_text = pg_dashboard_v2_goal_text($goal['metric'], $value);
