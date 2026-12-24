@@ -93,6 +93,23 @@ function pg_express_order_quantities_changed($order_items, $posted, $separators 
 }
 
 /**
+ * Whether the offer code box came back as the page drew it: it says nothing
+ * then, whatever the order holds by now. A code taken in another tab, or one
+ * a design's own box does not show, is not taken off by an empty box nobody
+ * emptied. A page that does not say what it drew (the classic one) is read as
+ * before. Pure.
+ *
+ * @param mixed $posted $_POST['special_offer_code'], null when not sent
+ * @param mixed $drawn  $_POST['special_offer_code_drawn']: the code of the
+ *                      order in the box as it was drawn, null when not sent
+ * @return bool
+ */
+function pg_express_order_code_untouched($posted, $drawn)
+{
+    return is_string($posted) && is_string($drawn) && pg_offer_codes_same(trim($posted), trim($drawn));
+}
+
+/**
  * Whether the offer code box sent with "Complete Order" differs from the code
  * the order holds: a new code, another one, or an emptied box.
  * express_order.php takes a code only on an update, so such a submit is taken

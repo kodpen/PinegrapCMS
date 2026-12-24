@@ -4854,6 +4854,7 @@
     "Counted at a short pick: {var:1} on the shelf, {var:2} held by orders waiting to be sent": "Eksik toplamada sayıldı: rafta {var:1}, gönderilmeyi bekleyen siparişlerde {var:2}",
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Okutma anındaki stok saklanmadan önce sayıldı: uygulamak sayılan rakamı yazar.",
     "Counted by top-level comments; each keeps its replies.": "Üst düzey yorumlar sayılır; her biri yanıtlarıyla kalır.",
+    "Counted for each recipient of an order, not for the whole order.": "Siparişin tamamı için değil, her alıcı için ayrı sayılır.",
     "Counted from cancellation": "İptalden sayılan",
     "Counted from delivery": "Teslimattan sayılan",
     "Counted from shipping, no delivery recorded": "Kargodan sayılan, teslimat kaydı yok",
