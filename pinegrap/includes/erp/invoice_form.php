@@ -286,6 +286,13 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
         }
     }
 
+    // Lines made from task time read alike, as their text is the customer's:
+    // the task is named to the person at the form alone.
+    $task_id = erp_source_line_task($line['source_line'] ?? '');
+    $task_hint = ($task_id > 0)
+        ? '<div class="form-text small">' . h(lang(array('string' => 'Task {var:1} (not printed)', 'vars' => lang('T') . '-' . $task_id))) . '</div>'
+        : '';
+
     $unit_codes = erp_invoice_form_unit_codes();
     $unit_options = array();
     foreach ($unit_codes as $code => $label) {
@@ -331,7 +338,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                     'type' => 'text', 'id' => $id('description'), 'name' => $name('description'),
                     'value' => $line['description'],
                     'class' => 'form-control form-control-sm', 'maxlength' => '255', 'autocomplete' => 'off',
-                    'aria-label' => lang('Description'))) . '</td>
+                    'aria-label' => lang('Description'))) . $task_hint . '</td>
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('quantity'), 'name' => $name('quantity'),
                     'value' => $line['quantity'],

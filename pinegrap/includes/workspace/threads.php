@@ -1371,10 +1371,12 @@ function ws_thread_follow_ask($viewer, $channel, $message_id, $body, $agent)
     // Only requests a message asked: a registry agent's scheduled wake made
     // in this discussion (message_id 0) answers no message here, so it must
     // neither hold the new message back nor be dropped in its favour.
-    foreach ((array) db_items("SELECT id, message_id, status FROM ws_ai_requests
+    foreach ((array) db_items("SELECT id, message_id, status, note_text FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id > 0 AND status IN ('queued', 'sent')" . $where) as $row) {
         $asked = ws_message((int) $row['message_id']);
         $named = $asked && in_array($agent, ws_thread_agents_asked(ws_tokens_normalise(trim((string) $asked['body'])), (int) $asked['id'], $channel), true);
+        // Made of messages that waited (agent_wait.php): dropped, they would be lost.
+        $named = $named || !empty(ws_agent_waited_of($row));
         $open[] = array('id' => (int) $row['id'], 'status' => (string) $row['status'], 'named' => $named, 'message_id' => (int) $row['message_id']);
     }
 

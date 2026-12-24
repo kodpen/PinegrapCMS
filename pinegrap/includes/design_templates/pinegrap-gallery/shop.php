@@ -164,7 +164,6 @@ $catalog = array(
         lang('Every edition and small work comes with a certificate signed by the artist.'),
         lang('Packed by our team in the gallery and sent insured, or ready to collect at the front desk.'),
         lang('A gift card comes by e-mail with its code as soon as the order completes.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $catalog_groups,
 );

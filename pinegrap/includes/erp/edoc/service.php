@@ -92,11 +92,14 @@ function erp_edoc_filter_sql($key, $alias = 'i')
 }
 
 /**
- * How many documents stand in each e-document view, for the dashboard.
+ * How many documents stand in each e-document view, for the dashboard and
+ * the invoice list.
  *
+ * @param array $conditions  further SQL conditions on erp_invoices, such as
+ *                           the list's date range
  * @return array  key => int, every key of erp_edoc_filters() present
  */
-function erp_edoc_filter_counts()
+function erp_edoc_filter_counts($conditions = array())
 {
     $counts = array_fill_keys(array_keys(erp_edoc_filters()), 0);
 
@@ -105,7 +108,7 @@ function erp_edoc_filter_counts()
     }
 
     $rows = (array) db_items("SELECT edoc_status, COUNT(*) AS documents FROM erp_invoices
-        WHERE direction = 'sales' AND status NOT IN ('draft', 'cancelled')
+        WHERE " . implode(' AND ', array_merge(array("direction = 'sales'", "status NOT IN ('draft', 'cancelled')"), $conditions)) . "
         GROUP BY edoc_status");
 
     foreach (erp_edoc_filters() as $key => $filter) {

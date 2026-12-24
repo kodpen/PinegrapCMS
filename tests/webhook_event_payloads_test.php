@@ -229,7 +229,7 @@ function webhook_payloads_test_erp_helpers()
 		'erp_event_account'        => array('event' => null, 'extra' => null, 'default' => null, 'adds_for' => array()),
 		'erp_event_waybill'        => array('event' => 1, 'extra' => null, 'default' => 'erp.waybill.created', 'adds_for' => array()),
 		'erp_event_expense'        => array('event' => 1, 'extra' => null, 'default' => null, 'adds_for' => array()),
-		'erp_event_quote'          => array('event' => 1, 'extra' => null, 'default' => null, 'adds_for' => array('erp.quote.signed')),
+		'erp_event_quote'          => array('event' => 1, 'extra' => 2, 'default' => null, 'adds_for' => array('erp.quote.signed')),
 		'erp_event_purchase_order' => array('event' => 1, 'extra' => null, 'default' => null, 'adds_for' => array()),
 		'erp_event_stock_count'    => array('event' => null, 'extra' => null, 'default' => null, 'adds_for' => array()),
 	);

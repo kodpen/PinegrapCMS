@@ -1731,7 +1731,7 @@ $reply_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is a new reply to a topic you follow'),
     'attachments'    => false,
     'select_name'    => false,
@@ -1746,7 +1746,7 @@ $feedback_comments = array(
     'auto_publish'   => false,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is new feedback on a guide you follow'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
@@ -1805,7 +1805,7 @@ $blog_comments = array(
     'auto_publish'   => true,
     'show_date'      => true,
     'login'          => true,
-    'email_page'     => '{{tab:email_reply}}',
+    'email_page'     => '{{tab:email_comment}}',
     'email_subject'  => lang('There is a new comment on a post you follow'),
     'notify_email'   => '{{site_email}}',
     'attachments'    => false,
@@ -4023,18 +4023,31 @@ foreach ($mail_pages as $m) {
 // button for an e-mail the widget does not draw: a comment of a product or
 // an event, or a card edited so it lost its link to the comment.
 $mail_system = array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array());
-// Something new on a page the member follows: a reply under a topic they
-// started or follow, feedback a moderator published under a guide they
-// wrote or follow, a comment under a blog post they commented on or follow,
-// or an answer in their conversation with the moderators.
+// The moderators' answer in a conversation started from the contact page:
+// sent to the member who started it.
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
-        $mail_heading(lang('There is something new for you')),
-        $mail_para(lang('Someone wrote on a page you follow: a reply under a topic, feedback under a guide, a comment under a blog post or an answer from the moderators in your conversation. Read it below and answer on the page.')),
+        $mail_heading(lang('There is a new reply')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        $mail_system,
+    )),
+));
+// Something new on a page the member follows: a reply under a topic they
+// started or follow, feedback a moderator published under a guide they
+// wrote or follow, or a comment under a blog post they commented on or
+// follow.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is something new for you')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         $mail_system,
     )),
 ));
@@ -6244,6 +6257,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // The site search: the whole site for ?query=, ten results a page. A
 // result that matches a part of a page links to that part.
@@ -6368,7 +6395,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Community Forum & Docs'),
-    'version'     => '1.5.2',
+    'version'     => '1.5.3',
     'framework'   => 'bootstrap5',
     'order'       => 90,
     'icon'        => 'bi-chat-square-text',

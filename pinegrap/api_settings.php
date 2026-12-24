@@ -704,7 +704,7 @@ if ($_POST) {
 		// "New subscription" on the Events tab: an address a platform gives
 		// for incoming webhooks, subscribed with the checks, the limit and the
 		// row of POST /webhooks (api_webhook_create_check(),
-		// api_webhook_store()). What comes back opens the drawer on that tab
+		// api_webhook_hold_new(), api_webhook_store()). What comes back opens the drawer on that tab
 		// again: the form with its error, or the secret once.
 		$owner_app = db_item("SELECT id, name, scopes FROM api_apps WHERE id = '" . $app_id . "' AND kind = 'server' LIMIT 1");
 
@@ -721,6 +721,14 @@ if ($_POST) {
 		} else {
 
 			$checked = api_webhook_create_check($hook_url, $hook_events, api_webhook_held_count($app_id), json_decode((string)$owner_app['scopes'], true));
+
+			if (($checked['refusal'] === null) || ($checked['refusal']['code'] === 'too_many_webhooks')) {
+
+				$held = api_webhook_hold_new($app_id, $checked['url'], $checked['events']);
+
+				$checked['refusal'] = ($held !== null) ? $held : $checked['refusal'];
+
+			}
 
 			$made = ($checked['refusal'] === null)
 				? api_webhook_store($app_id, $checked['url'], $checked['events'])

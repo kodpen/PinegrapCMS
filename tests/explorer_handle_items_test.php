@@ -90,7 +90,7 @@ function test_explorer_new_text_ending_refusal()
 	// comes before the name lookup, so nothing is written either way.
 	$check = explorer_handle_items_test_body('pg_explorer_new_name_check');
 	pg_assert_true(strpos($check, 'pg_upload_name_blocked(') < strpos($check, 'pg_explorer_new_text_ending_refusal('), '.php is refused by the upload rule first');
-	pg_assert_true(strpos($check, 'pg_explorer_new_text_ending_refusal(') < strpos($check, 'check_name_availability('), 'refused before the lookup');
+	pg_assert_true(strpos($check, 'pg_explorer_new_text_ending_refusal(') < strpos($check, 'pg_file_name_available('), 'refused before the lookup');
 	pg_assert_contains("if (\$kind === 'txt')", $check, 'only New File');
 }
 

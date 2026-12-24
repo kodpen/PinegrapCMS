@@ -227,8 +227,9 @@ function pg_company_history_at($json, $time)
 
 /**
  * The old texts worth looking for after a change: the name, the first address
- * line and the e-mail address, each only when it changed and is long enough
- * not to be found in every word. Pure.
+ * line, the tax number and the e-mail address, each only when it changed and
+ * is long enough not to be found in every word. The tax office is left out:
+ * it is often the name of a district, found in every address there. Pure.
  *
  * @param array $old
  * @param array $new
@@ -238,10 +239,10 @@ function pg_company_renamed_values($old, $new)
 {
     $values = array();
 
-    foreach (array('organization_name', 'organization_address_1', 'email_address') as $field) {
-        $value = trim((string) $old[$field]);
+    foreach (array('organization_name', 'organization_address_1', 'erp_seller_vkn', 'email_address') as $field) {
+        $value = trim((string) ($old[$field] ?? ''));
 
-        if (($value !== trim((string) $new[$field])) && (mb_strlen($value) >= 3)) {
+        if (($value !== trim((string) ($new[$field] ?? ''))) && (mb_strlen($value) >= 3)) {
             $values[] = $value;
         }
     }
@@ -251,7 +252,8 @@ function pg_company_renamed_values($old, $new)
 
 /**
  * The condition that finds an old text in a column, as typed, as HTML writes
- * it and as a design's JSON writes it. When the new text holds the old one
+ * it, as a design's JSON writes it and as a JSON that keeps other letters as
+ * codes does. When the new text holds the old one
  * ("Acme" to "Acme Group"), a place already changed does not count. Pure.
  *
  * @param string[] $columns
@@ -263,7 +265,8 @@ function pg_company_renamed_where($columns, $old, $new)
 {
     $forms = function ($text) {
         return array_values(array_unique(array($text, h($text), str_replace("'", '&#39;', htmlspecialchars($text, ENT_COMPAT, 'UTF-8')),
-            htmlspecialchars($text, ENT_COMPAT, 'UTF-8'), substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1))));
+            htmlspecialchars($text, ENT_COMPAT, 'UTF-8'), substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1),
+            substr((string) json_encode($text), 1, -1))));
     };
     $longer = ($new !== '') && (strpos($new, $old) !== false);
     $parts = array();
@@ -298,6 +301,7 @@ function pg_company_renamed_where($columns, $old, $new)
 function pg_company_renamed_places()
 {
     $page_live = '1' . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false);
+    $receipt = array('offline_payment_label', 'order_receipt_email_subject', 'order_receipt_email_header', 'order_receipt_email_footer');
     $places = array();
 
     foreach (pg_address_move_places() as $place) {
@@ -320,8 +324,29 @@ function pg_company_renamed_places()
         array('shared_components', '1', array('tree_json'), lang('Shared Components'), 'open'),
         array('auto_dialogs', '1', array('content'), lang('Auto Dialogs'), 'open'),
         array('custom_form_pages INNER JOIN page ON custom_form_pages.page_id = page.page_id', $page_live, array('submitter_email_from_email_address', 'submitter_email_subject', 'submitter_email_body',
-            'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message'), lang('Custom Forms'), 'open'),
-        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, array('order_receipt_email_subject', 'order_receipt_email_header', 'order_receipt_email_footer'), lang('Order Receipt'), 'open'),
+            'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message', 'return_message'), lang('Custom Forms'), 'open'),
+        array('form_fields INNER JOIN page ON form_fields.page_id = page.page_id', $page_live, array('form_fields.label', 'form_fields.information'), lang('Form Fields'), 'open'),
+        array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, $receipt, lang('Order Preview'), 'open'),
+        array('express_order_pages INNER JOIN page ON express_order_pages.page_id = page.page_id', $page_live, $receipt, lang('Express Order'), 'open'),
+        array('form_list_view_pages INNER JOIN page ON form_list_view_pages.page_id = page.page_id', $page_live, array('form_list_view_pages.header', 'form_list_view_pages.footer'), lang('Form List View'), 'open'),
+        array('products', '1' . pg_catalog_bin_live_sql('products'), array('title', 'meta_description', 'order_receipt_message', 'out_of_stock_message', 'gift_card_email_subject', 'gift_card_email_body'),
+            lang('Products') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ', ' . lang('Order Receipt Page Message') . ', ' . lang('Out of Stock Message') . ', ' . lang('Gift Card') . ')', 'open'),
+        array('product_groups', '1' . pg_catalog_bin_live_sql('product_groups'), array('title', 'meta_description'),
+            lang('Product Groups') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ')', 'open'),
+        array('shipping_methods', '1', array('name', 'description'), lang('Shipping Methods'), 'open'),
+        array('login_regions', '1', array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'), lang('Login Regions'), 'open'),
+        array('calendar_events', '1', array('name', 'short_description', 'full_description', 'location', 'no_remaining_spots_message'), lang('Calendar Events'), 'open'),
+        array('erp_quote_templates', '1', array('form_data'), lang('Quote templates'), 'open'),
+        array('erp_invoice_recurrences', "status = 'active'", array('form_data'), lang('Repeating invoices'), 'open'),
+        array('ws_saved_replies', '1', array('body'), lang('Saved replies'), 'open'),
+        array('ws_mail_boxes', '1', array('auto_reply_text', 'settings'), lang('Mailboxes'), 'open'),
+        array('ws_flows LEFT JOIN ws_flow_versions ON ws_flow_versions.id = ws_flows.version_id', "ws_flows.status <> 'binned'", array('ws_flows.draft', 'ws_flow_versions.graph'), lang('Flows'), 'open'),
+        array('sms_campaigns', "status IN ('draft', 'ready')", array('body'), lang('SMS campaigns'), 'open'),
+        array('connect_apps', "provider = 'sms_templates'", array('options'), lang('Text messages'), 'open'),
+        array('whatsapp_templates', '1', array('components'), lang('WhatsApp messages'), 'open'),
+        array('feedback_surveys', 'archived_at = 0', array('texts'), lang('Feedback'), 'open'),
+        array('volunteer_programmes', '1', array('texts'), lang('Volunteering'), 'open'),
+        array('application_programs', '1', array('texts'), lang('Applications'), 'open'),
         array('email_campaign_profiles', '1', array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaign Profiles'), 'open'),
         array('email_campaigns', "status <> 'complete'", array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaigns'), 'open'),
     ));
@@ -347,33 +372,78 @@ function pg_company_renamed_settings()
         'erp_invoice_template'             => lang('Invoice Template'),
         'erp_waybill_template'             => lang('Delivery Note Template'),
         'erp_reconciliation_template'      => lang('Reconciliation Letter Template'),
+        'ecommerce_preinfo_template'       => lang('Pre-Information Form'),
+        'ecommerce_contract_template'      => lang('Distance Sales Contract'),
+        'erp_invoice_mail_message'         => lang('Invoice e-mail message'),
+        'opt_in_label'                     => lang('Opt-In Label'),
+        'ecommerce_tax_exempt_label'       => lang('Tax-exempt label'),
+        'ecommerce_product_restriction_message'      => lang('Product restriction message'),
+        'ecommerce_no_shipping_methods_message'      => lang('No shipping methods message'),
+        'ecommerce_reward_program_email_subject'     => lang('Reward program') . ' (' . lang('Subject') . ')',
+        'membership_expiration_warning_email_subject' => lang('Send an expiration warning to members') . ' (' . lang('Subject') . ')',
     ) + pg_mail_recipient_settings();
+}
+
+/**
+ * The settings kept in config_text that hold texts people write, with the
+ * label of their field or card.
+ *
+ * @return array config_text name => label
+ */
+function pg_company_renamed_texts()
+{
+    return array(
+        'ecommerce_kvkk_consent_text' => lang('Explicit Consent Sentence'),
+        'booking_texts'               => lang('Bookings'),
+        'a11y_statement'              => lang('Accessibility Statement'),
+        'ap_settings'                 => lang('Fediverse account'),
+    );
 }
 
 /**
  * What still holds an old text.
  *
- * @param string $value
+ * @param string|string[] $value  the text, or the ways one text is written
  * @param string $new_value  what took its place
  * @return array replace, open (label => rows), settings (labels)
  */
 function pg_company_renamed_left($value, $new_value)
 {
     $left = array('replace' => array(), 'open' => array(), 'settings' => array());
+    $find = function ($columns) use ($value, $new_value) {
+        $parts = array();
+        $values = array();
+
+        foreach ((array) $value as $written) {
+            list($part, $taken) = pg_company_renamed_where($columns, $written, $new_value);
+            $parts[] = $part;
+            $values = array_merge($values, $taken);
+        }
+
+        return array(implode(' OR ', $parts), $values);
+    };
 
     foreach (pg_company_renamed_places() as list($tables, $live, $columns, $label, $group)) {
-        list($where, $values) = pg_company_renamed_where($columns, $value, $new_value);
+        list($where, $values) = $find($columns);
         $count = pg_address_move_count('SELECT COUNT(*) FROM ' . $tables . ' WHERE (' . $live . ') AND (' . $where . ')', $values);
 
         if ($count > 0) {
-            $left[$group][$label] = $count;
+            $left[$group][$label] = ($left[$group][$label] ?? 0) + $count;
         }
     }
 
     foreach (pg_company_renamed_settings() as $column => $label) {
-        list($where, $values) = pg_company_renamed_where(array($column), $value, $new_value);
+        list($where, $values) = $find(array($column));
 
         if (pg_schema_has('config', $column) && (pg_address_move_count('SELECT COUNT(*) FROM config WHERE ' . $where, $values) > 0)) {
+            $left['settings'][] = $label;
+        }
+    }
+
+    list($where, $values) = $find(array('value'));
+
+    foreach (pg_schema_has('config_text') ? pg_company_renamed_texts() : array() as $name => $label) {
+        if (pg_address_move_count('SELECT COUNT(*) FROM config_text WHERE (name = ?) AND (' . $where . ')', array_merge(array($name), $values)) > 0) {
             $left['settings'][] = $label;
         }
     }
@@ -405,6 +475,38 @@ function pg_company_renamed_lines($value, $left)
     }
 
     return $lines;
+}
+
+/**
+ * The ways people write an IBAN: in one piece, and in groups of four. Pure.
+ *
+ * @param string $iban
+ * @return string[]  none for one too short to be looked for
+ */
+function pg_company_iban_written($iban)
+{
+    $iban = strtoupper((string) preg_replace('/\s+/', '', (string) $iban));
+
+    return (strlen($iban) < 15) ? array() : array($iban, implode(' ', str_split($iban, 4)));
+}
+
+/**
+ * What the screen says after a bank account got another IBAN or was taken
+ * off: where customers still read the old one.
+ *
+ * @param string $old
+ * @param string $new  the IBAN it has now; '' when it is not to be paid to
+ * @return string[]
+ */
+function pg_company_iban_changed_lines($old, $new)
+{
+    $written = pg_company_iban_written($old);
+
+    if (!$written || ($written === pg_company_iban_written($new))) {
+        return array();
+    }
+
+    return pg_company_renamed_lines($written[1], pg_company_renamed_left($written, ''));
 }
 
 /**
@@ -444,7 +546,7 @@ function pg_company_renamed($old)
         $said['notices'][] = lang('The product feeds now name the new organization as the seller.');
     }
 
-    $new_values = array($old['organization_name'] => $new['organization_name'], $old['organization_address_1'] => $new['organization_address_1'], $old['email_address'] => $new['email_address']);
+    $new_values = array($old['organization_name'] => $new['organization_name'], $old['organization_address_1'] => $new['organization_address_1'], $old['erp_seller_vkn'] => $new['erp_seller_vkn'], $old['email_address'] => $new['email_address']);
 
     foreach (pg_company_renamed_values($old, $new) as $value) {
         foreach (pg_company_renamed_lines($value, pg_company_renamed_left($value, (string) ($new_values[$value] ?? ''))) as $line) {

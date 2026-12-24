@@ -1028,6 +1028,21 @@ function api_calendar_events_create($params) {
 
 }
 
+// Whether a change moves a repeating event's repeats to other days, by the
+// event screen's rule. The repeat pattern is not written through the API, so
+// only the start decides; null when no time was sent.
+function api_calendar_event_repeats_moved($row, $start_time) {
+
+	if ($start_time === null) {
+
+		return false;
+
+	}
+
+	return pg_calendar_event_exceptions_moved(array('start_time' => $row['start_time']), array('start_time' => $start_time));
+
+}
+
 function api_calendar_events_update($params) {
 
 	api_calendars_require();
@@ -1092,11 +1107,11 @@ function api_calendar_events_update($params) {
 	}
 
 	// A cancelled repeat is stored by its number in the series, not by its
-	// date, so once the event moves the number points at a different day: the
-	// cancelled day would come back and the repeat now on that number would
-	// drop off the calendar. The event screen clears them whenever the start
-	// or end changes, and so does this.
-	$skipped = $moved
+	// date, so once the first day moves the number points at a different day:
+	// the cancelled day would come back and the repeat now on that number
+	// would drop off the calendar. A new clock time keeps them, as on the
+	// event screen.
+	$skipped = api_calendar_event_repeats_moved($row, isset($set['start_time']) ? $set['start_time'] : null)
 		? (int)api_value("SELECT COUNT(*) FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'")
 		: 0;
 

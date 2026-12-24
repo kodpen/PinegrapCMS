@@ -598,6 +598,8 @@
 - decisions-made-workspace-90.md: Decisions made, workspace part 90 (2026-12-21): My Tasks opens as a Board with a channel Board's cards, a count on every view, agent channels' tasks shown until switched off
 - decisions-made-workspace-91.md: Decisions made, workspace part 91 (2026-12-23): task fields marked "On the card" show on every card and row of the task with no limit of two, as badges; a channel keeps up to 50 fields
 - decisions-made-workspace-92.md: Decisions made, Workspace part 92 (2026-12-24), architect: an archived department gives its lead no rights over people; its own tasks stay with the lead
+- decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
+- decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]

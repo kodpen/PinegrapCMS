@@ -132,6 +132,8 @@ function test_workspace_assistant_disabled_reader_agent_brief()
 {
 	$script = 'function ws_agent_wake_of($row) { return null; }
 		function ws_agent_request_asker_app($row) { return null; }
+		function ws_agent_waited_row($row) { return $row; }
+		function ws_agent_waited_messages($row, $asker) { return array(); }
 		function ws_task_delegation_context($asker, $row) { echo json_encode(array("id" => $asker["id"], "member" => $asker["member"] ?? null)); exit(0); }
 		ws_agent_brief(array("id" => 1, "name" => "Helper", "handle" => "helper"), array("id" => 1, "requested_by" => $asked_by, "channel_id" => 0, "task_id" => 5), array());';
 

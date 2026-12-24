@@ -634,9 +634,25 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // The Calendars screen draws an event on each of its days, its month
         // in whole weeks; the dashboard's Calendars card reads the same rows
         // as an array, and the classic dashboard's small table marks each of
-        // the days. Every other reader gets an event on its first day.
+        // the days. The site's page draws it on each of its days too, in the
+        // month and in the week. The rows handed to the calendar system widget
+        // keep an event on its first day: it finds the later days itself.
         $by_day = $user && !$output_minimal_calendar && ($view != 'upcoming');
-        if ($by_day || $output_minimal_calendar) {
+        $site_by_day = !$user && ($return != 'array') && ($view != 'upcoming');
+        $last_day_known = $by_day || $output_minimal_calendar || $site_by_day;
+        // An event stands on several days and in the month and its list: its
+        // details are read once.
+        $event_details = array();
+        $event_detail = function ($event) use (&$event_details) {
+            $key = $event['id'] . '-' . $event['recurrence_number'];
+
+            if (!isset($event_details[$key])) {
+                $event_details[$key] = get_calendar_event($event['id'], $event['recurrence_number']);
+            }
+
+            return $event_details[$key];
+        };
+        if ($last_day_known) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
         }
         switch ($view) {
@@ -793,6 +809,14 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
             $drawn_dates = pg_list_period_whole_weeks(($view == 'weekly') ? $start_date_for_comparison : $start_year . '-' . $start_month);
             $start_date_for_comparison = $drawn_dates[0];
             $stop_date_for_comparison = $drawn_dates[count($drawn_dates) - 1];
+        } else if ($site_by_day) {
+            // The site's month leaves the neighbour months' days empty.
+            $whole_weeks = pg_list_period_whole_weeks(($view == 'weekly') ? $start_date_for_comparison : $start_year . '-' . $start_month);
+            foreach ($whole_weeks as $day) {
+                if (($start_date_for_comparison <= $day) && ($day <= $stop_date_for_comparison)) {
+                    $drawn_dates[] = $day;
+                }
+            }
         }
         $output_calendar_pick_list = '';
         $output_update_calendar_view_form = '';
@@ -1109,7 +1133,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             }
                         }
                         if ($halt_on_exception == '0') {
-                            $event_end_date = ($by_day || $output_minimal_calendar) ? pg_calendar_occurrence_last_day($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $all_day) : $event_start_date;
+                            $event_end_date = $last_day_known ? pg_calendar_occurrence_last_day($event_start_date, $event_start_date_and_time, (string) $calendar_event['end_time'], $all_day) : $event_start_date;
                             // The upcoming list keeps an occurrence until it ends; the
                             // other views take one with a day in the selected date range.
                             $in_view = ($view == 'upcoming')
@@ -1274,20 +1298,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 ));
                 // Output Monthly View
             } else if ($view != 'weekly') {
-                $days = array();
-                // loop through all events in order to add events to days array
-                foreach ($events as $key => $event) {
-                    // split event start date into parts in order to get day of the month
-                    $event_start_date_parts = explode('-', $event['event_start_date']);
-                    $event_start_day = $event_start_date_parts[2];
-                    // remove 0 before day number
-                    settype($event_start_day, "integer");
-                    // add event to days array
-                    $days[$event_start_day][] = $event;
-                }
-                if ($output_minimal_calendar) {
-                    $days = pg_calendar_small_month_days($events, $start_year, $start_month);
-                }
+                $days = pg_calendar_small_month_days($events, $start_year, $start_month);
                 $output_calendar_data = '';
                 // Rows start on the language's first day of the week (Monday
                 // in Turkish), like the date pickers.
@@ -1336,7 +1347,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 return 'calendar_' . $calendar;
                             }, $event['calendars'] ?? array()));
                             // get additional calendar event data
-                            $calendar_event = get_calendar_event($event['id'], $event['recurrence_number']);
+                            $calendar_event = $event_detail($event);
                             $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
                             $output_availability_icon = pg_calendar_occurrence_availability($event, $calendar_event, $user);
                             // If there is a page to link, then prepare to output the event name with a link
@@ -1347,8 +1358,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong><br>';
                             }
                             $output_time = '';
-                            // If there is a time range, then output it.
-                            if ($calendar_event['time_range'] != '') {
+                            // If there is a time range, then output it on the day the event starts:
+                            // on a later one it would read as the hour it begins that day.
+                            if (($calendar_event['time_range'] != '') && ($event['event_start_date'] === date('Y-m-d', $day_timestamp))) {
                                 $output_time = $calendar_event['time_range'] . '<br>';
                             }
 
@@ -1421,11 +1433,12 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                     </div>';
             }
-            // The panel's week lists an event under each of its days; its month
-            // needs no such list beside it.
-            if ($by_day) {
+            // The week lists an event under each of its days, and so does the
+            // list a phone gets of the site's month; the panel's month needs no
+            // such list beside it.
+            if ($by_day || $site_by_day) {
                 $listed = array();
-                foreach (($view == 'weekly') ? pg_calendar_occurrences_by_day($events, $drawn_dates) : array() as $date => $on_day) {
+                foreach (($site_by_day || ($view == 'weekly')) ? pg_calendar_occurrences_by_day($events, $drawn_dates) : array() as $date => $on_day) {
                     foreach ($on_day as $event) {
                         $listed[] = array('event_start_date' => $date, 'several_days' => ($event['event_start_date'] < $event['event_end_date'])) + $event;
                     }
@@ -1493,7 +1506,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         }
                     }
                     // get additional calendar event data
-                    $calendar_event = get_calendar_event($event['id'], $event['recurrence_number']);
+                    $calendar_event = $event_detail($event);
                     // If we are in softwares backend, then prepare items that only appear in the backend
                     if ($user) {
                         // If this event is an exception, then prepare to output strikethrough tag and remove exception link

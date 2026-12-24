@@ -31,6 +31,59 @@ function pg_explorer_usage_search_name($name, $id)
     return ($original !== '') ? $original : (string) $name;
 }
 
+// The texts searched for the file's name, by their table: every column that
+// can hold a link to a file and is shown from there. A copy (revisions, the
+// Recycle Bin, stored order documents) is not one: the file is not shown
+// from it. The settings are matched whole where one holds a bare file name
+// (pg_explorer_file_usage_setting_hits()) and are not in this list then.
+function pg_explorer_file_usage_text_columns()
+{
+    return array(
+        'pregion' => array('pregion_content'),
+        'cregion' => array('cregion_content'),
+        'dregion' => array('dregion_code'),
+        'login_regions' => array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'),
+        'page' => array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld', 'system_region_header', 'system_region_footer', 'page_custom_css', 'page_custom_js'),
+        'style' => array('style_code', 'style_head', 'style_tree_json', 'style_custom_css', 'style_custom_js', 'style_meta_tags'),
+        'shared_components' => array('tree_json'),
+        'system_theme_css_rules' => array('value'),
+        'custom_form_pages' => array('submitter_email_body', 'administrator_email_body', 'confirmation_message', 'return_message'),
+        'express_order_pages' => array('order_receipt_email_header', 'order_receipt_email_footer'),
+        'order_preview_pages' => array('order_receipt_email_header', 'order_receipt_email_footer'),
+        'form_list_view_pages' => array('layout', 'search_advanced_layout', 'header', 'footer'),
+        'form_item_view_pages' => array('layout'),
+        'form_fields' => array('information'),
+        'menu_items' => array('link_url'),
+        'auto_dialogs' => array('url'),
+        'products' => array('image_name', 'full_description', 'details', 'short_description', 'order_receipt_message', 'out_of_stock_message', 'add_comment_message', 'gift_card_email_body', 'code'),
+        'product_groups' => array('image_name', 'full_description', 'details', 'short_description', 'code'),
+        'calendar_events' => array('full_description', 'notes', 'no_remaining_spots_message'),
+        'email_campaigns' => array('body'),
+        'email_campaign_profiles' => array('body'),
+        'ads' => array('content', 'caption'),
+        'config' => array('custom_css', 'opt_in_label', 'ecommerce_product_restriction_message', 'ecommerce_no_shipping_methods_message', 'ecommerce_preinfo_template', 'ecommerce_contract_template'));
+}
+
+// The tables that hold a page type's own settings, one row a page.
+function pg_explorer_file_usage_page_setting_tables()
+{
+    return array('custom_form_pages', 'express_order_pages', 'order_preview_pages', 'form_list_view_pages', 'form_item_view_pages');
+}
+
+// The WHERE of a search: any of the columns holds any form of the name.
+function pg_explorer_file_usage_like_where($columns, $likes)
+{
+    $where = array();
+
+    foreach ($columns as $column) {
+        foreach ($likes as $like) {
+            $where[] = $column . " LIKE '" . e($like) . "'";
+        }
+    }
+
+    return implode(' OR ', $where);
+}
+
 // The ways content writes a file's name: as stored, and URL-encoded. An
 // editor writes a name kept from before today's naming rules ("my
 // photo.jpg", a plus, a comma, parentheses) as "my%20photo.jpg" or fully
@@ -120,8 +173,9 @@ function pg_explorer_live_theme_label($file)
 // without a link is drawn as plain text. 'page' takes whether the page's
 // folder is editable (edit_page.php, check_edit_access()), 'commerce'
 // whether the viewer holds the commerce right (validate_ecommerce_access()),
-// 'ad' whether a role-3 viewer edits the ad's region (edit_ad.php);
-// 'designer' and 'administrator' are the screens' validate_area_access().
+// 'ad' whether a role-3 viewer edits the ad's region (edit_ad.php), 'menu'
+// the same for a menu (edit_menu_item.php); 'designer', 'manager' and
+// 'administrator' are the screens' validate_area_access().
 function pg_explorer_file_usage_screen_open($screen, $role, $allowed)
 {
     $role = (int) $role;
@@ -133,8 +187,11 @@ function pg_explorer_file_usage_screen_open($screen, $role, $allowed)
             return $role <= 1;
         case 'administrator':
             return $role === 0;
+        case 'manager':
+            return $role <= 2;
         case 'commerce':
         case 'ad':
+        case 'menu':
             return ($role < 3) || (bool) $allowed;
     }
 
@@ -354,6 +411,12 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_groups[] = array('label' => lang('Live theme of the site'), 'items' => $usage_live_items);
     }
 
+    // The columns of a table to search, those this database has.
+    $usage_text_columns = pg_explorer_file_usage_text_columns();
+    $usage_texts = function ($table) use ($usage_columns, $usage_text_columns) {
+        return $usage_columns($table, $usage_text_columns[$table]);
+    };
+
     // One source: a table, the columns worth scanning, and how to name
     // and reach what was found.
     $usage_scan = function ($table, $columns, $select, $label, $link) use ($usage_likes, &$usage_groups, &$usage_total, &$usage_truncated, $usage_cap) {
@@ -362,18 +425,10 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
             return;
         }
 
-        $where = array();
-
-        foreach ($columns as $column) {
-            foreach ($usage_likes as $usage_like) {
-                $where[] = $column . " LIKE '" . e($usage_like) . "'";
-            }
-        }
-
         $rows = db_items(
             "SELECT " . $select . "
             FROM " . $table . "
-            WHERE (" . implode(' OR ', $where) . ")
+            WHERE (" . pg_explorer_file_usage_like_where($columns, $usage_likes) . ")
             LIMIT " . ($usage_cap + 1));
 
         if (!$rows) {
@@ -399,7 +454,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // nothing to anybody, and the page is where it is edited from.
     $usage_scan(
         'pregion LEFT JOIN page ON pregion.pregion_page = page.page_id',
-        $usage_columns('pregion', array('pregion_content')),
+        $usage_texts('pregion'),
         'pregion.pregion_id, pregion.pregion_name, page.page_id, page.page_name, page.page_folder',
         lang('Page Regions'),
         function ($row) use ($usage_open, $usage_page_folder_editable) {
@@ -411,7 +466,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'cregion',
-        $usage_columns('cregion', array('cregion_content')),
+        $usage_texts('cregion'),
         'cregion_id, cregion_name, cregion_designer_type',
         lang('Common Regions'),
         function ($row) use ($usage_open) {
@@ -423,11 +478,20 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'dregion',
-        $usage_columns('dregion', array('dregion_code')),
+        $usage_texts('dregion'),
         'dregion_id, dregion_name',
         lang('Dynamic Regions'),
         function ($row) use ($usage_open) {
             return array('name' => (string) $row['dregion_name'], 'note' => '', 'url' => $usage_open('administrator', false) ? ('edit_dynamic_region.php?id=' . (int) $row['dregion_id']) : '');
+        });
+
+    $usage_scan(
+        'login_regions',
+        $usage_texts('login_regions'),
+        'id, name',
+        lang('Login Regions'),
+        function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_login_region.php?id=' . (int) $row['id']) : '');
         });
 
     // The visual designer keeps a page's markup on the page itself and
@@ -435,7 +499,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // page's meta tags and structured data may name its share picture.
     $usage_scan(
         'page',
-        $usage_columns('page', array('page_tree_code', 'page_tree_json', 'page_meta_tags', 'custom_jsonld')),
+        $usage_texts('page'),
         'page_id, page_name, page_folder',
         lang('Pages'),
         function ($row) use ($usage_open, $usage_page_folder_editable) {
@@ -444,7 +508,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'style',
-        $usage_columns('style', array('style_code', 'style_head', 'style_tree_json', 'style_custom_css', 'style_custom_js')),
+        $usage_texts('style'),
         'style_id, style_name, style_layout',
         lang('Styles'),
         function ($row) use ($usage_open) {
@@ -462,13 +526,148 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
                 'url' => $url);
         });
 
+    // The settings of a page's type: a form's e-mails and messages, the
+    // receipt e-mail's texts, a form view's layouts. Each page is listed
+    // once, whichever of them names the file.
+    $usage_setting_pages = array();
+
+    foreach (pg_explorer_file_usage_page_setting_tables() as $usage_table) {
+        $usage_table_columns = array();
+
+        foreach ($usage_texts($usage_table) as $usage_column) {
+            $usage_table_columns[] = $usage_table . '.' . $usage_column;
+        }
+
+        if (!$usage_table_columns) {
+            continue;
+        }
+
+        $usage_rows = db_items(
+            "SELECT page.page_id, page.page_name, page.page_folder
+            FROM " . $usage_table . "
+            INNER JOIN page ON page.page_id = " . $usage_table . ".page_id
+            WHERE (" . pg_explorer_file_usage_like_where($usage_table_columns, $usage_likes) . ")
+            ORDER BY page.page_name
+            LIMIT " . ($usage_cap + 1));
+
+        foreach ((is_array($usage_rows) ? $usage_rows : array()) as $usage_row) {
+            $usage_setting_pages[(int) $usage_row['page_id']] = $usage_row;
+        }
+    }
+
+    if ($usage_setting_pages) {
+        $usage_setting_pages = pg_geo_sort_by_label($usage_setting_pages, 'page_name');
+
+        if (count($usage_setting_pages) > $usage_cap) {
+            $usage_truncated = true;
+            $usage_setting_pages = array_slice($usage_setting_pages, 0, $usage_cap);
+        }
+
+        $usage_setting_page_items = array();
+
+        foreach ($usage_setting_pages as $usage_row) {
+            $usage_setting_page_items[] = array(
+                'name' => (string) $usage_row['page_name'],
+                'note' => '',
+                'url' => $usage_open('page', $usage_page_folder_editable($usage_row['page_folder'])) ? ('edit_page.php?id=' . (int) $usage_row['page_id']) : '');
+        }
+
+        $usage_total += count($usage_setting_page_items);
+        $usage_groups[] = array('label' => lang('Page Settings'), 'items' => $usage_setting_page_items);
+    }
+
+    // A field's information text, named by its page. A product form's field
+    // has no page and opens by the commerce right (edit_field.php).
+    $usage_scan(
+        'form_fields LEFT JOIN page ON page.page_id = form_fields.page_id',
+        $usage_texts('form_fields'),
+        'form_fields.id, form_fields.name, form_fields.form_type, page.page_name, page.page_folder',
+        lang('Form Fields'),
+        function ($row) use ($usage_open, $usage_commerce, $usage_page_folder_editable) {
+            if ($row['page_name'] !== null) {
+                $open = $usage_open('page', $usage_page_folder_editable($row['page_folder']));
+            } else {
+                $open = in_array($row['form_type'], array('product', 'product_group'), true) && $usage_open('commerce', $usage_commerce);
+            }
+
+            return array(
+                'name' => ((string) $row['name'] !== '') ? (string) $row['name'] : ('#' . (int) $row['id']),
+                'note' => (string) $row['page_name'],
+                'url' => $open ? ('edit_field.php?id=' . (int) $row['id']) : '');
+        });
+
+    // A menu item's typed address, named with its menu. A role-3 user opens
+    // the items of the menus they edit.
+    $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
+
+    $usage_scan(
+        'menu_items LEFT JOIN menus ON menus.id = menu_items.menu_id',
+        $usage_texts('menu_items'),
+        'menu_items.id, menu_items.name, menu_items.menu_id, menus.name AS menu_name',
+        lang('Menu Items'),
+        function ($row) use ($usage_open, $usage_menus) {
+            return array(
+                'name' => (string) $row['name'],
+                'note' => (string) $row['menu_name'],
+                'url' => $usage_open('menu', in_array((int) $row['menu_id'], $usage_menus, true)) ? ('edit_menu_item.php?id=' . (int) $row['id']) : '');
+        });
+
+    // A short link leads to a file by its id, or by a typed address. Only
+    // the column of the destination it has now is read.
+    if (count($usage_columns('short_links', array('destination_type', 'file_id', 'url'))) == 3) {
+        $usage_short_links = db_items(
+            "SELECT short_links.id, short_links.name
+            FROM short_links
+            WHERE (short_links.destination_type = 'file' AND short_links.file_id = '" . (int) $usage_file['id'] . "')
+            OR (short_links.destination_type = 'url' AND (" . pg_explorer_file_usage_like_where(array('short_links.url'), $usage_likes) . "))
+            ORDER BY short_links.name
+            LIMIT " . ($usage_cap + 1));
+
+        if ($usage_short_links) {
+            $usage_short_link_group = pg_explorer_file_usage_bound_group(
+                lang('Short Links'),
+                $usage_short_links,
+                function ($row) use ($usage_open) {
+                    return array('name' => '/' . $row['name'], 'note' => '', 'url' => $usage_open('manager', false) ? ('edit_short_link.php?id=' . (int) $row['id']) : '');
+                },
+                function () {
+                    return true;
+                },
+                $usage_cap);
+
+            $usage_total += count($usage_short_link_group['group']['items']);
+            $usage_groups[] = $usage_short_link_group['group'];
+            $usage_truncated = $usage_truncated || $usage_short_link_group['truncated'];
+        }
+    }
+
+    $usage_scan(
+        'auto_dialogs',
+        $usage_texts('auto_dialogs'),
+        'id, name',
+        lang('Auto Dialogs'),
+        function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('manager', false) ? ('edit_auto_dialog.php?id=' . (int) $row['id']) : '');
+        });
+
+    // The pictures and styles chosen in the theme designer; the theme is
+    // named by its own file, and once however many of its rules match.
+    $usage_scan(
+        'system_theme_css_rules INNER JOIN files ON files.id = system_theme_css_rules.file_id',
+        $usage_texts('system_theme_css_rules'),
+        'DISTINCT files.id, files.name',
+        lang('Themes'),
+        function ($row) use ($usage_open) {
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $usage_open('designer', false) ? ('edit_theme_css.php?id=' . (int) $row['id']) : '');
+        });
+
     // Shared components and system widgets have no screen of their own
     // -- they are edited inside whichever design uses them -- so they
     // are reported by name and without a link rather than with one that
     // goes nowhere.
     $usage_scan(
         'shared_components',
-        $usage_columns('shared_components', array('tree_json')),
+        $usage_texts('shared_components'),
         'id, name',
         lang('Shared Components'),
         function ($row) {
@@ -479,7 +678,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
         $usage_scan(
             'products',
-            $usage_columns('products', array('image_name', 'full_description', 'details', 'short_description')),
+            $usage_texts('products'),
             'id, name, short_description',
             lang('Products'),
             function ($row) use ($usage_open, $usage_commerce) {
@@ -491,7 +690,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
         $usage_scan(
             'product_groups',
-            $usage_columns('product_groups', array('image_name', 'description', 'short_description')),
+            $usage_texts('product_groups'),
             'id, name',
             lang('Product Groups'),
             function ($row) use ($usage_open, $usage_commerce) {
@@ -541,7 +740,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'calendar_events',
-        $usage_columns('calendar_events', array('full_description')),
+        $usage_texts('calendar_events'),
         'id, name, published',
         lang('Calendar Events'),
         function ($row) use ($usage_role, $usage_calendars, $user) {
@@ -552,13 +751,25 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'email_campaigns',
-        $usage_columns('email_campaigns', array('body')),
+        $usage_texts('email_campaigns'),
         'id, subject, created_user_id',
         lang('Email Campaigns'),
         function ($row) use ($usage_role, $user) {
             $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
 
             return array('name' => ((string) $row['subject'] !== '') ? (string) $row['subject'] : ('#' . (int) $row['id']), 'note' => '', 'url' => $open ? ('edit_email_campaign.php?id=' . (int) $row['id']) : '');
+        });
+
+    // A profile opens by a campaign's rule (edit_email_campaign_profile.php).
+    $usage_scan(
+        'email_campaign_profiles',
+        $usage_texts('email_campaign_profiles'),
+        'id, name, created_user_id',
+        lang('Campaign Profiles'),
+        function ($row) use ($usage_role, $user) {
+            $open = pg_explorer_usage_campaign_open($usage_role, !empty($user['manage_emails']), $row['created_user_id'], $user['id']);
+
+            return array('name' => (string) $row['name'], 'note' => '', 'url' => $open ? ('edit_email_campaign_profile.php?id=' . (int) $row['id']) : '');
         });
 
     if (defined('ADS') && ADS === true) {
@@ -574,7 +785,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
         $usage_scan(
             'ads',
-            $usage_columns('ads', array('content', 'caption')),
+            $usage_texts('ads'),
             'id, name, ad_region_id',
             lang('Ads'),
             function ($row) use ($usage_open, $usage_ad_regions) {
@@ -757,6 +968,28 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
         if ($usage_config) {
             $usage_setting_hits = pg_explorer_file_usage_setting_hits($usage_config, $usage_setting_columns, $usage_settings, $usage_name);
+        }
+    }
+
+    // The settings that hold a text, or the panel's own CSS, may link to it.
+    $usage_text_settings = array(
+        'custom_css' => lang('Panel CSS'),
+        'opt_in_label' => lang('Opt-In Label'),
+        'ecommerce_product_restriction_message' => lang('Product restriction message'),
+        'ecommerce_no_shipping_methods_message' => lang('No shipping methods message'),
+        'ecommerce_preinfo_template' => lang('Pre-Information Form'),
+        'ecommerce_contract_template' => lang('Distance Sales Contract'));
+    $usage_text_selects = array();
+
+    foreach ($usage_texts('config') as $usage_column) {
+        $usage_text_selects[] = '(' . pg_explorer_file_usage_like_where(array($usage_column), $usage_likes) . ') AS ' . $usage_column;
+    }
+
+    $usage_config = $usage_text_selects ? db_item("SELECT " . implode(', ', $usage_text_selects) . " FROM config LIMIT 1") : null;
+
+    foreach ($usage_text_settings as $usage_column => $usage_label) {
+        if ($usage_config && !empty($usage_config[$usage_column])) {
+            $usage_setting_hits[] = array('name' => $usage_label, 'note' => '', 'url' => '');
         }
     }
 
