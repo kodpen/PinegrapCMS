@@ -3,10 +3,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The region of a new site in Switzerland: the Swiss franc, Zurich time, the
- * 26 cantons, the standard VAT rate of 8.1 % and one shipping zone with one
- * sample method. Samnaun is outside the Swiss VAT area but has no code of its
- * own: it pays the Swiss rate until the shop decides otherwise. Liechtenstein,
- * which charges Swiss VAT, is a country of its own and in neither zone.
+ * standard VAT rate of 8.1 % and one shipping zone with one sample method. A
+ * Swiss address names no canton, so none is listed. Samnaun is outside the
+ * Swiss VAT area but has no code of its own: it pays the Swiss rate until the
+ * shop decides otherwise. Liechtenstein, which charges Swiss VAT, is a country
+ * of its own and in neither zone.
  *
  * The rate: Federal Tax Administration, estv.admin.ch, page "VAT rates
  * Switzerland" ("The normal rate is 8,1 %", updated 2026-11-27), read on
@@ -27,47 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The cantons by their official abbreviation, each in its own languages. An
-// address prints the abbreviation, as Swiss addresses do where two towns share
-// a name ("1556 Cerniaz VD").
-$names = array(
-    'AG' => 'Aargau',
-    'AI' => 'Appenzell Innerrhoden',
-    'AR' => 'Appenzell Ausserrhoden',
-    'BE' => 'Bern/Berne',
-    'BL' => 'Basel-Landschaft',
-    'BS' => 'Basel-Stadt',
-    'FR' => 'Fribourg/Freiburg',
-    'GE' => 'Genève',
-    'GL' => 'Glarus',
-    'GR' => 'Graubünden/Grigioni/Grischun',
-    'JU' => 'Jura',
-    'LU' => 'Luzern',
-    'NE' => 'Neuchâtel',
-    'NW' => 'Nidwalden',
-    'OW' => 'Obwalden',
-    'SG' => 'St. Gallen',
-    'SH' => 'Schaffhausen',
-    'SO' => 'Solothurn',
-    'SZ' => 'Schwyz',
-    'TG' => 'Thurgau',
-    'TI' => 'Ticino',
-    'UR' => 'Uri',
-    'VD' => 'Vaud',
-    'VS' => 'Valais/Wallis',
-    'ZG' => 'Zug',
-    'ZH' => 'Zürich',
-);
-
-$states = array();
-
-foreach ($names as $code => $name) {
-    $states[] = array('country' => 'CH', 'code' => $code, 'name' => $name);
-}
-
 return array(
     'country' => 'CH',
-    'states' => array_merge(pg_install_region_data('default')['states'], $states),
+    'states' => pg_install_region_data('default')['states'],
     'currencies' => array(
         array('code' => 'CHF', 'name' => array('string' => 'Swiss Franc'), 'symbol' => "CHF\u{00A0}", 'exchange_rate' => '1.00000', 'base' => 1),
     ),

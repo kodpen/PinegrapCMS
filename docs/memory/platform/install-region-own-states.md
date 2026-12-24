@@ -1,13 +1,14 @@
 ---
 name: install-region-own-states
-description: The region files of Australia, Switzerland, Canada and India (regions/au.php, ch.php, ca.php, in.php): GST 10 % and VAT 8.1 % with their sources, states and cantons, why CA and IN start without tax
+description: The region files of Australia, Switzerland, Canada and India: GST 10 % and VAT 8.1 % with their sources, whose states are listed, why CH has no cantons and CA and IN no tax
 module: install_region
 ---
 
 ## What does a new site in these countries start with?
 - Australia and Switzerland: their currency, one tax zone holding the whole country, one shipping zone and one sample "Standard Shipping" (10 dollars, 7 francs), as `de.php` has it.
 - Canada and India: currency, time zone and states only. The tax hangs on the province or state (GST with a provincial tax; CGST and SGST, or IGST), so no rate is written, and no zone or method either: a rate nobody read is worse than none. The installer says "Taxes and shipping are set up after installation.".
-- Before, Australia and Switzerland had no tax and could not sell a shipped product, and all four offered no state at the checkout.
+- Owner (2026-12-24): a tax zone will hold any number of named taxes (plan `named-tax-parts`); Canada's rates by province come as a step of that plan.
+- Before, Australia and Switzerland had no tax and could not sell a shipped product, and Australia, Canada and India offered no state at the checkout.
 - The time zone is the browser's; without one Sydney, Zurich, Toronto, Kolkata (`countries.php`).
 
 ## Which rate, and from where?
@@ -16,9 +17,9 @@ module: install_region
 - No list in the code holds these two rates: a change is made in the file by hand. A running site keeps its own row.
 
 ## Which states are listed?
-- Australia: 8, Australia Post's abbreviations. Canada: 13, Canada Post's names and symbols, in English on every site. Switzerland: 26 cantons by official abbreviation, each named in its own languages ("Valais/Wallis").
+- Australia: 8, Australia Post's abbreviations. Canada: 13, Canada Post's names and symbols, in English on every site.
 - India: 28 states and 8 union territories. An address prints a state's code and an Indian one writes the name in full, so the code is the name, as in `es.php`.
-- A country with states asks for one at the checkout (`commerce/checkout-state-list.md`): a Swiss buyer picks a canton, and the address reads "8001 Zürich ZH".
+- Switzerland: none. Its addresses name no canton (Swiss Post), and a listed one would have to be picked by every buyer (`commerce/checkout-state-list.md`), as in Germany and France.
 
 ## Which places are left out?
 - Norfolk, Christmas, Cocos and Heard Islands and Liechtenstein are countries of their own in the list and in neither zone. Liechtenstein charges Swiss VAT: a shop that sells there adds LI to both zones.

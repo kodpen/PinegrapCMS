@@ -23,12 +23,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_country.php');
 
 // Country => currency, its sign, time zone, number of states, tax rate or
-// null, one of its states' codes and that state's name.
+// null, one of its states' codes and that state's name (null for a country
+// whose addresses name no state).
 function install_region_own_states_test_countries()
 {
 	return array(
 		'AU' => array('AUD', '$', 'Australia/Sydney', 8, '10.000', 'NSW', 'New South Wales'),
-		'CH' => array('CHF', "CHF\u{00A0}", 'Europe/Zurich', 26, '8.100', 'ZH', 'Zürich'),
+		'CH' => array('CHF', "CHF\u{00A0}", 'Europe/Zurich', 0, '8.100', null, null),
 		'CA' => array('CAD', '$', 'America/Toronto', 13, null, 'QC', 'Quebec'),
 		'IN' => array('INR', '₹', 'Asia/Kolkata', 36, null, 'Karnataka', 'Karnataka'),
 	);
@@ -73,7 +74,11 @@ function test_install_region_own_states_each_country_has_its_file()
 		pg_assert_same($row[2], $data['config']['timezone'], $country);
 		pg_assert_same(array($row[0], $row[2]), $table[$country], $country . ': the installer suggests the same');
 		pg_assert_same($row[3], count($states), $country . ' states');
-		pg_assert_same($row[6], $states[$row[5]], $country);
+
+		if ($row[5] !== null) {
+			pg_assert_same($row[6], $states[$row[5]], $country);
+		}
+
 		pg_assert_same($default, array_slice($data['states'], 0, count($default)), $country . ' keeps the United States\' states');
 
 		foreach ($states as $code => $name) {
