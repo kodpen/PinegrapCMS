@@ -2567,6 +2567,7 @@
     "Order #{var:1} restored: {var:2} units taken from the stock again; {var:3} units were not in stock.": "Sipariş #{var:1} geri alındı: stoktan yeniden {var:2} adet düşüldü; {var:3} adet stokta yoktu.",
     "Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.": "#{var:1} numaralı sipariş, sonucu mağazaya ulaşmamış olan {var:2} ödemesiyle zaten ödenmişti: yeniden ücret alınmadı.",
     "Order #{var:1} was completed while the shop moved to another base currency, and it cannot be told which base its exchange rate was for. Its rate is kept as not known, so it counts as 0 in totals kept in the base currency.": "#{var:1} numaralı sipariş, mağaza başka bir temel para birimine geçerken tamamlandı ve döviz kurunun hangi temel para birimine göre olduğu anlaşılamıyor. Kuru bilinmiyor olarak saklandı; bu yüzden temel para birimindeki toplamlarda 0 sayılır.",
+    "Order #{var:1} was marked paid, but its receipt was not recorded: {var:2}": "#{var:1} numaralı sipariş ödendi olarak işaretlendi ama tahsilatı kaydedilemedi: {var:2}",
     "Order #{var:1} was not cancelled: {var:2}": "#{var:1} numaralı sipariş iptal edilmedi: {var:2}",
     "Order #{var:1} · {var:2}": "Sipariş #{var:1} · {var:2}",
     "Order #{var:1}: cancelled, you no longer have a reservation.": "Sipariş #{var:1}: iptal edildi, artık rezervasyonunuz yok.",
