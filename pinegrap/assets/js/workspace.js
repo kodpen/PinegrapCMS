@@ -22959,8 +22959,10 @@
         // The rows of a card of pictures for many products
         // (bulk_pictures.php): every one of them, those past the first six
         // folded until they are opened, each with a button that takes its
-        // product out for the person who may apply the card. Answers the
-        // button that opens the folded ones, null where all of them show.
+        // product out for the person who may apply the card. A card of work
+        // (bulk_work.php) says beside each row what it came to, and applies
+        // one alone. Answers the button that opens the folded ones, null
+        // where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -22972,24 +22974,46 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                value.appendChild(el('span', 'ws-change-to', field.to));
+                var says = value.appendChild(el('span', 'ws-change-to'));
 
-                if (change.bulk.take_out) {
-                    var out = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('bulk_take_out', field.label));
+                if (field.state !== 'refused') {
+                    if (field.from) {
+                        says.appendChild(el('span', 'ws-change-from', field.from));
+                        says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                    }
 
-                    out.addEventListener('click', function () {
-                        takes.forEach(function (one) { one.disabled = true; });
+                    says.appendChild(document.createTextNode(field.to));
+                }
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: 'take_out', value: field.row }).then(function () {
+                if (field.mark) {
+                    says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                var act = function (icon, label, what) {
+                    var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
+
+                    one.addEventListener('click', function () {
+                        takes.forEach(function (other) { other.disabled = true; });
+
+                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
                             self.sync();
                         }).catch(function (error) {
-                            takes.forEach(function (one) { one.disabled = false; });
+                            takes.forEach(function (other) { other.disabled = false; });
                             fail(error);
                             self.sync();
                         });
                     });
-                    takes.push(out);
-                    value.appendChild(out);
+                    takes.push(one);
+                    value.appendChild(one);
+                };
+                var waits = field.row && !field.state;
+
+                if (change.bulk.each && waits) {
+                    act('bi-check2', t('bulk_apply_row', field.label), 'apply_row');
+                }
+
+                if (change.bulk.take_out && waits) {
+                    act('bi-x-lg', t('bulk_take_out', field.label), 'take_out');
                 }
 
                 if (index >= 6) {
@@ -23521,7 +23545,7 @@
 
                 // Many records at once (bulk.php): how many, a few of them
                 // below, and while it is applied how far it has got.
-                if (change.bulk) {
+                if (change.bulk && !change.bulk.work) {
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
@@ -23537,7 +23561,7 @@
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && change.bulk.pictures);
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23662,7 +23686,7 @@
                     meter.appendChild(fill);
                     card.appendChild(meter);
                     card.appendChild(el('div', 'ws-draft-meta', (change.status === 'applying' ? t('bulk_running') + ' ' + t('bulk_progress', progress.done + progress.skipped + progress.failed, progress.total) + ' · ' : '')
-                        + t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed)));
+                        + (change.bulk.work ? change.bulk.said : t(change.bulk.create ? 'bulk_create_result' : 'bulk_result', progress.done, progress.skipped, progress.failed))));
 
                     (progress.errors || []).forEach(function (error) {
                         card.appendChild(el('div', 'small fg-emphasis-danger', error));
@@ -23691,7 +23715,7 @@
                     var apply = button('pg-button pg-button-fill pg-button-sm', t('change_apply'), 'bi-check2');
 
                     apply.addEventListener('click', function () {
-                        var question = change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -23845,7 +23869,7 @@
                         card.appendChild(undo);
                     }
                 } else if (change.status === 'undone') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone)));
+                    card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {

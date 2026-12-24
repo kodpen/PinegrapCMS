@@ -6825,6 +6825,9 @@ body.toolbar {
 .pg-assistant-card-take > .pg-icon-button {
   flex: none;
 }
+.pg-assistant-card-take > .pg-assistant-card-row {
+  flex: 1;
+}
 .pg-assistant-card-fold {
   justify-self: start;
 }
@@ -31851,7 +31854,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   display: none;
 }
 .ws-bulk-take > .ws-change-to {
+  flex: 1;
   min-width: 0;
+}
+/* What a row of a card of work came to, in both places the card is drawn. */
+.ws-bulk-mark {
+  display: block;
+  font-weight: 400;
+  color: var(--pg-fg-2);
+}
+.ws-bulk-mark:is(.is-failed, .is-lost, .is-refused, .is-kept) {
+  color: var(--pg-danger-fg-emphasis);
+}
+.ws-bulk-mark.is-done {
+  color: var(--pg-success-fg-emphasis);
 }
 .ws-bulk-take > .pg-icon-button {
   flex: none;

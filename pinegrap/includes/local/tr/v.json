@@ -766,6 +766,7 @@
     "value(s) skipped: longer than the field allows.": "değer atlandı: alanın izin verdiğinden uzun.",
     "value-my-car": "aracimi-degerle",
     "values is an object of record id => new value, at most {var:1}.": "values, kayıt kimliği => yeni değer biçiminde bir nesnedir; en çok {var:1}.",
+    "values is an object of record id => new value, or of record id => {field: value}.": "values, kayıt kimliği => yeni değer ya da kayıt kimliği => {alan: değer} biçiminde bir nesnedir.",
     "values, approach, fear free, estimate": "değerler, yaklaşım, korkusuz muayene, fiyat tahmini",
     "values, approach, prices, free entry": "değerler, yaklaşım, fiyatlar, ücretsiz giriş",
     "values, approach, privacy, advice": "değerler, yaklaşım, gizlilik, öneri",

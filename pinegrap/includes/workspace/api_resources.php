@@ -7679,6 +7679,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // Many tasks or plan items (bulk_work.php): a row each, one that is not
+    // proposed or was not written with the reason.
+    if (ws_bulk_work_is($fields)) {
+        foreach ((array) ($entry['fields'] ?? array()) as $item) {
+            $out[] = array('name' => (string) $item['state'], 'label' => (string) $item['label'], 'from_shown' => ((string) $item['from'] !== '') ? (string) $item['from'] : null,
+                'to_shown' => (string) $item['to'] . ((((string) $item['why'] !== '') && ($item['state'] !== 'refused')) ? ' (' . $item['why'] . ')' : ''));
+        }
+
+        return $out;
+    }
+
     foreach ($fields as $item) {
         if (!is_array($item)) {
             continue;

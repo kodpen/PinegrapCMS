@@ -234,8 +234,9 @@ function workspace_record_kinds_test_lists()
 				'erp_quote'    => 'a sales quote is added one at a time, with lines of its own',
 			),
 			// An e-mail conversation is no record kind and has no tag of its own:
-			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php).
-			'others' => array('?mail_state'),
+			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php). Nor is a
+			// task or a plan item (bulk_work.php).
+			'others' => array('?mail_state', 'task', '?plan_item'),
 		),
 		'events' => array(
 			'where'  => 'an event of ws_events_catalog() in includes/workspace/watch.php',

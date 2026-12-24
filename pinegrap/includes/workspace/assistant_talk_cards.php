@@ -558,7 +558,9 @@ function ws_talk_change_card($change, $icon)
     // is named with its reason.
     $pictures = $bulk && !empty($bulk['pictures']);
     // So is every part of a task given whole (task_whole.php).
-    $folds = $pictures || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    // And every row of a card of work, with what each came to (bulk_work.php).
+    $work = $bulk && !empty($bulk['work']);
+    $folds = $pictures || $work || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
     $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
@@ -569,6 +571,16 @@ function ws_talk_change_card($change, $icon)
         } elseif (is_array($progress) && !empty($progress['errors'])) {
             $note .= ' · ' . implode(' ', (array) $progress['errors']);
         }
+    }
+
+    if ($work) {
+        $note = (string) $bulk['said'];
+
+        foreach ($rows as $index => $row) {
+            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
+        }
+
+        $more = max(0, (int) $bulk['total'] - count($rows));
     }
 
     if ($pictures) {
@@ -592,7 +604,9 @@ function ws_talk_change_card($change, $icon)
     // Apply asks first, naming how many records a bulk change reaches.
     $confirm = '';
 
-    if ($bulk) {
+    if ($work) {
+        $confirm = (string) $bulk['confirm'];
+    } elseif ($bulk) {
         $confirm = lang(array(
             'string' => !empty($bulk['delete'])
                 ? 'This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
@@ -611,7 +625,8 @@ function ws_talk_change_card($change, $icon)
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
         'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
         'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
-        'take_out'    => $pictures && !empty($bulk['take_out']),
+        'take_out'    => ($pictures || $work) && !empty($bulk['take_out']),
+        'each'        => $work && !empty($bulk['each']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
@@ -961,8 +976,9 @@ function ws_talk_work_running($open)
  * @param int    $change_id
  * @param string $decision  apply | dismiss | undo | open | step (the next
  *                          slice of a bulk change the person applied) |
- *                          take_out:<product> (its row leaves a card of
- *                          pictures for many products)
+ *                          take_out:<row> (a product's row leaves a card
+ *                          of pictures, a row a card of work) |
+ *                          apply_row:<row> (one row of a card of work)
  * @return array ok, error, card (ws_talk_change_card() as it stands after),
  *               cards (all of the answer's, where another change names this
  *               new record: change_new.php);
@@ -974,9 +990,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     $actions = ws_talk_decide_actions();
     $given = array();
 
-    if (preg_match('/^take_out:([0-9]{1,10})$/', (string) $decision, $match)) {
-        $decision = 'take_out';
-        $given = array('field' => 'take_out', 'value' => $match[1]);
+    if (preg_match('/^(take_out|apply_row):([0-9]{1,10})$/', (string) $decision, $match)) {
+        $decision = $match[1];
+        $given = array('field' => $decision, 'value' => $match[2]);
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
@@ -1019,7 +1035,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit');
+    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
 }
 
 /**
