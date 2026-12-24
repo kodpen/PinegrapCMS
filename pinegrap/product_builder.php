@@ -5166,6 +5166,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     $pg_recycled = ($pg_mode === 'edit') && !empty($context['recycled']);
     $pg_bin_link = '<a class="btn my-1 btn-solid theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin"><span class="bi bi-trash3 me-3"></span><span class="pg-btn-label">' . lang('Open the Recycle Bin') . '</span></a>';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
     // What a new product starts as. Written as values rather than as markup
     // defaults so that the create screen and the edit screen read from the same
     // place: a switch is on because a value says so, never because of which
@@ -5173,7 +5175,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     if ($pg_mode !== 'edit') {
         $values = array_merge(array(
             'enabled'   => TRUE,
-            'taxable'   => (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == TRUE),
+            'taxable'   => pg_new_product_taxable(pg_tax_switched_on(), !empty($values['gift_card'])),
             'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
         ), $values);
     }
@@ -6166,6 +6168,14 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // nothing in the checkout knows how to sell.
     $gift_cards_enabled = (defined('ECOMMERCE_GIFT_CARD') && ECOMMERCE_GIFT_CARD == TRUE);
 
+    // Beside the Taxable box while the Email Gift Card switch is on
+    // (product_builder.js); the switch is far below the box, so the change is
+    // told to a screen reader too. Only where both take effect.
+    $output_gift_card_tax_note = ($gift_cards_enabled && pg_tax_switched_on())
+        ? '<span role="status"><span id="pg_pb_giftcard_tax" class="d-none" data-pg-new="' . (($pg_mode === 'edit') ? '0' : '1') . '">'
+            . h(lang('Tax is taken when the card is spent. Tick this only if the card buys goods of one known rate')) . '</span></span>'
+        : '';
+
     // The "Gives tickets" switch, only while Tickets is on in Site Settings.
     $tickets_mark_drawn = pg_pb_tickets_mark_drawn();
 
@@ -6329,6 +6339,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 'id'      => 'taxable',
                                                 'name'    => 'taxable',
                                                 'label'   => lang('Taxable'),
+                                                'help'    => $output_gift_card_tax_note,
                                                 'panel'   =>
                                                     '<div class="col-12 pg-field-span-3">
                                                         <label for="tax_rate" class="form-label">' . lang('Tax Rate (%)') . '</label>
