@@ -34,8 +34,8 @@ function pg_record_old_file_ready()
 }
 
 /**
- * Keeps the name of a file that a record's upload field had and that has just
- * been deleted for another one.
+ * Keeps the name of a file that a record's upload field had and that another
+ * one has just replaced.
  *
  * @param int    $form_id  forms.id
  * @param int    $field_id form_fields.id
@@ -61,6 +61,24 @@ function pg_record_old_file_keep($form_id, $field_id, $name)
 
     if ($drop) {
         db("DELETE FROM form_old_file WHERE id IN (" . implode(',', $drop) . ")");
+    }
+}
+
+/**
+ * Keeps the name of an upload another file has just taken the place of while
+ * the History still holds it (the Preview's picture change, a restore). A
+ * library picture only shown by the record keeps its address for itself, and
+ * a file taken away without a new one leads nowhere.
+ *
+ * @param int $form_id  forms.id
+ * @param int $field_id form_fields.id
+ * @param int $old_id   files.id the field had
+ * @param int $new_id   files.id it has now
+ */
+function pg_record_old_file_replaced($form_id, $field_id, $old_id, $new_id)
+{
+    if (((int) $old_id > 0) && ((int) $new_id > 0) && ((int) $old_id !== (int) $new_id) && pg_record_old_file_ready()) {
+        pg_record_old_file_keep($form_id, $field_id, db_value("SELECT name FROM files WHERE (id = '" . (int) $old_id . "') AND (attachment = '1')"));
     }
 }
 

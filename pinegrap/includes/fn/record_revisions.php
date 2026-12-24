@@ -1084,7 +1084,8 @@ function pg_record_revision_restore_files($form_id, $page_id, $revision, $skip_f
     $fields  = pg_record_revision_form_fields($page_id);
     $values  = pg_record_revision_decode($revision['values_json']);
     $names   = pg_record_revision_file_names(array($values));
-    $plan    = pg_record_revision_restore_plan($fields, $values, pg_record_revision_current_values($form_id), array_keys($names));
+    $current = pg_record_revision_current_values($form_id);
+    $plan    = pg_record_revision_restore_plan($fields, $values, $current, array_keys($names));
     $skip    = array_map('strval', (array) $skip_field_ids);
 
     foreach ($fields as $field) {
@@ -1100,6 +1101,7 @@ function pg_record_revision_restore_files($form_id, $page_id, $revision, $skip_f
         db_q(
             "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
             array((string) $form_id, $id, (string) $file_id, (string) $field['name']));
+        pg_record_old_file_replaced($form_id, $id, pg_record_revision_file_id($current[$id] ?? array()), $file_id);
     }
 }
 

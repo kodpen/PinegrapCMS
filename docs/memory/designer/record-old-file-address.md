@@ -11,13 +11,16 @@ module: record_old_file
 - Architect (2026-12-24): nobody may tell from the answer that a file once had the name. A refusal, a record gone or incomplete and a field left without a file get the site's own Page Not Found, as an unknown name does: same status, headers and body. An unknown name with an extension asks the same questions of the newest kept name, so the time tells nothing. A file put into the field later is found again.
 - Decided in one place, `pg_record_old_file_send()`, called by `pg_short_link_not_found()` where a page is about to answer 404: a live file, page or short link of the name wins, a pattern link comes after it. `get_file.php` could not decide it: once it is loaded, the site's 404 page cannot be drawn.
 
+## And a picture replaced in the Preview, whose file the History still holds?
+- The file is there, but the record no longer shows it, so `get_file.php` refused it: a visitor of the old address met the sign-in page until the History let it go. Where it refuses such an upload it now asks `pg_record_file_replaced_by()` first and sends the visitor on (302, `private, no-store`) when everyone may open the field's file of today (`pg_record_file_anonymous_access()`). Every other case answers as before; staff still open the old file.
+
 ## Where are the names kept?
 - `form_old_file` (`includes/fn/record_old_file.php`): the record, the FIELD and the name. The lookup reads the file the field has now, so three replacements all lead to the newest. At most 20 names a field, no backfill.
 - Not as short links (`workflow/decisions-made-schema-52.md`): rows the site owner did not make would fill that screen, and `short_links.file_id` counts as a use of the file.
 - No folder column: a file's address is its name alone and is unique over the site (`check_name_availability()` counts `files.name` without the folder, and the router looks a file up by name). A name has one row, of the field that had it last, and a new upload passes over a kept name (`get_unique_name()`).
 
 ## Which doors write and delete the rows?
-- Written: `pg_submitted_form_set_upload()` (Edit Submitted Form, the site's edit form, the API), `pg_submitted_form_forget_replaced()` (an application's correction link), `pg_record_revisions_delete_where()` (a picture the Preview replaced stays open while the History names it, then its address leads on).
+- Written: `pg_submitted_form_set_upload()` (Edit Submitted Form, the site's edit form, the API), `pg_submitted_form_forget_replaced()` (an application's correction link), and `pg_record_old_file_replaced()` for the Preview's picture change and a restore. Only when another file takes the place: a file taken away keeps no name, also not when the History lets it go.
 - Deleted: with the record, with the field, in an erasure, by the import undo, and when a new record gets an old id (`pg_record_revisions_forget()`).
 
 Tests: `tests/record_old_file_test.php`, `tests/privacy_erase_test.php`.

@@ -988,6 +988,7 @@ function pg_rec_edit_write($user, $record, $fields, $write, $liveform)
         if ($field['control'] === 'picture') {
             db("INSERT INTO form_data (form_id, form_field_id, file_id, name)
                 VALUES ('" . $id . "', '" . (int) $field_id . "', '" . (int) $value . "', '" . e($field['name']) . "')");
+            pg_record_old_file_replaced($id, $field_id, ctype_digit((string) $field['value']) ? $field['value'] : 0, $value);
         } else {
             pg_submitted_form_save_value($liveform, $id, $field);
         }

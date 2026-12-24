@@ -1160,6 +1160,25 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
 
     // If the visitor does not have access to the attachment, then deal with that.
     if ($attachment_access == false) {
+        // A picture the record no longer shows, which only its History holds:
+        // the visitor is sent on to the one it shows now, if everyone may
+        // open that one. Temporary, as it may be replaced again.
+        if (!defined('PG_GET_FILE')) {
+            define('PG_GET_FILE', true);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+        $replaced_by = pg_record_file_replaced_by($file['id'], $file['name']);
+
+        if ($replaced_by !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_file.php');
+            initialize_url_constants();
+            unset($_GET['name']);
+            header('Cache-Control: private, no-store');
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_record_old_file_location(PATH, $replaced_by, $_GET), true, 302);
+            exit();
+        }
+
         // If the visitor is not logged in, then forward visitor to login/register screen.
         if (USER_LOGGED_IN == false) {
             get_file_sign_in_redirect('registration_entrance.php');
