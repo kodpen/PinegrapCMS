@@ -481,7 +481,7 @@ $request_pages[] = array(
 );
 
 $request_pages[] = $bk_request_view('cake_order_view', lang('cake-order'), lang('Cake Order'),
-    'cake_order_detail', 'cake_order_messages', lang('There is a new message about your cake order'));
+    'cake_order_detail', 'cake_order_messages', pg_comment_mail_subject(lang('There is a new message about your cake order'), 'cake'));
 
 $request_pages[] = $bk_my_page('my_cake_orders', lang('my-cake-orders'), lang('My Cake Orders'),
     lang('Your cake orders, their status and the bakery\'s designs and prices, newest first.'),
@@ -523,7 +523,7 @@ $request_pages[] = array(
 );
 
 $request_pages[] = $bk_request_view('booking_view', lang('class-place-request'), lang('Class Place Request'),
-    'booking_detail', 'booking_messages', lang('There is a new message about your class place request'));
+    'booking_detail', 'booking_messages', pg_comment_mail_subject(lang('There is a new message about your class place request'), 'class'));
 
 $request_pages[] = $bk_my_page('my_bookings', lang('my-class-places'), lang('My Class Places'),
     lang('Your class place requests, their status and the bakery\'s answers, newest first.'),

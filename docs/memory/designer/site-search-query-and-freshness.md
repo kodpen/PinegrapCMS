@@ -5,10 +5,11 @@ module: site_search
 ---
 
 ## Where is it?
-`includes/fn/site_search.php`, used by the search widget (`_pg_sw_search_collect()` in `includes/fn/widgets.php`) and the legacy page (`get_search_results.php`). Only the advanced search (`SEARCH_TYPE = advanced`) reads `search_items`.
+`includes/fn/site_search.php`, used by the search widget (`_pg_sw_search_collect()` in `includes/fn/widgets.php`) and the legacy page (`get_search_results.php`). Only `SEARCH_TYPE = advanced` reads `search_items`.
 
 ## What does the query accept?
 - `pg_search_boolean_terms($query)` turns any text into a valid fulltext string: a word keeps one leading `+`/`-` and one trailing `*`; `< > ( ) ~ @`, inner `*` and lone operators go; a word with a joining character (`multi-recipient`, `v2.1`, `Pinegrap'in`) and a quoted phrase become `"…"`; a single plain word is quoted. Nothing with a letter or digit left: `''`, no query runs (translated-page hits still list).
+- Both ask `pg_search_index_match()`; Chinese, Japanese, Korean, Thai: [[unspaced-text]].
 - Both paths first cut the text to 100 characters (`pg_search_query_text()`).
 - `pg_search_needs_boolean_mode()`: `IN BOOLEAN MODE` only with quotes, `+`, `-` or `*`; plain words stay natural language mode. `pg_search_score_terms()` gives the words for the natural-mode score.
 - The text is bound with `db_q()` placeholders through `pg_search_fulltext_items()`; a failed MATCH (false) logs one line and counts as no hits.
@@ -29,7 +30,7 @@ Yes. The legacy page's simple search (`SEARCH_TYPE = simple`, `get_search_result
 `pg_search_item_type()`: `file` (no page), `page` (url is the page's own encoded name), `record` (any other address the page shows: `?r=`, a pretty record address, `?id=` events). The widget reads each row with its page's name and title (`LEFT JOIN page AS sp`); a record's `__result_type_label` is its detail page's title (the template's "Topic", "Guide"), else `lang('Record')`; a file says `lang('File')`. `__result_type` is `record`/`file` for them. The legacy page shows no type.
 
 ## What was left of #3552?
-Items 1 ("Guide" Kılavuz/Rehber), 2 (`sifre-…` addresses against "Parola" titles) and 4 (`lang` of untranslated design text) need a terminology or product decision; not done.
+Item 1 ("Guide" Kılavuz/Rehber), 2 (`sifre-…` against "Parola") and 4 (`lang` of untranslated design text) need a decision.
 
 ## Tests?
 `tests/site_search_query_test.php`: the term helper (operators, phrases, Turkish letters, empty), mode and score, the live SQL builder, item type, source checks of both call sites and the template install.

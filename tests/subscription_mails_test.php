@@ -237,7 +237,7 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
 
 	$fields = array_keys(pg_email_campaign_profile_subscription_fields());
-	pg_assert_same(8, count($fields), 'eight fields listed');
+	pg_assert_same(9, count($fields), 'nine fields listed');
 	pg_assert_true(in_array('subscription_new_amount', $fields, true) && in_array('subscription_new_date', $fields, true), 'the two price fields listed');
 
 	$values = pg_email_campaign_profile_action_values($action, array('product_id' => '7'));

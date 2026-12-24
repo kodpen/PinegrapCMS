@@ -487,6 +487,17 @@ function ws_pf_choices($name)
  */
 function ws_pf_show($type, $name, $value, $limit = 300)
 {
+    // The groups a new product is filed into, by their names.
+    if (($type === 'product') && ($name === 'group_ids')) {
+        $ids = array_map('intval', (array) $value);
+        $names = $ids ? array_column((array) db_items("SELECT id, name FROM product_groups WHERE id IN (" . implode(', ', $ids) . ")"), 'name', 'id') : array();
+        $text = implode(' · ', array_map(function ($id) use ($names) {
+            return (trim((string) ($names[$id] ?? '')) !== '') ? $names[$id] : '#' . $id;
+        }, $ids));
+
+        return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
+    }
+
     if (($type !== 'product') || !in_array($name, ws_pf_all_names(), true)) {
         return null;
     }
@@ -637,6 +648,10 @@ function ws_pf_write_stock($id, $values)
 
     foreach ((array) $values['stock_by_location'] as $location => $units) {
         $done = api_inventory_apply((int) $id, '', 'set', (int) $units, false, false, (int) $location, 'workspace');
+
+        if ($done['status'] === 'closed') {
+            return pg_stock_closed_take_text(pg_stock_location_name($location));
+        }
 
         if ($done['status'] !== 'ok') {
             return lang('The stock could not be changed at this location: the change would pass the largest quantity it can hold.');

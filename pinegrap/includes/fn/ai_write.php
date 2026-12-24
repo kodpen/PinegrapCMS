@@ -1514,7 +1514,7 @@ function pg_ai_write_assistants_on($user)
 
 /**
  * Whether the person is a member of the Workspace team (ws_screen_gate()'s
- * rule), with the module loaded for it.
+ * rule), with the module's files for it loaded.
  *
  * @param array $user validate_user()
  * @return bool
@@ -1525,17 +1525,10 @@ function pg_ai_write_ws_member($user)
         return false;
     }
 
-    // ws_viewer() is in the Workspace's frame file, which the Settings button
-    // loads on every panel page; ws_ai_http() says the module is loaded.
-    if (!function_exists('ws_ai_http')) {
-        if (!function_exists('pg_ai_boot')) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
-        }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('member');
 
-        pg_ai_boot();
-    }
-
-    if (!function_exists('ws_viewer') || !function_exists('ws_ready') || !ws_ready() || !ws_enabled()) {
+    if (!ws_ready() || !ws_enabled()) {
         return false;
     }
 
@@ -1545,8 +1538,9 @@ function pg_ai_write_ws_member($user)
 }
 
 /**
- * Loads the Pinegrap AI connection (includes/translate/engine_ai.php, which
- * loads the Workspace module it belongs to).
+ * Loads the Pinegrap AI connection (includes/translate/engine_ai.php) and the
+ * part of the Workspace that says whether it is set up. A call to the model
+ * loads the whole module (pg_ai_boot()).
  *
  * @return bool whether it is there to ask
  */
@@ -1560,7 +1554,8 @@ function pg_ai_write_boot()
         require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
     }
 
-    pg_ai_boot();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('assistant');
 
     return function_exists('ws_ai_missing') && function_exists('pg_ai_chat');
 }

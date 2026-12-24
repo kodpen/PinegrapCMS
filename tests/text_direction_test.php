@@ -12,6 +12,12 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// What a page read from right to left links first in its <head>.
+function _test_text_direction_sheet()
+{
+	return '<link rel="stylesheet" href="' . h(pg_rtl_sheet_url()) . '">';
+}
+
 const PG_TD_BOOTSTRAP = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">';
 
 function test_text_direction_languages()
@@ -38,7 +44,7 @@ function test_text_direction_bootstrap_file()
 {
 	$rtl = str_replace('bootstrap.min.css', 'bootstrap.rtl.min.css', PG_TD_BOOTSTRAP);
 
-	pg_assert_same('<html lang="ar" dir="rtl"><head>' . $rtl . '</head>', pg_tr_rtl_page('<html lang="ar" dir="rtl"><head>' . PG_TD_BOOTSTRAP . '</head>'));
+	pg_assert_same('<html lang="ar" dir="rtl"><head>' . _test_text_direction_sheet() . $rtl . '</head>', pg_tr_rtl_page('<html lang="ar" dir="rtl"><head>' . PG_TD_BOOTSTRAP . '</head>'));
 
 	$hashed = str_replace('>', ' integrity="sha384-abc" crossorigin="anonymous">', PG_TD_BOOTSTRAP);
 	pg_assert_same('<html dir="rtl">' . str_replace('>', ' crossorigin="anonymous">', $rtl), pg_tr_rtl_page('<html dir="rtl">' . $hashed), 'the usual file\'s hash goes');
@@ -124,4 +130,113 @@ function test_text_direction_arabic_digits_posted()
 
 	$kept = array('message' => 'الطلب ١٠٠١', 'password' => '١٢٣٤٥٦', 'name' => 'محمد', 'plain' => '12', 'broken' => "\xD9", 'id' => 5, 'file' => null);
 	pg_assert_same($kept, pg_posted_digits($kept), 'a text with words, a password and everything else stay');
+}
+
+// The page's own stylesheet comes first, so whatever the design says about an
+// element comes after it.
+function test_text_direction_sheet_is_linked()
+{
+	$page = pg_tr_rtl_page('<html dir="rtl"><head class="x"><title>a</title></head><body></body></html>');
+
+	pg_assert_contains('<head class="x">' . _test_text_direction_sheet() . '<title>', $page, 'first in the head');
+	pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css'), 'the file is there');
+	pg_assert_contains('/assets/css/pg_rtl.css?v=', pg_rtl_sheet_url());
+
+	$page = '<html lang="en"><head></head><body><label>Name *</label><i class="bi bi-arrow-right"></i></body></html>';
+	pg_assert_same($page, pg_tr_rtl_page($page), 'left to right: nothing');
+	pg_assert_same($page, pg_tr_rtl_mail($page), 'left to right, an e-mail: nothing');
+}
+
+// An e-mail can load no file of the site: the rule is in its own <style>,
+// with the selectors a mail program reads.
+function test_text_direction_mail_carries_the_text_rule()
+{
+	$mail = pg_tr_mail_html_lang('<html lang="en"><head></head><body></body></html>', 'ar');
+
+	pg_assert_contains('<head><style>label,', $mail);
+	pg_assert_contains('.alert,', $mail);
+	pg_assert_contains('{unicode-bidi:plaintext}html,body{text-align:right}</style>', $mail);
+	pg_assert_false(strpos($mail, 'pg_rtl.css'), 'no file of the site');
+	pg_assert_same(0, preg_match('~[:#\[>*]~', strstr(pg_rtl_mail_css(), '{', true)), 'plain selectors alone');
+}
+
+// The software's texts keep plain words and no direction character: the page
+// decides, not the text.
+function test_text_direction_texts_stay_plain()
+{
+	pg_assert_same(0, preg_match('~[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]~u', lang('Fields marked with * are required.')));
+
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+	foreach (array('label', 'legend', 'th', 'button', '.btn', '.alert', '.form-text', '.invalid-feedback', '.pg-sw-empty', '.software_captcha_label', '.pg-cc p', '#pg-chat-site div') as $selector) {
+		pg_assert_true((bool) preg_match('~^' . preg_quote($selector, '~') . ',$~m', strstr($css, 'unicode-bidi: plaintext', true)), 'a text container: ' . $selector);
+	}
+}
+
+// Which icons are mirrored is said twice, in the stylesheet and in the
+// designer, which offers its tick under those alone. Both are held against
+// the names of the icon font.
+function test_text_direction_sideways_icons()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_rtl.css');
+	preg_match_all('~^\.(bi-[a-z0-9-]+)::before~m', $css, $listed);
+	preg_match_all('~^\.(bi-[a-z0-9-]+)::before~m', file_get_contents(PG_FUNCTIONS_DIR . '/assets/fonts/bootstrap-icons/bootstrap-icons.css'), $font);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_same(1, preg_match('~var _SD_ICON_SIDEWAYS = /(\^bi-[^\n]+\$)/;~', $source, $pattern), 'the designer has its list');
+
+	$sideways = array_values(preg_grep('~' . $pattern[1] . '~', array_unique($font[1])));
+	sort($sideways);
+	$in_css = $listed[1];
+	sort($in_css);
+	pg_assert_same($in_css, $sideways, 'the two lists are one');
+
+	// Every arrow, chevron and caret of the font that names a side.
+	foreach (preg_grep('~^bi-(arrow|box-arrow|chevron|caret)-.*(left|right)~', array_unique($font[1])) as $name) {
+		pg_assert_same(!in_array($name, array('bi-arrow-left-right'), true), in_array($name, $in_css, true), $name);
+	}
+
+	foreach (array('bi-reply', 'bi-forward-fill', 'bi-indent', 'bi-unindent', 'bi-box-arrow-in-right', 'bi-send') as $name) {
+		pg_assert_true(in_array($name, $in_css, true), $name . ' is mirrored');
+	}
+
+	foreach (array('bi-play-fill', 'bi-skip-forward', 'bi-fast-forward', 'bi-clock', 'bi-arrow-clockwise', 'bi-facebook', 'bi-telephone', 'bi-telephone-forward', 'bi-check', 'bi-send-check', 'bi-1-circle', 'bi-type', 'bi-arrow-up', 'bi-chevron-down', 'bi-sign-turn-left', 'bi-text-left') as $name) {
+		pg_assert_false(in_array($name, $in_css, true), $name . ' stays');
+	}
+
+	// An icon turned by its own rule, or kept, is not turned here.
+	pg_assert_contains(".pgl-nav,\n.pg-proto-nav,\n.pg-flip-rtl,\n.pg-no-flip-rtl {\n    --pg-icon-turn: 1;", str_replace("\r\n", "\n", $css));
+}
+
+// The tick "Keep as drawn on right-to-left pages" in the designer.
+function test_text_direction_icon_tick()
+{
+	$source = str_replace("\r\n", "\n", file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$from = strpos($source, '    var _SD_ICON_SIDEWAYS');
+	$code = substr($source, $from, strpos($source, '    // The options section for such an element: the icon') - $from);
+	$file = tempnam(sys_get_temp_dir(), 'pg');
+	file_put_contents($file, 'function esc(s) { return s; } function _sdT(s) { return s; } function row(l, c) { return l + c; } function swAttr(a, on) { return a + (on ? " checked" : ""); }' . "\n" . $code . '
+		console.log(JSON.stringify([
+			_sdIconKeepClass("ms-2 pg-flip-rtl", true), _sdIconKeepClass("ms-2 pg-no-flip-rtl", false),
+			_sdIconKeepClass("", true), _sdIconKeepClass("pg-flip-rtl", false),
+			_sdIconKeepRow({ props: {} }, "bi-star"),
+			/ checked/.test(_sdIconKeepRow({ props: { cssClass: "a pg-no-flip-rtl" } }, "bi-arrow-right")),
+			/ checked/.test(_sdIconKeepRow({ props: {} }, "bi-arrow-right"))
+		]));');
+	$out = json_decode((string) shell_exec('node ' . escapeshellarg($file)), true);
+	unlink($file);
+
+	pg_assert_same(array('ms-2 pg-no-flip-rtl', 'ms-2', 'pg-no-flip-rtl', 'pg-flip-rtl', '', true, false), $out);
+	pg_assert_same(2, substr_count($source, ') + _sdIconKeepRow(n, '), 'an icon, and an element drawn as one');
+	pg_assert_contains('_sdConsoleHookScript() + _sdRtlSheet() +', $source, 'the canvas');
+	pg_assert_contains('_baseTag + _sdRtlSheet())', $source, 'the preview');
+}
+
+// The full screen picture viewer goes the way the page reads; on a page read
+// from left to right its script stays as it was.
+function test_text_direction_picture_viewer_option()
+{
+	pg_assert_same('', pg_fancybox_rtl_option('en'));
+	pg_assert_same('', pg_fancybox_rtl_option('tr'));
+	pg_assert_same('Carousel:{rtl:true},', pg_fancybox_rtl_option('ar'));
+	pg_assert_same('Carousel:{rtl:true},', pg_fancybox_rtl_option('he'));
+	pg_assert_contains("'var opts={' . pg_fancybox_rtl_option(pg_tr_mail_language()) . 'Hash:false,", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
 }

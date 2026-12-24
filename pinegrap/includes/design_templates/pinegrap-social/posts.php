@@ -557,7 +557,8 @@ $post_widgets['post_view'] = array(
 
 // The comments under a post: the post page's own Comments widget. Oldest
 // first, an answer under the comment it answers, a featured comment first,
-// twenty to a page; the follow box saves the post.
+// twenty to a page; the follow box saves the post. A member edits and
+// deletes an own comment while the photo takes comments.
 $post_widgets['post_comments'] = array(
     'page'   => 'post',
     'slug'   => lang('comments'),
@@ -568,6 +569,7 @@ $post_widgets['post_comments'] = array(
         'layout'     => 'threaded',
         'max_depth'  => 2,
         'per_page'   => 20,
+        'own_edit'   => true,
     ),
     'tree'   => $comment_thread(array(
         'title'     => lang('Comments'),
@@ -583,6 +585,7 @@ $post_widgets['post_comments'] = array(
         'reopen'    => lang('Allow comments on this photo again'),
         'reply'     => true,
         'watch'     => true,
+        'own_edit'  => true,
     )),
 );
 

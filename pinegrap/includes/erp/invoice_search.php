@@ -21,6 +21,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
 
 /**
  * The search box of the register as the address gives it: one value of at
@@ -136,21 +137,15 @@ function erp_invoice_search_amount($term)
 }
 
 /**
- * A date as typed in the panel's format, as the database stores it; '' for a
- * word that is no date.
+ * A date as typed, as the database stores it; '' for a word that is no date.
+ * Read as every typed date is (pg_typed_date()).
  *
  * @param string $term
  * @return string
  */
 function erp_invoice_search_date($term)
 {
-    if (!preg_match('/^\d{1,4}[.\/-]\d{1,2}[.\/-]\d{1,4}$/D', (string) $term)) {
-        return '';
-    }
-
-    $date = (string) prepare_form_data_for_input((string) $term, 'date');
-
-    return preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) ? $date : '';
+    return pg_typed_date($term, pg_typed_date_site_order());
 }
 
 /**

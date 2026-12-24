@@ -13,6 +13,7 @@ module: submitted_form_list
 
 ## How are date, date and time, and time cells stored?
 - `pg_submitted_form_import_value($value, $type)` (`includes/fn/submitted_form_import.php`) returns the stored form the add screen writes: `Y-m-d`, `Y-m-d H:i`, `H:i`. It reads the export's ISO form, the site's day/month order and the dotted Turkish date (`pg_date_input_iso()`), a 12- or 24-hour time (`validate_time()`).
+- A Time field keeps hours and minutes: seconds that are not 00 are left out and the line is named (`pg_submitted_form_import_seconds()`); a finish time or a duration belongs in a Text Box field.
 - A value that is no real date or time ('31.02.2026', text) is null: the field is left empty and the line is named in the import's problem list (`$file_problems`, `pg_csv_problem_list()`).
 - Before, the cell was written as it came with `type='date'`; `prepare_form_data_for_output()` split '15/12/1990' by '-' and the edit screen showed `//15/12/1990` with two PHP warnings (#5589).
 

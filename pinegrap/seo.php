@@ -610,24 +610,7 @@ function pg_seo_count_terms($keywords)
 // Word count of an HTML fragment, for the product description volume check.
 function pg_seo_word_count($html)
 {
-    $text = strip_tags((string) $html);
-    $normalized = preg_replace('/\s+/u', ' ', $text);
-
-    // The /u modifier makes preg_replace return NULL on invalid UTF-8, and a
-    // single stray byte in an imported description is enough. Falling back to
-    // the byte-wise pattern keeps the count honest instead of scoring a fully
-    // written product as having no words at all.
-    if ($normalized === NULL) {
-        $normalized = preg_replace('/\s+/', ' ', $text);
-    }
-
-    $normalized = trim((string) $normalized);
-
-    if ($normalized === '') {
-        return 0;
-    }
-
-    return count(explode(' ', $normalized));
+    return pg_text_word_count(strip_tags((string) $html));
 }
 
 // The details of a length check: the length, and whether a wide letter counted

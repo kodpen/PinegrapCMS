@@ -2248,6 +2248,23 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 }
 
 /**
+ * Tells the assistant where the products its changes switch off go on being
+ * sold, in warnings of the answer and of its rehearsal: the rehearsal comes
+ * before the words are written, so they can say it.
+ *
+ * @param array   $row  the request
+ * @param array[] $rows ws_changes_input() rows
+ */
+function ws_api_claude_off_sale_note($row, $rows)
+{
+    $goes_on = ws_off_sale_proposed_text($rows, ws_change_viewer_for_id((int) $row['requested_by']));
+
+    if ($goes_on !== '') {
+        api_answer_warnings(array($goes_on));
+    }
+}
+
+/**
  * POST /workspace/claude/requests/{id}/answer.
  */
 function ws_api_claude_answer($params)
@@ -2373,6 +2390,8 @@ function ws_api_claude_answer($params)
             api_fail_validation($changes['error'], 'changes');
         }
 
+        ws_api_claude_off_sale_note($row, $changes['rows']);
+
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
 
         if (ws_task_delegation_answer($row, (string) $params['text'])) {
@@ -2395,6 +2414,8 @@ function ws_api_claude_answer($params)
     if (!$changes['ok']) {
         api_fail_validation($changes['error'], 'changes');
     }
+
+    ws_api_claude_off_sale_note($row, $changes['rows']);
 
     // The person who asked is told, whatever the answer says; nobody asked
     // for the daily summary, so it mentions nobody.

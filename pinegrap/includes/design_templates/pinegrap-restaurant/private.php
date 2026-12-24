@@ -161,7 +161,7 @@ $private_pages[] = array(
 
 // One enquiry: what was asked, its status and the messages under it.
 $private_pages[] = $request_view('enquiry_view', lang('enquiry'), lang('Private Dining Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your private dinner'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your private dinner'), 'event_kind'));
 
 // My Enquiries: the guest's own enquiries, and a card that starts another.
 $private_pages[] = array(

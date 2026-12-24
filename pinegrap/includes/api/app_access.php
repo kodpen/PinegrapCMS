@@ -485,12 +485,40 @@ function api_app_event_area($name, $module_label = '') {
 
 }
 
-// What one of the picker's bulk buttons gives every row of $groups
-// (api_scope_groups()): group key => '' (None), 'read' or 'write'. $which:
-//   all   - the highest level of every row (write where offered, else read);
+// The scopes a save of the picker stores. $posted is the posted
+// scope[group] => '', 'read' or 'write'; each choice is checked against
+// $groups (api_scope_groups()), so a value the row was not drawn with stores
+// nothing. Pure.
+function api_app_posted_scopes($groups, $posted) {
+
+	$scopes = array();
+
+	if (is_array($posted)) {
+
+		foreach ($groups as $key => $group) {
+
+			$choice = isset($posted[$key]) ? $posted[$key] : '';
+
+			if ((($choice === 'read') || ($choice === 'write')) && ($group[$choice] !== '')) {
+
+				$scopes[] = $group[$choice];
+
+			}
+
+		}
+
+	}
+
+	return api_scopes_normalise($scopes);
+
+}
+
+// What a bulk button of the picker, or an area's rail, gives every row of
+// $groups (api_scope_groups()): group key => '' (None), 'read' or 'write'.
+// $which:
 //   none  - nothing;
 //   read  - read where the row offers it, nothing where it has only write;
-//   write - write where the row offers it, nothing where it has only read.
+//   write - the highest level of every row (write where offered, else read).
 // Its twin is pgAppAccess.bulkChoice() in assets/js/api_app_access.js. Pure.
 function api_app_bulk_choice($groups, $which) {
 
@@ -502,17 +530,13 @@ function api_app_bulk_choice($groups, $which) {
 
 		$write = !empty($group['write']);
 
-		if ($which === 'all') {
-
-			$choices[$key] = $write ? 'write' : ($read ? 'read' : '');
-
-		} elseif ($which === 'read') {
+		if ($which === 'read') {
 
 			$choices[$key] = $read ? 'read' : '';
 
 		} elseif ($which === 'write') {
 
-			$choices[$key] = $write ? 'write' : '';
+			$choices[$key] = $write ? 'write' : ($read ? 'read' : '');
 
 		} else {
 
@@ -523,6 +547,40 @@ function api_app_bulk_choice($groups, $which) {
 	}
 
 	return $choices;
+
+}
+
+// Where the rail of an area stands: the level that would give its rows
+// exactly $choices (group key => '', 'read' or 'write'), or 'custom' when
+// none does. $groups holds the area's rows alone. Its twin is
+// pgAppAccess.areaChoice(). Pure.
+function api_app_area_choice($groups, $choices) {
+
+	foreach (array('' => 'none', 'read' => 'read', 'write' => 'write') as $level => $which) {
+
+		$same = true;
+
+		foreach (api_app_bulk_choice($groups, $which) as $key => $choice) {
+
+			if ($choice !== (isset($choices[$key]) ? (string)$choices[$key] : '')) {
+
+				$same = false;
+
+				break;
+
+			}
+
+		}
+
+		if ($same) {
+
+			return $level;
+
+		}
+
+	}
+
+	return 'custom';
 
 }
 

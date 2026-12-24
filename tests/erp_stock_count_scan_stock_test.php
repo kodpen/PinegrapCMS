@@ -54,22 +54,25 @@ function test_erp_stock_count_keeps_the_units_of_waiting_orders()
 	foreach (array('erp_stock_count_add' => 'erp_stock_count_product_name', 'erp_stock_count_save' => 'erp_stock_count_changed_values') as $function => $next) {
 		$from = (int) strpos($source, 'function ' . $function . '(');
 		$body = substr($source, $from, (int) strpos($source, 'function ' . $next . '(') - $from);
-		pg_assert_contains('pg_pack_held_total(', $body, $function . '() keeps them');
-		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php')", $body, $function . '() loads their module, which no other door of the count does');
+		pg_assert_contains('pg_stock_count_held', $body, $function . '() keeps them');
+		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php')", $body, $function . '() loads their module, which no other door of the count does');
 	}
 
-	pg_assert_contains('Count the pieces of paid orders waiting to be sent too', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_count.php'), 'the screen says to count them');
+	pg_assert_contains('Count the pieces of orders waiting to be sent or for their payment too', (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_count.php'), 'the screen says to count them');
 }
 
-// Units of waiting orders did not go out after the scan.
+// Units that orders hold did not go out after the scan; the two kinds of
+// order are named apart.
 function test_erp_stock_count_line_note_names_waiting_orders()
 {
-	$waiting = erp_stock_count_line_note(10, 10, 7, 3);
-	pg_assert_same('10 counted, 3 of them for orders waiting to be sent, stock becomes 7', $waiting, 'held units only');
-	pg_assert_same('10 counted, 2 went out after the scan, 3 are for orders waiting to be sent, stock becomes 5', erp_stock_count_line_note(10, 10, 5, 3), 'and two gone');
-	pg_assert_same('10 counted, 5 came in after the scan, 3 are for orders waiting to be sent, stock becomes 12', erp_stock_count_line_note(10, 10, 12, 3), 'and five received');
-	pg_assert_same('10 counted, 3 went out after the scan, stock becomes 7', erp_stock_count_line_note(10, 10, 7, 0), 'the held order was sent');
-	pg_assert_same('', erp_stock_count_line_note(10, 7, 7, 3), 'a line whose stock did not move says nothing');
+	$sending = array('sending' => 3, 'paying' => 0);
+	pg_assert_same('10 counted (3 in orders waiting to be sent), stock becomes 7', erp_stock_count_line_note(10, 10, 7, $sending), 'held units only');
+	pg_assert_same('10 counted (3 in orders waiting to be sent), 2 went out after the scan, stock becomes 5', erp_stock_count_line_note(10, 10, 5, $sending), 'and two gone');
+	pg_assert_same('10 counted (3 in orders waiting to be sent), 5 came in after the scan, stock becomes 12', erp_stock_count_line_note(10, 10, 12, $sending), 'and five received');
+	pg_assert_same('10 counted (4 in orders waiting for their payment), stock becomes 6', erp_stock_count_line_note(10, 10, 6, array('sending' => 0, 'paying' => 4)), 'an unpaid order');
+	pg_assert_same('10 counted (3 in orders waiting to be sent, 2 in orders waiting for their payment), stock becomes 5', erp_stock_count_line_note(10, 10, 5, array('sending' => 3, 'paying' => 2)), 'both kinds');
+	pg_assert_same('10 counted, 3 went out after the scan, stock becomes 7', erp_stock_count_line_note(10, 10, 7, array('sending' => 0, 'paying' => 0)), 'the held order was sent');
+	pg_assert_same('', erp_stock_count_line_note(10, 7, 7, $sending), 'a line whose stock did not move says nothing');
 }
 
 // The line's note says what the apply will do when the stock moved, and

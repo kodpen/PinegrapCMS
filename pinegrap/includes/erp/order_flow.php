@@ -745,7 +745,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     }
 
     if ($steps['reverse']['state'] !== 'done') {
-        $step['reason'] = lang('Recorded once the sale has been taken back.');
+        $step['reason'] = empty($money['refunds'])
+            ? lang('Recorded once the sale has been taken back.')
+            : lang('This payment is in the till already. The step is finished once the sale has been taken back.');
     } elseif (($money['owed'] > 0) && (erp_order_flow_refund_refusal(erp_order_flow_can_cash()) !== '')) {
         // The payment form takes the cash right: without it the card says
         // so here rather than sending the clerk to a refusal.

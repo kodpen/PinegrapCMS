@@ -285,8 +285,11 @@ function _pg_cf_steps_progress_html($steps, $draft_key = '')
                . ($i === 0 ? ' aria-current="step"' : '') . '>' . h($title) . '</li>';
     }
     $html .= '</ol>';
-    // Shown by the script while a draft is kept.
+    // Shown by the script while a draft is kept, the first one while a file
+    // chosen before a reload is not chosen again.
     if ($draft_key !== '') {
+        $html .= '<p class="small text-danger-emphasis mt-2 mb-0" data-pg-step-files data-pg-step-files-text="'
+               . h(lang(array('string' => 'Please choose these files again, they were not kept: {var:1}', 'vars' => '%1'))) . '" role="status" hidden></p>';
         $html .= '<button type="button" class="btn btn-link btn-sm px-0 mt-1" data-pg-step-restart hidden>' . h(lang('Start over')) . '</button>';
     }
     return $html . '</nav>';
@@ -324,7 +327,7 @@ function _pg_cf_steps_nav_html($index, $total)
  * and restored at load, unless the server refilled a refused submission.
  * Never kept: file, password and hidden inputs (a signature's value, the
  * form's tokens), card fields (autocomplete cc-*), the CAPTCHA box and a
- * signature pad. A submission that goes (not prevented) and "Start over"
+ * signature pad; of a chosen file its name, to ask for it again. A submission that goes (not prevented) and "Start over"
  * remove it. It names whose answers it holds (data-pg-draft-person): a
  * guest's follows them through the sign-in, an account's is shown to that
  * account only. Off inside a same-site frame: the editor's canvas and its
@@ -349,7 +352,19 @@ function pg_cf_steps_script()
          . 'var keep=function(c){var t=(c.type||"").toLowerCase(),ac=(c.getAttribute("autocomplete")||"").toLowerCase();'
          . 'return !!c.name&&["file","password","hidden","submit","button","reset","image"].indexOf(t)===-1'
          . '&&ac.indexOf("cc-")!==0&&!c.closest(".captcha,[data-pg-signature]");};'
-         . 'var save=function(){if(!store)return;var d={step:cur,who:who,v:{}};Array.prototype.forEach.call(form.elements,function(c){'
+         // A file cannot be kept, only which one it was: files holds the
+         // name by box, until the box holds a file again. tell() names the
+         // ones still missing above the steps.
+         . 'var files={},filesAt=prog?prog.querySelector("[data-pg-step-files]"):null;'
+         . 'var tell=function(){if(!filesAt)return;var l=[];Array.prototype.forEach.call(form.elements,function(c){'
+         . 'if(c.type!=="file"||!files[c.name]||c.disabled||(c.files&&c.files.length))return;'
+         . 'var t=(c.labels&&c.labels.length)?c.labels[0].textContent.replace(/\\s+/g," ").replace(/[\\s*:]+$/,"").trim():"";'
+         . 'l.push(t?t+" ("+files[c.name]+")":files[c.name]);});'
+         . 'var tx=l.length?filesAt.getAttribute("data-pg-step-files-text").split("%1").join(l.join(", ")):"";'
+         . 'if(filesAt.textContent!==tx)filesAt.textContent=tx;filesAt.hidden=!tx;};'
+         . 'form.addEventListener("change",function(e){var c=e.target;if(c&&c.type==="file"&&c.name){'
+         . 'if(c.files&&c.files.length){files[c.name]=c.files[0].name;}else{delete files[c.name];}}tell();});'
+         . 'var save=function(){if(!store)return;var d={step:cur,who:who,v:{},f:files};Array.prototype.forEach.call(form.elements,function(c){'
          . 'if(!keep(c))return;var l=d.v[c.name]||(d.v[c.name]=[]);'
          . 'if(c.type==="checkbox"||c.type==="radio"){if(c.checked)l.push(c.value);}'
          . 'else if(c.tagName==="SELECT"&&c.multiple){Array.prototype.forEach.call(c.options,function(o){if(o.selected)l.push(o.value);});}'
@@ -370,7 +385,10 @@ function pg_cf_steps_script()
          . 'Array.prototype.forEach.call(form.elements,function(c){if(!keep(c)||!Object.prototype.hasOwnProperty.call(d.v,c.name))return;'
          . 'var l=d.v[c.name];if(!Array.isArray(l))return;'
          . 'var n=seen[c.name]||0;seen[c.name]=n+1;put(c,l,n);});'
+         . 'if(d.f&&typeof d.f==="object")files=d.f;'
          . 'if(restart)restart.hidden=false;form.dispatchEvent(new Event("change"));return d;};'
+         // A browser that fills the file boxes in itself does so by then.
+         . 'window.addEventListener("pageshow",tell);'
          . 'var usable=function(c){return !c.disabled&&c.type!=="hidden"&&!c.closest("[hidden]:not(fieldset[data-pg-step])");};'
          // A step "Show this step if" hides (data-pg-rule-off) is left out
          // of the count, the titles and Back / Next; a hidden step asked
@@ -408,7 +426,7 @@ function pg_cf_steps_script()
          // submit button and skip the steps between. A text area keeps its
          // new line, a control that takes Enter itself (a suggestion list)
          // keeps it, and with no shown step after it the form is sent.
-         . 'form.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.defaultPrevented||e.isComposing)return;'
+         . 'form.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.defaultPrevented||e.isComposing||e.keyCode===229)return;'
          . 'var c=e.target;if(!c||c.tagName!=="INPUT"||["submit","button","reset","image","file"].indexOf((c.type||"").toLowerCase())!==-1)return;'
          . 'var k=index(c);if(k<0||k!==cur||place(k).next<0)return;e.preventDefault();next(k);});'
          . 'form.addEventListener("submit",function(){var bad=Array.prototype.filter.call(form.elements,function(c){'
@@ -416,7 +434,7 @@ function pg_cf_steps_script()
          . 'form.addEventListener("submit",function(e){if(!e.defaultPrevented)drop();});'
          // The change event lets the rule scripts re-read the emptied
          // form; the draft goes after it, or the save listener writes it back.
-         . 'if(restart)restart.addEventListener("click",function(){form.reset();'
+         . 'if(restart)restart.addEventListener("click",function(){form.reset();files={};'
          . 'steps.forEach(function(s){s.classList.remove("was-validated");});form.classList.remove("was-validated");'
          . 'form.dispatchEvent(new Event("change"));drop();show(0,true);});'
          . 'var refused=form.querySelector("[aria-invalid=true]"),draft=refused?null:load(),start=refused?index(refused):0;'

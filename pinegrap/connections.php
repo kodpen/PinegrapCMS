@@ -2247,6 +2247,9 @@ function connections_place($place, $category_list, $tool_labels) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
+// The services' own pages ask more of the Workspace than the facts do.
+connections_workspace_viewer($user);
+
 $facts = pg_connections_screen_facts();
 $registry = pg_connections_registry();
 $group_labels = array('providers' => lang('Account providers'));
@@ -3858,7 +3861,7 @@ function connections_contact_page($page, $id, $may_manage) {
 			$test_to = '';
 
 			if (defined('USER_CONTACT_ID') && USER_CONTACT_ID) {
-				$digits = pg_sms_number((string) db_value("SELECT mobile_phone FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'"));
+				$digits = pg_sms_contact_number((int) USER_CONTACT_ID);
 				$test_to = ($digits !== '') ? '+' . $digits : '';
 			}
 

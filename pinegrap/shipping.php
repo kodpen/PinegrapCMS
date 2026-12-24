@@ -530,7 +530,7 @@ function get_usps_delivery_date($properties) {
     // stays in the config table, unread.
     if (!pg_carrier_api_ready('usps')) {
 
-        $message = lang('This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in the site settings.');
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in the site settings.'));
 
         log_activity($message);
 
@@ -559,7 +559,7 @@ function get_usps_delivery_date($properties) {
 
     if ($response['error'] !== '') {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'An error occurred while trying to get a delivery date from USPS: {var:1} Request: {var:2}',
             'vars' => array($response['error'], $path)));
 
@@ -575,7 +575,7 @@ function get_usps_delivery_date($properties) {
     // If USPS did not return a delivery date for the service, then log and return error.
     if ($delivery_date === '') {
 
-        $message = lang(array('string' => 'Could not get a delivery date for {var:1}, because USPS did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}). Request: {var:3} Response: {var:4}', 'vars' => array(get_shipping_service_name($service), $zip_code, $path, $response['body'])));
+        $message = pg_log_lang(array('string' => 'Could not get a delivery date for {var:1}, because USPS did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}). Request: {var:3} Response: {var:4}', 'vars' => array(get_shipping_service_name($service), $zip_code, $path, $response['body'])));
 
         log_activity($message);
 
@@ -621,7 +621,7 @@ function get_fedex_delivery_date($properties) {
     $weight = $properties['weight'];
 
     if (!FEDEX) {
-        $message = lang(array('string' => 'This website cannot communicate with FedEx to get delivery date, because FedEx is disabled in the site settings.'));
+        $message = pg_log_lang(array('string' => 'This website cannot communicate with FedEx to get delivery date, because FedEx is disabled in the site settings.'));
 
         log_activity($message);
 
@@ -637,7 +637,7 @@ function get_fedex_delivery_date($properties) {
     $fedex_account = trim((string) db_value("SELECT fedex_account FROM config"));
 
     if (!pg_carrier_api_ready('fedex') or ($fedex_account === '')) {
-        $message = lang('This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from the site settings.');
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from the site settings.'));
 
         log_activity($message);
 
@@ -676,7 +676,7 @@ function get_fedex_delivery_date($properties) {
 
     if ($response['error'] !== '') {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'An error occurred while trying to get a delivery date from FedEx: {var:1} Request: {var:2}',
             'vars' => array($response['error'], json_encode($request))));
 
@@ -692,7 +692,7 @@ function get_fedex_delivery_date($properties) {
     // If the response is not what we expect, then log and return error.
     if (!$dates) {
 
-        $message = lang(array(
+        $message = pg_log_lang(array(
             'string' => 'FedEx answered without delivery dates: {var:1} Request: {var:2}',
             'vars' => array($response['body'], json_encode($request))));
 
@@ -802,7 +802,7 @@ function get_fedex_delivery_date($properties) {
     // made for, then log and return error.
     if (!$service_delivery_date) {
 
-        $message = lang(array('string' => 'Could not get a delivery date for {var:1}, because FedEx did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}).', 'vars' => array(get_shipping_service_name($service), $zip_code)));
+        $message = pg_log_lang(array('string' => 'Could not get a delivery date for {var:1}, because FedEx did not return info for that service, for an unknown reason. This likely means that the carrier does not offer that service for the zip code ({var:2}).', 'vars' => array(get_shipping_service_name($service), $zip_code)));
 
         log_activity($message);
 

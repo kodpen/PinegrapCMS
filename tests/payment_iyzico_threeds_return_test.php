@@ -237,7 +237,7 @@ function test_payment_iyzico_threeds_return_order_takes_the_row_totals()
 function test_payment_iyzico_threeds_return_order_keeps_no_card()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	$start = strpos($source, '$payment_driver = ($nonrecurring_transaction == TRUE)');
+	$start = strpos($source, '$payment_driver = (($nonrecurring_transaction == TRUE)');
 	$end = ($start !== false) ? strpos($source, '// if a non-recurring transaction is required, then process transaction through payment gateway', $start) : false;
 	pg_assert_true(($start !== false) && ($end !== false), 'the driver branch is found');
 

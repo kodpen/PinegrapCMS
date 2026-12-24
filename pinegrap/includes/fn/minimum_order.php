@@ -195,9 +195,11 @@ function pg_minimum_order_judge_in_cart($minimum, $amount, $state)
  *
  * @param int   $missing minor units of the base currency
  * @param float $rate    visitor units per base unit
+ * @param int   $step    the visitor's currency's smallest unit in hundredths
+ *                       (pg_currency_minor_step())
  * @return int minor units of the visitor's currency
  */
-function pg_minimum_order_shown_missing($missing, $rate)
+function pg_minimum_order_shown_missing($missing, $rate, $step = 1)
 {
     $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
 
@@ -206,7 +208,9 @@ function pg_minimum_order_shown_missing($missing, $rate)
     }
 
     // Rounded to 6 places first, so float noise (3.0000000001) adds no unit.
-    return max(1, (int) ceil(round((int) $missing * $rate, 6)));
+    $step = max(1, (int) $step);
+
+    return max(1, (int) ceil(round((int) $missing * $rate / $step, 6))) * $step;
 }
 
 /**
@@ -353,13 +357,13 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
         $display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
         $parts = pg_visitor_currency_parts();
         pg_order_display_end($display);
-        $vars = array(pg_format_money($judged['cart_minimum'] / 100, $parts['symbol'], h($parts['suffix'])), pg_format_money($judged['missing'] / 100, $parts['symbol'], h($parts['suffix'])));
+        $vars = array(pg_format_money($judged['cart_minimum'] / 100, $parts['symbol'], h($parts['suffix']), $parts['code']), pg_format_money($judged['missing'] / 100, $parts['symbol'], h($parts['suffix']), $parts['code']));
     } elseif (!$judged['ok']) {
         // The missing amount at the visitor's rate, rounded up: a price's
         // rounding would show 0.00, or less than must still be added.
         $parts = pg_visitor_currency_parts();
-        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1));
-        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix'])));
+        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1), pg_money_converts() ? pg_currency_minor_step(VISITOR_CURRENCY_CODE) : 1);
+        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix']), $parts['code']));
     }
 
     if (!$judged['ok']) {

@@ -5,6 +5,7 @@
 # search window comes before the panel's search box, which is drawn with it.
 
 assets/js/pg_token_retry.js
+assets/js/workspace_dates.js
 assets/js/backend.src.js
 assets/js/pg_search_window.js
 assets/js/pg_panel_search.js

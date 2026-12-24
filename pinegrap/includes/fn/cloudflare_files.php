@@ -366,14 +366,19 @@ function pg_cloudflare_files_settle()
         }
 
         $everything = !$addresses || (count($addresses) > pg_cloudflare_files_limit());
-        $sent = pg_cloudflare_purge_send($connection, $everything ? array('purge_everything' => true) : array('prefixes' => $addresses));
+        $sent = pg_staff_lang(function () use ($connection, $everything, $addresses) {
+            return pg_cloudflare_purge_send($connection, $everything ? array('purge_everything' => true) : array('prefixes' => $addresses));
+        });
         $result = array('state' => !$sent['ok'] ? 'refused' : ($everything ? 'everything' : 'cleared'), 'reason' => $sent['reason']);
 
     }
 
     // Kept for whoever does not see a screen: an application, the Workspace.
     if (!pg_cloudflare_files_cleared($result)) {
-        log_activity(pg_cloudflare_files_sentence($result) . ' (' . implode(', ', array_slice($left, 0, 5)) . ((count($left) > 5) ? ', …' : '') . ')', 'SYSTEM');
+        $sentence = pg_staff_lang(function () use ($result) {
+            return pg_cloudflare_files_sentence($result);
+        });
+        log_activity($sentence . ' (' . implode(', ', array_slice($left, 0, 5)) . ((count($left) > 5) ? ', …' : '') . ')', 'SYSTEM');
     }
 
     return $result;

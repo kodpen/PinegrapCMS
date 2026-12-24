@@ -6,13 +6,13 @@ module: audiences
 
 ## Which columns hold it? (11.0.155, decided in #5033)
 - `contact_groups.kind` ENUM('static','dynamic') default `static`, `rules` TEXT NULL (JSON), `computed_at` and `compute_cursor` INT UNSIGNED (the recompute's state).
-- `contacts_contact_groups_xref.source` ENUM('hand','form','product','rule') default `hand`, INDEX `idx_group_source (contact_group_id, source)`. Every row written before the step is `hand`; a recompute removes only `rule` rows.
+- `contacts_contact_groups_xref.source` ENUM('hand','form','product','rule') default `hand`, INDEX `idx_group_source (contact_group_id, source)`. A recompute removes only `rule` rows.
 - The decision's `users_contact_groups_xref` (staff access) meant this membership table.
 - Step `upgrade_2026_11_0_contact_group_rules()`; the xref is in `install_heavy_tables()`, its column added in place where the server can. Readers ask `pg_audience_ready()` first.
 
 ## What is a rule set?
-- `{match: 'all'|'any', conditions: [...]}`; a condition is `{key, op, value[, field][, days]}` or, one level deep only, a nested `{match, conditions}`.
-- `pg_audience_rules_clean($rules)` (array or JSON) gives that one shape: unknown keys, operators, contact fields, consents and subscription states dropped; ids and numbers whole and in bounds; days 1-3650; text trimmed, cut to 100 characters, non-UTF-8 bytes dropped; at most 20 conditions a level; an emptied nested set dropped. Cleaning a clean set changes nothing.
+- `{match: 'all'|'any', conditions: [...]}`; a condition is `{key, op, value[, field][, days][, service]}` or, one level deep only, a nested `{match, conditions}`.
+- `pg_audience_rules_clean($rules)` (array or JSON) gives that one shape: unknown keys, operators, contact fields, consents and subscription states dropped; ids and numbers whole and in bounds; days 1-3650; text trimmed, cut to 100 characters, non-UTF-8 bytes dropped; at most 20 conditions a level; an emptied nested set dropped.
 - `pg_audience_conditions()` is the catalogue (label, family, operators, value kind, table read).
 
 ## How is it turned into SQL?
@@ -28,7 +28,7 @@ module: audiences
 - Forms: `forms.complete = 1` by page; a form answer is `form_data` of one field, equal or containing.
 - Visits: only through the order a visit made (`visitors.order_id`), always within a window on the indexed `start_timestamp` (landing page and UTM take a required `days`), never a per-contact scan (`visitors/high-volume-counter-rules.md`).
 - Groups: in or not in another group's xref rows (any source); a self-reaching rule and a deleted group: [[audiences-group-loop]].
-- Rhythm stage: `commerce/customer-rhythm-group-rule.md`; surveys: `platform/feedback-report.md`.
+- Rhythm stage: `commerce/customer-rhythm-group-rule.md`; surveys: `platform/feedback-report.md`; bookings: `commerce/booking-group-rules.md`.
 
 ## Tests?
 - `tests/audiences_rules_test.php`: every key and operator compiles, nesting, nobody for no condition, hostile text in parameters only, bounds.

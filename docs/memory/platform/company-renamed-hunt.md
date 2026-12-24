@@ -22,7 +22,7 @@ module: company_renamed
 
 - For the old name, first address line, tax number and e-mail address, each when it changed: the settings that still say it (`pg_company_renamed_settings()`, `pg_company_renamed_texts()`), the places Find & Replace changes, and those opened one by one, with counts. A new place that holds such text goes into `pg_company_renamed_places()`; a new recipient or hidden copy into `includes/fn/mail_recipients.php`, which both this save and deleting an account read.
 - A new name that holds the old one ("Acme" to "Acme Group") does not count places already changed; a text under three characters is not looked for.
-- A Workspace proposal shows none of these lines; the stored texts follow all the same.
+- An applied Workspace proposal, of Claude or of the site assistant, says the same lines under its decision message; the Site API's apply call returns them (`platform/company-name-applied-told.md`).
 
 ## What read clean?
 

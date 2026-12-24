@@ -181,7 +181,7 @@ function test_csv_export_orders_guard_every_text_cell()
 	$order = $row('pg_order_export_order_cells', $money + array('id' => 1, 'order_number' => 7, 'card_number' => '4111111111111111', 'card_verification_number' => $text, 'order_date' => 0, 'tax_exempt' => 0, 'opt_in' => 1));
 	$cells = pg_order_export_order_cells($order, array('Note' => $text), array('billing' => array('Note'), 'currency' => false), array('role' => 0, 'view_card_data' => 1));
 
-	pg_assert_same(38, count(array_keys($cells, $guarded, true)), 'order: every text cell and the custom answer');
+	pg_assert_same(39, count(array_keys($cells, $guarded, true)), 'order: every text cell, the custom answer and the note');
 	pg_assert_same(array(), array_values(preg_grep('/^=/', $cells)), 'order: no formula');
 	pg_assert_same('7', (string) $cells[0], 'the order number is unchanged');
 	pg_assert_true(in_array(pg_order_export_card_cell('4111111111111111'), $cells, true), 'the card number is unguarded');

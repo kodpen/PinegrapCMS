@@ -4,9 +4,9 @@
  *
  * Cash on delivery: the one rule that says which order is collected on
  * delivery. The checkout has no payment method of its own for it, so an
- * order is cash on delivery when it is an Offline Payment order not put on
- * the ERP account while the SMS Messages card's cod_code event is switched
- * on. The texted confirmation code (includes/fn/sms_codes.php), the
+ * order is cash on delivery when it is an Offline Payment order that hands
+ * goods over, not put on the ERP account, while the SMS Messages card's cod_code
+ * event is switched on. The texted confirmation code (includes/fn/sms_codes.php), the
  * Operations Desk's To ship lane (includes/dashboard/widgets/widget_9.php)
  * and the Geliver label's collection (includes/fn/shipment_labels.php) all
  * read it here.
@@ -42,19 +42,78 @@ function pg_cod_event_on($settings = null)
 }
 
 /**
- * Whether an order is cash on delivery (pure): an Offline Payment order not
- * put on the ERP account, while the event is on.
+ * Whether an order is cash on delivery (pure): an Offline Payment order that
+ * hands goods over, not put on the ERP account, while the event is on. Nobody
+ * comes to the door for a download or a ticket: such an order waits for a
+ * bank transfer.
  *
  * @param string   $payment_method orders.payment_method, or the checkout's
  *                                 choice ('On Account' is never one)
  * @param bool|int $on_account     orders.erp_on_account, or the checkout's
  *                                 choice of the account
  * @param bool     $event_on       pg_cod_event_on()
+ * @param bool|int $hands_over     pg_order_hands_over()
  * @return bool
  */
-function pg_order_is_cod($payment_method, $on_account, $event_on)
+function pg_order_is_cod($payment_method, $on_account, $event_on, $hands_over)
 {
-    return (bool) $event_on && !(bool) (int) $on_account && ((string) $payment_method === 'Offline Payment');
+    return (bool) $event_on && (bool) (int) $hands_over && !(bool) (int) $on_account && ((string) $payment_method === 'Offline Payment');
+}
+
+/**
+ * The condition that an order hands goods over, at a door or at a counter:
+ * one of its lines goes to a recipient, a pickup place included. A shop with
+ * shipping switched off has no recipients, so there the product decides
+ * (pg_return_counter_goods_sql()). A line saved for later is not of the
+ * order.
+ *
+ * @param string     $table       the orders table's name or alias
+ * @param bool|null  $shipping_on ECOMMERCE_SHIPPING, read when null
+ * @param array|null $columns     see pg_return_counter_goods_sql()
+ * @return string SQL
+ */
+function pg_order_hands_over_sql($table = 'orders', $shipping_on = null, $columns = null)
+{
+    $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
+    $shipping_on = ($shipping_on === null) ? (!defined('ECOMMERCE_SHIPPING') || (ECOMMERCE_SHIPPING == true)) : (bool) $shipping_on;
+    $lines = 'EXISTS (SELECT 1 FROM order_items AS handed';
+
+    if ($shipping_on) {
+        return $lines . ' WHERE (handed.order_id = ' . $table . '.id) AND (handed.ship_to_id > 0)' . pg_order_item_active_sql('handed') . ')';
+    }
+
+    return $lines . ' LEFT JOIN products AS handed_product ON handed_product.id = handed.product_id WHERE (handed.order_id = ' . $table . '.id)'
+        . ' AND ((handed.ship_to_id > 0) OR ' . pg_return_counter_goods_sql(false, 'handed_product', $columns) . ')'
+        . pg_order_item_active_sql('handed') . ')';
+}
+
+/**
+ * Whether an order, or a cart, hands goods over (pg_order_hands_over_sql()).
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_order_hands_over($order_id)
+{
+    return ((int) $order_id > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (orders.id = '" . (int) $order_id . "') AND " . pg_order_hands_over_sql()) > 0);
+}
+
+/**
+ * pg_order_is_cod() of an orders row. Its lines are asked for only where the
+ * rest of the rule holds, and not when the row says it itself ('hands_over').
+ *
+ * @param array     $order    id, payment_method, erp_on_account; hands_over
+ * @param bool|null $event_on pg_cod_event_on(), read when null
+ * @return bool
+ */
+function pg_order_row_is_cod($order, $event_on = null)
+{
+    $order = is_array($order) ? $order : array();
+    $event_on = ($event_on === null) ? pg_cod_event_on() : (bool) $event_on;
+
+    return pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $event_on, true)
+        && (bool) (int) ($order['hands_over'] ?? pg_order_hands_over((int) ($order['id'] ?? 0)));
 }
 
 /**
@@ -73,9 +132,151 @@ function pg_order_is_cod_sql($event_on, $on_account_known, $table = 'orders')
     }
 
     $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
-    $offline = $table . ".payment_method = 'Offline Payment'";
 
-    return $on_account_known ? '((' . $offline . ') AND (' . $table . '.erp_on_account = 0))' : '(' . $offline . ')';
+    return '((' . $table . ".payment_method = 'Offline Payment')"
+        . ($on_account_known ? ' AND (' . $table . '.erp_on_account = 0)' : '')
+        . ' AND ' . pg_order_hands_over_sql($table) . ')';
+}
+
+/**
+ * How many days an order that was sent is waited for: as long as a carrier is
+ * asked about a parcel. Later no delivery is recorded by itself.
+ *
+ * @return int
+ */
+function pg_order_cod_sent_days()
+{
+    // The module is loaded where it is needed, not with every request.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_tracking.php');
+
+    return PG_SHIPMENT_TRACKING_DAYS;
+}
+
+/**
+ * The first moment a wait of this many days that still lasts on a day can have
+ * begun at: a wait that began on day 0 lasts through day $days. Pure.
+ *
+ * @param string $day  Y-m-d
+ * @param int    $days
+ * @return int unix time
+ */
+function pg_order_cod_wait_since($day, $days)
+{
+    return pg_calendar_days_later(-(int) $days, (int) strtotime($day . ' 00:00:00'));
+}
+
+/**
+ * Whether a cash-on-delivery order that is not paid is still on its way, so
+ * its invoice is not overdue whatever its due date (pure): the money is asked
+ * for at the door. A shop that records no delivery would never see such an
+ * invoice as overdue, so the wait ends: for an order not sent, after the days
+ * the pick waves and Pack wait for it, from the day it was placed; for one
+ * that was sent, after the days a carrier is asked about a parcel, from the
+ * day the last parcel left. A parcel that came back is not delivered.
+ *
+ * @param int       $order_date unix time
+ * @param int       $sent_at    unix time the last parcel was sent, 0 for none
+ * @param bool|int  $delivered  delivered at every address
+ * @param bool|int  $cancelled
+ * @param string    $day        Y-m-d
+ * @return bool
+ */
+function pg_order_cod_on_road($order_date, $sent_at, $delivered, $cancelled, $day)
+{
+    if ((bool) (int) $delivered || (bool) (int) $cancelled) {
+        return false;
+    }
+
+    return ((int) $sent_at > 0)
+        ? ((int) $sent_at >= pg_order_cod_wait_since($day, pg_order_cod_sent_days()))
+        : ((int) $order_date >= pg_order_cod_wait_since($day, PG_PICK_WAITING_DAYS));
+}
+
+/**
+ * pg_order_cod_on_road() as a condition over an invoice: its order is cash on
+ * delivery, not paid and still on its way. Delivered is what the orders list
+ * calls delivered (pg_order_list_quick_sql()).
+ *
+ * @param string    $invoice  the erp_invoices alias
+ * @param string    $day      Y-m-d
+ * @param bool|null $cod_on   pg_cod_event_on(), read when null
+ * @param array     $known    the columns there: paid_at, on_account, status,
+ *                            shipped, refunds; each asked of the schema when
+ *                            absent
+ * @return string SQL; '' when no order can be cash on delivery
+ */
+function pg_order_cod_on_road_sql($invoice, $day, $cod_on = null, $known = array())
+{
+    $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+    if (!$cod_on || !($known['paid_at'] ?? pg_schema_has('orders', 'paid_at'))) {
+        return '';
+    }
+
+    $invoice = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $invoice);
+    $day = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $day) === 1) ? (string) $day : date('Y-m-d');
+    $status = $known['status'] ?? pg_schema_has('shipping_tracking_numbers', 'status');
+    $waits = "(orders.order_date >= '" . pg_order_cod_wait_since($day, PG_PICK_WAITING_DAYS) . "')";
+
+    if ($known['shipped'] ?? pg_schema_has('shipping_tracking_numbers', 'shipped_at')) {
+        $sent = "EXISTS (SELECT 1 FROM shipping_tracking_numbers AS sent WHERE (sent.order_id = orders.id) AND (TRIM(sent.number) <> '') AND (sent.shipped_at ";
+        $waits = '(' . $sent . ">= '" . pg_order_cod_wait_since($day, pg_order_cod_sent_days()) . "')) OR (NOT " . $sent . '> 0)) AND ' . $waits . '))';
+    }
+
+    return 'EXISTS (SELECT 1 FROM orders WHERE (orders.id = ' . $invoice . ".order_id) AND (orders.paid_at = 0)"
+        . " AND (orders.status IN ('complete', 'exported')) AND " . $waits
+        . ' AND ' . pg_order_is_cod_sql(true, $known['on_account'] ?? pg_schema_has('orders', 'erp_on_account'))
+        . ' AND NOT ' . pg_order_list_quick_sql('delivered', $day, true, $status, false, true, true, $known['refunds'] ?? null) . ')';
+}
+
+/**
+ * From which day the money of cash-on-delivery orders is owed: the day the
+ * last parcel was delivered, or, with no delivery recorded, the last day
+ * pg_order_cod_on_road() waits for one.
+ *
+ * @param array $order_ids
+ * @return array order id => Y-m-d; other orders are left out
+ */
+function pg_order_cod_owed_from($order_ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', (array) $order_ids)));
+
+    if (!$ids || !pg_cod_event_on() || !pg_schema_has('shipping_tracking_numbers', 'delivered_at')) {
+        return array();
+    }
+
+    $from = array();
+
+    foreach ((array) db_items("SELECT orders.id, orders.order_date,
+            IF(" . pg_order_list_quick_sql('delivered', date('Y-m-d'), true, true, false, true, true) . ", 1, 0) AS delivered,
+            (SELECT MAX(parcel.delivered_at) FROM shipping_tracking_numbers AS parcel WHERE parcel.order_id = orders.id) AS delivered_at,
+            (SELECT MAX(sent.shipped_at) FROM shipping_tracking_numbers AS sent WHERE sent.order_id = orders.id AND TRIM(sent.number) <> '') AS sent_at
+        FROM orders
+        WHERE orders.id IN (" . implode(',', $ids) . ") AND " . pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account'))) as $order) {
+        $from[(int) $order['id']] = pg_order_cod_owed_day($order['order_date'], $order['sent_at'], $order['delivered'], $order['delivered_at']);
+    }
+
+    return $from;
+}
+
+/**
+ * pg_order_cod_owed_from() of one order. Pure.
+ *
+ * @param int $order_date   unix time
+ * @param int $sent_at      unix time the last parcel was sent, 0 for none
+ * @param int $delivered    1 when every parcel is delivered
+ * @param int $delivered_at unix time of the last delivery, 0 when not known
+ * @return string Y-m-d
+ */
+function pg_order_cod_owed_day($order_date, $sent_at, $delivered, $delivered_at)
+{
+    if (((int) $delivered === 1) && ((int) $delivered_at > 0)) {
+        return date('Y-m-d', (int) $delivered_at);
+    }
+
+    return date('Y-m-d', ((int) $sent_at > 0)
+        ? pg_calendar_days_later(pg_order_cod_sent_days(), (int) $sent_at)
+        : pg_calendar_days_later(PG_PICK_WAITING_DAYS, (int) $order_date));
 }
 
 /**
@@ -174,19 +375,13 @@ function pg_order_erp_returned($order_id)
  * cash-on-delivery order, "Awaiting bank transfer" for any other. Payment
  * is still awaited either way; only the words differ.
  *
- * @param array     $order    payment_method, erp_on_account
+ * @param array     $order    as pg_order_row_is_cod() takes it
  * @param bool|null $event_on pg_cod_event_on(), read when null
  * @return string
  */
 function pg_order_offline_unpaid_label($order, $event_on = null)
 {
-    if ($event_on === null) {
-        $event_on = pg_cod_event_on();
-    }
-
-    $order = is_array($order) ? $order : array();
-
-    return pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $event_on)
+    return pg_order_row_is_cod($order, $event_on)
         ? lang('Payment on delivery')
         : lang('Awaiting bank transfer');
 }

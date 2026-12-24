@@ -1832,6 +1832,35 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 		}
 
+		// Every site has its own key. Last of what runs with the old one: the values
+		// sealed again here do not open in this request any more.
+		if (function_exists('pg_encryption_key_first_update')) {
+
+			// The version is in place: nothing here may turn the update into a failed one.
+			try {
+
+				$first_key = pg_encryption_key_first_update(install_pass_seconds() >= install_pause_budget());
+
+			} catch (Throwable $e) {
+
+				$first_key = 'failed';
+
+				error_log('Pinegrap: the first encryption key: ' . $e->getMessage());
+
+			}
+
+			if ($first_key === 'written') {
+
+				install_note(lang('The site was given its own encryption key.'));
+
+			} elseif ($first_key !== 'has_key') {
+
+				install_note(lang('The site has no encryption key yet. Site health says what to do.'));
+
+			}
+
+		}
+
 		// the site no longer has to say that an update is waiting, and the next check
 		// starts from a clean slate so the messages for the new version arrive
 		db("UPDATE config SET software_update_available = '0'");

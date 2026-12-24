@@ -549,6 +549,22 @@ function erp_invoice_form_keep_currency($currency_options, $stored)
 }
 
 /**
+ * The codes the editor's script prints whole amounts of without decimals:
+ * those of the base currency and the select that have no smaller unit
+ * (pg_currency_decimals()). Pure.
+ *
+ * @param string $base              erp_base_currency()
+ * @param array  $currency_options  label => code; array() without the select
+ * @return string  codes with a space between them
+ */
+function erp_invoice_form_whole_currencies($base, $currency_options)
+{
+    return implode(' ', array_unique(array_filter(array_merge(array((string) $base), array_values($currency_options)), function ($code) {
+        return pg_currency_decimals($code) === 0;
+    })));
+}
+
+/**
  * The currency a saved form names.
  *
  * With foreign currencies switched on it is the Currency box. With them off
@@ -695,6 +711,16 @@ function erp_invoice_form_cards($liveform, $options = array())
 
     $columns = !empty($options['columns']);
 
+    // The smallest unit of each currency the document can be in, for the
+    // editor to round as the save does (erp_manual_lines_build()).
+    $currency_steps = array();
+    foreach (array_merge(array($base, (string) ($options['stored']['currency'] ?? '')), array_values(erp_fx_currency_options())) as $code) {
+        $code = strtoupper(trim((string) $code));
+        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
+            $currency_steps[$code] = pg_currency_minor_step($code);
+        }
+    }
+
     return '
     <div id="erp_invoice_editor"' . ($columns ? ' class="row"' : '') . '
          data-erp-editor
@@ -702,9 +728,11 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-rate-url="get_erp_rate.php"
          data-fx="' . ($fx_on ? '1' : '0') . '"
          data-base-currency="' . h($base) . '"
+         data-whole-currencies="' . h(erp_invoice_form_whole_currencies($base, $fx_on ? erp_invoice_form_keep_currency(erp_fx_currency_options(), $options['stored'] ?? null) : array())) . '"
          data-date-format="' . $date_format . '"
          data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '"
          data-max-lines="' . (int) ERP_MANUAL_MAX_LINES . '"
+         data-currency-steps="' . h(json_encode((object) $currency_steps)) . '"
          data-withholding-rates="' . h(json_encode($withholding_rates)) . '"
          data-text-no-results="' . lang('No products match.') . '"
          data-text-stock="' . h(lang('In stock: {var:1}')) . '"
