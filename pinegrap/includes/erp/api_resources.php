@@ -853,6 +853,19 @@ function erp_api_invoice_lines($invoice_ids)
     return $lines;
 }
 
+/**
+ * The purchase order line's key a stored line carries. A line of the
+ * workspace's hours names its task in the same column: that is no order's
+ * key, and a draft sent back with it would be refused.
+ *
+ * @param string $source_line
+ * @return string '' for none
+ */
+function erp_api_invoice_line_order_key($source_line)
+{
+    return (erp_source_line_task($source_line) > 0) ? '' : (string) $source_line;
+}
+
 function erp_api_invoice_line_present($row)
 {
     return array(
@@ -879,7 +892,7 @@ function erp_api_invoice_line_present($row)
         'line_total' => api_money($row['line_total']),
         'returned_quantity' => (float) $row['returned_qty'],
         // The key of the purchase order line this line delivers; '' for none.
-        'purchase_order_line' => (string) ($row['source_line'] ?? ''),
+        'purchase_order_line' => erp_api_invoice_line_order_key($row['source_line'] ?? ''),
     );
 }
 
