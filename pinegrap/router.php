@@ -46,10 +46,16 @@ header_remove('X-Powered-By');
 // in the init.php script.
 define('PHP_SETTINGS_UPDATED', true);
 
-// If DB_HOST is not defined, then config.php is not setup properly,
-// so installation has probably not been completed, so output error.
+// If DB_HOST is not defined, then config.php is not setup properly, so
+// installation has probably not been completed: a page visit is sent to the
+// installer, anything else gets an error status.
 if (defined('DB_HOST') == false) {
-    router_output_error('Sorry, config.php is not configured properly. This probably means that the software has not been installed. Please install the software, or configure config.php properly.');
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
+    pg_not_installed_stop();
 }
 
 // Create a class to hold the MySQL connection object so that we can access it anywhere.
@@ -1193,6 +1199,7 @@ function router_output_error($error_message) {
     }
 
     require (dirname(__FILE__) . '/functions.php');
+    require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
     if(
         (isset($_GET['local']))
         && pg_software_language_offered($_GET['local'])
@@ -1295,134 +1302,32 @@ function router_output_error($error_message) {
     if (!defined('ENVIRONMENT_SUFFIX')) {
         define('ENVIRONMENT_SUFFIX', pg_development_mode() ? 'src' : 'min');
     }
-    $output_page_title = lang('Error');
-    $output_quick_fix_buttons = '';
-    $output_other_help_buttons = '';
 
-    
     // The config table is looked for only on a connection that still
     // answers: a connection lost mid-request (a server restart, wait_timeout)
     // makes the query fail, and mysqli_num_rows(false) is a TypeError on
     // PHP 8 that would turn this page into a blank 500.
-    $config_tables = (db::$con && (defined('DB_HOST') == true)) ? @mysqli_query(db::$con, "SHOW TABLES LIKE 'config'") : false;
+    $config_tables = db::$con ? @mysqli_query(db::$con, "SHOW TABLES LIKE 'config'") : false;
 
-    if (
-        defined('DB_HOST') == false
-        || !db::$con
-        || (($config_tables !== false) && !mysqli_num_rows($config_tables))
-        ) {
-        $output_quick_fix_buttons .='<div class="col-12"><a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">install_desktop</span>' . lang('Install or Reinstall Software') . '</a></div>';
-        $output_other_help_buttons .='<div class="col-12"><a target="_blank" href="https://www.kodpen.com/iletisim" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">support_agent</span>' . lang('Get Support') . '</a></div>';
-        $output_page_title = lang('Software Configuration Error');
-    }
+    // No connection or no tables: the installer is the way on.
+    $offer_installer = !db::$con || (($config_tables !== false) && !mysqli_num_rows($config_tables));
 
-   
-
-    // Pass or fail of what the site needs, in place of the PHP information
-    // page this screen once linked: a visitor sees no version and no path.
-    $output_server_checks = function_exists('pg_system_info_error_checks')
-        ? pg_system_info_error_checks_html(pg_system_info_error_checks(array(
+    // The checks are pass or fail of what the site needs, in place of the PHP
+    // information page this screen once linked: a visitor sees no version and
+    // no path.
+    echo pg_error_page_html(
+        $offer_installer ? lang('Software Configuration Error') : lang('Error'),
+        lang($output_error_message),
+        $offer_installer ? PATH . SOFTWARE_DIRECTORY . '/install/' : '',
+        $offer_installer,
+        array(
             'php_version' => PHP_VERSION,
             'mysqli' => function_exists('mysqli_connect'),
             'config_read' => defined('DB_HOST'),
             'connected' => (bool) db::$con,
             'config_table' => ($config_tables !== false) ? (bool) mysqli_num_rows($config_tables) : null,
-        )))
-        : '';
-    // The installation guide covers the configuration file and the web
-    // server rules, which is what this screen is usually about.
-    $output_documents_url = function_exists('pg_help_url') ? pg_help_url(array('topic' => 'installation')) : '';
-    if ($output_documents_url !== '') {
-        $output_other_help_buttons .='<div class="col-12"><a target="_blank" rel="noopener" href="' . h($output_documents_url) . '" class="btn btn-link pg-link-primary py-0 mb-3 "><span class="material-icons me-1">article</span>' . lang('Documents') . '</a></div>';
-    }
-
-    $output_header = output_header_secure(array(
-        'title' => $output_page_title,
-        'icon' => 'setting'
-    ));
-
-    $output_footer = '<div id="footer" class="footer p-5  d-flex flex-wrap justify-content-center md:justify-content-between fg-white pg-print-none">
-                    <h6 class="mx-auto">' . lang('Pinegrap Content Management System') . '</h6>
-                    <h6 class="version_and_copyright mx-auto">' . EDITION . ' - <span class="material-icons" >copyright</span>' . date('Y', time()) . '</h6>
-                </div>
-            </body>
-        </html>';
-
-    if($output_other_help_buttons != ''){
-        $output_other_help_buttons = '<p class="mt-5">' . lang('Other help links') . ':</p>' . $output_other_help_buttons;
-    }
-
-
-
-
-    echo
-    $output_header . '
-    <meta name="robots" content="noindex">
-    <style>@layer custom {
-    .alert.alert-danger{
-        background: #ffe4e4ed !important;
-        backdrop-filter: blur(4rem) brightness(3) saturate(8);
-    }
-    .card{
-        background: #ffffffde;
-        backdrop-filter: blur(8rem) brightness(2) saturate(9);
-    }
-    h2.title{
-        color:#fff;
-    }
-    @media (prefers-color-scheme: dark) {
-        .alert.alert-danger{
-            background: #0c0a0aed !important;
-    
-        }
-
-        .card{
-            background: #000000de;
-        }
-    }
-
-    
-    }</style>
-    <main id="content" class="container">
-        <div class="row">
-            <div class="col-12">
-                <div class="row mb-3  flex-wrap">
-                    <div class="col-12 sm:col-12 text-center md:text-start">
-                        <h2 class="d-inline-block title" data-bs-content="' . lang('Something went wrong') . '" title="' . lang('Error') . '">' . lang('Error') . '</h2>
-                    </div>
-                </div>
-                <div class="row" id="install_fields">
-                    <div class="col-12 ">
-                    <div class="alert theme-danger d-flex align-items-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-exclamation-triangle-fill flex-shrink-0 me-3" viewBox="0 0 16 16" role="img" aria-label="Warning:">
-                            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
-                        </svg>
-                        <div>' . lang($output_error_message) . '</div>
-                    </div>
-                        <div class="card my-7">
-                         
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-12  my-3">
-                                        <p>' . lang('The reason for the error is written above.') . '</p>
-                                        <p>' . lang('Possible quick fixes') . ':</p>
-                                        ' . $output_quick_fix_buttons . $output_server_checks . $output_other_help_buttons . '
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-    <script>
-    document.body.style.background = "#0000008c url(\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/backgrounds/image8.jpg\')";
-    document.body.style.backgroundPosition = "center";
-    document.body.style.backgroundAttachment = "fixed";
-    document.body.style.backgroundBlendMode = "darken";
-    </script>
-    ' . $output_footer;
+        )
+    );
 
     exit();
 }

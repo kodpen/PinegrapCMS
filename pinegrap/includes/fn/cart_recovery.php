@@ -47,6 +47,10 @@ const PG_CART_RECOVERY_LEFT_HORIZON = 2592000;
  * job cancels a due mail of a cart that has none left; a cart whose lines
  * were all saved for later holds nothing the mail's link would bring back.
  *
+ * Neither does a cart whose products sold out meanwhile: check_inventory()
+ * takes such a line out as the cart opens, so a line counts only while its
+ * product tracks no stock, takes back orders or has the units one line needs.
+ *
  * An unfinished counter sale (orders.type = 'local') is the till's cart,
  * whose contact is the operator's own: it holds no line the mail would bring
  * back, so the operator gets no mail for a sale left open at the till.
@@ -67,7 +71,10 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
                     (order_items.order_id = orders.id)
-                    AND (products.enabled = '1')" . ($has_type ? "
+                    AND (products.enabled = '1')
+                    AND ((products.inventory <> '1')
+                        OR (products.backorder = '1')
+                        OR (products.inventory_quantity >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
                 LIMIT 1)";
 }

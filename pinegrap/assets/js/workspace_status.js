@@ -138,8 +138,11 @@
             box.appendChild(list);
         }
 
-        if (info.waiting && info.waiting.length) {
-            box.appendChild(el('div', 'ws-checkin-waiting', t('ci_waiting', info.waiting.join(', '))));
+        var waiting = info.waiting || [];
+        var still = waiting.concat((info.on_leave || []).map(function (name) { return t('ci_on_leave', name); }));
+
+        if (still.length) {
+            box.appendChild(el('div', 'ws-checkin-waiting', t(waiting.length ? 'ci_waiting' : 'ci_left', still.join(', '))));
         }
 
         if (info.can_answer && !message.past) {

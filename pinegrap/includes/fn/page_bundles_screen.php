@@ -375,3 +375,32 @@ function pg_page_bundle_settings_refusal($bundle, $name, $time, $now)
 
     return '';
 }
+
+/**
+ * What a saved publish time cannot do: a page changed on the site since it
+ * was copied is replaced only by a person's choice, so at its time the whole
+ * bundle would be held back. '' when nothing is in the way. Pure but for
+ * lang().
+ *
+ * @param array[] $items pg_page_bundle_screen_items()
+ * @param int     $time  the publish time, 0 for none
+ * @return string
+ */
+function pg_page_bundle_time_warning($items, $time)
+{
+    $names = array();
+
+    foreach (((int) $time > 0) ? (array) $items : array() as $item) {
+        if (!empty($item['changed'])) {
+            $names[] = '"' . (string) $item['live_name'] . '"';
+        }
+    }
+
+    if (!$names) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The bundle will not be published at its time as it is now: {var:1} changed on the site since its copy was made. Publish it by hand and choose Replace anyway, or remove the page and add a new copy.',
+        'vars' => array(implode(', ', $names))));
+}

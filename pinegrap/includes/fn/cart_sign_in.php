@@ -332,3 +332,74 @@ function pg_guest_address_stands($cart, $ship_to_id, $user_id, $saved)
         && isset($note['recipients'][(int) $ship_to_id])
         && ($note['recipients'][(int) $ship_to_id] === pg_guest_address_print($saved));
 }
+
+/**
+ * The name a signed-in customer's shipping form starts with when neither the
+ * address book nor the order's recipient has one: the first and last name of
+ * the account's contact, or null to leave both empty. Only for the customer's
+ * own recipient; one name that is there already keeps the other empty, and so
+ * does an order billed to somebody else. Pure.
+ *
+ * @param string     $ship_to_name
+ * @param array      $row     what the form starts with: first_name, last_name
+ * @param array|null $order   orders row: billing_first_name, billing_last_name
+ * @param array|null $contact the account's contacts row
+ * @return array|null first_name, last_name
+ */
+function pg_checkout_account_name($ship_to_name, $row, $order, $contact)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
+
+    if (!is_array($contact) || !pg_own_recipient_is($ship_to_name)) {
+        return null;
+    }
+
+    $name = array();
+
+    foreach (array('first_name', 'last_name') as $field) {
+        $name[$field] = trim((string) ($contact[$field] ?? ''));
+        $billed = trim((string) ($order['billing_' . $field] ?? ''));
+
+        if (
+            (trim((string) ($row[$field] ?? '')) !== '')
+            || (($billed !== '') && (pg_list_search_fold($billed) !== pg_list_search_fold($name[$field])))
+        ) {
+            return null;
+        }
+    }
+
+    return (implode('', $name) === '') ? null : $name;
+}
+
+/**
+ * What a shipping form starts with, its empty name filled from the account's
+ * contact where pg_checkout_account_name() allows it.
+ *
+ * @param array  $row          address_book or ship_tos row
+ * @param int    $ship_to_id
+ * @param string $ship_to_name
+ * @param int    $contact_id   the signed-in customer's contact
+ * @return array $row
+ */
+function pg_checkout_account_name_read($row, $ship_to_id, $ship_to_name, $contact_id)
+{
+    if (
+        ((int) $contact_id <= 0)
+        || (trim((string) ($row['first_name'] ?? '')) !== '')
+        || (trim((string) ($row['last_name'] ?? '')) !== '')
+    ) {
+        return $row;
+    }
+
+    $name = pg_checkout_account_name(
+        $ship_to_name,
+        $row,
+        db_item(
+            "SELECT orders.billing_first_name, orders.billing_last_name
+            FROM ship_tos
+            INNER JOIN orders ON orders.id = ship_tos.order_id
+            WHERE ship_tos.id = '" . (int) $ship_to_id . "'"),
+        db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . (int) $contact_id . "'"));
+
+    return ($name === null) ? $row : array_merge($row, $name);
+}

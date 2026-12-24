@@ -250,6 +250,12 @@ $liveform = new liveform('edit_calendar_event', $new_calendar_event_id);
 // add notice that the calendar event has been duplicated
 $liveform->add_notice(lang(array('string'=>'The {var:1} has been duplicated, and you are now editing the duplicate.','vars'=>lang('event') )) );
 
+$draft_text = pg_calendar_event_draft_text($user);
+
+if ($draft_text !== '') {
+    $liveform->add_notice(h($draft_text));
+}
+
 $copy_url = PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php?id=' . $new_calendar_event_id;
 pg_duplicate_remember('calendar_event', $id, $new_calendar_event_id, $copy_url, $liveform);
 

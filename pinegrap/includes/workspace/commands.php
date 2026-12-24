@@ -2116,6 +2116,11 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
         return array('type' => 'plan_form', 'fill' => $fill, 'strings' => ws_personal_plan_drawer_js_strings());
     }
 
+    // The live line has said so already; /schedule refuses it the same way.
+    if (ws_command_remind_gone_by($fill, time())) {
+        return array('type' => 'error', 'error' => lang('That time has already gone by.'));
+    }
+
     $saved = ws_personal_plan_save($viewer, $fill);
 
     if (empty($saved['ok'])) {
@@ -2123,6 +2128,19 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
     }
 
     return ws_command_remind_answer($fill, (int) ($saved['plan']['id'] ?? 0));
+}
+
+/**
+ * Whether the hour /remind was given has gone by; false with no hour, which
+ * the New plan form asks for. Pure.
+ *
+ * @param array $fill ws_command_remind_fill()
+ * @param int   $now
+ * @return bool
+ */
+function ws_command_remind_gone_by($fill, $now)
+{
+    return ($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (int) $now);
 }
 
 /**
@@ -2739,7 +2757,7 @@ function ws_command_live_remind($viewer, $channel, $rest, $options = array(), $n
         $out['warnings'][] = lang('Write what to remind after the time.');
     }
 
-    if (($fill['start_time'] !== '') && (strtotime($fill['start'] . ' ' . $fill['start_time'] . ':00') <= (($now === null) ? time() : (int) $now))) {
+    if (ws_command_remind_gone_by($fill, ($now === null) ? time() : (int) $now)) {
         $out['warnings'][] = lang('That time has already gone by.');
     }
 
@@ -4373,6 +4391,9 @@ function ws_command_away_data($text, $today = null)
  */
 function ws_command_meeting_data($text, $now = null)
 {
+    // "22:00-06:00" is the start and the end; only before the title, after at
+    // most a day and "at".
+    $text = preg_replace('/^((?:[^\s:]+\s+){0,2}?)([0-9]{1,2}:[0-9]{2})\s*[-–]\s*([0-9]{1,2}:[0-9]{2})(?=\s|$)/u', '$1$2 $3', trim((string) $text));
     $when = ws_command_parse_schedule($text, $now);
     $words = preg_split('/\s+/u', $when['body']);
     $minutes = 60;

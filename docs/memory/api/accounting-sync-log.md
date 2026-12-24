@@ -25,7 +25,7 @@ module: accounting_sync_log
 - Its source is `accounting_sync` in `pg_ops_alert_sources()` (`pg_ops_alerts_check_accounting_sync()` loads the module). Once a day, for yesterday, when sends failed and none was sent. The day is claimed in the alert state file (`accounting_sync` key); the subject is the service. The detail names the service, the day, the count and the last reason.
 
 ## What does a connection to be connected again do?
-- When the Xero connection is marked `reauth` (`pg_connect_mark_reauth()`), `pg_accounting_sync_dispatch()` sends nothing (`pg_accounting_sync_held()`); rows are still written and wait. The Events card says "Sending is held" with the amber "Must be connected again" pill; Connections' attention block offers Connect again as for every account.
+- When the Xero connection is marked `reauth` (`pg_connect_mark_reauth()`), `pg_accounting_sync_dispatch()` sends nothing (`pg_accounting_sync_held()`); rows are still written and wait. The Events card says "Sending is held" with the amber "Must be connected again" pill; Connections offers Connect again and the alert `connection_stopped` tells it.
 
 ## What was not tried?
 - No call to Xero (no test keys) and no database run of the reads; the card, the lines and the alert are covered by unit tests of their pure parts.

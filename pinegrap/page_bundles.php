@@ -188,6 +188,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $notice = lang('The bundle was saved.');
+        $time_warning = $done['ok'] ? pg_page_bundle_time_warning(pg_page_bundle_screen_items($bundle['id']), $time) : '';
+
+        if ($time_warning !== '') {
+            $liveform->add_warning(h($time_warning));
+        }
     } elseif ($action === 'add_copy') {
         $done = pg_page_bundle_add_copy($bundle, (int) $posted('live_page_id'), $user);
         $notice = lang('A copy of the page was made in Drafts and added to the bundle. Edit the copy; the page on the site stays as it is.');
@@ -625,6 +630,7 @@ $hint = $count_changed
 echo $shell() . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
+    ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . $output_share_made . $output_failure . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">

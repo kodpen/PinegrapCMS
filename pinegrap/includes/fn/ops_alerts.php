@@ -180,6 +180,16 @@ function pg_ops_alert_codes()
             // The service's own page: pg_ops_alert_code_url().
             'url'   => 'connections.php',
         ),
+        // One of the site's connected accounts lost its permission
+        // (includes/fn/connect_stopped.php); the detail names the provider
+        // and the account. Told once a stop: its subject is the account, and
+        // the send is forgotten when the account is connected again.
+        'connection_stopped' => array(
+            'label' => lang('A connected account has to be connected again'),
+            'type'  => 'warning',
+            // The account's own place: pg_ops_alert_code_url().
+            'url'   => 'connections.php',
+        ),
         'orders_stopped' => array(
             'label' => lang('Orders stopped coming in'),
             'type'  => 'error',
@@ -751,7 +761,8 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
  *
  * @param string          $code
  * @param int|string|null $role
- * @param int             $product_id     the row's product, 0 for none
+ * @param int             $product_id     the row's product, or the account
+ *                                        of connection_stopped; 0 for none
  * @param bool            $product_exists whether that product's row is there
  * @param bool|null       $hosted         pg_hosted() when null
  * @return string
@@ -762,6 +773,10 @@ function pg_ops_alert_bell_url($code, $role, $product_id, $product_exists, $host
 
     if (((int) $product_id > 0) && $product_exists && (($codes[$code]['group'] ?? '') === 'sales')) {
         return 'edit_product.php?id=' . (int) $product_id;
+    }
+
+    if ($code === 'connection_stopped') {
+        return pg_ops_alert_code_url($code, $codes, $product_id);
     }
 
     return pg_ops_alert_reader_url($code, $role, $hosted);
@@ -806,19 +821,31 @@ function pg_ops_alert_about_shop($code)
 
 /**
  * A code's screen. The accounting alert opens the page of the service the
- * site books into, Xero's or QuickBooks'; every other code its catalogue
- * address.
+ * site books into, Xero's or QuickBooks'; the alert of a stopped connected
+ * account that account's place; every other code its catalogue address.
  *
- * @param string $code  a code of the catalogue
- * @param array  $codes pg_ops_alert_codes()
+ * @param string $code   a code of the catalogue
+ * @param array  $codes  pg_ops_alert_codes()
+ * @param int    $record the connected account of connection_stopped, 0 for
+ *                       the list
  * @return string
  */
-function pg_ops_alert_code_url($code, array $codes)
+function pg_ops_alert_code_url($code, array $codes, $record = 0)
 {
     if ($code === 'accounting_sync_failed') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
 
         return pg_accounting_sync_page_url(pg_accounting_sync_target());
+    }
+
+    if (($code === 'connection_stopped') && ((int) $record > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+        $place = pg_connect_stopped_url((int) $record);
+
+        if ($place !== '') {
+            return $place;
+        }
     }
 
     return $codes[$code]['url'];
@@ -829,13 +856,14 @@ function pg_ops_alert_code_url($code, array $codes)
  *
  * @param string $code
  * @param bool   $absolute for the e-mail; the bell uses the relative form
+ * @param int    $record   pg_ops_alert_code_url()
  * @return string
  */
-function pg_ops_alert_url($code, $absolute = false)
+function pg_ops_alert_url($code, $absolute = false, $record = 0)
 {
     $codes = pg_ops_alert_codes();
 
-    $url = isset($codes[$code]) ? pg_ops_alert_code_url($code, $codes) : 'welcome.php';
+    $url = isset($codes[$code]) ? pg_ops_alert_code_url($code, $codes, $record) : 'welcome.php';
 
     if (!$absolute) {
         return $url;
@@ -1024,8 +1052,9 @@ function pg_ops_alert_reads_bell($state_read, $subject)
  * @param string $code   a key of pg_ops_alert_codes()
  * @param string $detail  what happened, in a sentence; plain text
  * @param string $subject what the alert is about, for the once-a-day rule
- * @param int    $product_id the product the bell row opens, 0 for the
- *                           code's own screen
+ * @param int    $product_id the product the bell row opens, or the connected
+ *                           account of connection_stopped; 0 for the code's
+ *                           own screen
  * @return array array('sent' => bool, 'notification_id' => int, 'email' => bool)
  */
 function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
@@ -1121,7 +1150,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
             $backup_link = pg_ops_alert_links_backups($code);
             $batches = pg_ops_alert_email_batches(
                 $recipients,
-                pg_ops_alert_url($code, true),
+                pg_ops_alert_url($code, true, $product_id),
                 $backup_link,
                 $backup_link ? pg_ops_alert_recipient_roles($recipients) : array()
             );
@@ -1151,7 +1180,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
     // outbound queue.
     if (function_exists('pg_notify_ops_alert')) {
         try {
-            pg_notify_ops_alert($code, $detail);
+            pg_notify_ops_alert($code, $detail, $product_id);
         } catch (\Throwable $e) {
             // A chat target must not stop the alert's own record.
         }
@@ -1871,12 +1900,15 @@ function pg_ops_alerts_check_mail($now)
         return '';
     }
 
+    // Those a stopped connected account refused have the alert of that stop.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
     $row = db_item(
         "SELECT COUNT(*) AS total, MAX(id) AS last_id
         FROM mail_outbox
         WHERE
             ((status = 'failed') OR ((status = 'queued') AND (attempts > 0)))
-            AND (created_at >= '" . ((int) $now - 86400) . "')");
+            AND (created_at >= '" . ((int) $now - 86400) . "')" . pg_connect_stopped_mail_sql());
 
     $total = is_array($row) ? (int) $row['total'] : 0;
 

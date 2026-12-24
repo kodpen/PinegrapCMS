@@ -575,6 +575,11 @@ function ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_
         WHERE id = '" . (int) $conversation_id . "'");
     ws_notify((int) $holder, 'mail_assigned', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
 
+    // It went to a stand-in: its channel says for whom.
+    if (((int) $holder !== (int) $rule['user_id']) && function_exists('ws_mail_away_given_line')) {
+        ws_mail_away_given_line(db_item("SELECT * FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'"), $channel, (int) $rule['user_id'], (int) $holder);
+    }
+
     return 'assign';
 }
 

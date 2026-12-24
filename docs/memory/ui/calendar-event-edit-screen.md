@@ -33,6 +33,7 @@ description: Edit calendar event screen (edit_calendar_event.php): which recurri
 - Only when the switch was moved here (`published_was`, `pg_calendar_event_published_kept()`): `two-people-one-record-hunt.md`.
 
 ## Does a save through send_to leave the form in the session?
-- No: a successful save calls `remove_form()` before either redirect. Before (#5572) only the redirect without `send_to` cleared it, so the next open showed the session's old values instead of the database and its old `number_of_remaining_spots_was` refused an unchanged save as stale.
+- No: a successful save calls `remove_form()` before either redirect. Before (#5572) only the redirect without `send_to` cleared it, so the next open showed old values and refused an unchanged save as stale.
+- It leads to the Calendars screen, not back, when there are words about those who reserved (#19328).
 
 Related: `core/request-parameter-arrays.md` (array = not given).

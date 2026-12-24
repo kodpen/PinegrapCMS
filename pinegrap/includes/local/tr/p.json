@@ -1873,6 +1873,7 @@
     "Places reserved here: {var:1}. An e-mail with the old and the new time and place goes out only when one of them changes.": "Burada ayrılmış yer: {var:1}. Eski ve yeni zaman ile yeri bildiren e-posta yalnızca bunlardan biri değişirse gider.",
     "Places reserved here: {var:1}. Those who reserved are not told of the change by themselves: write to them, and refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Yer ayıranlara değişiklik kendiliğinden bildirilmez: onlara yazın, gerekirse siparişlerini iade edin.",
     "Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Rezervasyon yapanlara e-postayla haber verilecek. Gerekiyorsa siparişlerinin ücretini iade edin.",
+    "Places reserved on this date: {var:1}. Those who reserved are not told that it takes place again: write to them.": "Bu tarihte ayrılan yer: {var:1}. Yer ayıranlara etkinliğin yeniden yapılacağı bildirilmez: onlara siz yazın.",
     "Places still free": "Hâlâ boş yerler",
     "Places to Stay": "Konaklama Seçenekleri",
     "Places to stay": "Konaklama seçenekleri",
