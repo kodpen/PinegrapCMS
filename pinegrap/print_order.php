@@ -138,6 +138,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_note = $row['notes'] ?? '';
 $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
+$order_type = $row['type'];
+$order_invoice_id = (ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id')) ? (int) $row['erp_invoice_id'] : 0;
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
 // and for an order whose every line was delivered in the seller's country).
@@ -483,7 +485,7 @@ $output_user_row = '';
 if ($username != '') {
     $output_user_row =
         '<div class="row" >
-            <span class="translateable col fg-secondary">' . lang('User') . ':</span>
+            <span class="translateable col fg-secondary">' . (((string) $order_type === 'local') ? lang('Sold by') : lang('User')) . ':</span>
             <span class="col text-end">' . (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . $user_id . '">' . h($username) . '</a>' : h($username)) . '</span>
         </div>';
 }
@@ -536,8 +538,8 @@ if ($ip_address == '0.0.0.0') {
     $ip_address = '';
 }
 $output_ip_address_row = '';
-// If this order has an ip, then show ip.
-if ($ip_address != '') {
+// If this order has an ip, then show ip. A counter sale's is the till's.
+if (($ip_address != '') && ((string) $order_type !== 'local')) {
     $output_ip_address_row =
         '<div class="row" >
             <span class="translateable col fg-secondary">' . lang('IP Address') . ':</span>
@@ -1656,6 +1658,27 @@ $output_print_payment =
     ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . '</div>' : '') .
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
     (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
+
+// A counter sale stores no payment method: its payment is what the order
+// screen reads, the receipts written against its invoice.
+if (((string) $order_type === 'local') && ($status != 'incomplete')) {
+    list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id);
+    $counter_payment = pg_order_view_counter_payment(array(
+        'erp' => (bool) ERP_ENABLED,
+        'rounding' => $counter_rounding,
+        'receipts' => $counter_receipts,
+        'total' => $total_cents,
+        'cancelled' => ($status == 'cancelled'),
+    ));
+    $output_print_payment = pg_order_print_counter_payment(
+        $counter_payment,
+        $counter_receipts,
+        $total_cents - (int) $counter_payment['paid'] - pg_order_erp_returned($id),
+        function ($cents) use ($order_amount) {
+            return $order_amount($cents / 100);
+        }
+    ) . $output_print_payment;
+}
 
 // Build print-friendly shipping section
 $output_print_shipping = '';

@@ -1818,6 +1818,68 @@ function pg_order_view_stock_put_back_text($units)
 }
 
 /**
+ * The receipts a counter sale's invoice was paid with, for the order screen
+ * and the printed order alike. A receipt cancelled in the ERP (its reversal
+ * row) took nothing and is left out. Cash rounded to a coin: the row names the
+ * cash, the difference is told apart and counts as paid.
+ *
+ * @param int $invoice_id orders.erp_invoice_id, 0 for none
+ * @return array [list of ['id', 'method', 'amount' minor units, 'till'],
+ *               the rounding, minor units]
+ */
+function pg_order_view_counter_receipts($invoice_id)
+{
+    if ((int) $invoice_id <= 0) {
+        return array(array(), 0);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+
+    $receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
+        FROM erp_settlements s
+        INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
+        INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+        LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
+        WHERE (s.invoice_id = '" . (int) $invoice_id . "')
+            AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+        ORDER BY c.id");
+    $rounded = pg_cash_rounding_of(array_column($receipts, 'id'));
+
+    foreach ($receipts as $key => $receipt) {
+        $receipts[$key]['amount'] -= min(0, $rounded[(int) $receipt['id']]['amount'] ?? 0);
+    }
+
+    return array($receipts, array_sum(array_column($rounded, 'amount')));
+}
+
+/**
+ * The payment lines of a printed counter sale, the paper its customer takes
+ * home: paid, partly paid or unpaid, each payment by its method and what is
+ * still to be paid. The till's name is the staff's and stays off the paper.
+ * Pure but for lang().
+ *
+ * @param array    $payment  pg_order_view_counter_payment()
+ * @param array    $receipts pg_order_view_counter_receipts()[0]
+ * @param int      $left     still to be paid, minor units
+ * @param callable $money    minor units to the printed amount
+ * @return string HTML
+ */
+function pg_order_print_counter_payment(array $payment, array $receipts, $left, callable $money)
+{
+    $output = '<div><strong>' . h(lang(is_array($payment['pill']) ? $payment['pill'][0] : $payment['title'])) . '</strong></div>';
+
+    foreach ($receipts as $receipt) {
+        $output .= '<div>' . h(lang(pg_order_view_counter_method($receipt['method']))) . ': ' . $money((int) $receipt['amount']) . '</div>';
+    }
+
+    if (((int) $left > 0) && is_array($payment['pill'])) {
+        $output .= '<div>' . h(lang('Still to be paid')) . ': ' . $money((int) $left) . '</div>';
+    }
+
+    return $output;
+}
+
+/**
  * What a counter sale's Payment card says: only what the sale recorded.
  * Without the ERP nothing records how it was paid, so it says "Paid at the
  * counter"; with the ERP the receipts written against the order's invoice
