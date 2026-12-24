@@ -1495,11 +1495,12 @@ function erp_txn_reopened_ids(array $settlements, $returned = null)
  * The difference written when it brought the account to zero goes with it, at
  * the commit (erp_fx_square_settle()).
  *
- * @param int $ledger_id   erp_account_transactions.id
- * @param int $created_by
+ * @param int    $ledger_id   erp_account_transactions.id
+ * @param int    $created_by
+ * @param string $left        the date of the row that turns the movement round
  * @return int[]|false  The reopened invoice ids (erp_txn_reopened_ids()), false on a failed write
  */
-function erp_txn_unsettle_all($ledger_id, $created_by = 0)
+function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
 {
     $settlements = erp_txn_settlements((int) $ledger_id);
 
@@ -1519,7 +1520,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0)
         }
 
         if (!erp_invoice_refresh_paid($invoice_id)
-            || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by)) {
+            || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left)) {
             return false;
         }
     }
@@ -1612,7 +1613,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
 
     // The allocations first: the invoices they closed have to ask for their
     // money again before the movement that paid them is turned around.
-    $reopened = erp_txn_unsettle_all($ledger_id, $created_by);
+    $reopened = erp_txn_unsettle_all($ledger_id, $created_by, date('Y-m-d'));
 
     if ($reopened === false) {
         $error = erp_db_error();

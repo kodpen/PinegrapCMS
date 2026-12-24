@@ -1409,9 +1409,11 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
  * @param int    $invoice_id
  * @param string $currency  The invoice's currency
  * @param int    $created_by
+ * @param string $left      the date of the row that turned the movement behind
+ *                          it round, '' when only the allocation went
  * @return bool
  */
-function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
+function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0, $left = '')
 {
     if (erp_document_in_base(array('currency' => $currency, 'exchange_rate' => db_value("SELECT exchange_rate FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")))) {
         return true;
@@ -1420,10 +1422,10 @@ function erp_settlement_after_reopen($invoice_id, $currency, $created_by = 0)
     $status = (string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if ($status === 'paid') {
-        return erp_fx_refresh_difference((int) $invoice_id, $created_by);
+        return erp_fx_refresh_difference((int) $invoice_id, $created_by, $left);
     }
 
-    return erp_fx_reverse_difference((int) $invoice_id, $created_by);
+    return erp_fx_reverse_difference((int) $invoice_id, $created_by, $left);
 }
 
 /**

@@ -153,7 +153,7 @@ function test_order_unmark_paid_receipt_cancelled_and_cheque_bounced()
 
 	$cash = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
 	$cheques = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
-	pg_assert_contains('erp_txn_unsettle_all($ledger_id, $created_by)', $cash, 'the receipt cancel takes its allocations off');
+	pg_assert_contains("erp_txn_unsettle_all(\$ledger_id, \$created_by, date('Y-m-d'))", $cash, 'the receipt cancel takes its allocations off');
 	pg_assert_contains("erp_txn_unsettle_all((int) \$opened['ledger_id']", $cheques, 'the bounce takes its allocations off');
 }
 

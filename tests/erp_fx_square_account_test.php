@@ -32,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 function erp_fx_square_account_run($case)
 {
 	return pg_test_php_run('$case = ' . var_export($case + array(
-		'auto' => 1, 'currency' => 'EUR', 'balance_fc' => 0, 'base' => 20, 'before' => 0, 'moved' => true, 'date' => '2026-12-10',
+		'auto' => 1, 'currency' => 'EUR', 'balance_fc' => 0, 'base' => 20, 'before' => 0, 'moved' => true, 'date' => '2026-12-10', 'lock' => '',
 	), true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
@@ -41,6 +41,7 @@ define('ERP_FX_ENABLED', 1);
 define('ERP_FX_AUTO_DIFF', $case['auto']);
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function escape($value) { return (string) $value; }
+function erp_lock_date() { return $GLOBALS['case']['lock']; }
 function db_value($sql) { return 0; }
 function db_items($sql) { return array(); }
 function db_item($sql)
@@ -68,7 +69,7 @@ require $pg_dir . '/includes/erp/fx.php';
 
 $GLOBALS['_erp_tx_withdrawn'] = array();
 $GLOBALS['_erp_tx_moves'] = array(2 => array(7 => array('currency' => $case['moved'] ? 'EUR' : 'USD', 'kind' => 'collection',
-	'doc_type' => 'collection', 'doc_id' => 5, 'reverses' => 0, 'created_by' => 1)));
+	'doc_type' => 'collection', 'doc_id' => 5, 'reverses' => 0, 'created_by' => 1, 'doc_date' => $case['date'])));
 
 echo json_encode(array('ok' => erp_fx_square_settle(), 'posted' => $GLOBALS['posted']));
 PHP
@@ -106,10 +107,16 @@ function test_erp_fx_square_account_leaves_the_others_alone()
 		}
 	}
 
+	$run = erp_fx_square_account_run(array('moved' => false, 'before' => 0, 'lock' => '2026-12-15'));
+
+	if ($run !== null) {
+		pg_assert_same(array('ok' => true, 'posted' => array('fx_diff fx_square 7 credit 20 2026-12-16')), $run, 'that day is locked: the first open one');
+	}
+
 	$run = erp_fx_square_account_run(array('moved' => false, 'before' => 0));
 
 	if ($run !== null) {
-		pg_assert_same(array('ok' => true, 'posted' => array('fx_diff fx_square 7 credit 20 today')), $run, 'an allocation removed from a square account');
+		pg_assert_same(array('ok' => true, 'posted' => array('fx_diff fx_square 7 credit 20 2026-12-10')), $run, 'an allocation removed from a square account, on the day of its last movement');
 	}
 }
 
@@ -199,7 +206,7 @@ function erp_account_post($movement)
 	$id = count($GLOBALS['ledger']) + 1;
 	$GLOBALS['ledger'][$id] = $movement + array('id' => $id, 'exchange_rate' => 1);
 	$GLOBALS['_erp_tx_moves'][2][$id] = array('currency' => $movement['currency'], 'kind' => $movement['kind'], 'doc_type' => $movement['doc_type'],
-		'doc_id' => $movement['doc_id'], 'reverses' => $movement['reverses'] ?? 0, 'created_by' => 1);
+		'doc_id' => $movement['doc_id'], 'reverses' => $movement['reverses'] ?? 0, 'created_by' => 1, 'doc_date' => $movement['doc_date']);
 	return $id;
 }
 

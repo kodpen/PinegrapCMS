@@ -16,7 +16,7 @@ description: An ERP account kept in a foreign currency and at zero in it has no 
 ## Is a closed invoice's difference counted twice?
 - No. `erp_fx_post_difference()` posts nothing for an invoice whose money, returns and own row were all on the account when a standing `fx_square` was written (`erp_fx_square_covers()`): an unallocated receipt allocated later moves nothing.
 - The cover ends when an earlier difference it was worked out with is reversed.
-- An allocation removed from a square account: the invoice's difference is reversed and the same amount written again as `fx_square`, dated today.
+- An allocation removed from a square account: the invoice's difference is reversed on its own day and the same amount written again as `fx_square`, on the day of the account's last movement (`erp-fx-difference-date.md`).
 
 ## What takes it back?
 - A cancel of any movement of that run to zero (receipt, return, invoice, a bounced cheque): `erp_fx_square_withdraw()`. A paid invoice whose gap was inside it then gets its own difference.

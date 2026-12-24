@@ -552,6 +552,102 @@ function erp_fx_invoice_difference($invoice_id)
         (int) $document['grand_total_base'], (int) $returned['amount'], (int) $returned['base'], (float) $document['exchange_rate']);
 }
 
+/* ------------------------------------------------- the day of a difference */
+
+/**
+ * The first day from a date on that the period lock leaves open. Pure with a
+ * lock date given.
+ *
+ * @param string      $date  Y-m-d
+ * @param string|null $lock  the lock date, '' for none; null asks for it
+ * @return string  Y-m-d
+ */
+function erp_fx_open_day($date, $lock = null)
+{
+    if ($lock === null) {
+        $lock = function_exists('erp_lock_date') ? erp_lock_date() : '';
+    }
+
+    return (((string) $lock !== '') && ((string) $date <= (string) $lock))
+        ? date('Y-m-d', strtotime($lock . ' +1 day'))
+        : (string) $date;
+}
+
+/**
+ * The day an invoice was settled, which its exchange difference is dated: the
+ * latest of its own date and the dates of the movements that closed it. One
+ * made once the invoice was covered closed nothing. In a locked period it is
+ * the first open day. Pure with a lock date given.
+ *
+ * @param string      $issue_date  the invoice's, Y-m-d
+ * @param int         $total       the invoice's total, document currency
+ * @param array       $moves       doc_date and amount of each allocation (receipt,
+ *                                 gift card, closed remainder) and each return
+ * @param string|null $lock        erp_fx_open_day()
+ * @return string  Y-m-d
+ */
+function erp_fx_settled_day($issue_date, $total, $moves, $lock = null)
+{
+    $day = (string) $issue_date;
+    $covered = 0;
+
+    usort($moves, function ($a, $b) {
+        return strcmp((string) $a['doc_date'], (string) $b['doc_date']);
+    });
+
+    foreach ($moves as $move) {
+        if ($covered >= (int) $total) {
+            break;
+        }
+
+        $covered += (int) $move['amount'];
+        $day = max($day, (string) $move['doc_date']);
+    }
+
+    return erp_fx_open_day($day, $lock);
+}
+
+/**
+ * The day an exchange difference is taken back: the one its movement is
+ * turned round on, never before the difference itself. An allocation that is
+ * only removed turns nothing round, and the difference leaves its own day.
+ * In a locked period it is the first open day. Pure with a lock date given.
+ *
+ * @param string      $written  the difference's date, Y-m-d
+ * @param string      $left     the date of the row that turns the movement round, '' for none
+ * @param string|null $lock     erp_fx_open_day()
+ * @return string  Y-m-d
+ */
+function erp_fx_taken_back_day($written, $left, $lock = null)
+{
+    return erp_fx_open_day(max((string) $written, (string) $left), $lock);
+}
+
+/**
+ * erp_fx_settled_day() of an invoice as it stands.
+ *
+ * @param int $invoice_id
+ * @return string|false  false when a figure could not be read
+ */
+function erp_fx_invoice_settled_day($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+
+    $invoice = db_item("SELECT issue_date, grand_total FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+    $moves = db_items("SELECT COALESCE(t.doc_date, s.doc_date) AS doc_date, s.amount AS amount FROM erp_settlements s
+        LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id
+        WHERE s.invoice_id = '" . $invoice_id . "'
+        UNION ALL
+        SELECT r.issue_date, r.grand_total FROM erp_invoices r
+        WHERE r.parent_invoice_id = '" . $invoice_id . "' AND r.doc_type = 'return' AND r.status <> 'cancelled'");
+
+    if (!is_array($invoice) || !is_array($moves)) {
+        return false;
+    }
+
+    return erp_fx_settled_day((string) $invoice['issue_date'], (int) $invoice['grand_total'], $moves);
+}
+
 /**
  * Bring the exchange difference of an invoice that is still paid in line with
  * the allocations it has left.
@@ -564,11 +660,12 @@ function erp_fx_invoice_difference($invoice_id)
  *
  * Runs inside the caller's transaction.
  *
- * @param int $invoice_id
- * @param int $created_by
+ * @param int    $invoice_id
+ * @param int    $created_by
+ * @param string $left  erp_fx_reverse_entries()
  * @return bool  false when a read or a posting failed
  */
-function erp_fx_refresh_difference($invoice_id, $created_by = 0)
+function erp_fx_refresh_difference($invoice_id, $created_by = 0, $left = '')
 {
     $invoice_id = (int) $invoice_id;
 
@@ -601,7 +698,7 @@ function erp_fx_refresh_difference($invoice_id, $created_by = 0)
         return true;
     }
 
-    return erp_fx_reverse_difference($invoice_id, $created_by) && erp_fx_post_difference($invoice, $created_by);
+    return erp_fx_reverse_difference($invoice_id, $created_by, $left) && erp_fx_post_difference($invoice, $created_by, $left);
 }
 
 /**
@@ -622,15 +719,21 @@ function erp_fx_refresh_difference($invoice_id, $created_by = 0)
  * invoice returned in full posted everything collected as a difference, and
  * the refund took it off the account a second time.
  *
+ * It is dated the day the invoice was settled (erp_fx_settled_day()), however
+ * late the money was typed. Written in place of one a cancel took back, it is
+ * not dated before that: until then the old one stood, and both would count
+ * in the same month.
+ *
  * Idempotent: one movement per invoice, keyed on doc_type/doc_id. A gap that
  * no closing accounts for is left to erp_fx_square_settle(). Runs inside the
  * caller's transaction and never opens one.
  *
- * @param array $invoice     Invoice row (id, account_id, direction, currency, grand_total_base)
- * @param int   $created_by
+ * @param array  $invoice     Invoice row (id, account_id, direction, currency, grand_total_base)
+ * @param int    $created_by
+ * @param string $not_before  Y-m-d the difference it replaces was taken back on by a cancel, '' for none
  * @return bool  false only when a write failed; nothing to post is true
  */
-function erp_fx_post_difference($invoice, $created_by = 0)
+function erp_fx_post_difference($invoice, $created_by = 0, $not_before = '')
 {
     $invoice_id = (int) ($invoice['id'] ?? 0);
     $account_id = (int) ($invoice['account_id'] ?? 0);
@@ -687,6 +790,12 @@ function erp_fx_post_difference($invoice, $created_by = 0)
         return true;
     }
 
+    $day = erp_fx_invoice_settled_day($invoice_id);
+
+    if ($day === false) {
+        return false;
+    }
+
     // A sale debited the account for the invoice and credited it for the
     // money: more base collected than invoiced leaves a credit that a debit
     // clears. A purchase is the mirror image.
@@ -695,7 +804,7 @@ function erp_fx_post_difference($invoice, $created_by = 0)
 
     $posted = erp_account_post(array(
         'account_id' => $account_id,
-        'doc_date' => date('Y-m-d'),
+        'doc_date' => max($day, (string) $not_before),
         'kind' => 'fx_diff',
         'direction' => $direction,
         'amount' => abs($difference),
@@ -729,13 +838,14 @@ function erp_fx_post_difference($invoice, $created_by = 0)
  *
  * Runs inside the caller's transaction.
  *
- * @param int $invoice_id
- * @param int $created_by
+ * @param int    $invoice_id
+ * @param int    $created_by
+ * @param string $left  erp_fx_reverse_entries()
  * @return bool  false when a posting failed
  */
-function erp_fx_reverse_difference($invoice_id, $created_by = 0)
+function erp_fx_reverse_difference($invoice_id, $created_by = 0, $left = '')
 {
-    return erp_fx_reverse_entries('fx_diff', (int) $invoice_id, $created_by);
+    return erp_fx_reverse_entries('fx_diff', (int) $invoice_id, $created_by, $left);
 }
 
 /**
@@ -748,9 +858,11 @@ function erp_fx_reverse_difference($invoice_id, $created_by = 0)
  * @param string $doc_type  fx_diff or fx_square
  * @param int    $doc_id
  * @param int    $created_by
+ * @param string $left      the date of the row that turns its movement round, '' when
+ *                          only an allocation goes (erp_fx_taken_back_day())
  * @return bool  false when a posting failed
  */
-function erp_fx_reverse_entries($doc_type, $doc_id, $created_by = 0)
+function erp_fx_reverse_entries($doc_type, $doc_id, $created_by = 0, $left = '')
 {
     $differences = (array) db_items("SELECT d.* FROM erp_account_transactions d
         WHERE d.kind = 'fx_diff' AND d.doc_type = '" . escape($doc_type) . "' AND d.doc_id = '" . (int) $doc_id . "'
@@ -760,7 +872,7 @@ function erp_fx_reverse_entries($doc_type, $doc_id, $created_by = 0)
     foreach ($differences as $difference) {
         $posted = erp_account_post(array(
             'account_id' => (int) $difference['account_id'],
-            'doc_date' => date('Y-m-d'),
+            'doc_date' => erp_fx_taken_back_day((string) $difference['doc_date'], $left),
             'kind' => 'fx_diff',
             'direction' => ((string) $difference['direction'] === 'debit') ? 'credit' : 'debit',
             'amount' => (int) $difference['amount'],
@@ -1050,9 +1162,10 @@ function erp_fx_square_of($moves, $squares, $row_id)
  * @param int    $row_id      the cancelled movement's ledger row
  * @param int    $created_by
  * @param bool   $home        the account is kept in the home currency
+ * @param string $left        erp_fx_reverse_entries()
  * @return bool
  */
-function erp_fx_square_withdraw($account_id, $currency, $row_id, $created_by, $home = false)
+function erp_fx_square_withdraw($account_id, $currency, $row_id, $created_by, $home = false, $left = '')
 {
     $account_id = (int) $account_id;
     $code = escape($currency);
@@ -1089,12 +1202,12 @@ function erp_fx_square_withdraw($account_id, $currency, $row_id, $created_by, $h
         }
     }
 
-    if (!erp_fx_reverse_entries('fx_square', $key, $created_by)) {
+    if (!erp_fx_reverse_entries('fx_square', $key, $created_by, $left)) {
         return false;
     }
 
     foreach ($invoices as $invoice) {
-        if (!erp_fx_post_difference($invoice, $created_by)) {
+        if (!erp_fx_post_difference($invoice, $created_by, $left)) {
             return false;
         }
     }
@@ -1182,8 +1295,14 @@ function erp_fx_square_settle_currency($account_id, $currency, $moves, $home)
     $account_id = (int) $account_id;
     $created_by = (int) end($moves)['created_by'];
     $withdrawn = (array) ($GLOBALS['_erp_tx_withdrawn'] ?? array());
+    $left_on = '';
 
     foreach ($moves as $move) {
+        // The day the withdrawn movement was turned round on.
+        if ($move['kind'] !== 'fx_diff') {
+            $left_on = max($left_on, (string) $move['doc_date']);
+        }
+
         if (($move['doc_type'] === 'cancel') && ($move['kind'] !== 'fx_diff')) {
             $withdrawn[] = ($move['reverses'] > 0) ? $move['reverses'] : (int) db_value("SELECT MIN(id) FROM erp_account_transactions
                 WHERE doc_type IN ('invoice', 'return') AND doc_id = '" . $move['doc_id'] . "' AND account_id = '" . $account_id . "'");
@@ -1193,7 +1312,7 @@ function erp_fx_square_settle_currency($account_id, $currency, $moves, $home)
     foreach (array_unique(array_filter($withdrawn)) as $row_id) {
         if (((int) db_value("SELECT account_id FROM erp_account_transactions t WHERE t.id = '" . (int) $row_id . "'
                 AND " . erp_fx_square_rows($currency, $home) . " LIMIT 1") === $account_id)
-            && !erp_fx_square_withdraw($account_id, $currency, (int) $row_id, $created_by, $home)) {
+            && !erp_fx_square_withdraw($account_id, $currency, (int) $row_id, $created_by, $home, $left_on)) {
             return false;
         }
     }
@@ -1214,7 +1333,7 @@ function erp_fx_square_settle_currency($account_id, $currency, $moves, $home)
         return true;
     }
 
-    return erp_fx_square_write($account_id, $currency, $left, $moved ? $left['last_date'] : date('Y-m-d'), $created_by);
+    return erp_fx_square_write($account_id, $currency, $left, erp_fx_open_day($left['last_date']), $created_by);
 }
 
 /**
