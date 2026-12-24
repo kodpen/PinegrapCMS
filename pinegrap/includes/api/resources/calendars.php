@@ -596,19 +596,21 @@ function api_calendar_owner_publishes() {
 
 }
 
-// The owner of the application as whoever saved an event, for
-// pg_calendar_event_waits_saved().
-function api_calendar_event_saver() {
+// Tells those who may publish, in the bell, that an event saved or deleted by
+// the application waits for them, or no longer; its owner is who saved it.
+// The file is loaded before the call: PHP looks the function up before it
+// reads the call's arguments.
+function api_calendar_event_waits($id) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 
 	$app = api_current_app();
 
-	return array(
+	pg_calendar_event_waits_saved($id, array(
 		'role'                    => (int)$app['owner']['role'],
 		'publish_calendar_events' => api_calendar_owner_publishes(),
 		'username'                => (string)$app['owner']['username']
-	);
+	));
 
 }
 
@@ -1033,7 +1035,7 @@ function api_calendar_events_create($params) {
 	}
 
 	// Those who may publish read in the bell that it waits, or no longer.
-	pg_calendar_event_waits_saved($id, api_calendar_event_saver());
+	api_calendar_event_waits($id);
 
 	// Translate on save: the event's texts go to the engine.
 	pg_tr_owner_auto_saved('calendar_event', $id, $owner_id);
@@ -1213,7 +1215,7 @@ function api_calendar_events_update($params) {
 	}
 
 	// Those who may publish read in the bell that it waits, or no longer.
-	pg_calendar_event_waits_saved($id, api_calendar_event_saver());
+	api_calendar_event_waits($id);
 
 	pg_tr_owner_auto_saved('calendar_event', $id, (int)$app['owner']['id']);
 
@@ -1265,7 +1267,7 @@ function api_calendar_events_delete($params) {
 	// So do the people kept of its cancelled dates and its line in the bell.
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
 	pg_calendar_event_back_forget($id);
-	pg_calendar_event_waits_saved($id, api_calendar_event_saver());
+	api_calendar_event_waits($id);
 
 	log_activity(lang(array(
 		'string' => 'Calendar event ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

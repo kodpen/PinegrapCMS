@@ -231,9 +231,9 @@ function test_workspace_shared_rules_api_events()
 		return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	};
 	$after = array(
-		'api_calendar_events_create' => array('INSERT INTO calendar_events_calendars_xref', 'pg_calendar_event_waits_saved($id, api_calendar_event_saver())', 'api_calendar_event_answer('),
-		'api_calendar_events_update' => array('DELETE FROM calendar_event_exceptions', 'pg_calendar_event_back_forget($id)', 'INSERT INTO calendar_events_calendars_xref', 'pg_calendar_event_waits_saved($id, api_calendar_event_saver())', 'api_calendar_event_answer('),
-		'api_calendar_events_delete' => array('DELETE FROM calendar_events WHERE', 'pg_calendar_event_back_forget($id)', 'pg_calendar_event_waits_saved($id, api_calendar_event_saver())', 'api_ok('),
+		'api_calendar_events_create' => array('INSERT INTO calendar_events_calendars_xref', 'api_calendar_event_waits($id)', 'api_calendar_event_answer('),
+		'api_calendar_events_update' => array('DELETE FROM calendar_event_exceptions', 'pg_calendar_event_back_forget($id)', 'INSERT INTO calendar_events_calendars_xref', 'api_calendar_event_waits($id)', 'api_calendar_event_answer('),
+		'api_calendar_events_delete' => array('DELETE FROM calendar_events WHERE', 'pg_calendar_event_back_forget($id)', 'api_calendar_event_waits($id)', 'api_ok('),
 	);
 
 	foreach ($after as $name => $steps) {
@@ -246,5 +246,28 @@ function test_workspace_shared_rules_api_events()
 		}
 	}
 
-	pg_assert_contains("'publish_calendar_events' => api_calendar_owner_publishes()", $body('api_calendar_event_saver'), 'the owner of the application');
+	// Run where only its own require_once loads the bell's file.
+	$result = pg_test_php_run(<<<'PHP'
+$dir = sys_get_temp_dir() . '/pgwaits' . getmypid();
+mkdir($dir . '/includes/fn', 0700, true);
+file_put_contents($dir . '/includes/fn/calendar_event_waits.php', '<?php function pg_calendar_event_waits_saved($id, array $user) { $GLOBALS["told"] = array($id, $user); }');
+define('PG_FUNCTIONS_DIR', $dir);
+function api_current_app() { return array('owner' => array('id' => 4, 'role' => 3, 'username' => 'jane')); }
+function api_calendar_owner_publishes() { return false; }
+PHP
+		. "\n" . $body('api_calendar_event_waits') . "\n}\n" . <<<'PHP'
+api_calendar_event_waits(9);
+unlink($dir . '/includes/fn/calendar_event_waits.php');
+rmdir($dir . '/includes/fn');
+rmdir($dir . '/includes');
+rmdir($dir);
+echo json_encode($told);
+PHP
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(9, array('role' => 3, 'publish_calendar_events' => false, 'username' => 'jane')), $result, 'the owner of the application');
 }
