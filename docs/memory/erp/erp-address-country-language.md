@@ -8,6 +8,9 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 - Read by the account's drawer, `account.locality` of the invoice template (quotes too), the purchase order and the reconciliation letter. The delivery note builds the same line with `erp_waybill_place_line()` (`erp-waybill-country-names.md`).
 - Before (#17826) it ended with the stored English name: "Berlin, Germany" on every panel language.
 
+## In which order does an ERP paper write an address?
+- In the order of the address's own country: the seller's by the seller's country, the buyer's by the buyer's, through `pg_address_rows()`. A country whose order is the software's own prints as before. An e-document's payload keeps its own fields.
+
 ## Which language is an ERP document written in?
 - The account's Document language, else the site's; an invoice made from an order speaks the order's (`erp-document-language.md`). The language is held around the whole drawing (`pg_tr_hold_language()`), so the labels and the country follow it alike: a line of text on a document never picks a language of its own.
 - `account.country` in a template stays the two-letter code.
