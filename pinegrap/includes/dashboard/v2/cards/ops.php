@@ -40,9 +40,13 @@ if (!defined('PG_DASHBOARD_V2_OPS_ROWS')) {
  * @param int|null $shown how many of the counted items the rows show, when
  *                      a row is not one item: the parcels lane counts
  *                      orders and draws one row per recipient
- * @return array id, label, count, count_text, sub, tone, rows, more, url, empty
+ * @param array|null $older the quiet line under the lane for what waits from
+ *                      before its window (pg_older_orders_line()); it is in
+ *                      neither the count nor the rows
+ * @return array id, label, count, count_text, sub, tone, rows, more, url,
+ *               empty, older (text, url; null for none)
  */
-function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty, $shown = null)
+function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty, $shown = null, $older = null)
 {
     $count = max(0, (int) $count);
     $rows = array_slice(array_values($rows), 0, PG_DASHBOARD_V2_OPS_ROWS);
@@ -59,6 +63,7 @@ function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more
         'more'       => ($count > $shown) ? (string) $more : '',
         'url'        => (string) $url,
         'empty'      => empty($rows) ? (string) $empty : '',
+        'older'      => is_array($older) ? array('text' => (string) $older['text'], 'url' => (string) $older['url']) : null,
     );
 }
 
@@ -193,6 +198,8 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+
     $now = time();
     $limit = PG_DASHBOARD_V2_OPS_ROWS;
     $lanes = array();
@@ -215,7 +222,8 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             lang(array('string' => 'Nothing waiting from the last {var:1} days.', 'vars' => $shipping['window_days'])),
             // Counted in orders, drawn per recipient: an order left out of
             // the rows still gets the "All Orders" link.
-            pg_dashboard_v2_ops_ship_orders_shown($shipments));
+            pg_dashboard_v2_ops_ship_orders_shown($shipments),
+            pg_older_orders_line(pg_dashboard_ops_shipping_scope()['since']));
     }
 
     // The refund columns arrive with the 2026.1.27 upgrade; without them

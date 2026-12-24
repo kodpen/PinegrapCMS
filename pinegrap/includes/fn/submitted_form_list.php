@@ -984,7 +984,7 @@ function pg_submitted_form_list_filter($user)
 
     // The Not answered filter and the dashboard's "last 24 hours" chip
     // (pg_submitted_form_list_reply_conditions()).
-    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || (pg_submitted_form_list_value($state, 'recent') === '1')) {
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || in_array(pg_submitted_form_list_value($state, 'recent'), array('1', 'older'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
@@ -1121,6 +1121,10 @@ function pg_submitted_form_list_reply_conditions($state, $none_waits, $now, arra
 
     if (pg_submitted_form_list_value($state, 'recent') === '1') {
         $conditions[] = pg_submitted_form_list_recent_sql($now);
+    } elseif (pg_submitted_form_list_value($state, 'recent') === 'older') {
+        // The dashboard's line for what waits from before those 24 hours.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+        $conditions[] = pg_older_forms_sql($now);
     }
 
     return $conditions;

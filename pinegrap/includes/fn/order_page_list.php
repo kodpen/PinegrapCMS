@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
 
 /**
  * Who may read the list: the same right the screen asks for
@@ -411,6 +412,10 @@ function pg_order_page_list_filter(array $state, $user)
     $filter['product_id'] = pg_order_list_product_id($state['product_id'] ?? '');
     $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
     $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
+
+    // An open order nobody put a line in is no cart: on no status, and in no
+    // count of what the filters hide.
+    $filter['where'] .= ' AND ' . pg_order_cart_lines_sql();
 
     $advanced = $advanced_on
         ? pg_order_page_list_advanced($state, $date_type)
