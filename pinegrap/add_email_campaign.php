@@ -22,6 +22,7 @@ include('init.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $user = validate_user();
@@ -29,13 +30,31 @@ validate_email_access($user);
 
 // The page is one value; one sent as an array (?page_id[]=x) counts as not
 // given: it ended in an error page.
-pg_request_single_values(array('page_id'));
+pg_request_single_values(array('page_id', 'got_campaign_id', 'got_count'));
+
+// The lines under "People who got a campaign", asked when one is chosen.
+if (!$_POST && isset($_GET['got_count'])) {
+    $got_count_id = pg_email_campaign_got_id($user, $_GET['got_count']);
+
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store');
+
+    if ($got_count_id === 0) {
+        http_response_code(404);
+    }
+
+    echo json_encode(array('html' => ($got_count_id > 0) ? pg_email_campaign_got_lines_html($user, $got_count_id, 'commercial') : ''));
+    exit;
+}
 
 // Refusals of the posted form, keyed by field. With any, the form is drawn
 // again below with what was posted, the refusals listed above it.
 $errors = array();
 $groups = array();
 $entered_email_address = '';
+// The campaign whose people get this one: from the address (Edit Campaign's
+// "Send a correction"), or as posted.
+$got_campaign_id = $_POST ? 0 : pg_email_campaign_got_id($user, $_GET['got_campaign_id'] ?? 0);
 $body_kind = null;
 $start_time = array('value' => '', 'error' => '');
 
@@ -148,9 +167,16 @@ if ($_POST) {
         $errors['entered_email_address'] = lang('The address you entered under Also send message to the following e-mail address is not valid.');
     }
 
+    $got_posted = pg_email_campaign_posted_text($_POST, 'got_campaign_id');
+    $got_campaign_id = pg_email_campaign_got_id($user, $got_posted);
+
+    if (($got_posted !== '') && ($got_campaign_id === 0)) {
+        $errors['got_campaign_id'] = lang('The campaign chosen under People who got a campaign cannot be used: it is being sent, reached nobody or is no longer there. Choose another.');
+    }
+
     // The recipients are picked once the rest of the form is right.
     if (!$errors) {
-        $picked = pg_email_campaign_pick_recipients($user, $_POST['purpose'], $groups, $entered_email_address);
+        $picked = pg_email_campaign_pick_recipients($user, $_POST['purpose'], $groups, $entered_email_address, $got_campaign_id);
 
         if ($picked === false) {
             output_error(lang('Query failed.'));
@@ -196,6 +222,7 @@ if ($_POST) {
             // Stored paused: it is looked at, tested and given its send time on
             // Edit Campaign, and is sent from there.
             'status'              => 'paused',
+            'got_campaign_id'     => $got_campaign_id,
         ), $picked, $user['id']);
 
         if (!$email_campaign_id) {
@@ -398,6 +425,7 @@ pg_page_shell(
                         '<div class="col-12 my-3">
                             ' . $output_contact_groups . '
                         </div>
+                        ' . pg_email_campaign_got_field($user, $got_campaign_id, ($posted && ($_POST['purpose'] !== null)) ? $_POST['purpose'] : 'commercial', isset($errors['got_campaign_id'])) . '
                         <div class="col-12 md:col-6 my-3">
                             <label class="form-label pg-field-label" for="entered_email_address">' . lang('Also send message to the following e-mail address') . '</label>
                             <input type="text" class="pg-input" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '" aria-describedby="entered_email_address_help">
@@ -425,6 +453,6 @@ pg_page_shell(
                     '<button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                 ) . '
             </form>
-            ' . pg_campaign_content_script() . '
+            ' . pg_campaign_content_script() . pg_email_campaign_got_script() . '
 </main>' .
 output_footer();
