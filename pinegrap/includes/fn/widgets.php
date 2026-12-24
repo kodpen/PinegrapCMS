@@ -2027,6 +2027,16 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
     return $record_view && $address > 0;
 }
 
+// Whether the signed-in user may edit every record of a list's form: a staff
+// role, or edit access to the form's folder. The caller asks first whether
+// somebody is signed in.
+function pg_sw_list_viewer_edits($custom_form_page_id)
+{
+    if (defined('USER_ROLE') && USER_ROLE < 3) return true;
+    $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'");
+    return function_exists('check_edit_access') && check_edit_access($folder_id) === true;
+}
+
 // Render a system widget's form_list_view. Loop-area aware:
 //
 //   1. _split_widget_tree pulls the loop_area out of the tree (replaced by a marker).
@@ -2063,7 +2073,7 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //                                      and columns of the record itself, e.g.
 //                                      reference_code (pg_sw_list_search_columns()),
 //                                      for a visitor where the list shows them
-//                                      (pg_sw_list_search_allowed())
+//                                      (pg_sw_list_search_reads())
 //   empty_message       string         shown when no records match (default: the
 //                                      translated "No records found."); a search
 //                                      that finds nothing says so instead
@@ -2387,27 +2397,28 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($clean) {
             $clean_in = implode(',', $clean);
             $rows = db_items(
-                "SELECT id, name FROM form_fields
+                "SELECT id, name, office_use_only FROM form_fields
                  WHERE page_id = '$custom_form_page_id'
                    AND name IN ($clean_in)"
             );
             $search_field_names = array();
             if (is_array($rows)) {
-                foreach ($rows as $r) {
-                    $search_field_ids[]   = (int)$r['id'];
-                    $search_field_names[] = (string)$r['name'];
-                }
+                foreach ($rows as $r) $search_field_names[] = (string)$r['name'];
             }
             // Names that are no field of the form may be columns of the
             // record, its reference code first.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             $search_columns = pg_sw_list_search_columns($search_fields, $search_field_names, pg_form_payment_ready());
-            $search_columns = pg_sw_list_search_allowed(
+            $search_reads   = pg_sw_list_search_visitor_reads(
                 $search_columns,
-                pg_sw_template_tokens($loop_template) + pg_sw_page_link_tokens($page_links),
+                is_array($rows) ? $rows : array(),
+                $loop_template,
+                $page_links,
                 isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0,
                 $custom_form_page_id
             );
+            $search_columns   = $search_reads['columns'];
+            $search_field_ids = $search_reads['field_ids'];
         }
     }
     $search_active = $search_enabled && $search_query !== '' && (!empty($search_field_ids) || !empty($search_columns));
@@ -2429,18 +2440,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             // Editor short-circuit: if the viewer can edit the custom form, they
             // see everything — no per-row audience filter needed.
             $edit_custom_form_access = false;
-            if ($viewer_filter_editor) {
-                if (defined('USER_ROLE') && USER_ROLE < 3) {
-                    $edit_custom_form_access = true;
-                } else {
-                    $custom_form_folder_id = db_value(
-                        "SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'"
-                    );
-                    if (function_exists('check_edit_access') && check_edit_access($custom_form_folder_id) === true) {
-                        $edit_custom_form_access = true;
-                    }
-                }
-            }
+            if ($viewer_filter_editor) $edit_custom_form_access = pg_sw_list_viewer_edits($custom_form_page_id);
 
             if (!$viewer_filter_editor || !$edit_custom_form_access) {
                 $clauses = array();

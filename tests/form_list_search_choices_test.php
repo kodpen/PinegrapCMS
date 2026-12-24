@@ -40,25 +40,62 @@ function test_form_list_search_choices_offer_what_is_searched()
 	}
 }
 
-// A visitor's search reads a column only where the list itself gives it.
+// A visitor's search reads a column only where the list itself shows it,
+// whoever may edit the records reads all of them.
 function test_form_list_search_reads_what_the_list_shows()
 {
 	$all = array('reference_code', 'submitted_form_id', 'submitter_name', 'submitter', 'order_number');
-	pg_assert_same(array(), pg_sw_list_search_shown($all, array('title' => true), false));
-	pg_assert_same(array('submitter_name'), pg_sw_list_search_shown($all, array('title' => true, 'submitter_name' => true), false));
-	pg_assert_same(array('reference_code'), pg_sw_list_search_shown($all, array('form_item_view' => true), true), 'a link that carries the code shows it');
-	pg_assert_same(array(), pg_sw_list_search_shown($all, array('form_item_view' => true), false), 'a readable address does not');
-	pg_assert_same(array(), pg_sw_list_search_shown($all, array('title' => true), true), 'no link, no code');
-	pg_assert_same($all, pg_sw_list_search_shown($all, array_fill_keys($all, true), false));
+	$reads = function ($shown, $code_linked = false, $edits = false) use ($all) {
+		return pg_sw_list_search_reads($all, array(), array_fill_keys($shown, true), $code_linked, $edits)['columns'];
+	};
+
+	pg_assert_same(array(), $reads(array('title')));
+	foreach ($all as $column) {
+		pg_assert_same(array($column), $reads(array('title', $column)), 'shown: ' . $column);
+	}
+	pg_assert_same(array('reference_code'), $reads(array('form_item_view'), true), 'a link that carries the code shows it');
+	pg_assert_same(array('reference_code'), $reads(array('__detail_url'), true));
+	pg_assert_same(array(), $reads(array('form_item_view'), false), 'a readable address does not');
+	pg_assert_same(array(), $reads(array('title'), true), 'no link, no code');
+	pg_assert_same($all, $reads(array(), false, true), 'whoever may edit the records');
+}
+
+// A field for office use only is searched for those who may edit the
+// records; any other field stays searched, shown or not.
+function test_form_list_search_reads_office_fields_for_editors()
+{
+	$fields = array(array('id' => '7', 'office_use_only' => '0'), array('id' => '8', 'office_use_only' => '1'));
+	pg_assert_same(array(7), pg_sw_list_search_reads(array(), $fields, array(), false, false)['field_ids']);
+	pg_assert_same(array(7), pg_sw_list_search_reads(array(), $fields, array('internal_note' => true), false, false)['field_ids'], 'shown or not');
+	pg_assert_same(array(7, 8), pg_sw_list_search_reads(array(), $fields, array(), false, true)['field_ids']);
+}
+
+// What the rows show: not a part a condition may leave out, nor the values
+// of a link that opens no page.
+function test_form_list_search_row_tokens()
+{
+	$tokens = function ($template, $links = array()) {
+		return array_keys(pg_sw_list_search_row_tokens($template, $links));
+	};
+	pg_assert_same(array('title', 'submitter'), $tokens('<p>^^title^^</p>^^submitter^^'));
+	pg_assert_same(array('title'), $tokens('^^title^^<!--pg-if:ab:3:is:eA-->^^submitter^^<!--pg-if:ab:4:is:eA-->^^x^^<!--/pg-if:ab:4--> ^^y^^<!--/pg-if:ab:3-->'));
+	pg_assert_same(array('title'), $tokens('^^title^^<!--pg-vis:has_filter_value:5-->^^submitter^^<!--/pg-vis:5-->'));
+	pg_assert_same(array('submitter'), $tokens('<!--pg-vis:has_records:5-->^^submitter^^<!--/pg-vis:5-->'), 'a row stands only where there are records');
+
+	$link = array('base' => '/members', 'params' => array(array('name' => 'who', 'token' => 'submitter')));
+	pg_assert_same(array('__page_link_0', 'submitter'), $tokens('^^__page_link_0^^', array('__page_link_0' => $link)));
+	pg_assert_same(array('__page_link_0'), $tokens('^^__page_link_0^^', array('__page_link_0' => array('base' => '') + $link)));
+	pg_assert_same(array('title'), $tokens('^^title^^', array('__page_link_0' => $link)), 'a link that is not drawn');
 }
 
 function test_form_list_search_choices_wiring()
 {
 	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$read = strpos($widgets, '$search_columns = pg_sw_list_search_columns(');
-	$kept = strpos($widgets, '$search_columns = pg_sw_list_search_allowed(');
+	$kept = strpos($widgets, 'pg_sw_list_search_visitor_reads(');
 	$used = strpos($widgets, 'pg_sw_list_search_record_sql($search_columns');
-	pg_assert_true($read !== false && $kept > $read && $used > $kept, 'the renderer keeps the allowed columns before it searches them');
+	pg_assert_true($read !== false && $kept > $read && $used > $kept, 'the renderer asks what this visitor may search before it searches');
+	pg_assert_same(2, substr_count($widgets, '= pg_sw_list_viewer_edits(') + substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php'), 'pg_sw_list_viewer_edits('), 'the search and the viewer filter ask the same reader who edits');
 
 	$answer = file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
 	pg_assert_contains("'search_columns' => pg_sw_list_search_choices(", $answer);

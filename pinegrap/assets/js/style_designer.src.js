@@ -46847,8 +46847,8 @@ const StyleDesigner = (function () {
                                 ? ('<div class="sd-sw-search-fields-list" style="display:flex;flex-direction:column;gap:1px;padding:2px 0">' +
                                    _searchFieldsRows +
                                    '</div>' +
-                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on what the search should match.')) +
-                                   (_searchCols.length ? ' ' + esc(_sdT('For visitors, the search reads the record\'s own details, such as the reference code or the sender, only where the list shows them. Staff can search all of them.')) : '') + '</div>')
+                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on what the search should match. Visitors find records by a form field also where the list does not show it, unless the field is set to staff only.')) +
+                                   (_searchCols.length ? ' ' + esc(_sdT('Of the record\'s own details, such as the reference code or the sender, a visitor\'s search reads only what the list shows. Those who may edit the form\'s records can search everything turned on here.')) : '') + '</div>')
                                 : '<div style="font-size:.7rem;color:#888;padding:4px">' + esc(_sdT('This form has no fields.')) + '</div>')
                         )
                     )

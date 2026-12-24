@@ -14548,7 +14548,7 @@
     "Turn on two-step verification": "İki adımlı doğrulamayı aç",
     "Turn on two-step verification before adding a passkey.": "Geçiş anahtarı eklemeden önce iki adımlı doğrulamayı açın.",
     "Turn on two-step verification first; a passkey then stands in for its code.": "Önce iki adımlı doğrulamayı açın; ardından geçiş anahtarı onun kodunun yerine geçer.",
-    "Turn on what the search should match.": "Aramanın eşleştireceği alanları açın.",
+    "Turn on what the search should match. Visitors find records by a form field also where the list does not show it, unless the field is set to staff only.": "Aramanın eşleştireceği alanları açın. Ziyaretçiler, liste göstermese de bir form alanıyla kayıt bulabilir; yalnızca personele açık alanlar bunun dışındadır.",
     "Turn on your new Orbit and choose Copy from another phone: messages, photos and apps come across over Wi-Fi or a cable, from Android or iPhone.": "Yeni Orbit'inizi açın ve Başka bir telefondan kopyala'yı seçin: mesajlar, fotoğraflar ve uygulamalar Wi-Fi ya da kabloyla, Android'den veya iPhone'dan aktarılır.",
     "Turn the sales and stock data of two hundred stores into reports the buyers use every week.": "İki yüz mağazanın satış ve stok verisini, satın almacıların her hafta kullandığı raporlara dönüştürün.",
     "Turn the sound on": "Sesi aç",

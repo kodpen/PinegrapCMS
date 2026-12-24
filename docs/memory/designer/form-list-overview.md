@@ -13,7 +13,7 @@ description: Start file of the form data list (form_list_view system widget) not
 - The newest record of each submitter: [[form-list-one-per-submitter]].
 
 ## What does its search box read?
-- The names "Searchable fields" offers, what a switch writes, for whom the record's columns are read: [[form-list-search-choices]].
+- The names "Searchable fields" offers, what a switch writes, for whom each is searched: [[form-list-search-choices]].
 - How a reference code, a number or a sender is matched: [[form-list-search-record-columns]].
 - What it says when nothing matched: [[form-list-search-empty]].
 

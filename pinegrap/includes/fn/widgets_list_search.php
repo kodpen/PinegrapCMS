@@ -58,56 +58,85 @@ function pg_sw_list_search_choices($form_field_names, $payment)
 }
 
 /**
- * The searched columns a list itself gives its visitor: those its rows
- * print, and the reference code when their links carry it. Pure.
+ * What a list's search reads for this visitor. Whoever may edit the form's
+ * records searches all that is named. For anybody else a column of the
+ * record is searched when the rows show it (the reference code also when
+ * their links carry it), and a field of the form unless it is for office use
+ * only. What is left out counts as never named. Pure.
  *
  * @param string[] $columns     pg_sw_list_search_columns()'s answer
- * @param array    $tokens      the identifiers the rows print, as keys
- * @param bool     $code_linked whether the link to the record holds its code
- * @return string[]
+ * @param array[]  $fields      the form's fields among the names: id,
+ *                              office_use_only
+ * @param array    $shown       the identifiers the rows show, as keys
+ * @param bool     $code_linked whether the link to a record holds its code
+ * @param bool     $edits       whether the visitor may edit the records
+ * @return array{columns:string[],field_ids:int[]}
  */
-function pg_sw_list_search_shown($columns, $tokens, $code_linked)
+function pg_sw_list_search_reads($columns, $fields, $shown, $code_linked, $edits)
 {
-    $shown = array();
+    $links = $code_linked && (isset($shown['form_item_view']) || isset($shown['__detail_url']));
+    $reads = array('columns' => array(), 'field_ids' => array());
     foreach ($columns as $column) {
-        if (isset($tokens[$column])
-            || ($column === 'reference_code' && $code_linked && (isset($tokens['form_item_view']) || isset($tokens['__detail_url'])))
-        ) {
-            $shown[] = $column;
-        }
+        if ($edits || isset($shown[$column]) || ($column === 'reference_code' && $links)) $reads['columns'][] = $column;
+    }
+    foreach ($fields as $field) {
+        if ($edits || empty($field['office_use_only'])) $reads['field_ids'][] = (int)$field['id'];
     }
 
-    return $shown;
+    return $reads;
 }
 
 /**
- * The record columns this visitor's search reads: all of them for staff, for
- * whoever may edit the form and on a page in a private folder, otherwise
- * those the list shows (pg_sw_list_search_shown()).
+ * The identifiers a list's rows show whoever sees the row, as keys: those of
+ * the row template outside parts that a condition may leave out, and those a
+ * drawn link to another page carries. Pure.
+ *
+ * @param string $template the row template, its conditions marked
+ * @param array  $links    pg_sw_page_link_bindings(), resolved
+ * @return array
+ */
+function pg_sw_list_search_row_tokens($template, $links)
+{
+    $template = preg_replace(array(
+        '/<!--pg-vis:(?!has_records:)[a-z0-9_]+:(\d+)-->.*?<!--\/pg-vis:\1-->/s',
+        '/<!--pg-if:([^:]+):(\d+):.*?-->.*?<!--\/pg-if:\1:\2-->/s',
+    ), '', (string)$template);
+    if (!is_string($template)) return array();
+
+    $tokens = pg_sw_template_tokens($template);
+    $drawn  = array();
+    foreach ((array)$links as $token => $link) {
+        if (isset($tokens[$token]) && !empty($link['base'])) $drawn[] = $link;
+    }
+
+    return $tokens + pg_sw_page_link_tokens($drawn);
+}
+
+/**
+ * pg_sw_list_search_reads() for the visitor of this request.
  *
  * @param string[] $columns             pg_sw_list_search_columns()'s answer
- * @param array    $tokens              the identifiers the rows print, as keys
+ * @param array[]  $fields              the form's fields among the names
+ * @param string   $template            the list's row template
+ * @param array    $links               the template's links to other pages
  * @param int      $detail_page_id      the list's detail page
  * @param int      $custom_form_page_id the list's form
- * @return string[]
+ * @return array{columns:string[],field_ids:int[]}
  */
-function pg_sw_list_search_allowed($columns, $tokens, $detail_page_id, $custom_form_page_id)
+function pg_sw_list_search_visitor_reads($columns, $fields, $template, $links, $detail_page_id, $custom_form_page_id)
 {
-    if (!$columns) return array();
-
     $viewer = pg_preview_as_viewer();
-    if (!$viewer['preview'] && $viewer['signed_in']) {
-        if ($viewer['role'] !== null && (int)$viewer['role'] < 3) return $columns;
-        $folder_id = (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$custom_form_page_id . "'");
-        if ($folder_id > 0 && check_edit_access($folder_id) === true) return $columns;
+    $edits  = $viewer['signed_in'] && !$viewer['preview'] && pg_sw_list_viewer_edits($custom_form_page_id);
+    $shown  = array();
+    $target = array('page_name' => '', 'pretty' => false);
+    if ($columns && !$edits) {
+        $shown = pg_sw_list_search_row_tokens($template, $links);
+        // A name the form's own field answers to shows that field, not the column.
+        foreach (pg_sw_form_yields($shown, $custom_form_page_id) as $name) unset($shown[$name]);
+        $target = pg_sw_list_detail_target($detail_page_id, $custom_form_page_id);
     }
-    if (pg_sw_feed_page_access(_pg_sw_current_page_id()) === 'private') return $columns;
 
-    // A name the form's own field answers to prints that field, not the column.
-    foreach (pg_sw_form_yields($tokens, $custom_form_page_id) as $name) unset($tokens[$name]);
-    $target = pg_sw_list_detail_target($detail_page_id, $custom_form_page_id);
-
-    return pg_sw_list_search_shown($columns, $tokens, $target['page_name'] !== '' && !$target['pretty']);
+    return pg_sw_list_search_reads($columns, $fields, $shown, $target['page_name'] !== '' && !$target['pretty'], $edits);
 }
 
 /**
