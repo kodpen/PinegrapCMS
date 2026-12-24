@@ -189,9 +189,10 @@ function api_order_payment_decide($row, $params, $currency) {
 // mail), marketplace (its buyer is told by the marketplace), still_awaiting
 // (the order waits for another payment, so no mail goes out yet) or none (no
 // address to write to, or the site has no sender address). $row is the order
-// before the record. The rule is the mail's own (pg_order_paid_mail_amount()),
-// asked about the order as the record leaves it. Pure.
-function api_order_payment_notice($row, $part, $sender) {
+// before the record, $to where its mails go (pg_order_mail_address()). The rule
+// is the mail's own (pg_order_paid_mail_amount()), asked about the order as the
+// record leaves it. Pure.
+function api_order_payment_notice($row, $part, $sender, $to) {
 
 	if (!pg_order_cancellation_mails_customer($row)) {
 
@@ -219,9 +220,7 @@ function api_order_payment_notice($row, $part, $sender) {
 
 	}
 
-	$address = isset($row['billing_email_address']) ? (string)$row['billing_email_address'] : '';
-
-	return ((strpos($address, '@') !== false) && ((string)$sender !== '')) ? 'email' : 'none';
+	return (((string)$to !== '') && ((string)$sender !== '')) ? 'email' : 'none';
 
 }
 
@@ -332,7 +331,7 @@ function api_orders_payment_record($params) {
 			$recording,
 			$recording ? $decision['awaited'] : null,
 			api_order_payment_awaited($after),
-			$recording ? api_order_payment_notice($row, $decision['awaited']['part'], $sender) : 'nothing_new',
+			$recording ? api_order_payment_notice($row, $decision['awaited']['part'], $sender, pg_order_mail_address($id)) : 'nothing_new',
 			$currency));
 
 	}
@@ -367,7 +366,7 @@ function api_orders_payment_record($params) {
 
 		if ($changed) {
 
-			$notice = api_order_payment_notice($row, $decision['awaited']['part'], $sender);
+			$notice = api_order_payment_notice($row, $decision['awaited']['part'], $sender, pg_order_mail_address($id));
 
 			log_activity(lang(array(
 				'string' => 'The payment of order ({var:1}) was recorded through the API by the application {var:2} (key {var:3}).',

@@ -1295,6 +1295,17 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     $contact_id = $context['contact_id'];
     $billing_email_address = $order['billing_email_address'];
 
+    // Where the order's own e-mails go: the address just typed at the
+    // checkout. A renewal carries the one of its first order, which may be
+    // years old, so it asks for the customer's of today.
+    $mail_address = $billing_email_address;
+
+    if (!empty($context['renewal'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+        $mail_address = pg_order_mail_address($order_id);
+        $mail_address = ($mail_address !== '') ? $mail_address : $billing_email_address;
+    }
+
     // Only the request that completed the order uses the key code, redeems
     // the gift cards (a shortfall is e-mailed to the store) and writes the
     // affiliate's commission.
@@ -1348,8 +1359,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // keeps its language.
     $customer_language = pg_order_complete_customer_language($context);
 
-    pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $billing_email_address) {
-        pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $billing_email_address, is_array($context['new_account']) ? $context['new_account'] : array());
+    pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $mail_address) {
+        pg_order_complete_receipt($order_id, $order_number, $context['receipt'], $mail_address, is_array($context['new_account']) ? $context['new_account'] : array());
     });
 
     // Each recipient's ship and delivery dates, and the address book of an
@@ -1362,8 +1373,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // What each line does, and the reward points and contact groups the
     // lines collect. The lines' e-mails (gift cards, form answers, the
     // product's page) speak the receipt's language.
-    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $billing_email_address) {
-        $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
+    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $mail_address) {
+        $collected = pg_order_complete_lines($order_id, $context['lines'], array('billing_email_address' => $mail_address) + $order + array(
             'total' => $values['total'],
             'order_number' => $order_number,
             'order_date' => $values['order_date'],
@@ -1376,7 +1387,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
         // The tickets the lines made go out in a mail of their own, after the
         // order's confirmation: one signed link to the tickets page.
-        pg_event_tickets_order_mail($order_id, $order_number, $billing_email_address, $order['billing_first_name'], $collected['tickets']);
+        pg_event_tickets_order_mail($order_id, $order_number, $mail_address, $order['billing_first_name'], $collected['tickets']);
 
         return $collected;
     });
@@ -1390,8 +1401,8 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // reaches the program's goal.
     $member_contact_id = pg_order_rights_contact_id($user_id, $contact_id);
 
-    $rewarded = pg_tr_in_language($customer_language, function () use ($user_id, $member_contact_id, $collected, $order_number, $billing_email_address) {
-        return pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $billing_email_address);
+    $rewarded = pg_tr_in_language($customer_language, function () use ($user_id, $member_contact_id, $collected, $order_number, $mail_address) {
+        return pg_order_complete_rewards($user_id, $member_contact_id, $collected['reward_points'], $order_number, $mail_address);
     });
 
     if ($rewarded) {

@@ -382,6 +382,12 @@ function erp_invoice_refresh_paid($invoice_id)
         if (is_array($order_row) && (((string) $order_row['payment_method'] === 'Offline Payment') || pg_order_card_by_hand($order_row))) {
             pg_order_mark_paid($order_id, 0);
         }
+
+        // A counter sale has no payment method and its paid_at stays 0: the
+        // receipt that closes its own invoice is the payment it waited for.
+        if (((string) $invoice['status'] !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
+            pg_order_paid_mail($order_id);
+        }
     }
 
     // The way back: a cancelled receipt, a removed allocation or a bounced
