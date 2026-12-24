@@ -167,3 +167,35 @@ function test_off_sale_price_shield_asks_of_what_it_closed()
 	off_sale_doors_test_in_order(off_sale_doors_test_body('/includes/fn/sales_watch.php', 'pg_sales_watch_price_check'),
 		array('api_products_set_enabled($id, false', "\$plan['close'] = array_keys(\$closed)", "pg_product_off_sale_facts(\$plan['close'])", 'pg_ops_alert('), 'the shield');
 }
+
+/* --------------------------------------------------------- supplier feeds */
+
+function test_off_sale_supplier_feed_report()
+{
+	$facts = pg_product_off_sale_facts_kept(off_sale_doors_test_facts(array(4 => 'Tea', 5 => 'Cup'), 2));
+	$detail = pg_supplier_feed_detail_add('', array(array('line' => 'A', 'reason' => 'No buy price')), 500, null, $facts);
+
+	pg_assert_same('2 products go on being sold: Tea, Cup. Still sold in the bundle Tea set. 3 subscriptions go on renewing them.', pg_supplier_feed_detail_still_sold($detail, false));
+
+	// A line added later does not lose it, nor does it lose the lines.
+	$later = json_decode(pg_supplier_feed_detail_add($detail, array(array('line' => 'B', 'reason' => 'x')), 500), true);
+	pg_assert_same(2, count($later['failed']));
+	pg_assert_same(2, $later['still_sold']['products']);
+
+	pg_assert_same('{"reason":"","failed":[]}', pg_supplier_feed_detail_add('', array(), 500), 'nothing to say, nothing kept');
+	pg_assert_same('', pg_supplier_feed_detail_still_sold('an old reason'));
+	pg_assert_same('', pg_supplier_feed_detail_still_sold(null));
+
+	$run = array('kind' => 0, 'status' => 1, 'started_at' => 1700000000, 'records' => 5, 'changed' => 0, 'closed' => 2, 'reopened' => 0, 'held' => 0, 'failed' => 0, 'detail' => $detail);
+	pg_assert_contains('edit_product.php?id=9">Tea set</a>.', pg_supplier_feed_runs_drawer_html(array($run)));
+}
+
+function test_off_sale_supplier_feed_keeps_what_it_switched_off()
+{
+	$file = '/includes/fn/supplier_feed_sync.php';
+
+	pg_assert_contains("&& !\$plan['enable']) { \$state['taken_off'][] = \$product_id;", off_sale_doors_test_body($file, 'pg_supplier_feed_item_write'));
+	pg_assert_contains('pg_supplier_feed_still_sold_keep($state)', off_sale_doors_test_body($file, 'pg_supplier_feed_apply_chunk'));
+	pg_assert_contains('pg_supplier_feed_still_sold_keep($state)', off_sale_doors_test_body($file, 'pg_supplier_feed_close_chunk'));
+	pg_assert_contains('($status > 0) ? pg_supplier_feed_still_sold($state)', off_sale_doors_test_body($file, 'pg_supplier_feed_run_write'), 'a run a brake stopped tells it too');
+}
