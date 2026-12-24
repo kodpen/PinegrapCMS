@@ -295,6 +295,37 @@ function pg_cron_due_again_noted($name = null)
 }
 
 /**
+ * One batch of a job that writes the repeats that have come due (repeating
+ * invoices, repeating expenses). A repeat that fails keeps its date and so
+ * stays first in the list: a batch taken up by such repeats alone is taken
+ * again further down. 'more' says that repeats are left which the next batch
+ * can write; what only fails waits for the next day.
+ *
+ * @param callable $run Given the most repeats to read; answers the counts
+ *                      'written' and 'skipped' and the list 'errors'.
+ * @param callable $waiting How many repeats are due now.
+ * @param int $batch
+ * @return array{written: int, skipped: int, errors: array<int,string>, more: bool}
+ */
+function pg_cron_due_batch($run, $waiting, $batch = 50)
+{
+    $batch = max(1, (int) $batch);
+    $limit = $batch;
+
+    do {
+        $result = $run($limit);
+        $done = (int) $result['written'] + (int) $result['skipped'];
+        $failed = count($result['errors']);
+        $blocked = ($done === 0) && ($failed >= $limit);
+        $limit += $batch;
+    } while ($blocked);
+
+    $result['more'] = ($done > 0) && ((int) $waiting() > $failed);
+
+    return $result;
+}
+
+/**
  * Last completion time per job, keyed by job name.
  *
  * Returns null — not an empty array — when the table does not exist yet, so a
