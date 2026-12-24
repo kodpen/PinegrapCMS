@@ -76,7 +76,7 @@ function db($sql) {
 		if ($touched) { $inbox[$m[1]]['created_at'] = time(); }
 	} elseif (preg_match("/UPDATE ws_inbox SET read_at = '\d+' WHERE user_id (?:IN \(([\d,]+)\)|= '(\d+)').*message_id = '(\d+)'/s", $sql, $m)) {
 		$touched = 0;
-		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && ($row['kind'] === 'mail_unheld') && ($row['message_id'] == $m[3])) { $inbox[$id]['read_at'] = time(); $touched++; } }
+		foreach ($inbox as $id => $row) { if (in_array((string) $row['user_id'], explode(',', $m[1] . $m[2]), true) && (($row['kind'] === 'mail_unheld') ? ($row['message_id'] == $m[3]) : (($row['kind'] === 'mail_customer') && (strpos($sql, "kind = 'mail_customer' AND message_id IN (SELECT message_id FROM ws_mail_items WHERE conversation_id = '40')") !== false)))) { $inbox[$id]['read_at'] = time(); $touched++; } }
 	} elseif (preg_match("/INSERT INTO ws_inbox .*VALUES \('(\d+)', '(\w+)', '\d+', '(\d+)'/s", $sql, $m)) {
 		$inbox[$next] = array('id' => $next, 'user_id' => (int) $m[1], 'kind' => $m[2], 'message_id' => (int) $m[3], 'read_at' => 0, 'created_at' => time());
 		$next++;
@@ -135,7 +135,10 @@ function test_workspace_mail_unheld_holder_alone()
 	$run = workspace_mail_unheld_test_run(<<<'PHP'
 $conversation['assignee_id'] = 2;
 $out['held'] = array(tell(), lines(), $queue);
+ws_mail_notice_read(2, 40);
+$out['opened'] = lines();
 $inbox = array(); $queue = array();
+$out['automatic'] = array(tell(array('automatic' => true)), lines(), $queue);
 $out['given'] = array(tell(array('ruled' => 'assign'), true), lines());
 $conversation['assignee_id'] = 7;
 $out['outside'] = array(tell(), lines());
@@ -147,6 +150,8 @@ PHP
 	}
 
 	pg_assert_same(array(array(2), array('2 mail_customer 101'), array('2 +5000')), $run['held'] ?? null, 'a holder in quiet hours: nobody else is woken');
+	pg_assert_same(array('2 mail_customer 101 read'), $run['opened'] ?? null, 'opened on the Incoming e-mail screen: read there, not only in its channel');
+	pg_assert_same(array(array(), array(), array()), $run['automatic'] ?? null, 'an automatic answer or a mail from an address nobody reads is no customer writing');
 	pg_assert_same(array(array(), array()), $run['given'] ?? null, 'a rule gave it: told as given');
 	pg_assert_same(array(array(1, 2), array('1 mail_unheld 100', '2 mail_unheld 100')), $run['outside'] ?? null, 'a holder who can no longer open the channel');
 }

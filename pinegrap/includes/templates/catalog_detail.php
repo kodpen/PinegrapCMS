@@ -45,6 +45,8 @@ if (!defined('PG_INIT_LOADED')) {
 				</div>
 				<?php endif ?>
 				<div class="price"><?=$price_info?></div>
+				<?php // Always printed: the attribute system writes the chosen product's pre-order note into it. ?>
+				<div class="preorder_label" style="font-weight: bold"><?=h($preorder_label)?></div>
 				<?php
 					// If there are products that are allowed to be added to the cart,
 					

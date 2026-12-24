@@ -5200,9 +5200,10 @@ function pg_civ_layout_flags($orderable, $attr_count, $product_count, $multi_rec
  * @param string $short_description
  * @param string $price_html            the price as shown (markup)
  * @param string $out_of_stock_message  rich text, '' while in stock
+ * @param string $preorder_label        pg_preorder_label(), '' when it ships now
  * @return string
  */
-function pg_civ_product_line($short_description, $price_html, $out_of_stock_message = '')
+function pg_civ_product_line($short_description, $price_html, $out_of_stock_message = '', $preorder_label = '')
 {
     $line = h((string)$short_description) . ' (' . (string)$price_html . ')';
     $words = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$out_of_stock_message), ENT_QUOTES, 'UTF-8')));
@@ -5210,7 +5211,7 @@ function pg_civ_product_line($short_description, $price_html, $out_of_stock_mess
         if (mb_strlen($words, 'UTF-8') > 50) $words = mb_substr($words, 0, 50, 'UTF-8') . '...';
         $line .= ' - ' . h($words);
     }
-    return $line;
+    return $line . h(pg_preorder_list_text($preorder_label));
 }
 
 // The products of a group shown without a choice (none can be ordered),
@@ -5319,8 +5320,8 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
     $choices = array();
     foreach ($products as $vp) {
         $out = ($vp['out_of_stock'] === '1') ? (string)$vp['out_of_stock_message'] : '';
-        $lines[] = pg_civ_product_line($vp['short_description'], $vp['price_formatted'], $out);
-        $text = pg_civ_product_line($vp['short_description'], pg_visitor_money_text((int)$vp['price_cents'] / 100, $currency_symbol), $out);
+        $lines[] = pg_civ_product_line($vp['short_description'], $vp['price_formatted'], $out, $vp['preorder_label'] ?? '');
+        $text = pg_civ_product_line($vp['short_description'], pg_visitor_money_text((int)$vp['price_cents'] / 100, $currency_symbol), $out, $vp['preorder_label'] ?? '');
         $choices[(int)$vp['id']] = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
     }
     $own = $lines ? $lines[0] : '';
@@ -5328,7 +5329,7 @@ function _civ_layout_values($p, array $products, array $cfg, $back_url, $currenc
         $disc = function_exists('get_discounted_product_prices') ? (array)get_discounted_product_prices() : array();
         $cents = isset($disc[(int)$p['id']]) ? (int)$disc[(int)$p['id']] : (int)$p['price'];
         $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
-        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out);
+        $own = pg_civ_product_line(pg_product_store_name($p['short_description'], $p['name'] ?? ''), _civ_price_shown((int)$p['price'], $cents, $currency_symbol), $out, pg_preorder_label($p, pg_preorder_today()));
         $lines = array($own);
     }
     $label = function ($key, $default) use ($cfg) {
