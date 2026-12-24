@@ -840,3 +840,20 @@ function test_currency_step_expense_preview()
 		pg_assert_same(array($booked['net'], $booked['tax']), $shown[$index] ?? null, json_encode($case));
 	}
 }
+
+// A repeating expense typed before tax, as the cash forecast counts it: what
+// the repeat will book.
+function test_currency_step_cash_forecast_expense()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash_forecast.php');
+	$row = array('amount' => '199900', 'includes_tax' => '0', 'tax_rate' => '8.000');
+
+	foreach (array('JPY' => 215900, 'krw' => 215900, 'USD' => 215892, 'EUR' => 215892, 'KWD' => 215892) as $code => $gross) {
+		pg_assert_same($gross, erp_cash_forecast_expense_gross(array('currency' => $code) + $row), $code);
+		pg_assert_same($gross, erp_expense_figures(199900, false, 8, null, pg_currency_minor_step($code))['total'], $code . ' as booked');
+	}
+
+	pg_assert_same(215946, erp_cash_forecast_expense_gross(array('amount' => '199950', 'currency' => 'JPY') + $row), 'an amount typed in hundredths');
+	pg_assert_same(199900, erp_cash_forecast_expense_gross(array('includes_tax' => '1', 'currency' => 'JPY') + $row), 'the tax is in it');
+}
