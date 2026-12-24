@@ -615,6 +615,21 @@ function ws_agent_change_undo($viewer, $change_id)
         $values['__opt_in'] = $opt_in_plan;
     }
 
+    // The cancelled dates a moved event lost are cancelled again with it.
+    if (($type === 'calendar_event') && ($reverse['action'] !== 'delete')) {
+        $dates_back = ws_change_calendar_event_dates_back(json_decode((string) $change['fields'], true), (array) $laid['record']);
+
+        if ($dates_back === false) {
+            $release();
+
+            return $fail(lang('The record changed after this change, so it cannot be undone.'));
+        }
+
+        if ($dates_back !== null) {
+            $values['__dates_back'] = $dates_back;
+        }
+    }
+
     $done = ($type === 'own_plan')
         ? ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values)
         : ws_change_write($viewer, $type, $reverse['action'], $laid['record'], $values, false);
