@@ -6788,25 +6788,9 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
     $live_name     = ws_flow_records_live_field($filters);
     $live_field_id = ws_flow_records_live_field_id($form_page_id, $live_name);
     $live_rules    = ($live_field_id > 0) ? ws_flow_records_live_rules($filters, $live_name) : array();
-    $limit         = pg_sw_form_feed_limit($extra);
-    if ($live_field_id > 0) {
-        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
-    }
-
-    $records = pg_sw_form_feed_newest(db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra)), $live_rules, $limit);
-
-    // Every record of the right 50 is among the 50 sent last or, of those
-    // sent before them, the 50 that went live last: the second lot is asked
-    // only when the first is full.
-    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
-    if ($planned_from !== '') {
-        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
-        $planned = array_column((array)db_items(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
-        if ($planned) {
-            $planned = db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, pg_sw_form_feed_planned_extra($extra, $planned)));
-            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
-        }
-    }
+    $records       = pg_sw_form_feed_rows($extra, $live_field_id, $live_rules, function ($extra) use ($form_page_id, $filter_clause) {
+        return db_items(pg_sw_form_feed_pick_sql($form_page_id, $filter_clause, $extra));
+    });
 
     return array(
         'records'          => $records,
@@ -6818,6 +6802,37 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
         'filter_clause'    => $filter_clause,
         'filters'          => $filters,
     );
+}
+
+// The rows of a form feed's pick, designed or classic (get_page.php), dated
+// and in order (pg_sw_form_feed_newest()). $read runs the list's own query,
+// its filters on, with the `select`, `where`, `order` and `limit` of the
+// $extra it is given. $live_field_id is the date field the filters hold to
+// now and $live_rules its rules; 0 and none ask the one query, unchanged.
+// $ids reads the ids of the records planned ahead, db_items() by default.
+function pg_sw_form_feed_rows($extra, $live_field_id, $live_rules, $read, $ids = 'db_items')
+{
+    $limit = pg_sw_form_feed_limit($extra);
+    if ($live_field_id > 0) {
+        $extra['select'] = (isset($extra['select']) ? (string)$extra['select'] : '') . pg_sw_form_feed_live_select($live_field_id);
+    }
+
+    $records = pg_sw_form_feed_newest($read($extra), $live_rules, $limit);
+
+    // Every record of the right 50 is among the 50 sent last or, of those
+    // sent before them, the 50 that went live last: the second lot is asked
+    // only when the first is full.
+    $planned_from = ($live_field_id > 0) ? pg_sw_form_feed_planned_from($records, $limit) : '';
+    if ($planned_from !== '') {
+        $sent    = min(array_map('intval', array_column($records, 'submitted_timestamp')));
+        $planned = array_column((array)$ids(pg_sw_form_feed_planned_sql($live_field_id, $planned_from, $sent)), 'id');
+        if ($planned) {
+            $planned = $read(pg_sw_form_feed_planned_extra($extra, $planned));
+            $records = pg_sw_form_feed_newest(array_merge($records, (array)$planned), $live_rules, $limit);
+        }
+    }
+
+    return $records;
 }
 
 // How many records a feed's pick gives: 50, or the `limit` of $extra. Pure.
