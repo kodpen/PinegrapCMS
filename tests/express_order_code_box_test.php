@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the offer code box of the designed Express Order. It was drawn
- * empty although the order held a code, and the empty box, sent with the
- * purchase button, took the offer off.
+ * Tests for an offer code box of the designed Express Order that comes back
+ * as the page drew it. A checkout open while the code was taken in another
+ * tab, or a design's own box nobody fills, sent an empty box with the
+ * purchase, and it took the order's code and its discount off.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,18 +33,6 @@ function test_express_order_code_untouched()
 	pg_assert_false(pg_express_order_code_untouched('YAZ', null), 'a page that does not say what it drew');
 	pg_assert_false(pg_express_order_code_untouched(array('YAZ'), 'YAZ'), 'a list is no code');
 	pg_assert_false(pg_express_order_code_untouched('', array('')), 'a list says nothing');
-}
-
-// The billing prefill reads the code from the order, before the first submit
-// only.
-function test_express_order_fills_the_code()
-{
-	$source = pg_test_function_source('_eo_prefill_billing_fields');
-	$gate = strpos($source, 'if ($lf->prefill()) {');
-	$fill = strpos($source, "\$lf->assign_field_value('special_offer_code', (string)(\$order['special_offer_code'] ?? ''));");
-
-	pg_assert_true(strpos($source, 'referral_source_code, special_offer_code') !== false, 'read from the order');
-	pg_assert_true(($gate !== false) && ($fill !== false) && ($gate < $fill), 'filled before the first submit only');
 }
 
 // The page says which code it drew, and the untouched box is set aside before

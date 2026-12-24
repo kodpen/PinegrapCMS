@@ -4238,12 +4238,6 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
         if ($lf->field_in_session($f)) continue;
         if (!empty($order[$f])) $lf->assign_field_value($f, (string)$order[$f]);
     }
-    // The offer code the order holds. Until the visitor's first submit only:
-    // after it an empty box is one they emptied. Drawn empty beside a code of
-    // the order, the box took the offer off at the purchase.
-    if ($lf->prefill()) {
-        $lf->assign_field_value('special_offer_code', (string)($order['special_offer_code'] ?? ''));
-    }
     if (!$lf->field_in_session('referral_source')) {
         $rs = '';
         if (!empty($order['referral_source_code']))   $rs = (string)$order['referral_source_code'];

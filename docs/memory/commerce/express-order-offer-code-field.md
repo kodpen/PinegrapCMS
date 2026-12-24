@@ -1,6 +1,6 @@
 ---
 name: express-order-offer-code-field
-description: Express Order widget: the Special Offer Code box: its lost field style (#18348), it shows the code of the order and an untouched one takes none off (#19629); which boxes start filled
+description: Express Order widget: the Special Offer Code box: its lost field style (#18348), one that comes back as it was drawn takes no code off (#19629); which boxes start filled
 module: widgets_express_order
 ---
 
@@ -16,11 +16,8 @@ module: widgets_express_order
 - `_eo_apply_field_bindings()` gives the field `form-control` as the page is drawn when its saved class is the boolean `false`, which only that default layout wrote. The saved tree is not changed, so the editor's canvas shows the bare field until a class is typed or the default layout is loaded again.
 - A class the layout sets, or one emptied by hand (a string), stays as it is.
 
-## Does the box show the code the order holds? (#19629)
-- Yes. `_eo_prefill_billing_fields()` puts `orders.special_offer_code` into the form until the buyer's first submit; after that what they typed or emptied stands.
-- Before, it was drawn empty beside a code of the order, and the purchase button read the empty box as a code taken off (`express-order-code-with-purchase.md`): the page came back at the full price.
-
-## How is a box the buyer emptied told from one nobody touched?
+## How is a box the buyer emptied told from one nobody touched? (#19629)
+- The box is filled from the order at every drawing (`_eo_prefill_offer_code()`, `express-order-code-with-purchase.md`); that alone leaves a checkout open while the code is taken in another tab, whose empty box took the code off at the purchase.
 - The widget posts `special_offer_code_drawn`: the order's code when the page was drawn, '' when the design has no box the server fills. `pg_express_order_code_untouched()` (pure): a box that comes back equal to it is set aside before anything reads it, so a code taken in another tab stays and a design's own empty box clears nothing.
 - The classic page sends no such field and is read as before.
 
