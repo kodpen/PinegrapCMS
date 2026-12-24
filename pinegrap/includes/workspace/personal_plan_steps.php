@@ -348,6 +348,223 @@ function ws_personal_plan_steps_save($viewer, $plan_id, $steps, $known = null)
 }
 
 /**
+ * The plans' table, for the kind of change that writes a plan
+ * (ai_plan_kinds.php): every other read of it starts from the gate.
+ *
+ * @return string
+ */
+function ws_personal_plan_table()
+{
+    return 'ws_personal_plans';
+}
+
+/**
+ * Whether the viewer may add a plan (id 0: a member) or change this one: its
+ * owner alone, by the module's own gate.
+ *
+ * @param array $viewer
+ * @param int   $plan_id
+ * @return bool
+ */
+function ws_personal_plan_is_own($viewer, $plan_id)
+{
+    if (empty($viewer['member']) || !ws_personal_plans_ready()) {
+        return false;
+    }
+
+    $plan = ((int) $plan_id > 0) ? ws_personal_plan((int) $viewer['id'], (int) $plan_id) : null;
+
+    return ((int) $plan_id <= 0) || ($plan && ws_personal_plan_can_edit((int) $viewer['id'], $plan));
+}
+
+/**
+ * The steps sent laid over the ones the plan has. Pure. What a step sent by
+ * its id leaves out (title, day, done) stays as it was, one that follows a
+ * task keeps the task's mark; an id the plan does not have is a new step. A
+ * step left out of the list is a removal (ws_personal_plan_steps_removed()).
+ *
+ * @param mixed   $sent    list of id, title, day, done, or its JSON
+ * @param array[] $current ws_personal_plan_steps_state() of the plan
+ * @return array ws_personal_plan_steps_clean(): error, or steps, each with
+ *               task_id where it is tied
+ */
+function ws_personal_plan_steps_laid($sent, $current)
+{
+    $sent = is_string($sent) ? json_decode($sent, true) : $sent;
+    $have = array_column((array) $current, null, 'id');
+    $taken = array();
+    $laid = array();
+
+    foreach ((array) $sent as $step) {
+        if (!is_array($step)) {
+            continue;
+        }
+
+        $id = (is_scalar($step['id'] ?? null) && ctype_digit((string) $step['id'])) ? (int) $step['id'] : 0;
+        $old = isset($taken[$id]) ? null : ($have[$id] ?? null);
+        $taken[$id] = true;
+
+        foreach (array('title', 'day', 'done') as $name) {
+            $step[$name] = $step[$name] ?? ($old[$name] ?? '');
+        }
+
+        if (is_string($step['done']) && (strtolower(trim($step['done'])) === 'false')) {
+            $step['done'] = false;
+        }
+
+        $step['id'] = $old ? $id : 0;
+        $step['done'] = !empty($old['follows']) ? $old['done'] : $step['done'];
+        $laid[] = $step;
+    }
+
+    $clean = ws_personal_plan_steps_clean($laid);
+
+    if (isset($clean['error'])) {
+        return $clean;
+    }
+
+    return array('steps' => ws_personal_plan_steps_kept($clean['steps'], $current));
+}
+
+/**
+ * Steps as a proposed change keeps them: id, title, day, done, and the task
+ * of a step that is tied to one the reader sees. Pure.
+ *
+ * @param array[] $steps
+ * @param array[] $state ws_personal_plan_steps_state()
+ * @return array[]
+ */
+function ws_personal_plan_steps_kept($steps, $state)
+{
+    $tasks = array_filter(array_column((array) $state, 'task_id', 'id'));
+
+    return array_map(function ($step) use ($tasks) {
+        $kept = array('id' => (int) $step['id'], 'title' => (string) $step['title'], 'day' => (string) $step['day'], 'done' => (bool) $step['done']);
+
+        return isset($tasks[$kept['id']]) ? $kept + array('task_id' => (int) $tasks[$kept['id']]) : $kept;
+    }, array_values((array) $steps));
+}
+
+/**
+ * The ids a list of steps leaves out of the plan's. Pure.
+ *
+ * @param array[] $steps
+ * @param array[] $current
+ * @return int[]
+ */
+function ws_personal_plan_steps_removed($steps, $current)
+{
+    return array_values(array_diff(array_map('intval', array_column((array) $current, 'id')), array_map('intval', array_column((array) $steps, 'id'))));
+}
+
+/**
+ * Why a plan with its roadmap may not be saved, asked before either is
+ * written: the plan's own checks as ws_personal_plan_save() makes them, then
+ * the steps'. The API's route and the assistant's change both ask it.
+ *
+ * @param array      $viewer
+ * @param array      $data  ws_personal_plan_clean()'s input
+ * @param array|null $plan  the plan row changed, null for a new one
+ * @param mixed      $steps the whole roadmap; null leaves it as it is
+ * @return string why not, or ''
+ */
+function ws_personal_plan_write_check($viewer, $data, $plan = null, $steps = null)
+{
+    $clean = ws_personal_plan_clean($data);
+
+    if (isset($clean['error'])) {
+        return (string) $clean['error'];
+    }
+
+    $rule = array();
+
+    // A write that does not send the rule keeps the plan's own.
+    if (ws_personal_plan_repeat_ready()) {
+        $rule = ws_personal_plan_repeat_clean($clean, array_key_exists('repeat', $data) ? $data : ($plan ? ws_personal_plan_repeat_present($plan) : array()));
+
+        if (isset($rule['error'])) {
+            return (string) $rule['error'];
+        }
+    }
+
+    $removed = array();
+
+    if ($steps !== null) {
+        $current = $plan ? (array) (ws_personal_plan_roadmap($viewer, (int) $plan['id'])['steps'] ?? array()) : array();
+        $laid = ws_personal_plan_steps_laid($steps, $current);
+
+        if (isset($laid['error'])) {
+            return (string) $laid['error'];
+        }
+
+        if (!empty($laid['steps']) && (!empty($rule['repeat_frequency']) || ((string) ($data['mode'] ?? '') !== ''))) {
+            return lang('A repeating plan has no roadmap.');
+        }
+
+        $removed = ws_personal_plan_steps_removed($laid['steps'], $current);
+    }
+
+    return (string) ws_personal_plan_save_check((int) $viewer['id'], $clean, $rule, $plan ? (int) $plan['id'] : 0, $removed);
+}
+
+/**
+ * Saves a plan and its roadmap in one go, through ws_personal_plan_save()
+ * and ws_personal_plan_steps_save(): nothing is written of a plan whose
+ * steps are refused.
+ *
+ * @param array $viewer
+ * @param array $data    ws_personal_plan_clean()'s input
+ * @param int   $plan_id 0 for a new plan
+ * @param mixed $steps   the whole roadmap; null leaves it as it is
+ * @return array ok, plan (its owner's view), roadmap; or error
+ */
+function ws_personal_plan_write($viewer, $data, $plan_id = 0, $steps = null)
+{
+    $user_id = (int) $viewer['id'];
+    $plan_id = (int) $plan_id;
+    $plan = ($plan_id > 0) ? ws_personal_plan($user_id, $plan_id) : null;
+
+    if (($plan_id > 0) && (!$plan || !ws_personal_plan_can_edit($user_id, $plan))) {
+        return array('error' => lang('This plan cannot be found.'));
+    }
+
+    $problem = ws_personal_plan_write_check($viewer, $data, $plan, $steps);
+
+    if ($problem !== '') {
+        return array('error' => $problem);
+    }
+
+    if ($steps !== null) {
+        $current = $plan ? (array) (ws_personal_plan_roadmap($viewer, $plan_id)['steps'] ?? array()) : array();
+        $steps = ws_personal_plan_steps_laid($steps, $current)['steps'];
+        $data['steps_removed'] = ws_personal_plan_steps_removed($steps, $current);
+    }
+
+    $saved = ws_personal_plan_save($viewer, $data, $plan_id);
+
+    if (empty($saved['ok'])) {
+        return array('error' => (string) ($saved['error'] ?? lang('Access denied')));
+    }
+
+    $saved_id = (int) $saved['plan']['id'];
+
+    // One time of a repeating plan has no steps to write.
+    if (($steps !== null) && ((string) ($data['mode'] ?? '') === '')) {
+        $done = ws_personal_plan_steps_save($viewer, $saved_id, $steps);
+
+        if (empty($done['ok'])) {
+            if ($plan_id === 0) {
+                ws_personal_plan_delete($viewer, $saved_id);
+            }
+
+            return array('error' => (string) $done['error']);
+        }
+    }
+
+    return array('ok' => true, 'plan' => $saved['plan'], 'roadmap' => ws_personal_plan_roadmap($viewer, $saved_id));
+}
+
+/**
  * Ties a step of the viewer's own plan to a task they made from it and may
  * see; from then on the step follows the task.
  *

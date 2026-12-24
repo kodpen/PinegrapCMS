@@ -237,7 +237,7 @@ function pg_auth_email_on_list($email, $list)
 }
 
 /**
- * Why a remembered device (the software[auth] token) of an account is not
+ * Why a remembered device (the sign-in cookie's token) of an account is not
  * signed in: 'disabled' for a disabled account, 'blocked' for a member whose
  * address is on the block list, 'factor' for an account whose role requires
  * a second factor it does not have; '' when nothing refuses it. The first
@@ -471,6 +471,9 @@ function pg_auth_token_revoke($selector, $respect_pin = false)
     // limit's own housekeeping; an operator's revoke, a sign-out on the device
     // itself and account deletion pass it by and remove the row regardless.
     $sql = "DELETE FROM auth_tokens WHERE selector = '" . escape($selector) . "'";
+
+    // Asked while the row is still there; the cookie is cleared by its answer.
+    pg_sign_in_cookie_former_here();
 
     // pg_auth_token_unpinned_sql() stays in functions.php (it asks the schema
     // cache). Every caller that passes $respect_pin = true lives behind
@@ -842,12 +845,8 @@ function pg_session_token_binding_broken()
 
     $selector = (string) $_SESSION['software']['auth_selector'];
 
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $cookie_selector = (string) strtok($_COOKIE['software']['auth'], ':');
-
-        if ($cookie_selector !== $selector) {
-            return 'session token does not match the device';
-        }
+    if ((pg_sign_in_cookie() !== '') && (pg_sign_in_cookie_selector() !== $selector)) {
+        return 'session token does not match the device';
     }
 
     // Asked directly rather than through db_item(): a failed query is the

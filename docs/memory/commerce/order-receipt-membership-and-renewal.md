@@ -22,5 +22,5 @@ module: order_receipt_notes, order_access_account, order_completion
 - Bell action `subscription_no_card`, "No card #<number>", opens View Order; seen by whoever sees `access_waits`. A subscription's renewal order writes none.
 - The note on View Order is added by `pg_order_access_waiting_html()`, which the screen already calls.
 
-## What does not carry the two lines?
-- A receipt page built in the visual editor with the Order View widget (`widgets_lists_order.php`).
+## And a receipt page built with the Order View widget?
+- The same two lines, from `pg_order_receipt_notes()`: row token `__item_member_line`, token `__no_renewal_text` with flag `has_no_renewal`, else in the block above the order (`order-auto-registration-set-password-link.md`).

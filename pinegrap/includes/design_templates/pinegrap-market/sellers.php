@@ -156,7 +156,7 @@ $seller_pages[] = array(
     'meta_description' => lang('A maker of the market: their story, their shop and what buyers say about it.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new review of a maker'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('There is a new review of a maker'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('seller_detail'),

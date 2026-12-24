@@ -34,13 +34,14 @@ function test_workspace_product_reach_fields_are_in_the_catalogue()
 	pg_assert_same(array('money', 'compare_at_price'), array($fields['compare_at_price'][0], $fields['compare_at_price'][3]), 'compare-at price');
 	pg_assert_same(array('market_prices', 50, '__market_prices'), array($fields['market_prices'][0], $fields['market_prices'][1], $fields['market_prices'][3]), 'prices by market');
 	pg_assert_same(array('address', 255, 'address_name'), array($fields['address'][0], $fields['address'][1], $fields['address'][3]), 'catalog name');
+	pg_assert_same(array('zones', 500, '__zone_ids'), array($fields['zone_ids'][0] ?? null, $fields['zone_ids'][1] ?? null, $fields['zone_ids'][3] ?? null), 'allowed zones');
 }
 
 function test_workspace_product_reach_tiers()
 {
 	$types = pg_test_ws_change_types();
 
-	foreach (array('images', 'options', 'address') as $name) {
+	foreach (array('images', 'options', 'address', 'zone_ids') as $name) {
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 		pg_assert_same(2, ws_assist_change_tier('product', 'update', array($name), $types), $name . ' is reversible for a job');
 	}
@@ -146,4 +147,36 @@ function test_workspace_product_reach_api_shares_the_writer()
 
 	pg_assert_contains("pg_product_images_write(\$id, \$images, 'api_exec')", $source);
 	pg_assert_contains("pg_product_options_write(\$id, \$attributes, 'api_exec')", $source);
+}
+
+function test_workspace_product_reach_zones_value()
+{
+	pg_assert_same(array(1, 3), ws_pr_zones_value(array('3', 1, 3), 500), 'each once, by id');
+	pg_assert_same(array(), ws_pr_zones_value(array(), 500), 'an empty list is no zone');
+	pg_assert_same(array(2), ws_pr_zones_value('2', 500), 'one id alone');
+
+	foreach (array('a name' => array('US'), 'zero' => array(0), 'a fraction' => array(1.5), 'an object' => array(array(1)), 'too many' => array(1, 2, 3), 'nothing' => null) as $what => $value) {
+		pg_assert_same(null, ws_pr_zones_value($value, 2), $what);
+	}
+
+	$field = pg_test_ws_change_types()['product']['fields']['zone_ids'];
+
+	pg_assert_same(array(1, 3), ws_change_value($field, array(3, 1)), 'as a change gives them');
+	pg_assert_same(array(), ws_change_value($field, array()), 'none, as a change gives it');
+	pg_assert_same(array(1, 3), ws_change_current_value($field, array('__zone_ids' => array(1, 3))), 'as the product has them');
+}
+
+// A new product with no zone_ids gets every zone, an empty list none; an
+// update writes the list only when the change carries it.
+function test_workspace_product_reach_zones_are_written()
+{
+	pg_assert_contains('zone_ids', ws_pr_field_names(), 'a field written here');
+	pg_assert_contains("'zone_ids' => \$values['zone_ids'] ?? null", pg_test_function_source('ws_change_write_product'), 'a new product');
+	pg_assert_contains("\$data['zone_ids'] = pg_pb_new_product_zone_ids();", pg_test_function_source('ws_change_write_variant_set'), 'a new set');
+	pg_assert_contains("if (array_key_exists('zone_ids', \$values)) {\n        pg_pb_save_zones(", pg_test_function_source('ws_pr_write'), 'an update');
+
+	$check = pg_test_function_source('ws_pr_check');
+	pg_assert_contains('pg_pb_unknown_zone_id(', $check, 'an unknown zone is refused');
+	pg_assert_contains('There is no shipping zone with the id {var:1}.', $check, 'by its id');
+	pg_assert_same('', ws_pr_check(array('id' => 1), 'create', null, array('zone_ids' => array())), 'an empty list on a new product');
 }

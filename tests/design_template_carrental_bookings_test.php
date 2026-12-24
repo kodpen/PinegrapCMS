@@ -113,11 +113,11 @@ function test_carrental_bookings_pages_and_widgets()
 	$d = _test_crb_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('book', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
-		'email_booking_new', 'email_booking_received', 'email_reply'), array_keys($d['pages']));
+		'email_booking_new', 'email_booking_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('book_form', 'booking_detail', 'booking_messages', 'my_bookings_list', 'staff_bookings_list',
-		'email_booking_admin', 'email_booking_client', 'email_comment'), array_keys($d['widgets']));
+		'email_booking_admin', 'email_booking_client', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	$folders = array('book' => 'public', 'privacy' => 'public', 'booking_view' => 'registration', 'my_bookings' => 'registration',
-		'staff_bookings' => 'private', 'email_booking_new' => 'private', 'email_booking_received' => 'private', 'email_reply' => 'private');
+		'staff_bookings' => 'private', 'email_booking_new' => 'private', 'email_booking_received' => 'private', 'email_reply' => 'private', 'email_comment' => 'private');
 	$names = array();
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_same($folders[$key], $p['folder'], "$key: its folder");
@@ -202,7 +202,7 @@ function test_carrental_bookings_booking_form()
 		pg_assert_same('{{tab:book}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the requests");
 	}
 	foreach ($d['widgets']['staff_bookings_list']['config']['search_fields'] as $f) {
-		pg_assert_true(isset($c[$f]), "the staff search reads $f, a field");
+		pg_assert_true($f === 'reference_code' || isset($c[$f]), "the staff search reads $f, a field");
 	}
 }
 

@@ -29,7 +29,7 @@ function pg_accounting_fold_order()
 {
     return array(
         'erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices',
-        'invoice', 'erp-rules', 'late-fee', 'efatura-threshold', 'stock-plan', 'erp-templates',
+        'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates',
     );
 }
 
@@ -60,6 +60,8 @@ function pg_accounting_fold_face($key)
             return array('name' => lang('Accounting rules'), 'icon' => 'bi-journal-check', 'tone' => 'pg-tone-violet');
         case 'late-fee':
             return array('name' => lang('Late payment fee'), 'icon' => 'bi-hourglass-split', 'tone' => 'pg-tone-rose');
+        case 'remainder':
+            return array('name' => lang('Small remainders'), 'icon' => 'bi-coin', 'tone' => 'pg-tone-violet');
         case 'efatura-threshold':
             return array('name' => lang('e-Fatura threshold'), 'icon' => 'bi-speedometer2', 'tone' => 'pg-tone-amber');
         case 'stock-plan':
@@ -179,9 +181,10 @@ function pg_accounting_walkin_option($accounts, $id, $title)
  * @param string      $shipping_tax '', included or none
  * @param array       $filters      min (the smallest order as shown, '' for none),
  *                                  tax_number (bool), marketplace (bool)
+ * @param string      $books_start  the day the books start as shown, '' for none
  * @return array line, pill, attention
  */
-function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters = array())
+function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters = array(), $books_start = '')
 {
     $parts = array();
 
@@ -219,6 +222,10 @@ function pg_accounting_fold_orders($auto_invoice, $mail, $shipping_tax, $filters
         $parts[] = lang('Shipping not taxed');
     } else {
         $parts[] = lang('Shipping taxed by the store\'s country');
+    }
+
+    if ((string) $books_start !== '') {
+        $parts[] = lang(array('string' => 'the books start on {var:1}', 'vars' => array((string) $books_start)));
     }
 
     $pill = ($auto_invoice !== null) ? pg_accounting_fold_switch_pill($auto_invoice !== 'off') : null;
@@ -398,6 +405,25 @@ function pg_accounting_fold_rules($editable, $net, $code)
         'line'      => ($net ? lang('Withheld VAT taken off') : lang('Withheld VAT shown beside'))
             . ' · ' . (($code !== '') ? lang(array('string' => 'exemption code {var:1}', 'vars' => array($code))) : lang('no exemption code')),
         'pill'      => null,
+        'attention' => false,
+    );
+}
+
+/**
+ * Small remainders' line: the largest one that may be closed, or that none
+ * is.
+ *
+ * @param int    $limit minor units of the base currency
+ * @param string $shown the amount with its currency
+ * @return array line, pill, attention
+ */
+function pg_accounting_fold_remainder($limit, $shown)
+{
+    $on = ((int) $limit > 0);
+
+    return array(
+        'line'      => $on ? lang(array('string' => 'Closed by hand up to {var:1}', 'vars' => array((string) $shown))) : lang('No remainder is closed'),
+        'pill'      => pg_accounting_fold_switch_pill($on),
         'attention' => false,
     );
 }
@@ -726,6 +752,15 @@ function pg_accounting_cards_help($card)
                     'title' => lang('Late payment fee'),
                     'line' => lang('A monthly rate on what a customer owes past the due date; nothing is charged by itself.'),
                     'more' => lang('A monthly rate on what a customer owes past the due date, counted day by day until it is paid. The account screen and the reconciliation letter screen show what an account has run up and write it on a sales invoice draft for you to check and issue; nothing is charged by itself.'),
+                ),
+            );
+
+        case 'remainder':
+            return array(
+                'intro' => array(
+                    'title' => lang('Small remainders'),
+                    'line' => lang('A small amount left on an invoice that nobody will collect can be closed by hand, up to the amount set here.'),
+                    'more' => lang('An invoice whose open remainder is at or under this amount shows the button Close the remainder. It writes one entry on the account, so the balance, the overdue list, the reminders and the late payment fee no longer count the remainder. Profit and loss shows it as given up, or as income when a supplier lets it go. The invoice and its tax do not change, and the entry can be taken back on the invoice. An invoice in another currency is compared at the rate it was booked at. Nothing is closed by itself.'),
                 ),
             );
 

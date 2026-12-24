@@ -179,6 +179,11 @@ function ws_wtable_screen_error_text($code)
         case 'flows_carried':
         case 'run_values_left':
             return lang('Nothing was changed yet: flows use this column. Look at them under the column, then go on.');
+        // Data widgets that filter by the column (wtable_retype_widgets.php).
+        case 'filters_not_converted':
+            return lang('Nothing was changed: the Filter of a Data widget on the site does not fit the new type.');
+        case 'filters_carried':
+            return lang('Nothing was changed yet: pages of the site filter by this column. Look at them under the column, then go on.');
         case 'no_conversion':
             return lang('This value has no form in the new type.');
         case 'list_many':
@@ -192,7 +197,10 @@ function ws_wtable_screen_error_text($code)
         case 'currency_other':
             return lang('It is in another currency than the column.');
         case 'choices_held':
-            return lang('Rows still hold a choice this would take away: give those rows another choice first.');
+            return lang('Nothing was changed yet: rows hold a choice you take away. Say which choice they take.');
+        case 'choice_target_unknown':
+        case 'choice_targets_invalid':
+            return lang('The rows can only take a choice the column keeps.');
         case 'not_saved':
             return lang('That could not be saved.');
         case 'unknown_column':
@@ -479,7 +487,7 @@ function ws_wtable_screen_refusal_text($result)
 
     // The status choices rows still hold, with how many do.
     if (!empty($result['choices'])) {
-        return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_lost_text($result['choices'])));
+        return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'])));
     }
 
     if (((string) ($result['error'] ?? '') !== 'key_not_unique') || empty($result['rows'])) {

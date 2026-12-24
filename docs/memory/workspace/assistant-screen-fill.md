@@ -1,6 +1,6 @@
 ---
 name: assistant-screen-fill
-description: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what AA16 and AA17 build on
+description: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what builds on it
 module: assistant_panel
 ---
 
@@ -26,7 +26,7 @@ module: assistant_panel
 ## What do later steps build on?
 - The product screen: `assistant-screen-fill-product.md`. Another part that is no plain field gets a type in `ws_ai_fill_types()` and a branch in `write()`, `raw()` and `restore()`, as its variants have.
 - Claude in the talk (AA16): its look keeps `screen_form` already; the route answers `ws_ai_fill_look_of()` and hands its `fill` to `ws_ai_fill_run()`.
-- Over MCP (AA17): a fill with no answer line needs its own card with "Fill" and "Dismiss" that calls the same `run()`.
+- Over MCP: a fill with no answer line has a card of its own with "Fill" and "Dismiss", then the same `run()` (`assistant-screen-mcp.md`).
 
 ## What is left out?
 - The Context figure does not count the list of fields.

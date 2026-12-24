@@ -158,21 +158,22 @@ function pg_contact_merged_opt_in(array $rows)
 }
 
 /**
- * Whether a rendered checkout layout draws the e-mail box: a control named
- * opt_in that the visitor can answer, as _eo_tree_asks_opt_in() reads a
- * designed page. Pure.
+ * Whether a rendered checkout layout draws the e-mail box, or another
+ * control: one of the given name that the visitor can answer, as
+ * _eo_tree_asks_opt_in() reads a designed page. Pure.
  *
  * @param string $html
+ * @param string $field
  * @return bool
  */
-function pg_checkout_layout_asks_opt_in($html)
+function pg_checkout_layout_asks_opt_in($html, $field = 'opt_in')
 {
     $html = (string) preg_replace('/<!--.*?-->/s', '', (string) $html);
 
     preg_match_all('/<(?:input|select|textarea)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i', $html, $tags);
 
     foreach ($tags[0] as $tag) {
-        if (preg_match('/\sname\s*=\s*(["\']?)opt_in\1(?=[\s\/>])/i', $tag)
+        if (preg_match('/\sname\s*=\s*(["\']?)' . preg_quote($field, '/') . '\1(?=[\s\/>])/i', $tag)
             && !preg_match('/\stype\s*=\s*["\']?(?:hidden|submit|reset|button|image)\b/i', $tag)) {
             return true;
         }
@@ -197,4 +198,20 @@ function pg_checkout_opt_in_marker($html)
     }
 
     return preg_replace('/(<input\b[^>]*\sname="opt_in_displayed"[^>]*\svalue=")true(")/i', '$1$2', (string) $html) ?? $html;
+}
+
+/**
+ * A rendered checkout layout with the update_contact_displayed the server
+ * put beside it made true to it. An unticked "Update my contact info" box
+ * posts nothing, as a layout without the box does; the mark tells the
+ * handlers which of the two it was. Pure.
+ *
+ * @param string $html the layout after the form filled its values in
+ * @return string
+ */
+function pg_checkout_update_contact_marker($html)
+{
+    $drawn = pg_checkout_layout_asks_opt_in($html, 'update_contact') ? 'true' : 'false';
+
+    return preg_replace('/(<input\b[^>]*\sname="update_contact_displayed"[^>]*\svalue=")[^"]*(")/i', '${1}' . $drawn . '${2}', (string) $html) ?? $html;
 }

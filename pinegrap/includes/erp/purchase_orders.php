@@ -55,15 +55,17 @@ function erp_purchase_orders_ready()
  * it. S is the delivery notes' (erp_waybill_series()), and two documents
  * printed with the same number are the one thing a numbering must not do.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_purchase_order_series()
+function erp_purchase_order_series($invoice_series = null)
 {
     if (defined('ERP_PURCHASE_ORDER_SERIES') && (trim((string) ERP_PURCHASE_ORDER_SERIES) !== '')) {
         return trim((string) ERP_PURCHASE_ORDER_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'P';
+    return erp_invoice_series('sales', $invoice_series) . 'P';
 }
 
 /**
@@ -1077,12 +1079,13 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
  * @param array $lines     erp_purchase_order_lines()
  * @param array $received  key => quantity, from erp_purchase_order_quantities()
  * @param array $drafted   key => quantity, the same
+ * @param array $instead   key => what came instead, the same
  * @return array  One row per line, in order: source_line, line_no,
  *                description, product_id, ordered, received, drafted,
  *                remaining (not received and not on a draft), open (not
- *                received)
+ *                received), instead (the other products among the received)
  */
-function erp_purchase_order_progress($lines, $received = array(), $drafted = array())
+function erp_purchase_order_progress($lines, $received = array(), $drafted = array(), $instead = array())
 {
     $rows = array();
 
@@ -1102,6 +1105,7 @@ function erp_purchase_order_progress($lines, $received = array(), $drafted = arr
             'drafted' => $on_drafts,
             'remaining' => max(0.0, round($ordered - $in - $on_drafts, 4)),
             'open' => max(0.0, round($ordered - $in, 4)),
+            'instead' => ($key !== '') ? array_values((array) ($instead[$key] ?? array())) : array(),
         );
     }
 
@@ -1145,23 +1149,97 @@ function erp_purchase_order_receipt_state($progress)
 }
 
 /**
+ * The product each of the order's lines asks for, by the line's key; a line
+ * typed without a product is left out. Pure.
+ *
+ * @param array $lines  erp_purchase_order_lines()
+ * @return array<string,int>
+ */
+function erp_purchase_order_ordered_ids($lines)
+{
+    $ordered = array();
+
+    foreach ((array) $lines as $line) {
+        $key = strtolower(erp_source_line_key($line['source_line'] ?? ''));
+
+        if (($key !== '') && ((int) ($line['product_id'] ?? 0) > 0)) {
+            $ordered[$key] = (int) $line['product_id'];
+        }
+    }
+
+    return $ordered;
+}
+
+/**
+ * Add up invoice lines tied to an order, per order line. A line with
+ * another product than the order's counts as erp_source_line_counts() says;
+ * one that came and counts is also named under 'instead'. Pure.
+ *
+ * @param array $lines  erp_purchase_order_lines()
+ * @param array $rows   source_line, product_id, description, unit_code,
+ *                      is_draft, quantity
+ * @return array ['received' => key => quantity, 'drafted' => key => quantity,
+ *               'instead' => key => rows of product_id, description, unit_code, quantity]
+ */
+function erp_purchase_order_quantities_of($lines, $rows)
+{
+    $quantities = array('received' => array(), 'drafted' => array(), 'instead' => array());
+    $ordered = erp_purchase_order_ordered_ids($lines);
+
+    foreach ((array) $rows as $row) {
+        $tie = erp_source_line_read($row['source_line']);
+        $key = strtolower($tie['key']);
+        $issued = ((int) $row['is_draft'] !== 1);
+        $ordered_id = $ordered[$key] ?? 0;
+        $product_id = (int) $row['product_id'];
+
+        if (!erp_source_line_counts($ordered_id, $product_id, $tie['answer'], $issued)) {
+            continue;
+        }
+
+        $bucket = $issued ? 'received' : 'drafted';
+        $quantities[$bucket][$key] = round(($quantities[$bucket][$key] ?? 0) + (float) $row['quantity'], 4);
+
+        if ($issued && erp_source_line_other_product($ordered_id, $product_id)) {
+            $unit = (string) $row['unit_code'];
+            $came = $quantities['instead'][$key][$product_id . ' ' . $unit] ?? array(
+                'product_id' => $product_id,
+                'description' => (string) $row['description'],
+                'unit_code' => $unit,
+                'quantity' => 0.0,
+            );
+            $came['quantity'] = round($came['quantity'] + (float) $row['quantity'], 4);
+            $quantities['instead'][$key][$product_id . ' ' . $unit] = $came;
+        }
+    }
+
+    return $quantities;
+}
+
+/**
  * The quantities the purchase invoices made from the order carry, per order
  * line. Received: issued purchase invoices (paid or not); a cancelled one
  * counts for nothing and a return is not looked at. On drafts: the drafts
  * made from the order, not yet issued.
  *
- * @param int $order_id
- * @return array ['received' => key => quantity, 'drafted' => key => quantity]
+ * @param int        $order_id
+ * @param array|null $lines  erp_purchase_order_lines() when already read
+ * @return array  erp_purchase_order_quantities_of()
  */
-function erp_purchase_order_quantities($order_id)
+function erp_purchase_order_quantities($order_id, $lines = null)
 {
-    $quantities = array('received' => array(), 'drafted' => array());
+    $quantities = erp_purchase_order_quantities_of(array(), array());
 
     if (!erp_purchase_orders_ready() || !erp_invoice_lines_have_source() || ((int) $order_id <= 0)) {
         return $quantities;
     }
 
-    $rows = (array) db_items("SELECT it.source_line, IF(i.status = 'draft', 1, 0) AS is_draft, SUM(it.quantity) AS quantity
+    if ($lines === null) {
+        $lines = erp_purchase_order_lines(array('line_data' => db_value("SELECT line_data FROM erp_purchase_orders WHERE id = '" . (int) $order_id . "' LIMIT 1")));
+    }
+
+    $rows = (array) db_items("SELECT it.source_line, it.product_id, it.unit_code, MIN(it.description) AS description,
+            IF(i.status = 'draft', 1, 0) AS is_draft, SUM(it.quantity) AS quantity
         FROM erp_invoices i
         INNER JOIN erp_invoice_items it ON it.invoice_id = i.id
         WHERE i.purchase_order_id = '" . (int) $order_id . "'
@@ -1169,15 +1247,9 @@ function erp_purchase_order_quantities($order_id)
             AND i.doc_type = 'invoice'
             AND i.status <> 'cancelled'
             AND it.source_line <> ''
-        GROUP BY it.source_line, is_draft");
+        GROUP BY it.source_line, it.product_id, it.unit_code, is_draft");
 
-    foreach ($rows as $row) {
-        $key = strtolower((string) $row['source_line']);
-        $bucket = ((int) $row['is_draft'] === 1) ? 'drafted' : 'received';
-        $quantities[$bucket][$key] = round(($quantities[$bucket][$key] ?? 0) + (float) $row['quantity'], 4);
-    }
-
-    return $quantities;
+    return erp_purchase_order_quantities_of($lines, $rows);
 }
 
 /**
@@ -1188,9 +1260,10 @@ function erp_purchase_order_quantities($order_id)
  */
 function erp_purchase_order_order_progress($order)
 {
-    $quantities = erp_purchase_order_quantities((int) $order['id']);
+    $lines = erp_purchase_order_lines($order);
+    $quantities = erp_purchase_order_quantities((int) $order['id'], $lines);
 
-    return erp_purchase_order_progress(erp_purchase_order_lines($order), $quantities['received'], $quantities['drafted']);
+    return erp_purchase_order_progress($lines, $quantities['received'], $quantities['drafted'], $quantities['instead']);
 }
 
 /**
@@ -1258,6 +1331,77 @@ function erp_purchase_order_refresh($order_id)
 }
 
 /**
+ * The invoice lines whose tie to the order an issue empties: a wrong
+ * delivery, and another product nobody was asked about. Pure.
+ *
+ * @param array $lines  erp_purchase_order_lines()
+ * @param array $rows   The invoice's lines: id, source_line, product_id
+ * @return int[]  Their ids
+ */
+function erp_purchase_order_loose_lines($lines, $rows)
+{
+    $ordered = erp_purchase_order_ordered_ids($lines);
+    $loose = array();
+
+    foreach ((array) $rows as $row) {
+        $tie = erp_source_line_read($row['source_line']);
+
+        if (!erp_source_line_counts($ordered[strtolower($tie['key'])] ?? 0, (int) $row['product_id'], $tie['answer'], false)) {
+            $loose[] = (int) $row['id'];
+        }
+    }
+
+    return $loose;
+}
+
+/**
+ * On the issue of a purchase invoice made from an order, let go of the lines
+ * that do not deliver what the order asked for (erp_purchase_order_loose_lines()).
+ *
+ * @param int $invoice_id
+ * @param int $order_id
+ * @return void
+ */
+function erp_purchase_order_settle_lines($invoice_id, $order_id)
+{
+    $order = erp_invoice_lines_have_source() ? erp_purchase_order($order_id) : null;
+
+    if ($order === null) {
+        return;
+    }
+
+    $loose = erp_purchase_order_loose_lines(erp_purchase_order_lines($order), (array) db_items("SELECT id, source_line, product_id
+        FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice_id . "' AND source_line <> ''"));
+
+    if (!empty($loose)) {
+        db("UPDATE erp_invoice_items SET source_line = '' WHERE id IN (" . implode(',', $loose) . ")");
+    }
+}
+
+/**
+ * Products by id as a person tells them apart: the name, and the code behind
+ * it where the two differ (variants often share a name).
+ *
+ * @param int[] $product_ids
+ * @return array<int,string>
+ */
+function erp_purchase_order_product_labels($product_ids)
+{
+    $ids = array_filter(array_unique(array_map('intval', (array) $product_ids)));
+    $labels = array();
+
+    if (!empty($ids)) {
+        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+            $title = trim((string) $row['short_description']);
+            $code = trim((string) $row['name']);
+            $labels[(int) $row['id']] = (($title === '') || ($title === $code)) ? $code : ($title . ' (' . $code . ')');
+        }
+    }
+
+    return $labels;
+}
+
+/**
  * After a purchase invoice was issued or cancelled (erp_event_invoice()):
  * the order it was made from, if any, reads its status again.
  *
@@ -1270,9 +1414,14 @@ function erp_purchase_order_refresh_for_invoice($invoice_id)
         return;
     }
 
-    $order_id = (int) db_value("SELECT purchase_order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $invoice = db_item("SELECT purchase_order_id, status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $order_id = is_array($invoice) ? (int) $invoice['purchase_order_id'] : 0;
 
     if ($order_id > 0) {
+        if (!in_array((string) $invoice['status'], array('draft', 'cancelled'), true)) {
+            erp_purchase_order_settle_lines((int) $invoice_id, $order_id);
+        }
+
         erp_purchase_order_refresh($order_id);
     }
 }

@@ -414,7 +414,7 @@ if (($automated_upgrade == false) && ($install_cli == false)) {
 
 	}
 
-	session_start();
+	pg_session_install_open();
 
 }
 
@@ -1953,6 +1953,14 @@ if ($automated_upgrade == false) {
 			$automated_upgrade_via = 'session';
 
 			$install_autostart = ($_SERVER['REQUEST_METHOD'] != 'POST');
+
+		} elseif (($install_site_exists == true) && pg_session_install_upgrade_plain(
+			$_SERVER['REQUEST_METHOD'], $_REQUEST, $_COOKIE, session_name(), pg_session_install_server_name(), install_bridge_open())) {
+
+			// Relative, so the browser keeps the scheme it came with.
+			header('Location: index.php');
+
+			exit();
 
 		} else {
 
@@ -5192,7 +5200,7 @@ else {
 
 			session_write_close();
 
-			@session_start();
+			@pg_session_install_open();
 
 		}
 
@@ -6075,13 +6083,22 @@ else {
 
 		}
 
+		require_once(dirname(__FILE__) . '/../includes/fn/install_campaign_job.php');
+
 		// The text of config.php. Every value of the form goes in through
 		// pg_config_install_content(), so a password with a quote, a backslash
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
 		// the same file from the same fields. A restore keeps the site's key
 		// (pg_install_encryption_key()).
-		$config_data = pg_config_install_content(function ($field) use ($liveform) {
+		$config_data = pg_config_install_content(function ($field) use ($liveform, $install_new_site_language) {
+
+			// A new site sends its campaigns and automatic e-mails from the first day.
+			if ($field === 'email_campaign_job') {
+
+				return pg_install_campaign_job_value($install_new_site_language, $liveform->get_field_value($field));
+
+			}
 
 			return $liveform->get_field_value($field);
 
@@ -8948,6 +8965,7 @@ function get_tables() {
 		'markets',
 		'market_prices',
 		'marketplace_sync_queue',
+		'membership_activations',
 		'menu_items',
 		'menus',
 		'messages',

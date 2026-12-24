@@ -20,7 +20,6 @@ module: shipment_labels
 - A parcel the carrier returns: the status, the end of the polling, the tower's `returned` problem, a new number after it.
 
 ## What was left?
-- Where two zones cover an address and the cart's products allow both, the one charged is the first in the products' own zone rows, not a fixed one (`get_valid_zones()`): reported as a bug.
 - The ERP invoice's PDF draws Chinese, Japanese, Korean and Thai letters as empty boxes: DejaVu Sans does not hold them, and a font that does weighs megabytes.
 - An offer's free gift line is declared at 0.00.
 - An ERP account that exists keeps its own address on the invoice of an order billed elsewhere (erp-account-contact-link.md).

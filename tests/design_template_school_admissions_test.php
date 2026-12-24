@@ -88,15 +88,15 @@ function test_school_admissions_pages_and_widgets()
 	$d = _test_sha_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('apply', 'application_view', 'my_applications', 'staff_applications', 'visit', 'book_online', 'staff_visits', 'privacy',
-		'email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received', 'email_reply'), array_keys($d['pages']));
+		'email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('booking_slots', 'application_form', 'application_detail', 'application_messages', 'my_applications_list', 'staff_applications_list',
 		'visit_form', 'staff_visits_list', 'email_application_admin', 'email_application_parent', 'email_visit_admin', 'email_visit_parent',
-		'email_comment'), array_keys($d['widgets']));
+		'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	foreach (array('apply', 'visit', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('registration', $d['pages']['application_view']['folder'], 'an application is read signed in');
 	pg_assert_same('registration', $d['pages']['my_applications']['folder']);
 	foreach (array('staff_applications', 'staff_visits') as $key) pg_assert_same('private', $d['pages'][$key]['folder'], "only the staff open $key");
-	foreach (array('email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received', 'email_reply') as $key) {
+	foreach (array('email_application_new', 'email_application_received', 'email_visit_new', 'email_visit_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true(!empty($d['pages'][$key]['noindex']) && $d['pages'][$key]['search'] === false, "$key is out of the search");
 	}
@@ -207,7 +207,7 @@ function test_school_admissions_record_and_mail()
 			}
 		}
 		foreach ((array)($d['widgets'][$key]['config']['search_fields'] ?? array()) as $name) {
-			pg_assert_true(in_array($name, $fields[$form], true), "$key: the staff search reads $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields[$form], true), "$key: the staff search reads $name");
 		}
 	}
 	$json = json_encode($d['widgets']['application_detail']['tree']);

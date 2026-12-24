@@ -971,3 +971,84 @@ JS;
 	pg_assert_same(2, $r['plain_calls'], 'an ordinary pageshow reads nothing');
 	pg_assert_same('action=remove&product_id=42&token=new', $r['write'], 'the new token');
 }
+
+// A refused change is said on the screen as well as to a screen reader, for
+// a while: before, the heart only went back and a sighted visitor could not
+// tell why.
+function test_wishlist_heart_script_refusal_is_seen()
+{
+	$r = wishlist_heart_test_node(<<<'JS'
+var a = body.appendChild(heart('7'));
+var timers = [], out = {};
+win.setTimeout = function (fn) { timers.push(fn); return timers.length; };
+win.clearTimeout = function (n) { timers[n - 1] = null; };
+var w = W.create({ document: doc, window: win, fetch: fakeFetch, config: { url: '/w', labels: { failed: 'Failed' } } });
+function line() { var b = doc.getElementById('pg-wishlist-status'); return { text: b.textContent, hidden: b.classList.contains('visually-hidden') }; }
+replies.push({ status: 200, data: { ids: [], token: 'T' } });
+w.start().then(function () {
+	out.rest = line();
+	fire('click', { target: a, preventDefault: function () {} });
+	return tick();
+}).then(function () {
+	out.lost = line();
+	timers.forEach(function (fn) { if (fn) fn(); });
+	out.later = line();
+	console.log(JSON.stringify(out));
+}).catch(function (err) { console.log('ERR ' + (err && err.stack)); });
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : '');
+
+	if (isset($r['error'])) {
+		return;
+	}
+
+	pg_assert_same(array('text' => '', 'hidden' => true), $r['rest'], 'nothing at rest');
+	pg_assert_same(array('text' => 'Failed', 'hidden' => false), $r['lost'], 'a lost request is said on the screen');
+	pg_assert_same(array('text' => '', 'hidden' => true), $r['later'], 'and goes away');
+}
+
+// The list could not be read when the page opened: the hearts come as soon
+// as the line does. A list already read is not asked for again.
+function test_wishlist_heart_script_reads_the_list_when_the_line_is_back()
+{
+	$r = wishlist_heart_test_node(<<<'JS'
+var a = body.appendChild(heart('7'));
+var out = {};
+var w = W.create({ document: doc, window: win, fetch: fakeFetch, config: { url: '/w', labels: {} } });
+w.start().then(function () {
+	out.lost = look(a).hidden;
+	replies.push({ status: 200, data: { ids: [7], token: 'T' } });
+	fireWin('online', {});
+	return tick();
+}).then(function () {
+	out.back = look(a);
+	fireWin('online', {});
+	return tick();
+}).then(function () {
+	out.calls = calls.length;
+	console.log(JSON.stringify(out));
+}).catch(function (err) { console.log('ERR ' + (err && err.stack)); });
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), isset($r['error']) ? $r['error'] : '');
+
+	if (isset($r['error'])) {
+		return;
+	}
+
+	pg_assert_same('1', $r['lost'], 'hidden without the list');
+	pg_assert_same(null, $r['back']['hidden'], 'shown');
+	pg_assert_same('true', $r['back']['pressed'], 'in its state');
+	pg_assert_same(2, $r['calls'], 'read once more, no more');
+}

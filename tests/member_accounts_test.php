@@ -40,7 +40,7 @@ function member_accounts_test_body($file, $function)
 // remembered or not, so the session is bound to it (session-token-binding).
 function test_member_sign_up_binds_its_token()
 {
-	foreach (array('pg_member_register', 'pg_member_activate') as $function) {
+	foreach (array('pg_member_register', 'pg_member_activate_write') as $function) {
 		$body = member_accounts_test_body('includes/fn/auth.php', $function);
 
 		pg_assert_true($body !== '', $function . ' found');

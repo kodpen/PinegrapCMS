@@ -90,6 +90,24 @@ function pg_privacy_cookie_consent_help($ga_cookieless, $ga_url)
 }
 
 /**
+ * The help under "Hold video players until consent": what the switch does,
+ * and while it is off beside the notice, that players do not wait. HTML;
+ * pure but for lang().
+ *
+ * @param bool $consent the cookie notice is on
+ * @param bool $on      the switch
+ * @return string
+ */
+function pg_privacy_cookie_players_help($consent, $on)
+{
+    $help = h(lang('Until the visitor allows its category, a YouTube or Vimeo player shows a box with "Play the video" in its place. Works while the cookie notice is on.'));
+
+    return ($consent && !$on)
+        ? $help . ' ' . h(lang('It is off now: players load, and set their cookies, before the visitor answers.'))
+        : $help;
+}
+
+/**
  * Visitor tracking's line: whether visits are recorded, and Google
  * Analytics when it is connected.
  *
@@ -187,13 +205,31 @@ function pg_privacy_fold_interest($tracking, $consent, $threshold)
 }
 
 /**
- * Legal documents' line.
+ * Legal documents' line. While they are on, a seller's address nobody typed
+ * is what the line says, as the set-up card's Legal texts row does.
  *
- * @param bool $on
+ * @param bool        $on
+ * @param string|null $address pg_organization_address_state(); the site's own
+ *                             when null
  * @return array line, pill, attention
  */
-function pg_privacy_fold_legal($on)
+function pg_privacy_fold_legal($on, $address = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    if ($address === null) {
+        $own = pg_organization_address();
+        $address = ($own === null) ? 'typed' : pg_organization_address_state($own);
+    }
+
+    if ($on && ($address !== 'typed')) {
+        return array(
+            'line'      => pg_organization_address_line($address),
+            'pill'      => array(lang('On'), 'pg-tone-amber'),
+            'attention' => true,
+        );
+    }
+
     return array(
         'line'      => $on ? lang('Customers accept both documents at checkout') : lang('The checkout asks for no document'),
         'pill'      => pg_privacy_fold_switch_pill($on),

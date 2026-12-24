@@ -439,8 +439,10 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
                     $organization .= ORGANIZATION_ZIP_CODE;
                 }
 
-                // if there is an organization country, then add it to the organization
-                if (ORGANIZATION_COUNTRY != '') {
+                // The country alone is no address, so it follows only one
+                // that has another part.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+                if (ORGANIZATION_COUNTRY != '' && pg_organization_address_given(pg_organization_address())) {
                     // if the organization is not blank, then add a space for separation
                     if ($organization != '') {
                         $organization .= ' ';

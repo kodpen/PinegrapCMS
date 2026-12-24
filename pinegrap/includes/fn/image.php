@@ -589,6 +589,23 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
 
 
 /**
+ * What an upload's answer says of the cap's work, so the person who sent the
+ * picture is told that the stored one is smaller. Pure.
+ *
+ * @param array|null $report pg_image_upload_cap_apply()
+ * @param int        $cap    pg_image_settings() upload_max_dimension
+ * @return array shrunk (whether the stored picture was made smaller),
+ *               shrunk_to (the cap in px, 0 when it was not)
+ */
+function pg_image_upload_cap_answer($report, $cap)
+{
+    $shrunk = is_array($report) && ($report['status'] === 'success') && !empty($report['resized']);
+
+    return array('shrunk' => $shrunk, 'shrunk_to' => $shrunk ? pg_image_upload_cap_clamp($cap) : 0);
+}
+
+
+/**
  * Store a picture converted to another format under its new name and remove
  * the file it was made from: the bytes go to a temporary name beside the
  * target and are renamed over it, and the source is deleted only once the
@@ -1859,6 +1876,48 @@ function pg_img_place_style($attrs, $size_of)
 function pg_img_place_kept($style)
 {
     return strpos((string) $style, '--pg-ratio:') !== false;
+}
+
+
+/**
+ * The custom properties Pinegrap writes into a style attribute of a site
+ * page by itself: the place of a picture (pg_img_place_style()) and the
+ * frame colour of a carousel's current thumbnail (designer.php). They hand a
+ * value to a stylesheet and style nothing alone. The one list of them: a
+ * check that reads style attributes asks pg_style_only_own_marks().
+ *
+ * @return array
+ */
+function pg_style_own_marks()
+{
+    return array('--pg-ratio', '--pg-size', '--pg-carousel-active-border');
+}
+
+
+/**
+ * Whether a style attribute holds Pinegrap's own marks and nothing else, in
+ * any order and spacing. An empty style holds none. Pure.
+ *
+ * @param string $style
+ * @return bool
+ */
+function pg_style_only_own_marks($style)
+{
+    $found = false;
+
+    foreach (explode(';', (string) $style) as $declaration) {
+        if (trim($declaration) === '') {
+            continue;
+        }
+
+        if (!in_array(trim(explode(':', $declaration, 2)[0]), pg_style_own_marks(), true)) {
+            return false;
+        }
+
+        $found = true;
+    }
+
+    return $found;
 }
 
 

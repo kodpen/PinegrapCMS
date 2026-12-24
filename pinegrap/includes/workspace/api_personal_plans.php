@@ -46,9 +46,9 @@ function ws_personal_plan_api_routes()
         array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => WS_PERSONAL_PLAN_NOTE_MAX, 'description' => 'A note of the person\'s own, plain text.'),
         array('name' => 'start', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD, in the site\'s time zone.'),
         array('name' => 'end', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The last day, YYYY-MM-DD; the first day when empty.'),
-        array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'true: the plan takes the whole days, start_time and end_time are not read.'),
+        array('name' => 'all_day', 'in' => 'body', 'type' => 'bool', 'description' => 'true: whole days, start_time and end_time are not read.'),
         array('name' => 'start_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the first day; needed unless all_day.'),
-        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the last day; one hour after the start when empty.'),
+        array('name' => 'end_time', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'HH:MM on the last day; not after start_time: the next day\'s. An hour after the start when empty.'),
         array('name' => 'remind', 'in' => 'body', 'type' => 'string', 'max_length' => 5, 'description' => 'Minutes before the start to remind the person in their inbox (0, 15, 60, 1440 on My calendar; at most 40320), counted from 09:00 of the first day for an all-day plan; empty for no reminder.'),
         array('name' => 'visibility', 'in' => 'body', 'type' => 'enum', 'values' => array('me', 'people', 'team'), 'description' => 'Who else sees it on their My calendar: me (nobody, the default), people (the team members in people) or team (the whole team). They read it and change nothing.'),
         array('name' => 'people', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'User ids of the team members who may see it, with visibility people; anyone off the team is dropped.'),
@@ -70,6 +70,10 @@ function ws_personal_plan_api_routes()
     }, $times);
     $errors = ' A refused value answers 422 validation_failed with the reason (a title, the day and, unless all_day, the time are needed; the end comes after the start; people needs somebody on the team). A person keeps at most ' . WS_PERSONAL_PLAN_MAX . ' plans.';
     $who = ' Only the person\'s own team devices session or an OAuth connection they approved reaches their plans; an application key gets 403 forbidden whatever its scopes, so no integration, channel agent or assistant key reads them.';
+
+    // The plan's roadmap, as its bar on My calendar draws it.
+    $fields[] = array('name' => 'steps', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'title' => 'string', 'day' => 'string', 'done' => 'boolean'), 'max_items' => WS_PERSONAL_PLAN_STEP_MAX,
+        'description' => 'The whole roadmap: one not listed is removed. A kept step has its id; day: YYYY-MM-DD.');
 
     $create_fields = $fields;
     $create_fields[0]['required'] = true;
@@ -192,6 +196,9 @@ function ws_api_personal_plan_schema()
         'repeat_count' => 'string',
         // GET /workspace/personal-plans only: the times inside from..to.
         'times'        => 'array',
+        // One plan only: its roadmap, objects of id, title, day, done, follows,
+        // task_id, task_status, task_number.
+        'steps'        => 'array',
     );
 }
 
@@ -229,6 +236,17 @@ function ws_api_personal_plan_merge($current, $params)
     }
 
     $data['all_day'] = !empty($data['all_day']) && ($data['all_day'] !== '0') ? '1' : '';
+
+    // A plan of one day, or of one night, that is changed without a new last
+    // day stays one; a longer plan keeps the last day it has.
+    if (is_array($current) && !isset($params['end']) && !empty($current['start']) && !empty($current['end']) && (strtotime((string) $data['start']) !== false)) {
+        $before = array('start' => $current['start'], 'end' => $current['end'], 'start_time' => (string) ($current['start_time'] ?? ''), 'end_time' => (string) ($current['end_time'] ?? ''));
+
+        if ($current['end'] === ws_plan_end_day($current['start'], $current['start'], $before['start_time'], $before['end_time'])) {
+            $data['end'] = ws_plan_kept_end_day($before, $data['start'], ($data['all_day'] === '') ? (string) ($data['start_time'] ?? '') : '', (string) ($data['end_time'] ?? ''));
+        }
+    }
+
     $data['people'] = array_values(array_map('intval', (array) ($data['people'] ?? array())));
 
     return $data;
@@ -314,29 +332,18 @@ function ws_api_personal_plan_or_404($viewer, $id)
 }
 
 /**
- * Checks a write as the drawer's save does, and refuses what it turns down:
- * the cleaning, the rule, then ws_personal_plan_save_check().
+ * Checks a write as the drawer's save does, and refuses what it turns down
+ * (ws_personal_plan_write_check()).
  *
  * @param array      $viewer
  * @param array      $data ws_api_personal_plan_merge()
  * @param array|null $plan the plan changed, none for a new one
+ * @param array|null $steps the roadmap sent, null for none
  */
-function ws_api_personal_plan_check($viewer, $data, $plan = null)
+function ws_api_personal_plan_check($viewer, $data, $plan = null, $steps = null)
 {
-    $clean = ws_personal_plan_clean($data);
-
-    if (isset($clean['error'])) {
-        api_fail_validation($clean['error'], null);
-    }
-
-    // The rule, as the save reads it (a write without one keeps the plan's).
-    $rule = (ws_personal_plan_repeat_ready() && array_key_exists('repeat', $data)) ? ws_personal_plan_repeat_clean($clean, $data) : array();
-
-    if (isset($rule['error'])) {
-        api_fail_validation($rule['error'], null);
-    }
-
-    $problem = ws_personal_plan_save_check((int) $viewer['id'], $clean, $rule, $plan ? (int) $plan['id'] : 0);
+    $row = $plan ? ws_personal_plan((int) $viewer['id'], (int) $plan['id']) : null;
+    $problem = ws_personal_plan_write_check($viewer, $data, $row, $steps);
 
     if ($problem !== '') {
         api_fail_validation($problem, null);
@@ -350,10 +357,11 @@ function ws_api_personal_plan_check($viewer, $data, $plan = null)
  * @param array $data
  * @param int   $plan_id
  * @param int   $status
+ * @param array|null $steps the roadmap sent, null leaves it
  */
-function ws_api_personal_plan_write($viewer, $data, $plan_id, $status)
+function ws_api_personal_plan_write($viewer, $data, $plan_id, $status, $steps = null)
 {
-    $result = ws_personal_plan_save($viewer, $data, $plan_id);
+    $result = ws_personal_plan_write($viewer, $data, $plan_id, $steps);
 
     if (empty($result['ok'])) {
         $error = (string) ($result['error'] ?? lang('Access denied'));
@@ -365,7 +373,7 @@ function ws_api_personal_plan_write($viewer, $data, $plan_id, $status)
         api_fail_validation($error, null);
     }
 
-    api_ok($result['plan'], $status);
+    api_ok($result['plan'] + array('steps' => (array) ($result['roadmap']['steps'] ?? array())), $status);
 }
 
 function ws_api_personal_plans_list($params)
@@ -397,7 +405,9 @@ function ws_api_personal_plans_get($params)
 {
     $viewer = ws_api_personal_plans_caller();
 
-    api_ok(ws_api_personal_plan_or_404($viewer, $params['id']));
+    $plan = ws_api_personal_plan_or_404($viewer, $params['id']);
+
+    api_ok($plan + array('steps' => (array) (ws_personal_plan_roadmap($viewer, (int) $plan['id'])['steps'] ?? array())));
 }
 
 function ws_api_personal_plans_create($params)
@@ -405,9 +415,9 @@ function ws_api_personal_plans_create($params)
     $viewer = ws_api_personal_plans_caller();
     $data = ws_api_personal_plan_merge(null, $params);
 
-    ws_api_personal_plan_check($viewer, $data);
+    ws_api_personal_plan_check($viewer, $data, null, $params['steps'] ?? null);
     api_dry_run_stop('created', 'workspace_personal_plan', array('title' => (string) $data['title']));
-    ws_api_personal_plan_write($viewer, $data, 0, 201);
+    ws_api_personal_plan_write($viewer, $data, 0, 201, $params['steps'] ?? null);
 }
 
 function ws_api_personal_plans_update($params)
@@ -423,9 +433,9 @@ function ws_api_personal_plans_update($params)
         $data['time_day'] = $time['day'];
     }
 
-    ws_api_personal_plan_check($viewer, $data, $plan);
+    ws_api_personal_plan_check($viewer, $data, $plan, $params['steps'] ?? null);
     api_dry_run_stop('updated', 'workspace_personal_plan', array('id' => (int) $plan['id']));
-    ws_api_personal_plan_write($viewer, $data, (int) $plan['id'], 200);
+    ws_api_personal_plan_write($viewer, $data, (int) $plan['id'], 200, $params['steps'] ?? null);
 }
 
 function ws_api_personal_plans_delete($params)

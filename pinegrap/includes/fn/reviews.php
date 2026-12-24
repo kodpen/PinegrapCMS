@@ -1180,5 +1180,12 @@ function pg_comment_copy_columns($comment, $copied, $replies_ready, $questions_r
             : 0;
     }
 
+    // The copy was announced when the original was
+    // (includes/fn/comment_announce.php). The row has the column once the
+    // upgrade has added it.
+    if (array_key_exists('announced_timestamp', $comment)) {
+        $columns['announced_timestamp'] = pg_comment_announce_copy_stamp($comment);
+    }
+
     return $columns;
 }

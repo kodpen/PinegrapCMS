@@ -377,6 +377,51 @@ function pg_ap_outbox_collection($site, $items = array())
 }
 
 /**
+ * The address of a published object by its number: the first is the plain
+ * one, the object put back after a Delete takes "/2", then "/3".
+ *
+ * @param string $base   pg_ap_object_id()
+ * @param int    $number
+ * @return string
+ */
+function pg_ap_object_address($base, $number)
+{
+    return ((int) $number > 1) ? $base . '/' . (int) $number : (string) $base;
+}
+
+/**
+ * A published object's address read back into its first address and its
+ * number, null for any other address.
+ *
+ * @param string $address
+ * @return array|null base, number (1 for the first address)
+ */
+function pg_ap_object_split($address)
+{
+    if (!preg_match('#^(.+/@[A-Za-z0-9_]{1,64}/[pr]/[1-9][0-9]{0,9})(?:/([2-9]|[1-9][0-9]{1,8}))?$#D', (string) $address, $match)) {
+        return null;
+    }
+
+    return array('base' => $match[1], 'number' => isset($match[2]) ? (int) $match[2] : 1);
+}
+
+/**
+ * The first address of a published object, whichever of its addresses is
+ * given: what a like or a boost is kept under, so one of an earlier address
+ * and one of the present address count for the same article. Any other
+ * address is returned as it is.
+ *
+ * @param string $address
+ * @return string
+ */
+function pg_ap_object_base($address)
+{
+    $split = pg_ap_object_split($address);
+
+    return ($split === null) ? (string) $address : $split['base'];
+}
+
+/**
  * Whether an Accept header asks for ActivityPub JSON rather than a page.
  *
  * @param string $accept

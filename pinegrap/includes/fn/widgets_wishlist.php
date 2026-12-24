@@ -170,7 +170,7 @@ function pg_wishlist_widget_row_values($row, $ctx)
         '__name'                     => isset($row['name']) ? (string)$row['name'] : '',
         '__short_description'        => pg_product_store_name($row['short_description'] ?? '', $row['name'] ?? ''),
         '__detail_url'               => ($prefix !== '' && $address !== '') ? $prefix . encode_url_path($address) : '#',
-        '__image_url'                => ($image !== '') ? (isset($ctx['base_path']) ? (string)$ctx['base_path'] : '/') . encode_url_path($image) : '',
+        '__image_url'                => pg_product_picture_url($image, isset($ctx['base_path']) ? $ctx['base_path'] : '/'),
         '__image_alt'                => isset($row['name']) ? (string)$row['name'] : '',
         '__price'                    => number_format($price / 100, 2, '.', ''),
         '__price_formatted'          => $has_discount ? pg_shown_price_block($original, $price, $symbol) : pg_shown_money($price, $symbol),

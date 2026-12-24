@@ -521,6 +521,65 @@ function pg_staff_lang(callable $build)
     }
 }
 
+// One key's wording in a shard's text, null when the shard does not know it.
+// A shard keeps a key and its value on one line (pg_lang_file_encode()), so
+// one word of a language is read without decoding the file or its language.
+function pg_lang_shard_wording($text, $key)
+{
+    $text = (string) $text;
+    $start = strpos($text, "\n    " . json_encode((string) $key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS) . ': ');
+
+    if ($start === false) {
+        return null;
+    }
+
+    $end = strpos($text, "\n", $start + 1);
+    $line = ($end === false) ? substr($text, $start) : substr($text, $start, $end - $start);
+    $pair = json_decode('{' . rtrim(trim($line), ',') . '}', true);
+
+    return (is_array($pair) && isset($pair[$key]) && is_string($pair[$key])) ? $pair[$key] : null;
+}
+
+/**
+ * A built-in text as it may have been stored: the English text, then its
+ * wording in every offered language, each once. The panel's language can be
+ * switched, so a stored word is recognised by all of them, never by lang()
+ * of the request alone. Only the word's own line of each language is read:
+ * the maps of all languages together take tens of megabytes.
+ *
+ * @param string $string the English text, a literal lang() is called with too
+ * @return string[]
+ */
+function pg_lang_wordings($string)
+{
+    static $cache = array();
+
+    $string = (string) $string;
+
+    if (isset($cache[$string])) {
+        return $cache[$string];
+    }
+
+    $words = array($string);
+
+    foreach (array_keys(pg_software_languages()) as $code) {
+        $source = pg_lang_source($code);
+
+        // A language kept in one file (English, its few changed texts) is small.
+        $word = (($source !== null) && is_dir($source))
+            ? pg_lang_shard_wording((string) @file_get_contents($source . '/' . pg_lang_shard_of($string) . '.json'), $string)
+            : lang(array('string' => $string, 'language' => (string) $code, 'if_known' => true));
+
+        if (is_string($word) && (trim($word) !== '')) {
+            $words[] = $word;
+        }
+    }
+
+    $cache[$string] = array_values(array_unique($words));
+
+    return $cache[$string];
+}
+
 /**
  * Runs a builder of text for somebody outside the panel (a customer, a
  * volunteer, a comment's watcher) whose own language is not known, in the
@@ -541,4 +600,48 @@ function pg_site_lang(callable $build, $own = false)
     }
 
     return function_exists('pg_tr_hold_language') ? pg_tr_hold_language(pg_tr_source_language(), $build) : $build();
+}
+
+/**
+ * The language of a page that only somebody outside the panel opens, by a
+ * link they were mailed: the one its address names (pg_lang), otherwise the
+ * site's source language, which the mail was written in (pg_site_lang()).
+ * Without it lang() would answer in the panel's language. Such a page calls
+ * this right after init.php, before its first lang(); what it writes for the
+ * staff stays in theirs through pg_staff_lang() and pg_log_lang(). A page a
+ * signed-in customer or the staff open too does not call it.
+ *
+ * @return string the language taken
+ */
+function pg_guest_page_language()
+{
+    if (pg_tr_active()) {
+        return pg_tr_language();
+    }
+
+    // Defined, not held: a held language counts as a translated page
+    // (pg_tr_active()), whose addresses and texts would be rewritten.
+    if (!defined('FRONTEND_LANGUAGE')) {
+        define('FRONTEND_LANGUAGE', pg_tr_source_language());
+    }
+
+    return pg_tr_source_language();
+}
+
+/**
+ * The lang and dir attributes of a page's <html>, with a leading space; dir
+ * only for a language written from right to left.
+ *
+ * @param string|null $code null for the language lang() answers in
+ * @return string
+ */
+function pg_guest_page_html_attrs($code = null)
+{
+    $code = ($code === null) ? (string) lang(array('info' => '')) : (string) $code;
+    $code = ($code !== '') ? $code : 'en';
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+
+    return ' lang="' . h($code) . '"' . ((isset($known[$code]) && ($known[$code][5] === 1)) ? ' dir="rtl"' : '');
 }

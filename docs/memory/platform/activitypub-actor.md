@@ -10,7 +10,7 @@ module: activitypub
 - The tables of 2026.11.0, 11.0.163 (`upgrade_2026_11_0_activitypub()`): `ap_followers`, `ap_outbox`, `ap_blocks`, and `comments.remote_actor` / `remote_id` with `idx_remote`; `ap_reactions` in 11.0.167 (`platform/activitypub-reactions.md`).
 
 ## Which addresses answer, and how?
-- `router.php` sends `/.well-known/webfinger`, `/.well-known/nodeinfo`, `/.well-known/nodeinfo/2.1`, `/@<handle>`, `/@<handle>/followers` and `/@<handle>/outbox` to `activitypub.php` with `PG_AP_ROUTE`, only while `router_activitypub_handle()` reads the feature on with a valid handle (`[A-Za-z0-9_]{1,64}`); otherwise the names go on as before (a page named `@x`, a 404). The router cannot load `functions.php`, so it reads `config_text` itself.
+- `router.php` sends `/.well-known/webfinger`, `/.well-known/nodeinfo`, `/.well-known/nodeinfo/2.1`, `/@<handle>`, its `/followers`, `/outbox`, `/p/<id>`, `/r/<id>` to `activitypub.php` with `PG_AP_ROUTE`, only while `router_activitypub_handle()` reads the feature on with a valid handle (`[A-Za-z0-9_]{1,64}`); otherwise the names go on as before (a page named `@x`, a 404). The router cannot load `functions.php`, so it reads `config_text` itself.
 - `/@<handle>` is negotiated: `Accept` with `application/activity+json` (or `ld+json` with the ActivityStreams profile) gets the actor, a browser a 302 to the home page. `activitypub.php` runs with no session and answers 404 at its own address or while off.
 - WebFinger and NodeInfo live at the host's root, so a site installed under a sub-path (`PATH` not `/`) is not found by handle.
 

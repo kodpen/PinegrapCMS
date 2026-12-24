@@ -3277,31 +3277,6 @@ var software = {
         });
     },
 
-    // Show the list of contact groups when the opt-in check box is checked.
-    init_email_preferences: function() {
-
-        var contact_groups = software_$('.contact_groups');
-
-        if (contact_groups.length) {
-
-            var opt_in = software_$('input[name=opt_in]');
-
-            opt_in.change(function() {
-
-                if (opt_in.is(':checked')) {
-                    contact_groups.fadeIn();
-                } else {
-                    contact_groups.fadeOut();
-                }
-
-            });
-
-            // Trigger a change event so the fields will be updated during initial page load.
-            opt_in.trigger('change');
-        }
-
-    },
-
     // A pop-up menu opens its sub-items on hover. A finger has none: the tap
     // that was to show them followed the item's own link. The first tap on an
     // item whose sub-items are closed only opens them, the next one follows
@@ -5712,7 +5687,23 @@ var software = {
         // to determine if an API request is necessary.
         var old_request = '';
 
+        // The number of the last request, so the answer to an earlier one, whose address is no
+        // longer the one on the page, is not drawn.
+        var request_number = 0;
+
+        // Waits for the visitor to stop typing, or to ask again after a lost connection.
+        var update_timer;
+
+        // The address on the page is not complete: no request belongs to it.
+        function forget_request() {
+            old_request = '';
+            request_number++;
+        }
+
         function update_shipping_methods() {
+
+            // The address is read now, so nothing is left to wait for.
+            clearTimeout(update_timer);
 
             var address_1 = software_$('[name=' + prefix + 'address_1]').val();
 
@@ -5735,6 +5726,7 @@ var software = {
                 || (!state && state_field.prop('required'))
                 || (!zip_code && zip_code_field.prop('required'))
             ) {
+                forget_request();
                 return;
             }
 
@@ -5747,6 +5739,7 @@ var software = {
                 arrival_date_id = software_$('[name=' + prefix + 'arrival_date]:checked').val();
 
                 if (!arrival_date_id) {
+                    forget_request();
                     return;
                 }
 
@@ -5758,6 +5751,7 @@ var software = {
                     arrival_date = custom_arrival_date_field.val();
 
                     if (!arrival_date) {
+                        forget_request();
                         return;
                     }
                 }
@@ -5780,6 +5774,9 @@ var software = {
             }
 
             old_request = request;
+            request_number++;
+
+            var this_request_number = request_number;
 
             // Send the address info and arrival date to the API in order to get shipping methods
             var get_shipping_methods = software_$.ajax({
@@ -5788,19 +5785,57 @@ var software = {
                 data: request,
                 type: 'POST'});
 
+            // When the methods cannot be read (e.g. the connection is gone), then take the methods
+            // of the earlier address off the page, say so, and ask for this address again later.
+            get_shipping_methods.fail(function(xhr) {
+
+                if (this_request_number != request_number) {
+                    return;
+                }
+
+                old_request = '';
+
+                heading.fadeOut();
+                methods.fadeOut(function() {
+
+                    if (this_request_number != request_number) {
+                        return;
+                    }
+
+                    methods_body.empty();
+                    message.html(software.h(lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.')));
+                    message.fadeIn();
+                });
+
+                // The browser does not always report that the connection is back, so when no server
+                // was reached at all, then also ask again after a while.
+                if (!xhr.status) {
+                    update_timer = setTimeout(update_shipping_methods, 10000);
+                }
+            });
+
             get_shipping_methods.done(function(response) {
+
+                if (this_request_number != request_number) {
+                    return;
+                }
 
                 message.fadeOut();
                 heading.fadeOut();
                 methods.fadeOut(function() {
+
+                    // The address might have been changed while the old methods faded out.
+                    if (this_request_number != request_number) {
+                        return;
+                    }
+
+                    methods_body.empty();
 
                     if (response.status == 'error') {
                         message.html(software.h(response.message));
                         message.fadeIn();
                         return;
                     }
-
-                    methods_body.empty();
 
                     var shipping_methods = response.shipping_methods;
 
@@ -5924,6 +5959,8 @@ var software = {
         update_shipping_methods();
 
         // When a field, that affects shipping methods, is changed, then update shipping methods.
+        // A field that is left unchanged only asks again for an address whose methods could not be
+        // read.
         software_$(
             '[name=' + prefix + 'address_1],\
             #' + prefix + 'state_text_box,\
@@ -5932,7 +5969,9 @@ var software = {
             [name=' + prefix + 'country],\
             [name=' + prefix + 'arrival_date],\
             [name^=' + prefix + 'custom_arrival_date]'
-        ).change(update_shipping_methods);
+        ).on('change blur', update_shipping_methods);
+
+        software_$(window).on('online', update_shipping_methods);
 
         // JS only triggers a change event for text boxes when the user removes focus from the field.
         // A change event is not triggered as the user types or when the user is done typing. So,
@@ -5941,16 +5980,14 @@ var software = {
         // second delay of inactivity, when the user is done typing, so we don't update too often
         // for performance reasons.
 
-        var typing_timer;
-
         software_$(
             '[name=' + prefix + 'address_1],\
             #' + prefix + 'state_text_box,\
             [name=' + prefix + 'zip_code],\
             [name^=' + prefix + 'custom_arrival_date]'
         ).on('input', function() {
-            clearTimeout(typing_timer);
-            typing_timer = setTimeout(update_shipping_methods, 2000);
+            clearTimeout(update_timer);
+            update_timer = setTimeout(update_shipping_methods, 2000);
         });
 
         // Update shipping and total in total area.

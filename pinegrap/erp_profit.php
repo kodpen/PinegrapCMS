@@ -82,7 +82,7 @@ $margin = function ($value) {
 
 $gross_margin = erp_profit_margin($totals['gross'], $totals['revenue']);
 $net_margin = erp_profit_margin($totals['net'], $totals['revenue']);
-$costs = $totals['purchase_costs'] + $totals['expenses'];
+$costs = $totals['purchase_costs'] + $totals['expenses'] + $totals['given_up'];
 
 // The statement.
 $output_expense_lines = '';
@@ -108,6 +108,7 @@ $output_statement = '
             <tr><th scope="row" class="fw-normal">' . lang('Costs from purchase invoices') . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Purchase lines with no product: services and costs bought on an invoice.') . '</div></th><td class="text-end">' . $money(-$totals['purchase_costs']) . '</td></tr>
             <tr><th scope="row" class="fw-normal">' . lang('Expenses') . ' <a class="pg-text-meta" href="erp_expenses.php?' . h(http_build_query(array('period' => 'dates', 'from' => $period['from'], 'to' => $period['to']))) . '">' . lang('List') . '</a></th><td class="text-end">' . $money(-$totals['expenses']) . '</td></tr>
             ' . $output_expense_lines . '
+            ' . (((int) $totals['given_up'] !== 0) ? '<tr><th scope="row" class="fw-normal">' . lang('Small remainders given up') . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Small amounts customers were let off on their invoices, less what suppliers let go.') . '</div></th><td class="text-end">' . $money(-$totals['given_up']) . '</td></tr>' : '') . '
             <tr class="fw-bold border-top border-2"><th scope="row">' . lang('Net profit') . ' <span class="fg-secondary fw-normal pg-text-meta">' . $margin($net_margin) . '</span></th><td class="text-end">' . $money($totals['net']) . '</td></tr>
         </tbody>
     </table>';
@@ -126,7 +127,7 @@ foreach ($report['months'] as $month => $figures) {
             <td class="text-end" data-sort="' . (int) $figures['revenue'] . '">' . $money($figures['revenue']) . '</td>
             <td class="text-end" data-sort="' . (int) $figures['cogs'] . '">' . $money($figures['cogs']) . '</td>
             <td class="text-end" data-sort="' . (int) $figures['gross'] . '">' . $money($figures['gross']) . '</td>
-            <td class="text-end" data-sort="' . (int) ($figures['purchase_costs'] + $figures['expenses']) . '">' . $money($figures['purchase_costs'] + $figures['expenses']) . '</td>
+            <td class="text-end" data-sort="' . (int) ($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '">' . $money($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '</td>
             <td class="text-end fw-semibold" data-sort="' . (int) $figures['net'] . '">' . $money($figures['net']) . '</td>
             <td class="text-end" data-sort="' . h((string) (erp_profit_margin($figures['net'], $figures['revenue']) ?? '')) . '">' . $margin(erp_profit_margin($figures['net'], $figures['revenue'])) . '</td>
         </tr>';
@@ -204,6 +205,15 @@ if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
     $notes[] = h(lang(array(
         'string' => '{var:1} completed order(s) without an invoice are counted as sales, by their order date; their goods are costed at the average cost today.',
         'vars' => (int) $report['orders']['count'],
+    )));
+}
+// The orders of the period placed before the books start: left out whatever the
+// switch says, as nothing they cost is in the books either.
+$orders_before_books = erp_orders_kept_out_period('before', $period['from'], $period['to']);
+if ($orders_before_books['count'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => '{var:1} completed order(s) of this period were placed before {var:2}, the day the books start, so they are not in these figures.',
+        'vars' => array(pg_format_number($orders_before_books['count'], 0), prepare_form_data_for_output(erp_books_start_date(), 'date', false)),
     )));
 }
 $output_notes = empty($notes) ? '' : '<div class="alert theme-info small my-5"><ul class="mb-0 ps-5"><li>' . implode('</li><li>', $notes) . '</li></ul></div>';

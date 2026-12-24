@@ -15,7 +15,8 @@ module: seo
 - `link_blank_no_noopener` fired on `target="_blank" rel="noreferrer"`. noreferrer implies noopener, and the visual editor's check already accepted it; the stored finding now agrees.
 - `product_schema_incomplete` said "price" for an `AggregateOffer` with `lowPrice` and for an Offer giving its price in `priceSpecification`. Both count as a price now.
 - An uppercase Turkish link text ("DEVAMINI OKU", "TIKLA") was no generic link text: `mb_strtolower()` makes I into i, not ı. Fixed after the hunt: `docs/memory/visitors/seo-generic-link-text.md`.
-- Tests: `tests/seo_structure_hunt_test.php`.
+- "Heavy use of inline style attributes" (`inline_style_heavy`, above 20) counted the marks Pinegrap writes into a finished page's `style` by itself, so 21 site pictures alone gave it (#19527). A `style` of nothing but those marks is left out (`pg_style_only_own_marks()`); a new mark goes into `pg_style_own_marks()` (`includes/fn/image.php`), the one list. The accessibility check reads named declarations only and was not touched by them.
+- Tests: `tests/seo_structure_hunt_test.php`, `tests/seo_structure_inline_style_test.php`.
 - After a click on a list row's SEO bar the fresh bar replaced the hovered one and its popover stayed at the top-left corner over the screen heading. Fixed by a general guard (`ui/popover-orphaned-control.md`).
 
 ## What read clean?

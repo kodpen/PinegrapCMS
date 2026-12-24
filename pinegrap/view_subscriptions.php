@@ -4,7 +4,8 @@
  *
  * Subscriptions: the store-run recurring payments (includes/fn/subscriptions.php)
  * with their customer, product, amount, period, status, next charge and
- * card, filtered by status and next-charge range and searched by customer.
+ * card, filtered by status, payment service and next-charge range and
+ * searched by customer.
  * ?id= shows one subscription: its facts, its history and its renewal
  * orders, with the moves staff may make for a customer who asks (pause,
  * resume, cancel at the end of the paid period:
@@ -77,7 +78,8 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '');
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+        . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
 $output_status = function ($status) use ($badges) {
@@ -114,7 +116,7 @@ if ($subscription_id > 0) {
             . (((int) $row['retry_count'] > 0) ? ' <span class="small fg-secondary">' . h(lang(array('string' => 'Failed payment attempts: {var:1}', 'vars' => array((int) $row['retry_count'])))) . '</span>' : '')),
         array($next_label, $output_date(pg_subscription_operator_next_charge($row))),
         array(lang('Card'), ((string) $row['card_last4'] !== '') ? h(lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])))) : $output_date(0)),
-        array(lang('Payment service'), h((string) $row['driver'])),
+        array(lang('Payment service'), h(pg_subscription_driver_name($row['driver']))),
         // Plain text once the order is gone, as in the history.
         array(lang('First order'), ((int) $row['order_id'] > 0)
             ? pg_subscription_operator_order_cell($row['order_id'], $row['order_number'], (int) $row['order_row'] > 0)
@@ -294,6 +296,7 @@ if ($subscription_id > 0) {
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
+                'service' => pg_list_cell(h(pg_subscription_driver_name($row['driver']))),
             ),
         );
     }
@@ -307,6 +310,7 @@ if ($subscription_id > 0) {
         'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
         'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date'),
         'card' => array('heading' => lang('Card')),
+        'service' => array('heading' => lang('Payment service')),
     );
     $sort_columns = array();
 
@@ -323,6 +327,12 @@ if ($subscription_id > 0) {
         $status_options[$status] = pg_subscription_customer_status_label($status);
     }
 
+    $output_driver_options = '';
+
+    foreach (pg_subscription_operator_driver_options($filter['driver'] ?? '') as $value => $label) {
+        $output_driver_options .= '<option value="' . h((string) $value) . '"' . ((($filter['driver'] ?? '') === (string) $value) ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+
     $output_status_options = '';
 
     foreach ($status_options as $value => $label) {
@@ -331,8 +341,31 @@ if ($subscription_id > 0) {
 
     $filtered = ($filter !== pg_subscription_operator_filter(array()));
 
+    // The address of a product's subscriptions (a product switched off links
+    // here): said above the list, and kept by the filter form.
+    $output_renews = '';
+    $output_renews_field = '';
+
+    if ($filter['renews']) {
+        $renewed = array();
+
+        foreach ((array) db_items('SELECT name, short_description FROM products WHERE id IN (' . implode(',', $filter['renews']) . ') ORDER BY short_description, name') as $product) {
+            $renewed[] = pg_bundle_item_label($product);
+        }
+
+        $output_renews = '
+            <p class="small fg-secondary">' . h(lang(array('string' => 'Only the subscriptions that go on renewing: {var:1}', 'vars' => array(implode(', ', $renewed))))) . '</p>';
+        $output_renews_field = '<input type="hidden" name="renews" value="' . h(implode(',', $filter['renews'])) . '">';
+    }
+
     $output_limit = (count($rows) >= $limit) ? '
             <p class="small fg-secondary">' . h(lang(array('string' => 'The first {var:1} subscriptions are shown. Narrow the list with the filters.', 'vars' => array($limit)))) . '</p>' : '';
+
+    // A deleted account's subscriptions go on being charged, and only this
+    // screen can still cancel them.
+    $deleted_accounts = pg_subscription_operator_deleted_accounts();
+    $output_deleted_accounts = ($deleted_accounts > 0) ? '
+            <div class="alert theme-warning" role="status">' . h(lang(array('string' => 'Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.', 'vars' => pg_format_number($deleted_accounts, 0)))) . '</div>' : '';
 
     $output_content = '
             ' . pg_screen_toolbar(array(
@@ -341,8 +374,10 @@ if ($subscription_id > 0) {
                 'search'    => array(
                     pg_list_table_search_box('view_subscriptions'),
                     '<form action="view_subscriptions.php" method="get" class="d-flex flex-wrap align-items-center gap-1 row-gap-3" role="search">
+                    ' . $output_renews_field . '
                     <select name="status" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Status')) . '">' . $output_status_options . '</select>
-                    <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100">
+                    <select name="driver" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Payment service')) . '">' . $output_driver_options . '</select>
+                    <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100 position-relative">
                         <input type="date" data-pg-date name="next_from" value="' . h($filter['next_from']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge from')) . '" title="' . h(lang('Next charge from')) . '">
                         <span class="fg-secondary">&ndash;</span>
                         <input type="date" data-pg-date name="next_to" value="' . h($filter['next_to']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge to')) . '" title="' . h(lang('Next charge to')) . '">
@@ -353,7 +388,8 @@ if ($subscription_id > 0) {
                 </form>',
                 ),
             ), array('class' => 'navigation')) . '
-            ' . $output_limit . '
+            ' . $output_deleted_accounts . '
+            ' . $output_renews . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';
 }

@@ -46,6 +46,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/driver.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_provider.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_buyer_account.php');
 
 /**
@@ -1727,7 +1728,7 @@ function pg_payment_return_shows_receipt($state_order_id, $session_order_id, $st
  * keeps a row of its own instead (iyzipay_3ds_state), found by the
  * conversation id the bank posts back, so a second page opened for the same
  * order still returns after the first one ended the session's wait. PayPal
- * Express Checkout is no driver: its own code asks PayPal about the token.
+ * Express Checkout is no driver: pg_payment_express_return_started().
  *
  * @param mixed         $mode      the request's mode parameter
  * @param mixed         $ecommerce $_SESSION['ecommerce']
@@ -1783,19 +1784,130 @@ function pg_payment_return_state($answer, $return_mode, $order_id)
 }
 
 /**
- * Sends a request that is no return of a payment this visit started for this
- * order (pg_payment_return_started()) back to the checkout, and ends it. A
- * return the driver finishes, PayPal Express Checkout's and any other request
- * go on.
+ * What the session keeps of the PayPal Express payments started for an order:
+ * its last five tokens, so that a payment opened in two tabs returns from
+ * either. Another order starts its own list. Pure.
  *
- * @param string $type_value order_preview or express_order
- * @param mixed  $mode       the request's mode parameter
+ * @param mixed $kept     $_SESSION['ecommerce']['paypal_express']
+ * @param int   $order_id
+ * @param mixed $token    the TOKEN of PayPal's answer
+ * @return mixed array order_id, tokens; $kept as it was without a token
+ */
+function pg_payment_express_kept($kept, $order_id, $token)
+{
+    if (!is_string($token) || ($token === '')) {
+        return $kept;
+    }
+
+    $tokens = (is_array($kept) && isset($kept['order_id'], $kept['tokens']) && is_array($kept['tokens']) && ((int) $kept['order_id'] === (int) $order_id))
+        ? array_diff($kept['tokens'], array($token)) : array();
+    $tokens[] = $token;
+
+    return array('order_id' => (int) $order_id, 'tokens' => array_slice(array_values($tokens), -5));
+}
+
+/**
+ * Whether a PayPal Express return is the return of a payment this visit
+ * started for this order: its token is one the session kept for the order.
+ * PayPal is only ever asked about an amount due today, so with nothing due no
+ * return is waited for. A visit with nothing kept at all left for PayPal
+ * before the shop updated to this release: its token goes on to PayPal, which
+ * answers for it, because an amount is due. Pure.
+ *
+ * @param mixed $ecommerce $_SESSION['ecommerce']
+ * @param mixed $token     the request's token parameter
+ * @param bool  $due       whether the order has an amount due today
+ * @return bool
+ */
+function pg_payment_express_return_started($ecommerce, $token, $due)
+{
+    $order_id = (is_array($ecommerce) && isset($ecommerce['order_id']) && is_scalar($ecommerce['order_id'])) ? (int) $ecommerce['order_id'] : 0;
+
+    if (!$due || ($order_id <= 0) || !is_string($token) || ($token === '')) {
+        return false;
+    }
+
+    if (!isset($ecommerce['paypal_express'])) {
+        return true;
+    }
+
+    $kept = $ecommerce['paypal_express'];
+
+    return is_array($kept) && isset($kept['order_id'], $kept['tokens']) && is_array($kept['tokens'])
+        && ((int) $kept['order_id'] === $order_id) && in_array($token, $kept['tokens'], true);
+}
+
+/**
+ * Whether an order's lines or its shipping can leave an amount due today: a
+ * priced line that is charged when the order is placed
+ * (pg_order_line_charged_today()), or a shipping cost. Discounts and gift
+ * cards are not looked at; submit_order() asks again with its total. Pure.
+ *
+ * @param array  $lines         price, recurring, recurring_start_date, start
+ * @param int    $shipping
+ * @param string $today         Y-m-d
+ * @param bool   $clearcommerce the gateway charges recurring lines itself
+ * @return bool
+ */
+function pg_payment_express_lines_due($lines, $shipping, $today, $clearcommerce)
+{
+    foreach ((array) $lines as $line) {
+        if (((int) $line['price'] > 0) && pg_order_line_charged_today($line['recurring'], $line['recurring_start_date'], $line['start'], $today, $clearcommerce)) {
+            return true;
+        }
+    }
+
+    return (int) $shipping > 0;
+}
+
+/**
+ * pg_payment_express_lines_due() of a stored order.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_payment_express_order_due($order_id)
+{
+    $lines = db_items(
+        "SELECT order_items.price, order_items.recurring_start_date, products.recurring, products.start
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_order_item_active_sql());
+
+    return pg_payment_express_lines_due(
+        $lines,
+        (int) db_value("SELECT SUM(shipping_cost) FROM ship_tos WHERE order_id = '" . (int) $order_id . "'"),
+        date('Y-m-d'),
+        (ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce')
+    );
+}
+
+/**
+ * Sends a request that is no return of a payment this visit started for this
+ * order (pg_payment_return_started(), pg_payment_express_return_started())
+ * back to the checkout, and ends it. A started payment's return and any other
+ * request go on.
+ *
+ * @param string    $type_value order_preview or express_order
+ * @param mixed     $mode       the request's mode parameter
+ * @param bool|null $due        whether an amount is due today, once the total
+ *                              is known; null before that. Asked of PayPal
+ *                              Express Checkout only
  * @return void
  */
-function pg_payment_return_gate($type_value, $mode)
+function pg_payment_return_gate($type_value, $mode, $due = null)
 {
-    if (!pg_payment_is_return_mode($mode) || ((string) $mode === 'paypal_express_checkout_return')
-        || pg_payment_return_started($mode, $_SESSION['ecommerce'] ?? null, $_POST)) {
+    if (!pg_payment_is_return_mode($mode)) {
+        return;
+    }
+
+    $express = ((string) $mode === 'paypal_express_checkout_return');
+    $started = $express
+        ? pg_payment_express_return_started($_SESSION['ecommerce'] ?? null, $_GET['token'] ?? '',
+            ($due === null) ? pg_payment_express_order_due((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) : $due)
+        : pg_payment_return_started($mode, $_SESSION['ecommerce'] ?? null, $_POST);
+
+    if ($started) {
         return;
     }
 
@@ -1807,7 +1919,7 @@ function pg_payment_return_gate($type_value, $mode)
         pg_payment_return_to_receipt($type_value, $completed_id);
     }
 
-    log_activity(pg_log_lang(array('string' => 'A return from {var:1} was not taken: this visit started no payment there for its order.', 'vars' => array(pg_payment_log_name(array_search((string) $mode, pg_payment_return_modes(), true))))));
+    log_activity(pg_log_lang(array('string' => 'A return from {var:1} was not taken: this visit started no payment there for its order.', 'vars' => array($express ? 'PayPal Express Checkout' : pg_payment_log_name(array_search((string) $mode, pg_payment_return_modes(), true))))));
 
     include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
     $liveform = new liveform($type_value);
@@ -2072,16 +2184,23 @@ function pg_payment_redirect_switched_on($key)
  * (no complete()) is finished by the code in submit_order.php that has always
  * handled that return. A driver that is registered but cannot be loaded is
  * still the answer, so the payment is refused rather than taken by no one.
- * A return belongs to the driver its mode names.
+ * A return belongs to the driver its mode names: with $started, which says
+ * that this visit started that driver's payment for this order, whatever
+ * gateway the store has chosen meanwhile.
  *
  * @param string $method  the posted payment method
  * @param string $gateway ECOMMERCE_PAYMENT_GATEWAY
  * @param string $mode    the request's mode parameter
+ * @param bool   $started pg_payment_return_started()
  * @return string driver key, '' when submit_order.php's gateway code takes it
  */
-function pg_payment_checkout_driver($method, $gateway, $mode)
+function pg_payment_checkout_driver($method, $gateway, $mode, $started = false)
 {
-    $key = pg_payment_order_driver((string) $method, (string) $gateway);
+    $key = ($started && ((string) $mode !== '')) ? (string) array_search((string) $mode, pg_payment_return_modes(), true) : '';
+
+    if ($key === '') {
+        $key = pg_payment_order_driver((string) $method, (string) $gateway);
+    }
 
     if (($key === '') && ((string) $gateway === '') && ((string) $mode !== '')) {
         $key = (string) array_search((string) $mode, pg_payment_return_modes(), true);
@@ -2396,16 +2515,15 @@ function pg_payment_log_name($key)
 }
 
 /**
- * The driver that took an order's payment: a card order (the method
+ * The driver that takes a payment made with a method now: a card (the method
  * 'Credit/Debit Card') goes to the driver of the Payment Gateway value, any
  * other method to the driver of that method, whichever gateway the store has.
- * The order records the method and not the gateway, so a card order is
- * credited to the gateway the store has now.
+ * Who took a placed order's payment is pg_payment_provider()'s to say.
  *
- * @param string      $method  orders.payment_method
+ * @param string      $method  a payment method
  * @param string|null $gateway the Payment Gateway value; null for the store's
  *                             own (ECOMMERCE_PAYMENT_GATEWAY)
- * @return string driver key, '' when no driver serves the order
+ * @return string driver key, '' when no driver serves it
  */
 function pg_payment_order_driver($method, $gateway = null)
 {
@@ -2419,17 +2537,18 @@ function pg_payment_order_driver($method, $gateway = null)
 }
 
 /**
- * The driver the order screen gives an order's money back through.
+ * The driver an order's money is given back through
+ * (pg_payment_provider_driver()).
  *
- * @param string      $method  orders.payment_method
- * @param string|null $gateway as in pg_payment_order_driver()
+ * @param array|string $order   the orders row (payment_method,
+ *                              transaction_id, payment_driver), or a payment
+ *                              method alone
+ * @param string|null  $gateway as in pg_payment_order_driver()
  * @return string driver key, '' when the order's driver cannot refund
  */
-function pg_payment_refund_driver($method, $gateway = null)
+function pg_payment_refund_driver($order, $gateway = null)
 {
-    $key = pg_payment_order_driver($method, $gateway);
-
-    return (($key !== '') && pg_payment_can($key, 'refund')) ? $key : '';
+    return pg_payment_provider_driver($order, 'refund', $gateway);
 }
 
 /**
@@ -2546,15 +2665,13 @@ function pg_order_refunded_add_expr($cents)
  * The driver that voids an order's payment when the order is cancelled. A
  * gateway that is not driver-based leaves the refund to the operator.
  *
- * @param string      $method  orders.payment_method
- * @param string|null $gateway as in pg_payment_order_driver()
+ * @param array|string $order   as for pg_payment_refund_driver()
+ * @param string|null  $gateway as in pg_payment_order_driver()
  * @return string driver key, '' when the order's driver cannot cancel
  */
-function pg_payment_cancel_driver($method, $gateway = null)
+function pg_payment_cancel_driver($order, $gateway = null)
 {
-    $key = pg_payment_order_driver($method, $gateway);
-
-    return (($key !== '') && pg_payment_can($key, 'cancel')) ? $key : '';
+    return pg_payment_provider_driver($order, 'cancel', $gateway);
 }
 
 /**

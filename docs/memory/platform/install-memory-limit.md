@@ -1,21 +1,37 @@
 ---
 name: install-memory-limit
-description: The installer under the default memory_limit of 128 MB: how the Design step reads the templates, what a thinned one lacks, the measured peaks
+description: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 ---
 
 ## How does the Design step read the templates?
-- From `pg_install_ui_design_templates()` (`includes/install/design.php`), never `pg_design_templates()`: whole, the shipped templates take some 250 MB. It reads one file at a time, keeps the thinned template (`designer/design-template-read-alone.md`) and its `starter_kinds`.
-- Symptom before (issue #19290, PR #19310): with `memory_limit = 128M` (PHP's default) `/pinegrap/install/` was a blank page with status 500, "Allowed memory size of 134217728 bytes exhausted" in a file of `includes/design_templates/`.
+- From `pg_install_ui_design_templates()` (`includes/install/design.php`), which reads the index `includes/design_templates/index.json` (`includes/install/design_index.php`): one line a template with what its tile shows, its pages' keys, which of them a preview can open, and its starter kinds. The words are English; `lang()` translates them on reading.
+- A line counts only while its `hash` is the hash of the template's file and the parts in its folder (CR not counted). A template changed or added since is read from its own files, so it is shown right without the index. After each one read so `gc_collect_cycles()` frees the circular references it leaves; `pg_design_templates_light()` (the editor home) reads every file still and does the same (#19607).
+- How many stale ones 128 MB bears, the largest first, the page included (PHP 7.1, no OPcache): about 25 in Turkish; in English all 57, only just. The release packages carry the index (they are the whole tree).
+- Its pages carry no titles: the step counts pages and opens them by key. A new thing on the tile needs its key in `pg_install_design_index_entry()`.
 
-## Why not `pg_design_templates_light()`?
-- A tile's starter kinds (`data-kinds`, `pg_design_template_starter_kinds()`) come from the template's `widgets`, which the light list drops. Read from it they are empty, and the installation stops with "The design template could not be prepared in this browser".
-- A second read of every template for the kinds doubles the time without OPcache (1.39 s against 0.75 s).
+## Who builds the index?
+- `php tools/build_design_index.php` (`--check` compares), run by every landing with the bundles (`tools/merge_train.php`, kind `template`). A PR that changes a template does not commit it.
+- Only when `tests/install_memory_limit_test.php` asks for it is it committed: a PR that changes more than 20 templates, or a helper that changes what the tiles show. A conflict in it is settled by the train.
+- The tool compares each line with the template in English and Turkish; a tile text that is not a plain `lang('…')` gives the template no line and exit 1.
+
+## Why not read the template files?
+- Without OPcache an included file leaves its strings, and on PHP 7.1 its closures, in memory until the request ends, however much of the array is dropped. The 57 templates cost 55 MB on 7.1 and 25 MB on 8.3 and grew with every landing: merge trains #19573 and #19579 stopped on it (2026-12-24, PR #19640).
+- Symptom (issue #19290, PR #19310 before): `/pinegrap/install/` is a blank page with status 500, "Allowed memory size of 134217728 bytes exhausted" in a file of `includes/design_templates/`.
 
 ## What does each request need?
-- Sandbox, PHP 8.3, `memory_limit = 128M`, the peak in MB, with OPcache / without: the installer's page 28 / 101, a template's preview 12 / 87, the installation's POST 46 / over 128.
-- Without OPcache every PHP file's code counts against `memory_limit`; that is what the second number is made of.
-- With OPcache the installation finished for a shop template, one without a shop, "standard" and "later".
-- Without it the POST with a template stopped in `includes/workspace/bootstrap.php`, which `upgrade_2026_11_0_ws_channel_owner_gone()` loads even with no channel member to look at (133 MB at 256M). The command-line installation of `english_default` peaked at 127 MB.
+- Sandbox, no OPcache, peak MB: the installer's page, before and after PR #19640.
+
+| | English | Turkish |
+|---|---|---|
+| PHP 7.1 | 134 → 84 | 154 → 101 |
+| PHP 8.3 | 101 → 81 | 122 → 102 |
+
+- `functions.php` alone is 71 MB on both. A translation adds some 20 MB, 40 with the compiled language cache, which is left out without OPcache (`core/lang-compiled-cache.md`).
+- A template's preview: up to 107. The request that installs the template: 94 (7.1, English), 120 (8.3, Turkish).
+
+## What remains tight?
+- The installation's POST, without OPcache: 124 of 128 on PHP 7.1 in English, so 4 MB left.
+- On PHP 8.3 in Turkish it stops over 128 in `includes/workspace/bootstrap.php`, which `upgrade_2026_11_0_ws_channel_owner_gone()` loads even with no channel member to look at (#19313, PR #19636). Without that step the POST takes 112 and the installation finishes.
 
 ## Which test holds it?
-- `tests/install_memory_limit_test.php` reads the step's list in a process of its own with 128 MB.
+- `tests/install_memory_limit_test.php` reads the step's list in Turkish in a process of its own with 128 MB, prints its peak (97 on 7.1) and fails when less than 10 MB is left. First see whether many templates are read from their files, then what `functions.php` loads.

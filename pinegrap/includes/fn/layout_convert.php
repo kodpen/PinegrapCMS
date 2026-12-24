@@ -1706,7 +1706,10 @@ function _pg_lc_view_order_map($none)
         "h(\$recipient['name'])" => 'none',
         "h(\$recipient['address'])" => 'token:__shipping_full_address',
         "get_absolute_time(array('timestamp' => strtotime(\$recipient['arrival_date']), 'type' => 'date', 'size' => 'long'))" => 'token:__arrival_date',
+        // A layout saved from the older template works the parcel's link out itself.
         "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code'])" => 'token:__tracking_link',
+        "h(\$shipping_tracking_number['url'])" => 'token:__tracking_link',
+        "h(\$shipping_tracking_number['carrier_name'] != '' ? '(' . \$shipping_tracking_number['carrier_name'] . ')' : '')" => 'token:__tracking_company_name',
         "h(\$shipping_tracking_number['number'])" => 'token:__tracking_code',
         "h(\$item['name'])" => 'token:__item_name',
         "h(\$item['short_description'])" => 'token:__item_short_description',
@@ -1781,6 +1784,7 @@ function _pg_lc_view_order_map($none)
             '$key != 0' => $widget,
             // The number is the link; an unknown carrier's link is empty.
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => $keep,
+            "\$shipping_tracking_number['url'] != ''" => $keep,
             "\$recipient['address']" => $keep,
             "\$recipient['name']" => $widget,
             '$arrival_dates' => $flag('has_arrival_date'),
@@ -1833,6 +1837,7 @@ function _pg_lc_view_order_map($none)
             "\$status != 'incomplete'" => 'widget',
             "\$product_description_type == 'full_description'" => 'unless',
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => 'widget',
+            "\$shipping_tracking_number['url'] != ''" => 'widget',
             "\$recipient['arrival_date_custom']" => 'widget',
         ),
         'loop' => array(
@@ -1922,18 +1927,19 @@ function _pg_lc_account_form_map($type, $none)
     }
     // E-mail preferences: the mailing lists are the widget's list, a row's
     // box named by the widget; the SMS box under the widget's flag (its
-    // label holds words of its own).
+    // label holds words of its own). A list's description is the site owner's
+    // own note: the page shows none.
     $map['echo'] += array(
         'h(OPT_IN_LABEL)' => 'token:__opt_in_label',
         'h(pg_sms_opt_in_label())' => 'token:__opt_in_sms_label',
         "\$contact_group['id']" => 'token:__group_id',
         "h(\$contact_group['name'])" => 'token:__group_name',
-        "h(\$contact_group['description'])" => 'token:__group_description',
+        "h(\$contact_group['description'])" => '',
     );
     $map['if'] += array(
         '$sms_opt_in' => $flag('shows_opt_in_sms'),
         '$contact_groups' => $flag('has_contact_groups'),
-        "\$contact_group['description']" => $flag('group_has_description'),
+        "\$contact_group['description']" => array('becomes' => 'widget'),
     );
     $map['loop'] = array('$contact_groups as $contact_group' => 'list');
     $map['flag_list'] = true;

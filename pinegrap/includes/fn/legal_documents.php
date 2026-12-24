@@ -388,7 +388,8 @@ function pg_legal_document_values(array $order, array $lines, array $ship_tos, a
  *                         when missing) and donation (bool), in the order of their ids
  * @param array $ship_tos  each with cost (minor units)
  * @param array $seen      total (minor units or null), order_discount (minor units), billing (field => value), payment_method, typed (bool),
- *                         settle_rates (bool, pg_order_charges_settle_rates())
+ *                         settle_rates (bool, pg_order_charges_settle_rates()), step (the smallest
+ *                         amount the cart's currency has, pg_order_money_step(); 1 when missing)
  * @return array  the order fields with amounts, billing and payment method filled
  */
 function pg_legal_document_cart_order(array $order, array $lines, array $ship_tos, array $seen)
@@ -397,6 +398,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     $tax = 0;
     $shipping = 0;
     $charged = array();
+    $step = max(1, (int) ($seen['step'] ?? 1));
 
     foreach ($lines as $line) {
         if (isset($line['charged']) && !$line['charged']) {
@@ -425,7 +427,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     $order_discount = max(0, min($order_discount, max(0, $subtotal)));
 
     if (($order_discount > 0) && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged, $order_discount);
+        $tax = pg_order_charged_tax($charged, $order_discount, $step);
     }
 
     // Where the shipping holds tax on the order's invoice it is a minor unit
@@ -433,7 +435,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
     // checkout shows and submit_order.php charges it
     // (pg_order_charges_reachable()).
     if (!empty($seen['settle_rates']) && ($shipping > 0)) {
-        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping))['shipping'];
+        $shipping = pg_order_charges_reachable($charged, $order_discount, array('shipping' => $shipping), $step)['shipping'];
     }
 
     $goods = $subtotal - $order_discount + $tax;
@@ -992,6 +994,36 @@ function pg_legal_document_default_template($type, $language)
 }
 
 /**
+ * A template as Settings posted it, as it is stored: '' for the built-in one,
+ * so a later improvement to it reaches a store that never changed it and it
+ * goes on following the language. Built-in is the text of the language the
+ * form was drawn in, too: the panel's language may have changed while the
+ * form was open. Another language's built-in text was put there by hand and
+ * is kept.
+ *
+ * @param string $type     preinfo or contract
+ * @param string $posted   browsers post line breaks as CRLF
+ * @param string $drawn    the language the form was drawn in, '' when unknown
+ * @param string $language the language of the request that saves
+ * @return string
+ */
+function pg_legal_document_template_posted($type, $posted, $drawn, $language)
+{
+    $clean = function ($text) {
+        return trim(str_replace("\r\n", "\n", (string) $text));
+    };
+    $value = $clean($posted);
+
+    foreach (array((string) $drawn, (string) $language) as $code) {
+        if (($code !== '') && ($value === $clean(pg_legal_document_default_template($type, $code)))) {
+            return '';
+        }
+    }
+
+    return $value;
+}
+
+/**
  * Whether checkout documents are switched on and the schema has their place.
  *
  * @return bool
@@ -1053,14 +1085,16 @@ function pg_legal_document_seller()
 
     $email = $constant('ECOMMERCE_EMAIL_ADDRESS');
 
+    $address = pg_legal_document_address(array(
+        $constant('ORGANIZATION_ADDRESS_1'),
+        $constant('ORGANIZATION_ADDRESS_2'),
+        array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
+    ));
+
     return array(
         'name'       => $constant('ORGANIZATION_NAME'),
-        'address'    => pg_legal_document_address(array(
-            $constant('ORGANIZATION_ADDRESS_1'),
-            $constant('ORGANIZATION_ADDRESS_2'),
-            array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
-            $constant('ORGANIZATION_COUNTRY'),
-        )),
+        // The country alone is no address.
+        'address'    => ($address !== '') ? pg_legal_document_address(array($address, $constant('ORGANIZATION_COUNTRY'))) : '',
         'email'      => ($email !== '') ? $email : $constant('EMAIL_ADDRESS'),
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'tax_number' => $constant('ERP_SELLER_VKN'),
@@ -1242,6 +1276,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             $seen['settle_rates'] = pg_order_charges_settle_rates();
         }
 
+        $seen['step'] = pg_order_money_step($order_id);
         $order = pg_legal_document_cart_order($order, $lines, $ship_tos, $seen);
 
         // The checkout posts a country code; the documents name the country

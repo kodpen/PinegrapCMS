@@ -242,7 +242,7 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
                 return $fail($where . ws_change_value_refusal($allowed[$name], $value, $name));
             }
 
-            if ((($to !== '') && ($to !== array())) || ($allowed[$name][0] === 'bool')) {
+            if ((($to !== '') && ($to !== array())) || in_array($allowed[$name][0], array('bool', 'zones'), true)) {
                 $values[$name] = $to;
             }
         }
@@ -1116,6 +1116,8 @@ function ws_bulk_step($change_id)
 
     if (($verdict !== 'run') || !is_array($spec) || !$viewer || !isset($types[$spec['type']])) {
         db("UPDATE ws_ai_changes SET status = 'failed', error = '" . e(lang('Invalid request.')) . "' WHERE id = '" . (int) $change['id'] . "'");
+        // Tasks taken over before it stopped are told all the same.
+        ws_task_taken_tell(is_array($state) ? ($state['taken'] ?? array()) : array(), (int) ($state['started_by'] ?? 0));
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
         ws_message_touch($change['message_id']);
 
@@ -1237,7 +1239,11 @@ function ws_bulk_step($change_id)
         // on resume (as ws_bulk_create_row() does for a new record).
         ws_bulk_save_state((int) $change['id'], $state);
 
+        // Whoever is taken off their tasks is told once, at the end
+        // (ws_bulk_finish(), task_taken.php).
+        ws_task_taken_hold(true);
         $done = ws_change_write($viewer, $type, $spec['action'], $record, $values, true);
+        $state['taken'] = ws_task_taken_merge($state['taken'] ?? array(), ws_task_taken_hold(false));
 
         if (empty($done['ok'])) {
             $state['failed']++;
@@ -1451,6 +1457,8 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     db("UPDATE ws_ai_changes SET status = '" . $status . "', decision_message_id = '" . $decision_id . "',
             error = '" . e(mb_substr(implode(' · ', array_slice((array) $state['errors'], 0, 3)), 0, 250)) . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $change['id'] . "'");
+
+    ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
     log_activity(lang(array('string' => 'a bulk change proposed in the Workspace was applied: {var:1} records changed', 'vars' => (int) $state['done'])), ws_person_name($viewer['id']));
 }

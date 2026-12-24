@@ -114,7 +114,7 @@ function test_appstudio_support_pages_and_widgets()
 		}
 	}
 	pg_assert_same(array('support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy',
-		'email_ticket_new', 'email_ticket_received', 'email_reply'), $keys, 'the support pages in order');
+		'email_ticket_new', 'email_ticket_received', 'email_reply', 'email_comment'), $keys, 'the support pages in order');
 
 	pg_assert_same('public', $pages['support']['folder'], 'anyone may ask for help');
 	pg_assert_same('public', $pages['privacy']['folder'], 'the privacy notice is public');
@@ -153,7 +153,7 @@ function test_appstudio_support_pages_and_widgets()
 		}
 		if ($type === 'form_list_view') {
 			pg_assert_same('{{tab:support_view}}', $w['config']['detail_page_id'], "$key: opens the request's page");
-			foreach ($w['config']['search_fields'] ?? array() as $sf) pg_assert_true(isset($controls[$sf]), "$key: searches a field: $sf");
+			foreach ($w['config']['search_fields'] ?? array() as $sf) pg_assert_true($sf === 'reference_code' || isset($controls[$sf]), "$key: searches a field: $sf");
 		}
 	}
 	pg_assert_true(!empty($s['widgets']['my_tickets_list']['config']['viewer_filter_submitter']), 'My Support Requests shows the user\'s own');
@@ -166,7 +166,7 @@ function test_appstudio_support_pages_and_widgets()
 	$known = array_flip(array(
 		'home', 'services', 'process', 'about', 'faq', 'press', 'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply', 'email_comment',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

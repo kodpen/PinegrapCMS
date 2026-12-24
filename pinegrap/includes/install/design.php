@@ -20,19 +20,37 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/install/design_index.php');
+
 // The templates the step offers, keyed and ordered as pg_design_templates(),
 // each thinned (pg_design_template_thin()) and with 'starter_kinds', the
 // widget layouts its tile asks the editor's code for
 // (pg_design_template_starter_kinds()): they come from the template's
-// widgets, which a thinned template no longer has. Read one at a time, as
-// pg_design_templates_light() reads them: whole, the shipped templates take
-// some 250 MB, more than PHP's default memory_limit of 128 MB.
-function pg_install_ui_design_templates()
+// widgets, which a thinned template no longer has. A shipped template comes
+// from the index (includes/install/design_index.php) while its files are the
+// ones the index was built from, else from its own files, one at a time:
+// including all of them does not fit PHP's default memory_limit of 128 MB
+// without OPcache. $index: pg_install_design_index(), which null reads.
+function pg_install_ui_design_templates($index = null)
 {
     $templates = array();
     $files = glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php');
+    $index = ($index === null) ? pg_install_design_index() : $index;
 
     foreach ($files ? $files : array() as $file) {
+        $id = basename($file, '.php');
+
+        if (isset($index[$id]['hash']) && ($index[$id]['hash'] === pg_install_design_index_hash($file))) {
+            $template = pg_install_design_index_template($index[$id], $id);
+
+            if ($template) {
+                $templates[$id] = $template;
+            }
+
+            unset($template);
+            continue;
+        }
+
         $template = _pg_tpl_builtin_load($file);
 
         if ($template) {
@@ -40,6 +58,9 @@ function pg_install_ui_design_templates()
         }
 
         unset($template);
+        // A template read whole leaves circular references behind (some 4 MB
+        // each), which an older PHP keeps past the limit.
+        gc_collect_cycles();
     }
 
     $custom = array();

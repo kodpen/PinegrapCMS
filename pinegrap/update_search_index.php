@@ -41,6 +41,7 @@ pg_cron_start_wait(dirname(__FILE__));
 include('init.php');
 
 require_once(dirname(__FILE__) . '/get_page_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_text.php');
 
 // init.php only defines this when there is an HTTP host. Run from the command
 // line it is missing, and a custom form page reads it for its send_to field:
@@ -265,6 +266,22 @@ $search_index_save = function () use (&$search_index_state, &$linked_item_names,
         'failure_notes'        => $index_failure_notes,
     );
     pg_search_index_state_write($search_index_state);
+};
+
+// The records only tree lists lead to, as hosts of the record stage. A read
+// that fails is named, and the pass goes on without them.
+$search_index_tree_hosts = function () use (&$index_failures, &$index_failure_notes) {
+    $saved_error_throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        return pg_search_index_tree_hosts(pg_search_open_lists());
+    } catch (Throwable $throwable) {
+        pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note('', '', $throwable->getMessage(), 200, lang('Record list')));
+        return array();
+    } finally {
+        pg_error_throws($saved_error_throws);
+    }
 };
 
 // Called at the top of each item of the current stage: marks the item before
@@ -1339,13 +1356,22 @@ foreach ($pages as $page) {
 // record at its address on the list's detail page, as the sitemap lists
 // them (get_sitemap_info.php): the list's filters and the record view's
 // (which fail closed), complete records only, both widgets public and
-// neither filtering by the viewer. The detail page must be a standard page
+// neither filtering by the viewer; then the records only a tree list leads
+// to (pg_sw_tree_reach()). The detail page must be a standard page
 // in site search itself. Each record is drawn with ?r= for its widget and
 // form_id for its head; one that fails to draw, or that the page would not
 // show, is left out (and its old item goes with the sweep below) instead of
 // ending the run. Records come before files so the files they link are
 // indexed.
 if ($search_index_state['stage'] === 'pages') {
+    // After the lists, the records only a list inside a record leads to (a
+    // sub-category in its category's row): kept with the hosts, so a pass
+    // that goes on in a later run reads the same ones.
+    if (!$search_index_stopped && ($search_index_delta === null)) {
+        $search_index_run['item'] = '';
+        $designer_hosts = array_merge($designer_hosts, $search_index_tree_hosts());
+    }
+
     $search_index_stage_end();
 }
 
@@ -1386,6 +1412,8 @@ if (($search_index_delta !== null) && $search_index_delta['records']) {
             $designer_hosts[] = array('page' => $page, 'lists' => $designer_lists);
         }
     }
+
+    $designer_hosts = array_merge($designer_hosts, $search_index_tree_hosts());
 } elseif ($search_index_delta !== null) {
     $designer_hosts = array();
 }
@@ -1494,7 +1522,7 @@ foreach ((($search_index_state['stage'] === 'designer') && !$search_index_stoppe
                     (forms.page_id = '" . (int) $form_page_id . "')
                     AND (forms.complete = 1)
                     AND (forms.reference_code != '')
-                    " . $filter_sql['where'] . "
+                    " . $filter_sql['where'] . (isset($list_cfg['record_ids']) ? pg_search_record_ids_sql($list_cfg['record_ids']) : '') . "
                 ORDER BY forms.id ASC");
         } catch (Throwable $throwable) {
             $records = array();
@@ -1681,7 +1709,8 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         files.name,
         files.folder AS folder_id,
         files.description,
-        files.type
+        files.type,
+        files.size
     FROM files
     LEFT JOIN folder ON files.folder = folder.folder_id
     WHERE
@@ -1689,6 +1718,15 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         AND (folder.folder_archived = '0')
         AND (files.id > '" . (int) $search_index_state['after'] . "')
     ORDER BY files.id ASC");
+
+// The files the folder view pages list, whoever may open them.
+$listed_file_names = $files ? pg_fv_listed_file_names() : array();
+
+// A delta run reads the documents moved or changed since their row; each has
+// a row, so its links are not asked again.
+if (($search_index_delta !== null) && !$search_index_stopped) {
+    $files = db_items(pg_search_index_changed_files_sql());
+}
 
 // Loop through files in order to store content in database for searching.
 foreach ($files as $file) {
@@ -1699,13 +1737,17 @@ foreach ($files as $file) {
     }
 
     if ($search_index_step === 'skip') {
-        pg_search_index_keep_item(encode_url_path($file['name']), $timestamp);
+        pg_search_index_keep_file(encode_url_path($file['name']), $file['folder_id'], $timestamp);
         pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note($file['name'], '', lang('A run ended while reading it'), 200, lang('File')));
         continue;
     }
 
-    // If this file was linked in a page, then continue to include it in the index.
-    if (in_array(mb_strtolower($file['name']), $linked_item_names) == true) {
+    // If this file was linked in a page or is listed by one, then continue to
+    // include it in the index. Pages are drawn as for a visitor who is not
+    // signed in, so a folder view's links to files of a private or member
+    // folder are never among the linked ones; the item is filed under the
+    // file's folder, which decides who finds it.
+    if (($search_index_delta !== null) || isset($listed_file_names[mb_strtolower($file['name'])]) || in_array(mb_strtolower($file['name']), $linked_item_names)) {
         $url = encode_url_path($file['name']);
 
         $content = '';
@@ -1719,8 +1761,16 @@ foreach ($files as $file) {
             // The bytes of a file in the object store are read from its
             // cached copy; one that cannot be had keeps its last text.
             $file_path = FILE_DIRECTORY_PATH . '/' . $file['name'];
+            $file_type = mb_strtolower($file['type']);
 
-            if (in_array(mb_strtolower($file['type']), array('doc', 'docx', 'pdf', 'ppt', 'pptx', 'txt', 'xls', 'xlsx'), true)) {
+            // The size is asked before the file is: of the file itself, or of
+            // its row where it is kept in object storage. A file too large to
+            // read is found by its name and description.
+            if (!pg_document_readable_size(is_file($file_path) ? filesize($file_path) : $file['size'])) {
+                $file_type = '';
+            }
+
+            if (in_array($file_type, array('doc', 'docx', 'pdf', 'ppt', 'pptx', 'txt', 'xls', 'xlsx'), true)) {
                 $file_path = pg_file_reader_path($file['name']);
 
                 if ($file_path === '') {
@@ -1730,7 +1780,7 @@ foreach ($files as $file) {
 
             // Get the content in different ways depending on the type of file.
             // We only get content for certain file types.
-            switch (mb_strtolower($file['type'])) {
+            switch ($file_type) {
                 case 'doc':
                     $content = convert_doc_to_text($file_path);
                     break;
@@ -1785,7 +1835,7 @@ foreach ($files as $file) {
                     break;
 
                 case 'txt':
-                    $content = @file_get_contents($file_path);
+                    $content = @file_get_contents($file_path, false, null, 0, PG_DOCUMENT_TEXT_MAX);
                     break;
 
                 case 'xls':
@@ -1797,7 +1847,7 @@ foreach ($files as $file) {
                     break;
             }
         } catch (Throwable $throwable) {
-            pg_search_index_keep_item($url, $timestamp);
+            pg_search_index_keep_file($url, $file['folder_id'], $timestamp);
             pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note($file['name'], '', $throwable->getMessage(), 200, lang('File')));
             continue;
         } finally {
@@ -1808,7 +1858,7 @@ foreach ($files as $file) {
             pg_error_throws($saved_error_throws);
         }
 
-        $content = (string) $content;
+        $content = pg_document_text_cut($content);
 
         $description = trim($file['description']);
 
@@ -1841,6 +1891,7 @@ foreach ($files as $file) {
                     title = '" . escape($file['name']) . "',
                     description = '" . escape($description) . "',
                     folder_id = '" . $file['folder_id'] . "',
+                    page_id = '0',
                     timestamp = '" . $timestamp . "'
                 WHERE url = '" . escape($url) . "'");
 
@@ -1986,23 +2037,7 @@ function update_linked_item_names($content, $linked_item_names)
 
     // Loop through the matches in order to determine if match should be added to array.
     foreach ($matches[1] as $match) {
-        $href = trim($match);
-
-        // If there is a slash in the href,
-        // then get item name by looking at content after last slash.
-        if (mb_strpos($href, '/') !== false) {
-            $position_of_last_slash = mb_strrpos($href, '/');
-
-            $item_name = mb_substr($href, $position_of_last_slash + 1);
-
-        // Otherwise, the item name is the whole href.
-        } else {
-            $item_name = $href;
-        }
-
-        // Get item name by unescaping and converting to lower case,
-        // so future checks can be case-insensitive.
-        $item_name = mb_strtolower(rawurldecode(unhtmlspecialchars(trim($item_name))));
+        $item_name = pg_search_linked_item_name($match);
 
         // If this item name has not already been added to the array, then add it.
         if (in_array($item_name, $linked_item_names) == false) {
@@ -2014,6 +2049,9 @@ function update_linked_item_names($content, $linked_item_names)
 }
 
 /*****************************************************************
+A .doc is read by its own table of pieces (pg_document_doc_text()).
+For a file that has none (an older Word's, another format under the
+name) the text is guessed at.
 This approach uses detection of NUL (chr(00)) and end line (chr(13))
 to decide where the text is:
 - divide the file contents up by chr(13)
@@ -2024,6 +2062,17 @@ to decide where the text is:
 
 function convert_doc_to_text($file_path) 
 {
+    $text = pg_document_older_text($file_path, 'doc');
+
+    if ($text !== null) {
+        return $text;
+    }
+
+    // The guess takes the whole file, so a large one is passed over.
+    if (!pg_document_readable_size(@filesize($file_path), PG_DOCUMENT_GUESS_MAX)) {
+        return '';
+    }
+
     $line = pg_search_index_file_bytes($file_path);
     $lines = explode(chr(0x0D),$line);
     $outtext = "";
@@ -2042,43 +2091,25 @@ function convert_doc_to_text($file_path)
 
 function convert_docx_to_text($file_path)
 {
-    // Only the part with the text is read: its declared size is measured
-    // against an office part's ceiling before anything is inflated, and it
-    // is read no further than that size. The rest of the package (a video,
+    // Only the part with the text is read; the rest of the package (a video,
     // say) is not looked at.
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    $error = '';
-    $content = pg_zip_entry_contents($zip, 'word/document.xml', PG_OFFICE_MAX_PART, $error);
-    $zip->close();
-
-    // No such part, or one that is too large or damaged: no text.
-    if ($content === null) {
-        return '';
-    }
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    return pg_document_package_text($file_path, array('~^word/document\d*\.xml$~'));
 }
 
 function convert_ppt_to_text($file_path)
 {
+    $text = pg_document_older_text($file_path, 'ppt');
+
+    if ($text !== null) {
+        return $text;
+    }
+
     // This approach uses detection of the string "chr(0f).Hex_value.chr(0x00).chr(0x00).chr(0x00)" to find text strings, which are then terminated by another NUL chr(0x00). [1] Get text between delimiters [2] 
+    // The guess takes the whole file, so a large one is passed over.
+    if (!pg_document_readable_size(@filesize($file_path), PG_DOCUMENT_GUESS_MAX)) {
+        return '';
+    }
+
     $line = pg_search_index_file_bytes($file_path);
     $lines = explode(chr(0x0f),$line);
     $outtext = '';
@@ -2100,48 +2131,7 @@ function convert_ppt_to_text($file_path)
 
 function convert_pptx_to_text($file_path)
 {
-    // Read like a docx (convert_docx_to_text()).
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    $error = '';
-    $content = '';
-
-    // The slides together are held to what one part may be.
-    $room = PG_OFFICE_MAX_PART;
-
-    // Create a loop in order to get content for every slide.
-    for ($slide_number = 1; true; $slide_number++) {
-        $slide = pg_zip_entry_contents($zip, 'ppt/slides/slide' . $slide_number . '.xml', $room, $error);
-
-        // No such slide is the end of the slides; one past the room left, or
-        // a damaged one, ends the text there.
-        if ($slide === null) {
-            break;
-        }
-
-        $room -= strlen($slide);
-        $content .= $slide;
-    }
-
-    $zip->close();
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    return pg_document_package_text($file_path, array('~^ppt/slides/slide\d+\.xml$~'));
 }
 
 function convert_xls_to_text($file_path)
@@ -2182,35 +2172,9 @@ function convert_xls_to_text($file_path)
 
 function convert_xlsx_to_text($file_path)
 {
-    // Read like a docx (convert_docx_to_text()).
-    $zip = class_exists('ZipArchive') ? new ZipArchive() : null;
-
-    if (($zip === null) || (@$zip->open($file_path) !== true)) {
-        return '';
-    }
-
-    // The shared strings hold the workbook's text.
-    $error = '';
-    $content = pg_zip_entry_contents($zip, 'xl/sharedStrings.xml', PG_OFFICE_MAX_PART, $error);
-    $zip->close();
-
-    if ($content === null) {
-        return '';
-    }
-
-    // Replace tags with a space.
-    $content = preg_replace('/<[^>]*>/', ' ', $content);
-
-    // Remove multiple spaces.
-    $content = preg_replace('/ {2,}/', ' ', $content);
-
-    // Remove spaces at the beginning and end.
-    $content = trim($content);
-
-    // Unescape characters that were escaped in the XML (e.g. convert "&lt;" to "<").
-    $content = unhtmlspecialchars($content);
-
-    return $content;
+    // The shared strings hold the workbook's text; a program other than Excel
+    // may keep it in the sheets instead (inlineStr).
+    return pg_document_package_text($file_path, array('~^xl/sharedStrings\.xml$~i', '~^xl/worksheets/[^/]+\.xml$~'));
 }
 
 // This function looks for HTML tags with a specific class ("promote-on-keyword"),

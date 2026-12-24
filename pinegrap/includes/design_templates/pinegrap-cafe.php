@@ -2453,7 +2453,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_comment}}', 'email_subject' => lang('New comment on the blog'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -3278,20 +3278,33 @@ $mail_comment_tree = $widget_root(array(
     )),
 ));
 
-// A new reply, comment or message: sent to the guest of a booking, the
-// company of a catering request, the sender of a conversation and the
-// visitors watching a page. Its Comments widget draws the comment in the
-// layout above, with its "View or Reply" button; the System region after it
-// keeps the fixed comment and its own button for an e-mail the widget does
-// not draw (a card edited so it lost its link to the comment).
+// A new reply or message: sent to the guest of a booking, the company of a
+// catering request and the sender of a conversation. Its Comments widget
+// draws the comment in the layout above, with its "View or Reply" button;
+// the System region after it keeps the fixed comment and its own button for
+// an e-mail the widget does not draw (a card edited so it lost its link to
+// the comment).
 $pages[] = array_merge($mail_settings, array(
     'key'   => 'email_reply',
     'name'  => lang('email-new-reply'),
     'title' => lang('New Reply E-mail'),
     'tree'  => $mail_page(array(
         $mail_heading(lang('There is a new message')),
-        $mail_para(lang('Something new was written on a page you follow: your booking, your catering request, a conversation or a post. You can read it below and answer it on the page.')),
+        $mail_para(lang('We have answered your message. You can read our answer below and write back on the page.')),
         $widget('email_comment'),
+        array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
+    )),
+));
+// A new comment on a page open to everybody: sent to the visitors who
+// follow it. Drawn as the reply e-mail above.
+$pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_comment',
+    'name'  => lang('email-new-comment'),
+    'title' => lang('New Comment E-mail'),
+    'tree'  => $mail_page(array(
+        $mail_heading(lang('There is a new comment')),
+        $mail_para(lang('Something new was written on a page you follow. You can read it below and answer it on the page.')),
+        $widget('email_post_comment'),
         array('type' => 'region', 'props' => array('regionType' => 'system', 'regionName' => ''), 'children' => array()),
     )),
 ));
@@ -4712,6 +4725,7 @@ $widgets = array(
         'config' => array(
             'regionType'       => 'search_results',
             'search_scope'     => 'all',
+            'result_order'     => 'pages',
             'results_per_page' => 10,
             'empty_message'    => lang('Nothing matched your search. Try fewer or different words.'),
         ),
@@ -4892,6 +4906,20 @@ $widgets['email_comment'] = array(
     ),
     'tree'   => $mail_comment_tree,
 );
+// The comment of the comment e-mail, drawn the same way.
+$widgets['email_post_comment'] = array(
+    'page'   => 'email_comment',
+    'slug'   => lang('comments'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'oldest',
+        'featured'   => 'none',
+        'layout'     => 'flat',
+        'max_depth'  => 1,
+        'per_page'   => 0,
+    ),
+    'tree'   => $mail_comment_tree,
+);
 
 // ── Search sections ─────────────────────────────────────────────────────
 // The parts of the pages the site search points a result at (Search and
@@ -4968,7 +4996,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.3',
+    'version'     => '1.5.5',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

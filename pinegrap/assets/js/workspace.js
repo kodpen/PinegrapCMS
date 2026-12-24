@@ -8876,6 +8876,70 @@
             });
         },
 
+        // A plan of one day whose hours pass midnight ends on the next day, as
+        // the server reads it (plan_night.php): the last day is moved at once
+        // and the line, for under the hours, names it. The day goes back when
+        // the hours no longer pass midnight, unless it was chosen by hand.
+        // whole() tells a plan of whole days; again() runs it after that.
+        night: function (first, last, from, until, whole) {
+            var line = el('div', 'pg-field-help ws-mycal-lasts d-none');
+            var ours = false;
+
+            line.setAttribute('role', 'status');
+
+            function minutes(value) {
+                var part = /^(\d{1,2}):(\d{2})/.exec(value || '');
+
+                return part ? part[1] * 60 + +part[2] : -1;
+            }
+
+            function next(day) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+            }
+
+            function passes() {
+                return !whole() && minutes(from.value) >= 0 && minutes(until.value) >= 0 && minutes(until.value) <= minutes(from.value);
+            }
+
+            function view() {
+                var day = next(first.value);
+                var night = passes() && day !== '';
+
+                if (night && (last.value === '' || last.value === first.value)) {
+                    last.value = day;
+                    ours = true;
+                    dateShown(last);
+                } else if (!night && ours && last.value === day) {
+                    last.value = first.value;
+                    ours = false;
+                    dateShown(last);
+                }
+
+                var said = (night && last.value === day)
+                    ? t('plan_next_day', new Date(day + 'T00:00:00Z').toLocaleDateString(CFG.locale || undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })) : '';
+
+                // Written only when it changed: a status line is read aloud.
+                if (line.textContent !== said) {
+                    line.textContent = said;
+                }
+
+                line.classList.toggle('d-none', !said);
+            }
+
+            // A saved night plan: its last day is the night's.
+            ours = passes() && last.value !== '' && last.value === next(first.value);
+            [first, from, until].forEach(function (control) {
+                control.addEventListener('change', view);
+            });
+            last.addEventListener('change', function () {
+                ours = false;
+                view();
+            });
+            view();
+
+            return { line: line, again: view };
+        },
+
         // Two fields side by side, on every width.
         pair: function () {
             var row = el('div', 'ws-plan-pair');
@@ -9368,7 +9432,7 @@
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
             mark: search,
             // Digits are the number's: the words keep theirs unmarked.
-            labelMark: /^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search,
+            labelMark: message.marks || (/^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search),
             token: '<#message:' + id + '>',
             recordType: 'message',
             shown: t('mr_label', id),
@@ -9563,33 +9627,40 @@
     }
 
     // A text with every place the typed words are found in a <mark>, as
-    // nodes: nothing the server sent is read as markup.
+    // nodes: nothing the server sent is read as markup. query: what was
+    // typed, or the list of words and phrases the server looked for.
     function hashMarked(text, query) {
         var box = document.createDocumentFragment();
         var source = String(text || '');
-        var needle = foldText(String(query || '').trim());
         var hay = foldText(source);
+        var places = [];
         var at = 0;
-        var found;
 
         // A fold that changes the length (a dotted capital I outside
         // Turkish) would put the marks in the wrong place: none then.
-        if (!needle || (hay.length !== source.length)) {
-            box.appendChild(document.createTextNode(source));
-            return box;
-        }
+        ((hay.length === source.length) ? [].concat(query) : []).forEach(function (words) {
+            var needle = foldText(String(words || '').trim());
+            var found = needle ? hay.indexOf(needle) : -1;
 
-        found = hay.indexOf(needle);
+            while (found !== -1) {
+                places.push([found, found + needle.length]);
+                found = hay.indexOf(needle, found + needle.length);
+            }
+        });
 
-        while (found !== -1) {
-            if (found > at) {
-                box.appendChild(document.createTextNode(source.slice(at, found)));
+        // The longest of those that begin at one place, and none inside it.
+        places.sort(function (a, b) { return (a[0] - b[0]) || (b[1] - a[1]); }).forEach(function (place) {
+            if (place[0] < at) {
+                return;
             }
 
-            box.appendChild(el('mark', 'ws-palette-mark', source.slice(found, found + needle.length)));
-            at = found + needle.length;
-            found = hay.indexOf(needle, at);
-        }
+            if (place[0] > at) {
+                box.appendChild(document.createTextNode(source.slice(at, place[0])));
+            }
+
+            box.appendChild(el('mark', 'ws-palette-mark', source.slice(place[0], place[1])));
+            at = place[1];
+        });
 
         if (at < source.length) {
             box.appendChild(document.createTextNode(source.slice(at)));
@@ -10328,8 +10399,8 @@
     }
 
     // The departments in use. stored, what the record edited holds ({ id,
-    // name }), is added when it is in the archive: a form that left it out
-    // would save another in its place.
+    // name }), is added and marked when it is in the archive: a form that
+    // left it out would save another in its place.
     function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
@@ -10338,7 +10409,7 @@
         });
 
         if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
-            options.push([+stored.id, stored.name || t('department')]);
+            options.push([+stored.id, (stored.name || t('department')) + ' ' + t('dept_archived')]);
         }
 
         return options;
@@ -22652,7 +22723,7 @@
                             // A variant set: its attributes, a row per variant
                             // and the price each will be written with.
                             var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless mb-0 ws-change-matrix');
+                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
@@ -33838,6 +33909,9 @@
         var noticePane = el('div', 'card ws-mt-noticed');
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
+        // "3 finished tasks match" and its press, for the Board; the List
+        // draws the line under its rows (finishedFound()).
+        var finishedPane = el('div', 'card pg-round mb-4');
 
         bar.classList.add('ws-bar-list', 'ws-bar-tasks');
         countLine.setAttribute('role', 'status');
@@ -34115,6 +34189,7 @@
         }
 
         noticePane.hidden = true;
+        finishedPane.hidden = true;
         root.appendChild(filter.tags);
         root.appendChild(countLine);
         root.appendChild(noticePane);
@@ -34167,6 +34242,7 @@
 
             list.hidden = onBoard;
             boardPane.hidden = !onBoard;
+            finishedPane.hidden = true;
 
             // The views keep the counts of the last reading; My time
             // carries none.
@@ -34244,13 +34320,17 @@
                     filter.refresh();
                     sideDue(data);
                     drawNoticed(data);
-                    countLine.textContent = tasks.length ? t('task_count', total) : t('nothing_found');
+                    sayCount(tasks.length ? total : 0, data.finished);
 
                     if (tasks.length) {
                         drawMyTasks(tasks, fresh, data.due_counts);
                         listFoot(data.after, total, more ? tasks[older] : null, !!more);
                     } else {
-                        clear(listBody).appendChild(tasksEmpty());
+                        clear(listBody).appendChild(tasksEmpty(data.finished));
+                    }
+
+                    if (tasks.length && data.finished) {
+                        listBody.appendChild(finishedFound(data.finished));
                     }
 
                     tellMade(tasks);
@@ -34307,6 +34387,59 @@
             }
 
             next('', null);
+        }
+
+        // How many tasks a filter or a search left, for a screen reader; the
+        // finished ones it left out with them.
+        function sayCount(count, finished) {
+            var said = count ? t('task_count', count) : t('nothing_found');
+
+            countLine.textContent = finished ? said.replace(/\.$/, '') + '. ' + finishedWords(finished) : said;
+        }
+
+        function finishedWords(count) {
+            return (count === 1) ? t('tasks_finished_one') : t('tasks_finished', count);
+        }
+
+        // The Board drawn next moves to its first column with a card: on a
+        // phone one column shows at a time, and "To do" is empty then.
+        var toFinished = false;
+
+        function firstFullColumn(board) {
+            var filled = (board.columns || []).findIndex(function (column) { return column.items.length > 0; });
+
+            toFinished = false;
+
+            // Once the answer is drawn.
+            setTimeout(function () {
+                var column = boardPane.querySelectorAll('.ws-cb-col')[filled];
+
+                if (column) {
+                    column.scrollIntoView({ block: 'nearest', inline: 'start' });
+                }
+            }, 0);
+        }
+
+        // A search of the open tasks that finished ones match too: how many,
+        // and a press that shows them (the filter "Finished tasks", whose tag
+        // under the bar takes it off again).
+        function finishedFound(count) {
+            var line = el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3');
+            var show = lookButton('pg-button pg-button-quiet pg-button-sm', t('tasks_finished_show'), 'bi-check2-all');
+
+            line.appendChild(el('span', 'small fg-secondary', finishedWords(count)));
+            show.addEventListener('click', showFinished);
+            line.appendChild(show);
+
+            return line;
+        }
+
+        function showFinished() {
+            state.status = 'closed';
+            status.value = 'closed';
+            toFinished = true;
+            load();
+            searchGroup.input.focus({ preventScroll: true });
         }
 
         // The agent channel of each row, named on the row.
@@ -34381,8 +34514,20 @@
                             filter.refresh();
                             sideDue(data);
                             drawNoticed(data);
-                            countLine.textContent = data.tasks.length ? t('task_count', data.total || data.tasks.length) : t('nothing_found');
+                            sayCount(data.tasks.length ? (data.total || data.tasks.length) : 0, data.finished);
+                            finishedPane.hidden = !data.finished;
+
+                            if (data.finished) {
+                                clear(finishedPane).appendChild(finishedFound(data.finished));
+                                // Over the columns when they are all empty.
+                                root.insertBefore(finishedPane, data.tasks.length ? boardPane.nextSibling : boardPane);
+                            }
+
                             tellMade(data.tasks);
+
+                            if (toFinished) {
+                                firstFullColumn(data.board);
+                            }
                         }
 
                         return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);
@@ -34419,8 +34564,13 @@
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says
-        // so and offers Clear; else New task.
-        function tasksEmpty() {
+        // so and offers Clear, or the finished tasks where the search finds
+        // some of them; else New task.
+        function tasksEmpty(finished) {
+            if (finished) {
+                return emptyScreen({ tone: 'gray', icon: 'bi-funnel', title: t('bar_found_none'), text: finishedWords(finished), action: { label: t('tasks_finished_show'), icon: 'bi-check2-all', onClick: showFinished } });
+            }
+
             if (filter.isSet() || state.search) {
                 return barEmptyFound(t('tasks_found_none'), function () {
                     filter.reset();
@@ -36078,6 +36228,13 @@
         var times = part.pair(part.field(t('start_time'), startTime), part.field(t('end_time'), endTime));
         body.appendChild(times);
 
+        function wholeDays() {
+            return allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
+        }
+
+        var night = part.night(start, end, startTime, endTime, wholeDays);
+        body.appendChild(night.line);
+
         // Who: chosen people, a department (a lead or a settings holder),
         // the whole company (a settings holder), as before.
         var scopes = [['people', t('scope_people')]];
@@ -36133,8 +36290,8 @@
         scopeView();
 
         function timeView() {
-            var whole = allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
-            times.classList.toggle('d-none', whole);
+            times.classList.toggle('d-none', wholeDays());
+            night.again();
         }
 
         allDay.addEventListener('change', timeView);
@@ -36753,6 +36910,10 @@
         if (data.picture) {
             section.appendChild(pictureLine(data.picture));
         }
+
+        (data.notices || []).forEach(function (line) {
+            section.appendChild(pictureLine(line));
+        });
 
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');

@@ -16,7 +16,7 @@ module: sms_campaigns
 - Pace, screen estimate, expired in Result: `sms-campaign-pace.md` (#15138).
 
 ## What do the screens do?
-- SMS campaigns are listed in Communication › Campaigns with the SMS channel (`view_email_campaigns.php?channel=sms`, rows from `pg_messages_campaign_sms_rows()` in `includes/fn/messages_campaigns.php`): role 3 sees their own, status, send time, result counts; Delete Selected goes through `pg_sms_campaigns_delete()` (queued messages stay in the queue). A warning while SMS is not set up. `view_sms_campaigns.php` only redirects there.
+- SMS campaigns are listed in Communication › Campaigns with the SMS channel (`view_email_campaigns.php?channel=sms`, rows from `pg_messages_campaign_sms_rows()` in `includes/fn/messages_campaigns.php`): role 3 sees their own, status, send time, result counts; Delete Selected goes through `pg_sms_campaigns_delete()` (queued messages stay in the queue). Warning: [[campaigns-list-channel-warnings]]. `view_sms_campaigns.php` only redirects there.
 - `edit_sms_campaign.php` creates and edits: name, text, the e-mail screen's Ignore/Include/Exclude group table, When (keep as draft, send now, at a date and time). Cards from `pg_email_campaign_card()` (`ui/email-campaign-shared-form.md`). `pg_sms_campaign_decide()` (pure) refuses a sent campaign without text or group and a past or unreadable time; a draft may lack both. Queued and cancelled campaigns are read-only; a scheduled one has Cancel Campaign, one being sent Stop Sending.
 - Text limit, labels, group delete: `sms-campaign-limit-and-labels.md`.
 

@@ -190,6 +190,7 @@ function test_email_designs_footer_address_skips_empty_parts()
 {
 	pg_assert_same('Acme, Main St 1, Ankara 06000 Türkiye', pg_mail_footer_address(array('name' => 'Acme', 'address_1' => 'Main St 1', 'city' => 'Ankara', 'zip_code' => '06000', 'country' => 'Türkiye')), 'the empty parts left out');
 	pg_assert_same('', pg_mail_footer_address(null), 'nothing');
+	pg_assert_same('Acme', pg_mail_footer_address(array('name' => 'Acme', 'country' => 'Türkiye')), 'the country alone is no address');
 }
 
 function test_email_designs_check_line_for_ordinary_blocks()

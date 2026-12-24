@@ -37,7 +37,7 @@ function pg_order_complete_columns()
         'payment_installment', 'installment_charges', 'commission', 'order_date', 'user_id', 'special_offer_code',
         'last_modified_timestamp', 'transaction_id', 'paid_at', 'authorization_code', 'tracking_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'ip_address',
-        'checkout_page_id', 'charged_currency', 'charged_rate',
+        'checkout_page_id', 'charged_currency', 'charged_rate', 'payment_driver',
     );
 }
 
@@ -559,11 +559,13 @@ function pg_order_auto_register($email_address, $contact_id)
  *                       that holds none) and transaction_id (optional: the
  *                       payment's id, recorded on the order); array() keeps
  *                       the order's total
+ * @param string|null $driver the driver that took the payment, '' for none
+ *                       (an offline payment); null leaves what the order holds
  * @return array status: completed (order_number), nothing (another request
  *               completed it, or it is no longer incomplete) or refused
  *               (reason, for the log)
  */
-function pg_order_complete_from_payment($order_id, $status, array $paid = array())
+function pg_order_complete_from_payment($order_id, $status, array $paid = array(), $driver = null)
 {
     $order_id = (int) $order_id;
     $page_column = pg_schema_has('orders', 'checkout_page_id');
@@ -689,7 +691,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     $order_number = pg_order_complete(
         $order_id,
-        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? '')),
+        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), ($driver === null) ? array() : pg_payment_provider_values($driver)),
         $legal['types'],
         array(
             'lines' => $lines,
@@ -960,8 +962,9 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
  * @param array    $started  pg_payment_started_order_values()
  * @param array    $settled  payment_method, subtotal, discount, tax,
  *                           shipping, gift_card_discount, surcharge,
- *                           checkout_page_id, legal_acceptance (JSON or null)
- * @param string[] $optional the columns of those two that exist
+ *                           checkout_page_id, legal_acceptance (JSON or
+ *                           null), payment_driver (the driver's key)
+ * @param string[] $optional the columns of those three that exist
  * @return array|null array('sql' => string, 'params' => array); null for
  *                    no order or no payment id
  */
@@ -985,6 +988,11 @@ function pg_order_payment_started_query($order_id, array $started, array $settle
     if (in_array('checkout_page_id', $optional, true)) {
         $set[] = 'checkout_page_id = ?';
         $params[] = (string) pg_order_checkout_page_id($settled['checkout_page_id'] ?? 0);
+    }
+
+    if (in_array('payment_driver', $optional, true)) {
+        $set[] = 'payment_driver = ?';
+        $params[] = pg_payment_provider_key($settled['payment_driver'] ?? '');
     }
 
     if (in_array('legal_acceptance', $optional, true)) {
@@ -3729,6 +3737,51 @@ function pg_order_form_data_type($field_type, $wysiwyg)
 }
 
 /**
+ * A submitted form field's value filled from the order and the unit's
+ * product form (pg_order_line_fill()), as the form itself stores it: a date,
+ * date and time or time field takes the ISO form, not the text the site
+ * prints, which another date format would read as another day. A date field
+ * takes the date of a date with a time, a date and time field midnight of a
+ * date alone. Text that is no date or time as a whole stays as it is.
+ *
+ * @param string     $content
+ * @param array      $variable_fields pg_order_line_variable_fields()
+ * @param array|null $product_form    the unit's product form fields, null for none
+ * @param string     $field_type      form_fields.type of the field written to
+ * @return string
+ */
+function pg_order_line_fill_field($content, array $variable_fields, $product_form, $field_type)
+{
+    if (!in_array($field_type, array('date', 'date and time', 'time'), true)) {
+        return pg_order_line_fill($content, $variable_fields, $product_form);
+    }
+
+    // The format of a variable that stands alone (^^pickup^^%%d.m.Y%%) is for
+    // a reader; without it the variable is printed as the site reads it back.
+    $content = preg_replace('/^\s*(\^\^[^^]+\^\^)%%.*%%\s*$/s', '$1', (string) $content);
+    $value = pg_order_line_fill($content, $variable_fields, $product_form);
+
+    if ($field_type == 'time') {
+        // validate_time() finds a time inside a longer text too.
+        $is_time = preg_match('/^\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_time($value);
+
+        return $is_time ? (string) prepare_form_data_for_input($value, 'time') : $value;
+    }
+
+    if (validate_date($value)) {
+        return (string) prepare_form_data_for_input($value, 'date') . (($field_type == 'date and time') ? ' 00:00' : '');
+    }
+
+    if (preg_match('/^\s*[\d.,\/-]+[T ]\s*\d{1,2}:\d{1,2}(:\d{1,2})?(\s*[AP]M)?\s*$/i', $value) && validate_date_and_time(trim($value))) {
+        $value = (string) prepare_form_data_for_input(trim($value), 'date and time');
+
+        return ($field_type == 'date') ? substr($value, 0, 10) : $value;
+    }
+
+    return $value;
+}
+
+/**
  * For a line whose product updates a submitted form: finds the oldest
  * submitted form of the product's custom form page whose "where" field holds
  * the line's "where" value (variables filled from the order and the unit's
@@ -3755,9 +3808,18 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
     $where_value = $line['submit_form_update_where_value'];
 
     // The "where" value may name the order's or the product form's values
-    // (a reference code the buyer typed).
+    // (a reference code the buyer typed). A date is looked for as the form
+    // stores it, and as the printed text an order wrote before.
+    $where_stored = '';
+
     if ($where_value != '') {
-        $where_value = pg_order_line_fill($where_value, $variable_fields, $product_form);
+        $where_content = $where_value;
+        $where_value = pg_order_line_fill($where_content, $variable_fields, $product_form);
+
+        if ($where_field != 'reference_code') {
+            $where_type = (string) db_value("SELECT type FROM form_fields WHERE id = '" . e($where_field) . "'");
+            $where_stored = pg_order_line_fill_field($where_content, $variable_fields, $product_form, $where_type);
+        }
     }
 
     if ($where_field == 'reference_code') {
@@ -3768,6 +3830,8 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         // A blank value also matches a form without the field.
         if ($where_value == '') {
             $sql_where = "(($field_value = '') OR ($field_value IS NULL))";
+        } elseif ($where_stored !== $where_value) {
+            $sql_where = "($field_value IN ('" . e($where_stored) . "', '" . e($where_value) . "'))";
         } else {
             $sql_where = "($field_value = '" . e($where_value) . "')";
         }
@@ -3830,7 +3894,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         }
 
         if ($value == '') {
-            $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
+            $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
         }
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
@@ -4099,7 +4163,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
             continue;
         }
 
-        $value = pg_order_line_fill($submit_form_field['value'], $variable_fields, $product_form);
+        $value = pg_order_line_fill_field($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field['type']);
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
 
@@ -4503,13 +4567,7 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
 
         send_comment_email_to_administrators($comment_id);
 
-        if ($form_item_view && ($page['comments_submitter_email_page_id'] != '0')) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($page['comments_watcher_email_page_id'] != '0') {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 }
 

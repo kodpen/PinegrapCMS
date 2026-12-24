@@ -157,6 +157,9 @@ function pg_page_cache_session_anonymous(array $session)
         'wishlist_cookie', 'visit_start_timestamp',
     );
 
+    // Every session says which install it belongs to.
+    unset($session[PG_SESSION_INSTALL_KEY]);
+
     foreach ($session as $key => $value) {
         if ($key !== 'software') {
             return false;
@@ -284,7 +287,7 @@ function pg_page_cache_decide(array $r)
         $reason = 'marker';
     } elseif (isset($cookies['pg_consent'])) {
         $reason = 'consent';
-    } elseif (isset($cookies['software']) && is_array($cookies['software']) && isset($cookies['software']['auth'])) {
+    } elseif (pg_sign_in_cookie_sent($cookies)) {
         $reason = 'signed_in';
     } elseif (!pg_page_cache_session_anonymous((isset($r['session']) && is_array($r['session'])) ? $r['session'] : array())) {
         $reason = 'session';
@@ -863,7 +866,7 @@ function pg_page_cache_serve_check(array $r)
         return 'marker';
     }
 
-    if (isset($cookies['software']) && is_array($cookies['software']) && isset($cookies['software']['auth'])) {
+    if (pg_sign_in_cookie_sent($cookies)) {
         return 'signed_in';
     }
 

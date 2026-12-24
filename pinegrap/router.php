@@ -406,14 +406,20 @@ if ($item_name_lowercase == '.well-known/pinegrap.json') {
 
 // The site as a Fediverse actor (activitypub.php, includes/fn/activitypub.php):
 // WebFinger and NodeInfo at their well-known names, the actor and its
-// collections at /@<handle>. Only while the feature is on with that handle;
-// otherwise the names go on as they always have.
-if (preg_match('#^(?:\.well-known/(webfinger|nodeinfo|nodeinfo/2\.1)|@([a-z0-9_]{1,64})(?:/(followers|outbox))?)$#', $item_name_lowercase, $router_ap)) {
+// collections at /@<handle>, a published page or record at /@<handle>/p/<id>
+// or /r/<id> ("/2" and on once put back). Only while the feature is on with
+// that handle; otherwise the names go on as they always have.
+if (preg_match('#^(?:\.well-known/(webfinger|nodeinfo|nodeinfo/2\.1)|@([a-z0-9_]{1,64})(?:/(followers|outbox)|/([pr]/[1-9][0-9]{0,9}(?:/(?:[2-9]|[1-9][0-9]{1,8}))?))?)$#', $item_name_lowercase, $router_ap)) {
     $router_ap_handle = router_activitypub_handle();
 
     if (($router_ap_handle !== '')
         && (($router_ap[1] !== '') || ($router_ap[2] === strtolower($router_ap_handle)))
     ) {
+        if (isset($router_ap[4])) {
+            define('PG_AP_OBJECT', $router_ap[4]);
+            $router_ap[3] = 'object';
+        }
+
         define('PG_AP_ROUTE', ($router_ap[1] !== '') ? str_replace('/', '-', $router_ap[1]) : (isset($router_ap[3]) && ($router_ap[3] !== '') ? $router_ap[3] : 'actor'));
         require(dirname(__FILE__) . '/activitypub.php');
         exit();
@@ -648,6 +654,12 @@ if ($short_link) {
             $config = mysqli_fetch_assoc($result);
 
             $carried = pg_short_link_carried_query((string) $short_link['url'], $_GET['t'] ?? '', $config['hostname']);
+
+            // The tag a campaign e-mail writes beside its code goes along with it.
+            if (($carried !== '') && (($_GET['utm_medium'] ?? '') === 'email') && (strpos((string) $short_link['url'], 'utm_medium=') === false)) {
+                $carried .= '&utm_medium=email';
+            }
+
             $url = pg_short_link_location($short_link, array(), $carried, $config['url_scheme'] . $config['hostname'], PATH, PATH);
 
             // A link that closes is not remembered by the browser as a

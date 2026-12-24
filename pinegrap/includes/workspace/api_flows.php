@@ -434,7 +434,7 @@ function ws_api_flow_answer($viewer, $id, $full = true)
 
 /**
  * What a supervisor reads of each flow given, in a few reads for a whole
- * list: last_run, its newest run (null when it has none, or when the owner
+ * list: last_run, its newest run (null when it has none kept, or when the owner
  * of the application does not reach the newest one, as the panel's flag
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
@@ -599,6 +599,27 @@ function ws_api_flow_by_person()
 }
 
 /**
+ * The flow's answer to a write that sent boxes, arrows or changes, with the
+ * fields of theirs nobody reads (api_unread_take()) among its warnings, in
+ * the shape a flow's warnings have.
+ *
+ * @param array $answer ws_api_flow_answer()
+ * @return array
+ */
+function ws_api_flow_answer_unread($answer)
+{
+    $unread = api_unread_take();
+
+    if ($unread !== '') {
+        $answer['warnings'] = array_merge((array) ($answer['warnings'] ?? array()), array(
+            ws_api_flow_problem_present(array('code' => 'unread_field', 'node' => null, 'edge' => null, 'text' => $unread)),
+        ));
+    }
+
+    return $answer;
+}
+
+/**
  * The flow's answer after a draft write, with what the caller sent for
  * "Publish without asking" of a "Write a post" box and that was not taken,
  * among its warnings.
@@ -748,7 +769,7 @@ function ws_api_flows_create($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $result['flow_id']), $checked['graph'], $held['kept']), 201);
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $result['flow_id']), $checked['graph'], $held['kept'])), 201);
 }
 
 /**
@@ -810,7 +831,7 @@ function ws_api_flows_update($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $kept));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $kept)));
 }
 
 /**
@@ -865,7 +886,7 @@ function ws_api_flows_patch($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $made['kept']));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $made['kept'])));
 }
 
 // Published, a flow later opens tasks in the person's own name, so it is
@@ -2587,6 +2608,58 @@ function ws_api_flow_runs_step_retry($params)
 function ws_api_flow_runs_step_skip($params)
 {
     ws_api_flow_runs_mend($params, 'skip');
+}
+
+// What ws_api_flow_runs_again() returns.
+function ws_api_flow_runs_again_schema()
+{
+    return array(
+        'runs'    => 'integer',
+        'boxes'   => 'integer',
+        'left'    => 'integer',
+        'minutes' => 'integer',
+        'box'     => 'string',
+        'warning' => 'string',
+    );
+}
+
+// The failed runs of one box tried again together, those of the days named.
+// The dry run is the question the canvas asks first: how many, and what
+// doing the box a second time may do. The assistants of the registry are
+// refused, as they are for one run.
+function ws_api_flow_runs_again($params)
+{
+    if (ws_api_is_assistant()) {
+        api_fail(403, 'forbidden', lang('An assistant does not try again or skip the boxes of a flow\'s run; the person does.'));
+    }
+
+    ws_api_flow_agent_stopped_gate();
+
+    $viewer = ws_api_viewer();
+
+    ws_api_flows_ready();
+
+    $flow = ws_api_flow_or_404($viewer, $params['id']);
+    $asked = array('node' => (string) $params['node'], 'from' => (string) ($params['from'] ?? ''), 'to' => (string) ($params['to'] ?? ''));
+    $checked = ws_flow_runs_again_check($viewer, $flow, $asked);
+
+    if (!$checked['ok']) {
+        ws_api_flow_refused($checked);
+    }
+
+    $shape = ws_api_flow_runs_again_schema();
+
+    api_dry_run_stop('retried', 'workspace_flow', array('id' => (int) $flow['id'], 'node_id' => $asked['node']) + array_intersect_key($checked, $shape));
+
+    $result = ws_api_as_owner(function () use ($viewer, $flow, $asked) {
+        return ws_flow_runs_again($viewer, $flow, $asked);
+    });
+
+    if (!$result['ok']) {
+        ws_api_flow_refused($result);
+    }
+
+    api_ok(array_intersect_key($result, $shape));
 }
 
 /* ---------------------------------------------------------------------------

@@ -52,7 +52,7 @@ function test_erp_invoice_register_note_names_both_numbers()
 function test_erp_invoice_register_cap_line()
 {
 	$source = _erp_invoice_register_count_source();
-	$key = 'Only the latest {var:1} of the {var:2} matching invoices are shown; pick a due-date or e-document view to narrow the list.';
+	$key = 'Only the latest {var:1} of the {var:2} matching invoices are shown; pick dates, a due-date view or an e-document view to narrow the list.';
 
 	pg_assert_contains("'string' => '" . $key . "'", $source);
 	pg_assert_contains('if ($invoice_total > count($invoices)) {', $source);

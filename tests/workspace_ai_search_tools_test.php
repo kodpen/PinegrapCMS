@@ -140,11 +140,19 @@ function test_workspace_ai_search_tools_days()
 	pg_assert_same(86400, $times['end'] - $times['start'], 'one whole day, the end exclusive');
 	pg_assert_same(array('start' => 0, 'end' => 0), ws_search_ai_range_times('', ''));
 
-	$where = ws_search_ai_message_where('', $times);
+	$where = ws_search_ai_message_where($times);
 
 	pg_assert_contains("kind <> 'system'", $where);
 	pg_assert_contains("created_at >= '" . $times['start'] . "'", $where);
 	pg_assert_contains("created_at < '" . $times['end'] . "'", $where);
+
+	pg_assert_same("kind <> 'system'", ws_search_ai_message_where(array('start' => 0, 'end' => 0)));
+
+	// The words are found as the search box finds them.
+	$messages = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_messages');
+
+	pg_assert_contains('ws_search_phrase_first($words, ws_search_message_fields(), ', $messages);
+	pg_assert_contains("\$where . ' AND ' . \$found, \$channel_id, \$limit)", $messages, 'within the days and the channel asked for');
 }
 
 // search_records takes the filters of the kinds offered, and only then.

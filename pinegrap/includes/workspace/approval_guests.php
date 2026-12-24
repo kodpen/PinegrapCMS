@@ -478,6 +478,40 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
 }
 
 /**
+ * The subject and plain-text body of the e-mail that carries a link, in the
+ * site's language: whoever asks lends an outsider neither the panel's
+ * language nor its date words.
+ *
+ * @param array  $guest   name
+ * @param string $asker   the name of the person asking
+ * @param string $site    the organization's name, '' for none
+ * @param string $title   what is to be approved
+ * @param string $details plain text, '' for none
+ * @param string $url
+ * @param int    $expires
+ * @return array subject, body
+ */
+function ws_approval_guest_mail_words($guest, $asker, $site, $title, $details, $url, $expires)
+{
+    return pg_site_lang(function () use ($guest, $asker, $site, $title, $details, $url, $expires) {
+        $lines = array(
+            lang(array('string' => 'Hello {var:1},', 'vars' => (string) $guest['name'])),
+            ((string) $site !== '')
+                ? lang(array('string' => '{var:1} of {var:2} asks you to approve:', 'vars' => array((string) $asker, (string) $site)))
+                : lang(array('string' => '{var:1} asks you to approve:', 'vars' => (string) $asker)),
+            (string) $title . (((string) $details !== '') ? "\n\n" . $details : ''),
+            lang('To approve or reject it, open this link:') . "\n" . $url,
+            lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
+        );
+
+        return array(
+            'subject' => lang(array('string' => 'Approval requested: {var:1}', 'vars' => (string) $title)),
+            'body'    => implode("\n\n", $lines) . "\n",
+        );
+    });
+}
+
+/**
  * The e-mail that carries a link, in the site's name, through the outgoing
  * mail queue. An answer by e-mail goes to the person who asked.
  *
@@ -490,29 +524,22 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
 function ws_approval_guest_mail($approval, $guest, $url, $expires)
 {
     $message = ws_message($approval['message_id']);
-    $details = $message ? ws_approval_guest_details_text($message['body']) : '';
     $site = defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '';
     $asker = (array) pg_load_user_row((int) $approval['created_by']);
-    $asker_name = ws_person_name($approval['created_by']);
-
-    $lines = array(
-        lang(array('string' => 'Hello {var:1},', 'vars' => (string) $guest['name'])),
-        ($site !== '')
-            ? lang(array('string' => '{var:1} of {var:2} asks you to approve:', 'vars' => array($asker_name, $site)))
-            : lang(array('string' => '{var:1} asks you to approve:', 'vars' => $asker_name)),
-        (string) $approval['title'] . (($details !== '') ? "\n\n" . $details : ''),
-        lang('To approve or reject it, open this link:') . "\n" . $url,
-        lang(array('string' => 'The link is yours alone and takes one answer. It works until {var:1}; no account is needed.', 'vars' => pg_short_time_text($expires))),
-    );
+    // What the details name by its kind is worded for the outsider too.
+    $details = $message ? pg_site_lang(function () use ($message) {
+        return ws_approval_guest_details_text($message['body']);
+    }) : '';
+    $words = ws_approval_guest_mail_words($guest, ws_person_name($approval['created_by']), $site, $approval['title'], $details, $url, $expires);
 
     $properties = array(
         'to'                 => (string) $guest['email'],
         'to_name'            => (string) $guest['name'],
         'from_name'          => $site,
         'from_email_address' => defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '',
-        'subject'            => lang(array('string' => 'Approval requested: {var:1}', 'vars' => (string) $approval['title'])),
+        'subject'            => $words['subject'],
         'format'             => 'plain_text',
-        'body'               => implode("\n\n", $lines) . "\n",
+        'body'               => $words['body'],
         'queue'              => true,
         // The person who asks reads that it was not sent and sends a new
         // link, which ends this one.
@@ -574,7 +601,7 @@ function ws_approval_guest_view($token, $count = true)
 
     // A deadline that passed is settled before the page says where it stands.
     if (((int) $approval['closed_at'] === 0) && ((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= time())) {
-        ws_approval_evaluate($approval);
+        ws_approval_guest_evaluate($approval);
         $approval = ws_approval($approval['id']);
     }
 
@@ -602,6 +629,21 @@ function ws_approval_guest_view($token, $count = true)
         'decided'  => ((int) $guest['decided_at'] > 0) ? pg_short_time_text($guest['decided_at']) : '',
         'outcome'  => $outcomes[(string) $approval['outcome']] ?? '',
     );
+}
+
+/**
+ * ws_approval_evaluate() from the outside approver's page. What settling a
+ * request writes (the channel's line, the task's note) is read by the staff,
+ * so it takes the panel's language, not the page's.
+ *
+ * @param array $approval
+ * @return string
+ */
+function ws_approval_guest_evaluate($approval)
+{
+    return pg_staff_lang(function () use ($approval) {
+        return ws_approval_evaluate($approval);
+    });
 }
 
 /**
@@ -667,14 +709,14 @@ function ws_approval_guest_decide($token, $decision, $note)
     $vars = array((string) $approval['title'], (string) $guest['name'], (string) $guest['email'], (string) $guest['token_hint']);
 
     log_activity(($decision === 'approve')
-        ? lang(array('string' => 'workspace approval request "{var:1}" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars))
-        : lang(array('string' => 'workspace approval request "{var:1}" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars)));
+        ? pg_log_lang(array('string' => 'workspace approval request "{var:1}" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars))
+        : pg_log_lang(array('string' => 'workspace approval request "{var:1}" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars)));
 
     ws_message_touch($approval['message_id']);
 
     // The person who asked hears of an answer that did not settle it; a
     // settled request tells everybody concerned (ws_approval_settle()).
-    if (ws_approval_evaluate($approval) === 'open') {
+    if (ws_approval_guest_evaluate($approval) === 'open') {
         ws_notify((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => 0));
     }
 

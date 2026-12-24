@@ -845,7 +845,7 @@ function get_order_form($properties) {
                 $product['image_url'] = '';
 
                 if ($product['image_name'] != '') {
-                    $product['image_url'] = PATH . encode_url_path($product['image_name']);
+                    $product['image_url'] = pg_product_picture_url($product['image_name'], PATH);
                 }
 
                 $product['price'] = $product['price'] / 100;
@@ -940,7 +940,7 @@ function get_order_form($properties) {
                 $product['image_url'] = '';
 
                 if ($product['image_name'] != '') {
-                    $product['image_url'] = PATH . encode_url_path($product['image_name']);
+                    $product['image_url'] = pg_product_picture_url($product['image_name'], PATH);
                 }
 
                 $product['price'] = $product['price'] / 100;

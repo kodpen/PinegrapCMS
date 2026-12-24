@@ -226,7 +226,7 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
     $id = (int) $booking['id'];
     $staff_id = (int) $staff_id;
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes']);
     $held = array();
     $answer = '';
 
@@ -284,9 +284,11 @@ function pg_booking_move_write($booking, $service, $staff_id, $start, $now)
  * @param array      $choice  staff_id, day ('YYYY-MM-DD'), start_at
  * @param int        $now
  * @param bool       $tell
+ * @param string     $by      the user name the Site Log line carries where
+ *                            nobody is signed in (the API); '' for the one who is
  * @return string ok, closed, staff, time, taken, changed or error
  */
-function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = true)
+function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = true, $by = '')
 {
     $staff_id = (int) ($choice['staff_id'] ?? 0);
     $starts = (isset($targets[$staff_id]) && pg_booking_move_open($booking, $service, $now))
@@ -305,8 +307,8 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
     $id = (int) $booking['id'];
 
     pg_booking_agenda_audit('update', $id, $booking, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
-    log_activity('booking #' . $id . ' was moved', 'ACTIVITY');
-    pg_booking_changed($id, 'rescheduled', (bool) $tell);
+    log_activity('booking #' . $id . ' was moved', (string) $by);
+    pg_booking_changed($id, 'rescheduled', (bool) $tell, $booking);
 
     return 'ok';
 }
@@ -331,7 +333,7 @@ function pg_booking_move_url($id, $choice = array())
  *
  * @param array $view id, updated_at, service, customer, time, staff (the
  *                    booking now), present, scoped, targets, target, day,
- *                    starts (null while no member is chosen), length (seconds),
+ *                    starts (null while no member is chosen), minutes (the service's length),
  *                    start (the time picked before), tell, token (the form
  *                    token's field)
  * @return string
@@ -412,7 +414,7 @@ function pg_booking_move_step_html($view)
 
         foreach ($view['starts'] as $start) {
             $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
-                . h(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($start + (int) $view['length'])) . '</label>';
+                . h(pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time(pg_booking_end_at($start, $view['minutes']))) . '</label>';
         }
 
         $times = '

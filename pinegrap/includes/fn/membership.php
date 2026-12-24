@@ -46,6 +46,78 @@ function pg_membership_refusal($member_id, $expiration_date, $today)
 }
 
 /**
+ * pg_membership_refusal() for one account given by its id, today.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_membership_user_refusal($user_id)
+{
+    $row = pg_load_user_row((int) $user_id);
+
+    return pg_membership_refusal($row['member_id'] ?? '', $row['expiration_date'] ?? '', date('Y-m-d'));
+}
+
+/**
+ * What My Account tells an account that member pages refuse: when its
+ * membership ended and the order it can be bought again from, as the refusal
+ * itself does. An account without a member id reads why only when a members'
+ * page is its start page or the site's page after the sign-in: any other
+ * customer never asked for a membership.
+ *
+ * @param int    $user_id
+ * @param string $class   the alert's colour class
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_membership_account_note($user_id, $class = 'alert-warning')
+{
+    $row = pg_load_user_row((int) $user_id);
+
+    if (!is_array($row) || (pg_membership_user_refusal($user_id) === '')) {
+        return '';
+    }
+
+    if ((string) $row['member_id'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+        return pg_membership_account_note_html('expired', $row['expiration_date'], $class, ...pg_order_access_last_order($user_id, 'products.membership_renewal > 0'));
+    }
+
+    foreach (array($row['start_page_id'], $_SESSION['software']['sign_in_site_page']['id'] ?? 0) as $page_id) {
+        if ((pg_live_page_name($page_id) !== '')
+            && pg_user_page_for_members($page_id)
+            && (pg_user_start_page_name($user_id, $row['role'], $page_id) === '')) {
+            return pg_membership_account_note_html('member_id', '', $class);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * That note's markup. Pure but for lang() and the site's date format.
+ *
+ * @param string $refusal         'expired' or 'member_id'
+ * @param mixed  $expiration_date 'Y-m-d'
+ * @param string $class
+ * @param string $order_number    pg_order_access_last_order()
+ * @param string $order_url       '' for no order
+ * @return string HTML
+ */
+function pg_membership_account_note_html($refusal, $expiration_date, $class, $order_number = '', $order_url = '')
+{
+    $text = ($refusal === 'expired')
+        ? lang(array('string' => 'Your membership ended on {var:1}. Member pages stay closed until the membership is renewed.', 'vars' => array(prepare_form_data_for_output(pg_date_input_iso($expiration_date), 'date', false))))
+        : lang(array('string' => 'Your account has no {var:1} yet, so member pages are closed to it.', 'vars' => array(MEMBER_ID_LABEL)));
+
+    return '<div class="alert ' . h($class) . ' pg-membership-note" role="status">' . h($text) . ' '
+        . (((string) $order_url !== '')
+            ? pg_order_access_order_link_html($order_number, $order_url)
+            : h(lang('Please contact us for more information.')))
+        . '</div>';
+}
+
+/**
  * Whether the request asks for the page itself, whose refusal a person
  * reads, and not for its feed, calendar file or PDF. Pure.
  *

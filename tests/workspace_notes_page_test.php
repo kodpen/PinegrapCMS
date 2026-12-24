@@ -88,8 +88,8 @@ function test_workspace_notes_page_search_leaves_locked_text_out()
 	$start = strpos($source, 'function ws_notes_filter_sql(');
 	$filter = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	pg_assert_contains("ws_notes_search_closed_sql(ws_search_like_sql(\$search, array('n.title'), \$charset), ws_search_like_sql(\$search, \$body, \$charset), (string) \$behind_lock)", $filter, 'the title and the text are asked apart');
-	pg_assert_contains("ws_search_like_sql(\$search, array_merge(array('n.title'), \$body), \$charset)", $filter, 'with no lock closed, the words are looked for in both');
+	pg_assert_contains("ws_notes_search_closed_sql(ws_search_words_sql(\$search, \$title), \$anywhere, (string) \$behind_lock)", $filter, 'behind the lock every word has to be in the title');
+	pg_assert_contains("\$anywhere = ws_search_words_sql(\$search, array_merge(\$title, ", $filter, 'with no lock closed, the words are looked for in both');
 
 	$start = strpos($source, 'function ws_notes_page_rows(');
 	$rows = substr($source, $start, strpos($source, "\n}\n", $start) - $start);

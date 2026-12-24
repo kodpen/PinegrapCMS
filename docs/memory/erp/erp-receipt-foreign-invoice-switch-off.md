@@ -11,7 +11,7 @@ description: A receipt against a foreign currency invoice while the ERP's foreig
 
 ## What does a receipt do now?
 - The rule is the one of the switch on: the money that closes an invoice is in the invoice's currency, and its till or bank account is kept in that currency. Otherwise it is refused with the reason.
-- With the switch off the one foreign currency a receipt may carry is that of the invoice it names; without a rate it takes the invoice's own (`erp_receipt_money()`, `includes/erp/cash.php`). A foreign currency without such an invoice is refused, where it was recorded as the home currency.
+- With the switch off the one foreign currency a receipt may carry is that of the invoice it names; without a rate it takes the invoice's own (`erp_receipt_money()`, `includes/erp/cash.php`). A refund paid from an order's card takes that of the order's invoice (erp-order-refund-currency.md). A foreign currency without such an invoice is refused, where it was recorded as the home currency.
 - Record a Receipt offers no currency choice: it names the invoice's currency beside the amount and sends it with the form. A shop without a till in it reads that one can be opened once foreign currencies are switched on.
 - The exchange difference follows its own setting (`erp_fx_auto_diff()`), not the switch, so the account ends at 0 to the cent.
 

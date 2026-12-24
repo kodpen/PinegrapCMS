@@ -180,21 +180,7 @@ function pg_export_hold_send($headers)
         return;
     }
 
-    rewind($state['buffer']);
-
-    // Pushed out piece by piece, so an output buffer around the request does
-    // not take the whole file into memory.
-    while (!feof($state['buffer'])) {
-        echo fread($state['buffer'], 65536);
-
-        if (ob_get_level() > 0) {
-            @ob_flush();
-        }
-
-        flush();
-    }
-
-    fclose($state['buffer']);
+    pg_list_excel_send_stream($state['buffer']);
 }
 
 /**

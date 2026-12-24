@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
 
 // The country codes the baseline's countries rows carry.
@@ -28,15 +29,6 @@ function install_region_test_baseline_countries()
 	preg_match_all("/^\\('\\d+','[^']*','([A-Z]{2})',/m", $sql, $matches);
 
 	return $matches[1];
-}
-
-function test_install_region_turkish_takes_tr_every_other_language_default()
-{
-	pg_assert_same('tr', pg_install_region_for_language('tr'));
-	pg_assert_same('default', pg_install_region_for_language('en'));
-	pg_assert_same('default', pg_install_region_for_language('de'));
-	pg_assert_same('default', pg_install_region_for_language(''));
-	pg_assert_same('default', pg_install_region_for_language(null));
 }
 
 function test_install_region_unknown_name_has_no_file()
@@ -144,14 +136,17 @@ function test_install_region_date_order_and_clock_follow_the_language()
 	pg_assert_same(array(), array_values(array_diff(array_keys(pg_software_language_catalog()), array_keys($expected))), 'every shipped language is listed here');
 
 	foreach ($expected as $language => $formats) {
-		$data = pg_install_region_data(pg_install_region_for_language($language));
+		$data = pg_install_region_for_country(pg_install_country_for_language($language));
 		$statements = pg_install_region_statements($data, $language);
 		$config = end($statements);
 
 		pg_assert_contains("date_format = '" . $formats[0] . "'", $config, $language . ' date order');
 		pg_assert_contains("time_format = '" . $formats[1] . "'", $config, $language . ' clock');
 		pg_assert_contains("timezone = '" . $data['config']['timezone'] . "'", $config, $language . ' time zone');
-		pg_assert_contains("organization_country = '" . $data['config']['organization_country'] . "'", $config, $language . ' sample address');
+		pg_assert_contains("organization_country = '" . pg_install_region_config($data['config'], $language)['organization_country'] . "'", $config, $language . ' country');
+		foreach (array('address_1', 'city', 'state', 'zip_code') as $part) {
+			pg_assert_same('', $data['config']['organization_' . $part], $language . ': no ' . $part . ' nobody typed');
+		}
 	}
 }
 
@@ -270,6 +265,7 @@ function test_install_region_tr_adds_the_turkiye_zone_and_abc_kargo()
 
 	pg_assert_same(array('us_domestic', 'us_territories', 'international', 'turkiye'), array_keys($data['zones']));
 	pg_assert_same(array('TR'), $data['zones']['turkiye']['countries']);
+	pg_assert_same(array(), array_values(array_intersect(array('US', 'TR'), $data['zones']['international']['countries'])), 'International is neither the US nor Türkiye');
 	pg_assert_same(81, count($data['zones']['turkiye']['states']['TR']));
 
 	$method = end($data['shipping_methods']);
@@ -349,7 +345,9 @@ function test_install_region_words_region_detail_names_language_and_country()
 
 	pg_assert_same('Türkçe · ' . lang(array('string' => 'Turkey', 'language' => 'tr')), pg_install_words_region_detail('tr'), 'the language\'s own name and its region\'s country');
 	pg_assert_contains('English · ', pg_install_words_region_detail('en'));
-	pg_assert_contains('Deutsch · ', pg_install_words_region_detail('de'), 'every other language takes the default region');
+	pg_assert_same('Deutsch · Deutschland', pg_install_words_region_detail('de'), 'the language\'s home country');
+	pg_assert_same('Deutsch · Schweiz', pg_install_words_region_detail('de', 'CH'), 'the country asked for');
+	pg_assert_same('Deutsch · Deutschland', pg_install_words_region_detail('de', 'AN'), 'the country the region was written for');
 }
 
 // A country adds its Extra Delivery Days to a method that adjusts its transit

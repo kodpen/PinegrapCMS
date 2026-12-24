@@ -94,7 +94,7 @@ function _test_lxr_page_keys()
 		'home', 'features', 'camera', 'specs', 'compare', 'about', 'faq',
 		'buy', 'accessories', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
-		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply', 'email_comment',
 		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -111,7 +111,7 @@ function test_launch_request_pages_and_widgets()
 	pg_assert_same(array(
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
 		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy',
-		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received', 'email_reply',
+		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received', 'email_reply', 'email_comment',
 	), $keys, 'the request pages in order');
 
 	$known = array_flip(_test_lxr_page_keys());
@@ -159,7 +159,7 @@ function test_launch_request_pages_and_widgets()
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");
 			pg_assert_same('{{tab:' . $form . '_view}}', $w['config']['detail_page_id'], "$key: opens its page");
 			$controls = _test_lxr_controls($r['widgets'][$form . '_form']['tree']);
-			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true(isset($controls[$f]), "$key: searches a field: $f");
+			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true($f === 'reference_code' || isset($controls[$f]), "$key: searches a field: $f");
 		}
 		if ($type === 'form_item_view') {
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");
@@ -247,7 +247,7 @@ function test_launch_request_classes_and_mail()
 	pg_assert_contains('#7c3aed', $mail, 'e-mail link colour is the palette\'s');
 	pg_assert_false(strpos($mail, '#0f766e') !== false, 'no other template\'s colour');
 	foreach ($d['requests']['widgets'] as $key => $w) {
-		if (strpos($key, 'email_') !== 0 || $key === 'email_comment') continue;
+		if (strpos($key, 'email_') !== 0 || $key === 'email_comment' || $key === 'email_post_comment') continue;
 		pg_assert_contains('?r=^^reference_code^^', json_encode($w['tree'], JSON_UNESCAPED_SLASHES), "$key: opens the request by its code");
 	}
 }

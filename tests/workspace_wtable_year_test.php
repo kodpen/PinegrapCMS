@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows') as $ws_wtable_year_file) {
+foreach (array('commands', 'calc', 'wtables', 'wtable_rows', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows', 'wtable_retype_widgets', 'wtable_choices') as $ws_wtable_year_file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $ws_wtable_year_file . '.php');
 }
 
@@ -106,7 +106,7 @@ function ws_step_row_value_in($value) { return false; }
 
 require $pg_dir . '/includes/fn/data_tables.php';
 
-foreach (array('calc', 'wtables', 'wtable_rows', 'wtable_bin', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows') as $name) {
+foreach (array('calc', 'wtables', 'wtable_rows', 'wtable_bin', 'wtable_where', 'wtable_query', 'wtable_screen', 'wtable_keys', 'wtable_links', 'wtable_lookup', 'wtable_rollup', 'wtable_import', 'wtable_retype', 'wtable_retype_flows', 'wtable_retype_widgets', 'wtable_choices') as $name) {
 	require_once $pg_dir . '/includes/workspace/' . $name . '.php';
 }
 
@@ -140,7 +140,7 @@ $finished = array('key' => 's3', 'label' => 'Finished', 'color' => '');
 $column(4, 'status', array('choices' => array($open, $done, $finished)));
 $GLOBALS['rows'] = array(1 => array(1, array('4' => 's1')), 2 => array(1, array('4' => 's3')), 3 => array(1, array('4' => 's3')));
 $ask = function ($choices) use ($viewer, $table) {
-	$check = ws_wtable_column_update_check($viewer, $table, ws_wtable_columns(7)['4'], array('options' => array('choices' => $choices)));
+	$check = ws_wtable_column_retype_check($viewer, $table, ws_wtable_columns(7)['4'], array('type' => 'status', 'options' => array('choices' => $choices)));
 	return array($check['ok'], $check['error'], $check['status'], $check['choices'] ?? null);
 };
 $out = array(
@@ -155,16 +155,18 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array(false, 'choices_held', 409, array(array('label' => 'Finished', 'rows' => 2))), $run['merged'] ?? $run);
+	pg_assert_same(array(false, 'choices_held', 409, array(array('key' => 's3', 'label' => 'Finished', 'rows' => 2, 'bin' => 0))), $run['merged'] ?? $run);
 	pg_assert_same(array(true, '', 200, null), $run['unheld'] ?? null, 'nobody holds Done');
 	pg_assert_same(array(true, '', 200, null), $run['renamed'] ?? null, 'another label, the same key');
-	pg_assert_contains('Choices: Finished (2).', ws_wtable_screen_refusal_text(array('error' => 'choices_held', 'choices' => array(array('label' => 'Finished', 'rows' => 2)))));
+	pg_assert_contains('Finished (' . lang(array('string' => '{var:1} row(s)', 'vars' => 2)) . ')', ws_wtable_screen_refusal_text(array('error' => 'choices_held', 'choices' => array(array('label' => 'Finished', 'rows' => 2)))));
 
 	foreach (array('choices_held', 'digits_lost', 'currency_other') as $code) {
 		pg_assert_true(ws_wtable_screen_error_text($code) !== ws_wtable_screen_error_text('no_such_code'), $code . ' has its own sentence');
 	}
 
-	pg_assert_same('Finished (2), Waiting (1)', ws_wtable_choices_lost_text(array(array('label' => 'Finished', 'rows' => 2), array('label' => 'Waiting', 'rows' => 1))));
+	pg_assert_same('s3 (' . lang(array('string' => '{var:1} row(s), {var:2} of them deleted', 'vars' => array(3, 1))) . ')', ws_wtable_choices_text(array(array('key' => 's3', 'label' => 'Finished', 'rows' => 2, 'bin' => 1)), 'key'), 'an API caller reads the key');
+	pg_assert_same('', ws_wtable_choices_text(array()));
+	pg_assert_same(1, substr_count(ws_wtable_choices_text(array(array('label' => 'Finished', 'rows' => 2), array('label' => 'Waiting', 'rows' => 1))), '), Waiting ('), 'each with its rows');
 }
 
 // The Columns drawer says why a column was not saved, under that column.
@@ -173,7 +175,7 @@ function test_workspace_wtable_year_refusal_in_the_drawer()
 	$refused = ws_wtable_screen_column_refused(array('id' => 7), array('id' => 4), array('error' => 'choices_held', 'choices' => array(array('label' => 'A & B', 'rows' => 2))));
 
 	pg_assert_same(array(7, 4, 0), array($refused['table'], $refused['column'], $refused['count']));
-	pg_assert_contains('Choices: A &amp; B (2).', ws_wtable_screen_column_refused_html($refused));
+	pg_assert_contains('A &amp; B (', ws_wtable_screen_column_refused_html($refused));
 	pg_assert_same(0, ws_wtable_screen_column_refused(array('id' => 7), null, array('error' => 'name_empty'))['column'], 'a new column');
 	pg_assert_same('', ws_wtable_screen_column_refused_html(ws_wtable_screen_column_refused(array('id' => 7), array('id' => 4), array('error' => 'cells_not_converted', 'faults' => array(array('label' => 1))))), 'the cells are listed instead');
 }

@@ -1639,14 +1639,43 @@ $(document).ready(function () {
         // the answer is yes. A refusal takes the bulk action back, or a
         // later Ctrl+S or Return would still post it with the selected rows.
         if (result == true && autoconfirm == false && confirm_content && !confirm_action && typeof window.pgConfirm === 'function') {
+            // data-confirm-ask: the server words the question for the chosen
+            // rows (message, and check for its switch). Without an answer
+            // the button's own question is asked and the server's default
+            // holds.
+            var ask = el.attr('data-confirm-ask');
+            if (ask && !el.data('pgAsked')) {
+                if (el.data('pgAsking')) {
+                    return false;
+                }
+                el.data('pgAsking', true);
+                var asked = new FormData(document.form);
+                asked.append(ask, '1');
+                fetch(document.form.getAttribute('action') || window.location.href, { method: 'POST', body: asked, credentials: 'same-origin' }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).catch(function () {
+                    return null;
+                }).then(function (answer) {
+                    el.removeData('pgAsking').data('pgAsked', { answer: answer }).trigger('click').removeData('pgAsked');
+                });
+                return false;
+            }
+            var answer = (ask && el.data('pgAsked').answer) || {};
+            var check = answer.check || null;
+            var checkName = el.attr('data-confirm-check-name') || '';
             window.pgConfirm({
                 title: $.trim(el.text()) || lang('Confirm'),
-                message: confirm_content,
+                message: answer.message || confirm_content,
+                check: check,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary'
             }).then(function (ok) {
                 if (ok) {
+                    if (checkName !== '') {
+                        pgConfirmCheckField(document.form, checkName + '_shown', check !== null);
+                        pgConfirmCheckField(document.form, checkName, check !== null && check.checked === true);
+                    }
                     document.form.submit();
                 } else {
                     document.form.action.value = '';
@@ -4800,14 +4829,21 @@ function check_unread_notifications(refresh_type) {
 
     if ($('#notifications').length > 0) {
         $unreads = 0;
+        var asking = {
+            action: 'check_unread_notifications',
+            token: software_token // token is important.
+        };
+        // The Assistant column of the tab in front, while it watches the
+        // screen: a look at it, or values for it, may wait (pg_assistant_panel.js).
+        var screenAsks = window.pgAssistantScreen ? window.pgAssistantScreen.asks() : null;
+        if (screenAsks) {
+            asking.assistant_screen = screenAsks;
+        }
         // we check unread notifications from api.php with ajax.
         $.ajax({
             contentType: 'application/json',
             url: 'api.php',
-            data: JSON.stringify({
-                action: 'check_unread_notifications',
-                token: software_token // token is important.
-            }),
+            data: JSON.stringify(asking),
             type: 'POST',
             success: function (response) {
 
@@ -4869,6 +4905,9 @@ function check_unread_notifications(refresh_type) {
                     // screen (assets/js/pg_call_ring.js).
                     if (window.PGCallRing) {
                         window.PGCallRing.frame(response.calls || null);
+                    }
+                    if (window.pgAssistantScreen) {
+                        window.pgAssistantScreen.frame(response.assistant_screen || null);
                     }
                 } else {
                     // there is a error from api.php so we log in console user may check. this notification check is not done.
@@ -6290,31 +6329,6 @@ function update_menu_backdrop_height() {
 
 
 
-// Show the list of contact groups when the opt-in check box is checked.
-function init_email_preferences() {
-
-    var contact_groups = $('.contact_groups');
-
-    if (contact_groups.length) {
-
-        var opt_in = $('input[name=opt_in]');
-
-        opt_in.change(function () {
-
-            if (opt_in.is(':checked')) {
-                contact_groups.fadeIn();
-            } else {
-                contact_groups.fadeOut();
-            }
-
-        });
-
-        // Trigger a change event so the fields will be updated during initial page load.
-        opt_in.trigger('change');
-    }
-
-}
-
 function prepare_content_for_html(content) {
     var chars = new Array('&', '\u00e0', '\u00e1', '\u00e2', '\u00e3', '\u00e4', '\u00e5', '\u00e6', '\u00e7', '\u00e8', '\u00e9', '\u00ea', '\u00eb', '\u00ec', '\u00ed', '\u00ee', '\u00ef', '\u00f0', '\u00f1', '\u00f2', '\u00f3', '\u00f4', '\u00f5', '\u00f6', '\u00f8', '\u00f9', '\u00fa', '\u00fb', '\u00fc', '\u00fd', '\u00fe', '\u00ff', '\u00c0', '\u00c1', '\u00c2', '\u00c3', '\u00c4', '\u00c5', '\u00c6', '\u00c7', '\u00c8', '\u00c9', '\u00ca', '\u00cb', '\u00cc', '\u00cd', '\u00ce', '\u00cf', '\u00d0', '\u00d1', '\u00d2', '\u00d3', '\u00d4', '\u00d5', '\u00d6', '\u00d8', '\u00d9', '\u00da', '\u00db', '\u00dc', '\u00dd', '\u00de', '\u20ac', '\u0022', '\u00df', '\u003c', '\u003e', '\u00a2', '\u00a3', '\u00a4', '\u00a5', '\u00a6', '\u00a7', '\u00a8', '\u00a9', '\u00aa', '\u00ab', '\u00ac', '\u00ad', '\u00ae', '\u00af', '\u00b0', '\u00b1', '\u00b2', '\u00b3', '\u00b4', '\u00b5', '\u00b6', '\u00b7', '\u00b8', '\u00b9', '\u00ba', '\u00bb', '\u00bc', '\u00bd', '\u00be');
 
@@ -7108,6 +7122,13 @@ function show_or_hide_ecommerce_payment_gateway() {
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-pg-gateway-connection]'), function (row) {
         row.style.display = (card_on && (row.getAttribute('data-pg-gateway-connection') === chosen_gateway)) ? '' : 'none';
+    });
+
+    // Running subscriptions another service still charges
+    // (pg_subscription_left_drivers_html()): the chosen gateway's own line
+    // says nothing.
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pg-gateway-left]'), function (line) {
+        line.style.display = (line.getAttribute('data-pg-gateway-left') === chosen_gateway) ? 'none' : '';
     });
 
     // The fields of the driver-based gateways name the gateway they belong to
@@ -11739,8 +11760,9 @@ function pgConfirmFocusAction(variant) {
      * button's data-confirm-link-href and data-confirm-link-text)
      * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
      * the soft rose one for danger, the filled one otherwise
-     * check: optional {label, message}, a switch under a message, off at
-     * the start; message is what the line reads while it is on, and
+     * check: optional {label, message, on}, a switch under a message, off
+     * at the start unless on; message is what the line reads while it is
+     * on, and
      * check.checked holds the answer once the dialog has closed
      * afterClose: true answers only once the dialog has closed; until then
      * the page is inert and a click() sent to it does nothing
@@ -11764,7 +11786,7 @@ function pgConfirmFocusAction(variant) {
 
         var check = (opts.check && opts.check.label && (message !== '')) ? opts.check : null;
         var checkHtml = check
-            ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"><span>' + escapeHtml(String(check.label)) + '</span></label>'
+            ? '<label class="d-flex align-items-center gap-2 mt-3"><input class="pg-switch" type="checkbox" data-pg-confirm-check autocomplete="off"' + (check.on ? ' checked' : '') + '><span>' + escapeHtml(String(check.label)) + '</span></label>'
             : '';
 
         return new Promise(function (resolve) {
@@ -11785,7 +11807,7 @@ function pgConfirmFocusAction(variant) {
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
-                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + checkHtml + '</div>' : '') +
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml((check && check.on && check.message) ? String(check.message) : message) + linkHtml + checkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
@@ -11793,7 +11815,7 @@ function pgConfirmFocusAction(variant) {
             document.body.appendChild(modalEl);
 
             if (check) {
-                check.checked = false;
+                check.checked = !!check.on;
                 modalEl.querySelector('[data-pg-confirm-check]').addEventListener('change', function () {
                     check.checked = this.checked;
                     // The message is the body's first text, before the link
@@ -16869,7 +16891,7 @@ function pgConfirmCheckField(form, name, on) {
  * at once and a no cancels the click.
  *
  * data-confirm-check-name and -label add a switch to the question, off at the
- * start, and -content is the question while it is on; after a yes with the
+ * start unless data-confirm-check-on is set, and -content is the question while it is on; after a yes with the
  * switch on, the button's form carries that name with the value 1.
  *
  * @param {Element} el
@@ -16901,6 +16923,7 @@ window.pgConfirmClick = function (el, event) {
     var checkName = el.form ? (el.getAttribute('data-confirm-check-name') || '') : '';
     var check = (checkName !== '') ? {
         label: el.getAttribute('data-confirm-check-label') || '',
+        on: el.hasAttribute('data-confirm-check-on'),
         message: pgConfirmQuestionParts(el.getAttribute('data-confirm-check-content') || question, label).message
     } : null;
 

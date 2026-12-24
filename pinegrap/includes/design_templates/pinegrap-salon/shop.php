@@ -74,7 +74,6 @@ $catalog = array(
     'details' => array(
         lang('The card comes by e-mail to the address you give at the checkout, on the day you choose.'),
         lang('The code pays for any service or package at the salon until the card is spent.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'salon_gift_cards' => array(

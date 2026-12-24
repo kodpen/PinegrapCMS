@@ -459,7 +459,7 @@ $request_list = function ($page_key, $form_key, $view_key, $row, $search_fields,
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );
@@ -607,13 +607,13 @@ $class_widgets = array(
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
             $form_step(1, lang('Your class')),
-            $field('gy-cb-class', lang('Class'), $select('gy-cb-class', 'class', lang('Choose a class…'), $class_names, true, '', array('url_param' => 'class'))),
+            $field('gy-cb-class', lang('Class'), $select('gy-cb-class', 'class', lang('Choose a class…'), $class_choices, true, '', array('url_param' => 'class'))),
             $row(array(
                 $col(array($field('gy-cb-day', lang('Day'), $select('gy-cb-day', 'day', lang('Choose a day…'), $day_titles, true, '', array('url_param' => 'day')))), '4'),
                 $col(array($field('gy-cb-time', lang('Time'), $select('gy-cb-time', 'time', lang('Choose a time…'), $time_choices, true, '', array('url_param' => 'time')))), '4'),
                 $col(array($field('gy-cb-date', lang('Date'), $input('gy-cb-date', 'date', 'class_date', 'off', true, $not_before_today))), '4'),
             ), '3'),
-            $para(lang('The timetable shows which day and time each class runs; the date is the day you come.'), 'form-text mt-n2 mb-3'),
+            $para(lang('Each class shows the days it runs; please pick a date that falls on one of them.'), 'form-text mt-n2 mb-3'),
             $radios('gy-cb-experience', 'experience', lang('Experience'), $experience_choices, $experience_choices[0][0]),
             $field('gy-cb-notes', lang('Notes'), $textarea('gy-cb-notes', 'notes', 3, false), 'mb-3',
                 lang('An injury, a first class, a friend coming with you.')),

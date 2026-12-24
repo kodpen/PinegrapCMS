@@ -190,6 +190,7 @@ function erp_settings_cards_guide()
     $ready = array(
         'erp-rules' => erp_settings_rules_editable(),
         'late-fee' => erp_late_fee_ready(),
+        'remainder' => erp_remainder_ready(),
         'efatura-threshold' => erp_efatura_threshold_ready() && erp_settings_efatura_threshold_shown(),
         'stock-plan' => erp_stock_plan_cache_ready(),
     );
@@ -286,6 +287,32 @@ function erp_settings_late_fee_fields()
 }
 
 /**
+ * The small remainders card's field: the largest remainder of an invoice
+ * that may be closed (includes/erp/remainder.php). Empty before the upgrade
+ * added config_text.
+ *
+ * @return string
+ */
+function erp_settings_remainder_fields()
+{
+    if (!erp_remainder_ready()) {
+        return '';
+    }
+
+    $limit = erp_remainder_limit();
+    $currency = erp_base_currency();
+
+    return erp_settings_card_intro('remainder') . '
+                        <div class="row g-5">
+                            <div class="col-12 sm:col-6">
+                                <label class="form-label" for="erp_remainder_limit">' . h(lang(array('string' => 'Largest remainder that may be closed ({var:1})', 'vars' => $currency))) . '</label>
+                                <input type="text" class="form-control text-end" id="erp_remainder_limit" name="erp_remainder_limit" value="' . (($limit > 0) ? h(erp_remainder_limit_text($limit, $currency, erp_number_separators())) : '') . '" inputmode="' . ((erp_remainder_decimals($currency) === 0) ? 'numeric' : 'decimal') . '" placeholder="0" autocomplete="off" aria-describedby="erp_remainder_limit_help" />
+                                <div class="form-text" id="erp_remainder_limit_help">' . lang('Empty or 0: the button is not shown.') . '</div>
+                            </div>
+                        </div>';
+}
+
+/**
  * The e-Fatura threshold card's fields: the amounts System Status weighs the
  * year's sales against. Empty before the upgrade added the columns.
  *
@@ -355,11 +382,11 @@ function erp_settings_stock_plan_fields()
 /**
  * What a save of the cards would refuse, checked before anything is written,
  * so the Accounting pane can refuse its one Save as a whole. The checks are
- * those of erp_rules_save(), erp_late_fee_settings_save() and
- * erp_efatura_threshold_save(), which still make them on writing.
+ * those of erp_rules_save(), erp_late_fee_settings_save(),
+ * erp_remainder_limit_save() and erp_efatura_threshold_save(), which still make them on writing.
  *
  * @param array $post   the posted fields
- * @param array $cards  'rules', 'late_fee', 'efatura_threshold', 'stock_plan': the cards posted
+ * @param array $cards  'rules', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
  * @return array field => sentence
  */
 function erp_settings_cards_refusals($post, $cards)
@@ -388,6 +415,10 @@ function erp_settings_cards_refusals($post, $cards)
         }
     }
 
+    if (in_array('remainder', $cards, true) && (($refusal = erp_remainder_limit_refusal($text('erp_remainder_limit'))) !== '')) {
+        $refusals['erp_remainder_limit'] = $refusal;
+    }
+
     if (in_array('efatura_threshold', $cards, true)) {
         foreach (array('erp_efatura_web_threshold', 'erp_efatura_general_threshold') as $field) {
             $value = trim($text($field));
@@ -413,7 +444,7 @@ function erp_settings_cards_refusals($post, $cards)
  * is refused.
  *
  * @param array $post   the posted fields
- * @param array $cards  'rules', 'late_fee', 'efatura_threshold', 'stock_plan': the cards posted
+ * @param array $cards  'rules', 'late_fee', 'remainder', 'efatura_threshold', 'stock_plan': the cards posted
  * @return array ['success' => bool, 'field' => string, 'error' => string] of the first refusal
  */
 function erp_settings_cards_save($post, $cards)
@@ -452,6 +483,15 @@ function erp_settings_cards_save($post, $cards)
 
         if (erp_late_fee_settings() != $before) {
             log_activity(lang('erp late payment fee terms were changed'), $user);
+        }
+    }
+
+    if (in_array('remainder', $cards, true)) {
+        // The limit logs its own change.
+        $saved = erp_remainder_limit_save($text('erp_remainder_limit'));
+
+        if (!$saved['success']) {
+            return $saved;
         }
     }
 

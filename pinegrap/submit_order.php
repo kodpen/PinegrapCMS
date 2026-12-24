@@ -760,11 +760,17 @@ function submit_order($type) {
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
                     pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-            } elseif ($liveform->field_in_session('tax_number')) {
-                // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here: the order keeps none of
-                // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+            } else {
+                if ($liveform->field_in_session('tax_number')) {
+                    // The card is not updated from the billing block, but a card with no
+                    // tax number still takes the one typed here: the order keeps none of
+                    // its own, and the account its invoice goes to is opened from the card.
+                    pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id);
+                }
+
+                // So does a card without a phone, when the form had no "Update my
+                // contact info" box for the buyer to answer.
+                pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
             }
         }
         
@@ -1040,6 +1046,23 @@ function submit_order($type) {
     // else the total is not greater than 0, so a non-recurring transaction is not required
     } else {
         $nonrecurring_transaction = FALSE;
+    }
+
+    // PayPal is asked only about an amount due today: with nothing due there
+    // is no payment a PayPal Express return could belong to.
+    if (($_GET['mode'] ?? '') === 'paypal_express_checkout_return') {
+        pg_payment_return_gate($type_value, $_GET['mode'], $nonrecurring_transaction == TRUE);
+
+        // What is paid is the cart the payment was started for.
+        $express_refusal = pg_payment_express_refusal($recurring_transaction == TRUE, $total, $_GET['token'] ?? '', $_SESSION['ecommerce'] ?? null);
+
+        if ($express_refusal !== '') {
+            log_activity(pg_log_lang(array('string' => 'A PayPal Express Checkout return for order (id: {var:1}) was not charged: the cart is not the one the payment was started for.', 'vars' => array((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))));
+            $liveform->mark_error('paypal_express_checkout', h($express_refusal));
+            pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+            exit();
+        }
     }
 
     // get various properties for previous express order or order preview page
@@ -1785,7 +1808,9 @@ function submit_order($type) {
         switch ($liveform->get_field_value('payment_method')) {
             // is credit/debit card payment method was selected, process transaction through a payment gateway if one is selected
             case 'Credit/Debit Card':
-                switch (ECOMMERCE_PAYMENT_GATEWAY) {
+                // A driver's return is finished by that driver, whichever
+                // gateway the store has now.
+                switch (($payment_return_method !== '') ? '' : ECOMMERCE_PAYMENT_GATEWAY) {
                     case 'Authorize.Net':
                         // if cURL is not installed, then prepare error and send user back to previous screen
                         if (function_exists('curl_init') == false) {
@@ -2063,9 +2088,9 @@ function submit_order($type) {
 
             // The allow-list above already rejects any other value; refuse to continue rather than
             // completing the order without a charge. A redirect driver's method is paid by its
-            // driver below.
+            // driver below, which also finishes a return after the method was switched off.
             default:
-                if (isset(pg_payment_checkout_driver_keys()[$liveform->get_field_value('payment_method')])) {
+                if (($payment_return_method !== '') || isset(pg_payment_checkout_driver_keys()[$liveform->get_field_value('payment_method')])) {
                     break;
                 }
 
@@ -2080,8 +2105,17 @@ function submit_order($type) {
     // and the gateway code below does not run for it. The order records the
     // driver's answer in the same variables the gateway code sets.
     $payment_driver = ($nonrecurring_transaction == TRUE)
-        ? pg_payment_checkout_driver((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY, (string) ($_GET['mode'] ?? ''))
+        ? pg_payment_checkout_driver((string) $liveform->get_field_value('payment_method'), (string) ECOMMERCE_PAYMENT_GATEWAY, (string) ($_GET['mode'] ?? ''),
+            pg_payment_return_started($_GET['mode'] ?? '', $_SESSION['ecommerce'] ?? null, $_POST))
         : '';
+
+    $legal_types_ticked = function () use ($liveform) {
+        return array_keys(array_filter(array(
+            'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
+            'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
+            'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
+        )));
+    };
 
     if ($payment_driver !== '') {
         $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
@@ -2155,6 +2189,16 @@ function submit_order($type) {
 
         pg_payment_unclear_alert($payment_unclear_line, $payment_order, $payment_return);
 
+        // A checkout page drawn while the payment waits (in another tab, or
+        // after a return that got no answer) asks for the documents again:
+        // what was accepted before the payment waits with it.
+        if ($payment_answer['unclear'] || ($payment_answer['status'] === 'redirect')) {
+            $_SESSION['ecommerce']['payment_documents'] = pg_payment_documents_kept(
+                $payment_return ? ($_SESSION['ecommerce']['payment_documents'] ?? null) : null,
+                (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                $legal_types_ticked());
+        }
+
         if (!$payment_answer['success']) {
             $liveform->mark_error('payment_gateway', h($payment_answer['error']));
             pg_stock_hold_release($stock_hold_order_id);
@@ -2182,6 +2226,7 @@ function submit_order($type) {
                     $payment_started,
                     array(
                         'payment_method' => (string) $liveform->get_field_value('payment_method'),
+                        'payment_driver' => $payment_driver,
                         'subtotal' => $subtotal,
                         'discount' => $discount,
                         'tax' => $tax,
@@ -2198,11 +2243,7 @@ function submit_order($type) {
                         // marks that no document was shown.
                         // The rate a market's order was sealed at goes with it.
                         'legal_acceptance' => pg_base_move_sealed_json(pg_order_legal_acceptance_json(
-                            array_keys(array_filter(array(
-                                'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
-                                'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
-                                'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
-                            ))),
+                            $legal_types_ticked(),
                             pg_auth_request_address(),
                             $_SERVER['HTTP_USER_AGENT'] ?? '',
                             time(),
@@ -2211,7 +2252,7 @@ function submit_order($type) {
                             $_SESSION['ecommerce']['sealed_rate'] ?? null,
                             (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                     ),
-                    array_values(array_filter(array('checkout_page_id', 'legal_acceptance'), function ($column) {
+                    array_values(array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function ($column) {
                         return pg_schema_has('orders', $column);
                     })));
 
@@ -2243,7 +2284,7 @@ function submit_order($type) {
             // The order keeps what the service says of a card the site never
             // saw: its last four digits (masked like any card number below)
             // and its expiry.
-            if ($payment_hosted_card_driver !== '') {
+            if (pg_payment_can($payment_driver, 'hosted_fields')) {
                 $card_number = ($payment_answer['card_last4'] !== '') ? str_repeat('0', 12) . $payment_answer['card_last4'] : '';
                 $expiration_month = $payment_answer['card_exp_month'];
                 $expiration_year = $payment_answer['card_exp_year'];
@@ -3539,6 +3580,10 @@ function submit_order($type) {
                         $paypal_express_checkout_url = 'https://www.paypal.com/webscr&cmd=_express-checkout&useraction=commit&token=';
                     }
                     
+                    // The visitor's return is known by this token.
+                    $_SESSION['ecommerce']['paypal_express_totals'] = pg_payment_express_totals($_SESSION['ecommerce']['paypal_express_totals'] ?? null, $response['TOKEN'] ?? '', $total);
+                    $_SESSION['ecommerce']['paypal_express'] = pg_payment_express_kept($_SESSION['ecommerce']['paypal_express'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $response['TOKEN'] ?? '');
+
                     // send user to PayPal
                     header('Location: ' . $paypal_express_checkout_url . $response['TOKEN']);
                     exit();
@@ -3780,6 +3825,9 @@ function submit_order($type) {
             'paid_at' => $order_paid_at,
             'authorization_code' => $authorization_code,
         )
+        // The provider that took the payment; none for the gateways that are
+        // no drivers, whatever a payment started earlier had written.
+        + pg_payment_provider_values($payment_driver)
         + $tracking_values
         + array(
             'affiliate_code' => $affiliate_code,
@@ -3787,11 +3835,9 @@ function submit_order($type) {
         )
         // The checkout page, once step 11.0.120 has added its column.
         + (pg_schema_has('orders', 'checkout_page_id') ? array('checkout_page_id' => pg_order_checkout_page_id($page_id)) : array()),
-        array_keys(array_filter(array(
-            'preinfo'  => pg_legal_document_ticked($liveform->get_field_value('legal_preinfo')),
-            'contract' => pg_legal_document_ticked($liveform->get_field_value('legal_contract')),
-            'kvkk'     => pg_legal_document_ticked($liveform->get_field_value('legal_kvkk')),
-        ))),
+        ($payment_return_method !== '')
+            ? pg_payment_documents_kept($_SESSION['ecommerce']['payment_documents'] ?? null, (int) ($_SESSION['ecommerce']['order_id'] ?? 0), $legal_types_ticked())['types']
+            : $legal_types_ticked(),
         array(
             'lines' => $products,
             'order' => compact(
@@ -3876,13 +3922,19 @@ function submit_order($type) {
     // if a recurring transaction is required
     // and Credit/Debit Card was the selected payment method
     // and there is an active payment gateway, process recurring transactions
+    // The gateway is the one that took the payment: the store may have chosen
+    // another one while the visitor was at the bank.
+    $recurring_gateway = ($payment_driver !== '')
+        ? (string) (pg_payment_driver($payment_driver)['gateway'] ?? '')
+        : (string) ECOMMERCE_PAYMENT_GATEWAY;
+
     if (
         ($recurring_transaction == TRUE)
         && ($liveform->get_field_value('payment_method') == 'Credit/Debit Card')
-        && (ECOMMERCE_PAYMENT_GATEWAY != '')
+        && ($recurring_gateway != '')
     ) {
         // prepare for communicating with payment gateway in different ways depending on the selected payment gateway
-        switch (ECOMMERCE_PAYMENT_GATEWAY) {
+        switch ($recurring_gateway) {
             case 'Authorize.Net':
                 $start_date_format = 'Y-m-d';
 
@@ -3940,11 +3992,11 @@ function submit_order($type) {
             
             // prepare values in a certain way for several payment gateways
             if (
-                (ECOMMERCE_PAYMENT_GATEWAY == 'Authorize.Net')
-                || (ECOMMERCE_PAYMENT_GATEWAY == 'First Data Global Gateway')
-                || (ECOMMERCE_PAYMENT_GATEWAY == 'PayPal Payflow Pro')
-                || (ECOMMERCE_PAYMENT_GATEWAY == 'PayPal Payments Pro')
-                || (ECOMMERCE_PAYMENT_GATEWAY == 'Sage')
+                ($recurring_gateway == 'Authorize.Net')
+                || ($recurring_gateway == 'First Data Global Gateway')
+                || ($recurring_gateway == 'PayPal Payflow Pro')
+                || ($recurring_gateway == 'PayPal Payments Pro')
+                || ($recurring_gateway == 'Sage')
             ) {
                 // convert amount from cents to dollars
                 $amount = sprintf("%01.2lf", $amount / 100);
@@ -4001,7 +4053,7 @@ function submit_order($type) {
             }
             
             // process the recurring transaction differently based on the payment gateway
-            switch (ECOMMERCE_PAYMENT_GATEWAY) {
+            switch ($recurring_gateway) {
                 case 'Authorize.Net':
                     // get the payment period for the payment period
                     switch ($product['recurring_payment_period']) {

@@ -33,8 +33,7 @@ $direction = (($_GET['direction'] ?? 'sales') === 'purchase') ? 'purchase' : 'sa
 $as_of = erp_aging_as_of($_GET['as_of'] ?? '');
 $is_today = ($as_of === date('Y-m-d'));
 
-$rows = erp_aging_invoices($direction, $as_of);
-$folded = erp_aging_by_account($rows);
+$folded = erp_aging_report($direction, $as_of);
 $buckets = erp_aging_buckets();
 
 $query = 'direction=' . $direction . '&as_of=' . $as_of;
@@ -42,7 +41,8 @@ $query = 'direction=' . $direction . '&as_of=' . $as_of;
 // The file: the same table, written before any page output.
 if (!empty($_GET['csv'])) {
     $csv = erp_aging_csv($folded);
-    // Documents counted, then the age buckets and the total in money.
+    // Documents counted, then the age buckets, the total and the unallocated
+    // money.
     pg_list_excel_capture(array(1 => 'number') + array_fill(2, count($csv['columns']) - 2, 'money'), lang('Aging'));
 
     header('Content-Type: text/csv; charset=utf-8');
@@ -59,6 +59,7 @@ $direction_titles = array(
 );
 
 $output_rows = '';
+$base_currency = erp_base_currency();
 
 foreach ($folded['accounts'] as $account) {
     $account_id = (int) $account['id'];
@@ -74,12 +75,22 @@ foreach ($folded['accounts'] as $account) {
             . '</td>';
     }
 
+    // In the base currency like the rest of the line; money held in another
+    // currency is named in its own under it.
+    $output_unallocated_in = '';
+    foreach ($account['unallocated_in'] as $code => $amount) {
+        if ($code !== $base_currency) {
+            $output_unallocated_in .= '<div class="pg-text-meta fg-secondary text-nowrap">' . h(erp_money_out_currency($amount, $code)) . '</div>';
+        }
+    }
+
     $output_rows .=
         '<tr>
             <th scope="row" class="text-wrap" data-sort="' . h($account['title']) . '"><a href="edit_erp_account.php?id=' . $account_id . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>'
                 . '<div class="pg-text-meta fg-secondary">' . h(lang(array('string' => '{var:1} document(s)', 'vars' => (int) $account['count']))) . '</div></th>
             ' . $output_cells . '
             <td class="text-end fw-bold" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?' . h($account_query . '&filter=open') . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
+            <td class="text-end' . (($account['unallocated'] > 0) ? '' : ' fg-secondary') . '" data-sort="' . (int) $account['unallocated'] . '">' . h(erp_money_out((int) $account['unallocated'])) . $output_unallocated_in . '</td>
         </tr>';
 }
 
@@ -104,6 +115,12 @@ $output_fx_note = erp_fx_enabled()
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Foreign-currency documents are counted at the rate they were booked at.') . '</p>'
     : '';
 
+// Only when there is some: what the last column is, and that no figure of the
+// table was lowered by it.
+$output_unallocated_note = ($folded['totals']['unallocated'] > 0)
+    ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Unallocated is the money on the account that is not matched to a document yet. It is not taken off the total.') . '</p>'
+    : '';
+
 $openings = erp_openings_side_total($direction, $as_of);
 $output_openings_note = erp_openings_aging_note($openings['accounts'], $openings['amount'], $direction);
 
@@ -119,6 +136,7 @@ $output_table = ($output_rows === '')
                                 <th>' . lang('Account') . '</th>
                                 ' . $output_headings . '
                                 <th class="text-end">' . lang('Total') . '</th>
+                                <th class="text-end">' . lang('Unallocated') . '</th>
                             </tr>
                         </thead>
                         <tbody>' . $output_rows . '</tbody>
@@ -127,6 +145,7 @@ $output_table = ($output_rows === '')
                                 <th scope="row">' . lang('Total') . '</th>
                                 ' . $output_total_cells . '
                                 <td class="text-end">' . h(erp_money_out((int) $folded['totals']['total'])) . '</td>
+                                <td class="text-end">' . h(erp_money_out((int) $folded['totals']['unallocated'])) . '</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -179,7 +198,7 @@ pg_page_shell(array(
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
                 <div class="pg-report-frame-body">' . $output_table . '</div>
-                ' . $output_openings_note . $output_fx_note . '
+                ' . $output_unallocated_note . $output_openings_note . $output_fx_note . '
             </section>
         </div>
     </div>

@@ -40,6 +40,9 @@ function ws_ai_parity_writes()
             'workspace.messages.file.office.replace'  => 'propose_change:message_file',
             'workspace.messages.file.office.copy'     => 'propose_change:message_file',
         ),
+        'screen' => array(
+            'workspace.screen.fill' => 'fill_screen',
+        ),
         'messages' => array(
             'notifications.read'                          => 'owed:notices marked read or unread',
             'notifications.unread'                        => 'owed:notices marked read or unread',
@@ -246,6 +249,7 @@ function ws_ai_parity_writes()
             'workspace.flow_runs.cancel'        => 'owed:a run of a flow cancelled',
             'workspace.flow_runs.step_retry'    => 'owed:a failed box of a run tried again or skipped',
             'workspace.flow_runs.step_skip'     => 'owed:a failed box of a run tried again or skipped',
+            'workspace.flow_runs.retry_failed'  => 'owed:the failed runs of a box tried again together',
         ),
         'mail' => array(
             'workspace.mail_conversations.update'        => 'propose_change:mail_state',
@@ -277,8 +281,8 @@ function ws_ai_parity_writes()
             'workspace.plan_items.create'              => 'propose_change:plan_item',
             'workspace.plan_items.update'              => 'propose_change:plan_item',
             'workspace.plan_items.delete'              => 'propose_change:plan_item',
-            'workspace.personal_plans.create'          => 'left_out:workflow/decisions-made-product-276',
-            'workspace.personal_plans.update'          => 'left_out:workflow/decisions-made-product-276',
+            'workspace.personal_plans.create'          => 'propose_change:own_plan',
+            'workspace.personal_plans.update'          => 'propose_change:own_plan',
             'workspace.personal_plans.delete'          => 'left_out:workflow/decisions-made-product-276',
             'workspace.status.set'                     => 'propose_change:own_status',
             'workspace.quiet_hours.set'                => 'propose_change:own_quiet_hours',
@@ -382,6 +386,8 @@ function ws_ai_parity_writes()
             'erp.invoices.issue'            => 'owed:an invoice issued, cancelled or returned',
             'erp.invoices.cancel'           => 'owed:an invoice issued, cancelled or returned',
             'erp.invoices.return'           => 'owed:an invoice issued, cancelled or returned',
+            'erp.invoices.close_remainder'  => 'owed:a small remainder of an invoice closed or taken back',
+            'erp.invoices.reopen_remainder' => 'owed:a small remainder of an invoice closed or taken back',
             'erp.invoices.email'            => 'owed:an invoice sent by e-mail',
             'erp.orders.invoice'            => 'owed:the invoice of a store order issued',
             'erp.invoices.recurrence'       => 'owed:an invoice repeated, or the repeating stopped',
@@ -484,6 +490,7 @@ function ws_ai_parity_writes()
             'calendars.location_delete' => 'propose_change:event_location',
             'bookings.create'           => 'propose_change:booking',
             'bookings.status'           => 'propose_change:booking',
+            'bookings.move'             => 'owed:a booking moved to another time or handed to another staff member',
             'bookings.cancel'           => 'propose_change:booking',
         ),
         'campaigns' => array(
