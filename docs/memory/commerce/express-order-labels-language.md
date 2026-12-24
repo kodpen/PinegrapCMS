@@ -22,4 +22,4 @@ module: widgets_express_order
 ## Do other page rows made on a first view hold a text?
 - No. Billing Information, Shipping Address, Order Form, Order Preview and the affiliate form add an empty row and copy only what the widget's settings say.
 
-Tests: `tests/express_order_labels_test.php`. Related: [[checkout-page-settings-row]]
+Tests: `tests/express_order_stored_labels_test.php`. Related: [[checkout-page-settings-row]]
