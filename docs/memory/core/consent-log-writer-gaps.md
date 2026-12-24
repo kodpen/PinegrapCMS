@@ -9,9 +9,10 @@ description: What the e-mail consent log writers leave unrecorded or record unas
 - A signed-in buyer whose card is not updated: the contact keeps its old `opt_in`, so the log does too.
 
 ## Which refusals were never asked?
-- A custom layout that leaves the box out: registration or membership entrance (counted as asked for every post without `pg_widget_id`). Its post looks like an unticked box, so 0 is stored and a `refused` row written. The system layouts and the shipped custom layouts draw the box. The same for a designed custom form widget that no longer draws its `opt_in` field (the field still saves, empty).
-- Not the checkout: billing information and express order look at the rendered layout and post `opt_in_displayed` '' where it has no `opt_in` control (`pg_checkout_opt_in_marker()`); before, each such order counted as a refusal. '' and not 'false', which writes `orders.opt_in` 1. A box a layout adds by script counts as not asked: its tick is not written.
-- Telling the entrances apart needs the rendered layout, which the post does not carry. Step 5 must not take such rows as answers.
+- Not a registration or membership entrance whose layout draws no box: its form posts `opt_in_displayed` "true" only when the rendered layout holds a control named `opt_in`, '' otherwise, and '' counts as not asked (`pg_layout_opt_in_marker()`, `pg_sign_up_opt_in_asked()`; `opt-in-not-asked.md`). Before, every post without `pg_widget_id` counted as asked: 0 went to every contact of the address with a `refused` row, so a subscriber who signed up was unsubscribed.
+- A designed custom form widget that no longer draws its `opt_in` field: the field still saves, empty.
+- Not the checkout: billing information and express order look at the rendered layout and post `opt_in_displayed` '' where it has no `opt_in` control (`pg_layout_opt_in_marker()`); before, each such order counted as a refusal. '' and not 'false', which writes `orders.opt_in` 1. A box a layout adds by script counts as not asked: its tick is not written.
+- Rows written before that cannot be told from real refusals. Step 5 must not take such rows as answers.
 
 ## Was it run?
 - Tests: `tests/privacy_test.php`, `member_opt_in_test.php`, `express_order_opt_in_test.php`, `checkout_opt_in_consent_test.php`.
