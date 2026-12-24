@@ -4518,7 +4518,8 @@ function ws_ai_variant_attributes_guide()
         }
 
         $name = pg_product_attribute_title($attribute['label'], $attribute['name']);
-        $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')';
+        $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')'
+            . (in_array((int) $attribute['id'], pg_product_attribute_several_ids(), true) ? ', a quality of a product and never an option of a variant' : '');
     }
 
     return 'An attribute or option the shop has not is named by its word and made with the set; use the shop\'s own where one fits. The shop\'s attributes: ' . implode('; ', $parts);

@@ -6644,8 +6644,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (!is_array($_civ_disc_prices)) $_civ_disc_prices = array();
     if ($is_select_group && $select_group_id > 0) {
         // Pull every enabled product in the group along with their
-        // attribute → option assignments. One JOIN-rich query keeps it to
-        // a single round-trip.
+        // attribute → option assignments, without the attributes a product
+        // can have several of: they are no choice. One JOIN-rich query keeps
+        // it to a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
         $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
@@ -6680,7 +6681,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  pao.sort_order AS option_sort
              FROM products
              INNER JOIN products_groups_xref pgx ON pgx.product = products.id
-             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id
+             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id" . pg_product_attribute_several_sql('pax.attribute_id') . "
              LEFT JOIN product_attributes        pa  ON pa.id  = pax.attribute_id
              LEFT JOIN product_attribute_options pao ON pao.id = pax.option_id
              WHERE products.enabled = 1

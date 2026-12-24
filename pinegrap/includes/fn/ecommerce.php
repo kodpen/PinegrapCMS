@@ -4010,8 +4010,10 @@ function pg_catalog_variant_set_minor_units($value)
 /**
  * What would stop a variant set from being written, checked before anything
  * is: the product screen's group mode and POST /product-groups/variant-sets
- * meet the same refusals. Needs no database; the API adds its own checks
- * against the rows (names taken, parent, options) before it writes.
+ * meet the same refusals. Needs no database but for the attributes that tell
+ * no variants apart (pg_product_attribute_several_axis_refusal()); the API
+ * adds its own checks against the rows (names taken, parent, options) before
+ * it writes.
  *
  * @param array $data see pg_catalog_variant_set_create()
  * @return array list of array('field' => ..., 'message' => ...); empty when
@@ -4048,6 +4050,12 @@ function pg_catalog_variant_set_check($data)
         }
     }
 
+    $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+    if ($refusal !== '') {
+        $errors[] = array('field' => 'variants', 'message' => $refusal);
+    }
+
     // What the rules give a row is a price too: a factor or a percentage can
     // take a base the column holds past its top, which the session (not
     // strict) would store as 2147483647 without a word.
@@ -4067,6 +4075,30 @@ function pg_catalog_variant_set_check($data)
     }
 
     return $errors;
+}
+
+/**
+ * The attributes a variant set is written with: the ones its group lists
+ * and the ones its rows name. Pure.
+ *
+ * @param array $data see pg_catalog_variant_set_create()
+ * @return int[]
+ */
+function pg_catalog_variant_set_attribute_ids($data)
+{
+    $ids = array();
+
+    foreach ((isset($data['attribute_meta']) && is_array($data['attribute_meta'])) ? $data['attribute_meta'] : array() as $meta) {
+        $ids[] = (is_array($meta) && isset($meta['id'])) ? (int) $meta['id'] : 0;
+    }
+
+    foreach ((isset($data['variants']) && is_array($data['variants'])) ? $data['variants'] : array() as $variant) {
+        foreach ((is_array($variant) && isset($variant['attributes']) && is_array($variant['attributes'])) ? $variant['attributes'] : array() as $pair) {
+            $ids[] = (is_array($pair) && isset($pair['attribute_id'])) ? (int) $pair['attribute_id'] : 0;
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
 }
 
 /**
@@ -4337,6 +4369,22 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         $group['user'] = $user_id;
     }
 
+    // Until its products are written nothing tells a set's attributes are
+    // chosen by, so no mark is given meanwhile; one given since the check
+    // above refuses the set.
+    $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+    if ($locked) {
+        pg_product_attribute_several_ids(true);
+        $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+        if ($refusal !== '') {
+            pg_product_attribute_several_unlock();
+
+            return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => array(array('field' => 'variants', 'message' => $refusal)), 'parent_note' => '');
+        }
+    }
+
     $group_id = pg_pb_create_group($group);
 
     $ai_posted   = isset($opts['ai_fields']) ? $opts['ai_fields'] : null;
@@ -4363,6 +4411,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_pb_apply_barcode($product_id, isset($variant['barcode']) ? $variant['barcode'] : '', isset($opts['barcode_auto']) ? $opts['barcode_auto'] : null);
 
         $product_ids[] = $product_id;
+    }
+
+    if ($locked) {
+        pg_product_attribute_several_unlock();
     }
 
     if (!empty($data['price_rules'])) {
@@ -12785,7 +12837,7 @@ function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
 {
     $pairs = array();
 
-    foreach ((array) $copy as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($copy) as $attribute_id => $option_id) {
         $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
     }
 
