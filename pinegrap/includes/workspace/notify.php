@@ -123,6 +123,18 @@ function ws_notify($user_id, $kind, $data)
         $existing = 0;
     }
 
+    // What a guest writes is one line until the room is read. An hour after its
+    // notice it is sent again: the guest still waits, and nobody has looked.
+    if (($existing > 0) && ($kind === 'guest_message')) {
+        include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+        if (!ws_inbox_send_again($user_id, $existing, empty($data['quiet']), null, pg_notice_again_before(time()))
+            && ((int) db_value("SELECT read_at FROM ws_inbox WHERE id = '" . $existing . "'") > 0)) {
+            // Read between the two looks: a new line, as after any reading.
+            $existing = 0;
+        }
+    }
+
     if ($existing > 0) {
         return $existing;
     }
@@ -150,11 +162,7 @@ function ws_notify($user_id, $kind, $data)
             // the queue is worked right here instead of waiting for the
             // scheduled job, which not every site runs every minute.
             // A writer may ask for the same wait (chat_wait: a group's call).
-            $looking = ws_seen_recently($user_id);
-            $delay = ((in_array($kind, array('mention', 'guest_message', 'agent_answer'), true) || !empty($data['chat_wait'])) && $looking) ? pg_push_chat_delay() : 0;
-            // Inside the person's quiet hours the push waits for the range's
-            // end; a line read meanwhile is dropped by the queue.
-            $delay = max($delay, ws_quiet_hours_delay($user_id));
+            $delay = ws_push_delay($user_id, $kind, !empty($data['chat_wait']));
 
             pg_push_enqueue($user_id, 'ws', $inbox_id, $delay);
 
@@ -165,6 +173,25 @@ function ws_notify($user_id, $kind, $data)
     }
 
     return $inbox_id;
+}
+
+/**
+ * How long the devices of a person wait for a line of this kind, in seconds:
+ * the chat's minute for what they may be reading on the screen just now, or
+ * to the end of their quiet hours; a line read meanwhile is dropped by the
+ * queue.
+ *
+ * @param int    $user_id
+ * @param string $kind
+ * @param bool   $chat_wait the writer asks for the chat's minute
+ * @return int
+ */
+function ws_push_delay($user_id, $kind, $chat_wait = false)
+{
+    $chat = $chat_wait || in_array((string) $kind, array('mention', 'guest_message', 'agent_answer'), true);
+    $delay = ($chat && ws_seen_recently($user_id)) ? pg_push_chat_delay() : 0;
+
+    return max($delay, ws_quiet_hours_delay($user_id));
 }
 
 /**
@@ -405,14 +432,18 @@ function ws_push_held_look($now, $requeue = null)
  * @param callable|null $change what else changes with the line, called once
  *                              it is known to be unread, before the bell
  *                              reads its title
- * @return bool false for a line no longer unread
+ * @param int|null      $before only a line whose notice is from this moment or
+ *                              earlier; asked in the write itself, so of two
+ *                              messages at once one sends it
+ * @return bool false for a line no longer unread, or sent after $before
  */
-function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null)
+function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null, $before = null)
 {
     $user_id = (int) $user_id;
     $inbox_id = (int) $inbox_id;
 
-    db("UPDATE ws_inbox SET created_at = '" . time() . "' WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "' AND read_at = 0");
+    db("UPDATE ws_inbox SET created_at = '" . time() . "' WHERE id = '" . $inbox_id . "' AND user_id = '" . $user_id . "' AND read_at = 0"
+        . (($before !== null) ? " AND created_at <= '" . (int) $before . "'" : ''));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return false;
@@ -422,9 +453,9 @@ function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null)
         $change();
     }
 
-    if (ws_bell_ready()) {
-        $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "'");
+    $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . $inbox_id . "'");
 
+    if (ws_bell_ready()) {
         if (is_array($row)) {
             $described = ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
 
@@ -437,7 +468,7 @@ function ws_inbox_send_again($user_id, $inbox_id, $push, $change = null)
         include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
 
         if (function_exists('pg_push_enqueue')) {
-            $delay = ws_quiet_hours_delay($user_id);
+            $delay = ws_push_delay($user_id, is_array($row) ? (string) $row['kind'] : '');
 
             pg_push_enqueue($user_id, 'ws', $inbox_id, $delay);
 
@@ -892,7 +923,7 @@ function ws_inbox_describe($viewer, $row)
             );
 
         // The guest of a room wrote (guests.php): one line until the room is
-        // read, with the last of what they wrote.
+        // read, with the last of what they wrote and how many messages wait.
         case 'guest_message':
             $last = (int) db_value("SELECT id FROM ws_messages
                 WHERE channel_id = '" . (int) $row['channel_id'] . "' AND sender_kind = 'guest' AND deleted_at = 0
@@ -904,7 +935,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} wrote in {var:2}', 'vars' => array($guest ? (string) $guest['name'] : lang('Guest'), $channel_name))),
-                'body'  => $message ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $message['body'])), 0, 140) : '',
+                'body'  => ws_inbox_guest_body($message ? (string) $message['body'] : '', ws_inbox_guest_waiting($row)),
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . (($last > 0) ? '&message=' . $last : ''),
                 'icon'  => 'bi-door-open',
                 'who'   => $guest ? (string) $guest['name'] : lang('Guest'),
@@ -1904,6 +1935,49 @@ function ws_bell_title($kind, $who, $place)
     }
 
     return array('title' => $title, 'place' => $name);
+}
+
+/**
+ * How many messages of guests wait for the person a guest_message line tells:
+ * those after their read mark in the room's current conversation. Counted to
+ * 100 at most; 0 for a line already read.
+ *
+ * @param array $row ws_inbox row
+ * @return int
+ */
+function ws_inbox_guest_waiting($row)
+{
+    if ((int) ($row['read_at'] ?? 0) > 0) {
+        return 0;
+    }
+
+    $channel_id = (int) $row['channel_id'];
+    $read_id = (int) db_value("SELECT last_read_id FROM ws_channel_members
+        WHERE channel_id = '" . $channel_id . "' AND user_id = '" . (int) $row['user_id'] . "'");
+    $after = max($read_id, function_exists('ws_guest_room_floor') ? (int) ws_guest_room_floor($channel_id) : 0);
+
+    return (int) db_value("SELECT COUNT(*) FROM (SELECT 1 FROM ws_messages
+        WHERE channel_id = '" . $channel_id . "' AND id > " . $after . " AND sender_kind = 'guest' AND deleted_at = 0
+        LIMIT 100) AS waiting");
+}
+
+/**
+ * The second line of a guest_message row: the last message, after the number
+ * of those that wait when it is more than one. Pure.
+ *
+ * @param string $text    the last message
+ * @param int    $waiting ws_inbox_guest_waiting()
+ * @return string
+ */
+function ws_inbox_guest_body($text, $waiting)
+{
+    $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $text)), 0, 140);
+
+    if (((int) $waiting < 2) || ($text === '')) {
+        return $text;
+    }
+
+    return lang(array('string' => '{var:1} new messages: {var:2}', 'vars' => array(((int) $waiting >= 100) ? '99+' : (string) (int) $waiting, $text)));
 }
 
 /**

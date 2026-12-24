@@ -2101,6 +2101,7 @@
     "{var:1} new messages below": "Aşağıda {var:1} yeni mesaj",
     "{var:1} new messages since your last visit, most of them from {var:2}.": "Son gelişinizden bu yana {var:1} yeni mesaj var, çoğu {var:2} tarafından.",
     "{var:1} new messages since your last visit.": "Son gelişinizden bu yana {var:1} yeni mesaj var.",
+    "{var:1} new messages: {var:2}": "{var:1} yeni mesaj: {var:2}",
     "{var:1} new message{suffix:1}": "{var:1} yeni mesaj",
     "{var:1} new order{suffix:1}": "{var:1} yeni sipariş",
     "{var:1} new people joined your contacts this week.": "Bu hafta rehbere {var:1} yeni kişi katıldı.",

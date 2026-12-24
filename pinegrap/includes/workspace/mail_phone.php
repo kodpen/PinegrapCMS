@@ -355,11 +355,13 @@ function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_c
  * @param array $message wamid, from (E.164 digits), name, text, kind,
  *                       contact_id, at
  * @param int   $now
- * @return array status, reason, item_id, conversation_id, message_id
+ * @return array status, reason, item_id, conversation_id, message_id, told
+ *               (whoever holds the conversation hears of the customer: by a
+ *               line about this message, or, held, by those before it)
  */
 function ws_mail_phone_ingest($box, $message, $now)
 {
-    $result = array('status' => 'refused', 'reason' => '', 'item_id' => 0, 'conversation_id' => 0, 'message_id' => 0);
+    $result = array('status' => 'refused', 'reason' => '', 'item_id' => 0, 'conversation_id' => 0, 'message_id' => 0, 'told' => false);
 
     if (!is_array($box) || empty($box['enabled']) || ((int) $box['channel_id'] <= 0)) {
         return array_merge($result, array('reason' => 'no_box'));
@@ -385,7 +387,11 @@ function ws_mail_phone_ingest($box, $message, $now)
 
     if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . $box_id . "' AND from_email = '" . e($number) . "' AND created_at > '" . ((int) $now - 3600) . "'") >= WS_MAIL_SENDER_HOURLY) {
-        return array_merge($result, array('status' => 'held'));
+        $holder = (int) db_value("SELECT assignee_id FROM ws_mail_conversations
+            WHERE box_id = '" . $box_id . "' AND customer_phone = '" . e($digits) . "' AND status <> 'closed'
+            ORDER BY id DESC LIMIT 1");
+
+        return array_merge($result, array('status' => 'held', 'told' => ($holder > 0) && ws_user_in_team_now($holder)));
     }
 
     $conversation = db_item("SELECT * FROM ws_mail_conversations
@@ -483,8 +489,18 @@ function ws_mail_phone_ingest($box, $message, $now)
     }
 
     // Whoever holds an ongoing conversation hears the customer wrote again.
+    // A holder who can no longer open the channel hears nothing by it.
+    $told = false;
+
     if (!$opened && ((int) $conversation['assignee_id'] > 0)) {
-        ws_notify((int) $conversation['assignee_id'], 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
+        $holder = (int) $conversation['assignee_id'];
+        $line_id = ws_notify($holder, 'mail_customer', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $message_id, 'actor_id' => 0));
+        $told = ($line_id > 0) && ws_inbox_row_visible(ws_rights_for_id($holder), array(
+            'kind'       => 'mail_customer',
+            'channel_id' => (int) $channel['id'],
+            'message_id' => (int) $message_id,
+            'task_id'    => 0,
+        ));
     }
 
     ws_mail_phone_received_event($box, $conversation_id, (int) $channel['id'], (int) $message_id, $opened, ($name !== '') ? $name : $number, $number);
@@ -494,6 +510,7 @@ function ws_mail_phone_ingest($box, $message, $now)
         'item_id'         => $item_id,
         'conversation_id' => $conversation_id,
         'message_id'      => (int) $message_id,
+        'told'            => $told,
     ));
 }
 

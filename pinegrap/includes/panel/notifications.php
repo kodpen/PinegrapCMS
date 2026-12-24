@@ -492,16 +492,21 @@ if (!defined('PG_PUSH_PENDING_MAX')) {
 // Whether a bell row's kind has its device notice switched off in Site
 // Settings: an operations alert, the overdue receivables digest. Its own push
 // is not sent (pg_ops_alert(), erp_overdue_send()), so the wake-up of an order
-// must not draw it either; the bell shows it as before. Pure.
+// must not draw it either; the bell shows it as before. So does a row marked
+// for the bell alone (PG_NOTICE_BELL_ONLY): a customer's message the holder of
+// its conversation is told of by a line of their own. Pure.
 //
 // @param array $notification
 // @param bool  $ops_push     OPS_ALERT_PUSH
 // @param bool  $overdue_push ERP_OVERDUE_NOTIFY_PUSH
 function pg_panel_push_switched_off($notification, $ops_push, $overdue_push)
 {
+    include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
     $action = is_array($notification) ? (string) ($notification['action'] ?? '') : '';
 
-    return (($action === 'ops') && !$ops_push) || (($action === 'erp_overdue') && !$overdue_push);
+    return (($action === 'ops') && !$ops_push) || (($action === 'erp_overdue') && !$overdue_push)
+        || (($action === 'whatsapp_message') && ((string) ($notification['send_to'] ?? '') === PG_NOTICE_BELL_ONLY));
 }
 
 // What waits for the person in one list, the newest first: the bell's rows and
