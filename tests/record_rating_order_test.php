@@ -37,12 +37,17 @@ function _test_rating_run($comments, $sql)
 		return null;
 	}
 
-	$pdo = new PDO('sqlite::memory:');
+	$pdo = class_exists('Pdo\\Sqlite') ? new \Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->sqliteCreateFunction('LPAD', function ($s, $n, $with) { return str_pad((string) $s, (int) $n, (string) $with, STR_PAD_LEFT); }, 3);
-	$pdo->sqliteCreateFunction('CONCAT', function () { return implode('', func_get_args()); });
-	$pdo->sqliteCreateFunction('T_RIGHT', function ($s, $n) { return substr((string) $s, -(int) $n); }, 2);
-	$pdo->sqliteCreateFunction('T_IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
+	// PDO::sqliteCreateFunction() is deprecated from PHP 8.5 on, where the
+	// SQLite class of its own has it.
+	$add = function ($name, $does, $takes = -1) use ($pdo) {
+		return ($pdo instanceof \Pdo\Sqlite) ? $pdo->createFunction($name, $does, $takes) : $pdo->sqliteCreateFunction($name, $does, $takes);
+	};
+	$add('LPAD', function ($s, $n, $with) { return str_pad((string) $s, (int) $n, (string) $with, STR_PAD_LEFT); }, 3);
+	$add('CONCAT', function () { return implode('', func_get_args()); });
+	$add('T_RIGHT', function ($s, $n) { return substr((string) $s, -(int) $n); }, 2);
+	$add('T_IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
 	$pdo->exec('CREATE TABLE forms (id INTEGER PRIMARY KEY, submitted_timestamp INT)');
 	$pdo->exec('INSERT INTO forms VALUES (1, 100), (2, 200), (3, 300), (4, 400), (5, 500), (6, 600)');
 	$pdo->exec('CREATE TABLE comments (id INTEGER PRIMARY KEY, page_id INT, item_id INT, item_type TEXT, published INT, created_user_id INT, created_timestamp INT, rating INT)');
@@ -171,4 +176,15 @@ function test_record_rating_order_is_carried_from_a_classic_list()
 		pg_assert_same($name, pg_layout_widget_order_field(array('order_by_1_standard_field' => $name), 1, array()));
 	}
 	pg_assert_same('', pg_layout_widget_order_field(array('order_by_1_standard_field' => 'random'), 1, array()));
+}
+
+// The classic list offers it as an order and never as a filter.
+function test_record_rating_order_of_a_classic_list()
+{
+	pg_assert_same('comment_rating_average', pg_form_list_view_order_field('comment_rating_average'));
+	pg_assert_true(pg_form_list_view_order_allowed('comment_rating_average', array()));
+	pg_assert_true(pg_form_list_view_order_allowed('submitter', array()));
+	pg_assert_false(pg_form_list_view_order_allowed('paid', array()));
+	pg_assert_false(pg_form_list_view_field_allowed('comment_rating_average', array()), 'no filter');
+	pg_assert_same('comment_rating_average', array_values(array_diff(array_column(pg_form_list_view_order_fields(), 'value'), pg_form_list_view_field_values()))[0]);
 }

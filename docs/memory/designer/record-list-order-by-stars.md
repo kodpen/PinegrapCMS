@@ -1,6 +1,6 @@
 ---
 name: record-list-order-by-stars
-description: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, why the classic list lacks it
+description: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
 module: comments, widgets, place_list, designer_ai_bind
 ---
 
@@ -20,9 +20,9 @@ module: comments, widgets, place_list, designer_ai_bind
 - An unrated record stands last in both directions. Equal averages: more ratings first, then the list's second order, then the newest record.
 - Like the counters it needs the list's detail page; without one the list keeps the date order and the panel says so.
 
-## Why does the classic Form List View not offer it?
-- Its sort columns (`order_by_1_standard_field` to `_3_`) are ENUMs, so the value would be stored as `''`. It needs a schema step; until then `get_standard_fields_for_view()` must not carry the name. A classic list turned into the widget already carries it (`pg_layout_widget_order_field()`).
-- The RSS feed of a designed list goes by date, whatever the list's order.
+## Does the classic Form List View offer it?
+- Yes, in its three order-by fields, by the same terms and join (`get_form_list_view.php`). An order only: `pg_form_list_view_order_fields()` and `pg_form_list_view_order_allowed()` have it, the filters and `get_standard_fields_for_view()` do not. A classic list turned into the widget keeps it (`pg_layout_widget_order_field()`).
+- The RSS feed of a list goes by date, whatever the list's order.
 
 ## What is left of #19378?
 - A like of a record itself needs a table.
