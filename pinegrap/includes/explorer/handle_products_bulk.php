@@ -802,6 +802,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         // of that one group only -- it keeps selling and keeps the
         // others, which is what the row menu's "remove from group"
         // already means here.
+        $group_changed = false;
+
         if (($bulk_add_group > 0) && !$set_refused) {
 
             if (db_value("SELECT COUNT(*) FROM products_groups_xref WHERE (product = '" . e($product_id) . "') AND (product_group = '" . e($bulk_add_group) . "')") == 0) {
@@ -814,6 +816,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($bulk_add_group, array($product_id));
+
+                $group_changed = true;
             }
         }
 
@@ -821,6 +825,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             db(
                 "DELETE FROM products_groups_xref
                 WHERE (product = '" . e($product_id) . "') AND (product_group = '" . e($bulk_remove_group) . "')");
+
+            $group_changed = $group_changed || (mysqli_affected_rows(db::$con) > 0);
         }
 
         if ($bulk_barcodes) {
@@ -908,10 +914,11 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         // marketplaces, and this panel writes all three. edit_products.php
         // -- the screen this one replaced -- has always done it; the
         // line did not come across, so a bulk change was the one way
-        // to move a price that never reached n11.
+        // to move a price that never reached n11. A category's price rule
+        // follows the product's groups, so a change of group counts too.
         if (
             (($bulk_price_method !== '') || ($bulk_quantity_mode !== '') || ($bulk_inventory !== '') || ($bulk_enabled !== '')
-                || ($bulk_tax_sql !== ''))
+                || ($bulk_tax_sql !== '') || $group_changed)
             && function_exists('pg_marketplace_product_changed')
         ) {
             pg_marketplace_product_changed($product_id);

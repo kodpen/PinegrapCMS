@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
+
 // How long each binned row has left, keyed the way the grid keys its rows --
 // the screen calls them group and product, recycle_bin calls them
 // product_group and product. Whole days from the retention period, never
@@ -574,6 +576,9 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
 
     if (mysqli_affected_rows(db::$con) > 0) {
         pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+
+        // A category's price rule may no longer reach the product.
+        pg_marketplace_products_changed(array($product_id));
     }
 
     $remaining = (int) db_value(
@@ -808,6 +813,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     $set_refusals = array();
     $pasted_products = array();
 
+    // What changed place, for the marketplaces that price by category.
+    $moved_groups = array();
+    $moved_products = array();
+
     foreach ($items as $item) {
         if ((isset($item['kind']) ? (string) $item['kind'] : '') === 'product') {
             $pasted_products[] = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -846,6 +855,7 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
 
+                $moved_groups[] = $item_id;
                 $moved++;
 
             } else {
@@ -908,6 +918,7 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 pg_variant_set_form_joined($target_id, array($item_id));
             }
 
+            $moved_products[] = $item_id;
             $moved++;
         }
     }
@@ -915,6 +926,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     if ($moved > 0) {
         pg_catalog_rebuild_search_tag_clouds(
             $tag_cloud_pages + pg_catalog_search_pages_for_groups($tag_cloud_groups));
+
+        pg_product_groups_moved_prices($moved_groups);
+        pg_marketplace_products_changed($moved_products);
     }
 
     $message = ($moved > 0)

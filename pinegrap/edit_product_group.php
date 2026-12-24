@@ -52,6 +52,7 @@ include_once('liveform.class.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
 $liveform = new liveform('edit_product_group');
 
 // if the form has not been submitted
@@ -929,7 +930,16 @@ if (!$_POST) {
         pg_product_group_form_link_products($id, $_POST, $kept_product_ids);
 
         // A variant added to a set gets the set's form.
-        pg_variant_set_form_joined($id, array_diff(array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'")), $members_before));
+        $members_after = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
+        pg_variant_set_form_joined($id, array_diff($members_after, $members_before));
+
+        // A category's price rule follows a product's groups and a group's
+        // parents: what changed place is sent to the marketplaces again.
+        if ((int) $_POST['parent_id'] !== (int) $parent_id) {
+            pg_product_groups_moved_prices(array($id));
+        }
+
+        pg_marketplace_products_changed(array_merge(array_diff($members_after, $members_before), array_diff($members_before, $members_after)));
         
         // get all product groups currently in this product group
         $query = 
