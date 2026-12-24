@@ -4194,8 +4194,8 @@ function api_schema() {
 			'handler' => 'api_customers_subscriptions',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
-			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name and customer_email are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name and customer_email are payment and order data. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name, customer_email and delivery_address are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
+			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4325,6 +4325,40 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'customers.subscriptions.addresses',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/addresses',
+			'scope'   => 'customers:addresses',
+			'handler' => 'api_customers_subscriptions_addresses',
+			'returns' => array('list' => 'SubscriptionAddressChoice'),
+			'summary' => 'The addresses a subscription can be delivered to',
+			'description' => 'The entries of the customer\'s address book this subscription can be sent to, for POST /customers/{id}/subscriptions/{subscription_id}/address. An entry it cannot be sent to is left out. Needs a permission of its own, customers:addresses; without it a person finds the numbers on the Subscriptions screen of the panel. Empty when nothing is sent for the subscription: a digital product, a pickup, a cancelled or ended one. 404 for a subscription that is not this customer\'s.',
+			'details' => 'label is the name the customer gave the address. The customers row rule applies, 404 outside it. The address the next renewal goes to is delivery_address of the subscription; what an address does to the amount is said by the move with dry_run.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.address',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/address',
+			'scope'   => 'customers:write',
+			'handler' => 'api_customers_subscriptions_address',
+			'dry_run' => true,
+			'returns' => 'SubscriptionAddressChange',
+			'summary' => 'Deliver a subscription to another address',
+			'description' => 'The next renewals go to this entry of the customer\'s address book; 0 goes back to the address of the first order. An address with another tax changes the amount: the customer is told by e-mail and pays the new one from new_amount_date on; dry_run says it before. 422 for a number that cannot be chosen for this subscription, whatever the reason; 409 subscription_move_refused when it is cancelled or ended or nothing is sent for it; 404 for a subscription that is not this customer\'s.',
+			'details' => 'The entry is chosen, not copied: one the customer corrects later gives the next renewal its corrected text. Written to the subscription\'s history under this application\'s name, without the address. changed is false when it already goes there. new_amount is null when the amount does not change; new_amount_date is null while the day is not known, as for a paused subscription. amount_stays: a change told before is taken back. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'address_book_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'required' => true, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/addresses, or from the Subscriptions screen of the panel; 0 for the address of the first order.')
+			)
+		),
+
+		array(
 			'id'      => 'customers.create',
 			'method'  => 'POST',
 			'path'    => '/customers',
@@ -4397,8 +4431,8 @@ function api_schema() {
 			'handler' => 'api_subscriptions_list',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'Subscriptions',
-			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions and customer_id (the account\'s contact record, null when none). customer_name, customer_email and card_last4 are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
-			'details' => 'new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name and customer_email are those of the first order; they and card_last4 are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
+			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. customer_name, customer_email, card_last4 and delivery_address are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'details' => 'customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'past_due', 'paused', 'cancelled', 'ended')),
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
