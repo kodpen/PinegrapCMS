@@ -9,7 +9,7 @@ module: importers
 - Squarespace and Webflow: weight and sizes, no unit named; the plan step asks both.
 - Wix: weight alone, no unit named; asked.
 - Shopify: `Variant Grams` alone, always grams. No size column.
-- Until #PRNUM every reader left the sizes out and the writer stored 0.
+- Until 2026-12-24 every reader left the sizes out and the writer stored 0.
 
 ## How is the unit found?
 - `pg_import_woocommerce_measure_columns()` reads it from the heading, any case, a point after it allowed; a heading without one is kg or cm, WooCommerce's defaults. WooCommerce offers kg, g, lbs, oz and m, cm, mm, in, yd; `pg_measure_units()` knows them all.
