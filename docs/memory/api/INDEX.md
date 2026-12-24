@@ -67,6 +67,7 @@
 - api-cors-allow-list.md: Allowed browser origins card on Application Access (api_settings.php): the API CORS allow-list, preflight and Allow-Origin for a listed origin, token routes closed to unlisted ones
 - api-cors-hunt.md: Bug hunt area api-cors (2026-12-08): includes/api/cors.php and its callers read; the site's own pages refused at POST /auth/* and non-ASCII hosts refused on save fixed, the rest read clean
 - api-currency-symbol.md: External API currency symbol is plain text (₺, €), not the HTML entity the currency screen stores (&#8378;, &euro;): one rule, api_currency_symbol_text(), for GET /meta and GET /store/currencies
+- api-customer-affiliate-part.md: Customer.affiliate and GET /customers?affiliate=: how an application sees who applied to the affiliate program and who is in it, when it is null, why no GET /affiliates (#19719)
 - api-customer-consents.md: GET /customers/{id}/consents (the consent_log rows of a customer and its accounts) and the customer.consent_changed webhook announced by pg_consent_log_record(); what is left out and why
 - api-customer-credit.md: Store credit over the API: GET/POST /customers/{id}/credit and void under gift_cards:*, the account pick, credit.* events, export and erasure of a customer's cards [decision: decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-52.md]
 - api-customer-mail-suppression.md: email_suppressed on the Customer answer (the suppressed badge of the contact screens) and POST /customers/{id}/allow-mail, the contact card's "Allow again" with dry_run
@@ -157,6 +158,7 @@
 - api-openapi-time-formats.md: How a time field is declared in the API document: datetime (date-time) for a moment, date for a day, read from the presenter; the word map and its check
 - api-order-marketplace-notes.md: marketplace_notes on GET /orders/{id} (#15486): the marketplace package notes View Order shows (map note, warned and dropped lines) for a team device client
 - api-order-money-fields.md: The external API's order totals, the gift card and instalment amounts, and payment_installment (PR #3842)
+- api-order-payment-and-refund.md: POST /orders/{id}/payment, /payment/undo and /refund (a cancelled order's): the screen's gates and writers, amount check, part, repeats, customer_notice, the sign-in gate [decision: here]
 - api-order-payment-state.md: payment.paid_at, awaiting_payment and provider on the API's Order (every Order answer): what each says, how a client finds the paid orders, the site without the column
 - api-order-shipment-answers.md: answers on each shipment of the API's Order (GET /orders/{id}, MCP orders_get, #18732): what the buyer wrote on the shipping form, a gift note among them, in the shape of a line's answers [decision: here]
 - api-order-shipment-notice.md: POST /orders/{id}/shipment's refusals (cancelled, basket) and customer_notice, what the customer hears of the call (email, flow, none, marketplace, nothing_new, not_requested); a repeat mails nobody
