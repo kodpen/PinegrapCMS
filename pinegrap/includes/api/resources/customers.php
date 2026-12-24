@@ -34,8 +34,9 @@
 //     read only: the affiliate part of the answer and the list's filter.
 //   the ERP columns                 They belong to the module that owns them.
 //
-// Nothing here de-duplicates by e-mail either: the contacts table does not, the
-// panel does not, and two people at one address is a real thing. An integration
+// Nothing here de-duplicates by e-mail or phone either: the contacts table does
+// not, the panel does not, and two people at one address or one number is a
+// real thing. An integration
 // that wants an upsert looks first with GET /customers?email=.
 //
 // Which records an application reaches follows its owner, as on the contact
@@ -1056,6 +1057,14 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 
 		$value = trim((string)$params[$name]);
 
+		if ($name === 'phone') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
+
+			$value = pg_contact_phone_text($value);
+
+		}
+
 		if (($name === 'email') && ($value !== '') && !validate_email_address($value)) {
 
 			api_fail_validation(lang('That is not an e-mail address.'), 'email');
@@ -1150,23 +1159,22 @@ function api_customers_create($params) {
 
 	$set = api_customer_set_clauses($params);
 
-	// A record with no name, no company and no address to write to is not a
-	// customer, it is an empty row somebody has to clean up later.
-	$identifies = false;
+	// A record that says nobody is not a customer, it is an empty row somebody
+	// has to clean up later. The rule is the contact screens' and the
+	// Workspace's own: a phone number alone is enough.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
 
-	foreach (array('first_name', 'last_name', 'company', 'email') as $name) {
+	$columns = array();
 
-		if (isset($params[$name]) && (trim((string)$params[$name]) !== '')) {
+	foreach (api_customer_writable() as $name => $column) {
 
-			$identifies = true;
-
-		}
+		$columns[$column] = isset($params[$name]) ? $params[$name] : '';
 
 	}
 
-	if (!$identifies) {
+	if (!pg_contact_identified($columns)) {
 
-		api_fail_validation(lang('A customer needs at least a name, a company or an e-mail address.'));
+		api_fail_validation(pg_contact_identity_message());
 
 	}
 

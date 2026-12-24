@@ -5,8 +5,9 @@
  * Who a contact is: the fields of which one has to be filled, and what a
  * contact with none of them is refused with. The contact screens and the
  * contact list's cells (includes/forms/contact_form.php,
- * includes/fn/contact_list_edit.php) and a contact made in the Workspace
- * (ws_change_types(), includes/workspace/changes.php) ask it.
+ * includes/fn/contact_list_edit.php), a contact made in the Workspace
+ * (ws_change_types(), includes/workspace/changes.php) and POST /customers
+ * (includes/api/resources/customers.php) ask it.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -32,6 +33,36 @@ function pg_contact_identity_fields()
         'first_name', 'last_name', 'nickname', 'company', 'email_address',
         'business_phone', 'home_phone', 'mobile_phone',
     );
+}
+
+/**
+ * Whether one of those columns is filled. Pure.
+ *
+ * @param array $columns contacts column => value
+ * @return bool
+ */
+function pg_contact_identified(array $columns)
+{
+    foreach (pg_contact_identity_fields() as $name) {
+        if (isset($columns[$name]) && is_scalar($columns[$name]) && (trim((string) $columns[$name]) !== '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A phone number as a new contact keeps it: as it was typed, a run of blanks
+ * or a line break read as one space, as the Workspace reads its text fields
+ * (ws_change_value()). Pure.
+ *
+ * @param mixed $number
+ * @return string
+ */
+function pg_contact_phone_text($number)
+{
+    return is_scalar($number) ? trim((string) preg_replace('/\s+/u', ' ', (string) $number)) : '';
 }
 
 /**
