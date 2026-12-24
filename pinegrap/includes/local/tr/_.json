@@ -2083,6 +2083,8 @@
     "{var:1} more pictures keep their old address.": "{var:1} resim daha eski adresinde kalıyor.",
     "{var:1} more product(s) should be ordered too.": "{var:1} ürün daha sipariş edilmeli.",
     "{var:1} more sender domain(s) are not checked here.": "{var:1} gönderen alan adı daha burada denetlenmiyor.",
+    "{var:1} more set could be made if the parts were brought together: {var:2} lacks {var:3}.": "Parçalar bir araya getirilirse {var:1} set daha yapılabilir. {var:2} konumunda eksik olan: {var:3}.",
+    "{var:1} more sets could be made if the parts were brought together: {var:2} lacks {var:3}.": "Parçalar bir araya getirilirse {var:1} set daha yapılabilir. {var:2} konumunda eksik olan: {var:3}.",
     "{var:1} more stay failed for now, so that the flow can still start new runs; try them again once these have ended.": "{var:1} tanesi şimdilik başarısız kalır, akış yeni çalıştırma başlatabilsin diye; bunlar bitince onları da tekrar deneyin.",
     "{var:1} more task(s) · My Tasks": "{var:1} görev daha · Görevlerim",
     "{var:1} more than the invoice asks for": "Faturanın istediğinden {var:1} fazla",
