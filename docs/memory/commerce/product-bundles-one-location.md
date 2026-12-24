@@ -1,6 +1,6 @@
 ---
 name: product-bundles-one-location
-description: A bundle's stock is the most that any one location a web order can use can give (issue #19842): the one function, the places (default, or named by a public shipping method), what refreshes it, the Bundle card's line
+description: A bundle's stock is the most one location a web order can use can give (issue #19842): the one function, the places (pg_stock_web_places), what refreshes it, the Bundle card's line
 module: bundles, stock_locations
 ---
 
