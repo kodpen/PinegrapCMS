@@ -983,7 +983,8 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 /**
  * The customer card of a booking: the contact with the booking's e-mail
  * address, of several the person it names (pg_contact_of_person()), else the
- * linked account's contact; 0 when there is none.
+ * linked account's contact, else, for a booking without an address, the one
+ * with its phone number and name; 0 when there is none.
  *
  * @param array $booking
  * @return int contact id
@@ -1002,7 +1003,9 @@ function pg_booking_agenda_contact_id($booking)
         return (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $booking['user_id'] . "'");
     }
 
-    return 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+    return pg_booking_phone_contact_id($booking);
 }
 
 /**

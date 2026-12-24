@@ -105,3 +105,50 @@ function test_practice_no_reminder_of_a_booking_that_began()
 	pg_assert_contains("action IN ('calendar_event_reserved', 'booking_reminder')", $hold, 'the e-mail is closed by the job');
 	pg_assert_contains('return pg_email_campaign_close_begun_booking($campaign, $now, $log_user);', $hold);
 }
+
+function test_practice_phone_numbers_compare_by_digits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+	pg_assert_true(pg_booking_phone_same('0544 777 88 99', '+90 (544) 777-88-99'));
+	pg_assert_true(pg_booking_phone_same('020 7946 0123', '020-7946-0123'));
+	pg_assert_false(pg_booking_phone_same('0544 777 88 99', '0544 777 88 98'));
+	pg_assert_false(pg_booking_phone_same('', ''), 'no number is nobody\'s');
+	pg_assert_false(pg_booking_phone_same('112', '112'), 'too short to be a person\'s');
+}
+
+function test_practice_booking_by_phone_finds_its_person()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+	$contact = array('first_name' => 'Fatma', 'last_name' => 'Telefon', 'company' => '', 'mobile_phone' => '0544 777 88 99', 'home_phone' => null, 'business_phone' => '');
+	$booking = array('name' => 'FATMA TELEFON', 'email' => '', 'phone' => '+905447778899');
+
+	pg_assert_true(pg_booking_phone_fit($booking, $contact) > 0);
+	pg_assert_same(0, pg_booking_phone_fit(array('name' => 'Ali Telefon') + $booking, $contact), 'one of the family');
+	pg_assert_same(0, pg_booking_phone_fit(array('name' => 'Fatma') + $booking, $contact), 'a first name alone is not enough');
+	pg_assert_same(0, pg_booking_phone_fit(array('phone' => '0544 000 00 00') + $booking, $contact), 'another number');
+	pg_assert_same(0, pg_booking_phone_fit(array('email' => 'x@example.com') + $booking, $contact), 'an address says whose it is');
+}
+
+function test_practice_booking_by_phone_is_read_everywhere()
+{
+	$tables = pg_privacy_erase_tables();
+
+	pg_assert_same('booking_ids', $tables['bookings']['find']['id'] ?? '');
+	pg_assert_same('booking_sms_ids', $tables['sms_outbox']['find']['id'] ?? '');
+
+	$export = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+	pg_assert_contains("_pg_privacy_export_in('bookings.id', \$erase_scope['booking_ids'])", $export);
+	pg_assert_contains("_pg_privacy_export_in('id', \$erase_scope['booking_sms_ids'])", $export);
+
+	// A patient who books by phone is no passive contact.
+	$found = false;
+
+	foreach (pg_privacy_rule_activity_checks(array('booking_ids' => array(9))) as $check) {
+		$found = $found || (($check[0] === 'bookings') && ($check[2] !== ''));
+	}
+
+	pg_assert_true($found, 'the passive contacts rule');
+	pg_assert_contains('pg_booking_phone_contact_id($booking)', pg_test_function_source('pg_booking_agenda_contact_id'));
+}

@@ -1138,7 +1138,7 @@ function pg_privacy_erase_tables()
         // A booking stays on the staff agenda without naming the person; a
         // live one still to come is cancelled first, so its slot opens
         // (_pg_privacy_erase_apply_bookings()).
-        'bookings' => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        'bookings' => array('find' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'         => '{name}',
             'email'        => '{token}',
             'phone'        => '',
@@ -1192,7 +1192,7 @@ function pg_privacy_erase_tables()
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
-        'sms_outbox'                   => array('find' => array('recipient' => 'phones'), 'action' => 'delete', 'fields' => array()),
+        'sms_outbox'                   => array('find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_inbox'               => array('find' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'chat_messages'                => array('find' => array('conversation_id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1641,6 +1641,8 @@ function pg_privacy_erase_scope(array $found)
 'prototype_link_ids' => array(),
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
+        'booking_ids'      => array(),
+        'booking_sms_ids'  => array(),
         'customer_keys'    => pg_privacy_customer_keys($plain, $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -1803,6 +1805,16 @@ function pg_privacy_erase_scope(array $found)
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
     $scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
+
+    // Bookings made by phone for somebody without an e-mail address, and the
+    // text messages about any of the person's bookings.
+    if (pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+        $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
+        $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
+        $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
+    }
 
     // Lead and sign-up rows of the ad services have no order: they are found
     // by the person's e-mail hashed as the queue hashes it.
