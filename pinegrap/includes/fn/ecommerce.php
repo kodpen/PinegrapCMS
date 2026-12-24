@@ -11318,7 +11318,9 @@ function check_quantity($liveform)
     foreach (pg_cart_price_change_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $price_notice) {
         $liveform->add_notice($price_notice);
     }
-    // Get order items that have a minimum or maximum quantity.
+    // Get order items that have a minimum or maximum quantity, or whose
+    // product one account needs only once (access without an end).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
     $order_items = db_items("SELECT
 
             order_items.id,
@@ -11334,6 +11336,8 @@ function check_quantity($liveform)
             products.minimum_quantity,
 
             products.maximum_quantity,
+
+            IF(" . pg_order_access_one_is_enough_sql() . ", 1, 0) AS one_is_enough,
 
             products.name,
 
@@ -11357,9 +11361,12 @@ function check_quantity($liveform)
 
                 OR (products.maximum_quantity != '0')
 
+                OR " . pg_order_access_one_is_enough_sql() . "
+
             )");
     foreach ($order_items as $order_item) {
-        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $order_item['maximum_quantity'], $order_item['added_by_offer']);
+        $one_is_enough = !empty($order_item['one_is_enough']);
+        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $one_is_enough ? 1 : $order_item['maximum_quantity'], $order_item['added_by_offer']);
         if ($limit['kind'] === '') {
             continue;
         }
@@ -11389,7 +11396,9 @@ function check_quantity($liveform)
             $product_description = lang('an item');
         }
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
-        if ($limit['kind'] === 'fixed') {
+        if ($one_is_enough) {
+            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? $order_item['short_description'] : $product_description));
+        } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a minimum quantity of {var:1} for {var:2}, so we have increased the quantity for you.', 'vars' => $vars)));
@@ -14120,7 +14129,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 billing_first_name, billing_last_name, billing_email_address,
                 order_number, order_date,
                 " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
-                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . "
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
          FROM orders
          WHERE id = '" . e($order_id) . "'
          LIMIT 1"
@@ -14342,7 +14351,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // an order refunded in full is not voided and not flagged, and one partly
     // refunded is not voided either (a void reverses the whole payment); its
     // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver((string) $order['payment_method']);
+    $cancel_driver = pg_payment_cancel_driver($order);
     $payment_plan  = pg_order_cancel_payment_plan(
         $order['total'],
         $order['refunded_amount'],
@@ -14400,7 +14409,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
                 ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, (string) $order['payment_method'], pg_order_money($order, $payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
@@ -14590,11 +14599,17 @@ function pg_order_log_number(array $order)
 
 // What the panel tells the operator to do with payment money a cancellation
 // did not return: a bank transfer goes back by another transfer, any other
-// payment is refunded in its provider's dashboard.
-function pg_order_refund_instruction($payment_method)
+// payment is refunded in its provider's dashboard. $provider is the provider's
+// name (pg_payment_provider_name()), '' when it is not known; the sentence is
+// HTML.
+function pg_order_refund_instruction($payment_method, $provider = '')
 {
-    return ((string) $payment_method === 'Offline Payment')
-        ? lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.')
+    if ((string) $payment_method === 'Offline Payment') {
+        return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
+    }
+
+    return ((string) $provider !== '')
+        ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
 }
 
@@ -15453,14 +15468,15 @@ function pg_order_cancellation_mails_customer($order)
 }
 
 /**
- * Hand a cancellation email to the mail queue for the order's billing address.
- * Skips silently when the order has no billing email or required globals
+ * Hand a cancellation email to the mail queue, for pg_order_mail_address().
+ * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured.
  */
 function _send_order_cancellation_email($order, $reason, $refund_status)
 {
-    $to = isset($order['billing_email_address']) ? trim((string) $order['billing_email_address']) : '';
-    if ($to === '' || strpos($to, '@') === false) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+    if ($to === '') {
         return false;
     }
     if (!defined('EMAIL_ADDRESS') || EMAIL_ADDRESS === '') {

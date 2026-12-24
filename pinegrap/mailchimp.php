@@ -276,8 +276,7 @@ function mailchimp_sync_products() {
         $mailchimp_product['image_url'] = '';
 
         if ($product_group['image_name']) {
-            $mailchimp_product['image_url'] =
-                URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product_group['image_name']);
+            $mailchimp_product['image_url'] = pg_product_picture_url($product_group['image_name']);
         }
 
         // Get the products in this product group, in order to set MailChimp variants.
@@ -345,8 +344,7 @@ function mailchimp_sync_products() {
             $variant['image_url'] = '';
 
             if ($product['image_name']) {
-                $variant['image_url'] =
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+                $variant['image_url'] = pg_product_picture_url($product['image_name']);
             }
 
             $mailchimp_product['variants'][] = $variant;
@@ -436,8 +434,7 @@ function mailchimp_sync_products() {
         $variant['image_url'] = '';
 
         if ($product['image_name']) {
-            $variant['image_url'] =
-                URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+            $variant['image_url'] = pg_product_picture_url($product['image_name']);
         }
 
         // Get the first/primary product group that this product is in, in order to determine if
@@ -470,8 +467,7 @@ function mailchimp_sync_products() {
             $mailchimp_product['image_url'] = '';
 
             if ($product['image_name']) {
-                $mailchimp_product['image_url'] =
-                    URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($product['image_name']);
+                $mailchimp_product['image_url'] = pg_product_picture_url($product['image_name']);
             }
 
             // MailChimp requires that we add one variant for standalone products.

@@ -801,7 +801,7 @@ function test_order_completion_checkout_page_column_guarded()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_same(1, substr_count($source, "pg_schema_has('orders', 'checkout_page_id')"), 'the completing UPDATE asks by exact name');
-	pg_assert_contains("array_filter(array('checkout_page_id', 'legal_acceptance'), function (\$column) {\n                        return pg_schema_has('orders', \$column);", $source, 'the redirect asks for each column by exact name');
+	pg_assert_contains("array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function (\$column) {\n                        return pg_schema_has('orders', \$column);", $source, 'the redirect asks for each column by exact name');
 	pg_assert_contains("array('checkout_page_id' => pg_order_checkout_page_id(\$page_id))", $source, 'the completing UPDATE writes the page');
 	pg_assert_true(in_array('checkout_page_id', pg_order_complete_columns(), true), 'a column the completion may write');
 
@@ -998,7 +998,7 @@ function test_order_completion_payment_records_the_installment_difference()
 {
 	$completion = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 
-	pg_assert_contains("function pg_order_complete_from_payment(\$order_id, \$status, array \$paid = array())", $completion);
+	pg_assert_contains("function pg_order_complete_from_payment(\$order_id, \$status, array \$paid = array(), \$driver = null)", $completion);
 	pg_assert_contains("\$paid_totals = pg_payment_paid_totals(\$paid['amount'] ?? null, \$paid['installments'] ?? 0, \$order['total']);", $completion, 'against the total read under this request');
 	pg_assert_contains("'reason' => pg_log_lang(array('string' => 'the amount paid is not the order\\'s total'))", $completion);
 	pg_assert_contains("array_merge(pg_order_payment_completion_values(", $completion);

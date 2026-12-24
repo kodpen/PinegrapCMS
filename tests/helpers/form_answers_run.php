@@ -74,10 +74,11 @@ function db_items($sql)
 		return $rows;
 	}
 
-	return (strpos($sql, 'rss_field FROM form_fields') !== false) ? $pg_fa_input['rows'] : array();
+	return preg_match('/ rss_field(?:, \w+)* FROM form_fields/', $sql) ? $pg_fa_input['rows'] : array();
 }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/custom_form_kind.php';
 
 $pg_fa_settings = isset($pg_fa_input['word']) ? array('__delete_answers' => $pg_fa_input['word']) : array();
 $pg_fa_result = pg_cf_sync_page_form(7, $pg_fa_input['fields'], 'Survey', 1, $pg_fa_settings);

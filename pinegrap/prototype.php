@@ -145,6 +145,8 @@ if ($pg_proto_frame) {
     // Drawn inside the viewer only.
     header('X-Frame-Options: SAMEORIGIN');
 
+    $pg_proto_guest = false;
+
     $pg_proto_now = time();
 
     // Either address opens only with the session cookie it was bound to
@@ -155,6 +157,15 @@ if ($pg_proto_frame) {
         // Made for a share link, named by its id: the link must still open.
         $parsed = pg_proto_link_frame_parse($_GET);
         $state = pg_proto_link_frame_state($parsed, $pg_proto_key, $pg_proto_now, $pg_proto_client);
+
+        // An outsider's frame words its notes in the site's language, as the
+        // viewer round it does. Held only round the notes, never while the
+        // page is drawn: the design looks as it will on the site.
+        $pg_proto_guest = pg_proto_link_for_guest((is_array($parsed) && isset($parsed['l']) && pg_proto_links_ready()) ? pg_proto_link_get($parsed['l']) : null);
+
+        if ($pg_proto_guest) {
+            pg_tr_held_language(pg_tr_source_language());
+        }
     } else {
         $parsed = pg_proto_frame_parse($_GET);
         $state = pg_proto_frame_state($parsed, $pg_proto_key, $pg_proto_now, $pg_proto_client);
@@ -282,6 +293,7 @@ if ($pg_proto_frame) {
     $error = '';
     $thrown = null;
 
+    pg_tr_held_language('');
     pg_seo_rendering(true);
     ob_start();
 
@@ -340,7 +352,15 @@ if ($pg_proto_frame) {
                 $thrown->getLine(),
                 pg_error_trace_short($thrown->getTrace())));
 
+            if ($pg_proto_guest) {
+                pg_tr_held_language(pg_tr_source_language());
+            }
+
             pg_proto_frame_refuse(lang('The page could not be drawn.'), 500);
+        }
+
+        if ($pg_proto_guest) {
+            pg_tr_held_language(pg_tr_source_language());
         }
 
         pg_proto_frame_refuse(lang(array('string' => 'The page could not be drawn: {var:1}', 'vars' => array(($error !== '') ? $error : lang('it is empty.')))), 500);
@@ -393,6 +413,10 @@ if ($pg_proto_frame) {
         'viewer' => $pg_proto_base,
     );
 
+    if ($pg_proto_guest) {
+        pg_tr_held_language(pg_tr_source_language());
+    }
+
     $strings = array(
         'broken' => lang('This link leads nowhere: the page it names does not exist.'),
         'draft' => ($pg_proto_bundle_id > 0) ? lang('This link leads to a draft that is not in this bundle.') : lang('This link leads to a draft of another design.'),
@@ -400,6 +424,8 @@ if ($pg_proto_frame) {
         'comments' => $pg_proto_comments,
         'pin' => lang('Comment {n}'),
     );
+
+    pg_tr_held_language('');
 
     $html = pg_proto_rewrite_links($html, function ($href) use ($ctx) {
         return pg_proto_link_target($href, $ctx);
@@ -593,12 +619,17 @@ if (!$pg_proto_link_mode) {
     exit;
 }
 
-// The viewer opened by a share link (includes/fn/prototype_links.php).
+// The viewer opened by a share link (includes/fn/prototype_links.php): in
+// the site's language, or the panel's for a link kept for the team.
 $pg_proto_now = time();
 
 if (isset($_GET['link'])) {
     $pg_proto_token = is_string($_GET['link']) ? $_GET['link'] : '';
     $pg_proto_link = pg_proto_links_ready() ? pg_proto_link_by_token($pg_proto_token) : null;
+
+    if (pg_proto_link_for_guest($pg_proto_link)) {
+        pg_guest_page_language();
+    }
 } else {
     // A link clicked inside the frame names the link by its id alone. It
     // opens only for the session that opened the link by its token, past its
@@ -607,6 +638,10 @@ if (isset($_GET['link'])) {
     $pg_proto_link_id = (is_string($_GET['l']) && ctype_digit($_GET['l'])) ? (int) $_GET['l'] : 0;
     $pg_proto_link = (pg_proto_links_ready() && ($pg_proto_link_id > 0)) ? pg_proto_link_get($pg_proto_link_id) : null;
     $pg_proto_mark = isset($_SESSION['software']['prototype_link_open'][$pg_proto_link_id]) ? $_SESSION['software']['prototype_link_open'][$pg_proto_link_id] : '';
+
+    if (pg_proto_link_for_guest($pg_proto_link)) {
+        pg_guest_page_language();
+    }
 
     if (!pg_proto_link_session_opens($pg_proto_mark, $pg_proto_link)) {
         pg_proto_frame_refuse(lang('Open the link you were given again to go on with this prototype.'), 403);
@@ -669,7 +704,8 @@ if ($pg_proto_state !== 'ok') {
 
 // The viewer's own bar keeps the link's address (the frame cannot read it);
 // by its id only where the token cannot be read back.
-$pg_proto_base = ($pg_proto_token !== '') ? pg_proto_link_viewer_base($pg_proto_viewer, $pg_proto_token) : pg_proto_link_frame_base($pg_proto_viewer, $pg_proto_link['id']);
+// A language the address names goes on to every page of the viewer.
+$pg_proto_base = pg_tr_script_url(($pg_proto_token !== '') ? pg_proto_link_viewer_base($pg_proto_viewer, $pg_proto_token) : pg_proto_link_frame_base($pg_proto_viewer, $pg_proto_link['id']));
 $pg_proto_page_id = (isset($_GET['page']) && is_string($_GET['page']) && ctype_digit($_GET['page'])) ? (int) $_GET['page'] : 0;
 // The address this request asked for, the flow kept: where a password
 // form and a team link's sign-in come back to.
@@ -900,7 +936,7 @@ if (pg_proto_link_is_phone($pg_proto_link)) {
 
 // A link asking approval: the review box of the page drawn, beside its
 // comments.
-$pg_proto_comment_view = !$pg_proto_start_shown ? null : pg_proto_viewer_comments($pg_proto_link, $pg_proto_start['id'], PATH . SOFTWARE_DIRECTORY . '/prototype_comment.php',
+$pg_proto_comment_view = !$pg_proto_start_shown ? null : pg_proto_viewer_comments($pg_proto_link, $pg_proto_start['id'], pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/prototype_comment.php'),
     isset($_SESSION['software']['token']) ? (string) $_SESSION['software']['token'] : '', lang(array('info' => '')));
 
 if ($pg_proto_comment_view !== null) {

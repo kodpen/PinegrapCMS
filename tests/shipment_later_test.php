@@ -133,3 +133,36 @@ function test_shipment_later_leaves_the_invoices_ship_date()
 	pg_assert_contains("if (!empty(\$recipient['sent_later']) && (!empty(\$recipient['shipped']) || \$parcel_added)) {\n            \$invoice_ship_date = null;", $update);
 	pg_assert_true(strpos($update, '$invoice_ship_date = null;') < strpos($update, 'pg_shipment_correction_invoice_follow('), 'before the invoice follows');
 }
+
+// The dates a return counts from: those of the sale's own parcels.
+function test_shipment_later_sale_keeps_its_dates()
+{
+	$sold = shipment_later_test_parcel(1, '2024-12-25');
+	$repair = shipment_later_test_parcel(2, '2026-12-20');
+	$again = shipment_later_test_parcel(3, '2027-06-01');
+
+	pg_assert_same(null, pg_shipment_later_sale(array($sold), '2024-12-28'), 'one parcel');
+	pg_assert_same(null, pg_shipment_later_sale(array($sold, shipment_later_test_parcel(2, '2025-01-20')), ''), 'an order sent in two parts');
+	pg_assert_same(null, pg_shipment_later_sale(array(), ''));
+
+	pg_assert_same(array('later' => array(2), 'ship_date' => '2024-12-25', 'delivery_date' => '2024-12-28'),
+		pg_shipment_later_sale(array($sold, $repair), '2024-12-28'), 'the delivery date is still the sale\'s');
+	pg_assert_same(array('later' => array(2), 'ship_date' => '2024-12-25', 'delivery_date' => ''),
+		pg_shipment_later_sale(array($sold, $repair), '2026-12-22'), 'saved with the repaired piece');
+
+	// pg_shipment_later_ids() names the newest shipment alone.
+	pg_assert_same(array(3), pg_shipment_later_ids(array($sold, $repair, $again)));
+	pg_assert_same(array(2, 3), pg_shipment_later_sale(array($sold, $repair, $again), '')['later'], 'repaired twice');
+}
+
+// Two boxes of the sale, then the repair: the period runs from the second box.
+function test_shipment_later_sale_of_two_boxes()
+{
+	$sale = pg_shipment_later_sale(array(
+		shipment_later_test_parcel(1, '2024-12-01'),
+		shipment_later_test_parcel(2, '2024-12-21'),
+		shipment_later_test_parcel(3, '2026-12-20'),
+	), '0000-00-00');
+
+	pg_assert_same(array('later' => array(3), 'ship_date' => '2024-12-21', 'delivery_date' => ''), $sale);
+}

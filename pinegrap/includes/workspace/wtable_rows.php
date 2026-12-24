@@ -685,46 +685,6 @@ function ws_wtable_column_held_values($table_id, $column_id)
 }
 
 /**
- * The choices a status column would lose while rows hold them: their
- * labels with how many rows do, in the column's order. Those rows would
- * show no choice, and their next save would drop it. Pure.
- *
- * @param array $was  the column's choices (key, label)
- * @param array $now  the choices it is given
- * @param array $held key => rows (ws_wtable_column_held_counts())
- * @return array[] label, rows
- */
-function ws_wtable_choices_lost($was, $now, $held)
-{
-    $kept = array_map('strval', array_column((array) $now, 'key'));
-    $lost = array();
-
-    foreach ((array) $was as $choice) {
-        $key = (string) ($choice['key'] ?? '');
-
-        if (!in_array($key, $kept, true) && !empty($held[$key])) {
-            $lost[] = array('label' => (string) ($choice['label'] ?? $key), 'rows' => (int) $held[$key]);
-        }
-    }
-
-    return $lost;
-}
-
-/**
- * The choices of ws_wtable_choices_lost() in one line: "Finished (12),
- * Waiting (3)". Pure.
- *
- * @param array[] $lost
- * @return string
- */
-function ws_wtable_choices_lost_text($lost)
-{
-    return implode(', ', array_map(function ($choice) {
-        return (string) $choice['label'] . ' (' . (int) $choice['rows'] . ')';
-    }, (array) $lost));
-}
-
-/**
  * The rows of a table in order, as read (ws_wtable_row_out()). The 5000-row
  * limit bounds the read.
  *

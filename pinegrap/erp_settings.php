@@ -247,6 +247,7 @@ $placeholders = array(
         'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit' => lang('Unit code'),
+        'unit_name' => lang('Unit name, as in kilogram'),
         'unit_price' => lang('Unit price'),
         'discount' => lang('Discount'),
         'has_discount' => lang('True when the line carries a discount'),

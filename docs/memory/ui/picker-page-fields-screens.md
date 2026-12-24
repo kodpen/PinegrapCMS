@@ -24,7 +24,7 @@ module: picker
 - The list screens' quick edit keeps its own lists (short link pages, the users' start page): its searching cell takes a `source` answering `{results}` (`list-table-quick-edit-search.md`), which picker.php does not answer, and the list is read once per screen, not per row.
 
 ## Which kinds did these screens add?
-- `page_catalog` (short links' Catalog Page), `page_custom_form` (product builder's Custom Form).
+- `page_catalog` (short links' Catalog Page; designed pages too, `commerce/short-link-designed-product-page.md`), `page_custom_form` (product builder's Custom Form).
 - `page_view` (`access: view`): for a role 3 user `pg_picker_granted_folders($user, $kind)` adds the folders `check_view_access()` opens, as the Body Page list did; the save checks the same.
 - `page_form` (`forms: true`): `pg_picker_where_for()` passes `pg_form_page_sql()` to `pg_picker_pages_where()`; without it the kind lists nothing.
 

@@ -59,6 +59,8 @@ if ($pdf !== false) {
 }
 
 if (!is_array($file)) {
+    // Only this answer: the invoice above keeps the language it is printed in.
+    pg_guest_page_language();
     http_response_code(404);
     print output_header_secure(array('title' => lang('Invoice')))
         . pg_secure_card('bi-receipt', lang('Invoice'), '<p>' . h(lang('This invoice cannot be opened here. Please ask the seller for a new copy.')) . '</p>' . pg_mail_link_way_on_html())

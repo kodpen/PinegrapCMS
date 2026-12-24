@@ -151,7 +151,7 @@ function get_catalog($properties) {
                     $code_content = '';
 
                     while ($image = mysqli_fetch_assoc($image_results)) {
-                        $code_content .= str_replace('^^image_url^^', OUTPUT_PATH . $image['file_name'], $code_content_raw);
+                        $code_content .= str_replace('^^image_url^^', h(pg_product_picture_url($image['file_name'], PATH)), $code_content_raw);
                     }
 
                     $code = $code_header . $code_content . $code_footer;
@@ -556,7 +556,7 @@ function get_catalog($properties) {
                                 
                                 // if there is an image name then output image
                                 if ($featured_item['image_name'] != '') {
-                                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($featured_item['image_name'])) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
+                                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($featured_item['image_name'], PATH)) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
                                     
                                     // if edit mode is on then add the edit button to images in content
                                     if ($editable == TRUE) {
@@ -728,7 +728,7 @@ function get_catalog($properties) {
                                 
                                 // if there is an image name then output image
                                 if ($new_item['image_name'] != '') {
-                                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($new_item['image_name'])) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
+                                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($new_item['image_name'], PATH)) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
                                     
                                     // if edit mode is on then add the edit button to images in content
                                     if ($editable == TRUE) {
@@ -1028,7 +1028,7 @@ function get_catalog($properties) {
                 
                 // if there is an image name then output image
                 if ($item['image_name'] != '') {
-                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
+                    $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $output_image_width . $output_image_height . ' alt="" border="0" />' . $output_link_end . '</div>';
                     
                     // if edit mode is on then add the edit button to images in content
                     if ($editable == TRUE) {
@@ -1451,12 +1451,12 @@ function get_catalog($properties) {
                 $image_results = db_q("SELECT file_name FROM product_groups_images_xref WHERE product_group = ?", array((string) $current_product_group_id)) or output_error('Query failed.');
 
                 while ($image = mysqli_fetch_assoc($image_results)) {
-                    $code_content .= str_replace('^^image_url^^', PATH . encode_url_path($image['file_name']), $code_content_raw);
+                    $code_content .= str_replace('^^image_url^^', pg_product_picture_url($image['file_name'], PATH), $code_content_raw);
                 }
 
                 // Without attached images fall back to the group's own image.
                 if (($code_content == '') && ($row['image_name'] != '')) {
-                    $code_content = str_replace('^^image_url^^', PATH . encode_url_path($row['image_name']), $code_content_raw);
+                    $code_content = str_replace('^^image_url^^', pg_product_picture_url($row['image_name'], PATH), $code_content_raw);
                 }
 
                 // A loop with nothing to show outputs no code at all.
@@ -1604,7 +1604,7 @@ function get_catalog($properties) {
                 $item['image_url'] = '';
 
                 if ($item['image_name'] != '') {
-                    $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                    $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                 }
                 
                 if ($item['type'] == 'product group') {

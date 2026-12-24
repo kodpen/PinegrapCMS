@@ -72,14 +72,48 @@ function test_contact_unasked_is_no_refusal_of_its_address()
 		array(array('pg_email_keep_opt_out', 2, 'ada@example.com')), 'its own 0 is no opt-out');
 }
 
-// A form that does not ask leaves its new contact subscribed beside an
-// unasked one, as with no other contact, and opts it out beside a refusal.
-function test_contact_unasked_beside_a_form_contact()
+// A form that does not ask starts its new contact off and marked, whatever
+// group it files it in; a sign-up to a mailing list (group 6) is a yes. A
+// refusal of the address holds for a form that asks for nothing.
+function test_contact_unasked_form_contact()
 {
-	$call = array(array('pg_cf_new_contact_keep_opt_out', 3, false, 0));
+	$form = function ($group_id, $fields = '', $asked = false) {
+		return array(array('form_contact', 3, 'ada@example.com', $group_id, $fields, $asked));
+	};
+	$subscriber = _contact_unasked_row(1, 1);
+	$refused = _contact_unasked_row(2, 0);
 
-	_contact_unasked_after(array(2 => '0 unasked', 3 => '1'), array(_contact_unasked_row(2, 0, 1), _contact_unasked_row(3, 1)), $call, 'beside an unasked contact');
-	_contact_unasked_after(array(2 => '0', 3 => '0'), array(_contact_unasked_row(2, 0), _contact_unasked_row(3, 1)), $call, 'beside a refusal');
+	_contact_unasked_after(array(1 => '1', 3 => '0 unasked'), array($subscriber), $form(0), 'no group');
+	_contact_unasked_after(array(1 => '1', 3 => '0 unasked'), array($subscriber), $form(5), 'a group that is no list');
+	_contact_unasked_after(array(1 => '1', 3 => '1'), array($subscriber), $form(6), 'a sign-up to a list');
+	_contact_unasked_after(array(1 => '1', 3 => '0 unasked'), array($subscriber), $form(0, "opt_in = '0', "), 'an opt-in field the visitor did not see');
+	_contact_unasked_after(array(1 => '1', 3 => '0'), array($subscriber), $form(0, "opt_in = '0', opt_in_unasked = '0', ", true), 'answered no');
+	_contact_unasked_after(array(1 => '1', 3 => '1'), array($subscriber), $form(0, "opt_in = '1', opt_in_unasked = '0', ", true), 'answered yes');
+
+	_contact_unasked_after(array(2 => '0', 3 => '0'), array($refused), $form(0), 'beside a refusal');
+	_contact_unasked_after(array(2 => '0', 3 => '1'), array($refused), $form(6), 'a list asked for after a refusal');
+	_contact_unasked_after(array(2 => '0 unasked', 3 => '0 unasked'), array(_contact_unasked_row(2, 0, 1)), $form(0), 'beside another nobody asked');
+}
+
+// The affiliate sign-up and a contact made in the Workspace without a word on
+// the opt-in: a subscriber's other contact stays subscribed, a refusal of the
+// address reaches the new one, before the upgrade too.
+function test_contact_unasked_new_contact_that_keeps_an_opt_out()
+{
+	foreach (array(
+		'the affiliate sign-up'  => array('pg_email_keep_opt_out', 3, 'ada@example.com', true, false),
+		'a Workspace change'     => array('ws_change_contact_address_kept', 3, array(), array('email' => 'ada@example.com')),
+	) as $label => $call) {
+		$calls = array(array('make', 3, 'ada@example.com', false, 0), $call);
+
+		_contact_unasked_after(array(1 => '1', 3 => '0 unasked'), array(_contact_unasked_row(1, 1)), $calls, $label . ', beside a subscriber');
+		_contact_unasked_after(array(1 => '0', 3 => '0'), array(_contact_unasked_row(1, 0)), $calls, $label . ', beside a refusal');
+		_contact_unasked_after(array(1 => '1', 3 => '0'), array(array('id' => 1, 'email_address' => 'ada@example.com', 'opt_in' => 1)), $calls, $label . ', before the upgrade', false);
+	}
+
+	$affiliate = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
+	pg_assert_contains('$opt_in_columns = pg_contact_opt_in_columns(false, true, 0);', $affiliate);
+	pg_assert_contains("\$liveform->get_field_value('email_address'), true, false);", $affiliate, 'its own 0 is no opt-out');
 }
 
 // Each writer that carries an answer takes the mark off every contact it
@@ -106,6 +140,33 @@ function test_contact_unasked_answers_clear_the_mark()
 
 	$seen = _contact_unasked_run(array(_contact_unasked_row(2, 0, 1)), array(array('pg_contact_import_refuse_address', 'ada@example.com', 0, array())));
 	pg_assert_same(array(array()), ($seen === null) ? array(array()) : $seen['answers'], 'the import counts only the contacts it switched off');
+}
+
+// An address typed into Create Campaign gets the campaign; the contact made
+// of it was asked nothing, and one that is there keeps its answer.
+function test_contact_unasked_typed_campaign_address()
+{
+	$pick = function ($typed, $role = 0) {
+		return array('pg_email_campaign_pick_recipients', array('id' => 7, 'role' => $role), 'commercial', array(), $typed);
+	};
+
+	_contact_unasked_after(array(1 => '0 unasked'), array(), array($pick('Ada@example.com')), 'a new contact');
+	_contact_unasked_after(array(1 => '0'), array(), array($pick('ada@example.com')), 'before the upgrade', false);
+	_contact_unasked_after(array(1 => '1'), array(_contact_unasked_row(1, 1, 0, 'other@example.com')), array($pick('ada@example.com', 3)), 'the user role adds none');
+
+	foreach (array(_contact_unasked_row(1, 1), _contact_unasked_row(1, 0), _contact_unasked_row(1, 0, 1)) as $row) {
+		_contact_unasked_after(array(1 => $row['opt_in'] . ($row['opt_in_unasked'] ? ' unasked' : '')), array($row), array($pick('ada@example.com')), 'a contact on file');
+	}
+
+	// The next contact of the address does not take the typed one's 0 for a no.
+	_contact_unasked_after(array(1 => '0 unasked', 2 => '1'), array(), array($pick('ada@example.com'), array('arrive', 2, 'ada@example.com')), 'no refusal');
+
+	$seen = _contact_unasked_run(array(), array($pick('Ada@example.com')));
+
+	if ($seen !== null) {
+		pg_assert_same(array('ada@example.com'), $seen['answers'][0]['recipients'], 'the campaign goes to it');
+		pg_assert_same(array(), $seen['answers'][0]['contact_ids'], 'as typed, not by the contact');
+	}
 }
 
 // Undo in the Workspace: an opt-in that stays 0 was not answered, one that
@@ -267,4 +328,38 @@ function test_contact_unasked_every_write_minds_the_mark()
 	}
 
 	pg_assert_true($writers >= 12, 'the writers are found: ' . $writers);
+}
+
+// contacts.opt_in defaults to 1: every INSERT of a contact names the column,
+// or stands here with the reason it does not.
+function test_contact_unasked_every_new_contact_names_its_opt_in()
+{
+	$left = array(
+		'import_contacts.php',                  // the file's column or the switch's answer, put into the column list
+		'includes/api/resources/customers.php', // POST /customers: opt_in left out keeps the default
+	);
+	$inserts = 0;
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		$name = str_replace('\\', '/', substr($file->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+
+		if ((substr($name, -4) !== '.php') || preg_match('~^(data|install|includes/(migrations|install|local|phpmailer|stripe|iyzipay-php|boxpacker|dompdf)|assets)/~', $name)) {
+			continue;
+		}
+
+		$source = (string) file_get_contents($file->getPathname());
+
+		if (!preg_match_all('/INSERT INTO contacts[\s(]/', $source, $found, PREG_OFFSET_CAPTURE) || in_array($name, $left, true)) {
+			continue;
+		}
+
+		foreach ($found[0] as $at) {
+			$inserts++;
+			// The statement with what its columns are put together from.
+			$around = substr($source, max(0, $at[1] - 4000), 4000) . substr($source, $at[1], 1500);
+			pg_assert_true(preg_match('/pg_contact_opt_in_(?:sql|columns)\(|pg_cf_new_contact_opt_in_sql\(|pg_my_account_profile_new_contact_opt_in\(|pg_contact_import_row_opt_in\(|pg_contact_form_columns\(|\bopt_in = \'/', $around) === 1, $name . ' leaves opt_in of a new contact to the column');
+		}
+	}
+
+	pg_assert_true($inserts >= 15, 'the inserts are found: ' . $inserts);
 }

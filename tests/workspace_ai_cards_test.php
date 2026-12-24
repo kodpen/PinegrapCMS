@@ -165,7 +165,7 @@ function test_workspace_ai_cards_pinegrap_ai_tool()
 	pg_assert_contains('ws_talk_channel_read($row)', $talk_of);
 
 	$read = pg_test_function_source('ws_ai_card_read');
-	pg_assert_same(2, substr_count($read, 'ws_ai_card_in_talk('), 'a change and a request are both kept to the talk');
+	pg_assert_same(3, substr_count($read, 'ws_ai_card_in_talk('), 'a change, a proposed task and a request are all kept to the talk');
 	pg_assert_contains('ws_channel_floor(', $read);
 }
 
