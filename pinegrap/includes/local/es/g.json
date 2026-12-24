@@ -729,6 +729,7 @@
     "Goods": "Mercancías",
     "Goods delivered in the country of the seller are charged VAT.": "A las mercancías entregadas en el país del vendedor se les cobra IVA.",
     "Goods have come in against this order, so its lines are no longer changed; a new order asks for more.": "Ha entrado mercancía de este pedido, así que sus líneas ya no se cambian; un pedido nuevo pide más.",
+    "Goods in Stock": "Existencias de la mercancía",
     "Goods not received in full yet": "Mercancías aún no recibidas por completo",
     "Goods received": "Mercancías recibidas",
     "Goods received back": "Mercancías devueltas recibidas",

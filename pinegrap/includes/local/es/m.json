@@ -1470,6 +1470,7 @@
     "Minute slider": "Control deslizante de minutos",
     "Minutes": "Minutos",
     "Minutes a person takes": "Minutos por persona",
+    "Minutes and seconds with a colon between them, hours before them if there are any: {var:1} or {var:2}.": "Minutos y segundos separados por dos puntos, con las horas delante si las hay: {var:1} o {var:2}.",
     "Minutes before each try": "Minutos antes de cada intento",
     "Minutes for most health checks": "Minutos para la mayoría de los controles de salud",
     "Minutes it waits for an answer": "Minutos que espera una respuesta",
