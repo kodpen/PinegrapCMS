@@ -389,6 +389,9 @@ function ws_task_brief($task, $assignees)
         'labels'           => array_values($labels),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'           => (object) ws_task_field_values($task),
+        // The ones its channel marks "On the card", as every card and row of
+        // it draws them; a list hands them in (ws_tasks_with_field_lines()).
+        'field_line'       => array_key_exists('_ws_field_line', $task) ? (array) $task['_ws_field_line'] : (ws_task_field_lines(array($task))[(int) $task['id']] ?? array()),
         // The task an item of whose checklist it was made of (subtasks.php),
         // null while that task is in the bin.
         'parent'           => ws_subtask_parent_brief($task, array_key_exists('_ws_parents', $task) ? (array) $task['_ws_parents'] : ws_subtask_live_parents(array($task))),
@@ -1928,6 +1931,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     ws_task_app_names(array_column($rows, 'app_id'));
     $files = ws_task_files_count_map($ids);
     $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_field_lines($rows);
     $out = array();
     $read = 0;
 

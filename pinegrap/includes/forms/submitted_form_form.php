@@ -419,13 +419,14 @@ function pg_submitted_form_was_editor_script()
 }
 
 /**
- * The options of a single pick list whose stored answer is empty, with an
- * empty choice first when the list has none: the browser would otherwise
- * show, and post, the first option. Other lists come back as they are. Pure.
+ * The options of a single pick list whose stored answer is empty, or that may
+ * be left empty, with an empty choice first when the list has none: the
+ * browser would otherwise show, and post, the first option, and an answer
+ * once given could not be taken back. Other lists come back as they are. Pure.
  *
  * @param array $options  form_field_options rows
  * @param mixed $stored   the stored value
- * @param array $field    form_fields row: id, type, multiple
+ * @param array $field    form_fields row: id, type, multiple, required
  * @return array
  */
 function pg_submitted_form_empty_choice($options, $stored, $field)
@@ -434,7 +435,7 @@ function pg_submitted_form_empty_choice($options, $stored, $field)
         ($field['type'] !== 'pick list')
         || ((int) $field['multiple'] === 1)
         || is_array($stored)
-        || (trim((string) $stored) !== '')
+        || ((trim((string) $stored) !== '') && !empty($field['required']))
         || in_array('', array_map('strval', array_column($options, 'value')), true)
     ) {
         return $options;
@@ -1674,6 +1675,57 @@ function pg_submitted_form_store_upload($field, $user_id)
     db_q($query, array((string) $file_name, (string) pg_cf_upload_folder($field['upload_folder_id']), (string) $file_extension, (string) $file_size, (string) $user_id)) or output_error('Query failed.');
 
     return mysqli_insert_id(db::$con);
+}
+
+/**
+ * The name an upload takes once the file it replaced is deleted: that file's
+ * own, when the upload was sent under the same name. The upload is stored
+ * before the old file goes, so it got a name with a number and the address
+ * people already had would answer 404. '' keeps the name it was stored
+ * under. Pure.
+ *
+ * @param string $stored  name the upload was stored under
+ * @param string $wanted  prepare_file_name() of the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return string
+ */
+function pg_submitted_form_upload_freed_name($stored, $wanted, $removed)
+{
+    $wanted = (string) $wanted;
+
+    return (($wanted !== '') && ((string) $removed === $wanted) && ((string) $stored !== $wanted)) ? $wanted : '';
+}
+
+/**
+ * Gives a replacing upload the address of the file it replaced
+ * (pg_submitted_form_upload_freed_name()). The file on disk goes back to its
+ * stored name when its row cannot be changed.
+ *
+ * @param int    $file_id the upload just stored
+ * @param string $sent    the name it was sent with
+ * @param string $removed name of the file deleted, '' for none
+ * @return bool whether the name was changed
+ */
+function pg_submitted_form_upload_take_name($file_id, $sent, $removed)
+{
+    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "' LIMIT 1");
+    $name = ($stored !== '') ? pg_submitted_form_upload_freed_name($stored, prepare_file_name($sent), $removed) : '';
+
+    if (($name === '') || !check_name_availability(array('name' => $name)) || file_exists(FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!@rename(FILE_DIRECTORY_PATH . '/' . $stored, FILE_DIRECTORY_PATH . '/' . $name)) {
+        return false;
+    }
+
+    if (!db_q("UPDATE files SET name = ? WHERE id = ?", array($name, (string) (int) $file_id))) {
+        @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $stored);
+
+        return false;
+    }
+
+    return true;
 }
 
 /**

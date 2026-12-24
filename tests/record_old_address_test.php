@@ -108,8 +108,8 @@ function test_record_old_address_saved_on_rename()
 	pg_assert_same("DELETE FROM form_old_address WHERE id IN (2,1)", $w[3], 'the two oldest beyond twenty go');
 }
 
-// A draft, or a record that had no name, keeps nothing; its new name still
-// clears that name's old rows on the form page.
+// A draft, or a record that had no name, keeps nothing. A draft is not on the
+// site, so its name leaves another record's old address answering.
 function test_record_old_address_saved_keeps_nothing_for_a_draft()
 {
 	$run = record_old_address_run('travel', 'journeys', false, array(1));
@@ -118,7 +118,10 @@ function test_record_old_address_saved_keeps_nothing_for_a_draft()
 		return;
 	}
 
-	pg_assert_same(array("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys'"), $run['written'], 'only the live name is cleared');
+	pg_assert_same(array(), $run['written'], 'a draft takes no old name from another record');
+
+	$run = record_old_address_run('', 'journeys', true, array());
+	pg_assert_same(array("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys'"), $run['written'], 'a record on the site does');
 
 	$run = record_old_address_run('', '', true, array());
 	pg_assert_same(array(), $run['written'], 'no name before or after: nothing');

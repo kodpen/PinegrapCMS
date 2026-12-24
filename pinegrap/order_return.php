@@ -42,6 +42,12 @@ if ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && (($_GET['action'] ?? '') =
     $return_id = is_scalar($_GET['return_id'] ?? null) ? (int) $_GET['return_id'] : 0;
     $user_id = defined('USER_ID') ? (int) USER_ID : 0;
     $order = ($order_id > 0) ? db_item("SELECT id, order_number, user_id FROM orders WHERE id = '" . $order_id . "'") : null;
+
+    // The account the order's rights belong to.
+    if ($order) {
+        $order['user_id'] = pg_order_rights_user_id($order);
+    }
+
     $owner = ($user_id > 0) && $order && ((int) $order['user_id'] === $user_id);
     $rate_hit = $owner && function_exists('waf_rate_exceeded') && waf_rate_exceeded('return|' . $user_id, 'order_return', 10, 3600);
     $return = null;
@@ -103,6 +109,11 @@ if (!pg_returns_customer_enabled()) {
 $order_id = isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0;
 $user_id = defined('USER_ID') ? (int) USER_ID : 0;
 $order = ($order_id > 0) ? db_item("SELECT id, order_number, user_id FROM orders WHERE id = '" . $order_id . "'") : null;
+
+// The account the order's rights belong to.
+if ($order) {
+    $order['user_id'] = pg_order_rights_user_id($order);
+}
 
 // Order ids are sequential: anybody but the signed-in owner hears the same
 // answer, whether or not the order exists.

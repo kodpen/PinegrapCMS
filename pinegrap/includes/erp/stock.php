@@ -1090,6 +1090,96 @@ function erp_stock_shortage_warnings($invoice_id)
 }
 
 /**
+ * Whether a move left the count as it was because it carries a part of a
+ * unit (erp_stock_whole()) of a product that tracks stock. Pure.
+ *
+ * @param array $move  erp_stock_moves row with the product's inventory
+ * @return bool
+ */
+function erp_stock_move_fraction($move)
+{
+    return ((int) $move['stock_wanted'] !== 1)
+        && ((int) ($move['inventory'] ?? 0) === 1)
+        && ((float) $move['quantity'] > 0)
+        && !erp_stock_whole($move['quantity']);
+}
+
+/**
+ * The products a document moved by a part of a unit, the lines of one
+ * product added up. Pure.
+ *
+ * @param array $moves  erp_stock_document_moves()
+ * @return array  product id => array(name, quantity)
+ */
+function erp_stock_fraction_rows(array $moves)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        if (!erp_stock_move_fraction($move)) {
+            continue;
+        }
+
+        $product_id = (int) $move['product_id'];
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $move['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $move['product_sku'], 'quantity' => 0.0);
+        }
+
+        $rows[$product_id]['quantity'] = round($rows[$product_id]['quantity'] + (float) $move['quantity'], 4);
+    }
+
+    return $rows;
+}
+
+/**
+ * Those products in words, escaped for the page: a line per product, then
+ * what is left to do.
+ *
+ * @param array  $rows        erp_stock_fraction_rows()
+ * @param string $counts_url  the Stock counts screen
+ * @return array  HTML, empty when there is none
+ */
+function erp_stock_fraction_texts(array $rows, $counts_url)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $texts[] = h(lang(array('string' => '{var:1}: the quantity {var:2} did not change the stock, which is counted in whole units.',
+            'vars' => array($row['name'], erp_quantity_text($row['quantity'])))));
+    }
+
+    $texts[] = h(lang('Correct the stock with a stock count, or switch stock tracking off for a product sold by weight.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it issued a document: the products whose stock
+ * stayed as it was because the quantity is not a whole number. An order's
+ * documents say nothing (the order moved the stock), and neither does a shop
+ * whose documents move no stock.
+ *
+ * @param int $invoice_id
+ * @return array  HTML lines for liveform's warnings
+ */
+function erp_stock_fraction_warnings($invoice_id)
+{
+    if (!erp_stock_ready() || !erp_stock_documents_on()
+        || ((int) db_value("SELECT order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1") > 0)) {
+        return array();
+    }
+
+    return erp_stock_fraction_texts(erp_stock_fraction_rows(erp_stock_document_moves($invoice_id)), 'erp_stock_counts.php');
+}
+
+/**
  * The moves a document made, with the product each one moved.
  *
  * @param int $invoice_id
@@ -1120,7 +1210,9 @@ function erp_stock_effect_text($move)
     $quantity = $sign . erp_quantity_text($move['quantity']);
 
     if ((int) $move['stock_wanted'] !== 1) {
-        return lang(array('string' => '{var:1}, stock count not changed', 'vars' => $quantity));
+        return erp_stock_move_fraction($move)
+            ? lang(array('string' => '{var:1}, stock not changed: it is counted in whole units', 'vars' => $quantity))
+            : lang(array('string' => '{var:1}, stock count not changed', 'vars' => $quantity));
     }
 
     switch ((int) $move['stock_applied']) {

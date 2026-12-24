@@ -1,8 +1,11 @@
 ---
 name: order-access-contact
-description: Whose membership an order renews: the contact of the account the order went to, not the contact made at checkout (pg_order_rights_contact_id())
+description: An order's rights are its buyer's (pg_order_rights_user_id()); whose membership an order renews: the contact of the account it went to, not the one made at checkout (pg_order_rights_contact_id())
 module: order_completion
 ---
+
+## Whose are an order's rights?
+- An order's rights are its buyer's: one order is asked through `pg_order_rights_user_id($order)`, a list through `pg_order_rights_orders_sql($user_id)`, never `orders.user_id` itself. A row given without `type` and `contact_id` has them read by its `id`.
 
 ## Which contact gets an order's membership?
 - `pg_order_rights_contact_id($user_id, $contact_id)`: the contact of the order's account (`user.user_contact`, when it still exists), else the order's own. A renewal line and the reward goal both use it. A signed-in member's membership is read from that contact.
