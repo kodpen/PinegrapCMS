@@ -132,6 +132,13 @@ if ($subscription_id > 0) {
             . ' <span class="small fg-secondary">' . h(lang(array('string' => 'from {var:1}', 'vars' => array(prepare_form_data_for_output($pending['date'], 'date', false))))) . '</span>');
     }
 
+    // Why nothing is charged for tax, and whether it stays so.
+    $tax_fact = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_tax_fact_of($row, $pending) : '';
+
+    if ($tax_fact !== '') {
+        $facts[] = array(lang('Tax'), h($tax_fact));
+    }
+
     if ((int) $row['cancelled_at'] > 0) {
         $facts[] = array(lang('Cancelled'), $output_date($row['cancelled_at']));
     }
