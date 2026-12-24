@@ -100,25 +100,9 @@ if (
         && ($backorder == 0)
     )
 ) {
-    // prepare product description for error
-    $product_description = '';
-    
-    // if there is a name, then add it to the description
-    if ($name != '') {
-        $product_description .= $name;
-    }
-    
-    // if there is a short description, then add it to the description
-    if ($short_description != '') {
-        // if the description is not blank, then add separator
-        if ($product_description != '') {
-            $product_description .= ' - ';
-        }
-        
-        $product_description .= $short_description;
-    }
-    
-    $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h($product_description)))));
+    // The store name, as the page shows it, in one plain sentence: nothing
+    // went wrong, so the box has no "An error occurred:" above it.
+    $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }
