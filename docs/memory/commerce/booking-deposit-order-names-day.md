@@ -1,6 +1,6 @@
 ---
 name: booking-deposit-order-names-day
-description: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order (with a link), the customer's order page, the Order View widget and the API (#19477)
+description: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order, order page, Order View widget, API, the booking widget's last screen (#19477)
 module: booking_deposits, order_receipt_notes, widgets_order_told
 ---
 
@@ -28,9 +28,9 @@ module: booking_deposits, order_receipt_notes, widgets_order_told
 - An order without a deposit costs no query more: the order's own query asks for the booking's id (`pg_booking_deposit_order_column()`, over `bookings.idx_order_id`) and `pg_booking_deposit_of_order()` returns at 0. The widget had read it already with the receipt's notes.
 - Only the buyer reaches the page and the widget; both refuse anybody else before the booking is read.
 
-## What does not carry it?
-- The booking widget's last screen after a deposit (#19477): after a payment `resume()` in `pg_booking.js` writes the closing words alone.
+## What does the booking widget's last screen say?
+- The day and the hour after the closing words, as without a deposit: `pg_booking_pay_done_time()`, null when the time is not held.
 
-Tests: `tests/booking_deposit_order_test.php`
+Tests: `tests/booking_deposit_order_test.php`, `tests/booking_deposit_pay_test.php`
 
 Related: docs/memory/commerce/booking-deposits.md, docs/memory/commerce/order-receipt-membership-and-renewal.md, docs/memory/commerce/booking-deposit-late-payment.md
