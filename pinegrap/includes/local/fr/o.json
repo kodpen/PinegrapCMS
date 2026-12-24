@@ -2518,7 +2518,7 @@
     "Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "La commande ({var:1}) a été créée via l’API par l’application {var:2} (clé {var:3}).",
     "Order ({var:1}) was deleted.": "La commande ({var:1}) a été supprimée.",
     "Order ({var:1}) was marked as shipped in the Workspace, on Claude's proposal.": "La commande ({var:1}) a été marquée comme expédiée dans l’espace de travail, sur proposition de Claude.",
-    "Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.": "La commande ({var:1}) a été vendue en caisse sans taxe : l'exonération de taxe était activée.",
+    "Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.": "La commande ({var:1}) a été vendue en caisse sans taxe : l’exonération de taxe était activée.",
     "Order ({var:1}) was synced with MailChimp.": "La commande ({var:1}) a été synchronisée avec MailChimp.",
     "Order Abandoned": "Commande abandonnée",
     "Order Again": "Commander à nouveau",
