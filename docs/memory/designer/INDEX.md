@@ -149,12 +149,14 @@
 - collections-decisions.md: Typed collections over designer forms: why a form with a flag, the approved schema (#2393, #3051), why items have no schedule columns (#3746), what C1–C7 built and where it is described [decision: decisions-made-product-10.md, decisions-made-schema-3.md]
 - collections-hunt.md: Bug hunt of the designer's collections (rows, site form, pages, references, revisions, History, switch), 2026-12-17: what was fixed, what read clean, what was left
 - comment-admin-notification.md: The administrator e-mail add_comment.php sends about a new comment: queued, written in the staff language, attachment line only when a file came
+- comment-announced-once.md: A comment is announced to its topic's author and followers once: comments.announced_timestamp, pg_comment_announce() that every publishing path calls, what a cut run leaves, what stamps without a mail [decision: here]
 - comment-anonymous-name.md: The stored literal 'Anonymous' of a nameless comment and every reader that shows it in the site or panel language through pg_comment_display_name()
 - comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks, a time pause, a per-database data/temp progress file with a done marker
 - comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept [decision: here]
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API
+- comment-mail-disabled-account.md: Why does a disabled account get no e-mail about a new comment: the followers' and the record submitter's mail go to enabled accounts only, an address without an account keeps its mail
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
@@ -656,6 +658,7 @@
 - design-variables-spacing.md: The spacing box's sides and the corners offering a design's variables (DV3b): how a side is bound, what it writes, the chip rows under the box, the classes it drops
 - design-variables-starters.md: How many starter blocks (Blocks tab, core and family files) and palette components (Bootstrap group) read a design's variables and how many carry fixed values, counted at the variables' close-out
 - design-variables-tab.md: The Variables tab of Settings, Theme (DV2): the part 'variables', the file design-variables-<style id>.css found by its name, the save, the canvas, Preview and site loading it after the palette
+- designed-form-answers-kept.md: A page's copy has a form widget of its own, and a save that would delete a form field with answers asks first or is refused, naming the page and the number (#19170)
 - designed-options-posted.md: Designed product page: the options are posted as attribute_<id> and the option seen chosen decides the product added to the cart, with and without scripts (#19180, PR #19520)
 - designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values [decision: here]
 - designer-accessibility-view-drawing.md: The drawing of the designer's accessibility view (built by AV2 #11657 and AV3 #11685): boards V1 the View row and the card, V2 Tab order, V6 folded, nothing found, narrow
@@ -929,6 +932,7 @@
 - designer-new-version-phone-compare.md: A live page's new version with "Preview on a phone" and "Compare with the live page" (NV4): the phone's line on a live tab with changes, its button, Compare against the replaced page
 - designer-new-version-publish.md: Publishing a live page's new version from the Publish sheet (NV3): its row, the save then the bundle's publish, "Replace anyway" or "Cancel", the tab moves
 - designer-new-version-server.md: A live page's new version on the server (NV1, page_versions.php): the bundle shape, Start and its refusals, one per page, Discard's order, the editor's versions block [decision: here]
+- designer-new-version-styles.md: What saving a new version, a variant or a bundle's copy puts on the site at once: the design's styles, not the layout; the texts that say it, when, and how a real change is told (#19196) [decision: here]
 - designer-new-version-tab.md: A live page's new version in the Page Design Studio (NV2): the door "Save as a new version" / "Open the new version", the draft's tab and its pill, "Discard this version", the part versions
 - designer-new-version.md: Start file of a live page's new version (owner 2026-11-26): what it is, its decisions, which file holds the server, the tab, Publish, the phone and Compare, where the Bundles screen is in the menu [decision: decisions-made-product-116.md]
 - designer-node-attributes.md: The attributes every designer content, semantic and grid node writes on the page and in the editor HTML: one style order, font quoting, title and tooltip, Attributes panel rules, sizing on content
@@ -1499,6 +1503,8 @@
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
 - record-page-own-field-and-file-name.md: A form's own order_number or paid field wins over the payment column on record pages, lists and e-mails; the <field>__file_name token of a file upload field, and old links reading it
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show
+- record-update-time-and-video-by-hand.md: How a running News, Magazine or other designed site adds "Updated at" and a video to its articles by hand in the Page Design Studio; template updates never change a running site
+- record-update-time-and-video.md: The field kinds `video` (a YouTube or Vimeo address, a play button by <field>__player) and `updated` (an update time later than the publication); News and Magazine articles [decision: here]
 - record-value-page-links.md: A form list or detail link opening another page with the record's values in its address (__page_link + _bindParams.href): shape, pre-pass, escaping, values, Publish, export, editor, code view
 - record-view-complete-only.md: A public record view shows Complete records: which views it holds, the one helper every reader of the state passes, what staff and the Preview still draw
 - record-view-counts.md: Views on record pages (form counters, people only, counted after sending) and form lists ordered by views, comments, recent views or newest activity; why not visitor_content_hourly
@@ -1668,6 +1674,7 @@
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
+- typed-submission-fee.md: A submission staff type in on Add Submitted Form for a form with a fee: its fee order is written unpaid as an offline payment, what waits until the payment is recorded, which other ways in write none
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
 - url-to-absolute-hunt.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left
 - user-styles-card-edits.md: How the Styles panel's User Styles cards read and edit the User Styles text (assets/js/pg_user_styles.js): which rules are listed, edits in place, Create as one undo step

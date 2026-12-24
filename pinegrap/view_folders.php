@@ -16091,7 +16091,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     set: set
                 }, function (saveResponse) {
 
-                    toast(saveResponse.message || L.request_failed, saveResponse.status !== 'error');
+                    // A product switched off that is still sold elsewhere: the
+                    // server's own markup with the links, kept until closed.
+                    if (saveResponse.message_html) {
+                        toast(saveResponse.message_html, saveResponse.status !== 'error', null, { html: true, tone: 'warning', sticky: true });
+                    } else {
+                        toast(saveResponse.message || L.request_failed, saveResponse.status !== 'error');
+                    }
 
                     if (saveResponse.status === 'error') { saveButton.disabled = false; return; }
 

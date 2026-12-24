@@ -239,7 +239,7 @@
 - decisions-made-product-237.md: Decisions made, product part 237 (2026-12-15): Flows takes flow variables, arrows that lead back and a top to bottom layout, with the Site API side audited; visitor assistant stays on the watch list
 - decisions-made-product-238.md: Decisions made, product part 238 (2026-12-15): a forgotten password link that first proves a never proven member account also removes its passkeys, second step and provider links
 - decisions-made-product-239.md: Decisions made, product part 239 (2026-12-15): a sign-up or order that never asked the e-mail question keeps an existing contact's answer; a new contact starts not subscribed
-- decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, Search Console on pages, social likes and follows, image editor's new tools and video
+- decisions-made-product-24.md: Decisions list, product part 24 (2026-11-01 on): Visitors overview, daily summary, channel rule, last campaign names the visit, campaign e-mail visits, social likes, follows
 - decisions-made-product-240.md: Decisions made, product part 240 (2026-12-15): an SMTP port that does not answer is repaired on the same host's other secure port, stored and told; every mail follows E-mail sending's choice
 - decisions-made-product-241.md: Decisions made, product part 241 (2026-12-15): the Turkish word for the panel's Dashboard is "Pano" everywhere; "Panel" names the whole panel
 - decisions-made-product-242.md: Decisions made, product part 242 (2026-12-16): a flow's e-mails are not tracked for opens and clicks now; the two steps for it left the Flows plan; tracking gets its own plan after the launch
@@ -294,7 +294,7 @@
 - decisions-made-product-287.md: Decisions made, product part 287 (2026-12-22, architect): backup folder warning, "order received" line, Import Users consent, quiz answer length, an offer's deleted product, erased address in ERP logs
 - decisions-made-product-288.md: Decisions made, product part 288 (2026-12-22, architect and designer): several rows chosen by touch on a list (long press), the File Manager's selection circle on touch, a board read past 500 tasks
 - decisions-made-product-289.md: Decisions made, product part 289 (2026-12-22/23, owner polls 363, 364, 366): which Data table row a deleted submission takes, a typed name as a signature, a restored copy gets a warning only
-- decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
+- decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units; image editor's new tools and video
 - decisions-made-product-290.md: Decisions made, product part 290 (2026-12-23, owner poll 367): changing the base currency of a shop that has sold asks whether it was wrong all along or the shop moves; what each answer does
 - decisions-made-product-291.md: Decisions made, product part 291 (2026-12-23, architect): an account number is never given again, a deleted account's flows and scheduled messages, form access by e-mail match needs a proven address
 - decisions-made-product-292.md: Decisions made, product part 292 (2026-12-23, architect): an unreadable saved card is no failed payment, the unavailable page retries twice, a group restored without its parent, an event place gone

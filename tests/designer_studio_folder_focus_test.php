@@ -158,7 +158,7 @@ var btn = {
 		toggle: function (c, on) { if (on) btn.classes[c] = 1; else delete btn.classes[c]; }
 	}
 };
-function FormData() {} FormData.prototype.has = function () { return false; }; FormData.prototype.append = function () {};
+function FormData() {} FormData.prototype.has = function () { return false; }; FormData.prototype.append = function () {}; FormData.prototype.set = function () {};
 function fetch() {
 	log.sent++;
 	return new Promise(function (ok, no) {
@@ -170,13 +170,13 @@ function fetch() {
 }
 var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
-	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
+	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
 var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdLegacyRegionForget = none,
 	_pgTabsAfterSave = none, _pgSentMark = none, _pgChangedSince = none, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
 	prepareFormData = function () { return true; }, _sdAutosaveStore = function () { return null; }, _sdIsContentLevel = function () { return false; },
 	_sdSiteLegalAfterSave = function () { return Promise.resolve(); }, _pgSavedMessage = function () { return ''; }, _pgSavedViewUrl = function () { return ''; },
-	_pgActivePage = function () { return null; }, _flushPendingOverlays = function (f) { f(); }, esc = String, _sdT = String,
+	_pgActivePage = function () { return null; }, _pgDesignOnSite = function () { return false; }, _pgDraftSavedText = function () { return "Saved."; }, _flushPendingOverlays = function (f) { f(); }, esc = String, _sdT = String,
 	_pgTreeOf = function (p) { return p.tree; }, collectSharedIds = function (t, into) { t.forEach(function (i) { into[i] = 1; }); },
 	_pgDraftsReady = function () { return true; }, _pgDraftsCanChange = function () { return true; }, _sdPartLoaded = function () { return false; },
 	_sdSaveKey = function () { return 'k'; }, _sdPartUrls = function () { return false; }, _pgPublishRows = none, _pgTemplateReplaceApply = none;

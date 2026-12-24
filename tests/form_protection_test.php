@@ -205,7 +205,7 @@ function test_form_protection_sweep_keeps_day_counters()
 	$queries = waf_rate_sweep_queries(100000, 3600);
 
 	pg_assert_same(array(
-		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' AND bucket_key NOT LIKE '%|epo' AND bucket_key NOT LIKE '%|epn' AND bucket_key NOT LIKE '%|shipmail' AND bucket_key NOT LIKE '%|dts' AND bucket_key NOT LIKE '%|memlink' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' AND bucket_key NOT LIKE '%|epo' AND bucket_key NOT LIKE '%|epn' AND bucket_key NOT LIKE '%|shipmail' AND bucket_key NOT LIKE '%|dts' AND bucket_key NOT LIKE '%|memlink' AND bucket_key NOT LIKE '%|mactmail' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|cfr' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|eaf' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|epo' LIMIT 5000",
@@ -213,6 +213,7 @@ function test_form_protection_sweep_keeps_day_counters()
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|shipmail' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|dts' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|memlink' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|mactmail' LIMIT 5000",
 	), $queries, 'hour retention');
 
 	// A sign-in lockout longer than a day already covers them.
@@ -240,7 +241,7 @@ function test_form_protection_retention_covers_sign_in_throttle()
 // form per account.
 function test_form_protection_long_scopes()
 {
-	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400), waf_rate_long_scopes());
+	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400, 'dts' => 86400, 'memlink' => 86400, 'mactmail' => 86400), waf_rate_long_scopes());
 }
 
 // A "+tag" reaches the same inbox, and Gmail ignores dots in the name, so

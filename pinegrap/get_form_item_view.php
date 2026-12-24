@@ -719,7 +719,7 @@ function get_form_item_view($properties) {
             
             // if there is at least one wysiwyg field, prepare wysiwyg fields
             if ($wysiwyg_fields) {
-                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields) . pg_submitted_form_was_editor_script();
+                $output_wysiwyg_javascript = get_wysiwyg_editor_code($wysiwyg_fields, true, 0, false, '', false) . pg_submitted_form_was_editor_script();
             }
 
             // Assume that we don't need to set enctype for HTML form until we find out otherwise.

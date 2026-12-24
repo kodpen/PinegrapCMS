@@ -307,6 +307,15 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// An account that waits for a contact's membership, or an activation the
+	// reader of its e-mail refused (includes/fn/membership_activation.php):
+	// for whoever may edit the contact. An application's rights carry
+	// orders_read; it sees the row only when they say customers_read too.
+	if (($action == 'membership_waits') || ($action == 'membership_refused')) {
+		return ((!isset($rights['orders_read']) || !empty($rights['customers_read']))
+			&& pg_notification_whatsapp_visible($rights, (int) ($notification['reference_id'] ?? 0), 'pg_notification_whatsapp_contact_open'));
+	}
+
 	// A booking's move in a staff member's own calendar that was written back
 	// (includes/fn/booking_agenda.php): always addressed to them.
 	if ($action == 'booking_refused') {
@@ -1141,6 +1150,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-plug';
+		$display['action']      = $action;
+
+	} elseif (($action == 'membership_waits') || ($action == 'membership_refused')) {
+
+		// reference_id is the contact; the words are made here, in the
+		// reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+		$membership_words = pg_membership_activation_bell_display($notification);
+		$display['title']       = h($membership_words['title']);
+		$display['description'] = h($membership_words['description']);
+		$display['url']         = $membership_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-person-vcard';
 		$display['action']      = $action;
 
 	} elseif ($action == 'booking_refused') {
