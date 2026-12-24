@@ -25,6 +25,7 @@
 - erp-aging-and-due-date.md: Single source for ERP due dates and aging (includes/erp/aging.php): point-in-time open amounts, buckets, filters, and payment_days default due dates.
 - erp-aging-cashflow-hunt.md: Bug hunt of the Aging and Cash Flow report screens and the quick account form (2026-12): the trimmed period note, empty tables told in the table's place, what read clean
 - erp-alerts.md: ERP bell and device notices (4.91): money in, low stock, quotes running out (and their Workspace follow-up), refused automatic invoice; the actor rule, who gets banners, what a new notice needs.
+- erp-api-allocate-receipt.md: The Site API and MCP put a receipt's open money on invoices, take an allocation off and free what a return left: allocate, unallocate, free-over-allocated; no money mark, all or nothing (#19869) [decision: here]
 - erp-api-documents-hunt.md: Bug hunt of ERP invoices and quotes through the site API (2026-12-19): dry runs that answered 200 where the call is refused, a lost race answered 422; what read clean, what was left
 - erp-api-dry-run.md: Which ERP API writes take X-Dry-Run (MCP dry_run); the account (PR #1850), receipt (PR #1870) and expense (PR #1891) rehearsals: their checks, the *_check() functions, the tests
 - erp-api-events-and-testing.md: The ERP event door erp_event() (webhook queue, audit trail, alerts), where writers announce, what a new event needs, and how to test the ERP API on dev without creating keys. [decision: decisions-made-product-26.md]
@@ -113,6 +114,7 @@
 - erp-export-direction-and-dates.md: ERP Export screen — which formats take a direction, how its typed dates are read, who gets the receipts file, the record limit warning
 - erp-file-map-features.md: Where ERP work lives, part 2: stock, accountant pack, period lock, expenses, reports, rules, quotes, purchase orders, recurring documents, prices, cheques, bank statements, storefront, CSV.
 - erp-file-map.md: Where ERP work lives, part 1: the core (entry, money, ledger, accounts, settlement, orders, invoices, waybills, documents, aging, e-documents, API seam). Part 2: erp-file-map-features.md.
+- erp-fiscal-year-periods.md: Which ERP periods follow the firm's fiscal year (report years, cash flow, letter and late fee start, assistants), what stays on the calendar year, and what an old link of a year shows
 - erp-fiscal-year-setting.md: "Fiscal year starts on" in the ERP settings: the day and month a firm's fiscal year begins, where it is kept, the module that answers which year a date is in, what follows it and what does not yet
 - erp-free-over-allocated.md: Money a return left on an ERP invoice: "more than the invoice asks for" on the receipt and the invoice, the button that frees it for a later invoice, what bounds it (#19117)
 - erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows [decision: here]
@@ -143,7 +145,7 @@
 - erp-isbasi-sales-return.md: The İşbaşı sales return endpoint and body found in the test environment (2026-11-17), why the driver still sends no return, and what Logo was asked.
 - erp-kept-pdf-replaced.md: When the kept PDF of an issued ERP invoice is replaced (Move to today, the buyer repair form) and why it never is while the object store does not answer (PR #17596)
 - erp-late-fee-hunt.md: Bug hunt of the ERP late payment fee (includes/erp/late_fee.php, the Late payment fee card): the typed percent fixed, what read clean
-- erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in [decision: here]
+- erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (a new fiscal year drops the past one) are named with their figure on the panel and in the API, and a link takes them in [decision: here]
 - erp-late-fee.md: ERP late payment fee (10.61): the rate setting, the pure day-by-day calculation, what lowers what is owed, draft-only writing, late_fee_through so no day is charged twice, the API.
 - erp-late-paying-customer-hunt.md: Bug hunt over one year of a trade customer who buys on account and pays late (2026-12-23, #19078): where one balance is read, what was fixed, what read clean, what was left
 - erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505 [decision: here]
@@ -184,7 +186,7 @@
 - erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part [decision: here]
 - erp-order-part-payment.md: An order whose bank transfer came only in part: what View Order, My Account and Print Order say, and what Payment Received asks
 - erp-order-profit-break-even-bell.md: Break-even price per product and channel and the "Sold at a loss" bell (#10736): the formula, the 90 and 30 days, once per product and channel, the state in config_text, where each is shown [decision: here]
-- erp-order-profit-cost-came-later.md: An order sold before its product had a cost: the order profit job finds it once the cost is known (opening cost, purchase invoice, supplier feed price) and works its Profit card out again
+- erp-order-profit-cost-came-later.md: An order sold before its product had a cost, or its feed price an exchange rate: the order profit job finds it once either comes and works its Profit card out again
 - erp-order-profit-deductions.md: Marketplace deductions on an order's profit (#10657): Trendyol settlements, one cost row per record (settlement:<id>), currency, the resumable read, what is skipped [decision: here]
 - erp-order-profit-donation.md: Order profit: a donation line without a cost adds no cost row and does not make the order Incomplete on its Profit card, the order list's Profit column and Profitability; one with a cost keeps it
 - erp-order-profit-label-price.md: A carrier label's price as the order's shipping cost row (NP3): which drivers give it, how it is read and converted, its source_ref, cancel, Accounting off
@@ -358,6 +360,7 @@
 - erp-vat-withholding.md: VAT withholding (tevkifat, migration 4.68) on ERP documents: what tax_total, withholding_total and grand_total hold, the line columns, the code list rule, returns, document type.
 - erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies. [decision: here]
 - erp-waybill-country-names.md: How a delivery note names countries: the form's Country select in the panel's language, the store's country first; the place line of the page, PDF and drawer
+- erp-waybill-customer-kept.md: Whose name, tax details and address a delivery note (waybill) shows after the ERP account is changed: its own copy in erp_waybills.account_*; when it is taken, older notes, the reads that show it [decision: here]
 - erp-waybill-issued-by.md: Which company a delivery note (waybill) PDF names after the Organization details change: the one that issued it; the moment, the shared function with the invoice, what stays today's
 - erp-waybill-missing-addresses-offered.md: Where an order partly noted (some of its addresses have a delivery note, some none) is still offered: the order list of Delivery Notes and the issued invoice; how the 300-row list reads it
 - erp-waybill-per-address-screens.md: The order's documents card (Delivery Note, e-Delivery Note) and New Delivery Note for an order of several addresses: a row each, n / m, the first missing one, the address asked

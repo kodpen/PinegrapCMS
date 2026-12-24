@@ -13,7 +13,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 ## Whose records are taken (`pg_privacy_erase_scope()`)?
 - Orders by contact or billing address, by account only when not a counter sale (`type = 'local'` keeps the cashier in `user_id`).
 - ERP accounts with `is_person = 1`: the contacts', those of the person's orders, those naming the contact or address; never `ERP_WALKIN_ACCOUNT_ID`. Company accounts stay with their invoices.
-- Form submissions by contact, or sent from the site by their account for nobody else (`contact_id = 0`, a visitor IP; panel and CSV records keep the staff member in `user_id` and no IP). Another record's field that holds the address only loses that value (`form_data_cells`). Signatures and uploads only of the person's own submissions.
+- Form submissions by contact, or sent from the site by their account for nobody else (`submission-sent-over-ipv6.md`). Another record's field that holds the address only loses that value (`form_data_cells`). Signatures and uploads only of the person's own submissions.
 - SMS by the person's own numbers (contacts, billing), not address book or shipments.
 - Data table cells naming the person: `pg_privacy_wtable_rows()`; exported as `workspace` `table_row`, emptied on erasure (`ws_wtable_cells`), row kept (`workspace/workflow-tables.md`).
 

@@ -3466,8 +3466,8 @@ function ws_ai_change_out($change)
  *
  * @param array $row
  * @param array $state the conversation, by reference: proposals, seen
- * @param array $args  type, action, id, field, value, reason; new, again,
- *                     replaces
+ * @param array $args  type, action, id, field, value, reason; fields, a task's
+ *                     in one call; new, again, replaces
  * @return array what the model is told
  */
 function ws_ai_propose_change($row, &$state, $args)
@@ -3478,6 +3478,22 @@ function ws_ai_propose_change($row, &$state, $args)
     $field = strtolower(trim((string) ($args['field'] ?? '')));
     $id = (int) ($args['id'] ?? 0);
     $value = $args['value'] ?? '';
+
+    // A task's fields in one call: the title, which tells new ones apart, or
+    // the first of them is the field, the rest go with it.
+    $rest = is_string($args['fields'] ?? null) ? json_decode($args['fields'], true) : ($args['fields'] ?? null);
+
+    if (is_array($rest) && !empty($rest)) {
+        if ($type !== 'task') {
+            return array('error' => 'fields is for type task: give this record one field and value a call.');
+        }
+
+        $field = isset($rest['title']) ? 'title' : (string) key($rest);
+        $value = $rest[$field];
+        unset($rest[$field]);
+    } else {
+        $rest = array();
+    }
 
     // "product.name" is the name field of a product.
     if (strpos($field, '.') !== false) {
@@ -3634,7 +3650,7 @@ function ws_ai_propose_change($row, &$state, $args)
         // "quantity = 50" for a count: the number in it.
         $kind = ws_change_field($types[$type], $field);
 
-        if (($kind[0] === 'int') && is_string($value) && !is_numeric(trim($value)) && preg_match('/-?[0-9]+/', $value, $number)) {
+        if (($kind[0] === 'int') && ($type !== 'task') && is_string($value) && !is_numeric(trim($value)) && preg_match('/-?[0-9]+/', $value, $number)) {
             $value = $number[0];
         }
 
@@ -3656,6 +3672,10 @@ function ws_ai_propose_change($row, &$state, $args)
         if ($type === 'own_plan') {
             $change['fields'] = ws_ai_pk_own_plan_sent($change['fields'], ($action === 'create') ? 0 : $id, (int) $row['requested_by']);
         }
+    }
+
+    if (!empty($rest) && ($action !== 'delete')) {
+        $change['fields'] = $rest + $change['fields'];
     }
 
     if (trim((string) ($args['reason'] ?? '')) !== '') {
@@ -3683,8 +3703,14 @@ function ws_ai_propose_change($row, &$state, $args)
     // Nor is the second field of a pair held against its first
     // (change_moves.php).
     $waits = ($action === 'update') ? ws_change_waits_for($type, array_keys($change['fields'])) : array();
+    $half = $checked['ok'] ? '' : ws_booking_move_half($type, $action, $change['fields'], $checked['error']);
 
-    if (!$checked['ok'] && ($action !== 'create') && empty($waits)) {
+    if ($half !== '') {
+        $waits[] = $half;
+    }
+
+    // A task given whole is held to it at once.
+    if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole'])) && empty($waits)) {
         return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']));
     }
 
@@ -3782,11 +3808,18 @@ function ws_ai_propose_bulk($row, &$state, $args)
  *
  * @param array $state by reference
  * @param array $args  title, description, assignees, due_date, priority; new,
- *                     again, replaces
+ *                     again, replaces; steps, labels and whatever else a
+ *                     task holds (ws_ai_task_whole_params())
+ * @param array $row   the request
  * @return array what the model is told
  */
-function ws_ai_propose_task(&$state, $args)
+function ws_ai_propose_task(&$state, $args, $row = array())
 {
+    // More than a plain task holds, or one proposed whole before.
+    if ($row && (ws_ai_task_whole_parts($args) || isset($state['proposals']['changes']['task:create:' . ws_ai_new_asked($args)]))) {
+        return ws_ai_task_whole_propose($row, $state, $args);
+    }
+
     $place = ws_ai_new_task_place((array) ($state['proposals'] ?? array()), $args);
 
     if ($place['error'] !== '') {
@@ -4292,6 +4325,14 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (minor units, as read_record gives it)';
             case 'bool':
                 return ' (true or false)';
+            case 'task_items':
+                return ' (a JSON list of texts)';
+            case 'task_ticks':
+                return ' (a JSON list of item numbers from 0, or of the items\' words)';
+            case 'task_refs':
+                return ' (a list of tags)';
+            case 'task_fields':
+                return ' (an object of field name => value)';
             case 'int':
                 return ' (number)';
             case 'enum':
@@ -4396,7 +4437,7 @@ function ws_ai_changes_guide($asker, $channel_id)
 
         // Added whole: the rows are one field, given at once.
         if ($key === 'variant_set') {
-            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. parent_name names its category, which is made when the shop has none so called; the other fields are shared by every variant. Prices are kept without tax: of one said to include tax give the part without it. Weight is in pounds, length, width and height in inches: turn a metric measure into them. '
+            $line .= '. A new one is a product group shown as one item with a variant picker and a product per row; give variants (at least two) in one call, the whole list. parent_name names its category, which is made when the shop has none so called; the other fields are shared by every variant. Prices are kept without tax: of one said to include tax give the part without it. '
                 . ws_ai_variant_attributes_guide();
         }
 
@@ -4541,7 +4582,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
-        $lines[] = '- When the request asks for tasks, call propose_task once for each task (at most 10; assignees are user ids from the list of people). A task written only in the text cannot be opened. Somebody in the channel opens a proposed task with one click.';
+        $lines[] = '- When the request asks for tasks, call propose_task once for each task (at most 10; assignees are user ids from the list of people), whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
         $lines[] = '- A change to a record is proposed with propose_change, whose description says how and which records it takes.';
     }
 
@@ -4690,6 +4731,28 @@ function ws_ai_moment_line($now = null)
     $now = ($now === null) ? time() : (int) $now;
 
     return 'Now: ' . date('Y-m-d', $now) . ' (' . date('l', $now) . '), ' . date('H:i', $now) . ' ' . date_default_timezone_get() . '.';
+}
+
+/**
+ * What an assistant is told beside the moment when the person who asked lives
+ * by another clock than the site's: a time they say is theirs, a task's or a
+ * plan's is the site's, as on their screens. '' when the clocks agree. Pure.
+ *
+ * @param string $zone the person's
+ * @param string $site
+ * @param int    $now  a Unix time
+ * @return string
+ */
+function ws_ai_person_clock_line($zone, $site, $now)
+{
+    $clock = function ($name) use ($now) {
+        $at = new DateTime('@' . (int) $now);
+
+        return $at->setTimezone(pg_timezone_object($name))->format('Y-m-d H:i');
+    };
+
+    return ($clock($zone) === $clock($site)) ? ''
+        : 'The person who asked lives by ' . $zone . ', where it is ' . $clock($zone) . ': a time they say is theirs. Tasks and plan items keep the site\'s clock (' . $site . '), so turn it into that, and name the zone when you say a time.';
 }
 
 /**
@@ -5013,6 +5076,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         $changing = ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body']));
         $changing[] = ws_ai_moment_line();
+        $changing[] = ws_ai_person_clock_line(ws_mail_away_timezone((int) $asker['id']), date_default_timezone_get(), time());
         $changing[] = '';
         $moment_told = true;
 
@@ -5490,13 +5554,13 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
 
     if (!$note && !$task) {
-        $tools[] = $tool('propose_task', 'Propose one task, only when the request asks for tasks. It is shown under your answer; somebody in the channel opens it with one click.', array(
+        $tools[] = $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
             'title'       => array('type' => 'string'),
             'description' => array('type' => 'string'),
             'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
             'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
             'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
-        ) + ws_ai_new_params($talk), array('title'));
+        ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
 
         // A scheduled action, drafted from a sentence the way its form is
         // (scheduled_draft.php), waits under the answer to be saved.
@@ -5525,6 +5589,7 @@ function ws_ai_tools($row)
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants and price_rules, as a JSON list of objects.'),
+            'fields' => array('type' => 'string', 'description' => 'type task only, in place of field and value: everything the task changes in one call, a JSON object of field => value.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ) + ws_ai_new_params($talk), array('type', 'action'));
 
@@ -6302,7 +6367,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 : array('error' => $started['error']);
 
         case 'propose_task':
-            return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args);
+            return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args, $row);
 
         case 'propose_change':
             return $note ? array('error' => 'Not from a note.') : ws_ai_propose_change($row, $state, $args);
@@ -6410,7 +6475,7 @@ function ws_ai_task_present($asker, $task)
         'assignees'   => $people,
         'channel'     => ((int) $task['channel_id'] > 0) ? '<#channel:' . (int) $task['channel_id'] . '>' : null,
         'notes'       => $notes,
-    );
+    ) + ws_ai_task_whole_present($asker, $task);
 }
 
 /**

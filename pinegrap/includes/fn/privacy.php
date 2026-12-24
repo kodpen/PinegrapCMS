@@ -967,11 +967,19 @@ function pg_privacy_erase_tables()
             'form_data' => '',
         )),
         'erp_waybills' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
-            'ship_to_title'    => '{name}',
-            'ship_to_address'  => '',
-            'ship_to_district' => '',
-            'ship_to_city'     => '',
-            'ship_to_state'    => '',
+            'ship_to_title'      => '{name}',
+            'ship_to_address'    => '',
+            'ship_to_district'   => '',
+            'ship_to_city'       => '',
+            'ship_to_state'      => '',
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+            'account_tax_office' => '',
+            'account_address'    => '',
+            'account_district'   => '',
+            'account_city'       => '',
+            'account_state'      => '',
+            'account_postcode'   => '',
         )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
@@ -1576,7 +1584,9 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  * contact or address is the company's and stays.
  *
  * @param array $found  see pg_privacy_export_find()
- * @return array  user_ids, contact_ids, emails, tokens, phones, order_ids,
+ * @return array  user_ids, of which member_ids cannot have entered a record in
+ *                the panel (pg_privacy_member_accounts()),
+ *                contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), account_ids,
@@ -1596,12 +1606,14 @@ function pg_privacy_erase_scope(array $found)
     // Several people share the address: who is meant, and the addresses that
     // stand for them alone where a record says nothing else.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
     $meant = isset($found['meant']) ? $found['meant'] : null;
     $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
 
     $scope = array(
         'meant'            => $meant,
         'user_ids'         => $person['user_ids'],
+        'member_ids'       => pg_privacy_member_accounts($person['user_ids']),
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
         'actors'           => isset($person['actors']) ? $person['actors'] : array(),
@@ -1656,15 +1668,10 @@ function pg_privacy_erase_scope(array $found)
     }
 
     // Form submissions are the person's by their contact, or when their
-    // account sent them from the site for nobody else: a record entered in
-    // the panel or imported keeps the staff member in user_id and records no
-    // visitor address, and one filled in for somebody else names that
-    // person's contact.
-    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
-    $where = _pg_privacy_export_any(array(
-        _pg_privacy_export_in('contact_id', $scope['contact_ids']),
-        ($by_user !== '') ? "(" . $by_user . " AND (contact_id = 0) AND (ip_address <> 0))" : '',
-    ));
+    // account sent them from the site for nobody else
+    // (pg_privacy_own_forms_sql()); one filled in for somebody else names
+    // that person's contact.
+    $where = pg_privacy_export_forms_where($scope['user_ids'], $scope['contact_ids'], array(), '', $scope['member_ids']);
 
     if ($where !== '') {
         $scope['form_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $where));
@@ -2722,7 +2729,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                wtables (the Data table rows linked to the submissions, see
  *                pg_privacy_wtable_form_tables()), threads (see
  *                pg_privacy_kept_threads()), bookings (those still to come,
- *                pg_privacy_erase_coming_bookings()),
+ *                pg_privacy_erase_coming_bookings()), unsure_forms (the
+ *                submissions of an account that is or was staff, left as
+ *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address)
@@ -2730,7 +2739,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array());
+    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'unsure_forms' => array());
 
     // The checks also cover the accounts that hold one of the person's
     // addresses without being tied to them (a contact opened by id that has an
@@ -2797,6 +2806,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
     $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
+    $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
 

@@ -14,6 +14,6 @@ description: Which company a delivery note (waybill) PDF names after the Organiz
 
 ## What stays today's?
 - The web address and the e-mail address: they are contact details.
-- The customer's name, tax details and address: `erp_waybills` keeps no copy of them (an invoice does), so they are read from the account. The delivery address is the note's own.
+- The customer's name, tax details and address are the note's own copy, as is its delivery address (`erp-waybill-customer-kept.md`). Only a note from before that copy reads today's account.
 
 Tests: `tests/erp_waybill_issued_by_test.php`. Related: docs/memory/erp/erp-internal-waybill.md, docs/memory/erp/erp-account-whole-address.md

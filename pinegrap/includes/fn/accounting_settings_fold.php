@@ -797,8 +797,8 @@ function pg_accounting_cards_help($card)
             return array(
                 'intro' => array(
                     'title' => lang('Fiscal year'),
-                    'line' => lang('Reports and document numbers still count the year from 1 January; changing this day renumbers nothing.'),
-                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. It is only kept here for now: the reports, the reconciliation letter, the late payment fee and the yearly document numbers still count the year from 1 January. Changing the day renumbers nothing and rewrites no document.'),
+                    'line' => lang('Reports count the year from this day, document numbers still from 1 January; changing it renumbers nothing.'),
+                    'more' => lang('The day your firm\'s financial year begins, as your accountant has it. The years of the reports, and the start the reconciliation letter and the late payment fee propose, follow it. The VAT report and quarters keep the calendar year, and the yearly document numbers still count from 1 January. Changing the day renumbers nothing and rewrites no document.'),
                 ),
             );
 

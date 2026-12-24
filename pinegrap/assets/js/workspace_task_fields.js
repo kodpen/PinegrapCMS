@@ -18,7 +18,11 @@
  *   PGWsTaskFields.filter(members, change)
  *     The control "Field" of the Board's Filter: a status, checkbox or
  *     person field and one value of it.
- *   PGWsTaskFields.open(channelId, changed)
+ *   PGWsTaskFields.follow(node, read)
+ *     What shows a task's fields says how it is read again: after a change
+ *     of a channel's fields, made here or in another tab of the browser,
+ *     read(channelIds) is called for as long as node is in the page.
+ *   PGWsTaskFields.open(channelId, closed)
  *     The window "Task fields": the count "4 of 10" in its head, a row a
  *     field (its type's tile, name, type, the switch "On the card", a "⋯"
  *     menu with Rename, Choices, Move up, Move down, Delete the field), and
@@ -77,6 +81,123 @@
 
         return node;
     }
+
+    // ── What is open follows a change of a channel's fields ──────────────
+
+    // Boards, lists, the open task and the conversation (follow()), each
+    // { node, read, seen, due }: due holds the channels changed since its
+    // last reading.
+    var followers = [];
+    var following = false;
+    var waiting = null;
+    var FOLLOW_KEY = 'ws-task-fields';
+    // How long a follower that is busy, or an answer that does not come,
+    // is waited for.
+    var FOLLOW_BUSY_MS = 1000;
+    var FOLLOW_LOST_MS = 20000;
+
+    // A follower whose node has left the page is forgotten.
+    function followersHere() {
+        followers = followers.filter(function (one) {
+            one.seen = one.seen || one.node.isConnected;
+
+            return one.node.isConnected || !one.seen;
+        });
+    }
+
+    // read(channelIds) answers a promise of its reading, or nothing when it
+    // has none to do. false, at once or by the promise, says a person is in
+    // the middle of something it would take away (a card in hand, an open
+    // form): it is asked again.
+    function follow(node, read) {
+        followersHere();
+        followers.push({ node: node, read: read, seen: node.isConnected, due: [] });
+    }
+
+    function followLater(one, channels) {
+        one.due = one.due.concat(channels.filter(function (id) { return one.due.indexOf(id) === -1; }));
+        waiting = waiting || setTimeout(followRound, FOLLOW_BUSY_MS);
+    }
+
+    // One round of readings at a time: the changes saved meanwhile are read
+    // together by the next one. A hidden tab reads when it is looked at.
+    function followRound() {
+        clearTimeout(waiting);
+        waiting = null;
+
+        if (following || document.hidden) {
+            return;
+        }
+
+        var asked = [];
+
+        followersHere();
+        followers.forEach(function (one) {
+            if (!one.due.length) {
+                return;
+            }
+
+            var channels = one.due;
+            var answer = null;
+
+            one.due = [];
+            answer = one.read(channels);
+
+            if (answer === false) {
+                followLater(one, channels);
+            } else if (answer) {
+                // What could not be read is read at the next change.
+                asked.push(answer.then(function (read) {
+                    if (read === false) {
+                        followLater(one, channels);
+                    }
+                }, function () {}));
+            }
+        });
+
+        if (!asked.length) {
+            return;
+        }
+
+        following = true;
+        Promise.race([Promise.all(asked), new Promise(function (done) { setTimeout(done, FOLLOW_LOST_MS); })]).then(function () {
+            following = false;
+
+            // What was busy is asked again by its own timer.
+            if (!waiting && followers.some(function (one) { return one.due.length > 0; })) {
+                followRound();
+            }
+        });
+    }
+
+    function fieldsChanged(channelId) {
+        followers.forEach(function (one) {
+            if (one.due.indexOf(channelId) === -1) {
+                one.due.push(channelId);
+            }
+        });
+        followRound();
+    }
+
+    // The person's other tabs hear it from the browser, with no request.
+    function tellTabs(channelId) {
+        try {
+            window.localStorage.setItem(FOLLOW_KEY, channelId + ':' + Date.now() + ':' + Math.random());
+        } catch (error) {
+            // Private mode or a full store: another tab follows when it is
+            // next read.
+        }
+    }
+
+    window.addEventListener('storage', function (event) {
+        var channelId = (event.key === FOLLOW_KEY) ? parseInt(event.newValue, 10) : 0;
+
+        if (channelId > 0) {
+            fieldsChanged(channelId);
+        }
+    });
+
+    document.addEventListener('visibilitychange', followRound);
 
     // ── The part "Fields" on the task page ───────────────────────────────
 
@@ -429,7 +550,7 @@
             edit.setAttribute('data-ws-tr-key', 'tf-edit');
             edit.addEventListener('click', function () {
                 parts.closePicker(true);
-                open(ctx.task.channel_id, function () { parts.refresh(ctx, { focus: 'tf-edit' }); });
+                open(ctx.task.channel_id, function () { parts.focusOn(ctx, 'tf-edit'); });
             });
             label.appendChild(edit);
         }
@@ -495,6 +616,7 @@
 
                 parts.closePicker(true);
                 parts.refresh(ctx, { saved: true, focus: made ? 'tf-' + made.id : '' });
+                tellTabs(Number(ctx.task.channel_id));
             });
         });
     }
@@ -631,7 +753,9 @@
         };
     }
 
-    function open(channelId, changed) {
+    // closed: called once the window has gone. What is open behind it was
+    // read again at each save.
+    function open(channelId, closed) {
         var k = kit();
 
         if (!k) {
@@ -645,7 +769,7 @@
         var count = k.el('span', 'pg-text-meta ws-tf-count');
         var close = k.el('button', 'btn-close');
         var body = k.el('div', 'dialog-body');
-        var state = { data: null, menu: null, dirty: false, renameStop: null };
+        var state = { data: null, menu: null, renameStop: null };
 
         node.tabIndex = -1;
         title.appendChild(document.createTextNode(t('tf_title') + ' '));
@@ -665,8 +789,8 @@
         pgUI.dialog.on(node, 'hidden', function () {
             node.remove();
 
-            if (state.dirty && changed) {
-                changed();
+            if (closed) {
+                closed();
             }
         }, { once: true });
 
@@ -695,9 +819,25 @@
             data.channel_id = channelId;
 
             return k.api(action, data).then(function (answer) {
-                state.dirty = state.dirty || (action !== 'ws_task_fields');
+                var active = document.activeElement;
+                var held = (active && body.contains(active)) ? active.closest('.ws-tf-row') : null;
+                var id = held ? held.getAttribute('data-ws-tf-field') : data.field_id;
+                var part = (held ? active.classList.contains('ws-tf-switch') : ('on_card' in data)) ? '.ws-tf-switch' : '.ws-tf-more';
+
                 state.data = answer;
                 draw();
+
+                // The control pressed was drawn anew: the keyboard stays on
+                // it, or goes to "Add a field" where its row is no more.
+                var row = id ? body.querySelector('[data-ws-tf-field="' + id + '"]') : null;
+                var next = row ? row.querySelector(part) : body.querySelector('.ws-tf-add');
+
+                if (next) {
+                    next.focus({ preventScroll: true });
+                }
+
+                fieldsChanged(Number(channelId));
+                tellTabs(Number(channelId));
 
                 return answer;
             });
@@ -1288,5 +1428,5 @@
         };
     }
 
-    window.PGWsTaskFields = { part: part, addForm: addForm, open: open, cardLine: cardLine, filter: filter, typedBox: typedBox };
+    window.PGWsTaskFields = { part: part, addForm: addForm, open: open, follow: follow, cardLine: cardLine, filter: filter, typedBox: typedBox };
 })();

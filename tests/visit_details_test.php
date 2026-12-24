@@ -59,7 +59,7 @@ function test_visit_details_erp_quarter_translated()
 	foreach (array('erp_profit.php', 'erp_vat_report.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(strpos($source, "' / Q'") !== false, $file . ': no English quarter abbreviation outside lang()');
-		pg_assert_contains('erp_profit_period_options($period)', $source, $file . ': quarter options from the shared builder');
+		pg_assert_contains('erp_profit_period_options($period', $source, $file . ': quarter options from the shared builder');
 	}
 
 	// The shared builder of the period picker names a quarter through lang().

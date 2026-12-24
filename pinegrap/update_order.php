@@ -410,12 +410,6 @@ function update_order($request) {
 
         // Allow mail-merge fields, like ^^order_number^^ to be put in the subject or body of email.
 
-        $fields = array();
-
-        $fields[] = array(
-            'name' => 'order_number',
-            'data' => $order['order_number']);
-
         // ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^ of the
         // addresses this save shipped, not of every address of the order.
         $shipped_ids = array();
@@ -428,7 +422,13 @@ function update_order($request) {
 
         // ^^pickup_place^^: where a pickup order is collected; the shipped
         // mail is also the one a pickup order gets when it is ready.
-        $fields = array_merge($fields, pg_shipment_mail_fields($shipped_ids), pg_stock_pickup_mail_fields($shipped_ids));
+        // Built in the language the customer ordered in.
+        $fields = function () use ($order, $shipped_ids) {
+            return array_merge(
+                array(array('name' => 'order_number', 'data' => $order['order_number'])),
+                pg_shipment_mail_fields($shipped_ids),
+                pg_stock_pickup_mail_fields($shipped_ids));
+        };
 
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',

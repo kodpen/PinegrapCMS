@@ -69,6 +69,8 @@ function test_variant_set_whole_pairs_in_one_shape()
 	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute' => 'Size'))), 'no option');
 	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute' => 'Size', 'option' => 'S'), array('attribute' => 'SIZE', 'option' => 'M'))), 'one attribute twice');
 	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute_id' => PG_VARIANT_WHOLE_NEW, 'option_id' => 1))), 'a stand-in id is no id to send');
+	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute_id' => 3, 'option_id' => 31.7))), 'a fraction is no id, never the whole number below it');
+	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute_id' => true, 'option_id' => 31))), 'a boolean is no id');
 	pg_assert_same(null, pg_variant_whole_pairs(array()), 'none');
 	pg_assert_same(null, pg_variant_whole_pairs(array(array('attribute' => str_repeat('a', 101), 'option' => 'S'))), 'longer than a name may be');
 }
