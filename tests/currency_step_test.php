@@ -857,3 +857,38 @@ function test_currency_step_cash_forecast_expense()
 	pg_assert_same(215946, erp_cash_forecast_expense_gross(array('amount' => '199950', 'currency' => 'JPY') + $row), 'an amount typed in hundredths');
 	pg_assert_same(199900, erp_cash_forecast_expense_gross(array('includes_tax' => '1', 'currency' => 'JPY') + $row), 'the tax is in it');
 }
+
+// Points turned into store credit and taken back: a card in whole units of
+// the shop's currency, and no more taken off it than whole units.
+function test_currency_step_points()
+{
+	pg_assert_same(array('value' => 33300, 'points' => 999), pg_credit_points_take(1000, 3, 0, 100), '1,000 points at 3 to the yen');
+	pg_assert_same(array('value' => 0, 'points' => 0), pg_credit_points_take(2, 3, 0, 100), 'under one yen');
+	pg_assert_same(3, pg_credit_points_minimum(3, 0, 100), 'the fewest points that give one yen');
+	pg_assert_same(303, pg_credit_points_minimum(3, 10050, 100), 'a smallest conversion of 100.50 is reached by 101 yen');
+	pg_assert_same('small', pg_credit_points_check(2, 10, 3, 0, 100));
+
+	pg_assert_same(array('points' => 0, 'short' => 999, 'value' => 33300), pg_credit_points_take_back_plan(0, 999, 3, 100), 'what the conversion gave');
+	pg_assert_same(300, pg_credit_points_take_back_plan(0, 7, 3, 100)['value'], '2.33 yen is 3: rounded up, as in hundredths');
+	pg_assert_same(7, pg_credit_points_of_cut(pg_credit_points_take_back_plan(0, 7, 3, 100), 300, 3));
+
+	foreach (array(200, 3, 0.3333, 7, 10) as $rate) {
+		foreach (array(13, 99, 5000) as $points) {
+			$take = pg_credit_points_take($points, $rate, 0, 100);
+			pg_assert_same(0, $take['value'] % 100);
+			pg_assert_true(pg_credit_points_take_back_plan(0, $take['points'], $rate, 100)['value'] >= $take['value'], $rate . ', ' . $points);
+		}
+	}
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		$step = pg_currency_minor_step($code);
+		pg_assert_same(array('value' => 33333, 'points' => 1000), pg_credit_points_take(1000, 3, 0, $step), $code);
+		pg_assert_same(234, pg_credit_points_take_back_plan(0, 7, 3, $step)['value'], $code);
+	}
+
+	// Each caller counts in the shop's currency; a take-back leaves a card
+	// given in hundredths before in hundredths.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php');
+	pg_assert_same(4, substr_count($source, "\$settings['smallest'], pg_shop_money_step())"));
+	pg_assert_contains("pg_money_step_kept(pg_shop_money_step(), array_column(\$cards, 'balance'))", $source);
+}
