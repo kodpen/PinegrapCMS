@@ -14,12 +14,15 @@ description: The Site API and MCP put a receipt's open money on invoices, take a
 - Architect (2026-12-24), issue #19869: they are bookkeeping. No till and no money moves; they say which invoice money already received pays. The rule of 2026-12-11 closes what moves money (`api/api-moves-money-path.md`). The scope is `erp_cash:write` and the owner needs the ERP cash right.
 
 ## What does a list do when one line is refused?
-- Nothing is written: every line is judged under the locks before the first write, and all are written in one transaction. The refusal names the line (`allocations.1.amount`). The screen saves line by line instead, as a person sees which line stayed.
+- Nothing is written: every line is judged under the locks before the first write, and all are written in one transaction. The refusal names the line (`allocations[1].amount`). The screen saves line by line instead, as a person sees which line stayed.
 - The locks are taken for the whole list at once, in the order of `erp-lock-order.md`; line by line, the second invoice would be locked after the account.
 
 ## What does the answer name?
 - `receipts` (each with `unallocated`, what is still open on it), `invoices` (`open`, `over_allocated`, `status`, `currency`) and `orders_waiting`, the orders that wait for their payment again.
 - `unallocated` is also in every read of a receipt; 0 for a cancelled one and for a bounced cheque's, as the screen shows it.
+
+## Which amount does free-over-allocated take?
+- The figure that can be freed now. It is `over_allocated`, less the part standing on a receipt of the closed period; any other amount is refused and the refusal names the figure, as the screen's question carries the one it showed.
 
 ## What is refused?
 - A draft, a return, another account's invoice, another currency, a closed invoice, a cancelled receipt, a bounced cheque, more than is open on either side: the screen's sentences.

@@ -1304,6 +1304,31 @@ function erp_api_receipt_settlements($ledger_ids)
     return $out;
 }
 
+/**
+ * What a receipt still holds that no invoice took, as its screen shows it: 0
+ * for a cancelled one and for a bounced cheque's, whose movements cancel each
+ * other out. The cheque is looked up only where one can stand.
+ *
+ * @param array $row          erp_api_receipt_row()
+ * @param array $settlements  Its rows from erp_api_receipt_settlements()
+ * @return int
+ */
+function erp_api_receipt_unallocated($row, $settlements)
+{
+    $open = (int) $row['amount'] - array_sum(array_column($settlements, 'amount'));
+
+    if (((int) ($row['reversal_id'] ?? 0) > 0) || ((int) ($row['ledger_id'] ?? 0) <= 0) || ($open <= 0)) {
+        return 0;
+    }
+
+    if (in_array((string) $row['payment_method'], array('cheque', 'other'), true)
+        && (erp_cheque_allocation_refusal(erp_cheque_for_cash((int) $row['id'])) !== '')) {
+        return 0;
+    }
+
+    return $open;
+}
+
 function erp_api_receipt_present($row, $settlements)
 {
     return array(
@@ -1322,6 +1347,7 @@ function erp_api_receipt_present($row, $settlements)
         'description' => (string) $row['description'],
         'cancelled' => ((int) ($row['reversal_id'] ?? 0) > 0),
         'settlements' => $settlements,
+        'unallocated' => api_money(erp_api_receipt_unallocated($row, $settlements)),
         'created_at' => api_time($row['created_at']),
     );
 }
@@ -1350,6 +1376,7 @@ function erp_api_receipt_schema()
             'amount' => 'integer',
             'over_allocated' => 'integer',
         )),
+        'unallocated' => 'integer',
         'created_at' => 'datetime?',
     );
 }

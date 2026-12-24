@@ -50,6 +50,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_cash.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_allocations.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_order_profit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_purchase_orders.php');
@@ -227,6 +228,7 @@ function erp_openapi_objects()
         'ErpInvoice' => 'erp_api_invoice_schema',
         'ErpInvoiceRecurrence' => 'erp_api_invoice_recurrence_schema',
         'ErpReceipt' => 'erp_api_receipt_schema',
+        'ErpAllocation' => 'erp_api_allocation_schema',
         'ErpCashAccount' => 'erp_api_cash_account_schema',
         'ErpWaybill' => 'erp_api_waybill_schema',
         'ErpDocument' => 'erp_api_document_schema',
@@ -685,6 +687,23 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.invoices.free_over_allocated',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/free-over-allocated',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_invoices_free_over_allocated',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Free the money a return left on an invoice',
+            'description' => 'After a return an invoice can hold more money than it still asks for: its over_allocated. This lowers the allocations by it, so the money is unallocated on its receipts again. No till moves and no money is paid back. amount must be what can be freed now, or 422 validation_failed names that figure: the part standing on a receipt of the locked period stays. 422 period_locked when all of it does. The answer shows what is open on each receipt and on the invoice. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'amount', 'in' => 'body', 'type' => 'money', 'min' => 1, 'required' => true, 'description' => 'Minor units of the invoice currency: over_allocated of the invoice, or of the receipt\'s settlement with receipt_id.'),
+                array('name' => 'receipt_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Free only this receipt\'s part.'),
+            ),
+        ),
+
+        array(
             'id' => 'erp.invoices.return',
             'method' => 'POST',
             'path' => '/erp/invoices/{id}/returns',
@@ -868,6 +887,42 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'Why it is cancelled: a bank line posted twice, the wrong account.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.allocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/allocate',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_allocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Put a recorded receipt on invoices',
+            'description' => 'Says which open invoices a receipt or payment already recorded pays: its unallocated money is put on each invoice listed, all of them or none. No till moves. An invoice must be issued, open, of the same account and in the receipt\'s currency, a sales invoice for a collection and a purchase invoice for a payment; no amount may pass what the invoice is short of or the receipt has left. A refusal names the line, as in allocations[1].amount. The answer shows what stays open on the receipt and each invoice. The owner must hold the ERP cash right.',
+            'details' => 'An amount comes on top of what the receipt already holds on that invoice. A cancelled receipt and one of a bounced cheque are refused. Use it for one payment over several invoices, or for money that came before its invoice.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'allocations', 'in' => 'body', 'type' => 'list', 'max_items' => ERP_API_ALLOCATIONS_MAX, 'required' => true, 'of' => array(
+                    'invoice_id' => 'integer',
+                    'amount' => 'integer',
+                ), 'description' => 'One or more of {invoice_id, amount}, amount in minor units of the receipt currency; each invoice once.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.receipts.unallocate',
+            'method' => 'POST',
+            'path' => '/erp/receipts/{id}/unallocate',
+            'scope' => 'erp_cash:write',
+            'handler' => 'erp_api_receipts_unallocate',
+            'dry_run' => true,
+            'returns' => 'ErpAllocation',
+            'summary' => 'Take a receipt off an invoice',
+            'description' => 'Removes the receipt\'s allocation to one invoice: the money is unallocated on the receipt again and the invoice is open by that amount. The receipt itself stays and no till moves. orders_waiting lists the store orders that wait for their payment again because of it. 422 validation_failed when the receipt is not on that invoice or the invoice is cancelled; 422 period_locked when the receipt is dated in the locked period. The owner must hold the ERP cash right.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The invoice to take the receipt off, from its settlements.'),
             ),
         ),
 
