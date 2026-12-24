@@ -1299,6 +1299,7 @@
     "Lines 12 and 40 stop at the museum gate.": "12 ve 40 numaralı hatlar müze kapısında durur.",
     "Lines 8 and 21 stop in front of the theatre.": "8 ve 21 numaralı hatlar tiyatronun önünde durur.",
     "Lines filled from the template {var:1}.": "Satırlar {var:1} şablonundan dolduruldu.",
+    "Lines in the file": "Dosyadaki satırlar",
     "Lines kept {var:1} year{suffix:1}": "Satırlar {var:1} yıl saklanır",
     "Lines of Code": "Kod Satırı",
     "Lines of open carts": "Açık sepetlerin satırları",

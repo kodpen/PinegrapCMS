@@ -1948,6 +1948,7 @@
     "{var:1} line(s) are of products no purchase invoice has given a cost yet, so their cost counts as nothing and their profit is overstated.": "{var:1} satır, henüz hiçbir alış faturasıyla maliyeti oluşmamış ürünlere ait; maliyetleri sıfır sayıldığı için kârları olduğundan yüksek görünür.",
     "{var:1} line(s) could not be used:": "{var:1} satır kullanılamadı:",
     "{var:1} line(s) matched to the books.": "{var:1} satır defterle eşleştirildi.",
+    "{var:1} line(s) of the file were left as they are: {var:2}": "Dosyanın {var:1} satırı olduğu gibi bırakıldı: {var:2}",
     "{var:1} line(s) recorded as suggested; {var:2} could not be.": "{var:1} satır önerildiği gibi kaydedildi; {var:2} satır kaydedilemedi.",
     "{var:1} line(s) recorded as suggested; {var:2} could not be: {var:3}": "{var:1} satır önerildiği gibi kaydedildi; {var:2} satır kaydedilemedi: {var:3}",
     "{var:1} line(s) skipped because their expiry has passed.": "Bitiş zamanı geçtiği için {var:1} satır atlandı.",
