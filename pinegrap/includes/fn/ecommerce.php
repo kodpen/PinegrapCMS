@@ -453,12 +453,18 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
     $query = "SELECT
             id,
             name,
+            short_description,
             price,
             shippable,
             selection_type,
             submit_form,
             form,
-            gift_card
+            form_quantity_type,
+            gift_card,
+            maximum_quantity,
+            inventory,
+            inventory_quantity,
+            backorder
         FROM products
         WHERE
             (id = ?)
@@ -499,12 +505,13 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $product_id, (string) $ship_to_id, (string) $calendar_event_id, (string) $recurrence_number)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
     }
-    // A gift card line issues one card per unit up to a limit; a line over it
-    // would be charged for cards it never issues, so the add is refused and
-    // the caller shows pg_gift_card_line_quantity_error().
-    if (($product['gift_card'] == 1) && ($product['selection_type'] != 'donation')
-        && !pg_gift_card_line_quantity_allowed((int) ($row['quantity'] ?? 0) + (int) $quantity)) {
-        pg_gift_card_quantity_refusal(true);
+    // A gift card line issues one card per unit and a product form asked per
+    // piece is asked up to a limit; a line over it would be charged for cards
+    // it never issues or pieces nobody was asked about, so the add is refused
+    // and the caller shows pg_line_quantity_refusal_take().
+    $refusal = pg_line_quantity_refusal_text($product, (int) ($row['quantity'] ?? 0) + (int) $quantity, 'cart');
+    if ($refusal !== '') {
+        pg_line_quantity_refusal($refusal);
         return false;
     }
     // The add is accepted: create the recipient (or get it again) and put
@@ -14202,12 +14209,19 @@ function get_protected_shipping_method_filter()
  *                                 (default): nobody can be asked (a customer's
  *                                 own cancel), so the order is cancelled and
  *                                 its payment left to the operator.
+ * @param bool|null $cancel_booking whether the booking whose deposit the
+ *                                 order is goes with it
+ *                                 (pg_booking_deposit_order_cancelled()):
+ *                                 TRUE and FALSE are the person's answer.
+ *                                 NULL (default): nobody was asked, so it
+ *                                 stays and its staff member is told.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
- *               cancelled) and 'kept'
+ *               cancelled) and 'kept', and 'booking' => what became of the
+ *               booking, null for an order that is no booking's deposit
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
 {
     $order_id = (int) $order_id;
 
@@ -14216,7 +14230,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14279,7 +14293,7 @@ function pg_order_cancel_reason_text($reason)
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14533,6 +14547,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── The booking whose deposit the order holds ───────────────────────
+    // Cancelled with it when the person said so; with nobody asked it stays
+    // and its staff member is told. A restore does not book it again.
+    $booking_result = pg_booking_deposit_order_cancelled($order_id, $order_log_number, $cancel_booking, $user_id);
+
     // ── Put the order's stock back ─────────────────────────────────────
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
@@ -14695,6 +14714,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
         'subscriptions'  => $subscriptions,
+        'booking'        => $booking_result,
     );
 }
 

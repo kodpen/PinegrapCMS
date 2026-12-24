@@ -5,7 +5,7 @@ module: shipping_import, order_ship_mark, shipping
 ---
 
 ## What does a row do that names a bought label's number?
-- A label records its parcel silently (`source` carrier, lines unshipped, customer not told). A row of Import Tracking Numbers with that number (case and spaces ignored) reports the parcel as sent: the lines are counted (`pg_shipping_sent_items_read()`), today is the ship date where there is none, and the customer gets one shipping e-mail while the switch is on. The row answers "Marked as sent".
+- A label records its parcel silently (`source` carrier, lines unshipped, customer not told). A row of Import Tracking Numbers with that number (case, spaces and hyphens ignored) reports the parcel as sent: the lines are counted (`pg_shipping_sent_items_read()`), today is the ship date where there is none, and the customer gets one shipping e-mail while the switch is on. The row answers "Marked as sent".
 - Whether it is news is `pg_order_ship_report_new()`, the rule of POST /orders/{id}/shipment. Before #19542 the row was "Already on the order", nothing was written and the order stayed Unshipped.
 
 ## How does a second upload know?

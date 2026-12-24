@@ -353,14 +353,15 @@ $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', l
 // secrets and the other stored secrets. The switch keeps its post name;
 // security.save.php makes the key and seals again with it what the re-seal
 // registry lists. prep.php lists under the switch what is carried over and
-// what is lost; the save requires the confirmation box under the second list.
+// what is lost, and counts the links that stop working; the save requires the
+// confirmation box under them.
 $security_parts['encryption'] = array('html' => $security_card('pgset-encryption', lang('Encryption key'), '
                     <div class="col-12">
                         <div class="d-flex align-items-center gap-3">
                             <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_reset_encryption_key_disabled . ' id="ecommerce_reset_encryption_key" name="ecommerce_reset_encryption_key" aria-describedby="ecommerce_reset_encryption_key_help"/>
                             <label class="pg-text-2" for="ecommerce_reset_encryption_key">' . lang('Reset the encryption key') . '</label>
                         </div>
-                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . ' ' . lang('Links already sent and codes already printed stop working, the codes of certificates among them.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
+                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . ' ' . lang('Links already sent and codes already printed stop working, the codes of certificates among them.') . ' ' . lang('The new link of a booking or a volunteer is in their next reminder or in My Account.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
                     </div>'))
     + pg_security_fold_encryption(pg_encryption_key_own() !== '', extension_loaded('openssl'));
 
