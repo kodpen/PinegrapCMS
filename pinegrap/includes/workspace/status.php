@@ -667,8 +667,82 @@ function ws_checkin_can_answer($can_post, $message_id, $floor)
 }
 
 /**
+ * Who among these people is on leave today: a whole-day leave on the plan
+ * that applies to them (their own, their department's, the company's) or
+ * their "I am away" days, in their own time zone (mail_away.php). An hour
+ * off is no leave. Pure.
+ *
+ * @param int[]    $user_ids
+ * @param array[]  $events      ws_events_between() of today
+ * @param string   $today       the site's today, Y-m-d
+ * @param callable $departments function (int $id): int[]
+ * @param int[]    $mail_away   ws_mail_away_now_ids() of them
+ * @return int[]
+ */
+function ws_on_leave_of($user_ids, $events, $today, $departments, $mail_away)
+{
+    $leaves = array_filter((array) $events, function ($event) {
+        return ((string) ($event['kind'] ?? '') === 'leave') && !empty($event['all_day']);
+    });
+    $out = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        $user_id = (int) $user_id;
+
+        if (in_array($user_id, (array) $mail_away, true)
+            || ($leaves && ws_plan_off_days($leaves, $user_id, $departments($user_id), $today, $today))) {
+            $out[] = $user_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * ws_on_leave_of() on what the site keeps now. A guest is told of nobody's
+ * leave: for them everybody is waited for alike.
+ *
+ * @param int[] $user_ids
+ * @param array $viewer the reader
+ * @return int[]
+ */
+function ws_on_leave_ids($user_ids, $viewer)
+{
+    $user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+    if (!$user_ids || ((int) ($viewer['guest_id'] ?? 0) > 0)) {
+        return array();
+    }
+
+    $today = date('Y-m-d');
+
+    return ws_on_leave_of($user_ids, ws_events_between($today, $today), $today, 'ws_user_department_ids',
+        function_exists('ws_mail_away_now_ids') ? ws_mail_away_now_ids($user_ids) : array());
+}
+
+/**
+ * The people of a check-in still to answer, in two: those it waits for, and
+ * those on leave, who are named but hold nothing open. Pure.
+ *
+ * @param array $still    user id => name
+ * @param int[] $on_leave ws_on_leave_ids()
+ * @return array waiting, on_leave (names)
+ */
+function ws_checkin_still($still, $on_leave)
+{
+    $out = array('waiting' => array(), 'on_leave' => array());
+
+    foreach ((array) $still as $user_id => $name) {
+        $out[in_array((int) $user_id, (array) $on_leave, true) ? 'on_leave' : 'waiting'][] = (string) $name;
+    }
+
+    return $out;
+}
+
+/**
  * The cards under the messages of a page: a status update's state, or a
- * check-in with its answers and the people of the channel still to answer.
+ * check-in with its answers and the people of the channel still to answer,
+ * those on leave today apart (on_leave) and not counted in its total.
  *
  * @param array $viewer
  * @param int[] $message_ids
@@ -720,6 +794,8 @@ function ws_status_cards_map($viewer, $message_ids)
     // A disabled account stays in the channel but answers nothing: waited
     // for, it kept the check-in from ever being complete.
     $disabled = ws_disabled_ids($user_ids);
+    // Somebody on leave is named so, and holds the check-in open for nobody.
+    $on_leave = ws_on_leave_ids($members ? array_merge(...array_values($members)) : array(), $viewer);
     $can_post = array();
 
     foreach ($checkins as $checkin) {
@@ -749,13 +825,15 @@ function ws_status_cards_map($viewer, $message_ids)
             );
         }
 
-        $waiting = array();
+        $still = array();
 
         foreach ($members[$channel_id] as $user_id) {
             if (!isset($answered[$user_id]) && !in_array($user_id, $disabled, true) && isset($people[$user_id]) && empty($people[$user_id]['gone'])) {
-                $waiting[] = (string) $people[$user_id]['name'];
+                $still[$user_id] = (string) $people[$user_id]['name'];
             }
         }
+
+        $still = ws_checkin_still($still, $on_leave);
 
         if (!isset($can_post[$channel_id])) {
             $channel = ws_channel($channel_id);
@@ -767,9 +845,10 @@ function ws_status_cards_map($viewer, $message_ids)
             'id'         => $id,
             'question'   => (string) $checkin['question'],
             'answers'    => $list,
-            'waiting'    => $waiting,
+            'waiting'    => $still['waiting'],
+            'on_leave'   => $still['on_leave'],
             'count'      => count($list),
-            'total'      => count($list) + count($waiting),
+            'total'      => count($list) + count($still['waiting']),
             'mine'       => $mine,
             // Not in an earlier version of a cleared conversation, which
             // ws_checkin_answer_check() refuses.
@@ -907,6 +986,9 @@ function ws_status_js_strings()
         'ci_card'          => lang('Check-in'),
         'ci_count'         => ws_js_template('{var:1} of {var:2} answered', 2),
         'ci_waiting'       => ws_js_template('Still to answer: {var:1}', 1),
+        // Only people on leave are left: nothing is waited for.
+        'ci_left'          => ws_js_template('Not answered: {var:1}', 1),
+        'ci_on_leave'      => ws_js_template('{var:1} (on leave)', 1),
         'ci_answer'        => lang('Your answer'),
         'ci_send'          => lang('Answer'),
         'ci_change'        => lang('Change my answer'),

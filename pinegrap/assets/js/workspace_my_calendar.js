@@ -892,6 +892,11 @@
             lock.appendChild(lockText);
             body.appendChild(lock);
 
+            // The person's "I am away" days: the automatic answer follows them.
+            if (plan && plan.away) {
+                body.appendChild(el('p', 'ws-plan-away pg-text-meta', s('plan_away')));
+            }
+
             // A plan made from a mail: a quiet line with its subject opening
             // the conversation, sent only to a reader who may read it.
             if (plan && plan.mail && h.cfg.urls.mail) {
@@ -1185,7 +1190,7 @@
             if (plan) {
                 var remove = part.remove(s('delete'));
                 remove.addEventListener('click', function () {
-                    (series ? askTimes(s('repeat_delete_q'), s('delete'), true) : h.ask(s('plan_delete_q'), s('delete'), true)).then(function (yes) {
+                    (series ? askTimes(s('repeat_delete_q'), s('delete'), true) : h.ask(s(plan.away ? 'plan_delete_away_q' : 'plan_delete_q'), s('delete'), true)).then(function (yes) {
                         if (!yes) {
                             return;
                         }
