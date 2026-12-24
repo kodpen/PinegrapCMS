@@ -3190,8 +3190,7 @@ function erp_api_stock_levels($params)
     }
 
     if (isset($params['search']) && ($params['search'] !== '')) {
-        $search = escape(escape_like($params['search']));
-        $where[] = "(p.name LIKE '%" . $search . "%' OR p.short_description LIKE '%" . $search . "%')";
+        $where[] = pg_product_search_sql($params['search'], 'p');
     }
 
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";

@@ -74,18 +74,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_catalog_listing_search_sql($search_query, array $columns, $charset)
 {
-    $where = pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset);
-
-    // The placeholders are the only "?" of the condition: the columns are
-    // trusted names and the values are not in it yet.
-    $pieces = explode('?', $where['sql']);
-    $sql = array_shift($pieces);
-
-    foreach ($pieces as $index => $piece) {
-        $sql .= "'" . e(isset($where['params'][$index]) ? (string) $where['params'][$index] : '') . "'" . $piece;
-    }
-
-    return $sql;
+    return pg_list_search_filled(pg_list_search_where(array((string) $search_query), $columns, array(), (string) $charset));
 }
 
 /**
@@ -2180,20 +2169,17 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // LIKE under utf8mb4_unicode_ci keeps ı apart, so "LAMBASI" missed
         // "Masa Lambası".
         $_pg_search_charset = pg_list_search_connection_charset();
-        $extra_conditions .= " AND (
-              " . pg_catalog_listing_search_sql($search_query, array(
-                  'products.name', 'products.short_description', 'products.full_description', 'products.details',
-                  'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
-              ), $_pg_search_charset) . "
-           OR EXISTS (
-                SELECT 1
-                FROM products_attributes_xref _pas
-                INNER JOIN product_attribute_options _pao
-                  ON _pao.id = _pas.option_id
-                WHERE _pas.product_id = products.id
-                  AND " . pg_catalog_listing_search_sql($search_query, array('_pao.label'), $_pg_search_charset) . "
-              )
-        ) ";
+        $_pg_search_columns = array_merge(array(
+            'products.name', 'products.short_description', 'products.full_description', 'products.details',
+            'products.keywords', 'products.meta_keywords', 'products.meta_description', 'products.address_name',
+        ), pg_product_search_columns('site'), pg_product_search_columns('options'));
+        $extra_conditions .= ' AND ' . pg_list_search_filled(pg_product_search_where($search_query, $_pg_search_columns, $_pg_search_charset)) . ' ';
+
+        // The products holding the whole text stand above those holding only
+        // its words, unless the visitor chose a sort.
+        if (($sort_url_key === '') && pg_product_search_words($search_query)) {
+            $order_by_sql = '(CASE WHEN ' . pg_catalog_listing_search_sql($search_query, $_pg_search_columns, $_pg_search_charset) . ' THEN 0 ELSE 1 END), ' . $order_by_sql;
+        }
     }
     if ($pmin_param !== null || $pmax_param !== null) {
         // The visitor types the range in the currency the prices are shown
