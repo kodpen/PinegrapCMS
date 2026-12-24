@@ -7322,6 +7322,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     // Items that open a page a signed-out visitor may not read are teasers,
     // whoever asks: no description and no media.
     $teaser = pg_sw_feed_teaser_access(pg_sw_feed_page_access($pick['detail_page_id']));
+    // The page cache keeps no such feed, nor one whose filters (the detail
+    // page's among them) compare a field with the viewer.
+    if ($teaser) pg_page_cache_personal('teaser');
+    if (pg_sw_filters_compare_viewer($pick['filters'])) pg_page_cache_personal('viewer');
 
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().

@@ -680,8 +680,17 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	// else if rss is being requested, first verify that RSS needs to be outputted, and then output RSS if all conditions are met
 	
 }
+// While the page cache is on, a public feed kept a moment ago is sent as it
+// is (includes/fn/page_cache.php).
+else if (isset($_GET['rss']) && ($_GET['rss'] == 'true') && ($pg_feed_kept = pg_page_cache_feed_read($access_control_type)))
+{
+	header('Content-type: application/rss+xml; charset=UTF-8');
+	$content = $pg_feed_kept['body'];
+	$pg_feed_newest = $pg_feed_kept['newest'];
+}
 else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 {
+	$pg_feed_built = true;
 	// init variables for XML
 	$output_google_declaration = '';
 	$output_channel_title = '';
@@ -874,6 +883,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 			$form_item_view_page_id = $row['form_item_view_page_id'];
 			$form_item_view_page_name = $row['form_item_view_page_name'];
 			$form_item_view_page_comments = $row['form_item_view_page_comments'];
+			// A list of the viewer's own records is kept for nobody.
+			if ($viewer_filter == 1)
+			{
+				pg_page_cache_personal('viewer');
+			}
 			// determine if there are any RSS fields for the custom form
 			$query = "SELECT COUNT(*) FROM form_fields WHERE (page_id = ?) AND (rss_field != '')";
 			$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
@@ -905,6 +919,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// Items that open a detail page a signed-out visitor may not read are
 				// teasers, whoever asks: no description and no media.
 				$rss_teaser = ($form_item_view_page_id != '') && pg_sw_feed_teaser_access(pg_sw_feed_page_access($form_item_view_page_id));
+				if ($rss_teaser)
+				{
+					pg_page_cache_personal('teaser');
+				}
 				// prepare form item view page id that will be used for joining tables for comments later
 				$form_item_view_page_id_for_comments = 0;
 				// if comments are enabled for form item view page, then store id
@@ -1022,6 +1040,11 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                             ORDER BY form_field_id ASC";
 					$result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
 					$filters = mysqli_fetch_items($result);
+					// So is one whose filter compares a field with the viewer.
+					if (array_intersect(array('viewer', 'viewers email address'), array_column($filters, 'dynamic_value')))
+					{
+						pg_page_cache_personal('viewer');
+					}
 					// A filter that cannot be applied closes the list: its feed has no item.
 					$filters_closed = pg_form_list_view_filters_closed($filters, $custom_fields, $standard_fields);
 					if ($filters_closed)
@@ -3325,11 +3348,12 @@ else
 // language the language attributes and the directory prefix on every link
 // to a page (includes/fn/translate.php). Before the asset stamp, so a link
 // it rewrites is stamped like any other.
-if (function_exists('pg_tr_finalize')) {
+// A kept feed went through both before it was kept.
+if (function_exists('pg_tr_finalize') && empty($pg_feed_kept)) {
 	$content = pg_tr_finalize($content);
 }
 
-if (function_exists('pg_version_assets')) {
+if (function_exists('pg_version_assets') && empty($pg_feed_kept)) {
 	$content = pg_version_assets($content);
 }
 
@@ -3430,6 +3454,16 @@ if (!empty($pg_experiment_deferred)) {
 	$content = pg_page_cache_beacon_inject($content, $pg_experiment_beacon,
 		pg_page_cache_beacon_sign($pg_experiment_beacon, (string) ENCRYPTION_KEY),
 		PATH . SOFTWARE_DIRECTORY . '/page_view.php');
+}
+
+// A feed built now is kept for the next readers, when each of them gets the
+// same one (includes/fn/page_cache.php).
+if (!empty($pg_feed_built)) {
+	pg_page_cache_feed_store($content, isset($pg_feed_newest) ? $pg_feed_newest : null, $page_id, $pg_page_stored_name,
+		$access_control_type, !empty($_pg_rss_list));
+}
+elseif (!empty($pg_feed_kept)) {
+	header('X-Pinegrap-Cache: hit');
 }
 
 // A feed answered to a reader who is not signed in carries its validators,
