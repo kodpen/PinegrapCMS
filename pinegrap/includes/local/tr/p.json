@@ -2317,6 +2317,7 @@
     "Please select the date & time when you want the comment to be published.": "Lütfen yorumun yayınlanmasını istediğiniz tarih ve saati seçin.",
     "Please select the date & time when you want the {var:1} to be published.": "Lütfen {var:1} için yayınlanmasını istediğiniz tarih ve saati seçin.",
     "Please select the folder the uploaded files go into.": "Lütfen yüklenen dosyaların gideceği klasörü seçin.",
+    "Please select what to summarize by from the list.": "Lütfen özetleme ölçütünü listeden seçin.",
     "Please select whether you want to upgrade the existing site or replace the existing site with a new site.": "Lütfen mevcut siteyi yükseltmek mi yoksa mevcut siteyi yeni bir siteyle değiştirmek mi istediğinizi seçin.",
     "Please send it back within 14 days.": "Lütfen 14 gün içinde geri gönderin.",
     "Please send the invoice to our finance team at finance@example.com.": "Lütfen faturayı finance@example.com adresinden finans ekibimize gönderin.",
