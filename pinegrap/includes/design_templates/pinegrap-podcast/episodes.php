@@ -263,6 +263,9 @@ $episode_widgets['episode_detail'] = array(
         'custom_form_page_id' => '{{tab:episode_new}}',
         'access_control'      => 'public',
         'not_found_message'   => $episode_not_found,
+        // As the lists: an episode dated ahead waits for its day here too,
+        // and its recording with it.
+        'filters'             => array($episode_out),
     ),
     'tree'   => $widget_root(array(
         $container(array(
