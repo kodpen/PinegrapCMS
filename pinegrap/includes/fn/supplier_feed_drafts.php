@@ -21,7 +21,7 @@
  * makes nothing twice, and a draft a person deleted marks its item dismissed
  * (supplier_feed_sync.php): no draft is made from it again.
  *
- * Pictures are fetched through pg_curl_run() with the address check (no
+ * Pictures are fetched through pg_import_media_get() with the address check (no
  * address inside the network, the address pinned), the cap of one upload,
  * and stored by pg_file_store_upload().
  *
