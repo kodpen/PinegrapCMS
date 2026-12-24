@@ -566,6 +566,7 @@ function pg_import_squarespace_product($rows, $line)
             'stock'      => pg_import_squarespace_stock($row),
             'images'     => array(),
             'options'    => $options,
+            'barcode'    => (string) ($row['gtin'] ?? ''),
             'error'      => '',
         ) + pg_import_squarespace_measures($row);
 
@@ -611,6 +612,7 @@ function pg_import_squarespace_product($rows, $line)
         'length_figure' => $base['length_figure'],
         'width_figure'  => $base['width_figure'],
         'height_figure' => $base['height_figure'],
+        'barcode'       => $base['barcode'],
         'addresses'     => pg_import_squarespace_product_addresses($first['product page'] ?? '', $url),
         'axes'          => array(),
         'variants'      => array(),
