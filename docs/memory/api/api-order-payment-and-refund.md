@@ -23,6 +23,8 @@ module: order_refund_processed
 - The gift cards' part and the order's own payment are two presses on the screen. Without `part` (422) a repeat of the first call would record the transfer nobody reported.
 - The route passes the part to `pg_order_record_payment()` as `$only`: when a press on the screen recorded that part since the read, the writer records nothing.
 
+- View Order's form posts the part it asked about (`payment_part`). When the order waits for another one by now, `pg_order_payment_shown_refusal()` records nothing and says so; before, a page left open recorded the transfer in place of the gift cards' part. A page without the field goes on only while one payment waits.
+
 ## What keeps two calls apart?
 - The writers' own guarded UPDATEs (`paid_at = 0`, the short amount read, the owing refund states). The payment route also takes the order's cancel lock (`pg_order_cancel_lock()`), so no payment is recorded on an order being cancelled; 409 `order_busy` when it cannot be had.
 
