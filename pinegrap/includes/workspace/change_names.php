@@ -21,7 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Does an applied proposal's decision leave a kind's values out? A contact's
  * and a booking's are a customer's personal data (name, e-mail address,
- * phones), a current account's its tax number, phone and credit limit, and the decision is read by every member of the channel, also
+ * phones), a current account's its tax number, phone and credit limit, a
+ * person's own plan's what only they read, and the decision is read by every member of the channel, also
  * those without the right to see them; ws_quick_create_save() names a
  * contact by its tag alone as well. Pure.
  *
@@ -30,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_change_decision_private($type)
 {
-    return in_array((string) $type, array('contact', 'booking', 'erp_account'), true);
+    return in_array((string) $type, array('contact', 'booking', 'erp_account', 'own_plan'), true);
 }
 
 /**
@@ -162,6 +163,11 @@ function ws_change_sees($viewer, $type, $right, $row)
         return false;
     }
 
+    // A person's own plan: the person it was drafted for, nobody else.
+    if ((string) $type === 'own_plan') {
+        return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
+    }
+
     // An e-mail conversation: whoever reads the channel it is kept in.
     if ((string) $type === 'mail_state') {
         return ws_ai_mk_sees($viewer, (int) $row['record_id']);
@@ -207,7 +213,7 @@ function ws_change_decision_name($kind, $type, $name, $record_id, $label = '')
         return '“' . $name . '” (' . $kind['label'] . ')';
     }
 
-    // The person's own status and quiet hours are one of each, not numbered;
+    // The person's own status, quiet hours and plans are not numbered;
     // an e-mail conversation's number means nothing to a person.
     $numbered = ((int) $record_id > 0) && ((string) $type !== 'mail_state') && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
 
@@ -235,7 +241,7 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
         return ws_ai_bk_named($viewer, $type, $record, $channel);
     }
 
-    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state'), true)) {
+    if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state', 'own_plan'), true)) {
         return true;
     }
 
@@ -305,7 +311,7 @@ function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id
     }
 
     $name = ($named && !ws_change_decision_private($type)) ? ws_change_record_name($type, (array) $record, $kind) : '';
-    $tag = $kind['label'] . ' #' . (int) $record_id;
+    $tag = $kind['label'] . (in_array((string) $type, ws_ai_pk_own_kinds(), true) ? '' : ' #' . (int) $record_id);
 
     return ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 }
@@ -425,6 +431,10 @@ function ws_change_reader_name($viewer, $type, $id)
 
         case 'mail_state':
             $record = ws_ai_mk_sees($viewer, $id) ? ws_change_record($type, $id) : null;
+            break;
+
+        case 'own_plan':
+            $record = ws_personal_plan((int) ($viewer['id'] ?? 0), $id);
             break;
 
         case 'table_row':

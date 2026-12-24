@@ -143,6 +143,7 @@ function test_ws_personal_plans_api_scopes()
 		'id' => 1, 'title' => '', 'note' => '', 'start' => '', 'end' => '', 'start_time' => '', 'end_time' => '',
 		'all_day' => false, 'remind' => '', 'visibility' => '', 'owner_id' => 0, 'mine' => true, 'people' => array(), 'owner_name' => '',
 		'time_day' => '', 'repeat' => '', 'repeat_every' => 1, 'repeat_end' => '', 'repeat_until' => '', 'repeat_count' => '', 'times' => array(),
+		'steps' => array(),
 	)), 'the schema names what ws_personal_plan_for_reader() gives');
 }
 
@@ -253,6 +254,7 @@ function test_ws_personal_plans_api_save_problem()
 
 	$check = ws_personal_plans_api_test_source('ws_api_personal_plan_check');
 
-	pg_assert_true(strpos($check, 'ws_personal_plan_save_check(') !== false, 'the dry run runs the save\'s check');
+	pg_assert_true(strpos($check, 'ws_personal_plan_write_check(') !== false, 'the dry run runs the write\'s check');
+	pg_assert_true(strpos(ws_personal_plans_api_test_source('ws_personal_plan_write_check'), 'ws_personal_plan_save_check(') !== false, 'which is the save\'s');
 	pg_assert_true(strpos(ws_personal_plans_api_test_source('ws_personal_plan_save'), 'ws_personal_plan_save_check(') !== false, 'the save runs it too');
 }

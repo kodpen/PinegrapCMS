@@ -26,10 +26,9 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 - plan_item tasks:read and tasks:write; the own kinds workspace:read and workspace:write (`ws_ai_pk_scopes()`).
 
 ## What is left out on purpose?
-- The meeting link (the short link and its setting, not a plan item's call), and until step AA8 of `plans/assistant-actions.md` lands a person's own plans (writing): `ws_ai_parity()` names each `left_out:<file>`.
-- Owner (2026-12-23, `workflow/decisions-made-product-313.md`): the assistant drafts a plan for the person, in their own talk and by their own switch; reading alone was the size of the first step, not his line.
+- The meeting link (the short link and its setting, not a plan item's call) and the delete of a person's own plan: `ws_ai_parity()` names each `left_out:<file>`. A plan of their own is added and changed by the kind `own_plan`: `assistant-own-plan-writes.md`.
 
 ## What is checked when it is proposed?
 - `ws_change_check()` asks `ws_ai_pk_check()`, and `ws_changes_input()` refuses the own kinds outside the person's own talk, for Claude too. The card names a status, its end and a plan item's kind in their screens' words (`ws_change_enum_label()`). PR #17566.
 
-Related: assistant-note-writes.md, pinegrap-ai-parity-writes.md, person-status.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md
+Related: assistant-own-plan-writes.md, assistant-note-writes.md, pinegrap-ai-parity-writes.md, person-status.md, docs/memory/plans/pinegrap-ai-claude-parity-steps-7.md

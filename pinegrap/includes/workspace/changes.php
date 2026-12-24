@@ -2028,10 +2028,12 @@ function ws_change_current_value($field, $row)
         case 'form_fields':
             return is_array($raw) ? $raw : array();
 
-        // A product's pictures, options and prices by market (ws_pr_record()).
+        // A product's pictures, options and prices by market (ws_pr_record()),
+        // a plan's roadmap (ws_ai_pk_own_plan_record()).
         case 'images':
         case 'options':
         case 'market_prices':
+        case 'objects':
             return is_array($raw) ? $raw : array();
 
         default:
@@ -2620,6 +2622,11 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return ws_ai_mk_allowed($viewer, $record_id);
     }
 
+    // A person's own plan: its owner alone, a member for a new one.
+    if ($type === 'own_plan') {
+        return ws_personal_plan_is_own($viewer, $record_id);
+    }
+
     // An event: in one of the person's calendars.
     if (($type === 'calendar_event') && ($record_id > 0) && ((int) $viewer['role'] >= 3)) {
         foreach ((array) db_values("SELECT calendar_id FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . (int) $record_id . "'") as $calendar_id) {
@@ -3103,9 +3110,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'channel_file':
         case 'message_file':
             return function_exists('ws_ai_wf_check') ? ws_ai_wf_check($viewer, $type, $action, $record, (array) $values) : '';
-        // The person's own status and quiet hours (ai_plan_kinds.php).
+        // The person's own status, quiet hours and plan (ai_plan_kinds.php).
         case 'own_status':
         case 'own_quiet_hours':
+        case 'own_plan':
             return function_exists('ws_ai_pk_check') ? ws_ai_pk_check($viewer, $type, $action, $record, (array) $values) : '';
         // A campaign, a contact group, an event location (ai_campaign_kinds.php).
         case 'campaign':
@@ -3428,10 +3436,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             return $refuse(lang(array('string' => 'type is one of {var:1}.', 'vars' => implode(', ', array_keys($types)))));
         }
 
-        // A person's own status and quiet hours, only in their own talk with
-        // an assistant: in a channel they would read as somebody else's.
-        if (in_array($type, ws_ai_pk_own_kinds(), true) && (((int) $task_id !== 0) || !ws_ai_pk_own_talk(ws_channel($channel_id), $asker_id))) {
-            return $refuse(lang('A person\'s own status and quiet hours are changed only in their own talk with the assistant.'));
+        // A person's own status, quiet hours and plans, only in their own talk
+        // with an assistant: in a channel they would read as somebody else's.
+        if (in_array($type, ws_ai_pk_own_kinds(), true)) {
+            $elsewhere = ws_ai_pk_talk_refusal($type, ((int) $task_id !== 0) ? null : ws_channel($channel_id), $asker_id);
+
+            if ($elsewhere !== '') {
+                return $refuse($elsewhere);
+            }
         }
 
         $action = (string) ($change['action'] ?? 'update');
@@ -4364,6 +4376,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             // The task a note or a file goes on heads its card.
             if (in_array($type, array('task_note', 'task_file'), true) && ($name === 'task_id')) {
                 $note_task = (int) (((array) ($item['to'] ?? array()))[0] ?? 0);
+                continue;
+            }
+
+            // A plan's roadmap, one row a step (ai_plan_kinds.php).
+            if (ws_ai_pk_is_roadmap($type, $name)) {
+                $items = array_merge($items, ws_ai_pk_step_rows($item['from'] ?? array(), $item['to'] ?? array(), $action));
                 continue;
             }
 

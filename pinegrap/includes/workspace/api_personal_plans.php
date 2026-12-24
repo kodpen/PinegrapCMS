@@ -71,6 +71,10 @@ function ws_personal_plan_api_routes()
     $errors = ' A refused value answers 422 validation_failed with the reason (a title, the day and, unless all_day, the time are needed; the end comes after the start; people needs somebody on the team). A person keeps at most ' . WS_PERSONAL_PLAN_MAX . ' plans.';
     $who = ' Only the person\'s own team devices session or an OAuth connection they approved reaches their plans; an application key gets 403 forbidden whatever its scopes, so no integration, channel agent or assistant key reads them.';
 
+    // The plan's roadmap, as its bar on My calendar draws it.
+    $fields[] = array('name' => 'steps', 'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer', 'title' => 'string', 'day' => 'string', 'done' => 'boolean'), 'max_items' => WS_PERSONAL_PLAN_STEP_MAX,
+        'description' => 'The whole roadmap: one not listed is removed. A kept step has its id; day: YYYY-MM-DD.');
+
     $create_fields = $fields;
     $create_fields[0]['required'] = true;
     $create_fields[2]['required'] = true;
@@ -190,6 +194,9 @@ function ws_api_personal_plan_schema()
         'repeat_count' => 'string',
         // GET /workspace/personal-plans only: the times inside from..to.
         'times'        => 'array',
+        // One plan only: its roadmap, objects of id, title, day, done, follows,
+        // task_id, task_status, task_number.
+        'steps'        => 'array',
     );
 }
 
@@ -312,29 +319,18 @@ function ws_api_personal_plan_or_404($viewer, $id)
 }
 
 /**
- * Checks a write as the drawer's save does, and refuses what it turns down:
- * the cleaning, the rule, then ws_personal_plan_save_check().
+ * Checks a write as the drawer's save does, and refuses what it turns down
+ * (ws_personal_plan_write_check()).
  *
  * @param array      $viewer
  * @param array      $data ws_api_personal_plan_merge()
  * @param array|null $plan the plan changed, none for a new one
+ * @param array|null $steps the roadmap sent, null for none
  */
-function ws_api_personal_plan_check($viewer, $data, $plan = null)
+function ws_api_personal_plan_check($viewer, $data, $plan = null, $steps = null)
 {
-    $clean = ws_personal_plan_clean($data);
-
-    if (isset($clean['error'])) {
-        api_fail_validation($clean['error'], null);
-    }
-
-    // The rule, as the save reads it (a write without one keeps the plan's).
-    $rule = (ws_personal_plan_repeat_ready() && array_key_exists('repeat', $data)) ? ws_personal_plan_repeat_clean($clean, $data) : array();
-
-    if (isset($rule['error'])) {
-        api_fail_validation($rule['error'], null);
-    }
-
-    $problem = ws_personal_plan_save_check((int) $viewer['id'], $clean, $rule, $plan ? (int) $plan['id'] : 0);
+    $row = $plan ? ws_personal_plan((int) $viewer['id'], (int) $plan['id']) : null;
+    $problem = ws_personal_plan_write_check($viewer, $data, $row, $steps);
 
     if ($problem !== '') {
         api_fail_validation($problem, null);
@@ -348,10 +344,11 @@ function ws_api_personal_plan_check($viewer, $data, $plan = null)
  * @param array $data
  * @param int   $plan_id
  * @param int   $status
+ * @param array|null $steps the roadmap sent, null leaves it
  */
-function ws_api_personal_plan_write($viewer, $data, $plan_id, $status)
+function ws_api_personal_plan_write($viewer, $data, $plan_id, $status, $steps = null)
 {
-    $result = ws_personal_plan_save($viewer, $data, $plan_id);
+    $result = ws_personal_plan_write($viewer, $data, $plan_id, $steps);
 
     if (empty($result['ok'])) {
         $error = (string) ($result['error'] ?? lang('Access denied'));
@@ -363,7 +360,7 @@ function ws_api_personal_plan_write($viewer, $data, $plan_id, $status)
         api_fail_validation($error, null);
     }
 
-    api_ok($result['plan'], $status);
+    api_ok($result['plan'] + array('steps' => (array) ($result['roadmap']['steps'] ?? array())), $status);
 }
 
 function ws_api_personal_plans_list($params)
@@ -395,7 +392,9 @@ function ws_api_personal_plans_get($params)
 {
     $viewer = ws_api_personal_plans_caller();
 
-    api_ok(ws_api_personal_plan_or_404($viewer, $params['id']));
+    $plan = ws_api_personal_plan_or_404($viewer, $params['id']);
+
+    api_ok($plan + array('steps' => (array) (ws_personal_plan_roadmap($viewer, (int) $plan['id'])['steps'] ?? array())));
 }
 
 function ws_api_personal_plans_create($params)
@@ -403,9 +402,9 @@ function ws_api_personal_plans_create($params)
     $viewer = ws_api_personal_plans_caller();
     $data = ws_api_personal_plan_merge(null, $params);
 
-    ws_api_personal_plan_check($viewer, $data);
+    ws_api_personal_plan_check($viewer, $data, null, $params['steps'] ?? null);
     api_dry_run_stop('created', 'workspace_personal_plan', array('title' => (string) $data['title']));
-    ws_api_personal_plan_write($viewer, $data, 0, 201);
+    ws_api_personal_plan_write($viewer, $data, 0, 201, $params['steps'] ?? null);
 }
 
 function ws_api_personal_plans_update($params)
@@ -421,9 +420,9 @@ function ws_api_personal_plans_update($params)
         $data['time_day'] = $time['day'];
     }
 
-    ws_api_personal_plan_check($viewer, $data, $plan);
+    ws_api_personal_plan_check($viewer, $data, $plan, $params['steps'] ?? null);
     api_dry_run_stop('updated', 'workspace_personal_plan', array('id' => (int) $plan['id']));
-    ws_api_personal_plan_write($viewer, $data, (int) $plan['id'], 200);
+    ws_api_personal_plan_write($viewer, $data, (int) $plan['id'], 200, $params['steps'] ?? null);
 }
 
 function ws_api_personal_plans_delete($params)

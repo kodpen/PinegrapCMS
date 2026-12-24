@@ -116,10 +116,11 @@ function ws_talk_leave_kinds()
         'note_group'     => 'may',
         'channel_note'   => 'asks',
         'note_word'      => 'asks',
-        // The person's own status and quiet hours, set again as easily
+        // The person's own status, quiet hours and plan, set again as easily
         // (ai_plan_kinds.php).
         'own_status'      => 'may',
         'own_quiet_hours' => 'may',
+        'own_plan'        => 'may',
         'page_text'      => 'may',
         'comment'        => 'asks',
         'form_new'       => 'may',

@@ -502,7 +502,7 @@ function ws_talk_change_card($change, $icon)
         $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
 
         if (($from !== '') || ($action === 'update')) {
-            $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to);
+            $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
         }
     }
 
