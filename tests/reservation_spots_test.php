@@ -142,6 +142,7 @@ function test_reservation_spots_write_counts_from_the_event()
 	$recount = pg_test_function_source('pg_reservation_spots_recount');
 	pg_assert_contains('pg_order_places_taken_column()', $recount, 'the places got');
 	pg_assert_contains('order_returns.refunded_at > 0', $recount, 'only refunded returns');
+	pg_assert_contains('pg_event_tickets_refunded_units($order_id)', $recount, 'and the order screen\'s refunds by lines');
 }
 
 function test_reservation_spots_every_writer_goes_through_the_helper()

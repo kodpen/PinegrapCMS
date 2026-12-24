@@ -89,7 +89,7 @@ function pg_product_feed_columns($format)
     if (($format === 'google_tsv') || ($format === 'google_xml')) {
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
-            'availability', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
+            'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
             'condition', 'item_group_id', 'product_type', 'google_product_category',
         );
     }
@@ -256,6 +256,13 @@ function pg_product_feed_availability($product)
     }
 
     return empty($product['backorder']) ? 'out_of_stock' : 'backorder';
+}
+
+// The day a product on pre-order comes out (Y-m-d), '' when none runs or the
+// row was read without the two columns.
+function pg_product_feed_preorder_date($product, $today)
+{
+    return pg_preorder_active_date($product, $today);
 }
 
 // Lower-case file extension of an image address, without its query string.
@@ -540,6 +547,7 @@ function pg_product_feed_item($product, $extra, $site)
         'sale_window'             => ($sale_price === null) ? null : pg_product_feed_sale_window(isset($extra['sale_end']) ? $extra['sale_end'] : '', time()),
         'currency'                => strtoupper(trim((string) $site['currency'])),
         'availability'            => pg_product_feed_availability($product),
+        'preorder_date'           => pg_product_feed_preorder_date($product, pg_preorder_today()),
         'brand'                   => $brand,
         'gtin'                    => pg_product_feed_gtin(isset($product['gtin']) ? $product['gtin'] : ''),
         'mpn'                     => pg_product_feed_text(isset($product['mpn']) ? $product['mpn'] : ''),
@@ -710,7 +718,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
         'brand'        => $item['brand'],
         'seller_name'  => (string) $seller['name'],
         'image_url'    => $images[0],
-        'availability' => $item['availability'],
+        'availability' => !empty($item['preorder_date']) ? 'pre_order' : $item['availability'],
         'price'        => pg_product_feed_money($item['price'], $item['currency']),
     );
 
@@ -762,7 +770,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
 // Merchant Center would reject it outright (no title, no image, no price).
 // Fields mirror the RSS feed's g: set. A product that takes back orders is
 // in_stock, as in that feed: Google's backorder needs an availability date
-// the shop does not keep. Without a GTIN or MPN, identifier_exists is "no".
+// the shop does not keep. A pre-order has its day and goes out with it. Without a GTIN or MPN, identifier_exists is "no".
 function pg_product_feed_google_row($item, &$reason = null)
 {
     $reason = '';
@@ -799,7 +807,13 @@ function pg_product_feed_google_row($item, &$reason = null)
         $row['additional_image_link'] = array_slice($images, 1);
     }
 
-    $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
+    if (!empty($item['preorder_date'])) {
+        $row['availability'] = 'preorder';
+        $row['availability_date'] = date('Y-m-d\TH:iO', (int) strtotime($item['preorder_date']));
+    } else {
+        $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
+    }
+
     $row['price'] = pg_product_feed_money($item['price'], $item['currency']);
 
     if ($item['sale_price'] !== null) {
@@ -1290,6 +1304,8 @@ function pg_product_feed_products($options = array(), $each = null)
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
     $market = pg_product_feed_market(isset($options['market_id']) ? $options['market_id'] : 0);
 
     if ($market === false) {
@@ -1335,7 +1351,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $products = db_items(
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
-                inventory, inventory_quantity, backorder,
+                inventory, inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
                 gtin, brand, mpn, google_product_category
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")
@@ -1357,15 +1373,20 @@ function pg_product_feed_products($options = array(), $each = null)
             $groups[(int) $row['product']][] = (int) $row['product_group'];
         }
 
-        // products_images_xref has no id column: the gallery is read in file
-        // name order, as the product page shows it.
+        // products_images_xref has no order column: the rows come back as they
+        // were written, which is the order the Pictures card saved.
         $gallery = array();
 
         foreach ((array) db_items("SELECT product, file_name FROM products_images_xref
-            WHERE (product IN (" . $ids . ")) AND (file_name != '')
-            ORDER BY product ASC, file_name ASC") as $row) {
+            WHERE (product IN (" . $ids . ")) AND (file_name != '')") as $row) {
             $gallery[(int) $row['product']][] = (string) $row['file_name'];
         }
+
+        // A deleted picture leaves its name on the product, and a shopping
+        // service turns a product down whose picture address does not open.
+        $open_pictures = pg_product_pictures_open(array_merge(
+            array_column($products, 'image_name'),
+            $gallery ? call_user_func_array('array_merge', array_values($gallery)) : array()));
 
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
@@ -1414,10 +1435,14 @@ function pg_product_feed_products($options = array(), $each = null)
                 continue;
             }
 
+            $pictures = pg_product_pictures_keep_open(
+                array_merge(array($product['image_name']), isset($gallery[$id]) ? $gallery[$id] : array()), $open_pictures);
+            $product['image_name'] = $pictures ? $pictures[0] : '';
+
             $items[] = pg_product_feed_item($product, array(
                 'category_path' => $placement['category_path'],
                 'group_id'      => $placement['group_id'],
-                'gallery'       => isset($gallery[$id]) ? $gallery[$id] : array(),
+                'gallery'       => array_slice($pictures, 1),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
                 'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',

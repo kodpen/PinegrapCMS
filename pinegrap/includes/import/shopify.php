@@ -413,6 +413,10 @@ function pg_import_shopify_product($rows)
  */
 function pg_import_shopify_customer($row, $line)
 {
+    if (!function_exists('pg_import_contact_unsubscribed')) {
+        require_once(__DIR__ . '/write_contact.php');
+    }
+
     $id = ltrim((string) ($row['customer id'] ?? ''), "'");
     $email = mb_strtolower((string) ($row['email'] ?? ''));
     $cell = function ($new, $old) use ($row) {
@@ -443,6 +447,7 @@ function pg_import_shopify_customer($row, $line)
             // Both spellings: "Accepts Email Marketing" (2023 on) and the
             // older "Accepts Marketing".
             'opt_in'             => pg_import_shopify_yes($cell('accepts email marketing', 'accepts marketing')),
+            'opt_out'            => pg_import_contact_unsubscribed($cell('accepts email marketing', 'accepts marketing')),
             'tags'               => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
         ),
     );

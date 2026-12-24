@@ -733,9 +733,7 @@ function get_order_preview_content($properties) {
                         }
                         
                         // store information for payment period
-                        $payment_periods[$recurring_payment_period]['exists'] = true;
-                        $payment_periods[$recurring_payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$recurring_payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $recurring_payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -1893,7 +1891,7 @@ function get_order_preview_content($properties) {
             ) {
                 // if the offline payment label is blank, then default it to the default label
                 if ($offline_payment_label == '') {
-                    $offline_payment_label = lang('Offline Payment');
+                    $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                 }
                 
                 // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -1909,6 +1907,9 @@ function get_order_preview_content($properties) {
                 
                 // output the radio button for the payment method
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_offline_payment', 'value'=>'Offline Payment', 'checked'=>$offline_payment_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_offline_payment"> ' . h($offline_payment_label) . '</label></div>';
+
+                // The shop's bank account, shown while the method is chosen.
+                $output_payment_methods .= pg_transfer_checkout_html();
             }
             
             if ($on_account_option !== null) {
@@ -2675,9 +2676,7 @@ function get_order_preview_content($properties) {
                             $recipient['non_donations_in_recurring'] = true;
                         }
 
-                        $payment_periods[$item['recurring_payment_period']]['exists'] = true;
-                        $payment_periods[$item['recurring_payment_period']]['subtotal'] += $item['amount'];
-                        $payment_periods[$item['recurring_payment_period']]['tax'] += $item['tax'];
+                        $payment_periods = pg_order_view_period_add($payment_periods, $item['recurring_payment_period'], $item['amount'], $item['tax']);
 
                     }
 
@@ -3323,7 +3322,7 @@ function get_order_preview_content($properties) {
 
                     // if the offline payment label is blank, then set it to the default label
                     if ($offline_payment_label == '') {
-                        $offline_payment_label = lang('Offline Payment');
+                        $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
                     }
 
                     // set the offline payment label in the session so that it can be used on the order receipt screen
@@ -3354,6 +3353,9 @@ function get_order_preview_content($properties) {
                 // cash-on-delivery code's field: it comes with the system
                 // part every layout prints.
                 $system .= pg_sms_cod_field_html();
+
+                // So does the shop's bank account.
+                $system .= $offline_payment ? pg_transfer_checkout_html(true) : '';
             }
 
             // If a terms page was selected for this page,

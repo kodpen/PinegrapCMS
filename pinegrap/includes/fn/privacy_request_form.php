@@ -364,12 +364,8 @@ function pg_privacy_request_submit(array $input, $source, array $person)
     }
 
     $row = $out['row'];
-    $found = pg_privacy_export_find(array('email' => $row['email']));
-    $row['contact_id'] = (int) (reset($found['person']['contact_ids']) ?: 0);
-
-    if ($row['user_id'] <= 0) {
-        $row['user_id'] = (int) (reset($found['person']['user_ids']) ?: 0);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $row = pg_privacy_request_person($row['email'], $row['name'] ?? '', (int) $row['user_id']) + $row;
 
     $columns = array_keys($row);
 

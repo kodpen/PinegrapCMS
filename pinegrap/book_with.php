@@ -251,7 +251,7 @@ if ($bw_show_form) {
         $bw_values = $bw_visitor + array('notes' => '');
     }
 
-    $bw_times = pg_booking_message_times($bw_hold['start'], $bw_hold['start'] + ((int) $bw_service['length_minutes'] * 60), $bw_context['zone'], $bw_context['date_code'], $bw_context['time_code']);
+    $bw_times = pg_booking_message_times($bw_hold['start'], pg_booking_end_at($bw_hold['start'], $bw_service['length_minutes']), $bw_context['zone'], $bw_context['date_code'], $bw_context['time_code']);
     // The required mark is printed here, not left to the panel script, so it
     // shows in every state, before any script has run.
     $bw_required_mark = '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span>';

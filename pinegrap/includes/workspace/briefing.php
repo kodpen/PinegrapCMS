@@ -578,14 +578,11 @@ function ws_dashboard_signals($viewer)
     // Only open tasks count, as in the morning e-mail (ws_recap_person()): a
     // finished one would keep "Your task list is clear." off the greeting and,
     // as the newest line, hide an older handed-over task still open.
-    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0");
+    // One somebody else took over since is not theirs any more either.
+    $out['new_tasks'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
     if ($out['new_tasks'] > 0) {
-        $assigned = db_item("SELECT i.task_id, i.actor_id FROM ws_inbox i
-            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-            WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0
+        $assigned = db_item("SELECT i.task_id, i.actor_id " . ws_task_news_from_sql($me) . "
             ORDER BY i.id DESC LIMIT 1");
 
         $task = is_array($assigned) ? ws_task((int) $assigned['task_id']) : null;
@@ -697,6 +694,24 @@ function ws_dashboard_signals($viewer)
 // ─── What was missed ────────────────────────────────────────────────────
 
 /**
+ * The tasks handed to a person that they have not looked at yet, as a
+ * query's FROM and WHERE: still open, and still theirs. The notice of a task
+ * stays in the bell when somebody else takes the task over, so the notice
+ * alone does not tell whose the task is. A task handed over twice has two
+ * notices: count i.task_id once.
+ *
+ * @param int $user_id
+ * @return string SQL, the notices as i, the tasks as t
+ */
+function ws_task_news_from_sql($user_id)
+{
+    return "FROM ws_inbox i
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
+        INNER JOIN ws_task_assignees a ON a.task_id = i.task_id AND a.user_id = i.user_id
+        WHERE i.user_id = '" . (int) $user_id . "' AND i.kind = 'assigned' AND i.read_at = 0";
+}
+
+/**
  * What happened in one channel after a given message, for one reader: the
  * facts behind "while you were away".
  *
@@ -743,7 +758,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
         AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
         // A group of files is one message, as the sidebar counts it.
-        . ws_file_group_counted_sql() . "
+        // One the reader deleted for themselves is not counted there either.
+        . ws_file_group_counted_sql() . ws_unread_hidden_sql($me) . "
         GROUP BY sender_kind, sender_id") as $row) {
         $written = (int) $row['written'];
         $out['messages'] += $written;
@@ -777,10 +793,8 @@ function ws_recap_channel($viewer, $channel, $since_id)
         AND completed_at > '" . $since . "' AND completed_by <> '" . $me . "' AND " . ws_task_live_sql());
 
     if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
-        $out['approvals'] = (int) db_value("SELECT COUNT(*) FROM ws_approval_people p
-            INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0 AND a.channel_id = '" . $channel_id . "'
-            INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
-            WHERE p.user_id = '" . $me . "' AND p.decision = 'pending'");
+        $out['approvals'] = (int) db_value("SELECT COUNT(*) " . ws_approvals_waiting_from_sql($me, time()) . "
+            AND a.channel_id = '" . $channel_id . "'");
     }
 
     return $out;
@@ -926,7 +940,7 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
 
     $rows = array_reverse((array) db_items("SELECT * FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
-        AND kind <> 'system' AND sender_kind <> 'system'
+        AND kind <> 'system' AND sender_kind <> 'system'" . ws_unread_hidden_sql($viewer['id']) . "
         ORDER BY id DESC LIMIT " . max(1, (int) $limit)));
 
     if (empty($rows)) {
@@ -1156,9 +1170,7 @@ function ws_recap_person($viewer, $channel_id = 0)
     $out['mentions'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
         WHERE user_id = '" . $me . "' AND kind = 'mention' AND read_at = 0" . $in_channel);
 
-    $out['tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
-        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t') . "
-        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0"
+    $out['tasks'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me)
         . (($channel_id > 0) ? " AND t.channel_id = '" . $channel_id . "'" : ''));
 
     if (function_exists('ws_approvals_waiting')) {

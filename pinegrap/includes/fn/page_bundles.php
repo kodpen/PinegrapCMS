@@ -1721,6 +1721,10 @@ function pg_page_bundle_write_item($item, $bundle, $user)
             return function_exists('pg_page_revision_seed') ? (int) pg_page_revision_seed($live_id) : 0;
         });
 
+        // The files and the form the design has beside its layout.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_onto_live($draft_id, $live_id, (int) $user['id']);
+
         $state = pg_page_bundle_live_state($live_id);
         db_q("UPDATE page_bundle_item SET revision_before = ?, written_state = ? WHERE id = ?", array($before, $state, $id));
         pg_page_bundle_log('page ({var:1}) was replaced by the release bundle ({var:2})', $item['live_name'], $bundle, $user);
@@ -1938,6 +1942,11 @@ function pg_page_bundle_undo_item($item, $bundle, $user, $to)
         if (empty($saved['ok'])) {
             return false;
         }
+
+        // The page's own form asks for its fields again; what was sent in the
+        // replacement's form stays.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_copy_parts.php');
+        pg_page_copy_form_onto($live_id, $live_id, (int) $user['id']);
 
         $name = $item['live_name'];
     }

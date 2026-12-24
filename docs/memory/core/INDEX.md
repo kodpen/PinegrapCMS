@@ -18,7 +18,7 @@
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
 - application-entries-hunt.md: Code bug hunt of the application review desk's Entries, Decisions and Report tabs, Excel, API and events (2026-12-19): two faults fixed, what read clean, what was left open [decision: decisions-made-product-262.md]
-- application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, list Status, designer Publish, Add, Site API, Import), apart from the e-mails [decision: here]
+- application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later [decision: here]
 - application-jurors-hunt.md: Code bug hunt of the application review desk's outside jurors, correction link and Reviewers tab (2026-12-19): what was fixed, what read clean, what was left
 - application-programs-hunt.md: Code bug hunt of application programmes (2026-12-18): the list, Set-up, Open and Close, the site's period check and entry row; two faults fixed, what read clean, what was left
 - application-review-correction-link.md: A not eligible application entry's correction link (AR4, V4): sent from the submitted form's Application card, application_fix.php with the named fields, the re-check, until the programme closes
@@ -40,6 +40,7 @@
 - asset-list-files.md: The list files of the minified scripts and stylesheets (includes/asset_lists/): the format, adding a source or a bundle, what stays in code, how the move out of output.php was proved
 - asset-paths-and-inline-escaping.md: Local asset paths decoded before the parent-folder check, design asset files written under a plain name only, the hero's typed style escaped, the variant payload script with \u-escaped tags
 - assistant-right.md: The right "May use assistants" (user.use_assistants): the one function every place asks, its row on the user screens, the import column, what a person with it off meets in each place [decision: here]
+- audiences-did-not.md: Contact group rules that ask who did not do something (Sent a form: no, Has bought: no) leave out every contact with the address of one who did; why, which rules, what still reads one contact
 - audiences-door-join.md: pg_audience_door_join(): storefront sign-up doors put a contact into the registration, membership or a ticked group and announce the join for flows, campaign profiles and webhooks [decision: decisions-made-product-27.md]
 - audiences-doors.md: Hand doors of a contact group filled by rules: which paths refuse or skip a dynamic group, API/MCP 409 contact_group_by_rule, the guard functions, readers and erasure [decision: decisions-made-product-25.md]
 - audiences-group-loop.md: Contact group rules: a group naming itself is refused (#11789), a deleted group selects nobody, two passes of one group never run together (the per-group lock)
@@ -98,6 +99,7 @@
 - console-quiet-on-load.md: What keeps the browser console quiet when a panel screen loads: no designer load log, no CKEditor clipboard-image warning, the built-in AI probe stops after the first refusal (#13082)
 - contact-delete-refusals.md: A contact a user account holds (user.user_contact) or an ERP account is linked to is not deleted, in the panel (Edit Contact, Modify Contacts, the list's mass delete) or the API (#5267)
 - contact-group-form-hunt.md: Bug hunt of the contact group form (Create/Edit Contact Group, 2026-12-08): the description cut at its line breaks and the references a deleted group left fixed, what read clean, what was left [decision: decisions-made-product-226.md]
+- contact-group-joined-once.md: The "joined a group" campaign profile mails an address once when the person has several contacts (a file imported again, a form of somebody on file); who still gets the mail, what flows hear
 - contact-groups-opt-in-hunt.md: Bug hunt of contact groups and e-mail opt-in (2026-12-13): Import Users keeps lists an address left, a group's delete releases campaign profiles and offer conditions; what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-holders-flow-runs.md: A contact merged while a Workspace flow run waits: the run's subject, context, box values and queued starts follow to the contact that stays; what an erased person's run does
 - contact-holders.md: pg_contact_holders(): the one list of every place a contact id is kept, shared by merge_contacts() and the erasure; what the merge does with each, the ERP refusal, the drift test [decision: decisions-made-product-11.md]
@@ -110,6 +112,7 @@
 - contact-merge-hunt.md: Bug hunt of Merge Contacts / Merge Selected (#18458): what was lost or mixed when two contacts became one, what read clean, what is left (old links, a second member ID)
 - contact-merge-refused.md: Which groups of duplicate contacts a merge leaves (two ERP accounts, two affiliate codes that earn), why, and the one notice of both merge screens
 - contact-merge-role.md: Who may merge duplicate contacts: a role above user (3) on both merge paths; view_contacts.php checks it itself (#5124)
+- contact-merged-into.md: pg_contact_merged_into(): the contact a merged contact became, read from the audit trail; who asks it (a subscription link pressed after the merge), its limits, what still names the old number
 - contact-of-address.md: pg_contact_of_address(): the contact an e-mail address belongs to, the oldest when several share it; who asks it, which queries of their own are left and why Mailchimp keeps the newest
 - contact-of-person.md: pg_contact_of_person(): which contact a person is when several share an e-mail address, by the name and account a booking or form holds; who goes along when one of them changes the address (#19070)
 - contact-one-name.md: How a contact is named on panel screens, searches and notices: full name, else company, else e-mail (pg_contact_heading_name()); who leaves the address out, who names somebody else
@@ -185,6 +188,7 @@
 - file-integrity-github-reference.md: Integrity reference from 2026.4.5: the release tag's tree on GitHub (git blob SHA-1), cache, release rules, what 2026.4.4 sites use, cacert.pem refresh, headers read without $http_response_header.
 - file-placement-rules.md: Where new PHP files go (root only for URL-called files, else includes/), the gate constant each include starts with, root files that stay, file-integrity scope.
 - find-and-replace-hunt.md: Bug hunt of the panel's Find & Replace screen (find_and_replace.php, 2026-12-06, PR #13975): five faults fixed, what was read clean, what was left
+- first-screens-wording.md: First screens in German, Spanish and French: the run row ("statements"), the Design step's template texts, the checkout consent line joined from pieces, the sample shipping methods
 - fn-module-errors-mail-backup-consent.md: The 2026.4.8 modules errors, mail_queue, backup and consent in includes/fn/: entry functions, gates, storage keys and behaviour rules.
 - fn-module-map.md: Which includes/fn/ module holds which kind of function (core, auth, forms, ecommerce, seo, content, designer, widgets, output, system_status ...).
 - fn-modules.md: Generated from the module field of the memory files: each includes/fn/ module so named and the memory files that describe it
@@ -198,6 +202,7 @@
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
 - helper-fixes-2026-11.md: Order status stage of negated words, plain-text mail entities, responsive images with quotes inside values, short link names after leading spaces: what each helper does now
+- housing-estate-year-hunt.md: Bug hunt of a housing estate's year (2026-12-24): members' files, notices to one block, the fault form, dues of eighty flats, a board with limited rights; more than fifty repeats due on one day
 - ics-text-pair.md: One escape and one fold for every calendar file (.ics): pg_ics_text() and pg_ics_fold() in includes/fn/ics_text.php; what they clean, who calls them, why each caller loads the module itself
 - import-cell-reader.md: The one reader of a file's cells (pg_import_cell_date(), _time(), _number()) behind the Data tables' file import and Import Submitted Forms: the site's date order, thousands marks, what each side adds [decision: decisions-made-product-295.md]
 - import-contacts-hunt.md: Bug hunt of Import Contacts (2026-12-22, #17739): double sending, opt-out lost on an exported or spaced address, backslash cells, rates, empty rows, headings-only file; what read clean
@@ -209,6 +214,7 @@
 - important-files-and-js-twins.md: Key product files and their roles; which scripts have a .src/.min twin chosen by ENVIRONMENT_SUFFIX (edit both) and which are served as written; where front-end JS lives. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag). [decision: here]
 - install-lock-sign-in-rules.md: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step or owed setup is passed on mfa.php first; the upgrade bridge never skips it [decision] [decision: here]
+- job-opening-hunt.md: Bug hunt of a job opening from the notice to the hire (2026-12-23): the notice's closing hour, applications with files, review, interviews, the decision e-mails, export and erasure of the applicants
 - js-bundles.md: Scripts minified from a list (pg_js_bundles(), tools/build_js.php): the bundles, how a screen prints one, src mode, the CI check, the test, the Workspace drawer's loader on record screens.
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
 - json-endpoint-rules.md: Endpoints that speak JSON: rejections and CSRF failures in JSON with the right status, api.php reads a JSON body (FormData gets "Invalid action."), no pg_post_body_discarded() on a JSON body.
@@ -276,6 +282,7 @@
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 (pg_consent_contact_opt_in()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
+- outside-translator-hunt.md: Bug hunt of an outside translator on the Translations screen (2026-12-23): two people on one row, typed words lost, a "<" cut, an old file imported, the earlier wording; what is left
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal
 - panel-action-table.md: Adding an api.php panel action: the pg_panel_actions() row and its columns, handler file and signature, what the general gate does with listed, unlisted and prefixed names, the test. [decision: decisions-made-access.md]
@@ -284,7 +291,7 @@
 - panel-js-errors.md: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
 - panel-shared-keys.md: Short keys read in the wrong sense (SEO, Created, Given, Return, audit actions, UTM Medium, Quotes, reviews, Edit/Restore, Open, May) and the separate keys used instead
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
-- panel-turkish-terms-2.md: More Turkish panel words (shipping method, Site Log file lines, Cloudflare values, Private Label Branding card, gift card and commission labels, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]
+- panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]
 - panel-turkish-terms.md: Turkish words for panel terms translated in several ways (Manager role, contact group, password pages, Guide, short link, opt-in/opt-out, visitor order steps, ERP quotes, Anonymous) [decision: decisions-made-product-8.md]
 - passkey-account-section.md: Passkeys on the account page (pg_passkey_account_section(), PR #1384, #2226): who may add one, the proofs incl. the e-mailed code, recovery codes of passkey-only accounts, rename and remove [decision: here]
 - passkey-ceremonies.md: Passkeys of accounts: user_passkeys (11.0.13), includes/fn/passkeys.php, passkey.php, the passkey at the second step of mfa.php, the account page; decisions in passkey-decisions
@@ -307,6 +314,7 @@
 - personal-data-export-role.md: Who may export whom in the personal data export: pg_privacy_export_allowed() over pg_privacy_export_check_users(), the accounts holding the person's addresses too (bug hunt 2026-12-03)
 - personal-data-export-support-requests.md: The personal data export's "Support requests" section (help centre HC6): which conversations are a person's requests, what each row carries, the mails in and out, what is never read
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
+- personal-data-request-one-person.md: The rule that a personal data request answered for one person never hands out or erases another person's records, and the "Who is meant?" ticks that keep it [decision: here]
 - personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
@@ -391,6 +399,7 @@
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
+- school-term-hunt.md: Bug hunt of one term of a small school (2026-12-23), from the application form to the copied next term: what was fixed between the modules, what read clean, what was left
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
 - sealed-authenticated-form.md: The one authenticated form every value sealed with the site's key is written in (pgenc2:, AES-256-GCM): its pair of functions, its key, how readers tell it, its length
 - sealed-values-census.md: Values sealed at rest with the site's encryption key: each sealed form, its cipher and MAC, how readers tell a wrong key, copies Reset Encryption Key misses [decision: decisions-made-product-292.md]
@@ -414,6 +423,7 @@
 - sms-consent-custom-form.md: The SMS marketing question on custom forms (PR #3715): the opt_in_sms binding, which is no contacts column, when it is drawn, how it starts, the sms:marketing row it writes
 - smtp-kept-password.md: E-mail sending: an empty password box keeps the saved SMTP password only for the same host and port; a new server drops it and a save that would sign in there is refused
 - social-sign-in-address-match.md: Social sign-in ties a verified address only to an account with the same address, letter case aside (look-alikes refused, #1196); a member not proven keeps only that provider [decision: decisions-made-product-236.md]
+- social-sign-in-app-browser.md: "Continue with Google" inside an app's own browser (Instagram, Facebook, TikTok, WeChat …): the page that says to open the phone's browser, how the browser is recognised, which providers refuse
 - social-sign-in-buttons.md: Where the social sign-in buttons come from (pg_signin_buttons()), when a provider shows, the Settings and designer hints, starter layouts, and what an old browser does.
 - social-sign-in-connect.md: Connecting Google, Microsoft or Apple to an account that is already signed in ("Connect with ..." buttons), whatever its e-mail address, and the rules that refuse it
 - social-sign-in-disconnect.md: When the designed Account Security part offers Disconnect Google, Microsoft or Apple: three flags a provider, and how a Google block saved with the older conditions is read
@@ -426,10 +436,13 @@
 - software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed. [decision: decisions-made-product-118.md]
 - sortablejs-library.md: The vendored SortableJS (assets/lib/sortablejs/, 1.15.7, unmodified): why it replaced jQuery UI .sortable(), which screens load it, how to update it [decision: decisions-made-panel-2.md]
 - special-character-names-hunt.md: Bug hunt of names with quotes, &, <>, %, a backslash, Turkish letters or an emoji from the save to every place that shows them (2026-12-22): fixed, clean, left
+- staff-who-is-customer-hunt.md: Bug hunt of a member of staff who also buys from the shop (2026-12-23): counter sales read as the cashier's own purchases, the readers fixed and the ones still open
+- start-page-passed-over.md: A start page the person cannot open now (its private folder's access ended, the Recycle Bin, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked, what is not
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
+- trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md]
 - translate-engines-hunt.md: The bug hunt of the content translation engines (2026-12-10): Google Cloud Translation, Pinegrap AI, the shared run and check helpers; what it fixed and what it read clean [decision: decisions-made-product-204.md]
 - translate-glossary-keep-patterns.md: pg_tr_keep_patterns(): how a glossary term marked "Keep as written" is matched in a text, entity forms included, and the three helpers that use the patterns
 - translated-site-visit-hunt.md: Bug hunt of a whole visit in a site's second language (2026-12-22, #17905): script screens, mailed links, redirects, switcher send_to, installed texts; what read clean, what was left

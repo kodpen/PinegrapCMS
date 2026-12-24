@@ -312,7 +312,7 @@ function api_console_endpoints_html($try_hint = '') {
 
 				if ($default !== '') { $notes[] = lang('default') . ' ' . h($default); }
 
-				if (isset($param['description'])) { $notes[] = h($param['description']); }
+				if (isset($param['description'])) { $notes[] = h(api_param_said($param)); }
 
 				$values = isset($param['values']) ? ' data-values="' . h(json_encode(array_values($param['values']))) . '"' : '';
 

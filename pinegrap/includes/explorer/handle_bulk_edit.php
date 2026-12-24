@@ -313,6 +313,8 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
     if (count($allowed) > 0) {
         $audit_before = pg_audit_fetch_many('files', $allowed);
 
+        pg_cloudflare_note_files($allowed);
+
         db(
             "UPDATE files
             SET

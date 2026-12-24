@@ -2149,25 +2149,22 @@ function ws_app_mention_audience($tokens, $writer_app_id, $assistant_ids)
 
 /**
  * Does an application hear its mentions at all: it is active, its key has
- * not run out (the API refuses an expired key, api_authenticate()) and it
+ * not run out, its owner is not disabled or deleted (the API refuses such a
+ * key, api_authenticate(); api_app_hooks_blocked()) and it
  * may read the workspace (workspace:read, or workspace:write, which includes
  * it), so a channel's words never reach an integration that could not read
  * them through the API. Its owner must also read the channel
  * (ws_app_reads_channel()).
  *
- * @param array    $app api_apps row: status, expires_at (0 for never), scopes (the list as stored)
+ * @param array    $app api_apps row: the columns of api_app_state_columns(), scopes (the list as stored)
  * @param int|null $now the moment the key's end is compared with; now when null
  * @return bool
  */
 function ws_app_hears_mentions($app, $now = null)
 {
-    if ((string) ($app['status'] ?? '') !== 'active') {
-        return false;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
 
-    $expires = (int) ($app['expires_at'] ?? 0);
-
-    if (($expires > 0) && ($expires < (($now === null) ? time() : (int) $now))) {
+    if (api_app_hooks_blocked($app, ($now === null) ? time() : (int) $now) !== '') {
         return false;
     }
 
@@ -2326,7 +2323,11 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         return $none;
     }
 
-    $apps = db_items("SELECT id, name, status, expires_at, owner_user_id, scopes FROM api_apps WHERE id IN (" . implode(',', $ids) . ")", 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+
+    $apps = db_items("SELECT api_apps.id, api_apps.name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns() . "
+        FROM api_apps" . api_app_state_join() . "
+        WHERE api_apps.id IN (" . implode(',', $ids) . ")", 'id');
     $thread = ws_channel_is_thread($channel) ? ws_thread($channel['id']) : null;
     $told = array();
     $hears = array();

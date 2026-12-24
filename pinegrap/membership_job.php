@@ -85,6 +85,9 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
         $maximum_expiration_time = mktime(0, 0, 0, $current_month, $current_day + MEMBERSHIP_EXPIRATION_WARNING_EMAIL_DAYS_BEFORE_EXPIRATION, $current_year);
         $maximum_expiration_date = date('Y-m-d', $maximum_expiration_time);
         
+        // A member whose account was disabled is not written to.
+        $warning_account_sql = pg_membership_warning_account_sql(pg_schema_has('user', 'user_disabled_at'));
+
         // get all members that should receive expiration warning e-mail
         $query =
             "SELECT
@@ -99,7 +102,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                 AND (expiration_date <= ?)
                 AND (expiration_date != warning_expiration_date)
                 AND (email_address != '')
-                AND (email_address IS NOT NULL)";
+                AND (email_address IS NOT NULL)" . $warning_account_sql;
         $result = db_q($query, array((string) $current_date, (string) $maximum_expiration_date)) or pg_db_failed();
         
         $contacts = array();
@@ -183,7 +186,7 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
                     AND (expiration_date <= '" . e($missed_dates[1]) . "')
                     AND (expiration_date != warning_expiration_date)
                     AND (email_address != '')
-                    AND (email_address IS NOT NULL)");
+                    AND (email_address IS NOT NULL)" . $warning_account_sql);
 
             if ($missed_count > 0) {
                 log_activity(lang(array('string' => '{var:1} membership(s) ended while the membership job was not running, so no expiration warning was sent to their members.', 'vars' => array($missed_count))), 'UNKNOWN');

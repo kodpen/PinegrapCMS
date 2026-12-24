@@ -209,13 +209,15 @@ function ws_channel_app_hook_picker($channel)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/app_access.php');
+
     $narrowed = api_webhook_channel_groups_ready();
 
     $hooks = db_items("SELECT api_webhooks.app_id, api_webhooks.events"
         . ($narrowed ? ", api_webhooks.channel_group_id" : "") . ",
-        api_apps.name, api_apps.status, api_apps.expires_at, api_apps.owner_user_id, api_apps.scopes
+        api_apps.name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns() . "
         FROM api_webhooks
-        INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id
+        INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
         WHERE api_webhooks.status IN ('active', 'failing') AND api_apps.status = 'active'
         AND api_webhooks.events LIKE '%workspace.app.mentioned%'");
 

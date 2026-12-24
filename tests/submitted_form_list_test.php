@@ -216,6 +216,7 @@ function test_submitted_form_list_field_condition_is_one_per_form()
 	pg_assert_contains('EXISTS (SELECT 1 FROM form_data', $condition['sql']);
 	pg_assert_contains('(form_data.form_id = forms.id)', $condition['sql']);
 	pg_assert_same(array('12', pg_list_like_pattern('e')), $condition['params']);
+	pg_assert_contains(pg_submitted_form_answer_text_sql() . ' LIKE ?', $condition['sql'], 'a signature or an upload is found by its file\'s name');
 }
 
 function test_submitted_form_list_labels_number_forms_still_equal()
@@ -353,6 +354,9 @@ function test_submitted_form_list_payment_cell()
 	pg_assert_same('', pg_submitted_form_list_payment_badge(array('order_id' => 0, 'paid_at' => 0)), 'no fee');
 	pg_assert_contains(lang('Unpaid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0')));
 	pg_assert_contains(lang('Paid'), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000')));
+	pg_assert_contains(h(lang('Refunded')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '1700000000', 'fee_ended' => 'refunded')));
+	pg_assert_contains(h(lang('Cancelled')), pg_submitted_form_list_payment_badge(array('order_id' => '7', 'paid_at' => '0', 'fee_ended' => 'cancelled')));
+	pg_assert_contains("pg_form_payment_ended_sql('forms') . ' AS fee_ended'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php'), 'the list reads how the order ended');
 
 	$record = array(
 		'id' => '3', 'complete' => '1', 'form_name' => 'F', 'reference_code' => 'R',
@@ -474,6 +478,21 @@ function test_submitted_form_list_total_and_gone_pick()
 // printed under another field's heading, a field without a value is an
 // empty cell, a check box group's rows are joined, and a value of a field
 // that is no column is left out.
+// A signature's row holds only its file's id, so the answer is the file's
+// name wherever the list or the export reads the answers.
+function test_submitted_form_answers_name_a_signatures_file()
+{
+	$sql = pg_submitted_form_answer_text_sql();
+	pg_assert_contains('form_data.file_id > 0', $sql, 'a row that holds a file');
+	pg_assert_contains('SELECT files.name FROM files WHERE files.id = form_data.file_id', $sql);
+	pg_assert_contains('form_data.data)', $sql, 'any other row keeps its value');
+
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$cells = substr($list, strpos($list, 'function pg_submitted_form_answer_cells('), 1200);
+	pg_assert_contains("pg_submitted_form_answer_text_sql() . ' AS data", $cells, 'the list\'s answer columns');
+	pg_assert_contains('pg_submitted_form_answer_text_sql() . " AS data FROM form_data', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_submitted_forms.php'), 'the export');
+}
+
 function test_submitted_form_export_row_follows_headings()
 {
 	$fields = array(

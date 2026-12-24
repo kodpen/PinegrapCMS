@@ -88,8 +88,10 @@ $pdf_url = 'get_erp_reconciliation_pdf.php?' . h($query);
 
 // The late payment fee over the letter's period, beside the balance: on
 // screen only, the letter states what the books hold and a fee is not in
-// them until its invoice is issued.
-$output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, $options['from'], $options['as_of'], 'reconciliation') : '';
+// them until its invoice is issued. late_fee_from is the start the panel's
+// own link chose: it moves the fee's period and leaves the letter's alone.
+$late_fee_from = function_exists('erp_late_fee_day') ? erp_late_fee_day($_GET['late_fee_from'] ?? '') : '';
+$output_late_fee = function_exists('erp_late_fee_panel') ? erp_late_fee_panel($account, $options['from'], $options['as_of'], 'reconciliation', '', $late_fee_from, 'erp_reconciliation.php?' . $query) : '';
 
 if (!$liveform->field_in_session('to')) {
     $liveform->assign_field_value('to', (string) $account['email']);

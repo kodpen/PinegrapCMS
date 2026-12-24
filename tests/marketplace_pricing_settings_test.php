@@ -299,3 +299,23 @@ function test_marketplace_pricing_requeue_on_shop_tax()
 	list($moved, $known) = mp_pricing_tax_moved(json_decode(json_encode($known), true), array('4', '7'), '20.000');
 	pg_assert_same(array(), $moved, 'nothing changed');
 }
+
+// A category in the Recycle Bin is no longer offered for a rule. One a rule
+// already names stays, with the bin said beside it, so the rule can be read
+// and taken off: it still prices the products listed in that category.
+function test_mp_pricing_settings_category_names_leave_out_the_bin()
+{
+	$rows = array(
+		array('id' => 1, 'name' => 'Shop', 'parent_id' => 0, 'recycled' => 0),
+		array('id' => 2, 'name' => 'Clocks', 'parent_id' => 1, 'recycled' => '0'),
+		array('id' => 3, 'name' => 'Winter Sale', 'parent_id' => 1, 'recycled' => '1'),
+		array('id' => 4, 'name' => 'Lamps', 'parent_id' => 3, 'recycled' => '1'),
+	);
+
+	pg_assert_same(array(1 => 'Shop', 2 => 'Shop › Clocks'), mp_pricing_settings_category_names($rows, array()), 'the live ones');
+	pg_assert_same(
+		array(1 => 'Shop', 2 => 'Shop › Clocks', 4 => 'Shop › Winter Sale › Lamps (' . lang('In the Recycle Bin') . ')'),
+		mp_pricing_settings_category_names($rows, array('4')),
+		'and one a rule names');
+	pg_assert_same(array(5 => 'Old'), mp_pricing_settings_category_names(array(array('id' => 5, 'name' => 'Old', 'parent_id' => 0)), array()), 'a site without the bin');
+}

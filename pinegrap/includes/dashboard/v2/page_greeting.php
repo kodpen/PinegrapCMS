@@ -345,7 +345,10 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
 
 /**
  * A chip's list opened on the time since the sign-in
- * (pg_dashboard_v2_counted_list_url()); the others open as they are.
+ * (pg_dashboard_v2_counted_list_url()). The visits chip's report takes the
+ * same days in place of its preset, which ends at 90 days; the firewall log
+ * opens on its shortest period that holds them, 30 days at most. The others
+ * open as they are.
  *
  * @param string $url
  * @param int    $since
@@ -354,5 +357,28 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
  */
 function pg_dashboard_v2_chip_url($url, $since, $now)
 {
+    if (strpos((string) $url, 'view_visitor_report.php?') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+        parse_str((string) parse_url((string) $url, PHP_URL_QUERY), $query);
+        unset($query['p']);
+
+        return pg_dashboard_list_url('view_visitor_report.php', $query, (int) $since, (int) $now);
+    }
+
+    if ($url === 'view_waf_log.php') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/waf_log_list.php');
+        $range = '';
+
+        foreach (array_keys(pg_log_periods()) as $days) {
+            $range = (string) $days;
+
+            if (((int) $now - (int) $since) <= ((int) $days * 86400)) {
+                break;
+            }
+        }
+
+        return pg_waf_log_list_url(array('range' => $range) + pg_waf_log_list_defaults());
+    }
+
     return pg_dashboard_v2_counted_list_url($url, $since, $now);
 }

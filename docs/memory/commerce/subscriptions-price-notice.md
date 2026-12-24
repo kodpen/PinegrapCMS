@@ -8,6 +8,7 @@ module: subscription_renewal
 - `pg_subscription_price_notices_run()` runs at the end of `pg_subscription_renewals_run()` (daily job): every active or past_due row with a next charge, read in batches of 200 with the first order's line, `products.price` and the latest `price_notice` amount (`pg_subscription_price_notice_sql()`).
 - New amount: `pg_subscription_price_amount()` = product price × line quantity + the tax at today's rate (`subscriptions-renewal-tax-rate.md`). Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice. A price set back before its date is told again (the old amount), which cancels the pending one.
 - Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 days away (`pg_subscription_price_notice_days()`), else the next date of the series after it (one period later).
+- Not told when the last payment comes before that date: `monthly-box-year-hunt.md`.
 - Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`. No column.
 - A donation is never compared: its amount is the giver's (`supporter-gives-hunt.md`).
 - Only a subscription kept in the base currency is compared (`pg_subscription_price_comparable()`); one of a market's order, or older than a move of the base currency, keeps its amount (`subscriptions-market-currency.md`).
@@ -26,6 +27,6 @@ module: subscription_renewal
 - `pg_subscription_price_pending()`: the latest notice whose amount is not the row's. My Account: "New amount from <date>: <amount>"; operator row page: fact "New amount"; both event lists label `price_notice` "Price change notice".
 
 ## Tested?
-- `tests/subscriptions_renewal_test.php` (amount, 14 days, one period later, decrease, once, applied on/after the date, line figures, mail action and fields), `tests/subscription_mails_test.php` (step twice on an in-memory schema, label, the form offers the action and lists its eight fields, saved with `action_item_id` 0). Not run on a database.
+- `tests/subscriptions_renewal_test.php` (amount, 14 days, one period later, decrease, once, applied on/after the date, line figures, mail action and fields), `tests/subscription_mails_test.php` (step twice on an in-memory schema, label, the form offers the action and lists its eight fields, saved with `action_item_id` 0). `tests/monthly_box_year_test.php`: the payments left.
 
 Related: commerce/subscriptions-renewal.md, commerce/subscriptions-mails.md, commerce/subscriptions-decisions.md

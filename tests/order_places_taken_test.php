@@ -133,9 +133,11 @@ function test_order_places_taken_lines_of_a_refund()
 	$second = pg_event_tickets_return_place_lines($lines, array(501 => 1, 502 => 1), array(501 => 1, 502 => 1));
 	pg_assert_same(array(0, 1), array($second[0]['quantity'], $second[1]['quantity']), 'the second opens none for the line that got one place');
 
-	$source = pg_test_function_source('pg_event_tickets_return_places');
-	pg_assert_contains('pg_event_tickets_refunded_units_before(', $source, 'the units refunded before this refund');
-	pg_assert_same(array(501 => 1), pg_event_tickets_refunded_units_before(array(501 => 3, 502 => 1), array(501 => 2, 502 => 1)), 'this refund\'s own units are counted already');
+	$source = pg_test_function_source('pg_event_tickets_return_refunded');
+	pg_assert_contains('pg_event_tickets_refund_units(', $source, 'the units refunded before this refund');
+	$lines = array(array('order_item_id' => 501, 'quantity' => 3), array('order_item_id' => 502, 'quantity' => 1));
+	$counts = array(501 => array('screen' => 3), 502 => array('screen' => 1));
+	pg_assert_same(array(array(501 => 2, 502 => 1), array(501 => 1)), pg_event_tickets_refund_units($lines, $counts, array(501 => 2, 502 => 1), null), 'this refund\'s own units are counted already');
 }
 
 function test_order_places_taken_written_once_under_the_lock()

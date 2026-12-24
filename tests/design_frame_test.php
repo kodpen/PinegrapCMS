@@ -1,0 +1,255 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The frame a new page of a design starts with (includes/fn/design_frame.php):
+ * which shared components count, on which side of the main content they stand
+ * and in what order, and how the editor, the API and the start action use it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function design_frame_test_ref($id, $props = array())
+{
+	return array('_id' => 'sd_' . $id, 'type' => 'shared_ref', 'props' => array('sharedId' => $id, 'sharedName' => 'old ' . $id) + $props, 'children' => array());
+}
+
+function design_frame_test_main()
+{
+	return array('type' => 'semantic', 'props' => array('tag' => 'main'), 'children' => array());
+}
+
+function design_frame_test_page($children, $class = '')
+{
+	return array('_id' => 'root', 'type' => 'root', 'props' => array('cssClass' => $class), 'children' => $children);
+}
+
+// The ids of a frame's side, in order.
+function design_frame_test_ids($nodes)
+{
+	return array_map(function ($n) { return $n['props']['sharedId']; }, $nodes);
+}
+
+// The components on more than half of the pages count.
+function test_design_frame_more_than_half_counts()
+{
+	$names = array(1 => 'Account bar', 2 => 'Header', 3 => 'Footer', 4 => 'Join band');
+	$framed = design_frame_test_page(array(design_frame_test_ref(1), design_frame_test_ref(2), design_frame_test_main(), design_frame_test_ref(3)));
+	$band = design_frame_test_page(array(design_frame_test_ref(1), design_frame_test_ref(2), design_frame_test_main(), design_frame_test_ref(4), design_frame_test_ref(3)));
+
+	// 31 of 38 pages carry the three, 19 of 38 the band: exactly half is not more.
+	$trees = array_merge(array_fill(0, 12, $framed), array_fill(0, 19, $band));
+	$frame = pg_design_frame_of($trees, 38, $names);
+	pg_assert_same(array(1, 2), design_frame_test_ids($frame['before']), 'the account bar and the header stand before the main');
+	pg_assert_same(array(3), design_frame_test_ids($frame['after']), 'the footer after it, the band left out');
+	pg_assert_same(array('Account bar', 'Header', 'Footer'), $frame['names'], 'the names as the components are called now');
+
+	$frame = pg_design_frame_of($trees, 37, $names);
+	pg_assert_same(array(4, 3), design_frame_test_ids($frame['after']), '19 of 37 is more than half');
+
+	$frame = pg_design_frame_of($trees, 62, $names);
+	pg_assert_same(array(), $frame['names'], '31 of 62 is not');
+	pg_assert_same(null, pg_design_frame_tree($frame), 'a page of such a design starts blank');
+	pg_assert_same(null, pg_design_frame_tree(pg_design_frame_of(array(), 0, $names)), 'so does one of a design without pages');
+}
+
+// Only a component at the top level counts, and only one that may.
+function test_design_frame_top_level_only()
+{
+	$names = array(2 => 'Header');
+	$inside = design_frame_test_page(array(array('type' => 'semantic', 'props' => array('tag' => 'main'), 'children' => array(design_frame_test_ref(2)))));
+	pg_assert_same(array(), pg_design_frame_of(array($inside), 1, $names)['names'], 'a component inside the main is the page\'s content');
+
+	$page = design_frame_test_page(array(design_frame_test_ref(2), design_frame_test_ref(9), design_frame_test_main()));
+	pg_assert_same(array('Header'), pg_design_frame_of(array($page), 1, $names)['names'], 'a system widget or a deleted component (not among the names) is left out');
+
+	$twice = design_frame_test_page(array(design_frame_test_ref(2), design_frame_test_ref(2), design_frame_test_main()));
+	$frame = pg_design_frame_of(array($twice, design_frame_test_page(array())), 2, $names);
+	pg_assert_same(array(), $frame['names'], 'placed twice on one of two pages it is still on one page');
+}
+
+// The side and the order are those of most pages.
+function test_design_frame_side_and_order()
+{
+	$names = array(1 => 'A', 2 => 'B', 3 => 'C');
+	$section = array('type' => 'semantic', 'props' => array('tag' => 'section'), 'children' => array());
+	$ab = design_frame_test_page(array(design_frame_test_ref(1), design_frame_test_ref(2), $section, design_frame_test_ref(3)));
+	$ba = design_frame_test_page(array(design_frame_test_ref(2), design_frame_test_ref(1), $section, design_frame_test_ref(3)));
+	$frame = pg_design_frame_of(array($ab, $ba, $ba), 3, $names);
+	pg_assert_same(array(2, 1), design_frame_test_ids($frame['before']), 'the order most pages have');
+	pg_assert_same(array(3), design_frame_test_ids($frame['after']), 'without a main element the first own part parts the sides');
+
+	// A header section of the page itself before the main does not move the sides.
+	$own = design_frame_test_page(array($section, design_frame_test_ref(1), design_frame_test_main(), design_frame_test_ref(3)));
+	$frame = pg_design_frame_of(array($own), 1, $names);
+	pg_assert_same(array(1), design_frame_test_ids($frame['before']), 'the main element parts them where there is one');
+
+	$bare = design_frame_test_page(array(design_frame_test_ref(3)));
+	$frame = pg_design_frame_of(array($bare, $bare, $ab), 3, $names);
+	pg_assert_same(array(3), design_frame_test_ids($frame['after']), 'a page of shared components only says nothing about the side');
+}
+
+// A component comes as most pages place it, the page as most are.
+function test_design_frame_props_and_class()
+{
+	$names = array(2 => 'Header');
+	$dark = design_frame_test_page(array(design_frame_test_ref(2, array('variant' => 'dark', '_sketchId' => 'b1')), design_frame_test_main()), 'd-flex min-vh-100');
+	$plain = design_frame_test_page(array(design_frame_test_ref(2), design_frame_test_main()));
+	$tree = pg_design_frame_tree(pg_design_frame_of(array($plain, $dark, $dark), 3, $names));
+	$ref = $tree['children'][0];
+	pg_assert_same('dark', isset($ref['props']['variant']) ? $ref['props']['variant'] : '', 'the variant of most pages');
+	pg_assert_same(false, isset($ref['props']['_sketchId']) || isset($ref['_id']), 'no sketch section and no editor id of another page');
+	pg_assert_same('Header', $ref['props']['sharedName'], 'the name the component has now');
+	pg_assert_same('d-flex min-vh-100', $tree['props']['cssClass'], 'the root\'s class of most pages');
+	pg_assert_same('main', $tree['children'][1]['props']['tag'], 'an empty main follows');
+	pg_assert_same(array(), $tree['children'][1]['children'], 'with nothing in it');
+	pg_assert_same('', pg_design_frame_tree(pg_design_frame_of(array($plain, $dark), 2, $names))['props']['cssClass'], 'half of the pages is not most of them');
+}
+
+// The designer's own rules, cut out of its source and run in Node.
+function design_frame_test_node($code)
+{
+	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$cut = '';
+
+	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf') as $name) {
+		$found = preg_match('/^    function ' . $name . '\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?^    \}\n)/ms', $js, $m);
+		pg_assert_same(1, $found, $name . '() is in the designer');
+		$cut .= $found ? $m[0] : '';
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$tmp = tempnam(sys_get_temp_dir(), 'pgdf');
+	file_put_contents($tmp, "var tree = null, out = {}, next = 1;\n"
+		. "function gid() { return 'new_' + (next++); }\n"
+		. "function cloneTree(t) { return JSON.parse(JSON.stringify(t)); }\n"
+		. "function _sdTreeObjects(t) { return t; }\n"
+		. "function _sdT(s) { return " . json_encode(lang('Main Content')) . "; }\n"
+		. "function ref(id) { return { _id: 'r' + id, type: 'shared_ref', props: { sharedId: id, sharedName: 'c' + id }, children: [] }; }\n"
+		. "function main(kids) { return { _id: 'm', type: 'semantic', props: { tag: 'main' }, children: kids || [] }; }\n"
+		. "function page(kids) { return { _id: 'root', type: 'root', props: {}, children: kids }; }\n"
+		. "function text(id) { return { _id: id, type: 'text', props: {}, children: [] }; }\n"
+		. "function ids(list) { return list.map(function (n) { return (n.props && n.props.sharedId) || n.id || n._id; }); }\n"
+		. $cut . $code . "\nconsole.log(JSON.stringify(out));");
+	$out = array();
+	exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	unlink($tmp);
+	pg_assert_same(0, $status, 'Node ran: ' . implode("\n", $out));
+
+	return json_decode(implode('', $out), true);
+}
+
+// A page with nothing but the design's parts round an empty main is empty.
+function test_design_frame_designer_empty_page()
+{
+	$out = design_frame_test_node(
+		"out.blank = _sdEmptyTarget(page([])).type;\n"
+		. "out.framed = _sdEmptyTarget(page([ref(1), main(), ref(2)]))._id;\n"
+		. "out.filled = _sdEmptyTarget(page([ref(1), main([text('t')]), ref(2)]));\n"
+		. "out.own = _sdEmptyTarget(page([ref(1), main(), text('t')]));\n"
+		. "out.onlyRefs = _sdEmptyTarget(page([ref(1), ref(2)]));\n"
+		. "out.onlyMain = _sdEmptyTarget(page([main()]));\n"
+		. "var t = _sdFrameTree(page([ref(1), main(), ref(2)]));\n"
+		. "out.ids = t.children.map(function (n) { return n._id; });\n"
+		. "out.none = [_sdFrameTree(null), _sdFrameTree(page([]))];\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('root', $out['blank'], 'a page with nothing takes the first element itself');
+	pg_assert_same('m', $out['framed'], 'a framed one takes it in its main');
+	pg_assert_same(array(null, null, null, null), array($out['filled'], $out['own'], $out['onlyRefs'], $out['onlyMain']), 'any other page has content');
+	pg_assert_same(array('new_1', 'new_2', 'new_3'), $out['ids'], 'each part gets an id no other tab has');
+	pg_assert_same(array(null, null), $out['none'], 'no frame, no tree');
+}
+
+// The Blocks list's own parts, and the sketch's header and footer.
+function test_design_frame_designer_top_parts()
+{
+	$out = design_frame_test_node(
+		"var pages = [page([ref(1), ref(2), main(), ref(3)]), page([ref(1), ref(2), main(), ref(4), ref(3)]), page([text('x')]), null];\n"
+		. "out.before = _sdTopParts(pages, 'before').map(function (o) { return [o.id, o.n]; });\n"
+		. "out.after = _sdTopParts(pages, 'after').map(function (o) { return [o.id, o.n]; });\n"
+		. "tree = page([ref(1), ref(2), main(), ref(3)]);\n"
+		. "out.around = ids(_sdFrameAround([ref(2), text('a'), text('b')]));\n"
+		. "tree = page([]);\n"
+		. "out.blank = ids(_sdFrameAround([ref(2), text('a')]));\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(2, 2), array(1, 2)), $out['before'], 'of two on as many pages the one next to the content is first');
+	pg_assert_same(array(array(3, 2), array(4, 1)), $out['after'], 'the one on more pages is first');
+	pg_assert_same(array(1, 2, 'a', 'b', 3), $out['around'], 'a drawn header is not placed twice');
+	pg_assert_same(array(2, 'a'), $out['blank'], 'a blank page adds nothing');
+}
+
+// The editor's own count, for the "+" of its page strip, says what the
+// server's says for the design chooser.
+function test_design_frame_designer_counts_as_the_server()
+{
+	$names = array(1 => 'Account bar', 2 => 'Header', 3 => 'Footer');
+	$ref = 'design_frame_test_ref';
+	$main = design_frame_test_main();
+	$text = array('type' => 'text', 'props' => array(), 'children' => array());
+	$framed = design_frame_test_page(array($ref(1), $ref(2), $main, $ref(3)), 'd-flex');
+	$cases = array(
+		'most pages'       => array($framed, $framed, design_frame_test_page(array($text))),
+		'half is not more' => array($framed, design_frame_test_page(array($text))),
+		'one page'         => array($framed),
+		'no main'          => array(design_frame_test_page(array($ref(2), $text, $ref(3)))),
+		'sides and order'  => array($framed, design_frame_test_page(array($ref(2), $ref(1), $main, $ref(3))), design_frame_test_page(array($ref(2), $main, $ref(1), $ref(3))), $framed),
+		'most fields'      => array(
+			design_frame_test_page(array($ref(2, array('variant' => 'dark', '_notes' => array('a'))), $main)),
+			design_frame_test_page(array($ref(2, array('variant' => 'dark')), $main)),
+			design_frame_test_page(array($ref(2), $main)),
+		),
+		'a system widget'  => array(design_frame_test_page(array($ref(9), $main))),
+		'only components'  => array(design_frame_test_page(array($ref(2), $ref(3)))),
+		'nothing shared'   => array(design_frame_test_page(array($main))),
+		'no pages'         => array(),
+	);
+	$out = design_frame_test_node('var names = ' . json_encode($names) . ', cases = ' . json_encode($cases) . ";\n"
+		. "Object.keys(cases).forEach(function (k) { out[k] = _sdFrameOf(cases[k], names); });\n"
+		. "function bare(n) { delete n._id; (n.children || []).forEach(bare); }\n"
+		. "Object.keys(out).forEach(function (k) { if (out[k]) { bare(out[k]); out[k].props.cssClass = out[k].props.cssClass || ''; } });\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($cases as $case => $trees) {
+		$server = json_decode(json_encode(pg_design_frame_tree(pg_design_frame_of($trees, count($trees), $names))), true);
+		pg_assert_same($server, $out[$case], $case);
+	}
+
+	pg_assert_same(4, count($out['most pages']['children']), 'a design with a frame gives one');
+	pg_assert_same(null, $out['nothing shared'], 'a design without one gives a blank page');
+}
+
+// Both doors of the "+" ask for the frame.
+function test_design_frame_designer_plus_asks_for_it()
+{
+	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$ask = '_sdDesignFrame(function (frame) { _pgTabsAddNew({ frame: frame }); });';
+	pg_assert_same(2, substr_count($js, $ask), 'the strip\'s New Page and the Pages window\'s Add Page');
+	pg_assert_same(0, substr_count($js, '_pgTabsAddNew();'), 'no door left that starts blank by itself');
+}

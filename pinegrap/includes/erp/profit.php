@@ -410,6 +410,27 @@ function erp_profit_move_costs($moves)
 }
 
 /**
+ * The report's products with the lines of donations taken as costed: a gift
+ * of money has no goods behind it, so its cost is 0 and known, not missing.
+ * No line keeps the type it was sold with, so the product is asked as it is
+ * now; one deleted since has no row and its lines stay of unknown cost. Pure.
+ *
+ * @param array $products  product id => row with uncosted (lines of unknown cost)
+ * @param array $rows      product id => products row with selection_type
+ * @return array  $products, uncosted 0 for a donation
+ */
+function erp_profit_donations_costed($products, $rows)
+{
+    foreach ($products as $id => $product) {
+        if (($rows[$id]['selection_type'] ?? '') === 'donation') {
+            $products[$id]['uncosted'] = 0;
+        }
+    }
+
+    return $products;
+}
+
+/**
  * A line's net in its document's currency: the line total less its discount.
  *
  * @param array $line  erp_invoice_items row
@@ -558,7 +579,6 @@ function erp_profit_report($from, $to, $options = array())
     $products = array();
     $accounts = array();
     $estimated_lines = 0;
-    $uncosted_lines = 0;
     $purchase_cost_lines = 0;
 
     $documents = erp_vat_with_return_rests((array) db_items("SELECT i.id, i.direction, i.doc_type, i.status, i.parent_invoice_id,
@@ -707,9 +727,6 @@ function erp_profit_report($from, $to, $options = array())
         if ($estimated) {
             $estimated_lines++;
         }
-        if (!$costed) {
-            $uncosted_lines++;
-        }
 
         $sign = $return ? -1 : 1;
 
@@ -815,7 +832,6 @@ function erp_profit_report($from, $to, $options = array())
                     $cost = (int) round($unit * $quantity);
                 } else {
                     $costed = false;
-                    $uncosted_lines++;
                 }
             }
 
@@ -891,13 +907,15 @@ function erp_profit_report($from, $to, $options = array())
 
     $totals = erp_profit_finish($totals);
 
-    // Names for the products.
+    // Names and selection types of the products.
     $names = array();
     foreach (array_chunk(array_values($product_ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
+        foreach ((array) db_items("SELECT id, name, short_description, selection_type FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
             $names[(int) $product['id']] = $product;
         }
     }
+
+    $products = erp_profit_donations_costed($products, $names);
 
     foreach ($products as $key => $product) {
         $products[$key]['sku'] = isset($names[$key]) ? (string) $names[$key]['name'] : '';
@@ -943,7 +961,7 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
-        'uncosted_lines' => $uncosted_lines,
+        'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
         'orders' => $orders_info,
     );
 }

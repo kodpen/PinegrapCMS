@@ -95,11 +95,7 @@ function test_workspace_ai_module_reads_named_offered_handled()
 	}
 
 	foreach (array('erp', 'calendars', 'translations', 'forms', 'campaigns') as $key) {
-		pg_assert_same('PP4', $families[$key]['step'], $key . ': its writes are what is left');
-	}
-
-	foreach ($families as $key => $family) {
-		pg_assert_false($family['step'] === 'PP3', $key . ': nothing left for the read families\' step');
+		pg_assert_contains('propose_change', $families[$key]['tools'], $key . ' is proposed as well');
 	}
 
 	pg_assert_same(lang('Looked up a record'), ws_talk_work_label('read_module'), 'the talk\'s work list names it a read');

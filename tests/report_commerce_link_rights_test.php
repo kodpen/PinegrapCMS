@@ -43,7 +43,7 @@ function test_shipping_report_order_and_product_links_only_for_commerce()
 	pg_assert_same(0, substr_count($source, 'href="view_orders.php'), 'no literal view_orders.php link');
 	pg_assert_same(4, substr_count($source, '$output_orders_heading(\''), 'day, Before, After and Total headings use the guarded helper');
 	pg_assert_contains("if (!\$can_open_commerce) {\n            return (\$text_class !== '') ? '<span class=\"' . \$text_class . '\">' . \$label . '</span>' : \$label;", $source, 'heading label alone without the right');
-	pg_assert_contains("(\$can_open_commerce ? '<a href=\"' . h('edit_product.php?id=' . (int) \$product['id']) . '\">' . \$output_description . '</a>' : \$output_description)", $source, 'product row header linked only with the right');
+	pg_assert_contains("((\$can_open_commerce && \$product['id']) ? '<a href=\"' . h('edit_product.php?id=' . (int) \$product['id']) . '\">' . \$output_description . '</a>' : \$output_description)", $source, 'product row header linked only with the right, and to a product that is still there');
 	pg_assert_same(1, substr_count($source, "'edit_product.php?id="), 'one edit_product.php link');
 }
 

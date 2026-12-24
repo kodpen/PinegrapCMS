@@ -56,6 +56,9 @@ function pg_currency_form_cards($liveform, $locked_base = false)
         'vars' => array(h($base_code !== '' ? $base_code : lang('Base')), h($example_code), h(pg_format_number(0.02, 2))),
     ));
 
+    // The update writes over every rate it fetches, one set here too.
+    $rate_kept_help = lang('The next exchange rate update replaces a rate entered here.');
+
     $rate_attributes = array('type'=>'text', 'name'=>'exchange_rate', 'id'=>'exchange_rate', 'class'=>'form-control text-end', 'maxlength'=>'22','inputmode'=>'decimal', 'aria-describedby'=>'exchange_rate_help') + pg_money_mask_attributes(null, PG_STORE_CURRENCY_RATE_DECIMALS);
 
     // A non-base currency needs a rate; the script below follows the switch.
@@ -123,7 +126,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '<span id="exchange_rate_marker" class="pg-required-marker fg-danger ms-1' . ($is_base ? ' d-none' : '') . '" aria-hidden="true">*</span></label>
                                             ' . $liveform->output_field($rate_attributes) . '
-                                            <div id="exchange_rate_help" class="form-text">' . $rate_help . '</div>
+                                            <div id="exchange_rate_help" class="form-text">' . $rate_help . ' ' . $rate_kept_help . '</div>
                                         </div>
                                         <div class="col-12 md:col-6 my-3">
                                             <div class="form-field">

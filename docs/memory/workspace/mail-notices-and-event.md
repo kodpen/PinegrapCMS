@@ -4,7 +4,7 @@ description: Who hears of a Workspace e-mail conversation (inbox kinds mail_assi
 ---
 
 ## Who is told?
-- Given to somebody else: inbox kind `mail_assigned` (message = the card, actor = who gave it). Taking it oneself tells nobody.
+- Given to somebody else: inbox kind `mail_assigned` (message = the card, actor = who gave it); being named a stand-in is told apart (`mail-away-stand-in-told.md`). Taking it oneself tells nobody.
 - The customer writes again on a held conversation (`ws_mail_ingest()`): `mail_customer` to the holder (message = the new mail), unless the holder is gone (`conversation-of-gone-holder.md`); read with the channel like a mention (`ws_channel_mark_read()`). Lines drawn by `ws_mail_inbox_describe()` (subject as body); the API inbox route names both kinds.
 - A mail one wrote could not be sent: `mail_unsent` to its writer (message = its card), `ws_mail_unsent_describe()`; not read with the channel (`workspace/mail-send.md`). Nobody holds it: the channel's unread count is the notice.
 - A Send later mail held at its time because its writer may no longer answer there (`mail-send-later.md`, #9676): `mail_held` to the writer and to whoever answers for it: the conversation's holder when somebody else, else the channel's owners, in a mailbox's own room its members with the Workspace settings right (`ws_mail_later_held_people()`, pure).

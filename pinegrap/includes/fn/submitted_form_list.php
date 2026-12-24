@@ -1256,6 +1256,19 @@ function pg_submitted_form_list_waiting($user, $now)
 }
 
 /**
+ * A stored answer as text, for a query over form_data: the row's value, or
+ * the file's name where the answer is a file. The row of a signature or a
+ * file upload holds only the file's id, its value is empty. A file whose
+ * row is gone reads as no answer.
+ *
+ * @return string SQL
+ */
+function pg_submitted_form_answer_text_sql()
+{
+    return "IF(form_data.file_id > 0, COALESCE((SELECT files.name FROM files WHERE files.id = form_data.file_id), ''), form_data.data)";
+}
+
+/**
  * The condition a field's filter value puts on a submitted form: one of its
  * stored values holds the text. A condition, not a join: a check box group
  * keeps one form_data row per ticked box, and a join listed and counted a
@@ -1271,7 +1284,7 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
 {
     $field_id = (string) (int) $field_id;
     $pattern = pg_list_like_pattern((string) $value);
-    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (form_data.data LIKE ?))';
+    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?))';
     $params = array($field_id, $pattern);
 
     if ($reference) {
@@ -1569,7 +1582,8 @@ function pg_submitted_form_list_kept_source($user)
             forms.page_id,
             page.page_name' : '') . ($payment ? ',
             forms.order_id,
-            forms.paid_at' : '') . ($seo ? ',
+            forms.paid_at,
+            ' . pg_form_payment_ended_sql('forms') . ' AS fee_ended' : '') . ($seo ? ',
             seo_record.seo_score,
             seo_record.seo_flags,
             COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
@@ -1778,10 +1792,10 @@ function pg_submitted_form_list_insert_after($items, $after, $key, $value)
 }
 
 /**
- * The Payment badge of a record: nothing without a fee order, else Paid or
- * Unpaid (pg_form_payment_state()). Pure.
+ * The Payment badge of a record: nothing without a fee order, else Paid,
+ * Unpaid, Refunded or Cancelled (pg_form_payment_state()). Pure.
  *
- * @param array $row a record with order_id and paid_at
+ * @param array $row a record with order_id, paid_at and fee_ended
  * @return string HTML
  */
 function pg_submitted_form_list_payment_badge($row)
@@ -1794,6 +1808,14 @@ function pg_submitted_form_list_payment_badge($row)
 
     if ($state === 'unpaid') {
         return '<span class="pg-pill pg-tone-amber">' . h(lang('Unpaid')) . '</span>';
+    }
+
+    if ($state === 'refunded') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Refunded')) . '</span>';
+    }
+
+    if ($state === 'cancelled') {
+        return '<span class="pg-pill pg-tone-gray">' . h(lang('Cancelled')) . '</span>';
     }
 
     return '';
@@ -2038,7 +2060,7 @@ function pg_submitted_form_answer_cells($fields, $ids)
     }
 
     $result = db_q(
-        'SELECT form_id, form_field_id, data, type
+        'SELECT form_id, form_field_id, ' . pg_submitted_form_answer_text_sql() . ' AS data, type
         FROM form_data
         WHERE (form_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . '))
             AND (form_field_id IN (' . implode(', ', array_fill(0, count($field_ids), '?')) . '))

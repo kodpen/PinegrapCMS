@@ -598,14 +598,17 @@ function pg_application_program_get($id)
  * The form pages a user may run a programme on: page id => form name with
  * the page's folder, by the folder rule (check_edit_access()).
  *
- * @param array $user validate_user()
+ * @param array $user     validate_user()
+ * @param bool  $to_choose a form for a new programme is chosen: a form page
+ *                        in the Recycle Bin, which takes no entry, is left out
  * @return array page id => array('name', 'folder_id')
  */
-function pg_application_program_forms(array $user)
+function pg_application_program_forms(array $user, $to_choose = false)
 {
     $forms = array();
+    $not_binned = $to_choose ? pg_designer_not_binned_sql('page.page_folder') : '';
 
-    foreach (_pg_application_rows("SELECT page.page_id, page.page_folder, custom_form_pages.form_name FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id ORDER BY custom_form_pages.form_name") as $row) {
+    foreach (_pg_application_rows("SELECT page.page_id, page.page_folder, custom_form_pages.form_name FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id WHERE 1 = 1" . $not_binned . " ORDER BY custom_form_pages.form_name") as $row) {
         if (((int) $user['role'] < 3) || check_edit_access($row['page_folder'])) {
             $forms[(int) $row['page_id']] = array('name' => (string) $row['form_name'], 'folder_id' => (int) $row['page_folder']);
         }
@@ -678,6 +681,29 @@ function pg_application_program_create($name, $page_id, $user_id)
     }
 
     return $id;
+}
+
+/**
+ * A stamp of what the Set-up tab saves. The form posts the one it was drawn
+ * from, so a save from a page older than a colleague's is seen. The status,
+ * the round and each round's cut are written elsewhere and not in it. Pure.
+ *
+ * @param array $program decoded
+ * @return string
+ */
+function pg_application_setup_stamp(array $program)
+{
+    $settings = array();
+
+    foreach (array('name', 'opens_at', 'closes_at', 'category_field_id', 'reviewers_per_entry', 'blind', 'waitlist_auto', 'rounds', 'eligibility', 'blind_fields', 'texts') as $column) {
+        $settings[$column] = $program[$column] ?? null;
+    }
+
+    foreach ((array) $settings['rounds'] as $i => $round) {
+        unset($settings['rounds'][$i]['cut']);
+    }
+
+    return md5((string) json_encode($settings));
 }
 
 /**
@@ -840,6 +866,84 @@ function pg_application_entry_record($page_id, $form_id)
     ));
 
     return (int) db_value("SELECT id FROM application_entries WHERE form_id = '" . (int) $form_id . "'");
+}
+
+/**
+ * What an entry's row should say once its answers changed: its category, and
+ * whether it is eligible with the reasons. An entry let in with a note stays
+ * let in, and a decided one stays as it was decided. Pure.
+ *
+ * @param array  $entry         application_entries row
+ * @param array  $program       decoded
+ * @param array  $answers       pg_application_entry_answers()
+ * @param string $category_name the category field's name, '' for none
+ * @return array the columns that change, column => value
+ */
+function pg_application_entry_rechecked(array $entry, array $program, array $answers, $category_name)
+{
+    $changes = array();
+
+    if ((int) $entry['decision'] !== 0) {
+        return $changes;
+    }
+
+    if ((string) $category_name !== '') {
+        $values = pg_application_answer_values($answers[(string) $category_name] ?? null);
+        $category = $values ? mb_substr($values[0], 0, 100) : '';
+
+        if ($category !== (string) $entry['category']) {
+            $changes['category'] = $category;
+        }
+    }
+
+    if ((int) $entry['eligible'] !== 3) {
+        $check = pg_application_eligibility($program['eligibility'], $answers);
+        $eligible = $check['eligible'] ? 1 : 2;
+        $note = $check['eligible'] ? null : json_encode(array('reasons' => $check['reasons']), JSON_UNESCAPED_UNICODE);
+
+        if (($eligible !== (int) $entry['eligible']) || ($note !== $entry['eligibility_note'])) {
+            $changes['eligible'] = $eligible;
+            $changes['eligibility_note'] = $note;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * Checks a submission's entry again after its answers were changed, as the
+ * correction link does: without this an entry stayed "Not eligible" for an
+ * answer that had been put right, and in the pool of a category its answer
+ * no longer named. Does nothing for a submission in no programme.
+ *
+ * @param int $form_id forms.id
+ */
+function pg_application_entry_recheck($form_id)
+{
+    $application = pg_application_entry_for_form((int) $form_id);
+
+    if ($application === null) {
+        return;
+    }
+
+    $entry = $application['entry'];
+    $program = $application['program'];
+    $category_name = ($program['category_field_id'] > 0) ? (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $program['category_field_id'] . "'") : '';
+    $answers = pg_application_entry_answers(_pg_application_rows("SELECT name, data, file_id FROM form_data WHERE form_id = ? ORDER BY id", array((int) $form_id)));
+    $changes = pg_application_entry_rechecked($entry, $program, $answers, $category_name);
+
+    if (!$changes) {
+        return;
+    }
+
+    $now = $changes + $entry;
+    db_q("UPDATE application_entries SET category = ?, eligible = ?, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 0 AND eligible = ?", array(
+        (string) $now['category'], (int) $now['eligible'], $now['eligibility_note'], (int) $entry['id'], (int) $entry['eligible'],
+    ));
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_audit('update', 'application_entry', (int) $entry['id'], array_intersect_key($entry, $changes), $changes);
+    }
 }
 
 /**

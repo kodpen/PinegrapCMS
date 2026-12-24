@@ -1,0 +1,133 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - a leave or a holiday saved on the plan over bookings already
+ * made: the item is saved as it is, and the answer says how many bookings of
+ * the people it covers start inside its days, with the way to them on the
+ * bookings agenda. Only somebody who may see those bookings there is told.
+ *
+ *   ws_leave_bookings_answer($answer, $user)
+ *
+ * The count is the one of Settings > Bookings' days off
+ * (includes/fn/booking_settings.php). Called by pg_panel_ws()
+ * (includes/panel/workspace.php) with the answer of ws_event_save.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The booking staff a plan item is about, kept to those whose bookings the
+ * reader may see. Pure.
+ *
+ * @param array          $staff  pg_booking_settings_staff(): user id => row
+ * @param string         $item   the item's scope: people, department, company
+ * @param int[]          $people the people it names, or the department's
+ * @param int|null|false $scope  pg_booking_agenda_user_scope() of the reader
+ * @return array rows of $staff
+ */
+function ws_leave_bookings_staff($staff, $item, $people, $scope)
+{
+    $people = array_map('intval', (array) $people);
+    $found = array();
+
+    foreach (($scope === false) ? array() : (array) $staff as $user_id => $member) {
+        if ((($item === 'company') || in_array((int) $user_id, $people, true)) && pg_booking_agenda_scope_allows($scope, (int) $member['id'])) {
+            $found[(int) $user_id] = $member;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The sentence and the link of the notice. Pure.
+ *
+ * @param array        $found rows with staff_id, person, count, first; each
+ *                            with a booking
+ * @param DateTimeZone $zone
+ * @return array|null text, label, url (from the panel's folder); null for no
+ *                    booking
+ */
+function ws_leave_bookings_notice($found, $zone)
+{
+    if (!$found) {
+        return null;
+    }
+
+    $count = pg_format_number(array_sum(array_column($found, 'count')), 0);
+    $one = (count($found) === 1) ? reset($found) : null;
+
+    return array(
+        'text'  => $one
+            ? lang(array('string' => 'Saved, but bookings already made with {var:1} fall on these days: {var:2}. They still stand and the customers were told nothing.', 'vars' => array($one['person'], $count)))
+            : lang(array('string' => 'Saved, but bookings already made fall on these days: {var:1}. They still stand and the customers were told nothing.', 'vars' => $count)),
+        'label' => lang('Open the bookings'),
+        'url'   => pg_booking_agenda_link(array(
+            'view'  => 'list',
+            'date'  => (new DateTime('@' . (int) min(array_column($found, 'first'))))->setTimezone($zone)->format('Y-m-d'),
+            'staff' => $one ? (int) $one['staff_id'] : 0,
+        )),
+    );
+}
+
+/**
+ * The answer of ws_event_save with what the saved item says of bookings:
+ * bookings (text, label, url) in its data when there are any the user may see.
+ *
+ * @param array $answer ws_handle_action()'s
+ * @param array $user   id, role
+ * @return array
+ */
+function ws_leave_bookings_answer($answer, $user)
+{
+    if (((string) ($answer['status'] ?? '') !== 'success') || empty($answer['data']['event_id']) || !pg_booking_ready()) {
+        return $answer;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $scope = pg_booking_agenda_user_scope($user);
+    $event_id = (int) $answer['data']['event_id'];
+    $event = ($scope === false) ? null : db_item("SELECT kind, scope, department_id, starts_at, ends_at FROM ws_events WHERE id = '" . $event_id . "' AND kind IN ('leave', 'holiday')");
+
+    if (!is_array($event)) {
+        return $answer;
+    }
+
+    $people = array();
+
+    if ($event['scope'] === 'department') {
+        $people = (array) db_values("SELECT user_id FROM ws_department_members WHERE department_id = '" . (int) $event['department_id'] . "'");
+    } elseif ($event['scope'] === 'people') {
+        $people = (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . $event_id . "'");
+    }
+
+    $zone = new DateTimeZone(date_default_timezone_get());
+    $from = date('Y-m-d', (int) $event['starts_at']);
+    $to = date('Y-m-d', (int) $event['ends_at']);
+    $found = array();
+
+    foreach (ws_leave_bookings_staff(pg_booking_settings_staff(), (string) $event['scope'], $people, $scope) as $member) {
+        $bookings = pg_booking_settings_leave_bookings(pg_booking_settings_ahead_rows((int) $member['id'], time()), $member['exceptions'], (string) $event['kind'], $from, $to, $zone);
+
+        if ($bookings['count'] > 0) {
+            $found[] = array('staff_id' => (int) $member['id'], 'person' => (string) $member['person']) + $bookings;
+        }
+    }
+
+    $notice = ws_leave_bookings_notice($found, $zone);
+
+    if ($notice !== null) {
+        $answer['data']['bookings'] = array('url' => PATH . SOFTWARE_DIRECTORY . '/' . $notice['url']) + $notice;
+    }
+
+    return $answer;
+}

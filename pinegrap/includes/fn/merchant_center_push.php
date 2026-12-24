@@ -369,6 +369,42 @@ function pg_merchant_requeue_pushed($account_id = 0)
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
 
+// Queues the named products that are mapped, also those never pushed before:
+// an offer that starts or ends changes their price while the daily fetch of
+// the feed is hours away. A product already waiting gets no second row.
+// Answers the rows written.
+function pg_merchant_requeue_products($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $row = $ids ? pg_merchant_account_row() : null;
+
+    if (!$row || ($row['status'] !== 'active')) {
+        return 0;
+    }
+
+    $written = 0;
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("INSERT INTO marketplace_sync_queue
+                (account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+            SELECT marketplace_product_map.account_id, marketplace_product_map.product_id, 'stock_price', 5, 'waiting', 0,
+                UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+            FROM marketplace_product_map
+            WHERE (marketplace_product_map.account_id = '" . e((int) $row['id']) . "')
+              AND (marketplace_product_map.status = 'active')
+              AND (marketplace_product_map.product_id IN (" . implode(', ', $chunk) . "))
+              AND NOT EXISTS (SELECT 1 FROM marketplace_sync_queue AS waiting
+                WHERE (waiting.account_id = marketplace_product_map.account_id)
+                  AND (waiting.product_id = marketplace_product_map.product_id)
+                  AND (waiting.operation = 'stock_price')
+                  AND (waiting.status = 'waiting'))");
+
+        $written += max(0, (int) mysqli_affected_rows(db::$con));
+    }
+
+    return $written;
+}
+
 /* ---------------------------------------------------------------------------
    The product screen
    --------------------------------------------------------------------------- */

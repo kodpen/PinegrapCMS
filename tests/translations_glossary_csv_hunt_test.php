@@ -62,11 +62,11 @@ function test_translations_csv_export_cell_ending_in_backslash()
 
 	fclose($handle);
 
-	pg_assert_same(array('hash', 'format', 'status', 'source', 'translation'), $rows[0], 'header');
+	pg_assert_same(array('hash', 'format', 'status', 'source', 'translation', 'exported'), $rows[0], 'header');
 	pg_assert_same(4, count($rows), 'three rows after the header');
-	pg_assert_same(array($hash_a, 'text', 'reviewed', 'Folder C:\\', 'Klasör C:\\'), $rows[1], 'backslash row');
-	pg_assert_same(array($hash_b, 'text', 'pending', 'Say \\"hi"', ''), $rows[2], 'quote after a backslash');
-	pg_assert_same(array($hash_b, 'text', 'machine', "'=SUM(A1)", "'+90 532"), $rows[3], 'formula guard');
+	pg_assert_same(array($hash_a, 'text', 'reviewed', 'Folder C:\\', 'Klasör C:\\', pg_tr_csv_mark('', 'Klasör C:\\')), $rows[1], 'backslash row');
+	pg_assert_same(array($hash_b, 'text', 'pending', 'Say \\"hi"', '', ''), $rows[2], 'quote after a backslash');
+	pg_assert_same(array($hash_b, 'text', 'machine', "'=SUM(A1)", "'+90 532", pg_tr_csv_mark('', '+90 532')), $rows[3], 'formula guard');
 	pg_assert_same($rows, translations_glossary_csv_hunt_rows($csv), 'the import reads the export as written');
 }
 

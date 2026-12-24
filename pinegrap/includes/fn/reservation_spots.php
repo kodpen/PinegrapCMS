@@ -333,8 +333,15 @@ function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id
             WHERE (order_return_items.order_item_id = order_items.id) AND (order_returns.refunded_at > 0))"
         : "0";
 
+    // An order with a refund by lines of the order screen: its units are
+    // read from the refund notes too (pg_event_tickets_refunded_units()).
+    $noted = pg_schema_has('order_refunds', 'notes')
+        ? "EXISTS (SELECT 1 FROM order_refunds
+            WHERE (order_refunds.order_id = order_items.order_id) AND (order_refunds.refund_type = 'refund') AND (order_refunds.notes LIKE '%lines:%'))"
+        : "0";
+
     $result = db_q(
-        "SELECT order_items.quantity, " . pg_order_places_taken_column() . ", " . $refunded . " AS refunded
+        "SELECT order_items.id, order_items.order_id, order_items.quantity, " . pg_order_places_taken_column() . ", " . $refunded . " AS refunded, " . $noted . " AS noted
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         WHERE
@@ -349,8 +356,15 @@ function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id
     }
 
     $lines = array();
+    $units = array();
 
     while ($row = mysqli_fetch_assoc($result)) {
+        if ((int) $row['noted'] === 1) {
+            $order_id = (int) $row['order_id'];
+            $units[$order_id] = $units[$order_id] ?? pg_event_tickets_refunded_units($order_id);
+            $row['refunded'] = $units[$order_id][(int) $row['id']] ?? 0;
+        }
+
         $lines[] = $row;
     }
 

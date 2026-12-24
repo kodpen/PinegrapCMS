@@ -10,7 +10,7 @@ module: forms
 ## How does it decide?
 - At once (`0000-00-00`): always valid.
 - The method has a shipping cut-off on an offered arrival date of that day (`pg_arrival_date_cutoff()`): valid while the cut-off is ahead, refused from that moment on. Transit and preparation days are not counted.
-- No such cut-off: the delivery date of `get_delivery_date()` must exist and not lie after the requested day. A method without transit days, a pickup method and a store delivery method take this same path; none has a rule of its own here.
+- No such cut-off: the delivery date of `get_delivery_date()` must exist and not lie after the requested day. A method without transit days and a store delivery method take this same path. A pickup method does too, and its place must be open on the requested day (`pg_stock_pickup_closed_on()`, #19282).
 - This is the rule of `get_shipping_methods()`, so a product is not accepted for a day the shipping method step would refuse.
 
 ## What did it fix?

@@ -1084,8 +1084,10 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * How far one address of an order has gone: 'delivered' when its delivery
- * date is today or before or every parcel is delivered; 'shipped' when its
+ * How far one address of an order has gone: 'returned' when the carrier is
+ * bringing back, or brought back, every parcel of it, whatever its dates say
+ * (the delivery date starts as the checkout's estimate); 'delivered' when its
+ * delivery date is today or before or every parcel is delivered; 'shipped' when its
  * ship date is today or before, it has a parcel, or every line that keeps a
  * shipped quantity has it full; 'partial' when some shipped quantity is
  * above zero; else 'none'.
@@ -1107,10 +1109,18 @@ function pg_order_view_address_shipping(array $address, $today)
 
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
+    $all_returned = $all_delivered;
     foreach ($parcels as $parcel) {
         if ((string) $parcel !== 'delivered') {
             $all_delivered = false;
         }
+        if ((string) $parcel !== 'returned') {
+            $all_returned = false;
+        }
+    }
+
+    if ($all_returned) {
+        return 'returned';
     }
 
     if ($on_or_before($address['delivery_date'] ?? '') || $all_delivered) {
@@ -1207,6 +1217,8 @@ function pg_order_view_states(array $order, array $addresses, $today)
                 $payment = array(lang('On account'), 'amber');
             } elseif (pg_order_payment_pending($order)) {
                 $payment = array(pg_order_payment_pending_label($order), 'amber');
+            } elseif (pg_order_card_uncharged($order)) {
+                $payment = array(pg_order_card_uncharged_label(), 'amber');
             } else {
                 $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
@@ -1229,12 +1241,13 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $words = array(
         'delivered' => array(lang('Delivered'), 'teal'),
         'shipped' => array(lang('Shipped'), 'blue'),
+        'returned' => array(lang('Returned to sender'), 'amber'),
         'partial' => array(lang('Partially shipped'), 'amber'),
         'none' => array(lang('Not shipped'), 'gray'),
     );
 
     $address_pills = array();
-    $count = array('delivered' => 0, 'shipped' => 0, 'partial' => 0, 'none' => 0);
+    $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     foreach ($addresses as $ship_to_id => $address) {
         $state = pg_order_view_address_shipping(is_array($address) ? $address : array(), $today);
         $count[$state]++;
@@ -1246,7 +1259,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
     if ($all > 0) {
         if ($count['delivered'] === $all) {
             $shipping = $words['delivered'];
-        } elseif ($count['delivered'] + $count['shipped'] === $all) {
+        } elseif ($count['returned'] === $all) {
+            $shipping = $words['returned'];
+        } elseif ($count['delivered'] + $count['shipped'] + $count['returned'] === $all) {
             $shipping = $words['shipped'];
         } elseif ($count['none'] < $all) {
             $shipping = $words['partial'];
@@ -1607,7 +1622,9 @@ function pg_order_cancel_effects(array $facts)
         $refunded = (int) ($plan['refunded'] ?? 0);
         $remaining = (int) ($plan['remaining'] ?? 0);
 
-        if ($action === 'void') {
+        if (!empty($plan['card_uncharged'])) {
+            $add('payment', 'info', 'bi-credit-card', array('string' => 'The card is not recorded as charged, so the cancellation refunds nothing. If you charged it, use Payment Received first.'));
+        } elseif ($action === 'void') {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(

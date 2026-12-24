@@ -1000,11 +1000,18 @@ function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_accou
         return $from_order;
     }
 
-    $items = (array) db_items("SELECT product_id, description, quantity, unit_code
+    $items = (array) db_items("SELECT product_id, description, quantity, unit_code,
+            (SELECT products.selection_type FROM products WHERE products.id = erp_invoice_items.product_id) AS product_selection_type
         FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
 
     if (empty($items)) {
         return $fail(lang('This invoice has no lines.'));
+    }
+
+    $items = erp_waybill_goods($items);
+
+    if (!$items) {
+        return array('code' => 'no_goods') + $fail(erp_waybill_no_goods_text());
     }
 
     $lines = array();
@@ -1151,6 +1158,31 @@ function erp_waybill_recipient_address(array $recipient)
 }
 
 /**
+ * The lines a delivery note can carry: all but donations, which are money
+ * and no goods. Pure.
+ *
+ * @param array $items rows with product_selection_type (products.selection_type,
+ *                     null for a line without a product)
+ * @return array the rows, in their order
+ */
+function erp_waybill_goods(array $items)
+{
+    return array_values(array_filter($items, function ($item) {
+        return (string) ($item['product_selection_type'] ?? '') !== 'donation';
+    }));
+}
+
+/**
+ * What an order or an invoice of nothing but donations answers.
+ *
+ * @return string
+ */
+function erp_waybill_no_goods_text()
+{
+    return lang('There are no goods to deliver here, only donations, so no delivery note is written.');
+}
+
+/**
  * The lines of the delivery note for one address of an order. Pure.
  *
  * Each address the goods go to takes a note of its own, with the lines that
@@ -1163,12 +1195,16 @@ function erp_waybill_recipient_address(array $recipient)
  * without shipping, an order brought in without one) takes one note with all
  * its lines and no recipient: the account's card is the address.
  *
+ * A donation is on no note (erp_waybill_goods()), and an order of nothing
+ * but donations takes none.
+ *
  * @param array $items      order_items rows: product_id, product_name,
- *                          short_description, quantity, ship_to_id
+ *                          short_description, quantity, ship_to_id,
+ *                          product_selection_type
  * @param array $recipients ship_tos rows, in order
  * @param int   $ship_to_id ship_tos.id; 0 for an order of one address
  * @return array lines, recipient (ship_tos row; null for the whole order's
- *               note), error, code ('' or no_items, ship_to_required,
+ *               note), error, code ('' or no_items, no_goods, ship_to_required,
  *               ship_to_unknown)
  */
 function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_id = 0)
@@ -1187,6 +1223,13 @@ function erp_waybill_order_deliveries(array $items, array $recipients, $ship_to_
     };
 
     $ship_to_id = (int) $ship_to_id;
+    $goods = erp_waybill_goods($items);
+
+    if ($items && !$goods) {
+        return $fail('no_goods', erp_waybill_no_goods_text());
+    }
+
+    $items = $goods;
     $used = array_map('intval', array_column($items, 'ship_to_id'));
     $served = array();
 
@@ -1355,7 +1398,7 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     $order_id = (int) $order_id;
 
     $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity, order_items.ship_to_id,
-            products.short_description
+            products.short_description, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0

@@ -6,7 +6,9 @@
  * the texts of its page regions, the fields and settings of its form, and
  * the settings of its page type. Shared by Duplicate Page
  * (duplicate_page_f.php) and the copy of a visual design with its pages
- * (duplicate_style.php).
+ * (duplicate_style.php). The same for a live page a draft was written onto:
+ * a new version (page_versions.php), an experiment's winner or its running
+ * variant (experiments_sheet.php).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -194,6 +196,252 @@ function pg_page_copy_designed_form($from_page_id, $to_page_id, $page_type, $use
 }
 
 /**
+ * A design's list of stylesheets or scripts (style_custom_css,
+ * style_custom_js) with a second page named wherever the first one is: a
+ * file limited to some pages of the design (its `pages`) loads on $to_page_id
+ * too when it loads on $from_page_id for being named there. A file of every
+ * page names none and stays as it is. The same text when nothing changes.
+ * Pure.
+ *
+ * @param string $json
+ * @param int    $from_page_id
+ * @param int    $to_page_id
+ * @return string
+ */
+function pg_page_copy_file_pages($json, $from_page_id, $to_page_id)
+{
+    $list = json_decode((string) $json, true);
+    $from = (string) (int) $from_page_id;
+    $to = (string) (int) $to_page_id;
+    $changed = false;
+
+    foreach (is_array($list) ? $list : array() as $i => $entry) {
+        if (!is_array($entry) || empty($entry['pages']) || !is_array($entry['pages'])) {
+            continue;
+        }
+
+        $pages = array_map('strval', array_filter($entry['pages'], 'is_scalar'));
+
+        if (in_array($from, $pages, true) && !in_array($to, $pages, true)) {
+            $list[$i]['pages'][] = $to;
+            $changed = true;
+        }
+    }
+
+    return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (string) $json;
+}
+
+/**
+ * Lets the files a design limits to one of its pages load on another of its
+ * pages: on a copy, or on the live page a draft was written onto.
+ *
+ * @param int $from_page_id
+ * @param int $to_page_id
+ * @return bool whether the design changed
+ */
+function pg_page_copy_design_files($from_page_id, $to_page_id)
+{
+    if (((int) $from_page_id <= 0) || ((int) $to_page_id <= 0) || !pg_multi_page_design_ready()) {
+        return false;
+    }
+
+    $style = db_item("SELECT style.style_id, style.style_custom_css, style.style_custom_js
+        FROM page INNER JOIN style ON style.style_id = page.page_style
+        WHERE page.page_id = '" . (int) $to_page_id . "' LIMIT 1");
+
+    if (!is_array($style)) {
+        return false;
+    }
+
+    $css = pg_page_copy_file_pages($style['style_custom_css'], $from_page_id, $to_page_id);
+    $js = pg_page_copy_file_pages($style['style_custom_js'], $from_page_id, $to_page_id);
+
+    if (($css === (string) $style['style_custom_css']) && ($js === (string) $style['style_custom_js'])) {
+        return false;
+    }
+
+    db_q("UPDATE style SET style_custom_css = ?, style_custom_js = ? WHERE style_id = ?", array($css, $js, (int) $style['style_id']));
+
+    return true;
+}
+
+/**
+ * The fields a live page's form is written with when visitors get a draft's
+ * layout under its address: the ones the draft draws, on the page's own
+ * field of the same name where it has one, then the page's other fields, so
+ * no submitted answer is deleted. A page has one form, and a required field
+ * no visitor is shown refuses every message, so on a page the draft was
+ * written onto ($beside false) the fields it draws no more are not required
+ * any longer. While both layouts are shown ($beside, an experiment) the
+ * page's own fields stay as they are, and a field only the draft draws is
+ * not required, or the page's own form would be refused. Pure.
+ *
+ * @param array[] $drawn  _pg_cf_controls() of the draft's form
+ * @param array[] $fields pg_cf_load_page_fields() of the live page, each
+ *                        with its stored `rules`
+ * @param bool    $beside
+ * @return array[] array() when the draft draws no form, or none the page lacks
+ */
+function pg_page_copy_form_fields($drawn, $fields, $beside)
+{
+    $key = function ($field) {
+        return mb_strtolower(trim((string) $field['name']), 'UTF-8');
+    };
+    $own = array();
+    $out = array();
+    $new = 0;
+    $dropped = 0;
+
+    foreach ((array) $fields as $field) {
+        $own[$key($field)] = $field;
+    }
+
+    foreach ((array) $drawn as $field) {
+        $name = $key($field);
+
+        if (isset($out[$name])) {
+            continue;
+        }
+
+        if (isset($own[$name])) {
+            // A field that comes back into the design is asked for again.
+            if (!$beside && ((!empty($field['required']) !== !empty($own[$name]['required']))
+                || (!empty($field['rules']) && empty($own[$name]['rules'])))) {
+                $dropped++;
+            }
+
+            $field = $beside ? $own[$name] : array_merge($field, array('id' => (int) $own[$name]['id']));
+        } else {
+            $field['id'] = 0;
+            $new++;
+
+            if ($beside && $own) {
+                $field['required'] = 0;
+            }
+        }
+
+        $out[$name] = $field;
+    }
+
+    foreach ($out ? $own : array() as $name => $field) {
+        if (!isset($out[$name])) {
+            if (!$beside && (!empty($field['required']) || !empty($field['rules']))) {
+                $field['required'] = 0;
+                $field['rules'] = array();
+                $dropped++;
+            }
+
+            $out[$name] = $field;
+        }
+    }
+
+    return (($new + $dropped) > 0) ? array_values($out) : array();
+}
+
+/**
+ * Gives a live page the form of the draft whose layout visitors get under
+ * its address: a draft written onto it, or an experiment's variant. A form's
+ * fields and settings belong to a page, not to the form widget, so a form
+ * added in the draft has none on the live page, and what a visitor sent
+ * there was stored nowhere. A page with no form takes the draft's settings
+ * under the draft's form name (the draft's own form gets the next free one);
+ * a page that has one keeps its settings. Named twice, a page's own layout
+ * says which of its fields are asked for: a page taken back.
+ *
+ * @param int  $draft_page_id
+ * @param int  $live_page_id
+ * @param int  $user_id
+ * @param bool $beside the live page's own layout is shown too
+ * @return bool whether the live page's form was written
+ */
+function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside = false)
+{
+    $draft = (int) $draft_page_id;
+    $live = (int) $live_page_id;
+
+    if (($draft <= 0) || ($live <= 0) || !pg_cf_page_form_ready()) {
+        return false;
+    }
+
+    $widgets = _pg_cf_page_form_widgets($live, json_decode((string) pg_page_tree_json($draft), true));
+    $drawn = array();
+
+    foreach ($widgets as $widget) {
+        $drawn = array_merge($drawn, array_values(_pg_cf_controls($widget['tree'], $live)));
+    }
+
+    $own = $drawn ? pg_cf_load_page_fields($live) : array();
+
+    // The writer sets a field's visitor rules from what it is given.
+    if ($own && pg_schema_has('form_fields', 'rules')) {
+        $rules = array_column((array) db_items("SELECT id, rules FROM form_fields WHERE page_id = '$live' AND form_type = 'custom'"), 'rules', 'id');
+
+        foreach ($own as $i => $field) {
+            $stored = json_decode((string) ($rules[$field['id']] ?? ''), true);
+            $own[$i]['rules'] = is_array($stored) ? $stored : array();
+        }
+    }
+
+    $fields = $drawn ? pg_page_copy_form_fields($drawn, $own, $beside) : array();
+
+    if (!$fields) {
+        return false;
+    }
+
+    $live_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$live' LIMIT 1");
+    $name = ($live_name !== '') ? $live_name : (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$draft' LIMIT 1");
+    $copied = false;
+
+    if (($live_name === '') && ($name !== '')) {
+        db_q("UPDATE custom_form_pages SET form_name = ? WHERE page_id = ?", array(pg_page_copy_form_name($name), $draft));
+        $copied = pg_cf_copy_form_settings($draft, $live, $name);
+    }
+
+    pg_cf_sync_page_form($live, $fields, $name, (int) $user_id);
+
+    $ids = array();
+
+    foreach (pg_cf_load_page_fields($live) as $field) {
+        $ids[mb_strtolower((string) $field['name'], 'UTF-8')] = (int) $field['id'];
+    }
+
+    // The writer drops an upload folder the signed-in person may not edit;
+    // in the general job nobody is signed in. The draft's own field has the
+    // folder its designer was allowed to choose.
+    if (pg_cf_form_fields_has_column('upload_folder_id')) {
+        db("UPDATE form_fields own_field, form_fields draft_field
+            SET own_field.upload_folder_id = draft_field.upload_folder_id
+            WHERE own_field.page_id = '$live' AND draft_field.page_id = '$draft'
+                AND own_field.form_type = 'custom' AND draft_field.form_type = 'custom'
+                AND own_field.name = draft_field.name AND own_field.upload_folder_id = 0");
+    }
+
+    foreach ($widgets as $widget) {
+        _pg_cf_stamp_ids($widget, $live, $ids);
+    }
+
+    if ($copied !== false) {
+        pg_cf_copy_form_field_settings($live, $copied);
+    }
+
+    return true;
+}
+
+/**
+ * What a page needs beside its layout when a draft was written onto it: the
+ * files the design limits to the draft, and the draft's form.
+ *
+ * @param int $draft_page_id
+ * @param int $live_page_id
+ * @param int $user_id
+ */
+function pg_page_copy_onto_live($draft_page_id, $live_page_id, $user_id)
+{
+    pg_page_copy_design_files($draft_page_id, $live_page_id);
+    pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id);
+}
+
+/**
  * The texts of a page's regions.
  *
  * @param int          $from_page_id
@@ -265,5 +513,227 @@ function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $use
         }
 
         create_or_update_page_type_record($page_type, $properties);
+    }
+}
+
+/**
+ * The settings that name a page, a folder or a form field, as table => its
+ * columns; every table holds the page the row belongs to in page_id (a form
+ * view directory's in form_view_directory_page_id). Pure.
+ *
+ * @param string $kind 'page', 'folder' or 'field'
+ * @return array
+ */
+function pg_page_copy_link_columns($kind)
+{
+    $orders = array('order_by_1_form_field_id', 'order_by_2_form_field_id', 'order_by_3_form_field_id', 'browse_show_by_default_form_field_id');
+    $columns = array(
+        'page' => array(
+            'page' => array('comments_submitter_email_page_id', 'comments_watcher_email_page_id'),
+            'custom_form_pages' => array('confirmation_page_id', 'confirmation_alternative_page_id', 'return_page_id', 'return_alternative_page_id',
+                'submitter_email_page_id', 'administrator_email_page_id', 'watcher_page_id', 'membership_start_page_id', 'private_start_page_id'),
+            'custom_form_confirmation_pages' => array('next_page_id'),
+            'form_list_view_pages' => array('custom_form_page_id', 'form_item_view_page_id'),
+            'form_item_view_pages' => array('custom_form_page_id'),
+            'form_view_directories_form_list_views_xref' => array('form_list_view_page_id'),
+            'calendar_view_pages' => array('calendar_event_view_page_id'),
+            'catalog_pages' => array('catalog_detail_page_id'),
+            'catalog_detail_pages' => array('next_page_id'),
+            'search_results_pages' => array('catalog_detail_page_id'),
+            'email_a_friend_pages' => array('next_page_id'),
+            'affiliate_sign_up_form_pages' => array('next_page_id', 'terms_page_id'),
+            'order_form_pages' => array('add_button_next_page_id', 'skip_button_next_page_id'),
+            'shopping_cart_pages' => array('next_page_id_with_shipping', 'next_page_id_without_shipping'),
+            'shipping_address_and_arrival_pages' => array('next_page_id', 'address_type_page_id'),
+            'shipping_method_pages' => array('next_page_id'),
+            'billing_information_pages' => array('next_page_id'),
+            'order_preview_pages' => array('next_page_id', 'terms_page_id', 'card_verification_number_page_id', 'order_receipt_email_page_id'),
+            'express_order_pages' => array('next_page_id', 'terms_page_id', 'card_verification_number_page_id', 'order_receipt_email_page_id'),
+            'update_address_book_pages' => array('address_type_page_id')),
+        'folder' => array(
+            'custom_form_pages' => array('private_folder_id'),
+            'form_fields' => array('upload_folder_id'),
+            'form_field_options' => array('upload_folder_id'),
+            'search_results_pages' => array('search_folder_id')),
+        'field' => array(
+            'form_list_view_pages' => $orders,
+            'form_list_view_filters' => array('form_field_id'),
+            'form_list_view_browse_fields' => array('form_field_id'),
+            'form_view_directories_form_list_views_xref' => array('subject_form_field_id')),
+    );
+
+    return $columns[(string) $kind] ?? array();
+}
+
+/**
+ * The columns of a copied row whose number has a copy of its own, with the
+ * copy's number. A number copied by nobody is left out: the copy goes on
+ * naming the original. Pure.
+ *
+ * @param array $row
+ * @param array $columns
+ * @param array $map original id => copy's id
+ * @return array column => new id
+ */
+function pg_page_copy_moved_links(array $row, array $columns, array $map)
+{
+    $moved = array();
+
+    foreach ($columns as $column) {
+        $id = (int) ($row[$column] ?? 0);
+
+        if (($id > 0) && isset($map[$id])) {
+            $moved[$column] = (int) $map[$id];
+        }
+    }
+
+    return $moved;
+}
+
+/**
+ * A page tree with the links kept by page id (props._bindParams.*.page_id)
+ * moved to the copies. Read as objects, so an empty object is written back as
+ * one; a tree with no such link comes back byte for byte. Pure.
+ *
+ * @param string $json page.page_tree_json
+ * @param array  $map  original page id => copy's id
+ * @return string
+ */
+function pg_page_copy_tree_links($json, array $map)
+{
+    $tree = json_decode((string) $json);
+    $moved = false;
+
+    $walk = function ($node, $depth) use (&$walk, &$moved, $map) {
+        if (!is_object($node) || ($depth > 80)) {
+            return;
+        }
+
+        $params = $node->props->_bindParams ?? null;
+
+        foreach (is_object($params) ? $params : array() as $spec) {
+            $id = is_object($spec) ? ($spec->page_id ?? 0) : 0;
+
+            if ((is_int($id) || (is_string($id) && ctype_digit($id))) && ((int) $id > 0) && isset($map[(int) $id])) {
+                $spec->page_id = (int) $map[(int) $id];
+                $moved = true;
+            }
+        }
+
+        foreach (is_array($node->children ?? null) ? $node->children : array() as $child) {
+            $walk($child, $depth + 1);
+        }
+    };
+
+    $walk($tree, 0);
+    $written = $moved ? json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : false;
+
+    return ($written === false) ? (string) $json : $written;
+}
+
+/**
+ * The same links in a page's drawn body (data-pg-page-link). Pure.
+ *
+ * @param string $html page.page_tree_code
+ * @param array  $map  original page id => copy's id
+ * @return string
+ */
+function pg_page_copy_code_links($html, array $map)
+{
+    $moved = preg_replace_callback('/(\sdata-pg-page-link=")([0-9]+)(")/', function ($match) use ($map) {
+        return $match[1] . ($map[(int) $match[2]] ?? $match[2]) . $match[3];
+    }, (string) $html);
+
+    return ($moved === null) ? (string) $html : $moved;
+}
+
+/**
+ * Pages copied together lead to one another. duplicate_page() copies a
+ * setting that names a page as it stands, which is right for one page alone;
+ * in a copied folder or design the copied form went on to the original's
+ * confirmation page and the copied list showed the original form's records.
+ * Called once every page is copied. A page, folder or field that was not
+ * copied stays named.
+ *
+ * @param array $page_map   original page id => copy's id
+ * @param array $folder_map original folder id => copy's id
+ */
+function pg_page_copy_relink(array $page_map, array $folder_map = array())
+{
+    if (!$page_map) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    // The copied forms' fields, which a list orders, filters and browses by.
+    $field_map = array();
+    $fields = array();
+    $page_ids = array_map('intval', array_merge(array_keys($page_map), array_values($page_map)));
+
+    foreach ((array) db_items("SELECT id, name, form_type, page_id FROM form_fields WHERE page_id IN (" . implode(',', $page_ids) . ") ORDER BY sort_order, id") as $field) {
+        $fields[(int) $field['page_id']][] = $field;
+    }
+
+    foreach ($page_map as $from => $to) {
+        $field_map += pg_layout_field_id_map($fields[(int) $from] ?? array(), $fields[(int) $to] ?? array());
+    }
+
+    $copies = implode(',', array_map('intval', $page_map));
+
+    foreach (array('page' => $page_map, 'folder' => $folder_map, 'field' => $field_map) as $kind => $map) {
+        foreach ($map ? pg_page_copy_link_columns($kind) : array() as $table => $columns) {
+            $directory = ($table === 'form_view_directories_form_list_views_xref');
+            $where = ($directory ? 'form_view_directory_page_id' : 'page_id') . " IN (" . $copies . ")";
+
+            // A directory's list that was not copied still shows the
+            // original form, so its subject stays that form's field.
+            if ($directory && ($kind === 'field')) {
+                $where .= " AND form_list_view_page_id IN (" . $copies . ")";
+            }
+
+            // Each column in one pass: an id that is both an original and a
+            // copy (the copy of a copy) is not moved twice.
+            foreach ($columns as $column) {
+                $cases = '';
+                $moved = array();
+
+                foreach ((array) db_items("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $where) as $row) {
+                    foreach (pg_page_copy_moved_links($row, array($column), $map) as $id) {
+                        $cases .= " WHEN " . (int) $row[$column] . " THEN " . $id;
+                        $moved[] = (int) $row[$column];
+                    }
+                }
+
+                if ($moved) {
+                    db("UPDATE " . $table . " SET " . $column . " = CASE " . $column . $cases . " ELSE " . $column . " END
+                        WHERE " . $where . " AND " . $column . " IN (" . implode(',', $moved) . ")");
+                }
+            }
+        }
+    }
+
+    // A record page now on a copied form came with the comments on the
+    // original form's records, which it can no longer show.
+    $record_pages = array_map('intval', array_column((array) db_items("SELECT page_id FROM form_item_view_pages WHERE page_id IN (" . $copies . ") AND custom_form_page_id IN (" . $copies . ")"), 'page_id'));
+
+    if ($record_pages) {
+        $record_pages = implode(',', $record_pages);
+        db("DELETE FROM comments WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM allow_new_comments_for_items WHERE page_id IN (" . $record_pages . ") AND item_type = 'submitted_form'");
+        db("DELETE FROM submitted_form_info WHERE page_id IN (" . $record_pages . ")");
+    }
+
+    if (!pg_multi_page_design_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT page_id, page_tree_json, page_tree_code FROM page WHERE page_id IN (" . $copies . ") AND page_tree_json != ''") as $page) {
+        $tree = pg_page_copy_tree_links($page['page_tree_json'], $page_map);
+        $code = pg_page_copy_code_links($page['page_tree_code'], $page_map);
+
+        if (($tree !== (string) $page['page_tree_json']) || ($code !== (string) $page['page_tree_code'])) {
+            db_q("UPDATE page SET page_tree_json = ?, page_tree_code = ? WHERE page_id = ?", array($tree, $code, (int) $page['page_id']));
+        }
     }
 }

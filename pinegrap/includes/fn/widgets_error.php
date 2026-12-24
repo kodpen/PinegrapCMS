@@ -46,6 +46,13 @@ function pg_sw_error_message_html($message)
     $text = function ($html) {
         return h(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8')));
     };
+    // The line for a browser without scripts (pg_error_no_script_back_html())
+    // stays one: read as plain words it would show to everybody.
+    $no_script = '';
+    if (preg_match('~\s*<noscript>(.*?)</noscript>\s*$~s', (string)$message, $m)) {
+        $no_script = ' <noscript>' . trim($text($m[1])) . '</noscript>';
+        $message = substr((string)$message, 0, -strlen($m[0]));
+    }
     // Text, a link's address and its words by turns.
     $parts = preg_split('~<a class="pg-error-link" href="([^"<>]*)">(.*?)</a>~s', (string)$message, -1, PREG_SPLIT_DELIM_CAPTURE);
     $html = '';
@@ -56,7 +63,7 @@ function pg_sw_error_message_html($message)
             $html .= $text($part);
         }
     }
-    return trim($html);
+    return trim($html) . $no_script;
 }
 
 // The designed page carrying an error page widget that draws the site's
@@ -164,6 +171,28 @@ function pg_sw_error_back_url($referrer, $host, $here)
     return ($path === pg_uri_ascii((string)$here)) ? '' : $path;
 }
 
+// Let every link bound to ^^__back_url^^ go back in the browser's history. The
+// address opens the page afresh: a form refused for an ended session came back
+// empty, while the browser's own way back still holds what was typed. The
+// address stays for a page opened in a window of its own and for a browser
+// without scripts. A link with an onclick of its own keeps it. Pure.
+function pg_sw_error_back_links(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['href']) && $node['props']['_bindings']['href'] === '__back_url') {
+        $own = array_filter(isset($node['props']['_attrs']) && is_array($node['props']['_attrs']) ? $node['props']['_attrs'] : array(), function ($attr) {
+            return is_array($attr) && isset($attr['name']) && strtolower((string)$attr['name']) === 'onclick';
+        });
+        if (!$own) {
+            $node['props']['_attrs'][] = array('name' => 'onclick', 'value' => 'if(window.history.length>1){window.history.back();return false}');
+        }
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) pg_sw_error_back_links($child);
+        unset($child);
+    }
+}
+
 // Let every element that prints the requested address break it anywhere
 // (Bootstrap's text-break): the address is one long word - a query string of
 // campaign parameters, a pasted link - that pushed the page wider than a
@@ -252,6 +281,7 @@ function _render_system_widget_error_page($tree_json, $widget_id, $cfg = array()
     $flags = pg_sw_error_flags($code, pg_sw_error_tree_shows($tree, 'is_maintenance'));
     _eo_apply_visibility_bindings($tree, $flags);
     _pg_member_drop_empty_links($tree, array('__home_url' => $home_url, '__back_url' => $back_url));
+    pg_sw_error_back_links($tree);
     pg_sw_error_break_urls($tree);
     pg_cf_link_labels($tree);
 

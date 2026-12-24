@@ -257,3 +257,26 @@ function test_workspace_overview_coming_up_reads_dated_tasks_first()
 		'the pressing ones, then the dated ones by their day (an undated 0000-00-00 task sorts before every date), then any'
 	);
 }
+
+// An item that runs on past midnight ends at 24:00 today, as the calendars
+// write it, not a minute before.
+function test_workspace_overview_calendar_night_item_ends_at_24()
+{
+	$start = strtotime('2026-10-31 00:00:00');
+	$end = $start + 86399;
+	$rows = ws_home_calendar_rows(array(
+		array('id' => 1, 'title' => 'Night shift', 'starts_at' => $start + 22 * 3600, 'ends_at' => $start + 30 * 3600),
+		array('id' => 2, 'title' => 'Late shift', 'starts_at' => $start + 14 * 3600, 'ends_at' => $start + 22 * 3600),
+		array('id' => 3, 'title' => 'Until midnight', 'starts_at' => $start + 23 * 3600, 'ends_at' => $end + 1),
+	), $start, $end, $end);
+
+	pg_assert_same(array('22:00', '24:00', '24:00'), array_column($rows, 'until'));
+	pg_assert_true($rows[1]['now'] && !$rows[1]['past'], 'the night shift is still going on in the day\'s last second');
+}
+
+// What the person deleted for themselves is not quoted back to them.
+function test_workspace_overview_leaves_out_messages_deleted_for_oneself()
+{
+	pg_assert_true(strpos(pg_test_function_source('ws_home_digest'), "ws_unread_hidden_sql(\$viewer['id'])") !== false, 'the last message of a channel');
+	pg_assert_true(strpos(pg_test_function_source('ws_home_talk'), 'ws_unread_hidden_sql($me)') !== false, 'the replies and mentions');
+}

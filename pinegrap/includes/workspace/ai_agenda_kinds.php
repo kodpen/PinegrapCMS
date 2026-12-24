@@ -783,6 +783,11 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         }
     }
 
+    // An assistant writes a number with the point as its decimal mark.
+    foreach ((array) $fields as $i => $field) {
+        $fields[$i]['number_read'] = true;
+    }
+
     pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, array());
     $errors = $liveform->field_error_texts();
 

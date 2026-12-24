@@ -212,6 +212,9 @@ if ($style['layout'] === 'visual_designer' && pg_multi_page_design_ready()) {
         }
     }
 
+    // The copied pages lead to one another, not to the original design's.
+    pg_page_copy_relink($copied_ids);
+
     // A design file limited to some pages follows them to their copies
     // (pg_design_asset_on_page()); left alone it would name the original's.
     $copied_assets = db_item("SELECT style_custom_css, style_custom_js FROM style WHERE style_id = '" . (int)$new_style_id . "'");

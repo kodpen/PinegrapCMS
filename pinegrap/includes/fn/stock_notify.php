@@ -1569,6 +1569,20 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
 }
 
 /**
+ * When a freed place is, as the event page words it: its start and its end
+ * on the site's clock, never on the clock of whoever freed it. Shared places
+ * were asked for on no single date: '', the mail names the event alone. Pure.
+ *
+ * @param array $event  get_calendar_event()
+ * @param bool  $shared pg_stock_notify_event_shared()
+ * @return string plain text
+ */
+function pg_stock_notify_event_when(array $event, $shared)
+{
+    return $shared ? '' : (string) ($event['date_and_time_range'] ?? '');
+}
+
+/**
  * The mail of a freed place: its subject (text) and HTML body.
  *
  * @param string $name the event's name
@@ -1647,16 +1661,12 @@ function pg_stock_notify_event_send($event_id, $date)
         ORDER BY stock_notify.id
         LIMIT " . ($queued ? PG_STOCK_NOTIFY_SEND_QUEUED : PG_STOCK_NOTIFY_SEND_INLINE));
 
-    // Shared places were asked for on no single date: the mail names the
-    // event alone.
-    $start = $shared ? false : strtotime((string) $event['start_date_and_time']);
-
     // The words and the date in the source language, whatever language the
-    // request that freed the place speaks.
-    $mail = pg_stock_notify_in_source_language(function () use ($start, $event) {
-        $when = ($start !== false) ? (function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $start, 'size' => 'long')) : date('Y-m-d H:i', $start)) : '';
+    // request that freed the place speaks: the event is read again for it.
+    $mail = pg_stock_notify_in_source_language(function () use ($event_id, $date, $shared, $event) {
+        $named = $shared ? $event : get_calendar_event($event_id, $date);
 
-        return pg_stock_notify_event_mail((string) $event['name'], (string) $when, URL_SCHEME . HOSTNAME_SETTING . PATH);
+        return pg_stock_notify_event_mail((string) $event['name'], pg_stock_notify_event_when((array) $named, $shared), URL_SCHEME . HOSTNAME_SETTING . PATH);
     });
     $mailed = array();
     $sent = 0;

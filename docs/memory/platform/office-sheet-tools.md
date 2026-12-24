@@ -5,7 +5,7 @@ module: office
 ---
 
 ## Where are they, and for which files?
-- `assets/js/pg_office_view.js`, no server change: every workbook it draws (.xlsx, .ods, .xls, .csv/.tsv) in the File Manager and a channel's preview, over the rows the server sent (2,000 rows, 200 columns at most), never the whole file.
+- `assets/js/pg_office_view.js`, no server change: every workbook it draws (.xlsx, .ods, .xls, .csv/.tsv) in the File Manager and a channel's preview, over the rows drawn (2,000 rows, 200 columns at most; without the hidden ones: `office-sheet-hidden-rows.md`).
 - A line under the sheet tabs (`.office-tools`, look A): the search field (`pg-input pg-input-sm`) with "{1} of {2}" and Previous/Next match (`pg-icon-button`), the sort and filter in words with "Clear sort and filter" (quiet), and "Download as CSV" (quiet) at the end. It wraps at 390 px.
 - A column's letter is a button on every sheet: Sort A to Z, Sort Z to A, Filter by value, and the removal of a sort or filter set on it; on a sheet whose rows and columns may change, the insert and delete items follow a line. Right click, the menu key or Shift+F10 on a cell of an editable grid offer the same for its column. On a sheet only looked at, the column letters are one Tab stop, the arrows move between them.
 
@@ -21,7 +21,7 @@ module: office
 
 ## What does Download as CSV write?
 - The open sheet as the grid shows it: its rows in the sorted and filtered order (header first), each cell's shown text, so numbers with the site's separators and their format (10,00 ₺, 12%), dates and times as the preview shows them (2026-03-01, 08:30), a typed change not saved yet as typed. A blank row the file does not hold is not written; columns run to the last one holding a text.
-- UTF-8 with a byte order mark, comma, CRLF, RFC 4180 quotes. A text a spreadsheet would read as a formula (`=`, `+`, `-`, `@`, tab, return first) gets a leading apostrophe unless it is a shown number (-12,50, -₺1.234).
+- UTF-8 with a byte order mark, comma, CRLF, RFC 4180. A text a spreadsheet would read as a formula (`=`, `+`, `-`, `@`, tab, return first) gets a leading apostrophe unless it is a shown number (-12,50, -₺1.234).
 - Built in the browser (Blob, `a[download]`), named after the sheet (`csvName()`). A cut-short sheet downloads only the rows shown, and the line says so.
 
 ## What was checked?

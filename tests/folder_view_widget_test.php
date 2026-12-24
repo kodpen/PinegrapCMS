@@ -185,3 +185,35 @@ function test_folder_view_widget_files_sql_leaves_out_chat_attachments()
 	pg_assert_true(strpos(pg_fv_files_sql(7), 'chat_messages') === false, 'no chat tables yet');
 	pg_assert_true(strpos(pg_fv_files_sql(7, false), 'chat_messages') === false, 'no chat tables yet');
 }
+
+// The folders whose files a page in folder 1 lists: its own and those below,
+// none in or below an archived folder or one that is offline.
+function test_folder_view_listed_folders()
+{
+	$folders = array(
+		array('id' => 1, 'parent' => 0, 'archived' => 0),
+		array('id' => 2, 'parent' => 1, 'archived' => 0),
+		array('id' => 3, 'parent' => 2, 'archived' => 0),
+		array('id' => 4, 'parent' => 1, 'archived' => 1),
+		array('id' => 5, 'parent' => 4, 'archived' => 0),
+		array('id' => 6, 'parent' => 1, 'archived' => 0),
+		array('id' => 7, 'parent' => 6, 'archived' => 0),
+		array('id' => 8, 'parent' => 0, 'archived' => 0),
+	);
+
+	pg_assert_same(array(1, 2, 3), array_keys(pg_fv_listed_folders(array(1), $folders, array(6))));
+	pg_assert_same(array(3, 8), array_keys(pg_fv_listed_folders(array(3, 8, 3), $folders, array())));
+	pg_assert_same(array(), pg_fv_listed_folders(array(4, 6, 99), $folders, array(6)), 'archived, offline and gone');
+}
+
+// "Where used" names the pages that list a file's folder: a document shown
+// only by such a page was said to be used nowhere.
+function test_folder_view_pages_count_for_usage()
+{
+	$usage = file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
+
+	pg_assert_contains('pg_fv_pages_listing_file($usage_file)', $usage);
+	pg_assert_contains("'label' => lang('Folder View')", $usage);
+	pg_assert_same(array(), pg_fv_pages_listing_file(array('name' => 'cv.pdf', 'folder' => 3, 'attachment' => 1)), 'a form\'s upload');
+	pg_assert_same(array(), pg_fv_pages_listing_file(array('name' => 'DKIM.key', 'folder' => 3, 'attachment' => 0)), 'the signing key');
+}

@@ -119,6 +119,8 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
         return 0;
     };
 
+    $before = ($currency_id > 0) ? db_item("SELECT code, exchange_rate, base FROM currencies WHERE id = '" . $currency_id . "'") : null;
+
     // The rates before the write: a currency made the base rebases them
     // from its old rate.
     $old_rates = array();
@@ -204,7 +206,60 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
 
     pg_announce($created ? 'currency.created' : 'currency.updated', pg_store_currency_event((string) $values['code'], $currency_id, $rate, $base));
 
+    if (!in_array('exchange_rate', $kept, true) && pg_store_currency_rate_by_hand($before, (string) $values['code'], $rate, $base)) {
+        pg_store_currency_rate_by_hand_keep((string) $values['code'], $before ? (string) $before['exchange_rate'] : '', $rate);
+    }
+
     return $currency_id;
+}
+
+/**
+ * Whether a saved currency has a rate it did not have before: a new one, one
+ * whose rate was changed, or one whose code was. The base has none. Pure.
+ *
+ * @param array|null $before the row before the save (code, exchange_rate); null for a new currency
+ * @param string     $code
+ * @param string     $rate
+ * @param int        $base
+ * @return bool
+ */
+function pg_store_currency_rate_by_hand($before, $code, $rate, $base)
+{
+    if (((int) $base === 1) || ((float) $rate <= 0)) {
+        return false;
+    }
+
+    return !$before
+        || (strtoupper(trim((string) $before['code'])) !== strtoupper(trim((string) $code)))
+        || (pg_store_currency_rate_text($before['exchange_rate']) !== pg_store_currency_rate_text($rate));
+}
+
+/**
+ * Lets a rate set by hand count where the shop's own rate is not read: the
+ * dated history (documents, orders and prices of a marketplace) gets it as
+ * today's, and the supplier feeds priced in the currency are worked out
+ * again, as after a refresh.
+ *
+ * @param string $code
+ * @param string $old_rate '' for a new currency
+ * @param string $rate     units of the currency per base unit
+ * @return void
+ */
+function pg_store_currency_rate_by_hand_keep($code, $old_rate, $rate)
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (pg_currency_rates_table_exists()) {
+        pg_currency_rate_store(date('Y-m-d'), (string) BASE_CURRENCY_CODE, $code, 1 / (float) $rate, 'store');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+        mp_pricing_requeue_rates(array($code));
+    }
+
+    if ((float) $old_rate > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
+        pg_supplier_feed_rates_note(array($code => array((float) $old_rate, (float) $rate)));
+    }
 }
 
 /**
@@ -570,8 +625,10 @@ function pg_store_currency_rate_storable($rate)
  *
  * @param int $user_id 0 for the scheduled job
  * @return array wanted (codes asked for), reached (whether a feed answered),
- *               failed (codes no feed answered, or a store currency whose
- *               rate the column cannot keep), updated (how many rates
+ *               failed (codes no feed answered, a store currency whose
+ *               rate the column cannot keep, or a refused one), refused
+ *               (codes whose rate is too far from the last one to be right,
+ *               pg_currency_rate_plausible()), updated (how many rates
  *               were written)
  */
 function pg_store_currency_rates_refresh($user_id)
@@ -593,7 +650,7 @@ function pg_store_currency_rates_refresh($user_id)
     // The rates count from the base this request began with: none is written
     // when another currency was made the base meanwhile, or is being made it.
     if (!pg_base_move_lock()) {
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
     }
 
     $base_now = strtoupper(trim((string) db_value("SELECT code FROM currencies WHERE base = 1 ORDER BY id LIMIT 1")));
@@ -601,7 +658,7 @@ function pg_store_currency_rates_refresh($user_id)
     if (($base_now !== '') && ($base_now !== $base_code)) {
         pg_base_move_lock(false);
 
-        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'updated' => 0);
+        return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0);
     }
 
     if (isset($store_currencies[$base_code])) {
@@ -619,8 +676,10 @@ function pg_store_currency_rates_refresh($user_id)
     }
 
     $failed = array();
+    $refused = array();
     $updated = 0;
     $changed = array();
+    $dated = array();
 
     foreach ($wanted as $code) {
         if (!isset($fetched[$code])) {
@@ -637,6 +696,18 @@ function pg_store_currency_rates_refresh($user_id)
         // currency keeps its rate and is reported as failed.
         if (isset($store_currencies[$code]) && ($store_rate === '')) {
             $failed[] = $code;
+            continue;
+        }
+
+        // A decimal point moved or a rate turned upside down would sell the
+        // whole shop at a hundredth of its price until somebody saw it: the
+        // currency keeps its rate. A currency no feed answered for before
+        // has nothing to compare with, whatever rate it was added with.
+        $last_fetched = $history ? pg_currency_rate_last_fetched($base_code, $code, $today) : 0.0;
+
+        if (($last_fetched > 0) && !pg_currency_rate_plausible($fetched[$code]['rate'], array($last_fetched, (float) ($store_currencies[$code]['exchange_rate'] ?? 0)))) {
+            $failed[] = $code;
+            $refused[] = $code;
             continue;
         }
 
@@ -659,7 +730,14 @@ function pg_store_currency_rates_refresh($user_id)
         // which is what an amount on a document is multiplied by, under the
         // day the feed published it.
         if ($history) {
-            pg_currency_rate_store(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
+            $rate_before = pg_currency_rate($code, $today, $base_code);
+            $day = pg_currency_rate_refresh_day(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), pg_currency_rate_hand_day($base_code, $code), $today);
+
+            pg_currency_rate_store($day, $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
+
+            if (($rate_before['rate'] ?? 0) !== (pg_currency_rate($code, $today, $base_code)['rate'] ?? 0)) {
+                $dated[] = $code;
+            }
         }
 
         $updated++;
@@ -672,12 +750,25 @@ function pg_store_currency_rates_refresh($user_id)
     if ($changed !== array()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
         pg_supplier_feed_rates_note($changed);
+
+        // A kept page holds a market's prices as they were converted when it
+        // was made. Neither the scheduled job nor the button (a GET) counts
+        // as a request that changes pages.
+        pg_page_cache_mark_dirty();
+    }
+
+    // The marketplaces convert with the dated rate, of a currency the store
+    // itself does not have too.
+    if ($dated !== array()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+        mp_pricing_requeue_rates($dated);
     }
 
     return array(
         'wanted' => $wanted,
         'reached' => !empty($fetched),
         'failed' => $failed,
+        'refused' => $refused,
         'updated' => $updated,
     );
 }
@@ -685,7 +776,7 @@ function pg_store_currency_rates_refresh($user_id)
 /**
  * The Update Exchange Rates run outside its own screen (the API, a change
  * applied in the Workspace): the refresh, its one Site Log line and the
- * scheduled job's mark, as the button's run leaves them.
+ * scheduled job's mark when rates came, as the button's run leaves them.
  *
  * @param int    $user_id
  * @param string $username whom the log line names
@@ -700,7 +791,13 @@ function pg_store_currency_rates_run($user_id, $username)
         log_activity(pg_log_lang($log_line), $username);
     }
 
-    pg_cron_ran('update_exchange_rates');
+    foreach ($refresh['refused'] as $code) {
+        log_activity(pg_log_lang(pg_exchange_rates_refused_line($code)), $username);
+    }
+
+    if (pg_exchange_rates_run_done($refresh)) {
+        pg_cron_ran('update_exchange_rates');
+    }
 
     return $refresh;
 }

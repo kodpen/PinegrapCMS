@@ -77,6 +77,10 @@ if (($state !== 'all') && !isset($states[$state])) {
 $counts = erp_edoc_inbox_counts();
 $rows = array();
 
+// The view prints its latest documents and says when there are others.
+$list_limit = 2000;
+$output_cut_note = '';
+
 if ($installed) {
     $where = ($state === 'all') ? '' : ('WHERE ' . erp_edoc_inbox_state_sql($state));
     $rows = (array) db_items("SELECT x.id, x.provider, x.gib_number, x.gib_uuid, x.invoice_type, x.profile, x.issue_date,
@@ -86,7 +90,13 @@ if ($installed) {
         LEFT JOIN erp_invoices i ON i.id = x.invoice_id
         " . $where . "
         ORDER BY x.issue_date DESC, x.id DESC
-        LIMIT 2000");
+        LIMIT " . $list_limit);
+
+    $view_count = ($state === 'all') ? (int) array_sum($counts) : (int) $counts[$state];
+
+    if ($view_count > $list_limit) {
+        $output_cut_note = '<div class="form-text px-5 pb-5">' . h(lang(array('string' => 'The latest {var:1} of {var:2} documents are shown. Pick a status to see fewer.', 'vars' => array(pg_format_number($list_limit, 0), pg_format_number($view_count, 0))))) . '</div>';
+    }
 }
 
 // The range offered for the next read: from a week before the last one
@@ -106,7 +116,7 @@ $is_date = function ($value) {
 $fetch_from = $is_date($liveform->get_field_value('from')) ? $liveform->get_field_value('from') : $default_from;
 $fetch_to = $is_date($liveform->get_field_value('to')) ? $liveform->get_field_value('to') : $default_to;
 
-// Every document of the view is printed: the list table driver sorts and
+// The view's documents are printed: the list table driver sorts and
 // searches them in the browser (browser mode) and keeps a heading's sort.
 $list_rows = array();
 
@@ -231,7 +241,7 @@ pg_page_shell([
                 ' . $output_filter . '
             </nav>
             <div class="card my-7">
-                ' . pg_list_table_html($list['source'], $list['page'], lang('Incoming e-invoices')) . '
+                ' . pg_list_table_html($list['source'], $list['page'], lang('Incoming e-invoices')) . $output_cut_note . '
             </div>
         </div>
     </div>

@@ -284,7 +284,10 @@ function pg_push_subscription_delete($endpoint)
 		WHERE endpoint_hash = '" . escape(hash('sha256', $endpoint)) . "'");
 }
 
-function pg_push_subscription_exists($endpoint)
+// Does the site send to this endpoint? With a person, only when it is their
+// news it sends there: a browser two people sign in to is one endpoint, held
+// by whoever turned the notifications on last.
+function pg_push_subscription_exists($endpoint, $user_id = 0)
 {
 	if (!pg_push_schema_available()) {
 		return false;
@@ -296,10 +299,15 @@ function pg_push_subscription_exists($endpoint)
 		return false;
 	}
 
-	$count = db_value("SELECT COUNT(*) FROM push_subscriptions
-		WHERE endpoint_hash = '" . escape(hash('sha256', $endpoint)) . "'");
+	return ((int) db_value(pg_push_subscription_exists_sql($endpoint, $user_id)) > 0);
+}
 
-	return ((int) $count > 0);
+// The count pg_push_subscription_exists() reads; $user_id 0 is anybody. Pure.
+function pg_push_subscription_exists_sql($endpoint, $user_id)
+{
+	return "SELECT COUNT(*) FROM push_subscriptions
+		WHERE endpoint_hash = '" . hash('sha256', (string) $endpoint) . "'"
+		. (((int) $user_id > 0) ? " AND user_id = '" . (int) $user_id . "'" : '');
 }
 
 function pg_push_subscriptions_for_user($user_id)
@@ -308,7 +316,7 @@ function pg_push_subscriptions_for_user($user_id)
 		return array();
 	}
 
-	return db_items("SELECT id, endpoint, p256dh, auth, user_agent, last_seen_timestamp, "
+	return db_items("SELECT id, endpoint, p256dh, auth, user_agent, last_seen_timestamp, last_ok_timestamp, "
 		. ((pg_push_has_provider()) ? "provider" : "'' AS provider") . ", "
 		. ((pg_push_has_last_error()) ? "last_error" : "'' AS last_error") . ", "
 		. ((pg_push_has_selector()) ? "auth_selector" : "'' AS auth_selector") . "
@@ -763,9 +771,44 @@ function pg_push_account($user_id)
 	return (is_array($row) && !empty($row)) ? $row : null;
 }
 
+// Whether a device was already woken for every one of these queue rows: each
+// was tried before and the device took a push since the row was written, so
+// only the devices that did not are left. A row on its first try is for every
+// device, and so is a push that names no row. Pure.
+function pg_push_device_woken($last_ok, $rows)
+{
+	if (!$rows) {
+		return false;
+	}
+
+	foreach ($rows as $row) {
+		if (((int) ($row['attempts'] ?? 0) < 1) || ((int) $last_ok < (int) ($row['created_timestamp'] ?? 0))) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+// Did a device stay unreached: one that answered, and neither took the push
+// nor is gone for good (pg_push_outcome())? Its news waits for the next try.
+// $sent is pg_push_notify_user()'s answer. Pure.
+function pg_push_unreached($sent)
+{
+	foreach ((array) $sent as $result) {
+		if (empty($result['ok']) && (pg_push_outcome($result['status'] ?? 0) !== 'gone')) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 // Wakes every browser one person has subscribed. Answers a row per device so a
-// caller can say which one refused. $urgency: pg_push_urgency().
-function pg_push_notify_user($user_id, $urgency = 'normal')
+// caller can say which one refused. $urgency: pg_push_urgency(). $rows: the
+// queue rows it is about; a device already woken for all of them is passed
+// over (pg_push_device_woken()).
+function pg_push_notify_user($user_id, $urgency = 'normal', $rows = array())
 {
 	$sent = array();
 	$badge = null;
@@ -778,6 +821,10 @@ function pg_push_notify_user($user_id, $urgency = 'normal')
 		$device_id = pg_push_api_device_id((string) ($subscription['auth_selector'] ?? ''));
 
 		if (($device_id > 0) && !pg_push_api_device_wakeable(pg_push_api_device($device_id), time())) {
+			continue;
+		}
+
+		if (pg_push_device_woken($subscription['last_ok_timestamp'] ?? 0, $rows)) {
 			continue;
 		}
 
@@ -803,6 +850,11 @@ function pg_push_notify_user($user_id, $urgency = 'normal')
 // ---------------------------------------------------------------------------
 // The queue
 // ---------------------------------------------------------------------------
+
+// How long, in seconds, a run of the queue holds the rows it is sending.
+if (!defined('PG_PUSH_CLAIM')) {
+	define('PG_PUSH_CLAIM', 120);
+}
 
 function pg_push_queue_available()
 {
@@ -840,7 +892,8 @@ function pg_push_chat_delay()
 // INSERT ... ON DUPLICATE KEY is what lets the callers be careless: the same
 // event queued twice is one row, and the later delay wins - a chat message
 // re-sent by a retried request pushes its own wait out rather than arriving
-// twice.
+// twice. A row still waiting for a device that could not be reached starts
+// over, so the event sent again wakes the devices that had it as well.
 function pg_push_enqueue($user_id, $source, $reference_id, $delay = 0)
 {
 	if (!pg_push_queue_available()) {
@@ -863,7 +916,7 @@ function pg_push_enqueue($user_id, $source, $reference_id, $delay = 0)
 			'" . (int) $reference_id . "',
 			'" . $due . "',
 			'" . $now . "')
-		ON DUPLICATE KEY UPDATE send_after = VALUES(send_after)");
+		ON DUPLICATE KEY UPDATE send_after = VALUES(send_after), created_timestamp = VALUES(created_timestamp), attempts = 0");
 }
 
 // Queues everybody who is allowed to see a panel notification.
@@ -977,9 +1030,9 @@ function pg_push_queue_still_relevant($row)
 //
 // Everything due for one person collapses into a single wake-up: the push
 // carries no text, so two reasons to look are still one look. The rows are
-// taken away first and the send follows - a row that is sent twice is a
-// duplicate banner, while a row left behind after a successful send would be
-// sent again on the next tick anyway.
+// claimed first and the send follows: the general job, every open Workspace
+// screen and the request that queued a row work the same queue, and a push
+// service that answers slowly would let each of them wake the device again.
 function pg_push_queue_run($budget_seconds = 10)
 {
 	if ((!pg_push_queue_available()) || (!pg_push_schema_available())) {
@@ -989,6 +1042,16 @@ function pg_push_queue_run($budget_seconds = 10)
 	$started = microtime(true);
 	$now = time();
 	$woken = 0;
+
+	// Banners held for a day off that is not one any more (ws_push_held_look()).
+	// Asked only while a Workspace banner waits.
+	if ((int) db_value("SELECT COUNT(*) FROM push_queue WHERE source = 'ws' AND send_after > '" . $now . "'") > 0) {
+		require_once(dirname(__FILE__) . '/workspace/bootstrap.php');
+
+		if (ws_ready()) {
+			ws_push_held_look($now);
+		}
+	}
 
 	$due = db_items("SELECT user_id, MIN(id) AS first_id, COUNT(*) AS items
 		FROM push_queue
@@ -1013,7 +1076,7 @@ function pg_push_queue_run($budget_seconds = 10)
 			continue;
 		}
 
-		$rows = db_items("SELECT id, user_id, source, reference_id, attempts
+		$rows = db_items("SELECT id, user_id, source, reference_id, attempts, created_timestamp
 			FROM push_queue
 			WHERE user_id = '" . $user_id . "' AND send_after <= '" . $now . "'");
 
@@ -1062,7 +1125,17 @@ function pg_push_queue_run($budget_seconds = 10)
 			continue;
 		}
 
-		$sent = pg_push_notify_user($user_id, pg_push_urgency(pg_push_queue_ws_kinds($relevant_rows)));
+		// Claimed: a second run that read the same rows moves none of them
+		// and leaves the person to this one. A run that dies here leaves the
+		// rows to the next one after the claim.
+		db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "'
+			WHERE id IN (" . implode(',', $relevant) . ") AND send_after <= '" . $now . "'");
+
+		if (mysqli_affected_rows(db::$con) < 1) {
+			continue;
+		}
+
+		$sent = pg_push_notify_user($user_id, pg_push_urgency(pg_push_queue_ws_kinds($relevant_rows)), $relevant_rows);
 		$delivered = false;
 		$error = '';
 		$wait = 0;
@@ -1078,13 +1151,17 @@ function pg_push_queue_run($budget_seconds = 10)
 			$wait = max($wait, (int) $result['retry_after']);
 		}
 
-		// No devices left at all is not a failure to retry - the person
-		// unsubscribed, or the push service retired every subscription they
-		// had.
-		if (($delivered) || (!$sent)) {
+		if ($delivered) {
+			$woken++;
+		}
+
+		// Every device had it, or none is left: the person unsubscribed, or
+		// the push service retired the subscriptions they had. A device that
+		// could not be reached keeps the rows, also when another one took
+		// the push; that one is passed over on the next try.
+		if (!pg_push_unreached($sent)) {
 
 			db("DELETE FROM push_queue WHERE id IN (" . implode(',', $relevant) . ")");
-			$woken++;
 
 		} else {
 

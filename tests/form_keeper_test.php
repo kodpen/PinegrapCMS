@@ -180,3 +180,13 @@ function test_form_keeper_notes_and_settings_keep_a_failed_save()
 	pg_assert_contains('window.pgFormKeeper.maySend(', $panel, 'the settings dialog asks whether a save can go out');
 	pg_assert_true($start > 0 && strpos($send, 'expired(xhr)') === false, 'a refused settings save does not load the page again over the typed values');
 }
+
+// A drawer's typed text is guarded, but not against the send of its own form.
+function test_form_keeper_window_form_sent()
+{
+	$source = form_keeper_source('assets/js/pg_form_keeper.js');
+	$typed = substr($source, (int) strpos($source, 'function windowTyped('), 900);
+
+	pg_assert_contains('record(control.form).sent', $typed, 'a form just sent is not unsaved work');
+	pg_assert_contains('!sent && node.contains(control)', $typed);
+}

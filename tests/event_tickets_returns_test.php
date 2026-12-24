@@ -5,7 +5,8 @@
  * Tests for the tickets of a refunded return (includes/fn/event_tickets.php):
  * which tickets of a returned line become void and in what order, only the
  * refund step voids, the void write, the places given back by the returned
- * units, the re-void after a restore, and the refund's call.
+ * units, the re-void after a restore, the refund's call, and the units an
+ * order screen refund by lines gave back, each counted once beside returns.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -144,7 +145,7 @@ function test_event_tickets_refund_and_restore_call_it()
 	$returns = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$tickets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 
-	pg_assert_same(1, substr_count($returns, 'pg_event_tickets_return_refunded($return[\'order_id\'], $returned_quantities)'), 'the refund voids the returned tickets');
+	pg_assert_same(1, substr_count($returns, 'pg_event_tickets_return_refunded($return[\'order_id\'], $returned_quantities, array(\'id\' => (int) $return[\'id\'], \'amount\' => (int) $amount))'), 'the refund voids the returned tickets');
 	pg_assert_same(1, substr_count($tickets, '- pg_event_tickets_returns_reapply($order_id)'), 'a restore keeps refunded units void');
 }
 
@@ -165,4 +166,71 @@ function test_event_tickets_places_left_after_refunded_returns()
 	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains(': pg_event_tickets_places_left((array) $lines, $refunded)', $ecommerce, 'the restore takes refunded returns off');
 	pg_assert_contains('? pg_reservation_lines_to_open((array) $lines, $refunded)', $ecommerce, 'and so does the cancel');
+}
+
+function event_tickets_returns_test_lines()
+{
+	return array(
+		array('order_item_id' => 501, 'quantity' => 3),
+		array('order_item_id' => 502, 'quantity' => 1),
+	);
+}
+
+function test_event_tickets_units_noted_by_a_refund_by_lines_count_once()
+{
+	$lines = event_tickets_returns_test_lines();
+	$noted = pg_credit_points_screen_noted(array('Reward points taken back: 40 lines:501=1,-1=1', 'lines@77:9=1 points-lines:502=1'));
+
+	$counts = array();
+	foreach ($noted as $id => $units) {
+		$counts[$id]['screen'] = $units;
+	}
+
+	pg_assert_same(array(501 => 1, 502 => 1), pg_event_tickets_units_counted($lines, $counts), 'the lines noted, on an order without and with an invoice');
+
+	$counts[501]['recorded'] = 1;
+	pg_assert_same(array(501 => 1, 502 => 1), pg_event_tickets_units_counted($lines, $counts), 'a return recorded for the same unit does not count it twice');
+
+	$counts[501]['paid'] = 1;
+	$counts[502]['paid'] = 1;
+	pg_assert_same(array(501 => 2, 502 => 1), pg_event_tickets_units_counted($lines, $counts), 'a return that gave money is another unit, never past the line');
+	pg_assert_same(array(), pg_event_tickets_units_counted($lines, array()), 'an amount without lines counts nothing');
+}
+
+function test_event_tickets_refund_opens_each_unit_once()
+{
+	$lines = event_tickets_returns_test_lines();
+
+	// The refund by lines is noted before its places move: its own units are
+	// in the count already.
+	$screen = pg_event_tickets_refund_units($lines, array(501 => array('screen' => 1)), array(501 => 1), null);
+	pg_assert_same(array(array(501 => 1), array()), $screen, 'the first refund by lines');
+
+	$screen = pg_event_tickets_refund_units($lines, array(501 => array('screen' => 2)), array(501 => 1), null);
+	pg_assert_same(array(array(501 => 1), array(501 => 1)), $screen, 'the second frees the next unit');
+
+	$return = pg_event_tickets_refund_units($lines, array(501 => array('screen' => 1)), array(501 => 1), array('id' => 4, 'amount' => 0));
+	pg_assert_same(array(array(), array(501 => 1)), $return, 'a return recorded for the unit the order screen refunded frees nothing');
+
+	$return = pg_event_tickets_refund_units($lines, array(501 => array('screen' => 1)), array(501 => 2), array('id' => 4, 'amount' => 1000));
+	pg_assert_same(array(array(501 => 2), array(501 => 1)), $return, 'a return that gave money frees its own units');
+
+	$screen = pg_event_tickets_refund_units($lines, array(501 => array('recorded' => 1, 'screen' => 1)), array(501 => 1), null);
+	pg_assert_same(array(array(), array(501 => 1)), $screen, 'nor does the order screen after such a return');
+
+	$return = pg_event_tickets_refund_units($lines, array(502 => array('screen' => 1)), array(502 => 1), array('id' => 4, 'amount' => 1000));
+	pg_assert_same(array(array(), array(502 => 1)), $return, 'a line already free whole');
+}
+
+function test_event_tickets_order_screen_refund_calls_it()
+{
+	$view = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
+	$noted = strpos($view, 'INSERT INTO order_refunds');
+	$call = strpos($view, 'pg_event_tickets_return_refunded($order_id, $refund_points_lines)');
+
+	pg_assert_true(($noted !== false) && ($call !== false) && ($call > $noted), 'after the refund is noted');
+	pg_assert_true($call < strpos($view, "lang('The full amount was refunded.')"), 'before the cancellation of an order refunded in full, which frees only the rest');
+
+	$units = pg_test_function_source('pg_event_tickets_refunded_units');
+	pg_assert_contains('pg_credit_points_lines_counted($order_id)', $units, 'a later cancel reads the noted lines too');
 }

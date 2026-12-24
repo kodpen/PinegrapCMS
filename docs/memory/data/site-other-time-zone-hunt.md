@@ -19,7 +19,7 @@ module: site_time_sql
 ## What read clean?
 - On a sandbox in Asia/Tokyo with rows 40 seconds apart over midnight: the Orders list, Submitted Forms and the Visitor Report put each on its own day for a range of one day.
 - By reading: offer, coupon and shipping method dates (`CURRENT_DATE()`, `NOW()`), gift cards and store credit, page schedule, publish time of comments, start of an e-mail campaign, contact expiry, ERP invoice and payment dates, overdue counts and the audit log's range, GET /reports/sales and /reports/visitors, the dashboard's periods and goals, the Workspace calendar subscription and calendar sync (UTC), booking mail times.
-- Decided, no fault: a site event's .ics has floating times (`commerce/calendar-event-ics.md`).
+- Decided, no fault: a repeating site event's .ics has floating times (`commerce/calendar-event-ics.md`).
 
 ## What was not looked at?
 - Files other PRs held that day: the daily digest, scheduled actions, flows, recurring plans, order completion. ERP documents on paper and in mail were not printed or sent.

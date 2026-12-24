@@ -77,14 +77,16 @@ function ws_open_items_checkin_running($asked_at, $answered, $members, $now)
 /**
  * The members a check-in still waits for, as its card counts them: not
  * answered and still on the team (ws_people() marks one who left "gone";
- * an account with no brief is none). Pure.
+ * an account with no brief is none). Somebody on leave today is not waited
+ * for: their answer is taken when it comes. Pure.
  *
  * @param int[]   $members  the channel's members
  * @param int[]   $answered who answered
  * @param array[] $people   ws_people() of the members
+ * @param int[]   $on_leave ws_on_leave_ids() of the members
  * @return int[]
  */
-function ws_open_items_checkin_waiting($members, $answered, $people)
+function ws_open_items_checkin_waiting($members, $answered, $people, $on_leave = array())
 {
     $answered = array_flip(array_map('intval', (array) $answered));
     $out = array();
@@ -92,7 +94,7 @@ function ws_open_items_checkin_waiting($members, $answered, $people)
     foreach ((array) $members as $user_id) {
         $user_id = (int) $user_id;
 
-        if (!isset($answered[$user_id]) && isset($people[$user_id]) && empty($people[$user_id]['gone'])) {
+        if (!isset($answered[$user_id]) && isset($people[$user_id]) && empty($people[$user_id]['gone']) && !in_array($user_id, (array) $on_leave, true)) {
             $out[] = $user_id;
         }
     }
@@ -285,8 +287,9 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
                 INNER JOIN ws_channel_members cm ON cm.channel_id = '" . $channel_id . "' AND cm.user_id = a.user_id
                 WHERE a.checkin_id = '" . (int) $checkin['id'] . "'"));
 
-            // Only members still on the team are waited for, as on the card.
-            $waiting = ws_open_items_checkin_waiting($members, $answered, ws_people($members));
+            // Only members still on the team and not on leave are waited
+            // for, as on the card.
+            $waiting = ws_open_items_checkin_waiting($members, $answered, ws_people($members), ws_on_leave_ids(array_diff($members, $answered), $viewer));
 
             if (ws_open_items_checkin_running((int) $checkin['created_at'], count($members) - count($waiting), count($members), $now)) {
                 $items[] = array(

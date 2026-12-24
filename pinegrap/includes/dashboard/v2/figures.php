@@ -495,8 +495,8 @@ function pg_dashboard_v2_figure_raw($key, $user)
 function pg_dashboard_v2_chip_list()
 {
     return array(
-        // The span since the last sign-in varies: the report's own 30 days
-        // hold it, a row per day.
+        // The span since the last sign-in varies: the chip's link puts it in
+        // place of the preset (pg_dashboard_v2_chip_url()), a row per day.
         'visits'      => array('gate' => 'visitors', 'tone' => 'good', 'url' => pg_ready_report_url('visitors_over_time')),
         'orders'      => array('gate' => 'shop', 'tone' => 'good', 'url' => 'view_orders.php'),
         'forms'       => array('gate' => 'forms', 'tone' => 'warn', 'url' => 'view_submitted_forms.php'),
