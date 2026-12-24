@@ -251,7 +251,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
     $tasks = array();
 
     if (!empty($task_ids)) {
-        foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql()) as $task) {
+        foreach (ws_tasks_with_field_lines((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_unique($task_ids)) . ") AND " . ws_task_live_sql())) as $task) {
             $tasks[(int) $task['id']] = $task;
         }
     }

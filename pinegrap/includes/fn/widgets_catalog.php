@@ -4661,7 +4661,9 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                     case 'button_group':
                     case 'button_list':
                         $is_vertical = ($style === 'button_list');
-                        $grp_cls = $is_vertical ? 'btn-group-vertical w-100' : 'btn-group';
+                        // Options wider than the row go on to the next one, and
+                        // a word wider than the screen breaks.
+                        $grp_cls = $is_vertical ? 'btn-group-vertical w-100' : 'btn-group flex-wrap';
                         $out .= '<select class="pg-civ-variant-attr d-none" data-pg-civ-attr="' . $aid_int . '">';
                         $out .= '<option value="">' . h(lang('Select...')) . '</option>';
                         foreach ($options as $oid => $olbl) {
@@ -4680,7 +4682,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                                   . ' value="' . (int)$oid . '"'
                                   . ' data-pg-civ-attr-mirror="' . $aid_int . '"'
                                   . ' autocomplete="off"' . $chk . '>'
-                                  . '<label class="btn btn-outline-primary' . $active . ' ' . h($itmCls) . '" for="' . h($rid) . '">'
+                                  . '<label class="btn btn-outline-primary text-break' . $active . ' ' . h($itmCls) . '" for="' . h($rid) . '">'
                                   . h((string)$olbl) . '</label>';
                         }
                         $out .= '</div>';

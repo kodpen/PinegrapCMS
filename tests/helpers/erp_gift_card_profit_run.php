@@ -5,7 +5,8 @@
  * Works out Profit and loss, Profitability and the orders' own profit for the
  * shop given as JSON in the first argument, on an in-memory SQLite copy of the
  * tables they read, in a PHP of its own so its stubs meet no other test's
- * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php.
+ * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php and
+ * tests/erp_profit_exchange_difference_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,6 +31,7 @@ $shop = json_decode((string) $argv[1], true);
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_ERP_ENTRY', true);
+define('PG_API_PANEL', true);
 define('ERP_ENABLED', true);
 define('ECOMMERCE', true);
 define('BASE_CURRENCY_CODE', $shop['base']);
@@ -48,6 +50,8 @@ $tables = array(
         . ' tax_total INTEGER DEFAULT 0, tax_rate DEFAULT NULL, saved_for_later INTEGER DEFAULT 0, recurring_payment_period DEFAULT \'\', recurring_start_date DEFAULT \'\'',
     'gift_cards' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER',
     'ship_tos' => 'order_id INTEGER, shipping_method_id INTEGER, shipping_cost INTEGER',
+    'erp_account_transactions' => 'id INTEGER PRIMARY KEY, account_id INTEGER DEFAULT 1, doc_date, kind, direction, amount_base INTEGER, doc_type DEFAULT \'\', doc_id INTEGER DEFAULT 0',
+    'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, cash_account_id INTEGER DEFAULT 1, doc_date, direction, amount_base INTEGER, doc_type DEFAULT \'\', doc_id INTEGER DEFAULT 0',
     'erp_accounts' => 'id INTEGER PRIMARY KEY, title',
     'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0,'
         . ' issue_date, currency, exchange_rate REAL DEFAULT 1, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
@@ -77,6 +81,7 @@ function pg_test_sql($sql, $params = array())
 
     $sql = str_replace(array('LEAST(', 'GREATEST(', ' / NULLIF(', 'ON DUPLICATE KEY UPDATE'), array('MIN(', 'MAX(', ' * 1.0 / NULLIF(', 'ON CONFLICT DO UPDATE SET'), $sql);
     $sql = preg_replace(array('/= VALUES\((\w+)\)/', '/CONCAT\(([\w.]+), \' \', ([\w.]+)\)/'), array('= excluded.$1', '($1 || \' \' || $2)'), $sql);
+    $sql = preg_replace("/DATE_FORMAT\(([\w.]+), ('[^']+')\)/", 'strftime($2, $1)', $sql);
     $statement = $pdo->prepare($sql);
     $statement->execute(array_values((array) $params));
 
@@ -102,12 +107,14 @@ function pg_config_text_save($key, $value) { return true; }
 function erp_shipping_taxed() { return false; }
 function erp_stock_ready() { return true; }
 function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function api_money($amount) { return (int) $amount; }
+function erp_tax_label($key = '') { return 'Tax'; }
 function pg_base_move_erp_refusal() { return ''; }
 function pg_list_search_fold($text) { return strtolower((string) $text); }
 // The report's small remainders, closed on invoices: this shop closed none.
 function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
-foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
+foreach (array('fn/ecommerce', 'fn/xlsx_write', 'fn/order_discount_donation', 'erp/money', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
 
@@ -125,6 +132,31 @@ foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
         'products' => array_column($report['products'], 'revenue', 'product_id'),
         'accounts' => array_sum(array_column($report['accounts'], 'revenue')),
         'orders' => array((int) $report['orders']['count'], (int) $report['orders']['net']),
+    );
+}
+
+// The exchange difference of a period: the report's, the API's and the workbook's.
+if (isset($shop['from'])) {
+    $report = erp_profit_report($shop['from'], $shop['to']);
+    $path = tempnam(sys_get_temp_dir(), 'pgt');
+    $sheets = '';
+
+    if (erp_profit_workbook($report, $path)) {
+        $zip = new ZipArchive();
+        $zip->open($path);
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $sheets .= $zip->getFromIndex($index);
+        }
+
+        $zip->close();
+    }
+
+    unlink($path);
+    $out['exchange'] = array(
+        'totals' => $report['totals'], 'months' => $report['months'], 'rows' => $report['exchange_rows'] ?? null,
+        'api' => erp_api_profit_figures_present($report['totals']),
+        'workbook' => ($sheets === '') ? null : substr_count($sheets, 'Exchange difference (realised)'),
     );
 }
 

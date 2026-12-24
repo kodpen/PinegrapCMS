@@ -151,7 +151,7 @@ function test_designer_types_rendered_variant_attr_expands()
 	$looks = array(
 		'select' => '<select class="form-select pg-civ-variant-attr my-control"',
 		'radio' => '<div class="my-control" role="radiogroup"',
-		'button_group' => '<div class="btn-group my-control" role="radiogroup"',
+		'button_group' => '<div class="btn-group flex-wrap my-control" role="radiogroup"',
 		'button_list' => '<div class="btn-group-vertical w-100 my-control" role="radiogroup"',
 	);
 

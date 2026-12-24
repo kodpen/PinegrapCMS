@@ -205,7 +205,10 @@ function pg_whatsapp_received_event($inbox_id, $message, $contact_id)
 // Bulk paths do not call this: an import of five thousand rows would put five
 // thousand events in the queue and the receiver would learn nothing it could
 // not have read in one listing. The event catalogue says so.
-function pg_announce_contact_created($contact_id, $email = null)
+//
+// $address_held: a site form made it for an address over its limit for the
+// day, so no flow writes to it (ws_flow_address_held_line()).
+function pg_announce_contact_created($contact_id, $email = null, $address_held = false)
 {
     $contact_id = (int) $contact_id;
 
@@ -220,7 +223,7 @@ function pg_announce_contact_created($contact_id, $email = null)
     pg_announce('customer.created', array(
         'id'    => $contact_id,
         'email' => (string) $email,
-    ));
+    ) + ($address_held ? array('address_held' => true) : array()));
 }
 
 // What contact_group.members_changed carries: the group, and the contacts put

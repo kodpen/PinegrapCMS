@@ -24,7 +24,7 @@ $liveform = new liveform('erp_quotes');
 $statuses = erp_quote_statuses();
 $state = is_string($_GET['state'] ?? null) ? $_GET['state'] : '';
 $state = isset($statuses[$state]) ? $state : '';
-$search = mb_substr(trim(is_string($_GET['search'] ?? null) ? $_GET['search'] : ''), 0, 100);
+$search = erp_invoice_search_text($_GET['search'] ?? '');
 // One value only: an array (?account_id[]=x) cast to 1 and narrowed the
 // list to the first account.
 $account_id = max(0, is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0);
@@ -121,7 +121,7 @@ pg_page_shell([
                     ' . (($account_id > 0) ? '<input type="hidden" name="account_id" value="' . $account_id . '" />' : '') . '
                     <label class="form-control form-control-sm form-adorn rounded-pill">
                         <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                        <input type="search" class="form-ghost" name="search" value="' . h($search) . '" placeholder="' . h(lang('Number or account')) . '" aria-label="' . h(lang('Search')) . '" autocomplete="off" />
+                        <input type="search" class="form-ghost" name="search" value="' . h($search) . '" placeholder="' . h(lang('Search')) . '" title="' . h(lang('Number, account, phone, note or line')) . '" aria-label="' . h(lang('Search')) . '" maxlength="200" autocomplete="off" />
                     </label>
                 </form>
                 ' . $output_filters . '
