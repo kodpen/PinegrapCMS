@@ -30,5 +30,5 @@ module: currency_rates, store_currencies
 - Express order works lines and shipping out again when it is sent; a market's order is sealed before the payment and a payment's return keeps that rate.
 
 ## What is left?
-- Whether a typed rate may be kept against the updates is a question for the owner.
+- A typed rate the updates may not replace: the switch "Keep my rate" (`currency-keep-my-rate.md`).
 - On the classic checkout, shipping chosen before the change keeps its amount until the recipient's shipping is worked out again (read in code only).

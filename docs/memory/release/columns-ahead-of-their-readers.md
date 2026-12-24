@@ -7,7 +7,6 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 | Column | Poll | The job that reads it |
 |---|---|---|
 | `order_items.access_from` | 459 | a pre-ordered file, lesson or ticket opens on its day (PR #19589) |
-| `currencies.keep_rate` | 438 | the automatic rate update leaves a rate typed by hand alone |
 | `products.preorder_limit` | 439 | how many pieces may be pre-ordered |
 | index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
 | `erp_accounts.language` | 456 | the language an account's documents are written in |

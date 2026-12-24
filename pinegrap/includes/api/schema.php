@@ -2543,7 +2543,7 @@ function api_schema() {
 			'handler' => 'api_store_currencies_list',
 			'returns' => array('list' => 'StoreCurrency'),
 			'summary' => 'Currencies',
-			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. Orders are always charged in the base currency. One page.',
+			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. keep_rate is true when the rate refresh leaves its rate alone. Orders are always charged in the base currency. One page.',
 			'params'  => array()
 		),
 
@@ -2578,6 +2578,7 @@ function api_schema() {
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'keep_rate',     'in' => 'body', 'type' => 'bool', 'description' => 'true: the rate refresh leaves this currency\'s rate alone; a rate you send is still taken. Left as it stands when not sent. 422 for the base, whose rate is always 1; a currency made the base loses it.'),
 				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),
@@ -2589,9 +2590,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_currencies_rates',
 			'dry_run' => true,
-			'returns' => array('requested' => 'string[]', 'updated' => 'integer', 'failed' => 'string[]', 'reached' => 'boolean'),
+			'returns' => array('requested' => 'string[]', 'updated' => 'integer', 'failed' => 'string[]', 'kept' => 'string[]', 'reached' => 'boolean'),
 			'summary' => 'Refresh the exchange rates',
-			'description' => 'Does what the Update Exchange Rates button and the scheduled job do: asks the exchange rate services for every currency but the base (and the accounting module\'s document currencies) and writes the rates they give. requested lists the codes asked for, failed those no service answered (their rates stay as they were), reached is false when no service could be reached. Each currency whose rate moved announces currency.updated.',
+			'description' => 'Does what the Update Exchange Rates button and the scheduled job do: asks the exchange rate services for every currency but the base (and the accounting module\'s document currencies) and writes the rates they give. requested lists the codes asked for, failed those no service answered (their rates stay as they were), kept the currencies with keep_rate on, which are neither asked for nor written, reached is false when no service could be reached. Each currency whose rate moved announces currency.updated.',
 			'params'  => array()
 		),
 
@@ -2614,6 +2615,7 @@ function api_schema() {
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
 				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).'),
+				array('name' => 'keep_rate',     'in' => 'body', 'type' => 'bool', 'description' => 'true: the rate refresh leaves this currency\'s rate alone; a rate you send is still taken. Left as it stands when not sent. 422 for the base, whose rate is always 1; a currency made the base loses it.'),
 				array('name' => 'base_change',   'in' => 'body', 'type' => 'enum', 'values' => array('move', 'correction'), 'description' => 'Needed when the base changes in a shop with orders or balances. move: from today it trades in the new currency; amounts are converted, which cannot be undone. correction: the old one was wrong all along; nothing is converted.')
 			)
 		),

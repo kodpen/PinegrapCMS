@@ -10765,6 +10765,7 @@ function pg_currency_list_sort(array $rows, array $levels)
     $numeric = array(
         'base' => 'base',
         'exchange_rate' => 'exchange_rate',
+        'keep_rate' => 'keep_rate',
         'created' => 'created_timestamp',
         'last_modified' => 'last_modified_timestamp',
     );
