@@ -5381,20 +5381,21 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $node['props']['_attrs'][] = array('name' => 'data-pg-civ-section', 'value' => 'recipient_picker');
     }
 
-    // ── Section: product_lines / value: product_choice ───────────────────
-    // A group's products, listed or picked from (a classic layout's product
-    // row): the node takes the markup the token map fills in, and keeps its
-    // "Show only when".
-    $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
-    // A classic layout's sidebar: the catalog's group tree, the product's
-    // keywords, the search form and its box (_civ_search_form_node()).
-    $sidebar = array('group_tree' => '^^__group_tree_inner_html^^', 'keywords' => '^^__keywords_html^^');
-    if (isset($bindings['section']) && isset($sidebar[$bindings['section']])) {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => $sidebar[$bindings['section']]) + $shown_if;
-        $node['children'] = array();
+    // ── Sections filled by the token map ──────────────────────────────────
+    // A group's products as lines (a classic layout's product row) and a
+    // classic layout's sidebar: the catalog's group tree, the product's
+    // keywords. The box stays, with its classes and conditions, and an
+    // empty section takes it along.
+    $filled = array(
+        'product_lines' => '__product_lines_html',
+        'group_tree'    => '__group_tree_inner_html',
+        'keywords'      => '__keywords_html',
+    );
+    if (isset($bindings['section']) && is_string($bindings['section']) && isset($filled[$bindings['section']])) {
+        pg_cart_fill_section_box($node, $filled[$bindings['section']]);
         return;
     }
+    // The sidebar's search form and its box (_civ_search_form_node()).
     if (isset($node['props']['tag']) && $node['props']['tag'] === 'form'
         && isset($bindings['action']) && $bindings['action'] === 'search_form' && !empty($context['search_form_id'])) {
         _civ_search_form_node($node, (string)$context['search_form_id']);
@@ -5410,17 +5411,13 @@ function _apply_catalog_item_view_bindings(&$node, $context)
         $attrs[] = array('name' => 'form', 'value' => (string)$context['search_form_id']);
         $node['props']['_attrs'] = $attrs;
     }
-    if (isset($bindings['section']) && $bindings['section'] === 'product_lines') {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '^^__product_lines_html^^') + $shown_if;
-        $node['children'] = array();
-        return;
-    }
+    // The pick list of a group's products keeps its "Show only when".
     if (isset($node['type']) && $node['type'] === 'semantic'
         && isset($node['props']['tag']) && $node['props']['tag'] === 'select'
         && isset($bindings['value']) && $bindings['value'] === 'product_choice') {
         $cls = isset($node['props']['cssClass']) ? (string)$node['props']['cssClass'] : '';
         $id  = isset($node['props']['id']) ? (string)$node['props']['id'] : '';
+        $shown_if = isset($bindings['eo_visible_if']) ? array('_bindings' => array('eo_visible_if' => $bindings['eo_visible_if'])) : array();
         $node['type']     = 'content';
         $node['props']    = array('contentType' => 'custom_html', 'html' => '<select name="product_id" required'
             . ($id !== '' ? ' id="' . h($id) . '"' : '') . ($cls !== '' ? ' class="' . h($cls) . '"' : '')
