@@ -2241,8 +2241,6 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
     // The stored date outlives the last charge: a row cancelled with a payment
     // due is never charged on it.
     $next = pg_subscription_operator_next_charge($row, $now);
-    // A cancelled or ended row is never charged the new amount.
-    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
 
     return array(
         'id'              => (int) ($row['id'] ?? 0),
@@ -2258,6 +2256,24 @@ function pg_subscription_webhook_data($row, $contact_id, $event, $status_before,
         'retry_count'     => (int) ($row['retry_count'] ?? 0),
         'product_name'    => (string) ($row['product_name'] ?? ''),
         'order_number'    => (string) ($row['order_number'] ?? ''),
+    ) + pg_subscription_price_pending_fields($row);
+}
+
+/**
+ * A price change told but not charged yet, as the webhook and the API name
+ * it: new_amount (minor units of the subscription's currency) from
+ * new_amount_date (Y-m-d) on, both null for none and for a cancelled or
+ * ended row, which is never charged it. Pure.
+ *
+ * @param array $row the subscriptions row, with price_pending
+ *                   (pg_subscription_price_pending()) when read
+ * @return array new_amount, new_amount_date
+ */
+function pg_subscription_price_pending_fields($row)
+{
+    $pending = in_array((string) ($row['status'] ?? ''), array('active', 'past_due', 'paused'), true) ? ($row['price_pending'] ?? null) : null;
+
+    return array(
         'new_amount'      => is_array($pending) ? (int) $pending['amount'] : null,
         'new_amount_date' => is_array($pending) ? (string) $pending['date'] : null,
     );
@@ -2753,20 +2769,94 @@ function pg_subscription_price_next_change($charged, array $notices, $today)
 }
 
 /**
- * The next price change of a subscription told but not charged yet
- * (pg_subscription_price_next_change()). For the lists of My Account and the
- * operator screen, and the webhook.
+ * The next price change of a subscription told but not charged yet. For the
+ * lists of My Account and the operator screen, and the webhook.
  *
  * @param array $row the subscriptions row (id, amount, currency)
  * @return array|null amount, date (Y-m-d)
  */
 function pg_subscription_price_pending($row)
 {
-    if (!pg_subscription_price_comparable($row)) {
+    return pg_subscription_rows_price_pending(array($row))[0]['price_pending'];
+}
+
+/**
+ * Subscription rows with the next price change of each, told but not charged
+ * yet, as price_pending (amount, date; null for none). One query for all.
+ *
+ * @param array $rows subscriptions rows (id, amount, currency)
+ * @return array the rows, keys kept
+ */
+function pg_subscription_rows_price_pending(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        // The amount told to a subscription in another currency may be the
+        // product's base figure: it is not charged.
+        if (((int) ($row['id'] ?? 0) > 0) && pg_subscription_price_comparable($row)) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    $told = array();
+
+    if (!empty($ids)) {
+        foreach ((array) db_items(pg_subscription_price_pending_sql($ids)) as $notice) {
+            $told[(int) $notice['id']][] = $notice;
+        }
+    }
+
+    foreach ($rows as $key => $row) {
+        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, $told[(int) ($row['id'] ?? 0)] ?? array(), date('Y-m-d'));
+    }
+
+    return $rows;
+}
+
+/**
+ * The next change of the notices given (pg_subscription_price_next_change()),
+ * null when the last of a fixed number of payments is taken before its date.
+ * Pure.
+ *
+ * @param array  $row     the subscriptions row (amount)
+ * @param array  $notices pg_subscription_price_pending_sql() rows of the
+ *                        subscription, the latest first
+ * @param string $today   Y-m-d
+ * @return array|null amount, date (Y-m-d)
+ */
+function pg_subscription_price_pending_of($row, array $notices, $today)
+{
+    $change = pg_subscription_price_next_change($row['amount'] ?? 0, $notices, $today);
+
+    if (($change === null) || !pg_subscription_price_reached($notices[0], $notices[0], (int) strtotime($change['date']))) {
         return null;
     }
 
-    return pg_subscription_price_next_change($row['amount'] ?? 0, pg_subscription_price_notices((int) ($row['id'] ?? 0)), date('Y-m-d'));
+    return $change;
+}
+
+/**
+ * The price notices of several subscriptions, the latest first, each with
+ * what its schedule is counted from: none for a donation, as
+ * pg_subscription_price_notices().
+ *
+ * @param int[] $ids
+ * @return string
+ */
+function pg_subscription_price_pending_sql(array $ids)
+{
+    return "SELECT s.id, e.amount, e.detail, s.created_at, s.period, s.next_charge_at,
+            oi.recurring_start_date, oi.recurring_number_of_payments,
+            (SELECT COUNT(*) FROM subscription_events AS r
+                WHERE (r.subscription_id = s.id) AND (r.kind = 'renewed')) AS renewed_count
+        FROM subscription_events AS e
+        INNER JOIN subscriptions AS s ON s.id = e.subscription_id
+        LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
+        LEFT JOIN products AS p ON p.id = s.product_id
+        WHERE (e.subscription_id IN (" . implode(', ', array_map('intval', $ids)) . ")) AND (e.kind = 'price_notice')
+            AND ((p.selection_type IS NULL) OR (p.selection_type <> 'donation'))
+        ORDER BY e.id DESC";
 }
 
 /**
