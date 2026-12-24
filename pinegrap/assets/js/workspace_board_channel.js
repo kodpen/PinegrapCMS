@@ -260,12 +260,15 @@
 
     // ── Reading ──
 
-    function load(target) {
+    // quiet: the List view's rows stay until the new ones are here, with
+    // their scroll and focus (a look or a change of the channel's fields
+    // asked, not the reader). Answers a promise of the reading.
+    function load(target, quiet) {
         var k = kit();
         var self = target || board;
 
         if (!k || !self) {
-            return;
+            return null;
         }
 
         var mine = ++self.serial;
@@ -279,8 +282,13 @@
         // The List view: the Tasks pane's cards, narrowed by the toolbar and
         // the figure chosen; the figures are read on their own.
         if (!self.source && (prefs.view === 'list')) {
-            clear(self.body);
-            self.hooks.listInto(self.body, {
+            var kept = (quiet && self.list && self.body.contains(self.list.node)) ? self.list.again() : null;
+
+            if (!kept) {
+                clear(self.body);
+            }
+
+            self.list = kept ? self.list : self.hooks.listInto(self.body, {
                 status: prefs.status,
                 q: self.q,
                 priority: prefs.priority,
@@ -299,7 +307,7 @@
                     }
                 } : null
             });
-            k.api('ws_channel_board', boardQuery(self, { figures_only: 1 })).then(function (data) {
+            return Promise.all([kept, k.api('ws_channel_board', boardQuery(self, { figures_only: 1 })).then(function (data) {
                 if ((mine === self.serial) && (self === board)) {
                     self.stamp = data.stamp;
                     drawFigures(self, data.figures);
@@ -311,8 +319,7 @@
                 if (self === board) {
                     k.fail(error);
                 }
-            });
-            return;
+            })]);
         }
 
         prefs.group = knownGroup(prefs.group);
@@ -320,7 +327,7 @@
         // The Timeline view's rows are the columns "By status" draws.
         var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, timelineOn(self) ? { group_by: 'status' } : {}));
 
-        reading.then(function (data) {
+        return reading.then(function (data) {
             if ((mine !== self.serial) || (self !== board)) {
                 return;
             }
@@ -2786,8 +2793,8 @@
     }
 
     // "Task fields" in the board's menu, for who may define the channel's
-    // fields (workspace_task_fields.js); the cards are read again after a
-    // change, for their line.
+    // fields (workspace_task_fields.js); the board follows its changes
+    // (followFields()).
     function boardTaskFields(self, on) {
         self.taskFields = !!on && !!window.PGWsTaskFields;
 
@@ -2802,7 +2809,7 @@
         }
 
         return [{ icon: 'bi-sliders2', label: t('tf_title'), press: function () {
-            window.PGWsTaskFields.open(self.channel.id, function () { load(self); });
+            window.PGWsTaskFields.open(self.channel.id);
         } }];
     }
 
@@ -4096,6 +4103,10 @@
             rulesAsked: false,
             stageMenu: null,
             adding: false,
+            // Read for a change of the channel's fields (followFields()).
+            following: false,
+            // What listInto() answered, while the List view is drawn.
+            list: null,
             // The add lines by grouping and column (lineOf()), and the tasks
             // they made that no reading has shown yet.
             lines: {},
@@ -4106,8 +4117,9 @@
     }
 
     // hooks: openMessage(id), openSummary(), taskDefaults(), refresh(),
-    // listInto(body, filters) draws the List view (filters.onClear, while it
-    // is narrowed, takes every filter off), viewChanged(), view
+    // listInto(body, filters) draws the List view and answers { node, again()
+    // }, which reads it anew in its place (filters.onClear, while it is
+    // narrowed, takes every filter off), viewChanged(), view
     // ('board', 'list', 'timeline' or '' for the one kept) the view to
     // open on.
     function mount(pane, channel, hooks) {
@@ -4133,6 +4145,7 @@
         draw(board);
         load(board);
         timelineWidth(board);
+        followFields(pane);
     }
 
     // The Timeline view draws bars from 768 px and the list by week under
@@ -4175,7 +4188,8 @@
     // places) -> a task card's menu items, moveTo(drop) putting it in that
     // column, places the items that move it up and down on a phone;
     // place(item, drop, after, before) -> Promise, writes a drop between two
-    // cards where the data says can_place; rows: column key => the cards
+    // cards where the data says can_place; fields: true where the cards show
+    // task fields, so the board follows a change of them; rows: column key => the cards
     // "Show more" asked for, filled here and sent by load() where a column
     // carries total, every task in it. With ranked in the data, each
     // card's rank says where a drop in another column puts it.
@@ -4187,18 +4201,55 @@
         board.kit = window.PGWsKit || smallKit(source.texts || {});
         draw(board);
         load(board);
+
+        if (source.fields) {
+            followFields(pane);
+        }
+    }
+
+    // Whether the reader is in the middle of something a new drawing would
+    // take from under them.
+    function inHand(self) {
+        return !!(self.drag || self.lifted || self.writing || Object.keys(self.dropping).length || self.stageMenu || self.adding);
+    }
+
+    // The board on this pane is read again when a field of its channel (of
+    // any channel, on a board of tasks from several) changed. The List view
+    // over a source is not a board: its pane is hidden.
+    function followFields(pane) {
+        if (!window.PGWsTaskFields || pane.wsFollowsFields) {
+            return;
+        }
+
+        pane.wsFollowsFields = true;
+        window.PGWsTaskFields.follow(pane, function (channels) {
+            if (!board || (board.pane !== pane) || pane.hidden || (!board.source && (channels.indexOf(Number(board.channel.id)) === -1))) {
+                return null;
+            }
+
+            if (inHand(board)) {
+                return false;
+            }
+
+            var self = board;
+
+            // A look coming back meanwhile does not start a second reading.
+            self.following = true;
+
+            return load(self, true).then(function () { self.following = false; });
+        });
     }
 
     // The channel screen's regular look brought a new stamp: the board is
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || board.writing || Object.keys(board.dropping).length || board.stageMenu || board.adding || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.following || inHand(board) || !document.body.contains(board.pane)) {
             return;
         }
 
         board.stamp = value;
-        load(board);
+        load(board, true);
     }
 
     window.PGWsChannelBoard = {

@@ -735,6 +735,15 @@ function ws_task_field_write($viewer, $channel, $action, $field = null, $data = 
 
     ws_task_fields($channel_id, true);
 
+    // Off the card before and after: no card shows a difference.
+    if (is_array($field)) {
+        $now = ws_task_field($channel_id, $id);
+
+        if (ws_task_field_on_card($field) || (is_array($now) && ws_task_field_on_card($now))) {
+            ws_task_field_cards_touch($field);
+        }
+    }
+
     $done = array('add' => 'created', 'change' => 'updated', 'move' => 'moved', 'delete' => 'deleted');
 
     if (isset($done[$action])) {
@@ -742,6 +751,47 @@ function ws_task_field_write($viewer, $channel, $action, $field = null, $data = 
     }
 
     return $check + array('id' => $id);
+}
+
+/**
+ * How many task card messages a change of a field stamps: the newest ones,
+ * under the 50 changed messages a look (ws_sync) brings, so another change
+ * of the same moment still fits.
+ */
+define('WS_TASK_FIELD_CARDS_TOUCHED', 40);
+
+/**
+ * After a field "On the card" changed: the card messages of the tasks that
+ * hold a value of it are stamped, in the channel and its discussions, so
+ * whoever has the conversation open gets them with their next look, as
+ * ws_wtable_card_touch() does for a table's card. The tasks are left as they
+ * are: none of them changed.
+ *
+ * @param array $field
+ */
+function ws_task_field_cards_touch($field)
+{
+    if (!ws_task_fields_ready() || !ws_interact_ready()) {
+        return;
+    }
+
+    $channel_id = (int) $field['channel_id'];
+    $places = array($channel_id);
+
+    if (ws_threads_ready()) {
+        $places = array_merge($places, array_map('intval', (array) db_values("SELECT channel_id FROM ws_threads WHERE parent_channel_id = '" . $channel_id . "'")));
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT m.id FROM ws_messages m
+        INNER JOIN ws_tasks t ON t.id = m.task_id
+        WHERE m.channel_id IN (" . implode(',', $places) . ") AND m.kind = 'task' AND t.channel_id = '" . $channel_id . "'
+            AND t.fields LIKE '%\"" . (int) $field['id'] . "\"%' AND " . ws_task_live_sql('t') . "
+        ORDER BY m.id DESC
+        LIMIT " . WS_TASK_FIELD_CARDS_TOUCHED));
+
+    if (!empty($ids)) {
+        db("UPDATE ws_messages SET touched_at = '" . time() . "' WHERE id IN (" . implode(',', $ids) . ")");
+    }
 }
 
 /**
