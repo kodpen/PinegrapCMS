@@ -36923,13 +36923,15 @@
         body.classList.toggle('ws-plan-readonly', closed);
 
         if (closed) {
-            var closedWhy = part.help(event.closed_reason);
-            closedWhy.id = nextId('ws-plan-');
-            whereLine.insertAdjacentElement('afterend', closedWhy);
+            // In the place of the line that says where a new item goes.
+            whereLine.id = nextId('ws-plan-');
+            whereLine.replaceChild(icon('bi-lock', 'me-1'), whereLine.firstChild);
+            whereText.textContent = event.closed_reason;
+            footer.classList.add('d-none');
             Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, button'), function (control) {
                 if (control !== noteButton) {
                     control.disabled = true;
-                    control.setAttribute('aria-describedby', closedWhy.id);
+                    control.setAttribute('aria-describedby', whereLine.id);
                 }
             });
         }

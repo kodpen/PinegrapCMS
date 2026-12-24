@@ -244,9 +244,9 @@ function test_workspace_event_form_is_closed_without_the_right()
 	$start = (int) strpos($form, "body.classList.toggle('ws-plan-readonly', closed);");
 	pg_assert_true($start > (int) strpos($form, 'eventCustomerPicker('), 'after every field is on the form');
 
-	$closed = substr($form, $start, 900);
+	$closed = substr($form, $start, 1100);
 	pg_assert_contains("body.classList.toggle('ws-plan-readonly', closed);", $closed, 'the next item opens as it should');
-	pg_assert_contains('part.help(event.closed_reason)', $closed);
+	pg_assert_contains('whereText.textContent = event.closed_reason;', $closed);
 	pg_assert_contains("querySelectorAll('input, select, textarea, button')", $closed);
 	pg_assert_contains('control !== noteButton', $closed, 'the meeting note stays');
 }
