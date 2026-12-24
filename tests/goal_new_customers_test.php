@@ -30,15 +30,19 @@ function goal_new_customers_test_count(array $orders, array $sinces)
 		return null;
 	}
 
-	$pdo = new PDO('sqlite::memory:');
+	// PDO::sqliteCreateFunction() is deprecated from PHP 8.5; its replacement
+	// is a method of a class PHP has from 8.4.
+	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+	$define = $class === 'PDO' ? 'sqliteCreateFunction' : 'createFunction';
+	$pdo = new $class('sqlite::memory:');
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-	$pdo->sqliteCreateFunction('CONCAT', function (...$parts) {
+	$pdo->$define('CONCAT', function (...$parts) {
 		return in_array(null, $parts, true) ? null : implode('', $parts);
 	});
-	$pdo->sqliteCreateFunction('LPAD', function ($text, $length, $pad) {
+	$pdo->$define('LPAD', function ($text, $length, $pad) {
 		return str_pad((string) $text, $length, $pad, STR_PAD_LEFT);
 	}, 3);
-	$pdo->sqliteCreateFunction('IF', function ($condition, $yes, $no) {
+	$pdo->$define('IF', function ($condition, $yes, $no) {
 		return $condition ? $yes : $no;
 	}, 3);
 	$pdo->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, order_date INTEGER, contact_id INTEGER, billing_email_address TEXT, status TEXT)');
