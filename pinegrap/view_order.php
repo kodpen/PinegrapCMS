@@ -3875,49 +3875,82 @@ if (!$_POST) {
     // else the user selected to save the order
     } else {
 
-        // Prepare all info in $order array that needs to be updated, so we can pass that to the
-        // update_order() function.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+        require_once(dirname(__FILE__) . '/update_order.php');
 
-        $order = array();
-        $order['id'] = $id;
-
-        $order['recipients'] = db_items(
-            "SELECT id, ship_date, delivery_date
-            FROM ship_tos
-            WHERE order_id = '" . $id . "'");
+        $order = array('id' => $id);
+        $back = URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to'));
 
         // Only what was changed on the screen goes to update_order(): a
         // parcel, date or shipped quantity recorded since it was opened stays.
-        foreach ($order['recipients'] as $key => $recipient) {
+        $read_save = function () use ($id) {
 
-            $save = pg_order_opened_save_request(
-                $_POST,
-                $recipient,
-                pg_shipment_rows($recipient['id']),
-                db_items(
-                    "SELECT id, quantity, shipped_quantity, show_shipped_quantity
-                    FROM order_items
-                    WHERE ship_to_id = '" . e($recipient['id']) . "'"),
-                DATE_FORMAT == 'month_day');
+            $save = array('recipients' => array(), 'field' => '', 'error' => '');
 
-            // Refused here, on its own box, before anything is saved.
-            if ($save['error'] !== '') {
-                $liveform->mark_error($save['field'], $save['error']);
-                go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+            foreach ((array) db_items("SELECT id, ship_date, delivery_date FROM ship_tos WHERE order_id = '" . $id . "'") as $recipient) {
+
+                $part = pg_order_opened_save_request(
+                    $_POST,
+                    $recipient,
+                    pg_shipment_rows($recipient['id']),
+                    db_items(
+                        "SELECT id, quantity, shipped_quantity, show_shipped_quantity
+                        FROM order_items
+                        WHERE ship_to_id = '" . e($recipient['id']) . "'"),
+                    DATE_FORMAT == 'month_day');
+
+                if ($part['error'] !== '') {
+                    return array('field' => $part['field'], 'error' => $part['error']) + $save;
+                }
+
+                $save['recipients'][] = $part['request'];
             }
 
-            $order['recipients'][$key] = $save['request'];
+            return $save;
+        };
+
+        $save = $read_save();
+
+        // An import, the API and "Mark as shipped" read, write and mail an
+        // order's parcels under one lock. A save that writes any of that waits
+        // for it and compares again with what they left; one that writes
+        // nothing does not wait.
+        $save_locked = ($save['error'] === '') && pg_order_ship_request_writes($save['recipients']);
+
+        if ($save_locked) {
+
+            if (!pg_order_ship_mark_lock($id)) {
+                $liveform->mark_error('_error', h(pg_order_ship_mark_busy_text()));
+                go($back);
+            }
+
+            $save = $read_save();
         }
 
-        require_once(dirname(__FILE__) . '/update_order.php');
+        // Refused here, on its own box, before anything is saved.
+        if ($save['error'] !== '') {
+            if ($save_locked) {
+                pg_order_ship_mark_unlock($id);
+            }
+
+            $liveform->mark_error($save['field'], $save['error']);
+            go($back);
+        }
+
+        $order['recipients'] = $save['recipients'];
 
         $response = update_order(array('order' => $order));
+
+        // The mails are queued: the next shipment of the order may start.
+        if ($save_locked) {
+            pg_order_ship_mark_unlock($id);
+        }
 
         // A refused save (a cancelled order, a shipped quantity out of
         // range) comes back to the screen with what was typed.
         if ($response['status'] == 'error') {
             $liveform->mark_error('_error', h($response['message']));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id'] . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+            go($back);
         }
         
         // An order opened without send_to (Create Order, the notification
