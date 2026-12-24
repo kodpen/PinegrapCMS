@@ -43324,6 +43324,53 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   text-decoration: none;
   cursor: pointer;
 }
+/* Under a finger every segment is at least 44 px high, and one with an icon
+   at least 44 px wide, as its word may be hidden. The repeated class goes
+   past the lower heights a screen gives its own strip for a mouse. */
+@media (hover: none), (pointer: coarse) {
+  .pg-seg-item.pg-seg-item.pg-seg-item.pg-seg-item {
+    min-height: 44px;
+  }
+  .pg-seg-item:has(> .bi) {
+    flex-shrink: 0;
+    min-width: 44px;
+  }
+  /* The flow canvas's strip with the layout in it is higher by the segments'
+     frame, and the map standing above it as much further up. */
+  .wsf-strip:has(.wsf-layout) {
+    height: 52px;
+  }
+  .wsf-strip-lift:has(.wsf-layout) ~ .wsf-map {
+    bottom: 76px;
+  }
+  /* Beside the open side card the wider strip ends before it, its tools
+     scrolling in their row. */
+  @media (min-width: 768px) {
+    .wsf-app.wsf-side-open .wsf-strip:has(.wsf-layout) {
+      max-width: calc(100% - 350px);
+    }
+  }
+  /* My calendar's bar stays one row on a 375 px phone: the chosen view shows
+     its icon alone as the others do, its word kept for screen readers. */
+  @container ws-bar (max-width: 400px) {
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* Forced colours drop the thumb, which now marks the view alone. */
+    @media (forced-colors: active) {
+      .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-item[aria-pressed="true"] {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+      }
+    }
+  }
+}
 .pg-seg-item.is-active,
 .pg-seg-item[aria-pressed="true"],
 .pg-seg-item[aria-selected="true"],
