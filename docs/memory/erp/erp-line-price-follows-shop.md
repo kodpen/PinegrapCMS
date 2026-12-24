@@ -17,7 +17,7 @@ description: The price a new line of a Sales invoice or Quote starts with is the
 ## Where is it applied?
 - `erp_storefront_line_product()` (pure, `includes/erp/storefront.php`) takes the terms off the product the editor gets when they do not win, and the campaign when they do; `get_erp_products.php` passes every answer through it (search, barcode, the lines read again when the account changes).
 - `erp_product_for_line()` itself gives the terms as agreed; a new reader that proposes a sales price passes its product through `erp_storefront_line_product()`.
-- Not yet: the draft invoice made from a delivery note writes the list price with no discount (`erp_waybill_invoice_locked()`, issue #19510).
+- The draft invoice made from a delivery note (`erp_waybill_invoice_locked()`) has no editor: `erp_storefront_line_figures()` gives its lines the price, discount and campaign the editor would write. A delivery note line keeps no price, so none can be typed there. Before, the draft took the bare list price.
 
 Test: `tests/erp_line_price_follows_shop_test.php`.
 

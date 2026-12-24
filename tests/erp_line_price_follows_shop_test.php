@@ -124,3 +124,35 @@ function test_erp_line_price_every_answer_to_the_editor_is_settled()
 	pg_assert_contains('erp_storefront_line_product(erp_product_for_line($row, $account_id))', $source);
 	pg_assert_contains("array_map('erp_storefront_line_product', erp_product_search(", $source);
 }
+
+// The draft invoice made from a delivery note is written without the editor,
+// so its lines take the same figures the editor would put in the boxes.
+function test_erp_line_price_figures_a_line_is_written_with()
+{
+	$figures = function ($product) {
+		return erp_storefront_line_figures(erp_storefront_line_product($product));
+	};
+	$line = function ($price, $discount = 0.0, $offer_id = 0, $offer_rate = 0.0) {
+		return array('unit_price' => $price, 'discount_rate' => $discount, 'offer_id' => $offer_id, 'offer_discount_rate' => $offer_rate);
+	};
+	$own = erp_line_price_test_terms(9000);
+	$rate = erp_line_price_test_terms(0, 10.0);
+
+	pg_assert_same($line(10000), $figures(erp_line_price_test_product(10000, null)), 'neither terms nor campaign');
+	pg_assert_same($line(9000), $figures(erp_line_price_test_product(10000, $own)), 'an own price');
+	pg_assert_same($line(8000), $figures(erp_line_price_test_product(8000, $own)), 'an own price above the list price');
+	pg_assert_same($line(10000, 10.0), $figures(erp_line_price_test_product(10000, $rate)), 'a discount');
+	pg_assert_same($line(10000, 0.0, 4, 25.0), $figures(erp_line_price_test_product(10000, null, 25.0)), 'a campaign');
+	pg_assert_same($line(10000, 0.0, 4, 25.0), $figures(erp_line_price_test_product(10000, $own, 25.0)), 'a campaign below the own price');
+	pg_assert_same($line(0), $figures(null), 'a line without a product');
+}
+
+function test_erp_line_price_the_draft_of_a_delivery_note_is_settled()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+	$from = strpos($source, 'function erp_waybill_invoice_locked(');
+	$body = substr($source, $from, strpos($source, 'erp_invoice_draft_save(', $from) - $from);
+
+	pg_assert_contains("erp_storefront_line_product(erp_product_for_line(\$product, (int) \$waybill['account_id']))", $body);
+	pg_assert_contains('+ erp_storefront_line_figures($start)', $body);
+}

@@ -158,6 +158,29 @@ function erp_storefront_line_product($product)
 }
 
 /**
+ * The price, discount and campaign a sales line is written with for a product
+ * settled by erp_storefront_line_product(), where no line editor fills them:
+ * the server's side of pickFigures() (assets/js/erp_invoice_editor.js), for a
+ * document in the main currency. Pure.
+ *
+ * @param array|null $product  null for a line without a product
+ * @return array  unit_price (kurus), discount_rate, offer_id, offer_discount_rate
+ */
+function erp_storefront_line_figures($product)
+{
+    $terms = is_array($product['account_terms'] ?? null) ? $product['account_terms'] : null;
+    $offer = (($terms === null) && is_array($product['offer'] ?? null)) ? $product['offer'] : null;
+    $own = ($terms !== null) ? (int) $terms['price'] : 0;
+
+    return array(
+        'unit_price' => ($own > 0) ? $own : (int) ($product['price'] ?? 0),
+        'discount_rate' => (($terms !== null) && ($own <= 0)) ? (float) $terms['discount_rate'] : 0.0,
+        'offer_id' => ($offer !== null) ? (int) $offer['id'] : 0,
+        'offer_discount_rate' => ($offer !== null) ? (float) $offer['rate'] : 0.0,
+    );
+}
+
+/**
  * Whether an order may be put on the customer's account at checkout
  * (config.erp_open_account_payment), weighed against the account's credit
  * limit the way erp_credit_state() weighs an invoice: what the ledger says
