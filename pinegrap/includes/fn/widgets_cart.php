@@ -4478,6 +4478,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // it is the visitor who would otherwise read it: this renderer was the
         // only one that let a raw ^^token^^ reach the browser.
         $designed_body = pg_sw_sweep_tokens($designed_body);
+        // The day and hour of what is reserved, when the lines do not say it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+        $designed_body = pg_checkout_reserved_events_html((array)$items, (string)$tree_json) . $designed_body;
 
         // ── 5b. The offer boxes and the messages, added above the form where
         // the design shows none: a tree without the section, or one whose

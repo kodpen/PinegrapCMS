@@ -17,7 +17,7 @@ description: Bug hunt of a small sports studio's two months: weekly classes with
 - A full date: "no places" message, no Reserve button. A series moved by an hour with the switch on: each holder gets "Before" and "Now". Tickets mail, check-in's list for the trainer, the order's screen in the panel, unpublishing counted from the last date.
 
 ## What was left?
-- The order page and the receipt of a designed site do not name the reserved event, its day and hour: issue #19348.
+- Nothing open: the order page and the receipt of a designed site name the reserved event, its day and hour since #20209 (`museum-hunt.md`).
 - What the product does not have: a counted pass of ten classes; a list in the panel of who reserved an event (the order screens and check-in name them); attendance read after a date is over (check-in's list drops it a day later); income by class when classes share one product.
 
 Tests: `tests/calendar_event_told_test.php`, `tests/dashboard_calendars_card_test.php`.
