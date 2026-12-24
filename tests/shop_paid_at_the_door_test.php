@@ -100,6 +100,40 @@ function test_paid_at_the_door_a_returned_parcel_is_not_delivered()
 	pg_assert_same(array(lang('Returned to sender'), 'amber'), pg_order_view_states(array('status' => 'cancelled') + $order, array(5 => $address), '2026-12-24')['shipping'], 'also on the cancelled order');
 }
 
+// The carrier's list of collected money names parcels, not orders.
+function test_paid_at_the_door_an_order_is_found_by_its_parcels_number()
+{
+	$search = pg_order_page_list_search(array(
+		'paid_known' => true, 'status_ready' => true, 'today' => '2026-12-24',
+		'start' => strtotime('2026-11-24'), 'stop' => strtotime('2026-12-24'),
+	));
+	$parcels = array_values(array_filter($search['columns'], function ($column) {
+		return is_string($column) && (strpos($column, 'shipping_tracking_numbers') !== false);
+	}));
+
+	pg_assert_same(1, count($parcels), 'the search reads the parcels\' numbers');
+
+	if (!$parcels || !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (order_id INT, number TEXT)');
+	$db->exec('INSERT INTO orders VALUES (4), (5), (6)');
+	$db->exec("INSERT INTO shipping_tracking_numbers VALUES (4, 'TRK0004'), (5, 'TRK0005'), (5, 'TRK0055')");
+	$find = function ($term) use ($db, $parcels) {
+		$st = $db->prepare('SELECT id FROM orders WHERE ' . $parcels[0] . ' LIKE ? ORDER BY id');
+		$st->execute(array('%' . $term . '%'));
+
+		return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+	};
+
+	pg_assert_same(array(4), $find('TRK0004'));
+	pg_assert_same(array(5), $find('TRK0055'), 'the second parcel as well');
+	pg_assert_same(array(), $find('TRK9'));
+}
+
 // What Payment Received asks: no transfer is coming for a parcel paid at the
 // door, and the amount is the one on the carrier's list.
 function test_paid_at_the_door_the_question_names_the_money_collected()

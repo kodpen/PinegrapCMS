@@ -646,6 +646,9 @@ function pg_order_page_list_search(array $filter)
             . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
         'user.user_username',
         'orders.tracking_code',
+        // The parcels' numbers, which a carrier's list and a customer's call
+        // name; the Action cell opens them.
+        '(SELECT GROUP_CONCAT(sent_parcel.number) FROM shipping_tracking_numbers AS sent_parcel WHERE sent_parcel.order_id = orders.id)',
         'contacts.member_id',
         pg_order_page_list_date_sql($filter['start'], $filter['stop']),
         array(
