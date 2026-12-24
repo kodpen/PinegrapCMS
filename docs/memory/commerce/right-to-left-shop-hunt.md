@@ -26,10 +26,10 @@ module: text_direction, translate
 - A range "$55.00 - $145.00" stands with the lower price on the right: it is read from there. So do "2 / 4" and "15/12/2026 3:51 PM".
 
 ## What is left?
-- #19848: the ERP invoice PDF draws Arabic unjoined and backwards. The software's English texts and arrow icons on such a page are done: [[right-to-left-texts-and-icons]].
+- Done since: the software's English texts and arrow icons on such a page ([[right-to-left-texts-and-icons]]), joined letters in PDFs ([[pdf-right-to-left]]).
 - In the templates' own markup: Boutique's "01" in two flex items reads "10"; a counter "40" with a "+" beside it.
 - Classic themes (Bootstrap 3, floats) are mirrored in part only: their CSS names left and right.
 - A telephone number inside a chat message is not marked (the bubble is drawn by script). The chat bubble stays at the bottom right.
 - Not walked: booking, product options, load more, a card payment, an SMS as sent, a calendar file, a phone's own Arabic keyboard, Firefox and Safari.
 
-Related: docs/memory/core/right-to-left-pages.md, docs/memory/core/language-added-later-hunt.md, docs/memory/commerce/visitor-other-currency-hunt.md
+Related: docs/memory/core/right-to-left-pages.md, docs/memory/core/pdf-right-to-left.md, docs/memory/core/language-added-later-hunt.md, docs/memory/commerce/visitor-other-currency-hunt.md

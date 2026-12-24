@@ -806,6 +806,7 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
+    pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
     $dompdf->render();

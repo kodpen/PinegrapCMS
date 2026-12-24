@@ -940,7 +940,9 @@ function erp_invoice_pdf($html)
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
-    $dompdf->loadHtml(erp_invoice_pdf_prepare_html((string) $html), 'UTF-8');
+    $html = erp_invoice_pdf_prepare_html((string) $html);
+    pg_pdf_rtl_prepare($dompdf, $html);
+    $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->setPaper(erp_paper_size(), 'portrait');
     $dompdf->render();
 
