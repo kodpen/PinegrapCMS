@@ -11094,6 +11094,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     '<label class="form-label" for="sl_url">' + esc(L.url_word) + '</label>' +
                     '<input type="text" class="form-control" id="sl_url" maxlength="' + esc(String(options.url_max || 255)) + '" placeholder="' + esc(L.short_link_url_note) + '" />' +
                     '<div class="form-text">' + esc(L.short_link_url_stars) + '</div>' +
+                    // The line says what the stored address asks, so it goes
+                    // once the address is changed.
+                    (options.url_note || '') +
                     '</div>';
                 break;
 
@@ -11107,6 +11110,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         fields.innerHTML = html;
+
+        var urlNote = fields.querySelector('[data-short-link-url-note]');
+
+        if (urlNote) {
+            document.getElementById('sl_url').addEventListener('input', function () { urlNote.hidden = true; });
+        }
 
         if (window.pgFields) { window.pgFields.init(fields); }
 
@@ -11361,6 +11370,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             lists.name_max = parseInt(response.name_max, 10) || 255;
             lists.url_max = parseInt(response.url_max, 10) || 255;
             lists.file_field = response.file_field || '';
+            lists.url_note = response.url_note || '';
             lists.page_fields = response.page_fields || {};
 
             if (!response.kept) { shortLinkOptions = lists; }
@@ -11392,6 +11402,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // The kept lists never hold a link's file (only the search
             // brings files), so its window asks for that one file.
             case 'file':
+                return true;
+
+            // Whether its address is open to everyone is asked for the link.
+            case 'url':
                 return true;
         }
 

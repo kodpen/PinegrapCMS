@@ -57,7 +57,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<input type="tel" name="business_fax" id="business_fax" class="form-control">
 	</div>
 	<div class="form-group">
-		<label for="tax_number"><?=h(lang('VKN / TCKN'))?></label>
+		<label for="tax_number"><?=h(pg_vat_tax_number_label())?></label>
 		<input type="text" name="tax_number" id="tax_number" class="form-control">
 	</div>
 	<div class="form-group">

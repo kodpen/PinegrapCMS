@@ -87,6 +87,11 @@ $costs = $totals['purchase_costs'] + $totals['expenses'] + $totals['given_up'];
 // column By month takes the full width: beside the statement it would scroll.
 $has_exchange = ((int) $report['exchange_rows'] > 0);
 
+// What the period sold in gift cards, by the order date: the part of the Order
+// Report's subtotal that is no sale here until the cards are spent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+$gift_cards_sold = pg_gift_card_sales_between($period['from'], $period['to']);
+
 // The statement.
 $output_expense_lines = '';
 foreach ((array) $report['expenses']['categories'] as $category) {
@@ -104,6 +109,7 @@ $output_statement = '
             ' . ($report['orders']['included'] ? '<tr><th scope="row" class="fw-normal">' . lang('Completed orders without an invoice') . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => '{var:1} order(s), by the order date', 'vars' => (int) $report['orders']['count']))) . '</div></th><td class="text-end">' . $money($totals['order_sales']) . '</td></tr>' : '') . '
             <tr><th scope="row" class="fw-normal">' . lang('Returns') . '</th><td class="text-end">' . $money(-$totals['returns']) . '</td></tr>
             <tr class="fw-semibold border-top"><th scope="row" class="fw-semibold">' . lang('Net sales') . '</th><td class="text-end">' . $money($totals['revenue']) . '</td></tr>
+            ' . (($gift_cards_sold !== 0) ? '<tr class="pg-report-detail"><th scope="row" class="ps-7 fg-secondary fw-normal">' . h(lang('Gift cards sold, not in net sales')) . '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang('A gift card counts as a sale when it is spent. The Order Report shows the same amount; its net sales leave out the shipping charged, which is in the net sales here.')) . '</div></th><td class="text-end fg-secondary">' . $money($gift_cards_sold) . '</td></tr>' : '') . '
             <tr><th scope="row" class="fw-normal">' . lang('Cost of goods sold')
                 . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
                 . '</th><td class="text-end">' . $money(-$totals['cogs']) . '</td></tr>

@@ -145,6 +145,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
 		'includes/workspace/eras.php::ws_live_messages_join_sql'           => array('id'),
+		'includes/workspace/eras.php::ws_cleared_approvals_close'          => array('id'),
+		'includes/workspace/eras.php::ws_cleared_approvals_due'            => array('id'),
 		'includes/workspace/files.php::ws_channel_folder_id'               => array('id'),
 		'includes/workspace/files.php::ws_channel_folder_access'           => array('id'),
 		// Every channel's folder is one, the room's as well.

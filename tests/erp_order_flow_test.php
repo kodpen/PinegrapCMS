@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 
 // Before the invoice is written, the account it will be written to: a

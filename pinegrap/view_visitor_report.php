@@ -963,9 +963,9 @@ if (!$_POST) {
         if ($export_name == '') {
             $export_name = 'visitor-report';
         }
-        // Letters with a mark become plain ones first, so a Turkish report
-        // name keeps its words instead of turning into a row of dashes.
-        $export_name = pg_transliterate_to_ascii($export_name);
+        // Letters with a mark and those of other alphabets become plain ones
+        // first, so a Turkish or Russian report name keeps its words instead of turning into a row of dashes.
+        $export_name = pg_address_to_ascii($export_name);
         $export_name = preg_replace('/[^A-Za-z0-9_-]+/', '-', $export_name);
 
         pg_list_excel_capture(array(lang('Visitor Number') => 'number', lang('Page Views') => 'number', lang('Order Total') => 'money'), lang('Visitor Report'));

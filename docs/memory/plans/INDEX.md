@@ -136,6 +136,8 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- shop-prices-with-tax-rules.md: Plan shop-prices-with-tax, the rules every step keeps: which amounts hold tax, the tax worked out of a price, the buyer who pays no tax, what a placed order keeps, turning it on
+- shop-prices-with-tax.md: Plan (owner 2026-12-23 and 24): a shop setting "Prices include tax"; the price typed is the price paid, the tax is worked out of it; steps PT1-PT8
 - site-complete-kits.md: Plan site-complete, SC1-SC3: the site kit taken from the templates (account, inbox, staff, blog, shop, search, error, e-mail pages, folders), when the plan adds each part, how the run builds it
 - site-complete-legal.md: Plan site-complete, SC4: the legal check of "Describe it" (Turkey first): what Pinegrap already has, what the plan screen asks for each missing part, why no legal text is written by a model
 - site-complete-studio.md: Plan site-complete, SC5-SC8: capabilities from the brief (member posting, collections, booking), content and pictures, the completeness check, the Studio assistant's tools to do the same later

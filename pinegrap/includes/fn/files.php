@@ -49,6 +49,11 @@ function get_unique_name($properties)
         // we need to make sure there are no name space conflicts in web root.
         case 'page':
         case 'file':
+            // An address that still leads to a record's replaced file.
+            if (($type === 'file') && function_exists('pg_record_old_file_kept') && pg_record_old_file_kept($name)) {
+                break;
+            }
+
             // A file's name is claimed before it is looked up: asked the
             // other way round, another request could write its record in
             // between.
@@ -192,7 +197,12 @@ function pg_file_name_free_of($name, $is_taken, $limit = 1000)
 // ş and ğ to be replaced wholesale, which produces names nobody recognises.
 //
 // Files stored before this are untouched and keep working if they already did.
-function pg_ascii_file_name($value)
+//
+// The letters of the other alphabets an address is written from (Cyrillic,
+// Greek, Armenian, Georgian) follow with the addresses' own table:
+// "отчёт.pdf" is "otchet.pdf". $all_letters false gives the name a file was
+// stored under before that, for finding such a file.
+function pg_ascii_file_name($value, $all_letters = true)
 {
     $map = array(
         // Turkish
@@ -218,6 +228,13 @@ function pg_ascii_file_name($value)
         'ð' => 'd', 'Ð' => 'D', 'þ' => 'th', 'Þ' => 'TH');
 
     $value = strtr($value, $map);
+
+    if ($all_letters) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_letters.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+
+        $value = pg_address_to_ascii($value);
+    }
 
     // Whatever is left outside the set — other alphabets, emoji, punctuation
     // that means something in a URL — becomes an underscore. A run of them
@@ -1026,7 +1043,8 @@ function pg_file_save_name($posted, $stored)
     return prepare_file_name((string) $posted);
 }
 
-function prepare_file_name($file_name)
+// $all_letters: pg_ascii_file_name()'s.
+function prepare_file_name($file_name, $all_letters = true)
 {
     $file_name = trim($file_name);
     // If file name is invalid, change file name.
@@ -1035,7 +1053,7 @@ function prepare_file_name($file_name)
     }
     // Done before the length check below so that the 100 character limit is
     // measured against the name that actually gets stored.
-    $file_name = pg_ascii_file_name($file_name);
+    $file_name = pg_ascii_file_name($file_name, $all_letters);
     // A name written entirely in another script leaves nothing in front of the
     // extension. ".png" is not a file called png — it is a hidden file with no
     // name, and every such upload would be asking for the same one.

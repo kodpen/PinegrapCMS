@@ -13,6 +13,8 @@
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
+ *   pg_panel_assistant_permission_give  "Give the permission" on the card
+ *                                   "Permission needed", confirmed
  *   pg_panel_assistant_talk_filled  what the column wrote of an answer's fill
  *   pg_panel_assistant_screen       a look at the screen from outside the talk
  *                                   answered, its waiting fill drawn or decided
@@ -182,6 +184,20 @@ function pg_panel_assistant_talk_decide($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_decide(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_permission_give($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    $done = ws_ai_permission_give($user, $request['card'] ?? '');
+
+    // A refused press brings the card as it stands now, for the window to
+    // draw in place of the one that was pressed.
+    respond($done['ok']
+        ? array('status' => 'success', 'data' => array('card' => $done['card']))
+        : array('status' => $done['card'] ? 'success' : 'error', 'message' => $done['error'], 'data' => array('card' => $done['card'], 'refused' => $done['error'])));
 }
 
 function pg_panel_assistant_talk_leave($request, $action)

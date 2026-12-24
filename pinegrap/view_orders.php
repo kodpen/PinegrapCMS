@@ -1153,7 +1153,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             'extra classes'=>'store pg-measure-list',
             'icon'=>'store', 
             'heading'=>lang('View Orders'),
-            'heading_description' => lang('View and export website orders.'),
+            'heading_description' => lang('View and export website orders.') . ' ' . lang('What customers paid; gift cards on the day they are sold.'),
             'cancel'=>false
         )
     ) . '

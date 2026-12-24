@@ -908,8 +908,12 @@ if (!$_POST) {
         }
     }
 
+    // What each picked order sold in gift cards, shown apart from the goods.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
+    $gift_card_sales = pg_gift_card_sales("SELECT orders.id FROM orders $join_order_items $join_ship_tos $where");
+
     while ($row = mysqli_fetch_array($result)) {
-        $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null);
+        $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null, $gift_card_sales[(int) $row['id']]['sold'] ?? 0);
         $grand = pg_order_report_add($grand, $order);
 
         if ($number_of_summarize_bys == 0) {
@@ -951,6 +955,10 @@ if (!$_POST) {
     );
     $charge_columns = pg_order_report_charge_columns($grand);
 
+    // Gift cards sold and Net sales, after Total: they part the subtotal and
+    // are no further term of it.
+    $sale_columns = pg_order_report_sale_columns($grand);
+
     // The dashboard's stylesheet (pg_dashboard_v2_style_url()) draws them.
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
 
@@ -989,12 +997,24 @@ if (!$_POST) {
     }
 
     $report_view = array(
-        'figures' => pg_report_view_figures($grand, $charge_columns, BASE_CURRENCY_SYMBOL),
+        'figures' => pg_report_view_figures($grand, $charge_columns, BASE_CURRENCY_SYMBOL, $sale_columns),
         'chart' => ($grand['count'] > 0) ? pg_report_view_chart($report_view_kind, $report_view_groups, $report_view_names, $report_view_label, BASE_CURRENCY_SYMBOL, $report_view_codes, ($report_view_level === 'offer') ? $grand_total : null) : null,
         'maps' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/maps/',
         'strings' => pg_report_view_strings(),
         'no_chart' => ($report_view_kind === 'none') && ($report_view_level !== ''),
     );
+    $output_sale_headers = $sale_columns ? '<th class="text-end">' . lang('Gift cards sold') . '</th><th class="text-end">' . lang('Net sales') . '</th>' : '';
+
+    $output_sale_cells = function ($figures) use ($sale_columns) {
+        $output = '';
+
+        foreach ($sale_columns as $sale_column) {
+            $output .= '<td class="align-middle text-end">' . pg_format_money($figures[$sale_column] / 100, BASE_CURRENCY_SYMBOL) . '</td>';
+        }
+
+        return $output;
+    };
+
     $output_charge_headers = '';
 
     foreach ($charge_columns as $charge_column) {
@@ -1229,7 +1249,7 @@ if (!$_POST) {
         print '<p class="text-center fg-secondary py-7 mb-0">' . h(($output_date_changer !== '') ? lang('No orders in this period.') : lang('No orders match this report.')) . '</p>';
     } else {
         print '
-                        <table class="pg-report-table pg-report-share">
+                        <table class="pg-report-table' . (($output_sale_headers === '') ? ' pg-report-share' : '') . '">
                             <thead>
                                 <tr>
                                     ' . $output_summarize_by_heading . '
@@ -1243,6 +1263,7 @@ if (!$_POST) {
                                     ' . $output_charge_headers . '
                                     <th class="text-end">' . lang('Total') . '</th>
                                     <th class="text-end">' . lang('Total') . ' %</th>
+                                    ' . $output_sale_headers . '
                                 </tr>
                             </thead>
                             <tbody>';
@@ -1278,6 +1299,7 @@ if (!$_POST) {
                     ' . $output_charge_cells($summarize_by_1_result) . '
                     <td class="align-middle text-end">' . prepare_amount($summarize_by_1_result['total'] / 100) . '</td>
                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['total'], $grand_total)) . '</td>
+                    ' . $output_sale_cells($summarize_by_1_result) . '
                 </tr>';
             
             // if there is at least 2 summarize bys
@@ -1313,6 +1335,7 @@ if (!$_POST) {
                             ' . $output_charge_cells($summarize_by_2_result) . '
                             <td class="align-middle text-end">' . prepare_amount($summarize_by_2_result['total'] / 100) . '</td>
                             <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['total'], $summarize_by_1_result['total'])) . '</td>
+                            ' . $output_sale_cells($summarize_by_2_result) . '
                         </tr>';
                     
                     // if there are 3 summarize bys
@@ -1347,6 +1370,7 @@ if (!$_POST) {
                                     ' . $output_charge_cells($summarize_by_3_result) . '
                                     <td class="align-middle text-end">' . prepare_amount($summarize_by_3_result['total'] / 100) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['total'], $summarize_by_2_result['total'])) . '</td>
+                                    ' . $output_sale_cells($summarize_by_3_result) . '
                                 </tr>';
                             
                             if ($liveform->get_field_value('detail') == 1) {
@@ -1369,6 +1393,7 @@ if (!$_POST) {
                                             ' . $output_charge_cells($order) . '
                                             <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
                                             <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_3_result['total'])) . '</td>
+                                            ' . $output_sale_cells($order) . '
                                         </tr>';
                                 }
                             }
@@ -1396,6 +1421,7 @@ if (!$_POST) {
                                         ' . $output_charge_cells($order) . '
                                         <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
                                         <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_2_result['total'])) . '</td>
+                                        ' . $output_sale_cells($order) . '
                                     </tr>';
                             }
                         }
@@ -1424,6 +1450,7 @@ if (!$_POST) {
                                 ' . $output_charge_cells($order) . '
                                 <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
                                 <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_1_result['total'])) . '</td>
+                                ' . $output_sale_cells($order) . '
                             </tr>';
                     }
                 }
@@ -1452,6 +1479,7 @@ if (!$_POST) {
                         ' . $output_charge_cells($order) . '
                         <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
                         <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $grand_total)) . '</td>
+                        ' . $output_sale_cells($order) . '
                     </tr>';
             }
         }
@@ -1471,6 +1499,7 @@ if (!$_POST) {
                                     ' . $output_charge_cells($grand) . '
                                     <td class="align-middle text-end">' . prepare_amount($grand_total / 100) . '</td>
                                     <td class="align-middle text-end">' . h(pg_order_report_share_text($grand_total, $grand_total)) . '</td>
+                                    ' . $output_sale_cells($grand) . '
                                 </tr>
                             </tbody>
                         </table>';
@@ -1479,6 +1508,7 @@ if (!$_POST) {
     print '
                     </div>
                 </section>
+                ' . ($sale_columns ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('Total is what customers paid; gift cards on the day they are sold.')) . ' ' . h(lang('Net sales is the subtotal less the discount and the gift cards sold, without tax and shipping. A gift card counts there when it is spent. Gift cards sold is after the cards\' share of the discount.')) . '</p>' : '') . '
                 ' . (($by_offer && ($grand_count > 0)) ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('An order changed by two offers is counted under both, so the rows can add up to more than the Grand Total. What product discounts and gifts took off is already in the prices, not in the Discount column.')) . '</p>' : '') . '
             </div>
         </div>

@@ -26,7 +26,7 @@ module: product_parts
 
 ## How are files paired with products?
 - The read tool `match_product_pictures` (`ai_product_pictures.php`): `folder` by name or id (left out: the folders with pictures the person may use), `offset` for the next part. It proposes nothing.
-- A file is a product's when its name starts with the Product ID / SKU. Both are folded as an upload stores a name (`pg_ascii_file_name()`): no Turkish or accented letters, case alike, a run of space, dot, dash or underscore the same.
+- A file is a product's when its name starts with the Product ID / SKU. Both are folded as an upload stores a name (`pg_ascii_file_name()`): no Turkish or accented letters, a code in Cyrillic or Greek both as an upload spells it now (`zh-12`) and as files were stored before (`12`), case alike, a run of space, dot, dash or underscore the same.
 - The longest SKU wins. It must end where a word ends: `SHIRT-10.jpg` and `SHIRT-1b.jpg` are not given to SHIRT-1 but named with it, for the person to decide.
 - Two products whose SKUs fold alike (ŞAL-1, SAL-1) are told apart by the letters of the file name, else neither gets it.
 - Order: the file named by the SKU alone first, then natural order (1, 2, 10, words).

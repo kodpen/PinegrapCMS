@@ -122,10 +122,11 @@ function test_new_contact_keeps_the_opt_out_of_its_address()
 	pg_assert_true($kept < strpos($write, 'pg_announce_contact_created('), 'before the announcement');
 
 	$api = _contact_opt_in_source('includes/api/resources/customers.php', 'api_customers_create');
-	$kept = strpos($api, 'pg_email_keep_opt_out($id, (string)$params[\'email\']);');
+	$kept = strpos($api, 'pg_email_keep_opt_out($id, (string)$params[\'email\'], false, false);');
 
 	pg_assert_true($kept !== false, 'the API');
-	pg_assert_contains("if ((api_customer_opt_in_sent(\$params) === null) && isset(\$params['email'])) {", $api, 'only without an opt_in of its own');
+	pg_assert_contains('$asked = (api_customer_opt_in_sent($params) !== null);', $api);
+	pg_assert_contains("if (!\$asked && isset(\$params['email'])) {", $api, 'only without an opt_in of its own');
 	pg_assert_true($kept < strpos($api, "pg_audit_record('create', 'contacts', \$id);"), 'before its audit line');
 }
 

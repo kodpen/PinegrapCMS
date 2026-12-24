@@ -23,6 +23,7 @@ description: Money an ERP account holds that no document has taken: how it is me
 - Aging's column is in the base currency like the rest of its row, at the average rate the money was booked at, with the foreign amount under it. No rate of today is used.
 
 ## Where is it shown?
+- To the customer on My Invoices and in the reconciliation letter; it also lowers the late payment fee: `erp-held-money-named.md`.
 - `erp_aging.php` both sides, its CSV and the API's aging report (`unallocated`), all through `erp_aging_report()`. The amount is never taken off the total.
 - The "Overdue reminders" card of Edit Invoice says when no reminder goes out because of the money (phase `covered` of `erp_overdue_invoice_state()`). Nobody sends one by hand: the card only puts it off or resumes it.
 

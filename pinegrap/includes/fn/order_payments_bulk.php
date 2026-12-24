@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_auto_receipt.php');
 
 /**
  * How many orders one run takes: each may issue an invoice and send a mail.
@@ -289,6 +290,26 @@ function pg_order_payments_till($till_id, $date)
  *               'no_invoice' or 'failed'), error (plain text)
  */
 function pg_order_payments_record_one($order_id, array $options)
+{
+    // The till chosen for the run wins over the one the automatic receipts
+    // name, so none is written by itself while this order is recorded.
+    $held = pg_order_auto_receipt_held((($options['till'] ?? null) !== null) ? true : null);
+
+    try {
+        return pg_order_payments_record_one_held($order_id, $options);
+    } finally {
+        pg_order_auto_receipt_held($held);
+    }
+}
+
+/**
+ * pg_order_payments_record_one(), with the automatic receipt held back.
+ *
+ * @param int   $order_id
+ * @param array $options
+ * @return array
+ */
+function pg_order_payments_record_one_held($order_id, array $options)
 {
     $order_id = (int) $order_id;
     $user_id = (int) ($options['user_id'] ?? 0);

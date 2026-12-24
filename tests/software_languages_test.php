@@ -45,6 +45,32 @@ function test_software_languages_yes_no_words()
 	}
 }
 
+// The words of an Opt In cell: a no in one language that is a yes in another
+// could only be read by a guess, and the words other imports know keep their
+// meaning here, but for a dash, which many files write for an empty cell.
+function test_software_languages_opt_in_words()
+{
+	$seen = array();
+
+	foreach (pg_opt_in_words() as $word => $answer) {
+		$bare = pg_list_search_bare(pg_list_search_fold($word));
+
+		pg_assert_same($answer, $seen[$bare] ?? $answer, $word . ' means one thing');
+		pg_assert_same($answer, pg_opt_in_answer(mb_strtoupper((string) $word)), $word . ' in capitals');
+		pg_assert_same($answer, pg_opt_in_answer(' ' . $bare . ' '), $word . ' without its accents');
+		pg_assert_same((int) $answer, pg_import_yes_no((string) $word) ?? (int) $answer, $word . ' means the same to the other imports');
+		$seen[$bare] = $answer;
+	}
+
+	foreach (pg_yes_no_words() as $word => $answer) {
+		pg_assert_same($answer, pg_opt_in_answer($word), $word);
+	}
+
+	foreach (array('', '-', '—', 'o', 'O', 'maybe', 'never subscribed', '-1') as $cell) {
+		pg_assert_same(null, pg_opt_in_answer($cell), '"' . $cell . '" says nothing');
+	}
+}
+
 // A throwaway includes/local with the given language folders, each holding
 // one shard ('' for an empty folder).
 function pg_test_software_languages_local($folders)

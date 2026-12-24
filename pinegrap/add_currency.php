@@ -57,7 +57,7 @@ if (!$_POST) {
                 ' . (($question !== '') ? $question : '<form name="form" action="add_currency.php" method="post">
                     ' . get_token_field() . '
                     ' . pg_currency_form_layout(
-                        pg_currency_form_cards($liveform),
+                        pg_currency_form_cards($liveform, false, pg_store_currency_keep_rate_ready()),
                         '
                                 <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                     ) . '
@@ -119,6 +119,7 @@ if (!$_POST) {
         'code' => (string) $liveform->get_field_value('code'),
         'symbol' => (string) $liveform->get_field_value('symbol'),
         'exchange_rate' => (string) $exchange_rate,
+        'keep_rate' => (int) $liveform->get_field_value('keep_rate'),
     ), (int) $user['id'], array(), $answer['answer'], $answer['rate']);
 
     if ($saved['id'] <= 0) {

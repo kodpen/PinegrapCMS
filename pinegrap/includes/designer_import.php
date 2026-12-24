@@ -1753,7 +1753,7 @@ function pg_di_dedupe_fonts($list)
 
 function pg_di_slug($s)
 {
-    $s = function_exists('pg_transliterate_to_ascii') ? pg_transliterate_to_ascii($s) : $s;
+    $s = function_exists('pg_address_to_ascii') ? pg_address_to_ascii($s) : $s;
     $s = mb_strtolower($s, 'UTF-8');
     $s = preg_replace('/[^a-z0-9]+/', '-', $s);
     $s = trim($s, '-');

@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the date and the order of a designed form list's RSS items
- * (pg_sw_form_feed_pick(), includes/fn/widgets.php): where the list's
+ * Tests for the date and the order of a form list's RSS items, a designed
+ * one's (pg_sw_form_feed_pick(), includes/fn/widgets.php) and a classic one's
+ * (get_page.php, pg_form_list_view_live_filter()): where the list's
  * filters hold one date field to now, an item is dated by the later of the
  * moment the list first shows the record and the moment it was sent, and the
  * 50 are picked by that date; without such a filter the query and the dates
@@ -122,4 +123,97 @@ function test_form_feed_dates_one_rule()
 	pg_assert_contains('ws_flow_records_live_field(', $pick);
 	pg_assert_contains('ws_flow_records_live_rules(', $pick);
 	pg_assert_contains("(int)\$record['feed_timestamp']", pg_test_function_source('pg_sw_form_feed_parts'), 'an item is dated by the pick');
+}
+
+// A classic list's filter row, as form_list_view_filters holds it.
+function form_feed_dates_test_filter($field_id, $operator = 'is less than or equal to', $dynamic = 'current date and time', $value = '', $standard = '')
+{
+	return array('form_field_id' => (string)$field_id, 'standard_field' => $standard, 'operator' => $operator, 'value' => $value, 'dynamic_value' => $dynamic, 'dynamic_value_attribute' => '0');
+}
+
+// Which filter of a classic list holds a post planned ahead back: one date
+// field of the form against now or today, with no fixed value.
+function test_form_feed_dates_classic_live_filter()
+{
+	$fields = array(
+		array('id' => '7', 'name' => 'publish_date', 'type' => 'date and time'),
+		array('id' => '8', 'name' => 'day', 'type' => 'date'),
+		array('id' => '9', 'name' => 'title', 'type' => 'text box'),
+		array('id' => '10', 'name' => 'publish_date', 'type' => 'date'),
+	);
+	$none = array(0, array());
+	$ask = function () use ($fields) {
+		return pg_form_list_view_live_filter(func_get_args(), $fields);
+	};
+	$now = form_feed_dates_test_filter(7);
+
+	pg_assert_same(array(7, array(array('is less than or equal to', 'current date and time'))), $ask($now));
+	pg_assert_same(array(8, array(array('is less than', 'current date'))), $ask(form_feed_dates_test_filter(8, 'is less than', 'current date')));
+	pg_assert_same(7, $ask($now, form_feed_dates_test_filter(9, 'is equal to', '', 'Live'))[0], 'beside another filter');
+	pg_assert_same(2, count($ask($now, form_feed_dates_test_filter(7, 'is less than', 'current date'))[1]), 'two rules on one field');
+	pg_assert_same($none, $ask(), 'no filter');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(7, 'is less than or equal to', '', '2026-12-24')), 'a fixed day');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(7, 'is less than or equal to', 'current date and time', '2027-01-01')), 'the fixed value goes before the dynamic one, as in the list');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(7, 'is greater than')), 'an end date');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(7, 'is less than', 'days ago')), 'days ago');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(9)), 'no date field');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(99)), 'a field of no form');
+	pg_assert_same($none, $ask(form_feed_dates_test_filter(0, 'is less than', 'current date', '', 'submitted_date_and_time')), 'the day it was sent is the item\'s date already');
+	pg_assert_same($none, $ask($now, form_feed_dates_test_filter(8)), 'two date fields');
+	pg_assert_same($none, $ask($now, form_feed_dates_test_filter(10)), 'two fields of one name are two');
+}
+
+// The two reads and their merge, whoever asks the database: the second read
+// is for the ids found, by the date field, and only when the first is full.
+function test_form_feed_dates_rows_reads_twice_only_when_full()
+{
+	$asked = array();
+	$read = function ($extra) use (&$asked) {
+		$asked[] = $extra;
+		return isset($extra['order'])
+			? array(form_feed_dates_test_row(5, '2026-12-01 10:00:00', '2026-12-23 09:00:00'))
+			: array(form_feed_dates_test_row(6, '2026-12-22 10:00:00', ''), form_feed_dates_test_row(4, '2026-12-21 10:00:00', ''));
+	};
+	$found = array();
+	$ids = function ($sql) use (&$found) {
+		$found[] = $sql;
+		return array(array('id' => '5'));
+	};
+
+	$rows = pg_sw_form_feed_rows(array('limit' => 2), 7, form_feed_dates_test_rules(), $read, $ids);
+	pg_assert_same(array(5, 6), array_column($rows, 'id'));
+	pg_assert_contains("form_field_id = '7'", $asked[0]['select']);
+	pg_assert_contains('forms.id IN (5)', $asked[1]['where']);
+	pg_assert_contains("form_field_id = '7'", $found[0]);
+
+	$asked = $found = array();
+	pg_assert_same(array(6, 4), array_column(pg_sw_form_feed_rows(array('limit' => 3), 7, form_feed_dates_test_rules(), $read, $ids), 'id'), 'not full');
+	pg_assert_same(array(1, 0), array(count($asked), count($found)));
+
+	$asked = $found = array();
+	pg_assert_same(array(6, 4), array_column(pg_sw_form_feed_rows(array('limit' => 2), 0, array(), $read, $ids), 'id'), 'no date field');
+	pg_assert_same(array(array('limit' => 2)), $asked, 'the one query, with nothing added');
+	pg_assert_same(array(), $found);
+}
+
+// A value that is no stored date passes the list's text comparison at once
+// or never, whatever strtotime() makes of it.
+function test_form_feed_dates_value_that_is_no_stored_date()
+{
+	foreach (array('10:30', '01/05/2027', '1.2.2027', '2027', '2026-1-5', '2026-13-40 10:00:00', '0000-00-00', '') as $value) {
+		pg_assert_same(100, ws_flow_records_date(100, $value, form_feed_dates_test_rules()), $value);
+	}
+	pg_assert_same(strtotime('2026-12-23 09:05:00'), ws_flow_records_date(100, '2026-12-23 09:05', form_feed_dates_test_rules()), 'without seconds');
+}
+
+// Both of the classic feed's queries pick through the shared reads, and both
+// item writers print the pick's date.
+function test_form_feed_dates_classic_feed_uses_the_pick()
+{
+	$page = (string)pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page.php');
+
+	pg_assert_same(2, substr_count($page, 'pg_form_list_view_live_filter($filters_closed ? array() : $filters, $custom_fields)'));
+	pg_assert_same(2, substr_count($page, '= pg_sw_form_feed_rows(array(), '));
+	pg_assert_same(2, substr_count($page, "\$submitted_form['feed_timestamp']) . '</pubDate>"));
+	pg_assert_same(0, substr_count($page, "\$submitted_form['submitted_timestamp']) . '</pubDate>"));
 }

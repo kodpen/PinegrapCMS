@@ -901,7 +901,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // 8. The money, when it was taken now and this operator may record it.
     // A split payment is one receipt per part, each closing its share of the
-    // invoice; what the parts leave stays open on the account.
+    // invoice; what the parts leave stays open on the account. A payment that
+    // has its receipt gets no second one.
+    if (is_array($invoice) && erp_order_payment_has_receipt($order_id)) {
+        $invoice = null;
+    }
+
     if (($pay_method === 'split') && is_array($invoice) && is_array($split) && ((int) $invoice['grand_total'] > 0)) {
         $paid = 0;
 

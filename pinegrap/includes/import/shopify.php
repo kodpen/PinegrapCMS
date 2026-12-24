@@ -445,8 +445,9 @@ function pg_import_shopify_customer($row, $line)
             'mobile_phone'       => (string) ($row['phone'] ?? ''),
             'description'        => (string) ($row['note'] ?? ''),
             // Both spellings: "Accepts Email Marketing" (2023 on) and the
-            // older "Accepts Marketing".
-            'opt_in'             => pg_import_shopify_yes($cell('accepts email marketing', 'accepts marketing')),
+            // older "Accepts Marketing"; null in a file with neither.
+            'opt_in'             => (isset($row['accepts email marketing']) || isset($row['accepts marketing']))
+                ? pg_import_shopify_yes($cell('accepts email marketing', 'accepts marketing')) : null,
             'opt_out'            => pg_import_contact_unsubscribed($cell('accepts email marketing', 'accepts marketing')),
             'tags'               => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
         ),
