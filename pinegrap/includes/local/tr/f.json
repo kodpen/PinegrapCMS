@@ -74,7 +74,7 @@
     "Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).": "Başarısız: {var:1} yeniden deneniyor, {var:2} üç denemeden sonra olduğu yerde bırakıldı (Site Günlüğünde adları var).",
     "Failing": "Sorunlu",
     "Fails when fewer days are left than": "Kalan gün şundan azsa başarısız olur",
-    "Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.": "Önce başarısızlar, sonra en yeni 50 tanesi. Bir teslimat yaklaşık bir gün içinde altı kez denenir; gönderilen ve başarısız satırlar 30 gün sonra silinir.",
+    "Failures first, then the newest 50. A delivery is tried six times over about eight and a half hours; sent and failed rows are removed after 30 days.": "Önce başarısızlar, sonra en yeni 50 tanesi. Bir teslimat yaklaşık sekiz buçuk saat içinde altı kez denenir; gönderilen ve başarısız satırlar 30 gün sonra silinir.",
     "Fair": "Orta",
     "Fairy Tales": "Masallar",
     "Fairy chimneys, cave hotels and balloons over the valleys at sunrise.": "Peri bacaları, mağara otelleri ve gün doğarken vadilerin üzerinde balonlar.",

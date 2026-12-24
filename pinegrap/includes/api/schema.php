@@ -3215,7 +3215,7 @@ function api_schema() {
 			'returns' => array('list' => 'FediverseDelivery'),
 			'summary' => 'Fediverse deliveries',
 			'description' => 'What the site sent, or is sending, to its followers\' servers, newest first, cursor paged: one row per activity and inbox. type is Create, Update, Delete or Accept, object the address it is about. state is queued (next_attempt_at says when), sent or failed. Trying a failed one again is done on the settings screen. Read only.',
-			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times over about a day, and a refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
+			'details' => 'A shared inbox gets one row for all its followers. type is null for an activity this list cannot read; object is a page or record address. A delivery is tried six times in all: at once, then after 1, 5 and 30 minutes and 2 and 6 hours, about eight and a half hours in all. A refusal that will not change (a 4xx other than 408 and 429) fails at once. Sent and failed rows are removed 30 days after they were made. 503 service_unavailable before the 2026.11.0 database update.',
 			'params'  => array(
 				array('name' => 'state',  'in' => 'query', 'type' => 'enum', 'values' => array('queued', 'sent', 'failed'), 'description' => 'Only the deliveries in this state.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
