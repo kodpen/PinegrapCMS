@@ -316,7 +316,10 @@ function ws_talk_design_reach($viewer, $file_id)
  */
 function ws_talk_document_pdf_html($title, $html)
 {
-    return '<meta charset="utf-8"><html><head><title>' . h($title) . '</title><style>'
+    // A document names no language of its own: its letters tell.
+    $mirror = pg_pdf_rtl_written($title . ' ' . strip_tags((string) $html)) ? pg_pdf_rtl_mirror_attr('ar') : '';
+
+    return '<meta charset="utf-8"><html' . $mirror . '><head><title>' . h($title) . '</title><style>'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:11pt;line-height:1.5;color:#1d2433}'
         . 'h1{font-size:18pt;margin:0 0 12pt}h2{font-size:14pt}h3{font-size:12pt}'
         . 'table{border-collapse:collapse}td,th{border:1px solid #c9ced6;padding:3pt 6pt}'
@@ -367,8 +370,9 @@ function ws_talk_document_pdf($document)
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
-    pg_pdf_rtl_prepare($dompdf, ($document['title'] ?? '') . $html);
-    $dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html)), 'UTF-8');
+    $html = pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html));
+    pg_pdf_rtl_prepare($dompdf, $html);
+    $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');
     $dompdf->render();
 

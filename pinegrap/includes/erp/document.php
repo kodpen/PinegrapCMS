@@ -55,7 +55,32 @@ function erp_template_render($template, $data)
     // the enclosing passes, which read a value typed as {{{account.title}}}
     // (an address from a checkout, say) as a placeholder and printed that
     // field unescaped.
-    return str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $html = str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $mirror = pg_pdf_rtl_mirror_attr($data['language'] ?? '');
+
+    // A template the shop wrote itself keeps the places its author gave.
+    if (($mirror !== '') && erp_template_is_built_in($template)) {
+        $html = preg_replace('/<html\b/i', '$0' . $mirror, $html, 1);
+    }
+
+    return $html;
+}
+
+/**
+ * Whether a template is one of those shipped with the software, word for word.
+ *
+ * @param string $template
+ * @return bool
+ */
+function erp_template_is_built_in($template)
+{
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/erp/templates/*.html') as $file) {
+        if (trim((string) $template) === trim((string) file_get_contents($file))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
