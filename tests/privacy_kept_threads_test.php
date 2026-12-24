@@ -92,6 +92,13 @@ function test_privacy_kept_answers_without_roles_and_twice()
 	}
 
 	pg_assert_same(array(), pg_privacy_kept_answers($rows, array(), array(), $texts), 'nothing is left the second time');
+
+	$photo = array(
+		privacy_kept_threads_test_answer(1, 'text box', 'A boat at dawn'),
+		privacy_kept_threads_test_answer(2, 'text area', 'My caption', array('rss_field' => 'title')),
+	);
+
+	pg_assert_same(array(1 => '', 2 => 'T'), pg_privacy_kept_answers($photo, array(), array(), $texts), 'a caption that is the title, in a text area');
 }
 
 // The erasure and the rule both split through the one function, and only the deleted ones lose their thread.

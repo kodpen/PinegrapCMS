@@ -1830,17 +1830,34 @@ function pg_comment_author_sql()
 }
 
 /**
+ * Finds the row that says the sender (u) turned e-mails off: their contact
+ * takes none and the consent log holds their refusal. The contact's 0 alone
+ * may also mean that nobody ever asked. Pure.
+ *
+ * @return string
+ */
+function pg_comment_author_refused_sql()
+{
+    return "SELECT 1 FROM contacts c INNER JOIN consent_log l ON (l.contact_id = c.id) OR (l.user_id = u.user_id)
+                WHERE (c.id = u.user_contact) AND (c.opt_in = 0) AND (l.channel = 'email') AND (l.purpose = 'marketing') AND (l.status = 'refused')";
+}
+
+/**
  * The statement that makes the authors of a page's records followers of
  * their threads, for the records after $from up to $to. Somebody who follows
- * already, by account or by address, gets no second row. Pure.
+ * already, by account or by address, gets no second row. A person who turned
+ * e-mails off and a disabled account are passed over: they hear nothing
+ * until they choose to follow. Pure.
  *
  * @param int $page_id      the page of the threads
  * @param int $form_page_id the records' form
  * @param int $from
  * @param int $to
+ * @param string $enabled pg_user_enabled_sql('u')
+ * @param bool   $log     whether the consent log is there (pg_consent_log_ready())
  * @return string
  */
-function pg_comment_author_follow_sql($page_id, $form_page_id, $from, $to)
+function pg_comment_author_follow_sql($page_id, $form_page_id, $from, $to, $enabled = '', $log = false)
 {
     $page_id = (int) $page_id;
 
@@ -1853,7 +1870,8 @@ function pg_comment_author_follow_sql($page_id, $form_page_id, $from, $to)
             (f.page_id = '" . (int) $form_page_id . "')
             AND (f.id > '" . (int) $from . "')
             AND (f.id <= '" . (int) $to . "')
-            AND " . pg_comment_author_sql() . "
+            AND " . pg_comment_author_sql() . $enabled . ($log ? "
+            AND NOT EXISTS (" . pg_comment_author_refused_sql() . ")" : '') . "
             AND NOT EXISTS (
                 SELECT 1 FROM watchers w
                 WHERE (w.page_id = '" . $page_id . "') AND (w.item_type = 'submitted_form') AND (w.item_id = f.id)
@@ -1912,7 +1930,7 @@ function pg_comment_author_follow_sync($page_id, $form_id)
     if (!$done) {
         $to = (int) db_value("SELECT MAX(id) FROM forms WHERE page_id = '" . $page['form_page_id'] . "'");
 
-        if (($to >= $form_id) && db_q(pg_comment_author_follow_sql($page_id, $page['form_page_id'], $from, $to))) {
+        if (($to >= $form_id) && db_q(pg_comment_author_follow_sql($page_id, $page['form_page_id'], $from, $to, pg_user_enabled_sql('u'), pg_consent_log_ready()))) {
             $marks[$page_id] = $to;
             $done = pg_config_text_save('comment_author_follow', json_encode($marks));
         }

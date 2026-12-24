@@ -43,6 +43,12 @@ function test_comment_author_follow_sql()
 	pg_assert_contains("(f.page_id = '7') AND (f.id > '40') AND (f.id <= '90')", $sql);
 	pg_assert_contains("(w.user_id = f.user_id) OR ((w.email_address != '') AND (w.email_address = u.user_email))", $sql);
 
+	$sql = preg_replace('/\s+/', ' ', pg_comment_author_follow_sql(5, 7, 0, 90, ' AND u.user_disabled_at = 0', true));
+
+	pg_assert_contains('INNER JOIN user u ON u.user_id = f.user_id', $sql, 'an account that is gone follows nothing');
+	pg_assert_contains(' AND u.user_disabled_at = 0', $sql, 'nor a disabled one');
+	pg_assert_contains("(c.opt_in = 0) AND (l.channel = 'email') AND (l.purpose = 'marketing') AND (l.status = 'refused')", $sql, 'nor somebody who turned e-mails off');
+
 	$who = pg_comment_author_sql();
 
 	pg_assert_contains('(f.contact_id = u.user_contact)', $who, 'a record filled in for somebody else is not its sender\'s');
@@ -77,4 +83,19 @@ function test_comment_author_follow_is_asked_everywhere()
 
 	pg_assert_contains('if (pg_comment_author_follows($page_id, $item_id)) {', $mail, 'no submitter e-mail to an author who follows');
 	pg_assert_contains('pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id))', $mail, 'nobody told twice');
+}
+
+// Two visits at once write one row, and a thread seen to before costs a read.
+function test_comment_author_follow_sync_is_done_once()
+{
+	$sync = pg_test_function_source('pg_comment_author_follow_sync');
+	$first = strpos($sync, 'pg_comment_author_follow_marks()');
+	$lock = strpos($sync, 'GET_LOCK');
+
+	pg_assert_true($first < strpos($sync, 'return true;') && strpos($sync, 'return true;') < $lock, 'no lock once done');
+	pg_assert_true(strpos($sync, 'pg_comment_author_follow_marks()', $lock) > $lock, 'the mark is read again under the lock');
+
+	$draw = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
+
+	pg_assert_contains('pg_comment_author_follows($page_id, $post_id, $signed_in && $audience[\'session\'] && !$as[\'sample\'])', $draw, 'a robot\'s visit writes nothing');
 }

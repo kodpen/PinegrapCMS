@@ -142,8 +142,10 @@ function pg_privacy_kept_answers(array $rows, array $gone, array $shown_by, arra
             continue;
         }
 
-        if (($row['field_type'] === 'text box') && in_array($row['kind'], array('', null), true)) {
-            $rank = ($row['rss_field'] === 'title') ? 2 : (((string) $row['contact_field'] === '') ? 1 : 0);
+        $is_title = ($row['rss_field'] === 'title');
+
+        if ((($row['field_type'] === 'text box') || ($is_title && ($row['field_type'] === 'text area'))) && in_array($row['kind'], array('', null), true)) {
+            $rank = $is_title ? 2 : (((string) $row['contact_field'] === '') ? 1 : 0);
 
             if (($rank > 0) && (($title === null) || ($rank > $title[1]))) {
                 $title = array((int) $row['id'], $rank);
@@ -158,6 +160,9 @@ function pg_privacy_kept_answers(array $rows, array $gone, array $shown_by, arra
     }
 
     $changed = array();
+    $written = function ($text, $rich) {
+        return $rich ? '<p>' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</p>' : $text;
+    };
 
     foreach ($rows as $row) {
         $id = (int) $row['id'];
@@ -165,9 +170,9 @@ function pg_privacy_kept_answers(array $rows, array $gone, array $shown_by, arra
         $by = in_array(mb_strtolower(trim((string) $row['name']), 'UTF-8'), $shown_by, true);
 
         if (($title !== null) && ($id === $title[0])) {
-            $new = $texts['title'];
+            $new = $written($texts['title'], !empty($row['wysiwyg']));
         } elseif (($body !== null) && ($id === $body[0])) {
-            $new = empty($row['wysiwyg']) ? $texts['body'] : '<p>' . htmlspecialchars($texts['body'], ENT_QUOTES, 'UTF-8') . '</p>';
+            $new = $written($texts['body'], !empty($row['wysiwyg']));
         } elseif (in_array($row['kind'], array('reference', 'product', 'page'), true)) {
             $new = in_array(trim($data), $gone, true) ? '' : $data;
         } elseif (in_array($row['field_type'], array('pick list', 'radio button', 'check box'), true)) {

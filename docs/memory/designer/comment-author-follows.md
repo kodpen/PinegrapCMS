@@ -12,9 +12,11 @@ module: comments, widgets_comments
 ## Who counts as the author?
 - `pg_comment_author_sql()`: an account that sent the record for itself: the record names the account's own contact, or no contact and a visitor address. A guest's record, one filled in for somebody else and one entered in the panel keep the submitter e-mail.
 
+- No row for an account that is gone or disabled, or whose person turned e-mails off (contact `opt_in` 0 with an e-mail refusal in the consent log; 0 alone may mean nobody asked). They get no submitter e-mail either and may choose Follow themselves.
+
 ## How do topics from before, or sent another way, get there?
 - `pg_comment_author_follow_sync()` makes all authors of a page's records followers in one statement; `config_text` `comment_author_follow` holds, for each page, the record id up to which that was done. A row missing below it was taken away by its author and is never written again.
-- It runs when a record is sent (`pg_comment_author_follow_sent()`, `custom_form.php`), when a signed-in visitor opens a thread and before a comment is mailed. A record above the mark still sends the submitter e-mail, so no answer goes untold.
+- It runs when a record is sent (`pg_comment_author_follow_sent()`, `custom_form.php`), when a signed-in visitor opens a thread (a robot's visit writes nothing) and before a comment is mailed. A record above the mark still sends the submitter e-mail, so no answer goes untold. A lock keeps two visits from writing twice; once done it is one small read.
 
 ## Why is one answer never mailed twice?
 - `send_comment_email_to_custom_form_submitter()` ends early for an author who follows (`pg_comment_author_follows()`); `send_comment_email_to_watchers()` leaves out the address the submitter e-mail goes to (`pg_comment_watchers_without()`), so a submitter who was also added as a watcher gets one.
