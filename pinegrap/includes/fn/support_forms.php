@@ -774,8 +774,9 @@ function pg_support_form_request($page_id, $form_id)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
     $rows = pg_support_form_rows_labelled(
-        (array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"),
+        pg_form_answers_as_text($form_id),
         pg_coll_field_kinds($page_id),
         'pg_sw_feed_reference_label');
     $answer = function ($field_id) use ($rows) {

@@ -301,12 +301,15 @@ switch ($_REQUEST['action'] ?? '') {
                         $output_order_date = gmdate('Y-m-d\TH:i:s', $order['order_date']);
                     }
 
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
                     // Get custom shipping form data for this ship to.
                     $form_data_items = db_items(
                         "SELECT
                             form_data.form_field_id,
                             form_data.data,
                             form_data.name,
+                            " . pg_form_answer_text_sql() . ",
                             form_fields.label
                         FROM form_data
                         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -318,6 +321,9 @@ switch ($_REQUEST['action'] ?? '') {
                     // Loop through the form data items in order to combine answers
                     // for fields where there are multiple answers.
                     foreach ($form_data_items as $form_data_item) {
+                        // A note is plain text; a rich text answer is markup.
+                        $form_data_item['data'] = pg_form_answer_text($form_data_item);
+
                         // If this is the first data item for a field, then add data to array.
                         if (isset($form_fields[$form_data_item['form_field_id']]) == false) {
                             $form_fields[$form_data_item['form_field_id']] = $form_data_item;

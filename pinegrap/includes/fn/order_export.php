@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zip_stream.php');
 
@@ -347,7 +348,7 @@ function pg_order_export_names(array $first)
 
 /**
  * The custom answers of a portion's orders, several values of one field
- * joined with a comma.
+ * joined with a comma, a rich text answer as text.
  *
  * @param array  $ids
  * @param string $form 'billing' or 'shipping'
@@ -358,15 +359,19 @@ function pg_order_export_answers(array $ids, $form)
 {
     $answers = array();
 
-    foreach (db_items("SELECT order_id, ship_to_id, data, name FROM form_data WHERE order_id IN (" . implode(',', $ids) . ") AND "
-        . (($form === 'billing') ? "ship_to_id = '0' AND order_item_id = '0'" : "ship_to_id != '0'") . " ORDER BY id") as $field) {
+    foreach (db_items("SELECT form_data.order_id, form_data.ship_to_id, form_data.data, form_data.name, " . pg_form_answer_text_sql() . "
+        FROM form_data
+        LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.order_id IN (" . implode(',', $ids) . ") AND "
+        . (($form === 'billing') ? "form_data.ship_to_id = '0' AND form_data.order_item_id = '0'" : "form_data.ship_to_id != '0'") . " ORDER BY form_data.id") as $field) {
         if ($form === 'billing') {
             $answer = &$answers[$field['order_id']][$field['name']];
         } else {
             $answer = &$answers[$field['order_id']][$field['ship_to_id']][$field['name']];
         }
 
-        $answer = ((string) $answer === '') ? (string) $field['data'] : $answer . ', ' . $field['data'];
+        $text = pg_form_answer_text($field);
+        $answer = ((string) $answer === '') ? $text : $answer . ', ' . $text;
         unset($answer);
     }
 
@@ -548,6 +553,7 @@ function pg_order_export_product_forms(array $lines, $indent)
             form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
             form_data.data,
+            " . pg_form_answer_text_sql() . ",
             files.name AS file_name
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
