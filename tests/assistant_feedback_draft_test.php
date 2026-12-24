@@ -254,7 +254,7 @@ var document = {body: null, activeElement: null, getElementById: function () { r
 var window = {location: {pathname: "/pinegrap/view_products.php"}, setTimeout: setTimeout};
 
 JS
-	. assistant_feedback_draft_test_source('assets/js/pg_assistant_feedback.js') . <<<'JS'
+	. assistant_feedback_draft_test_source('assets/js/workspace_dates.js') . assistant_feedback_draft_test_source('assets/js/pg_assistant_feedback.js') . <<<'JS'
 
 var words = {field: "f", site: "s", meta: "m", send: "Send", dismiss: "Dismiss", email: "e", empty: "empty", failed: "failed", sent: "Sent"};
 var data = function (id) { return {id: id, assistant: "ai", state: "draft", title: "t", text: "Pinegrap AI:\nSlow.", line: "", max: 2000, words: words}; };
