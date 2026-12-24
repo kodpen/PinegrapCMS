@@ -18,6 +18,9 @@ module: stock_moves
 ## Why do its units still count in the total?
 - Architect (2026-12-23): the total stays the sum of every location, on or off, so no figure of a running shop changes; the shop is told what is left there instead. Taking the units out of the total was not chosen. So a shop that turns one off knowingly still shows and sends them as in stock, while the cart takes the product off; a cancelled order's units go back there too.
 
+## Who hears that a cancelled order's units went back to one that is off?
+- Architect (2026-12-24, #19439): the units go back to the order's own location, on or off, as the goods most likely still stand there; whoever cancels is told how many units of which product went to which closed location, that they are not for sale there, with a link to the stock transfer from it. A cancel nobody sits in front of leaves the same sentence on the order and in its answer.
+
 ## Where else can one be turned off?
 - Nowhere: the API and MCP only read locations. None is deleted, and the default stays on, so the last one on cannot be turned off.
 
