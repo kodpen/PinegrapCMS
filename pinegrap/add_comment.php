@@ -150,8 +150,11 @@ if ($question_post) {
     $rating = 0;
 }
 
-// The questions form speaks of a question, as its widget does.
-$comment_label = get_comment_label(array('label' => $question_post ? lang('Question') : $comments_label));
+// The questions form speaks of a question, as its widget does, and of an
+// answer under one.
+$comment_label = get_comment_label(array('label' => $question_post
+    ? ((pg_product_question_state(pg_comment_parent_posted_id($parent_id_posted))['kind'] === 'question') ? lang('Answer') : lang('Question'))
+    : $comments_label));
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
@@ -634,6 +637,11 @@ $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
 );
 $name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
 
+// The answer to a product question is the shop's, whatever name was posted.
+if ($comment_kind === 'answer') {
+    $name = pg_product_question_shop_name();
+}
+
 // if there is not a name to save, then save anonymous
 if ($name == '') {
     $name = 'Anonymous';
@@ -997,12 +1005,19 @@ if (count($administrator_email_addresses) > 0) {
         $body, $output_submitter_name, $published, $comments_administrator_email_subject,
         $item_type, $page_id, $item_id, $page_type, $comments_label,
         $name, $comment_parent, $message, $file_id, $file_name, $file_size,
-        $publish_date_and_time, $publish_cancel, $comment_id
+        $publish_date_and_time, $publish_cancel, $comment_id, $comment_kind
     ) {
         // The label in the software language: the one worked out above for
         // the visitor's messages is in the page's.
-        $comment_label = get_comment_label(array('label' => $comments_label));
+        $comment_label = get_comment_label(array('label' => pg_product_question_mail_label($comment_kind, $comments_label)));
         $comment_label_lowercase = mb_strtolower($comment_label);
+
+        // A product question has a subject of its own.
+        $question_subject = pg_product_question_mail_subject($comment_kind, ($comment_kind === 'question') ? pg_comment_item_name($item_type, $item_id) : '');
+
+        if ($question_subject !== '') {
+            $comments_administrator_email_subject = $question_subject;
+        }
 
         $attachment_line = '';
     

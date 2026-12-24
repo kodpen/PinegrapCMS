@@ -518,6 +518,8 @@ function send_comment_email_to_administrators($comment_id)
 
             created_user_id,
 
+            " . (pg_product_questions_ready() ? 'kind' : "'comment' AS kind") . ",
+
             message$parent_column
 
         FROM comments
@@ -594,9 +596,14 @@ function send_comment_email_to_administrators($comment_id)
         // comment may be placed from a page in another site language.
         list($subject, $body) = pg_staff_lang(function () use ($comment, $page, $parent) {
             $comment_label = get_comment_label(array(
-                'label' => $page['comments_label']
+                'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
             $comment_label_lowercase = mb_strtolower($comment_label);
+            // A product question has a subject of its own.
+            $question_subject = pg_product_question_mail_subject($comment['kind'], ($comment['kind'] === 'question') ? pg_comment_item_name($comment['item_type'], $comment['item_id']) : '');
+            if ($question_subject !== '') {
+                $page['comments_administrator_email_subject'] = $question_subject;
+            }
             // If the administrator e-mail subject is not blank,
             // then prepare it for output and set it to the e-mail subject
             if ($page['comments_administrator_email_subject'] != '') {
