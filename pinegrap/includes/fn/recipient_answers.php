@@ -139,7 +139,8 @@ function pg_recipient_city_line($district, $city)
  * @param int|string $ship_to_id
  * @return array order_item_id, product_name, quantity_number, form_field_id,
  *               data, name, type, label and field_type ('' for a deleted
- *               field), file_name (NULL when the answer holds no file)
+ *               field), file_name (NULL when the answer holds no file), and
+ *               those of pg_form_answer_text_sql()
  */
 function pg_recipient_line_rows($ship_to_id)
 {
@@ -148,6 +149,7 @@ function pg_recipient_line_rows($ship_to_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 
     $rows = db_items(
         "SELECT
@@ -160,6 +162,7 @@ function pg_recipient_line_rows($ship_to_id)
             form_data.type,
             COALESCE(form_fields.label, '') AS label,
             COALESCE(form_fields.type, '') AS field_type,
+            " . pg_form_answer_text_sql() . ",
             " . pg_pfu_order_file_name_sql() . " AS file_name
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
@@ -171,17 +174,23 @@ function pg_recipient_line_rows($ship_to_id)
 }
 
 /**
- * The product form answers as plain notes, "SKU (2): Label: answer". The
- * number of the piece is written only for a line answered more than once.
+ * The product form answers as plain notes, "SKU (2): Label: answer", a rich
+ * text answer as text. The number of the piece is written only for a line
+ * answered more than once.
  *
  * @param array $rows as pg_recipient_line_rows() returns them
  * @return string[]
  */
 function pg_recipient_line_notes($rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
     $pieces = array();
 
     foreach ((array) $rows as $row) {
+        // An html answer is markup; a note is plain text.
+        $row['data'] = pg_form_answer_text($row + array('data_type' => $row['type'] ?? ''));
+        $row['type'] = ((string) ($row['type'] ?? '') === 'html') ? 'standard' : ($row['type'] ?? '');
         $pieces[(int) $row['order_item_id']][(int) $row['quantity_number']][] = $row;
     }
 
@@ -192,10 +201,7 @@ function pg_recipient_line_notes($rows)
             $line = (string) $form_rows[0]['product_name'] . ((count($forms) > 1) ? ' (' . $number . ')' : '');
 
             foreach (pg_recipient_answers_join($form_rows) as $answer) {
-                // An html answer is markup; a note is plain text.
-                $text = ($answer['type'] === 'html')
-                    ? trim(html_entity_decode(strip_tags($answer['data']), ENT_QUOTES, 'UTF-8'))
-                    : (string) prepare_form_data_for_output($answer['data'], $answer['type'], false);
+                $text = (string) prepare_form_data_for_output($answer['data'], $answer['type'], false);
 
                 if ($text === '') {
                     continue;

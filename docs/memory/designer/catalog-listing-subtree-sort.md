@@ -13,7 +13,7 @@ module: widgets_catalog
 - The order is now `MIN(xref.sort_order)`, the same rule the catalog feed (`_pg_catalog_listing_rss_products()`) uses. The `products.id DESC` tie-breaker stays last.
 
 ## What does "Recently added" / the date added sort by?
-- `products.id`: ids are given in the order products are added. `products.timestamp` is the last edit, so an old product edited today came first (#18641). There is no column for the date added.
+- `products.id`: ids are given in the order products are added. `products.timestamp` is the last edit, so an old product edited today came first (#18641). `products.created_timestamp` (#18715) is no sort key: it is 0 for every product older than the column.
 - The feed and the structured data take the same order from `_pg_catalog_rss_order_sql()`; before, they did not know `created_at` and `id` and fell back to the group's order.
 
 Tests: `tests/catalog_listing_sort_test.php`.

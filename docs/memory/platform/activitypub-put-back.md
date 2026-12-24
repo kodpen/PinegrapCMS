@@ -11,11 +11,11 @@ module: activitypub_outbox
 ## What is the new address?
 - `<actor>/r/42` first, `<actor>/r/42/2` after the first Delete, `/3` after the second. The number is read from the log (`ap_outbox` rows with no inbox, never deleted), no column: `pg_ap_live_addresses()` (pure).
 - An article never deleted keeps the address it has, and nothing is sent again after the update. Off and on again between two sweeps: no Delete went out, the address stays.
-- Taking a form or folder off Settings › Fediverse and choosing it again puts back everything in it: each article under a new address, 20 a sweep.
+- Taking a form or folder off Settings › Fediverse and choosing it again puts back everything in it: each article under a new address, 20 a sweep; a form's records keep their own dates, a folder's pages are dated now.
 - One put back before the update keeps its old address, which Mastodon refuses; taking it off and on once more brings it back.
 
 ## Which `published` does it carry?
-- The moment its new address went out (its Create's `created_at`), also in later Updates. Mastodon puts a post in home timelines only when `published` is under 6 hours old (`Status::REAL_TIME_WINDOW`); with the first date it would stand on the profile alone.
+- The moment its new address went out, also in later Updates. A record its form's choice brought back keeps its own date (`activitypub-late-record-date.md`). Mastodon puts a post in home timelines only when `published` is under 6 hours old (`Status::REAL_TIME_WINDOW`); with the first date it would stand on the profile alone.
 
 ## What answers at an object's address?
 - `/@<handle>/r/<id>[/<n>]` and `/p/…` (`router.php`, `activitypub.php` route `object`, `pg_ap_object_answer()`): the live address the Article (a browser goes to its page), a deleted one 410 with a Tombstone, one never sent 404. Taken off but the Delete not logged yet: 404, as it may come back at that address.

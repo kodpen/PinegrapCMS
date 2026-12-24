@@ -807,6 +807,19 @@ function ws_can_edit_task($rights, $task, $assignees = null)
 }
 
 /**
+ * May this person override a clash with somebody's leave on this task?
+ *
+ * @param array $viewer
+ * @param int   $department_id
+ * @return bool
+ */
+function ws_may_override($viewer, $department_id)
+{
+    return $viewer['board'] || ($viewer['role'] < 3)
+        || (((int) $department_id > 0) && in_array((int) $department_id, ws_lead_departments($viewer['id']), true));
+}
+
+/**
  * May this person hand work to these people?
  *
  * Everyone may take work on themselves. Handing it to somebody else needs the

@@ -24,9 +24,9 @@ function workspace_lead_departments_readers_test_listed()
 	return array(
 		// People: departments in use only.
 		'ws_lead_departments' => array(
-			'includes/workspace/access.php'        => 1, // ws_led_people()
-			'includes/workspace/actions.php'       => 2, // overruling a clash with leave; what the forms offer a lead
-			'includes/workspace/api_resources.php' => 2, // overruling over the API; ws_api_task_seen_sql() lists by it too: fewer of an archived department's tasks, never more
+			'includes/workspace/access.php'        => 2, // ws_led_people(); overruling a clash with leave (ws_may_override())
+			'includes/workspace/actions.php'       => 1, // what the forms offer a lead
+			'includes/workspace/api_resources.php' => 1, // ws_api_task_seen_sql() lists by it: fewer of an archived department's tasks, never more
 			'includes/workspace/commands.php'      => 1, // overruling from /task
 			'includes/workspace/schedule.php'      => 2, // a department's plan item, made and changed
 		),
