@@ -57,7 +57,8 @@ function pg_install_ui_administrator_step($liveform)
             'name' => 'admin_password',
             'autocomplete' => 'new-password',
             'aria-describedby' => 'admin_password_help admin_password_error',
-        ))) . '<div class="pg-install-strength">' . pg_password_strength_meter('admin_password', false) . pg_password_strength_script() . '</div>', 'admin_password', pg_password_refusal('', false, ''));
+        ))) . '<div class="pg-install-strength">' . pg_password_strength_meter('admin_password', true) . pg_password_strength_script() . '</div>'
+            . '<div class="pg-field-help" id="admin_password_help">' . get_strong_password_requirements() . '</div>', 'admin_password');
 
     return pg_install_ui_panel(3, lang('Administrator'), lang('The first account that manages the site.'), $body, pg_install_ui_foot(true, true));
 }

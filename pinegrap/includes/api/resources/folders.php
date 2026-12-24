@@ -1073,6 +1073,8 @@ function api_folders_update($params) {
 
 	api_dry_run_stop('updated', 'folder', array('id' => $id, 'fields' => count($set)));
 
+	pg_cloudflare_note_files(array(), array($id));
+
 	api_exec("UPDATE folder SET " . implode(', ', $set) . ",
 			folder_timestamp = UNIX_TIMESTAMP(),
 			folder_user = '" . (int)$app['owner']['id'] . "'

@@ -45,6 +45,78 @@ function test_ws_ai_pk_plan_data_keeps_the_rest()
 	pg_assert_true(!array_key_exists('contact_id', $data) && !array_key_exists('meeting_url', $data), 'the customer and the call are not sent, so they are kept');
 }
 
+// What a change names of the people, the scope, the customer and the call is
+// laid over the item; an empty call and a customer of 0 are sent, so they go.
+function test_ws_ai_pk_plan_data_takes_who_it_is_for()
+{
+	$data = ws_ai_pk_plan_data(workspace_ai_plan_kinds_test_item(), array('scope' => 'department', 'department_id' => 4));
+	pg_assert_same(array('department', 4, array(3, 5)), array($data['scope'], $data['department_id'], $data['people']));
+
+	$data = ws_ai_pk_plan_data(workspace_ai_plan_kinds_test_item(), array('people' => array(8), 'meeting_url' => 'https://meet.example.com/a', 'contact_id' => 12));
+	pg_assert_same(array('people', array(8), 'https://meet.example.com/a', 12), array($data['scope'], $data['people'], $data['meeting_url'], $data['contact_id']));
+
+	$data = ws_ai_pk_plan_data(workspace_ai_plan_kinds_test_item(), array('meeting_url' => '', 'contact_id' => 0));
+	pg_assert_same(array('', 0), array($data['meeting_url'], $data['contact_id']));
+}
+
+// What Undo puts back: everything the write moved, named or not, against what
+// the item holds after it.
+function test_ws_ai_pk_plan_kept()
+{
+	$fields = array(
+		'title' => array('text', 255, 'Title', 'title'), 'kind' => array('enum', array('meeting', 'visit'), 'Kind', 'kind'),
+		'scope' => array('enum', array('people', 'department', 'company'), 'For', 'scope'), 'department_id' => array('int', array(0, 99), 'Department', 'department_id'),
+		'people' => array('ids', 'person', 'People', '__people'), 'contact_id' => array('int', array(0, 99), 'Customer', 'contact_id'),
+	);
+	$before = array('title' => 'Weekly', 'kind' => 'visit', 'scope' => 'people', 'department_id' => 0, '__people' => array(3, 5), 'contact_id' => 12);
+
+	$kept = ws_ai_pk_plan_kept($fields, array(array('name' => 'scope', 'from' => 'people', 'to' => 'company')), $before, array('scope' => 'company', '__people' => array()) + $before);
+	pg_assert_same(array(array('name' => 'scope', 'from' => 'people', 'to' => 'company'), array('name' => 'people', 'from' => array(3, 5), 'to' => array())), $kept, 'the people the company scope took away');
+
+	$kept = ws_ai_pk_plan_kept($fields, array(array('name' => 'kind', 'from' => 'visit', 'to' => 'meeting')), $before, array('kind' => 'meeting', 'contact_id' => 0) + $before);
+	pg_assert_same(array('name' => 'contact_id', 'from' => 12, 'to' => 0), $kept[1], 'the customer a meeting does not have');
+
+	$kept = ws_ai_pk_plan_kept($fields, array(array('name' => 'title', 'from' => 'Weekly', 'to' => 'Monthly')), $before, array('title' => 'Monthly') + $before);
+	pg_assert_same(array(array('name' => 'title', 'from' => 'Weekly', 'to' => 'Monthly')), $kept, 'nothing else moved, nothing else kept');
+
+	$kept = ws_ai_pk_plan_kept($fields, array(array('name' => 'people', 'from' => null, 'to' => array(5, 3))), null, $before);
+	pg_assert_same(array(array('name' => 'people', 'from' => null, 'to' => array(3, 5))), $kept, 'a new item: what it names as it was written');
+}
+
+// An item that had nobody by name goes back by its scope alone: the people
+// field takes no empty list.
+function test_ws_ai_pk_undo_leaves_an_empty_list_out()
+{
+	$types = array('plan_item' => array('actions' => array('create', 'update', 'delete'), 'fields' => array(
+		'scope' => array('enum', array('people', 'company'), 'For', 'scope'), 'people' => array('ids', 'person', 'People', '__people'),
+	)));
+	$row = array('record_type' => 'plan_item', 'action' => 'update', 'record_id' => 7, 'fields' => json_encode(array(
+		array('name' => 'scope', 'from' => 'company', 'to' => 'people'), array('name' => 'people', 'from' => array(), 'to' => array(3)),
+	)));
+
+	pg_assert_same(array(array('name' => 'scope', 'from' => 'people', 'to' => 'company')), ws_agent_undo_reverse($row, $types)['fields']);
+}
+
+// The card's words: the scope as the drawer has it, a customer never by name
+// or number here (the reader's own card names them), nothing as empty.
+function test_ws_ai_pk_show()
+{
+	pg_assert_same(lang('The whole company'), ws_change_show('plan_item', 'scope', 'company'));
+	pg_assert_same(lang('A department'), ws_change_show('plan_item', 'scope', 'department'));
+	pg_assert_same(lang('A customer'), ws_change_show('plan_item', 'contact_id', 12));
+	pg_assert_same(lang('(empty)'), ws_change_show('plan_item', 'contact_id', 0));
+	pg_assert_same(lang('(empty)'), ws_change_show('plan_item', 'department_id', 0));
+	pg_assert_same(null, ws_ai_pk_show('order', 'contact_id', 12), 'no other kind');
+
+	pg_assert_same('<#contact:12>', ws_change_point_tag('plan_item', 'contact_id', 12), 'the tag each reader resolves for themselves');
+	pg_assert_same('', ws_change_point_tag('plan_item', 'contact_id', 0));
+
+	$refs = array('contact:12' => array('known' => false, 'label' => ''));
+	pg_assert_same(null, ws_change_point_show(array('id' => 3), 'contact', 12, $refs), 'a reader who may not open the contact');
+	$refs = array('contact:12' => array('known' => true, 'label' => 'Ada Lovelace', 'url' => '', 'type' => 'contact', 'id' => 12, 'icon' => 'bi-person', 'meta' => '', 'status' => ''));
+	pg_assert_same('Ada Lovelace', ws_change_point_show(array('id' => 3), 'contact', 12, $refs)['to'], 'and one who may');
+}
+
 // A start moved alone keeps the item's length.
 function test_ws_ai_pk_plan_data_moves()
 {

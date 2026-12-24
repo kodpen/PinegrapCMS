@@ -2492,6 +2492,7 @@ function workspace_flows_parity_table()
 			array(array('WS_SCHEDULED_CHAIN_DEPTH in ws_flow_chain_refusal', 'WS_SCHEDULED_CHAIN_DEPTH in ws_flow_chain_refusal_text'), 3, 'start a flow box: a run whose box starts another flow is refused at depth 8, and says so'),
 			array(array('WS_SCHEDULED_CHAIN_DEPTH in ws_scheduled_run'), 3, 'driver: rounds of starts that wait for nothing in one run'),
 			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_events_start'), 3, 'event trigger box: 60 starts an hour'),
+			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_events_flow_missed'), 3, 'the owner is told of the starts over it'),
 			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_scheduled_joined'), 3, 'join trigger box: 60 starts an hour'),
 			array(array('WS_SCHEDULED_CHAIN_HOURLY in ws_scheduled_start'), 3, 'start box: 60 starts an hour'),
 			array(array('WS_SCHEDULED_MAX_FOLLOW in ws_scheduled_input'), 3, 'outcome arrows: no cap of 5 in a flow, whose boxes are bounded by WS_FLOW_MAX_NODES'),

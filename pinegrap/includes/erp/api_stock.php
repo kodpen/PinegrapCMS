@@ -244,6 +244,9 @@ function erp_api_waybills_create($params)
             if ($code === 'ship_to_unknown') {
                 api_fail_validation($from['error'], 'ship_to_id');
             }
+            if ($code === 'no_goods') {
+                api_fail(409, 'no_goods', $from['error']);
+            }
         };
 
         if ($invoice_id > 0) {

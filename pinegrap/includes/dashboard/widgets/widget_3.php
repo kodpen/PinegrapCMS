@@ -213,7 +213,7 @@ function pg_dashboard_widget_3($request, $user)
                 'small' => true,
                 'href'  => $ec_can_open ? 'edit_product.php?id=' . (int) $best['id'] : '',
                 'badge' => ($best['image_name'] != '')
-                    ? '<img src="' . PATH . h($best['image_name']) . '" alt="">'
+                    ? '<img src="' . h(pg_image_panel_thumb_url(pg_file_page_address($best['image_name']))) . '" alt="">'
                     : '<span class="pg-rank">' . ($rank + 1) . '</span>',
                 'name'  => h($best['name']),
                 'aside' => '<span class="badge rounded-pill pg-ec-qty">' . $pg_count($best['qty']) . '</span> '

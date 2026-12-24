@@ -583,7 +583,7 @@ function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
                 $item['config'] = _pg_migration_map_widget_config($item['config'], $maps, $drop);
             }
             if ($part === 'pages' && isset($item['form']) && is_array($item['form'])) {
-                foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id') as $f) {
+                foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id', 'return_page_id') as $f) {
                     if (isset($item['form'][$f])) $item['form'][$f] = _pg_migration_map_id($item['form'][$f], $maps['page']);
                 }
                 if (isset($item['form']['contact_group_id'])) {

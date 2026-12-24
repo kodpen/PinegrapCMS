@@ -37,6 +37,13 @@ if (!defined('ERP_EXPORT_MAX_ROWS')) {
     define('ERP_EXPORT_MAX_ROWS', 20000);
 }
 
+/**
+ * How many invoices are read, with their lines, and written at a time.
+ */
+if (!defined('ERP_EXPORT_READ_AT_ONCE')) {
+    define('ERP_EXPORT_READ_AT_ONCE', 500);
+}
+
 // -- profiles ------------------------------------------------------------------
 
 /**
@@ -355,7 +362,8 @@ function erp_export_fetch_accounts($filters, $profile)
 }
 
 /**
- * Invoices, each with its lines, for an invoices profile.
+ * Which invoices an invoices profile writes, oldest first. Their rows are
+ * read a part at a time (erp_export_load_invoices()).
  *
  * Cancelled documents never leave: they are reversed in the ledger and a
  * program that received them would carry a document ours does not. Returns are
@@ -364,7 +372,7 @@ function erp_export_fetch_accounts($filters, $profile)
  *
  * @param array $filters
  * @param array $profile
- * @return array ['invoices' => array (each with 'lines' and 'settled_base'), 'returns_skipped' => int]
+ * @return array ['ids' => array, 'returns_skipped' => int]
  */
 function erp_export_fetch_invoices($filters, $profile)
 {
@@ -391,39 +399,99 @@ function erp_export_fetch_invoices($filters, $profile)
         $where .= erp_export_not_exported_sql('invoice', 'i.id', $profile);
     }
 
+    $ids = array();
+
+    foreach ((array) db_items("SELECT i.id
+        FROM erp_invoices i
+        WHERE " . $where . "
+        ORDER BY i.issue_date ASC, i.id ASC
+        LIMIT " . (int) ERP_EXPORT_MAX_ROWS) as $row) {
+        $ids[] = (int) $row['id'];
+    }
+
+    return array('ids' => $ids, 'returns_skipped' => $returns_skipped);
+}
+
+/**
+ * The invoices of a list of ids with what their rows are written from: the
+ * live card beside the document's copy, the order's number, the lines and
+ * what was collected in the base currency.
+ *
+ * @param array $ids
+ * @return array|null  In the order asked for, or null when one was not read
+ */
+function erp_export_load_invoices($ids)
+{
+    $list = implode(',', array_map('intval', $ids));
     $invoices = (array) db_items("SELECT i.*, a.title AS live_title, a.tax_number AS live_tax_number, a.tax_office AS live_tax_office,
             a.country_code AS live_country_code, a.is_person, o.order_number
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON i.account_id = a.id
         LEFT JOIN orders o ON i.order_id = o.id
-        WHERE " . $where . "
-        ORDER BY i.issue_date ASC, i.id ASC
-        LIMIT " . (int) ERP_EXPORT_MAX_ROWS, 'id');
+        WHERE i.id IN (" . $list . ")
+        ORDER BY i.issue_date ASC, i.id ASC", 'id');
 
-    if (empty($invoices)) {
-        return array('invoices' => array(), 'returns_skipped' => $returns_skipped);
+    if (count($invoices) !== count($ids)) {
+        return null;
     }
-
-    $ids = implode(',', array_map('intval', array_keys($invoices)));
 
     foreach ($invoices as $id => $unused) {
         $invoices[$id]['lines'] = array();
         $invoices[$id]['settled_base'] = 0;
     }
 
-    $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id IN (" . $ids . ") ORDER BY invoice_id ASC, line_no ASC, id ASC");
+    $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id IN (" . $list . ") ORDER BY invoice_id ASC, line_no ASC, id ASC");
+
+    if (erp_db_error() !== '') {
+        return null;
+    }
+
     foreach ($lines as $line) {
         $invoices[(int) $line['invoice_id']]['lines'][] = $line;
     }
 
     // What was collected against a foreign-currency invoice, in the base
     // currency: the figure the accounting side books the receipt at.
-    $settled = (array) db_items("SELECT invoice_id, SUM(amount_base) AS settled_base FROM erp_settlements WHERE invoice_id IN (" . $ids . ") GROUP BY invoice_id");
+    $settled = (array) db_items("SELECT invoice_id, SUM(amount_base) AS settled_base FROM erp_settlements WHERE invoice_id IN (" . $list . ") GROUP BY invoice_id");
+
+    if (erp_db_error() !== '') {
+        return null;
+    }
+
     foreach ($settled as $row) {
         $invoices[(int) $row['invoice_id']]['settled_base'] = (int) $row['settled_base'];
     }
 
-    return array('invoices' => array_values($invoices), 'returns_skipped' => $returns_skipped);
+    return array_values($invoices);
+}
+
+/**
+ * The file's rows for a list of invoices, read a part at a time as the
+ * writer asks for them, so a long period is never held whole.
+ *
+ * @param array    $ids
+ * @param callable $load    A part's ids to its invoices, null when not read
+ *                          (erp_export_load_invoices())
+ * @param callable $mapper  The profile's row mapper, given the invoices
+ * @param object   $tally   rows is counted up; failed is set when a part was
+ *                          not read, and the rows end there
+ * @return Generator
+ */
+function erp_export_invoice_rows($ids, $load, $mapper, $tally)
+{
+    foreach (array_chunk($ids, ERP_EXPORT_READ_AT_ONCE) as $part) {
+        $invoices = $load($part);
+
+        if ($invoices === null) {
+            $tally->failed = true;
+            return;
+        }
+
+        foreach ($mapper($invoices) as $row) {
+            $tally->rows++;
+            yield $row;
+        }
+    }
 }
 
 /**
@@ -524,7 +592,7 @@ function erp_export_rows_csv_accounts($accounts, $profile)
 /**
  * Rows for the generic invoices file: one row per line, the header repeated.
  *
- * @param array $invoices  From erp_export_fetch_invoices()
+ * @param array $invoices  From erp_export_load_invoices()
  * @param array $profile
  * @return array
  */
@@ -722,7 +790,7 @@ function erp_export_rows_parasut_contacts($accounts, $profile)
  * document, and the base-currency figure of what was collected only where
  * that document has been paid against.
  *
- * @param array $invoices  From erp_export_fetch_invoices()
+ * @param array $invoices  From erp_export_load_invoices()
  * @param array $profile
  * @return array
  */
@@ -818,14 +886,19 @@ function erp_export_limit_warning($count)
  *
  * @param array $profile
  * @param array $filters
- * @return array ['columns' => array, 'rows' => array, 'ids' => array (record ids for the log), 'entity' => string,
+ * @return array ['columns' => array, 'rows' => iterable (read once, by erp_export_write()),
+ *                'tally' => object (rows, failed; whole only after the write),
+ *                'ids' => array (record ids for the log), 'entity' => string,
  *                'returns_skipped' => int, 'warnings' => array]
  */
 function erp_export_build($profile, $filters)
 {
     $warnings = array();
     $returns_skipped = 0;
+    $records = array();
     $ids = array();
+    $tally = (object) array('rows' => 0, 'failed' => false);
+    $mapper = 'erp_export_rows_' . $profile['id'];
 
     switch ($profile['entity']) {
         case 'accounts':
@@ -840,18 +913,24 @@ function erp_export_build($profile, $filters)
 
         default:
             $fetched = erp_export_fetch_invoices($filters, $profile);
-            $records = $fetched['invoices'];
+            $ids = $fetched['ids'];
             $returns_skipped = (int) $fetched['returns_skipped'];
             $entity = 'invoice';
             break;
     }
 
-    foreach ($records as $record) {
-        $ids[] = (int) $record['id'];
-    }
+    if ($entity === 'invoice') {
+        $rows = erp_export_invoice_rows($ids, 'erp_export_load_invoices', function ($invoices) use ($mapper, $profile) {
+            return $mapper($invoices, $profile);
+        }, $tally);
+    } else {
+        foreach ($records as $record) {
+            $ids[] = (int) $record['id'];
+        }
 
-    $mapper = 'erp_export_rows_' . $profile['id'];
-    $rows = function_exists($mapper) ? $mapper($records, $profile) : array();
+        $rows = $mapper($records, $profile);
+        $tally->rows = count($rows);
+    }
 
     // The Paraşüt templates know four currencies and spell the lira TRL. A
     // store whose base is something else still gets its file; the operator
@@ -860,7 +939,7 @@ function erp_export_build($profile, $filters)
         $warnings[] = lang(array('string' => 'The base currency {var:1} is not one this template lists; check the currency column after uploading.', 'vars' => erp_base_currency()));
     }
 
-    if (($limit_warning = erp_export_limit_warning(count($records))) !== '') {
+    if (($limit_warning = erp_export_limit_warning(count($ids))) !== '') {
         $warnings[] = $limit_warning;
     }
 
@@ -871,6 +950,7 @@ function erp_export_build($profile, $filters)
     return array(
         'columns' => erp_export_columns($profile),
         'rows' => $rows,
+        'tally' => $tally,
         'ids' => $ids,
         'entity' => $entity,
         'returns_skipped' => $returns_skipped,
@@ -884,7 +964,7 @@ function erp_export_build($profile, $filters)
  * A CSV file: UTF-8 with a byte order mark, semicolons, the heading row first.
  *
  * @param array  $columns
- * @param array  $rows
+ * @param iterable $rows
  * @param string $path
  * @return bool
  */
@@ -902,18 +982,24 @@ function erp_export_write_csv($columns, $rows, $path)
     $line = fopen('php://memory', 'w+');
     $delimiter = erp_csv_delimiter();
     $written = pg_stream_write_all($handle, "\xEF\xBB\xBF");
-    array_unshift($rows, $columns);
-
-    foreach ($rows as $row) {
-        if (!$written) {
-            break;
-        }
-
+    $write = function ($row) use ($handle, $line, $delimiter) {
         ftruncate($line, 0);
         rewind($line);
         fputcsv($line, array_map('strval', $row), $delimiter, '"', '\\');
         rewind($line);
-        $written = pg_stream_write_all($handle, (string) stream_get_contents($line));
+
+        return pg_stream_write_all($handle, (string) stream_get_contents($line));
+    };
+
+    $written = $written && $write($columns);
+
+    if ($written) {
+        foreach ($rows as $row) {
+            if (!$write($row)) {
+                $written = false;
+                break;
+            }
+        }
     }
 
     fclose($line);
@@ -994,10 +1080,14 @@ function erp_export_write_plain_xlsx($columns, $rows, $path, $sheet_title)
 function erp_export_write($profile, $built, $path)
 {
     if ($profile['format'] === 'xlsx') {
-        return erp_export_write_xlsx($profile, $built['columns'], $built['rows'], $path);
+        $written = erp_export_write_xlsx($profile, $built['columns'], $built['rows'], $path);
+    } else {
+        $written = erp_export_write_csv($built['columns'], $built['rows'], $path);
     }
 
-    return erp_export_write_csv($built['columns'], $built['rows'], $path);
+    // The rows of a long period are read while the file is written: a part
+    // that was not read must not pass for a whole file.
+    return $written && !$built['tally']->failed;
 }
 
 /**

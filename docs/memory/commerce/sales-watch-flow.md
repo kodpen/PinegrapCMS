@@ -18,7 +18,8 @@ module: sales_watch
 - Two or more judged channels, all stopped: one alert, subject `store`, and no channel alerts (`pg_sales_watch_flow_alerts()`). A single channel is named by its own name.
 
 ## When is payment broken?
-- Site only: carts `billing_complete = 1`, `status = 'incomplete'` by `last_modified_timestamp` against site orders completed (`order_date` is rewritten at completion) in the same windows; the 8 weeks' share, smoothed (+1/+2), binomial lower tail; at least 5 carts and 20 completed orders in 8 weeks. Names the `payment_method` values chosen ("not chosen" for empty).
+- Site only: carts `billing_complete = 1`, `status = 'incomplete'` and a line left by `last_modified_timestamp` against site orders completed (`order_date` is rewritten at completion) in the same windows; the 8 weeks' share, smoothed (+1/+2), binomial lower tail; at least 5 carts and 20 completed orders in 8 weeks. Names the `payment_method` values chosen ("not chosen" for empty).
+- A cart with no line left is not counted (`pg_sales_watch_payment_carts_sql()`): the checkout took off the last piece another shopper bought. Before, an article sold out in minutes read as a broken checkout.
 
 ## Once a day per what?
 - Per code and subject (`site`, `mp_<id>`, `store`) through `pg_ops_alert($code, $detail, $subject)`; the subject's send time lives only in `ops_alerts_state.json` (no column on `notifications`), so a lost file may repeat an alert once (architect, `sales-watch.md`).

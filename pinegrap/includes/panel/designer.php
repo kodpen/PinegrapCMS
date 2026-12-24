@@ -536,6 +536,12 @@ function pg_panel_designer($request, $action)
         // page can be added to, moved to or copied to, and the one to
         // offer for the folder. Design-level, like adding a page.
         case 'design_targets':
+            // One design asked about: the names of the shared components a new
+            // page of it starts with, in page order; none, it starts blank.
+            if (!empty($request['frame_style_id'])) {
+                $frame = pg_design_frame((int)$request['frame_style_id']);
+                respond(array('status' => 'success', 'parts' => $frame['names']));
+            }
             respond(array('status' => 'success') + pg_designer_design_targets(
                 isset($request['folder_id']) ? (int)$request['folder_id'] : 0,
                 isset($request['exclude_style_id']) ? (int)$request['exclude_style_id'] : 0
@@ -2204,6 +2210,7 @@ function pg_panel_designer_file($request, $action)
                     respond(array('status' => 'error', 'message' => 'Could not delete file from disk.'));
                 }
             }
+            pg_cloudflare_note_files(array($df_row['id']));
             db("DELETE FROM files WHERE id = '" . (int)$df_row['id'] . "' LIMIT 1");
             log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => $df_name_safe)), $_SESSION['sessionusername']);
             respond(array('status' => 'success', 'name' => $df_name_safe));

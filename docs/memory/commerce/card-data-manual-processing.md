@@ -9,6 +9,9 @@ module: ecommerce
 - A gateway took the payment (`$transaction_id` set): the number masked (`protect_credit_card_number()`, last four digits).
 - No gateway (`ECOMMERCE_PAYMENT_GATEWAY == ''`, staff run the card by hand): the number sealed in the authenticated form (`encrypt_credit_card_number()`, AES-256-GCM, `core/sealed-authenticated-form.md`); without encryption it is stored as `''`, never in clear.
 
+## What does such an order read until the card is run?
+- "Card to be charged", until Payment Received records the charge: `card-to-be-charged.md`.
+
 ## What happens without openssl or ENCRYPTION_KEY?
 - The checkout refuses the card at validation (`credit_card_encryption_is_available()` false and no gateway): an error on `card_number`, "Card payments cannot be accepted right now. Please choose another payment method." Before, the number was stored in clear.
 

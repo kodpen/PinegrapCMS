@@ -9,7 +9,7 @@ module: site_kit
 - Plan site-complete SC1 (PR adding `site_kit.php`). SC2 picks the parts in the plan (`site-plan-kit.md`); the run adds them as draft tabs through the template opening path (`site-kit-run.md`).
 
 ## Which parts are there?
-- `pg_site_kit_parts()`: account (sign-in, registration, password pages, My Account, profile, e-mail preferences, the two account e-mails; header widget `login_region`), inbox (contact, inbox, conversation and their three e-mails), staff (staff, staff_entry, staff_directory), blog (blog, blog_post, blog_new, blog_category_new, email_reply), shop (shop, product, cart, checkout, order, address_book, favourites, email_order; header widget `cart_link`), search, error.
+- `pg_site_kit_parts()`: account (sign-in, registration, password pages, My Account, profile, e-mail preferences, the two account e-mails; header widget `login_region`), inbox (contact, inbox, conversation and their three e-mails), staff (staff, staff_entry, staff_directory), blog (blog, blog_post, blog_new, blog_category_new, email_comment), shop (shop, product, cart, checkout, order, address_book, favourites, email_order; header widget `cart_link`), search, error.
 - A part brings what it needs (`pg_site_kit_resolve_parts()`): inbox, staff and shop need account; blog needs staff.
 
 ## What does a kit page hold?

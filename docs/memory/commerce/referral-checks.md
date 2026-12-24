@@ -13,6 +13,7 @@ module: referral
 - friend: any other complete/exported order with the buyer's account (`pg_order_rights_user_id()`) or whose billing e-mail, folded, equals one of the buyer's e-mails: the order's billing e-mail and the account's e-mail (`pg_referral_buyer_emails()`) (#10674, #10629). Before, it read the account, else the e-mail, unfolded: a guest order placed before the account was opened, and each `+tag` or Gmail-dots spelling, counted as a first order.
 - How: SQL only narrows (`pg_referral_friend_orders_sql()`, a LIKE per e-mail from `pg_referral_email_like()`); `pg_referral_friend_orders_count()` compares in PHP with `pg_referral_fold_email()`, the one fold rule. No second fold in SQL. Not only lower ids (#10627): of two orders by one link, the one placed first may be completed last.
 - smallest: `pg_referral_order_value()` under `referral_smallest`, or 0. month: rewards of the code this month at the cap.
+- The referrer's and the friend's orders by account are `pg_order_rights_orders_sql()`: a counter sale is its buyer's. By `orders.user_id` a cashier's sales counted as their own orders (#19091).
 
 ## What is a known limit?
 - No address match in the self check (#10630): a referrer can order by their own link as a guest, with a new e-mail and their own address, and be rewarded. People in one household rightly refer each other, so an address rule would refuse real friends.

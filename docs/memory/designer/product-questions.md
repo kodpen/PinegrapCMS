@@ -25,7 +25,7 @@ module: product_questions
 - The bell's `new_comment` row of a question reads "A product question is waiting for an answer." and opens the comment's screen.
 
 ## What is said outside the page?
-- The asker's mail, the API fields, the JSON-LD and the template widget: [[product-questions-output]].
+- [[product-questions-output]]; the shop's name and mark: [[product-question-shop-answer]].
 
 ## What is left?
 - The comment e-mail page and the recent comments list draw every kind, questions included.

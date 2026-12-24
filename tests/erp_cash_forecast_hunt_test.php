@@ -55,7 +55,7 @@ function db_items($sql)
 		$rows = array(
 			array('id' => 1, 'account_id' => 7, 'account_title' => 'Standing', 'status' => 'active', 'next_date' => '2027-01-10',
 				'every_months' => 1, 'day_of_month' => 10, 'end_date' => '0000-00-00', 'currency' => 'TRY', 'grand_total' => 120000,
-				'source_status' => 'issued'),
+				'source_status' => 'issued', 'form_data' => '{"due_days":10,"lines":[]}'),
 			array('id' => 2, 'account_id' => 8, 'account_title' => 'Cancelled', 'status' => 'active', 'next_date' => '2027-01-20',
 				'every_months' => 1, 'day_of_month' => 20, 'end_date' => '0000-00-00', 'currency' => 'TRY', 'grand_total' => 50000,
 				'source_status' => 'cancelled'),
@@ -125,4 +125,5 @@ function test_erp_cash_forecast_hunt_cancelled_source_repeats_count_nothing()
 
 	pg_assert_same(array(1, 1, 1), $sources, 'the standing repeat on 2027-01-10, 02-10 and 03-10 only');
 	pg_assert_same(360000, $total, 'three times 1,200.00');
+	pg_assert_same(array('2027-01-20', '2027-02-20', '2027-03-20'), array_column($run['items'], 'date'), 'due the ten days after each that its invoices get');
 }

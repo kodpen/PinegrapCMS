@@ -60,7 +60,7 @@ function test_installer_backup_line()
 {
 	pg_assert_same('12 MB · ' . lang('Version') . ' 2026.11.0', pg_install_ui_backup_line(array('installable' => true, 'modified' => 0, 'size' => '12 MB', 'version' => '2026.11.0')), 'size and version');
 	pg_assert_same('no database file', pg_install_ui_backup_line(array('installable' => false, 'problem' => 'no database file')), 'why it cannot be restored');
-	pg_assert_same(date('d.m.Y H:i', 1700000000), pg_install_ui_backup_line(array('installable' => true, 'modified' => 1700000000)), 'the date alone');
+	pg_assert_same(pg_install_short_time_text(1700000000), pg_install_ui_backup_line(array('installable' => true, 'modified' => 1700000000)), 'the date alone');
 }
 
 function test_installer_backup_version_from_dump()

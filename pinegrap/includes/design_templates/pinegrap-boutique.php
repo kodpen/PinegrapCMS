@@ -521,7 +521,7 @@ $service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para
             $rise($el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
                 $item('bi-gift', lang('Free gift wrapping'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you like.')),
                 $item('bi-arrow-counterclockwise', lang('30-day returns'), lang('Changed your mind? Send it back unworn within 30 days for a full refund.')),
-                $item('bi-shield-lock', lang('Secure payment'), lang('Card details are encrypted by the payment provider and never stored by us.')),
+                $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
             ))),
         )),
     ));
@@ -657,10 +657,53 @@ $listing = function ($page_key, $group, $card, $max, $row_class = '', $gutter = 
             'add_to_cart_next_page_id' => '{{tab:cart}}',
             'empty_message'            => lang('Product not found.'),
         ),
-        'tree'     => $widget_root(array(
+        'tree'     => $widget_root($card ? array(
             $row(array($loop(array($card()))), $gutter, '', $row_class),
-        )),
+        ) : array()),
     );
+};
+
+// The home page's numbered index: the pieces of the edit's group as lines,
+// each opening its product. The line under the name says the category of the
+// pieces the template picked (by SKU, so a line never names another piece's);
+// a product the operator adds has none. The whole index, its heading too,
+// goes when the group is empty.
+$edit_index = function ($pieces) use ($el, $heading, $span, $bind, $fx, $loop, $listing, $categories) {
+    $kinds = array();
+    foreach ($pieces as $sku => $category) {
+        $kinds[] = $el('p', 'small text-body-secondary mb-0', lang('Category'), array(), array_merge(
+            array('text' => $categories[$category]['title']),
+            array('_bindings' => array('show_if' => '__name'), '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $sku)))));
+    }
+    $line = $el('li', '', lang('Piece'), array(
+        $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis tpl-large-wrap', lang('Piece Link'), array(
+            $el('span', 'pg-boutique-no d-inline-flex small fw-semibold', lang('Number'), array(
+                $span('0', '', lang('Text')),
+                $span('1', '', lang('Number'), $bind('__loop_index')),
+            )),
+            $el('div', 'flex-grow-1 min-w-0', lang('Text'), array_merge(array(
+                $el('h3', 'h6 fw-semibold mb-0', lang('Product Name'), array(), array_merge(array('text' => lang('Moon & Stars Necklace')), $bind('__short_description'))),
+            ), $kinds)),
+            $el('div', 'small text-end', lang('Price'), array(
+                $span(lang('$145.00'), 'pg-boutique-price fw-semibold', lang('Price'), $bind('__price_formatted')),
+                $el('div', 'pg-hide-if-empty fw-normal text-body-secondary', lang('Reference Price'), array(
+                    $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
+                    $span(lang('$145.00'), '', lang('Price'), $bind('__reference_price')),
+                )),
+            )),
+        ), array('href' => '#', '_bindings' => array('href' => '__detail_url'))),
+    ));
+    $widget = $listing('home', 'edit', null, 4);
+    $widget['slug'] = lang('home-edit');
+    $widget['config']['empty_message'] = ' ';
+    $widget['tree']['children'] = array(
+        $el('div', 'mt-5', lang('Edit Index'), array(
+            $heading('h2', lang('In this edit'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+            $fx($el('ol', 'pg-boutique-index', lang('Pieces'), array($loop(array($line)))),
+                array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 100)),
+        ), array('_bindings' => array('show_if' => '__result_count'), '_bindParams' => array('show_if' => array('op' => 'gt', 'value' => '0')))),
+    );
+    return $widget;
 };
 
 // ── Form fields ─────────────────────────────────────────────────────────
@@ -974,24 +1017,10 @@ $eyebrow = function ($text) use ($para) {
 
 // Boutique: Edit Hero (boutique-edit). The words and the season's pieces as
 // a numbered index beside a tall picture with a square one laid over its
-// corner. Each piece is one of the catalog's, with its category and its
-// dollar price, and opens its category. The words rise on load, the
-// pictures and then the index lines fade in.
-$edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span, $container, $row, $col, $fx, $eyebrow, $categories, $category_url) {
-    $lines = array();
-    foreach ($pieces as $i => $p) {
-        list($category, $title, $price) = $p;
-        $lines[] = $el('li', '', $title, array(
-            $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis tpl-large-wrap', lang('Piece Link'), array(
-                $span(sprintf('%02d', $i + 1), 'pg-boutique-no small fw-semibold', lang('Number')),
-                $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
-                    $heading('h3', $title, 'h6 fw-semibold mb-0'),
-                    $para($categories[$category]['title'], 'small text-body-secondary mb-0'),
-                )),
-                $span($price, 'pg-boutique-price small fw-semibold', lang('Price')),
-            ), array('href' => $category_url($category))),
-        ));
-    }
+// corner. The index is a listing of the edit's group (home_edit), so its
+// names and prices are the shop's own. The words rise on load, the pictures
+// and then the index lines fade in.
+$edit_hero = function () use ($el, $heading, $para, $link, $image, $container, $row, $col, $fx, $eyebrow, $categories, $widget) {
     $words = $el('div', '', lang('Text'), array(
         $eyebrow(lang('The autumn edit')),
         $heading('h1', lang('Small pieces, chosen to be kept for years'), 'display-4 mb-4'),
@@ -1000,11 +1029,6 @@ $edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span,
             $link(lang('Shop the edit'), '{{page:shop}}', 'btn btn-primary btn-lg px-4'),
             $link(lang('See the lookbook'), '{{page:lookbook}}', 'btn btn-link px-0 link-body-emphasis'),
         )),
-    ));
-    $index = $el('div', 'mt-5', lang('Edit Index'), array(
-        $heading('h2', lang('In this edit'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
-        $fx($el('ol', 'pg-boutique-index', lang('Pieces'), $lines),
-            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 100)),
     ));
     $stack = $el('figure', 'pg-boutique-stack', lang('Picture Stack'), array(
         $image('{{product_group_image:jewellery}}', $categories['jewellery']['title'], 'pg-boutique-tall'),
@@ -1017,7 +1041,7 @@ $edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span,
             $row(array(
                 $col(array(
                     $fx($words, array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
-                    $index,
+                    $widget('home_edit'),
                 ), '6', '5'),
                 $col(array(
                     $fx($stack, array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900, 'delay' => 200)),
@@ -1185,13 +1209,8 @@ $pages[] = array(
     'meta_description' => lang('Jewellery, bags, eyewear, watches and gifts, chosen one by one and wrapped with care.'),
     'tree'             => $page(array(
         // Boutique: Edit Hero: the season's edit, one piece of each
-        // category in its index, at the catalog's price.
-        $edit_hero(array(
-            array('jewellery', lang('Moon & Stars Necklace'), lang('$95.00')),
-            array('bags', lang('Heart Clutch'), lang('$110.00')),
-            array('eyewear', lang('Cat-Eye Sunglasses'), lang('$120.00')),
-            array('gifts', lang('Gift Box'), lang('$59.00')),
-        )),
+        // category in its index.
+        $edit_hero(),
 
         // New in: the new arrivals of every category, scrolled sideways.
         $el('section', 'py-5 border-top', lang('New In'), array(
@@ -2313,8 +2332,10 @@ $widgets = array(
         'tree'     => 'starter',
     ),
 
-    // The home page: the new arrivals (the Boutique group's own products),
+    // The home page: the edit's index in the first section, the new arrivals
+    // (the Boutique group's own products),
     // then three categories, each in its own layout.
+    'home_edit'      => $edit_index(array('PGB-1004' => 'jewellery', 'PGB-2003' => 'bags', 'PGB-3001' => 'eyewear', 'PGB-4001' => 'gifts')),
     'home_new'       => $listing('home', 'boutique', $card_new, 8, 'flex-nowrap overflow-x-auto pb-3'),
     'home_jewellery' => $listing('home', 'jewellery', $card_minimal, 4),
     'home_bags'      => $listing('home', 'bags', $card_editorial, 2),
@@ -3428,6 +3449,13 @@ $catalog = array(
             'image' => 'bq-gifts-gift-card.jpg',
             'products' => $gift_cards,
         ),
+        // The home page's numbered index: a piece of each category.
+        'edit' => array(
+            'parent' => 'boutique', 'sort_order' => 6,
+            'title' => lang('The autumn edit'), 'description' => lang('Small pieces, chosen to be kept for years'),
+            'image' => 'bq-jewellery-moon-stars.jpg',
+            'products' => array($jewellery[3], $bags[2], $eyewear[0], $gifts[0]),
+        ),
     ),
 );
 
@@ -3509,7 +3537,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.5.2',
+    'version'     => '1.6.0',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

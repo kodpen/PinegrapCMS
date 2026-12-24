@@ -248,6 +248,7 @@ function pg_panel_file_explorer($request, $action)
                     'message' => $live_theme_refusal));
             }
 
+            pg_cloudflare_note_files(array($file_id));
             $result = db_q("DELETE FROM files WHERE id = ?", array((string) $file_id)) or output_error('Query failed');
             pg_file_versions_delete_file($file_id);
             // delete file's system css properties in case any exist

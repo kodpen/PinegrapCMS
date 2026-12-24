@@ -328,7 +328,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         $doc->by = (object) $by;
 
         if (ws_canvas_doc_json($doc) === '') {
-            return array('error' => ws_canvas_from_svg_error_text('not_kept'));
+            return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
         }
 
         $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
@@ -343,9 +343,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         $message = ws_message($sent['message_id']);
+        $why = 'failed';
 
-        if (!$message || !pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent')) {
-            return array('error' => 'The canvas was posted, but its layers could not be kept.');
+        if (!$message || !pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, 0, $why)) {
+            return array('error' => 'The canvas was posted as an empty picture. ' . pg_image_editor_canvas_layers_why_text($why));
         }
 
         ws_canvas_draw_now($message);
@@ -433,25 +434,27 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     $doc = ws_canvas_edit_doc_object($edited['doc']);
 
     if ($doc === null) {
-        return array('error' => ws_canvas_from_svg_error_text('not_kept'));
+        return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
     }
 
     $doc->by = (object) $by;
 
     if (ws_canvas_doc_json($doc) === '') {
-        return array('error' => ws_canvas_from_svg_error_text('not_kept'));
+        return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
     }
 
     $message = $target['message'];
 
     // Kept only over the version the edit was made against: a save made
     // meanwhile (a person in the Artifact Canvas) is never buried under it.
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, $target['version'])) {
+    $why = '';
+
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, $target['version'], $why)) {
         $newest = pg_file_versions_newest((int) $message['file_id']);
 
         return ($newest && ((int) $newest['version_no'] !== $target['version']))
             ? array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.')
-            : array('error' => 'The canvas could not be saved.');
+            : array('error' => 'The canvas was not changed. ' . pg_image_editor_canvas_layers_why_text($why));
     }
 
     pg_file_versions_prune((int) $message['file_id']);

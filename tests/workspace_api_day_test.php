@@ -56,6 +56,43 @@ function test_ws_api_plan_item_refusal_hands_the_request_over()
 	pg_assert_same(2, $fn->getNumberOfParameters(), 'the routes hand the request over');
 }
 
+// A timed item without an end takes an hour, over midnight too; with a later
+// end day named it ends that day, at the hour after the start's.
+function test_ws_event_end_without_an_end_time_is_an_hour_on()
+{
+	$end = function ($start_day, $end_day, $start_time, $end_time) {
+		$ends_at = ws_event_ends_at($start_day, $end_day, $start_time, $end_time);
+
+		return ($ends_at === false) ? false : date('Y-m-d H:i', $ends_at);
+	};
+
+	pg_assert_same('2026-12-22 16:00', $end('2026-12-22', '2026-12-22', '15:00', ''));
+	pg_assert_same('2026-12-22 10:00', $end('2026-12-22', '2026-12-22', '09:00', null), 'as it was for the morning');
+	pg_assert_same('2026-12-23 00:30', $end('2026-12-22', '2026-12-22', '23:30', ''), 'late in the evening: the next day');
+	pg_assert_same('2026-12-23 00:30', $end('2026-12-22', '2026-12-23', '23:30', ''), 'the next day named: the same end');
+	pg_assert_same('2026-12-24 16:00', $end('2026-12-22', '2026-12-24', '15:00', ''), 'a later day: that day');
+	pg_assert_same('2026-12-21 16:00', $end('2026-12-22', '2026-12-21', '15:00', ''), 'an end day before the start is still before it');
+	pg_assert_same('2026-12-22 10:00', $end('2026-12-22', '2026-12-22', '15:00', '10:00'), 'an end given stands, to be refused');
+	pg_assert_same(false, $end('2026-12-22', '2026-12-22', '25:00', ''), 'a start that is no time');
+}
+
+// The three doors hand the check the same dates and people for the same item.
+function test_ws_event_doors_hand_over_the_same_item()
+{
+	$asked = array('kind' => 'visit', 'title' => 'Fair', 'start_date' => '2026-12-22', 'start_time' => '15:00', 'scope' => 'department', 'department_id' => 0, 'people' => array(3), 'contact_id' => 12);
+
+	foreach (array('15:00', '23:30') as $time) {
+		$route = ws_api_plan_item_input(array('scope' => 'people', 'start_time' => $time, 'people' => array()) + $asked);
+		$kind = ws_ai_wk_plan_data(array('scope' => 'people', 'start_time' => $time, 'people' => array()) + $asked);
+		$ends = function ($data) {
+			return ws_event_ends_at($data['start'], ($data['end'] !== '') ? $data['end'] : $data['start'], $data['start_time'], $data['end_time']);
+		};
+
+		pg_assert_same($ends($route), $ends($kind), 'a start of ' . $time . ' without an end');
+		pg_assert_same(array($route['kind'], $route['scope'], $route['contact_id']), array($kind['kind'], $kind['scope'], $kind['contact_id']));
+	}
+}
+
 // Undated tasks stored as 0000-00-00 sort before every date: asked for
 // "due up to today" alone, they took the day's 50 places and the tasks due
 // today never came.

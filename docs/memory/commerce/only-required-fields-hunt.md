@@ -21,5 +21,5 @@ module: widgets_catalog
 - By code: ERP e-mails (an account's title is required), booking calendar files, product feeds, privacy and support e-mails, returns, reorder, marketplace settings.
 
 ## What was left?
-- Files held by other PRs, as `bug` issues: #18534 product pickers, sold out notices and plain text receipt, #18535 New Invoice order list, #18536 template rows with a label and no value.
+- Files held by other PRs, as `bug` issues: #19281 the quick add list of the cart and Express Order, #18535 New Invoice order list, #18536 template rows with a label and no value.
 - Not looked at: the receipt e-mail in a mail reader, a booking of a service without a person.

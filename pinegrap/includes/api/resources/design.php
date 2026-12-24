@@ -741,6 +741,30 @@ function api_design_pages_create($params) {
 
 	}
 
+	// The design's own header and footer round an empty main. A design whose
+	// pages share none gives a blank page; a dry run says which.
+	$framed = false;
+
+	if (!empty($params['frame'])) {
+
+		if ($copy_from > 0) {
+
+			api_fail_validation(lang('A copied page brings its own header and footer. Send copy_from or frame, not both.'), 'frame');
+
+		}
+
+		$frame_tree = pg_design_frame_tree(pg_design_frame($design_id));
+
+		if ($frame_tree !== null) {
+
+			$tree_json = json_encode($frame_tree);
+
+			$framed = true;
+
+		}
+
+	}
+
 	// When the draft goes on the site and comes off it again. A new page has
 	// no stored times and is not the home page.
 	$times = api_design_times_in($params);
@@ -793,7 +817,8 @@ function api_design_pages_create($params) {
 		'draft'        => true,
 		'publish_at'   => api_time($plan ? $plan['publish_at'] : 0),
 		'unpublish_at' => api_time($plan ? $plan['unpublish_at'] : 0),
-		'copy_from'    => ($copy_from > 0) ? $copy_from : null
+		'copy_from'    => ($copy_from > 0) ? $copy_from : null,
+		'frame'        => $framed
 	));
 
 	$saved = api_design_save_as_owner($design_id, $fields, $owner);

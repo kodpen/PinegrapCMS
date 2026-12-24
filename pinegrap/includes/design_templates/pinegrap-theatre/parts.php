@@ -944,10 +944,10 @@ $genre_card = function ($key) use ($el, $para, $link, $col, $icon, $genres, $que
 // page): the date and the time, the production's title (read through the
 // reference) linking the performance's page, the stage, the access mark
 // and the ticket state. Bound to the Performances form's fields.
-$performance_row = function ($sample_key = 'lh_1') use ($el, $span, $link, $icon, $bind, $performances, $productions, $stages, $ticket_states, $perf_on, $performance_production, $performance_access, $th_production_ref) {
+$performance_row = function ($sample_key = 'lh_1', $tickets = true) use ($el, $span, $link, $icon, $bind, $performances, $productions, $stages, $ticket_states, $perf_on, $performance_production, $performance_access, $th_production_ref) {
     $s = $performances[$sample_key];
     $state = $ticket_states[$s['state']];
-    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom position-relative', lang('Performance Row'), array(
+    return $el('article', 'd-flex flex-column flex-md-row align-items-md-center gap-3 py-3 border-bottom position-relative', lang('Performance Row'), array_merge(array(
         $el('div', 'pth-date flex-shrink-0', lang('Date and Time'), array(
             $span($perf_on($s['weekday'], $s['weeks']), 'd-block fw-bold text-primary', lang('Performance Date'), $bind('perf_date')),
             $span($s['time'], 'd-block small text-body-secondary', lang('Curtain Up'), $bind('perf_time')),
@@ -968,17 +968,19 @@ $performance_row = function ($sample_key = 'lh_1') use ($el, $span, $link, $icon
                 )),
             )),
         )),
+    ), $tickets ? array(
         $el('div', 'flex-shrink-0', lang('Tickets'), array(
             $span($state['title'], 'badge ' . $state['badge'], lang('Ticket State'), $bind('ticket_state')),
         )),
-    ));
+    ) : array()));
 };
 
 // The facts of a performance in one list (its page): the production, the
-// date, the curtain, the stage, the access mark and the ticket state, each
-// bound to the Performances form's field of the same name; the production
-// prints its title through the reference.
-$performance_facts = function ($sample_key = 'lh_1', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $performances, $productions, $stages, $perf_on, $performance_production, $performance_access, $performance_state, $th_production_ref) {
+// date, the curtain, the stage and the access mark, each bound to the
+// Performances form's field of the same name; the production prints its
+// title through the reference. The ticket state is said beside the ticket
+// button, which leaves when the day has passed.
+$performance_facts = function ($sample_key = 'lh_1', $class = 'list-unstyled small mb-0') use ($el, $span, $bind, $performances, $productions, $stages, $perf_on, $performance_production, $performance_access, $th_production_ref) {
     $s = $performances[$sample_key];
     $fact = function ($label, $text, $binding) use ($el, $span) {
         return $el('li', 'd-flex justify-content-between gap-3 py-2 border-bottom', $label, array(
@@ -992,7 +994,6 @@ $performance_facts = function ($sample_key = 'lh_1', $class = 'list-unstyled sma
         $fact(lang('Curtain Up'), $s['time'], $bind('perf_time')),
         $fact(lang('Theatre Stage'), $stages[$productions[$s['production']]['stage']]['title'], $bind('stage')),
         $fact(lang('Access Performance'), $performance_access($sample_key), $bind('access')),
-        $fact(lang('Tickets'), $performance_state($sample_key), $bind('ticket_state')),
     ));
 };
 

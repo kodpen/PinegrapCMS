@@ -99,18 +99,39 @@ function erp_mail_invoice($invoice_id)
 {
     $has_columns = function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'invoice_email');
 
-    $row = db_item("SELECT i.id, i.full_number, i.direction, i.doc_type, i.status, i.issue_date, i.due_date, i.currency,
+    // The language the order was placed in, for the text around the document.
+    $has_language = pg_schema_has('orders', 'legal_acceptance');
+
+    $row = db_item("SELECT i.id, i.order_id, i.full_number, i.direction, i.doc_type, i.status, i.issue_date, i.due_date, i.currency,
             i.grand_total, i.paid_total, i.account_id, i.account_title, i.edoc_provider, i.edoc_status, i.gib_number,
             a.title AS live_account_title, a.email AS account_email,
             (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
                 WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') AS returned_total"
-            . ($has_columns ? ", a.invoice_email, a.invoice_mail" : ", '' AS invoice_email, 1 AS invoice_mail") . "
+            . ($has_columns ? ", a.invoice_email, a.invoice_mail" : ", '' AS invoice_email, 1 AS invoice_mail")
+            . ($has_language ? ", o.legal_acceptance" : ", NULL AS legal_acceptance") . "
         FROM erp_invoices i
-        LEFT JOIN erp_accounts a ON a.id = i.account_id
+        LEFT JOIN erp_accounts a ON a.id = i.account_id"
+            . ($has_language ? "
+        LEFT JOIN orders o ON o.id = i.order_id" : "") . "
         WHERE i.id = '" . (int) $invoice_id . "'
         LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * Runs a builder of the text an invoice is e-mailed with: for an order's
+ * invoice in the language the customer ordered in (pg_order_mail_lang()),
+ * whoever issues or sends it; an invoice without an order keeps the
+ * request's. The document itself stays in the store's language.
+ *
+ * @param array    $invoice  From erp_mail_invoice()
+ * @param callable $build
+ * @return mixed  what the builder returns
+ */
+function erp_mail_invoice_lang($invoice, callable $build)
+{
+    return ((int) ($invoice['order_id'] ?? 0) > 0) ? pg_order_mail_lang($invoice, $build) : $build();
 }
 
 /**
@@ -224,11 +245,13 @@ function erp_mail_default_message($invoice)
  */
 function erp_mail_invoice_defaults($invoice)
 {
-    return array(
-        'to' => erp_mail_invoice_recipient($invoice),
-        'subject' => ORGANIZATION_NAME . ' - ' . erp_mail_invoice_kind($invoice) . ' ' . (string) $invoice['full_number'],
-        'message' => erp_mail_default_message($invoice),
-    );
+    return erp_mail_invoice_lang($invoice, function () use ($invoice) {
+        return array(
+            'to' => erp_mail_invoice_recipient($invoice),
+            'subject' => ORGANIZATION_NAME . ' - ' . erp_mail_invoice_kind($invoice) . ' ' . (string) $invoice['full_number'],
+            'message' => erp_mail_default_message($invoice),
+        );
+    });
 }
 
 /**
@@ -507,6 +530,10 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         return $fail($attachment['error']);
     }
 
+    $body = erp_mail_invoice_lang($invoice, function () use ($invoice, $message) {
+        return erp_mail_invoice_html($invoice, $message);
+    });
+
     $sent = email(array(
         'to' => $addresses['addresses'],
         'from_name' => ORGANIZATION_NAME,
@@ -514,7 +541,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
         'reply_to' => $sender,
         'subject' => $subject,
         'format' => 'html',
-        'body' => erp_mail_invoice_html($invoice, $message),
+        'body' => $body,
         'type' => 'system',
         'attachments' => array(
             array('name' => $attachment['name'], 'content' => $attachment['content'], 'type' => $attachment['type']),

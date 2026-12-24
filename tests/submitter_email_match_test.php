@@ -51,13 +51,14 @@ function test_submitter_email_match_endpoints_use_helper()
 
 // Every reader that ties a record to the member by address asks whether the
 // account has proven it: the count is the submitter check plus the watcher
-// lookups of the file, and none reads the stored address on its own.
+// lookups of the file (in get_file.php also the visitor a classic list's
+// filters compare with), and none reads the stored address on its own.
 function test_submitter_email_match_readers_ask_proven_address()
 {
 	$proven = '/pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)/';
 	$files = array(
 		'includes/forms/submitted_form_form.php' => 2,
-		'get_file.php' => 6,
+		'get_file.php' => 7,
 		'add_comment.php' => 2,
 		'add_or_remove_watcher.php' => 6,
 		'get_form_list_view.php' => 2,

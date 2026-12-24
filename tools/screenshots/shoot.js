@@ -14,7 +14,7 @@
  *   --out=DIR        output folder (default: $TMPDIR/pinegrap-screenshots)
  *   --base=URL       instance (default: http://127.0.0.1:8000)
  *   --user=NAME      panel user (default: the administrator setup_sandbox.sh makes)
- *   --password=PASS  (default: sandbox-admin)
+ *   --password=PASS  (default: Sandbox-Only-2026)
  *   --only=a,b       only these screen names
  *   --theme=light|dark       one colour scheme only
  *   --viewport=wide|tablet|phone    one viewport only

@@ -223,3 +223,16 @@ function pg_order_receipt_frequency_line($frequency, $email)
 
     return '<div>' . h(lang('Frequency')) . ': ' . h(lang((string) $frequency)) . '</div>';
 }
+
+/**
+ * The texts of one line of the plain-text receipt, joined by commas. An
+ * empty one (a recurring product without a payment period) leaves no comma
+ * behind. Pure.
+ *
+ * @param array $parts
+ * @return string
+ */
+function pg_order_receipt_plain_parts(array $parts)
+{
+    return implode(', ', array_filter(array_map('strval', $parts), 'strlen'));
+}

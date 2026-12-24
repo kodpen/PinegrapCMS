@@ -362,6 +362,8 @@ function pg_settings_categories()
                 'stock_location_address' => 1,
                 'stock_location_order' => 1,
                 'stock_location_enabled' => 1,
+                'stock_location_left' => 1,
+                'stock_location_off' => 1,
             ),
         ),
 

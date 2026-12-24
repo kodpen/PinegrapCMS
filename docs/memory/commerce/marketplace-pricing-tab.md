@@ -15,6 +15,7 @@ module: marketplace_pricing_settings
 
 ## When are the prices sent again?
 - When a save moves a price: any rule's percent, fixed or rounding, a rule added or removed, the margin (the floor), Try first switched to or from sending (`mp_pricing_settings_changed()`; #11768), or Grow while winning's limit changed while the robot sends (2026-12-12). Not the step, nor the limit under Try first. Only for an active account that sends prices.
+- When its exchange rate moves (`rate-jumps-overnight-hunt.md`).
 - The request only marks the account in `data/temp/mp_pricing_requeue.json`; the general job (`job.php`, `mp_pricing_requeue_run()`) queues its active listings 500 a statement, five seconds a tick, skipping one a not yet taken row waits for. The drawer says "Prices are sent again in the background."
 - A second change during a pass starts the account over (`mp_pricing_requeue_step()` keeps a newer mark). The marketplace job (`api_sync_job.php`) is not touched.
 
@@ -27,7 +28,7 @@ module: marketplace_pricing_settings
 - `mp_pricing_product_price()` sends `marketplace_price_state.own_price` as typed, before any rule and without the floor; the account's own prices are read once a request (`mp_pricing_account_own_prices()`). `mp_product_row()` marks it `price_own`, and the price history row is source `panel` (`mp_sync_record_channel_prices()`).
 
 ## What is tested?
-- `tests/marketplace_pricing_settings_test.php`: parsing, units, defaults, refusals, the price-moving check, the requeue state, strategies, own price, `mp_pricing_step()`.
+- `tests/marketplace_pricing_settings_test.php`: parsing, refusals, the requeue state, own price.
 
 ## How is the step's unit kept? (architect, 2026-11-20, agent channel message 11005)
 - `marketplace_price_rules.step_unit` TINYINT (step 11.0.261), read on the account's row: 0 `step` is minor units, 1 hundredths of a percent. Decision: `workflow/decisions-made-schema-39.md`.

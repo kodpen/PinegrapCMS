@@ -17,4 +17,4 @@ A semantic text tag (span, p, div…) becomes `<time>` with `datetime` (ISO) and
 Like `__comment_date`: while the page's show-date setting (`pg_comments_show_date`) is off. Recent-comments mode lists it among the tokens it does not fill.
 
 ## What does Share do on a phone?
-The Share link (`comment_share`) calls `navigator.share({title, url})` where the browser has it (phones, some desktops) and falls back to copying the link (the "Link copied." note, or a prompt). A dismissed share sheet does nothing.
+The Share link (`comment_share`) calls `navigator.share({title, url})` where the browser has it (phones, some desktops) and falls back to copying the link (the "Link copied." note, or a prompt). A dismissed share sheet (`AbortError`) does nothing; a refused one, as in an app's own browser, copies the link.

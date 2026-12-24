@@ -760,7 +760,7 @@ function test_privacy_erase_deletes_unproven_requests()
 	pg_assert_same('(received_at > 0)', pg_privacy_erase_tables()['privacy_requests']['where'], 'proven rows are the request entry\'s');
 	pg_assert_contains("\$where = '(' . \$where . ') AND ' . \$spec['where'];", pg_test_function_source('pg_privacy_erase_run'), 'an entry narrows its rows');
 	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $unproven, 'unproven rows deleted');
-	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope)", $unproven, 'found as the entry finds them');
+	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope, 'privacy_requests')", $unproven, 'found as the entry finds them');
 	pg_assert_true(strpos($erase, '_pg_privacy_erase_unproven_requests($scope);') > strpos($erase, 'pg_privacy_erase_run($scope, true)'), 'on the apply only');
 }
 

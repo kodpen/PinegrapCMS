@@ -18,6 +18,14 @@
 # pin here and regenerating both baselines in the same pull request.
 #
 # Usage:  bash tools/static_analysis.sh [phpstan|phpcompat]   (default: both)
+#         bash tools/static_analysis.sh [phpstan|phpcompat] --files=<list>
+#         bash tools/static_analysis.sh [phpstan|phpcompat] <file.php>...
+#             analyses these files alone, named from the repository root (one
+#             a line in the list), as CI does on a pull request
+#             (tools/ci_changed_files.php). The rest of the tree is only read
+#             for its functions and classes, and its baseline entries do not
+#             count. Files the full run leaves out are left out; when none is
+#             left there is nothing to do and the exit is 0.
 #         bash tools/static_analysis.sh --generate-baseline [phpstan|phpcompat]
 #             rewrites the baseline(s) from the tree as it is: after a fix,
 #             so that they shrink; never to let a new finding through.
@@ -46,12 +54,18 @@ cd "$(dirname "$0")/.." || exit 1
 
 generate=0
 checks=()
+named=0
+files=()
+list=""
 
 for argument in "$@"; do
 	case "$argument" in
 		--generate-baseline) generate=1 ;;
 		phpstan|phpcompat) checks+=("$argument") ;;
-		*) echo "Unknown argument: $argument (phpstan, phpcompat, --generate-baseline)" >&2; exit 1 ;;
+		--files=*) named=1; list="${argument#--files=}" ;;
+		-*) echo "Unknown argument: $argument (phpstan, phpcompat, --files=<list>, --generate-baseline)" >&2; exit 1 ;;
+		*.php) named=1; files+=("$argument") ;;
+		*) echo "Unknown argument: $argument (phpstan, phpcompat, a .php file, --files=<list>, --generate-baseline)" >&2; exit 1 ;;
 	esac
 done
 
@@ -68,6 +82,45 @@ else
 fi
 
 mkdir -p "$cache" || exit 1
+
+# The files to analyse, without those the full run leaves out, in $names.
+if [ "$named" -eq 1 ]; then
+	if [ "$generate" -eq 1 ]; then
+		echo "A baseline is written from the whole tree: --generate-baseline takes no files." >&2
+		exit 1
+	fi
+
+	names="$cache/files.$$"
+	trap 'rm -f "$names" "$names.all" "$names.neon"' EXIT
+
+	{
+		if [ "${#files[@]}" -gt 0 ]; then
+			printf '%s\n' "${files[@]}"
+		fi
+
+		if [ -n "$list" ]; then
+			cat -- "$list" || exit 1
+		fi
+	} > "$names.all" || { echo "Could not read the list of files." >&2; exit 1; }
+
+	php tools/ci_changed_files.php "--analysed=$names.all" > "$names" || exit 1
+
+	files=()
+
+	while IFS= read -r file; do
+		if [ ! -f "$file" ]; then
+			echo "$file does not exist (names are read from the repository root)." >&2
+			exit 1
+		fi
+
+		files+=("$file")
+	done < "$names"
+
+	if [ "${#files[@]}" -eq 0 ]; then
+		echo "No file to analyse."
+		exit 0
+	fi
+fi
 
 sha256_of () {
 	if command -v sha256sum > /dev/null 2>&1; then
@@ -143,11 +196,21 @@ run_phpstan () {
 		format="github"
 	fi
 
-	php "$cache/$phar" analyse -c tools/phpstan.neon --memory-limit=3G --no-progress --error-format="$format"
+	# With files named, a configuration that leaves the others out of the
+	# analysis; PHPStan still reads their functions and classes.
+	local config="tools/phpstan.neon"
+
+	if [ "$named" -eq 1 ]; then
+		config="$names.neon"
+		php tools/ci_changed_files.php "--phpstan=$names" > "$config" || return 1
+	fi
+
+	php "$cache/$phar" analyse -c "$config" --memory-limit=3G --no-progress --error-format="$format"
 }
 
 run_phpcompat () {
 	local phar="phpcs-$PHPCS_VERSION.phar" report="$cache/phpcs-report.json" status=0
+	local only=() compare=()
 
 	fetch_phar "$phar" "$PHPCS_SHA256" \
 		"https://github.com/PHPCSStandards/PHP_CodeSniffer/releases/download/$PHPCS_VERSION/phpcs.phar" \
@@ -157,11 +220,16 @@ run_phpcompat () {
 
 	rm -f "$report"
 
+	if [ "$named" -eq 1 ]; then
+		only=("--file-list=$names")
+		compare=("--files=$names")
+	fi
+
 	# phpcs exits 2 whenever it finds anything, baseline or not; the report
 	# decides. 16 and up is phpcs itself failing (ruleset or processing).
 	php "$cache/$phar" --standard=tools/phpcs.xml -q \
 		--runtime-set installed_paths "$cache/phpcompatibility,$cache/phpcsutils" \
-		--report=json --report-file="$report" || status=$?
+		--report=json --report-file="$report" ${only[@]+"${only[@]}"} || status=$?
 
 	if [ "$status" -ge 16 ]; then
 		echo "phpcs could not run (exit $status)." >&2
@@ -173,7 +241,7 @@ run_phpcompat () {
 		return
 	fi
 
-	php tools/check_php_compat.php "$report"
+	php tools/check_php_compat.php "$report" ${compare[@]+"${compare[@]}"}
 }
 
 failed=0

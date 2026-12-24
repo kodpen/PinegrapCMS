@@ -278,6 +278,8 @@ function get_cross_sell_items($request) {
 
     $count = 0;
 
+    pg_market_prices_read($ordered_together_products);
+
     // Loop through ordered-together products in order to determine which items are valid.
     foreach ($ordered_together_products as $product) {
 

@@ -23,7 +23,7 @@ description: How the human tester's task description and its items are written (
 
 ## What limits it?
 - The site takes a task description of at most 8,000 characters, items included: a longer one is refused with 422. Twelve to fourteen items of 400 to 520 characters fit.
-- A `PATCH /workspace/tasks/{id}` of the title, dates and description of a task with no tick keeps its items' count, status and cover. A task with ticks is never rewritten: her ticks are her record.
-- Button names come from the panel's Turkish labels as known when written; an item is not clicked through on the test site first, so a label that does not match comes back as her comment.
+- A change of the title, dates and description of a task with no tick (`POST /workspace/tasks/{id}`; `dry_run` goes in the address as `?dry_run=true`, in the body it is refused as an unknown field) keeps its items' count, status and cover. A task with ticks is never rewritten: her ticks are her record.
+- Every item is walked on the test site with the screen open before it is written: until 2026-12-23 they were not, and G-32 to G-35 came back with labels and steps that did not match. What could not be walked (the browser's full screen, an assistant's answer) is said in a note on the task.
 
 Related: docs/memory/workflow/human-tester-task-list.md, docs/memory/workflow/human-tester.md

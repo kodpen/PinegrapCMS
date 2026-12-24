@@ -9,7 +9,7 @@ module: order_ship_mark
 - A basket was taken until PR #12557: the call wrote its parcels and, with `notify`, mailed its owner that an order never placed had shipped. View Order draws no shipping fields for it and "Mark Shipped Selected" skips it.
 
 ## What does customer_notice say?
-- On the answer (`OrderShipment`) and on a dry run's detail, from `api_orders_ship_notice()`: `not_requested` unless `notify` is true; `marketplace` for a marketplace order (`pg_order_cancellation_mails_customer()`); else by `pg_order_shipped_mail_status()`: `email` (ready), `flow`, `none` (no shipping e-mail set up).
+- On the answer (`OrderShipment`) and on a dry run's detail, from `api_orders_ship_notice()`: `not_requested` unless `notify` is true; `marketplace` for a marketplace order (`pg_order_cancellation_mails_customer()`); else by `pg_order_shipped_mail_status()`: `email` (ready), `flow`, `none` (no shipping e-mail set up, or the order has no address to send it to: `pg_order_ship_mail_address()`).
 - The same states as View Order's line under "Mark as shipped" (`commerce/order-mark-shipped.md`), so a client can say whether the customer was told.
 
 ## Does a repeated call mail again?

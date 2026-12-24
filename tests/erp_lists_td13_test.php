@@ -45,7 +45,12 @@ function test_erp_lists_td13_printed()
 		pg_assert_false(strpos($source, 'class="chart') !== false, $file . ': no DataTables table left');
 		pg_assert_false(strpos($source, 'btn-data-control') !== false, $file . ': the name opens the record, no View/Edit button');
 		pg_assert_contains("pg_list_state('" . $list . "'", $source, $file . ': sort kept under its list name');
-		pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file . ': search box');
+
+		// The register's box asks the database (erp_invoice_search_test.php).
+		if ($list !== 'erp_invoices') {
+			pg_assert_contains("pg_list_table_search_box('" . $list . "')", $source, $file . ': search box');
+		}
+
 		pg_assert_contains('data-pg-open>', $source, $file . ': the name opens the record');
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ': driver loaded');
 	}

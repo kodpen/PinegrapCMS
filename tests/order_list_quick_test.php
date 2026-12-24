@@ -64,6 +64,12 @@ function _order_list_quick_samples()
 		20 => $order('complete', 'Credit/Debit Card', 0, 1000, array(201 => $address($none, $none, array($line(1, 0)))), 'pi_3PqXyZ'),
 		21 => $order('complete', 'Credit/Debit Card', 0, 1000, array(211 => $address($none, $none, array($line(1, 0)))), 'ch_1'),
 		22 => $order('complete', 'Credit/Debit Card', 0, 1000, array(221 => $address($none, $none, array($line(1, 0)))), null),
+		23 => $order('complete', 'Offline Payment', 0, 1000, array(231 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('R23' => 'returned')))),
+		24 => $order('complete', 'Credit/Debit Card', 1, 1000, array(
+			241 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('R24' => 'returned')),
+			242 => $address('2026-11-10', '2026-11-12', array($line(1, 1)), array('D24' => 'delivered')),
+		)),
+		25 => $order('complete', 'Credit/Debit Card', 1, 1000, array(251 => $address('2026-11-10', '2026-11-12', array($line(2, 2)), array('R25' => 'returned', 'N25' => 'delivered')))),
 	);
 }
 
@@ -100,7 +106,7 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 		$begun = false;
 
 		foreach ($addresses as $address) {
-			if (in_array(pg_order_view_address_shipping($address, $today), array('shipped', 'delivered'), true)) {
+			if (in_array(pg_order_view_address_shipping($address, $today), array('shipped', 'delivered', 'returned'), true)) {
 				$begun = true;
 			}
 		}
@@ -113,7 +119,7 @@ function _order_list_quick_by_rule(array $orders, $today, $status_ready)
 		if (in_array($order['status'], array('complete', 'exported'), true) && !$awaiting && $addresses && !$begun) {
 			$codes[] = 'to_ship';
 		}
-		if (($pills['shipping'] !== null) && ($pills['shipping'][0] === lang('Shipped'))) {
+		if (($pills['shipping'] !== null) && in_array($pills['shipping'][0], array(lang('Shipped'), lang('Returned to sender')), true)) {
 			$codes[] = 'shipped';
 		}
 		if (($pills['shipping'] !== null) && ($pills['shipping'][0] === lang('Delivered'))) {
@@ -232,6 +238,9 @@ function test_order_list_quick_sql_keeps_what_the_pills_say()
 	pg_assert_same(array('awaiting_payment'), $by_rule[20], 'a Stripe payment still processing awaits payment');
 	pg_assert_same(array('to_ship'), $by_rule[21], 'an older card order with paid_at 0 is not unpaid');
 	pg_assert_same(array('to_ship'), $by_rule[22], 'nor one without a transaction id');
+	pg_assert_same(array('awaiting_payment', 'shipped'), $by_rule[23], 'a parcel that came back is not delivered, whatever the estimate said');
+	pg_assert_same(array('shipped'), $by_rule[24], 'one address returned, one delivered: not delivered');
+	pg_assert_same(array('delivered'), $by_rule[25], 'a parcel sent again keeps the dates\' rule');
 	pg_assert_same(array('shipped'), $by_rule[18], 'an unknown parcel status reads as created: shipped');
 }
 

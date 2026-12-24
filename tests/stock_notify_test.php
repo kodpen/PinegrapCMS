@@ -334,7 +334,7 @@ function test_stock_notify_outside_the_module()
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
 	pg_assert_contains("\$sections['stock_notify']", $collect, 'filled by the export');
-	pg_assert_contains("_pg_privacy_export_in('stock_notify.email_address', \$emails)", $collect, 'by the address typed');
+	pg_assert_contains("pg_privacy_address_where('stock_notify', 'email_address', \$emails, \$meant, 'stock_notify.')", $collect, 'by the address typed');
 	pg_assert_contains("_pg_privacy_export_in('stock_notify.user_id', \$user_ids)", $collect, 'by the account');
 }
 

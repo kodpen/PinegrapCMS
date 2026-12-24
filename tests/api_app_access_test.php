@@ -251,7 +251,11 @@ function test_api_app_access_hooks_blocked()
 		array(array('status' => 'active', 'expires_at' => $now - 1), 'expired'),
 		array(array('status' => 'disabled', 'expires_at' => 0), 'off'),
 		array(array('status' => 'disabled', 'expires_at' => $now - 1), 'expired'),
-		array(array('status' => 'revoked', 'expires_at' => '0'), 'off')
+		array(array('status' => 'revoked', 'expires_at' => '0'), 'off'),
+		array(array('status' => 'active', 'expires_at' => 0, 'kind' => 'server', 'owner_username' => 'ayse', 'owner_disabled_at' => 5), 'owner'),
+		array(array('status' => 'active', 'expires_at' => 0, 'kind' => 'server', 'owner_username' => null), 'owner'),
+		array(array('status' => 'disabled', 'expires_at' => 0, 'kind' => 'server', 'owner_username' => null), 'off'),
+		array(array('id' => 9, 'status' => 'active', 'expires_at' => 0, 'kind' => 'oauth', 'owner_username' => null), '')
 	);
 
 	foreach ($cases as $i => $case) {
@@ -260,9 +264,34 @@ function test_api_app_access_hooks_blocked()
 
 		pg_assert_same($case[1], $reason, 'case ' . $i);
 
-		$usable = is_array($case[0]) && api_webhook_app_usable($case[0]['status'], $case[0]['expires_at'], $now);
+		$usable = is_array($case[0]) && api_webhook_app_usable($case[0], $now);
 
 		pg_assert_same($usable, ($reason === ''), 'case ' . $i . ' agrees with the dispatcher');
+	}
+}
+
+// The columns the state is told from are read by every query that asks it:
+// one left out would read as an available owner.
+function test_api_app_access_state_columns()
+{
+	$columns = api_app_state_columns('app_');
+
+	foreach (array('app_status', 'app_expires_at', 'app_kind', 'app_owner_username', 'app_owner_disabled_at') as $name) {
+		pg_assert_contains(' AS ' . $name, $columns);
+	}
+
+	pg_assert_contains('LEFT JOIN user ON', api_app_state_join(), 'an application without an owner row is kept');
+	pg_assert_same(
+		array('status' => 'active', 'expires_at' => '0', 'kind' => 'server', 'owner_username' => null, 'owner_disabled_at' => null),
+		api_app_state_row(array('id' => 7, 'status' => 'failing', 'app_status' => 'active', 'app_expires_at' => '0', 'app_kind' => 'server', 'app_owner_username' => null, 'app_owner_disabled_at' => null), 'app_')
+	);
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+
+	pg_assert_same(2, substr_count($screen, 'api_app_state_join()'), 'the refusal of Send again and the site-wide card read the owner');
+
+	foreach (array('messages', 'app_commands', 'app_handles') as $file) {
+		pg_assert_contains('api_app_state_join()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'), $file . ' reads the owner');
 	}
 }
 

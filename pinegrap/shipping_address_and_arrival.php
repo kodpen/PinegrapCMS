@@ -459,9 +459,9 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
 
                 $delivery_date = $response['delivery_date'];
 
-                // If a delivery date was found, and it is before or on the arrival date, then there
-                // is at least one valid shipping method.
-                if ($delivery_date and $delivery_date <= $arrival_date) {
+                // If a delivery date was found, and it is before or on the arrival date, and a
+                // pickup place is open that day, then there is at least one valid shipping method.
+                if ($delivery_date and $delivery_date <= $arrival_date and !pg_stock_pickup_closed_on($shipping_method_id, $arrival_date)) {
                     $valid_shipping_methods_exist = true;
                     break;
                 }

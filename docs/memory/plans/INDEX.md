@@ -36,7 +36,8 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
-- base-currency-move.md: Plan (owner 2026-12-23): a shop that has sold moves to a new base currency; old orders keep theirs, balances, ERP base figures, prices and settings are converted; the job first, its door last; BC1-BC7
+- booking-move-hand-over-look.md: How the "Move or hand over" step of Edit Booking is put together (plan booking-move-hand-over, BM1): the button, the choices as on New booking, the mail's tick, the answers
+- booking-move-hand-over.md: Plan (owner 2026-12-23, poll 402): the shop moves one booking in time or hands it to another staff member on Edit Booking, number and deposit kept; API, MCP, assistants; steps BM1-BM3
 - canvas-drawing-quality-recipe.md: How the trial scenes get their soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; what CQ9 writes into the drawing guide
 - canvas-drawing-quality-steps-2.md: CQ5-CQ8 of plans/canvas-drawing-quality.md: "Take the words out" in the Artifact Canvas, pictures inside an imported SVG, a saved record's pictures, a picture with words into Files by the API
 - canvas-drawing-quality-steps-3.md: CQ9-CQ11 of plans/canvas-drawing-quality.md: the drawing guide's Illustration part and an add that takes the looks, kerning and weights of a text layer, the font of words left in a drawing
@@ -133,6 +134,9 @@
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
 - subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
+- task-fields-on-cards-look.md: Plan task-fields-on-cards, how each part is put together: a field's badge by type, the row on list lines and the task card message, the window, the filter, a column's add line
+- task-fields-on-cards-steps.md: Plan task-fields-on-cards, what each step TC1-TC6 changes: the limits, the reads that carry a task's card parts, the files and functions, the tests, the memory each corrects
+- task-fields-on-cards.md: Plan (owner 2026-12-23): a channel's task fields show on every card and row of a task as badges, no limit of two, 50 fields a channel; steps TC1-TC7; details in its -steps and -look files
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps
 - template-second-round-templates-1.md: Review behind plan template-second-round, templates hello to architecture: buttons with a fixed corner, share of home colours that follow the palette, feature candidates of each

@@ -53,7 +53,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%')";
+        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('phone'), $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -1152,14 +1152,14 @@ function erp_account_data_filled_from_contact($data, $contact_id, &$left_out = '
 /**
  * Contacts matching what was typed, for the account form's search box.
  *
- * Names and companies are searched, and e-mail addresses too when $scope is
- * 'all'; each hit says which account it is already linked to, so the form can
+ * Names and companies are searched, and e-mail addresses and phone numbers
+ * too when $scope is 'all'; each hit says which account it is already linked to, so the form can
  * say so before the operator picks a contact that belongs to another card.
  *
  * @param string $query
  * @param int    $limit
  * @param string $scope  erp_contact_search_scope()
- * @return array  Rows: id, name, company, account_id; with 'all' also email, city
+ * @return array  Rows: id, name, company, account_id; with 'all' also email, phone, city
  */
 function erp_contact_search($query, $limit = 15, $scope = 'names')
 {
@@ -1174,14 +1174,14 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
     $like = escape(escape_like(mb_substr($query, 0, 100)));
     $limit = max(1, min(50, (int) $limit));
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.business_city, c.business_state, c.business_country," : "") . "
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($all ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" : "") . "
+            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 
@@ -1202,6 +1202,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
         if ($all) {
             $place = erp_address_from_checkout((string) $row['business_city'], (string) $row['business_state'], (string) $row['business_country']);
             $result['email'] = trim((string) $row['email_address']);
+            $result['phone'] = pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $query);
             $result['city'] = $place['city'];
         }
 
@@ -1216,7 +1217,8 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
  * searches, lists or reads a contact for the screen asks this.
  *
  * all    with the contacts right (validate_contacts_access()): names,
- *        companies and e-mail addresses, answered with the details
+ *        companies, e-mail addresses and phone numbers, answered with the
+ *        details
  * names  an ERP clerk without it: names and companies, nothing else
  * none   the read-only accountant, who cannot link a contact, and anybody
  *        without the ERP right

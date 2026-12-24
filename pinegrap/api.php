@@ -229,6 +229,10 @@ respond(array(
 
 function respond($response)
 {
+    // A file this request took out of the public leaves Cloudflare's cache
+    // too, and the answer says so.
+    $response = pg_cloudflare_files_answer($response);
+
     echo pg_panel_answer_json($response);
     exit;
 }

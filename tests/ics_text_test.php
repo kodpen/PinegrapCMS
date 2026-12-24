@@ -33,7 +33,7 @@ function ics_text_test_files($name, $place, $about)
 			'location'            => $place,
 			'name'                => $name,
 			'short_description'   => $about,
-		), 'example.com', 'Etkinlikler', ''),
+		), 'example.com', 'Etkinlikler', '', array(), 1791892800),
 		'booking' => pg_booking_ics(array(
 			'id'           => 42,
 			'start_at'     => 1793343600,
@@ -99,7 +99,7 @@ function test_ics_text_valid_text_is_written_as_before()
 	pg_assert_same($description, ics_text_test_property($files['workspace'], 'DESCRIPTION'));
 
 	// The whole files, their other lines included.
-	pg_assert_same('cd5bc5f9a7d962885d0de51a3e0ce39604980f06', sha1($files['site event']), 'site event: ' . $files['site event']);
+	pg_assert_same('70fe3c3d1865a939c6523cc0401ce7192679f793', sha1($files['site event']), 'site event: ' . $files['site event']);
 	pg_assert_same('21ca9d90bfda9d29b16335c77d3e4120157063b3', sha1($files['booking']), 'booking: ' . $files['booking']);
 	pg_assert_same('a33b9f89d9a4b2caf29884676242c109aab2a46c', sha1($files['workspace']), 'workspace: ' . $files['workspace']);
 }

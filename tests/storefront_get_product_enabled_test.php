@@ -24,10 +24,11 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Runs pg_panel_get_product() for product 7 in a fresh PHP, the database
 // answering $row for the product read and $discounts (product id => price
-// in cents) for the offers. Returns the decoded answer plus the queries,
+// in cents) for the offers, $shown the visitor's market prices (empty in no
+// market). Returns the decoded answer plus the queries,
 // array('error' => output) on a crash, or null when PHP cannot be started
 // again.
-function storefront_get_product_run($row, $discounts = array())
+function storefront_get_product_run($row, $discounts = array(), $shown = array())
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -64,6 +65,9 @@ function pg_product_oos_notice($product) { return ''; }
 function pg_product_store_name($short_description, $name) { return trim((string) $short_description) !== '' ? $short_description : $name; }
 function encode_json($value) { return json_encode($value); }
 function pg_product_preorder_ready() { return false; }
+function pg_product_price_shown($id, $base, $offer = null) { return $GLOBALS['shown'] ?: array('list' => $base, 'price' => ($offer === null) ? $base : $offer, 'market' => false); }
+function pg_shown_money($minor, $symbol) { return pg_visitor_money($minor / 100, $symbol); }
+function pg_shown_price_block($list, $price, $symbol) { return _pg_format_price_with_discount($list, $price, $symbol); }
 function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
 function pg_preorder_today() { return '2026-12-04'; }
 function pg_preorder_variant_fields($product, $today) { return array('preorder' => '0', 'preorder_date' => '', 'preorder_label' => ''); }
@@ -85,6 +89,7 @@ PHP;
 		. "define('FILE_DIRECTORY_PATH', PG_FUNCTIONS_DIR . '/data/files');\n"
 		. '$GLOBALS[\'row\'] = ' . var_export($row, true) . ";\n"
 		. '$GLOBALS[\'discounts\'] = ' . var_export($discounts, true) . ";\n"
+		. '$GLOBALS[\'shown\'] = ' . var_export($shown, true) . ";\n"
 		. '$handler = ' . var_export($handler, true) . ";\n"
 		. $script . "\n");
 
@@ -164,6 +169,26 @@ function test_storefront_get_product_sends_the_price_block()
 	pg_assert_same('block:12990:9990:$', $run['answer']['product']['price_block_html'], 'the block of the offer');
 	pg_assert_same('$99.9', $run['answer']['product']['price_formatted'], 'the amount, as before');
 	pg_assert_same('1', $run['answer']['product']['has_discount']);
+}
+
+// In a market the texts name the market's prices; the figures stay the base
+// ones.
+function test_storefront_get_product_names_the_market_price()
+{
+	$run = storefront_get_product_run(storefront_get_product_row('1'), array(7 => 10392), array('list' => 12000, 'price' => 9000, 'market' => true));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	$product = $run['answer']['product'];
+	pg_assert_same('$90', $product['price_formatted']);
+	pg_assert_same('$120', $product['original_price_formatted']);
+	pg_assert_same('$30', $product['discount_amount_formatted']);
+	pg_assert_same('25', $product['discount_percent']);
+	pg_assert_same('block:12000:9000:$', $product['price_block_html']);
+	pg_assert_same(10392, $product['price_cents'], 'the figure is the base one');
 }
 
 // A product saved with only its Product ID / SKU gives its pictures that
