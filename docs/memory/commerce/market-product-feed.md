@@ -1,6 +1,6 @@
 ---
 name: market-product-feed
-description: The product feeds priced in a market (PR #12291): the "Prices in" field, config.product_feeds market_id, the fixed or converted price, the offer's saving, the no_market build error
+description: The product feeds priced in a market (PR #12291): the "Prices in" field, market_id, the fixed or converted price, the cart's own sale price and its last day, the no_market build error
 module: product_feeds
 ---
 
@@ -12,11 +12,17 @@ module: product_feeds
 ## Which price goes in?
 - The currency is the market's (`pg_product_feed_market_for()`: rate from `currencies.exchange_rate`, 1 for a market in the base currency).
 - Price: the product's fixed price in the market (`market_prices`, read per chunk), else the base price at the rate rounded by the market's rule (`pg_market_price_minor()`), as the cart charges (`market-prices.md`).
-- Sale price: the guest offer's saving (base price − offer price) converted at the rate with `round()`, as the cart converts an offer's amount, taken off the market price; kept only above 0 and below the price (`pg_product_feed_market_prices()`). A percentage offer in the cart may differ from this by a few cents.
+- Sale price: what the cart charges with the best offer everybody gets, by the cart's own rule (`pg_market_product_price_for()`, `market-price-on-pages.md`): a percentage is taken off the market's price, an amount is converted at the rate and then taken off. Kept only above 0 and below the price.
+- Which offer is the best is worked out in the market, so it can be another one than in the base currency; the sale's last day is that offer's.
+- The daily build and the Merchant Center push price a product through one function, so the fetched file and the push name the same price and dates.
+- A feed in no market keeps the base figures of `get_discounted_product_prices(false)`.
 - A product whose base price is 0 is still skipped as `no_price`, even with a fixed price.
 
 ## What if the market cannot price?
 - A chosen market that is no longer enabled, or whose currency has no rate above 0: the build fails with `no_market` ("The market the feeds are priced in is switched off or its currency has no exchange rate."), and the file built before keeps being served. Base prices are never published under the market's currency.
+
+## What was wrong with the sale price?
+- The base price's saving was converted and taken off the market's price, so a percentage missed on a fixed or a rounded price (#18974): base 100.10, rate 0.90, fixed 120.00, 20% off gave 101.98 in the feed and 96.00 in the cart. Google compares the feed with the page and the checkout, and turns such a product down.
 
 ## Tests?
 - `tests/market_invoice_feed_test.php`; the feed's other rules: `product-feeds.md`.
