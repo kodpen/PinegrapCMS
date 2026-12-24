@@ -12,6 +12,7 @@ description: Where a recipient's shipping cost is worked out (five copies of one
 
 ## Which zone is charged?
 - `ship_tos.zone_id`, written by `shipping_method.php` and `express_order.php` from `check_shipping_method()`; 0 / empty for a method forced onto the destination when no method serves every product, which has no zone rates.
+- Where several zones cover the address and every product allows them, the first in the address's order that the method serves: `get_valid_zones()` keeps the order of `get_valid_zones_for_destination()` (oldest zone first within a level), through `pg_shipping_zones_shared()`. Before, it followed the first product's zone rows, so giving a product its zones back in another order changed the price (#19242).
 - A listing starts every method from no zone rates, so a forced method listed after a zoned one never shows that zone's rates (`get_shipping_methods()`, and `get_shipping_method.php` since the shipping rates hunt).
 
 ## What does the cart's Checkout button re-check?
