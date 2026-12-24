@@ -34,7 +34,7 @@ function ws_task_field_api_routes()
     $types = implode(', ', array_keys(ws_task_field_types()));
     $name = array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'The field\'s name, 120 characters at most; another field of the channel may not carry it (409 name_taken, case not counted).');
     $options = array('name' => 'options', 'in' => 'body', 'type' => 'object', 'description' => 'What the type takes, as a workflow table column of the type: number {decimals 0-6}; money {currency, three capitals or empty for the site\'s; decimals 0-3, how many minor units make one}; date {time, true to keep a time of day}; status {choices, 1-50 of {key, label, color}}. text, person and checkbox take none. On a change the options sent are laid over the field\'s.');
-    $on_card = array('name' => 'on_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Shown on the task\'s card on the Board; ' . WS_TASK_FIELDS_ON_CARD_MAX . ' fields of a channel at most (409 card_full).');
+    $on_card = array('name' => 'on_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Shown wherever the task is drawn as a card or a row, and given in the task\'s field_line; as many fields as wanted. A new field starts with it: send false to make one that does not show.');
     $errors = 'Who may change the channel\'s settings manages its fields (403 forbidden otherwise); a channel the owner does not read is 404. A refused value answers 422 validation_failed naming the field; a channel at ' . WS_TASK_FIELDS_MAX . ' fields is 409 limit_reached.';
 
     $add_name = array('required' => true) + $name;
@@ -50,7 +50,7 @@ function ws_task_field_api_routes()
             'handler'     => 'ws_api_task_fields_list',
             'returns'     => array('list' => 'WorkspaceTaskField'),
             'summary'     => 'A channel\'s task fields',
-            'description' => 'The fields a channel defines for its tasks, in their order, ' . WS_TASK_FIELDS_MAX . ' at most, all in one page. A task\'s values are fields on GET /workspace/tasks/{id}, an object by field id. A channel the owner does not read is 404.',
+            'description' => 'The fields a channel defines for its tasks, in their order, ' . WS_TASK_FIELDS_MAX . ' at most, all in one page. A task\'s values are fields on GET /workspace/tasks/{id}, an object by field id; field_line there has the ones marked on_card that hold a value, in this order, as the card reads them. A channel the owner does not read is 404.',
             'params'      => array($id),
         ),
 
@@ -123,6 +123,34 @@ function ws_api_task_field_schema()
         'on_card'    => 'boolean',
         'position'   => 'integer',
     );
+}
+
+/**
+ * The card parts of a task's fields as the API gives them, on a task and on
+ * the board read's cards. Pure.
+ *
+ * @param array[] $parts ws_task_field_card_parts()
+ * @return array[]
+ */
+function ws_api_task_field_line($parts)
+{
+    return array_map(function ($part) {
+        return array(
+            'name'    => (string) $part['name'],
+            'text'    => (string) $part['text'],
+            'tone'    => (string) $part['tone'],
+            'status'  => !empty($part['status']),
+            'tick'    => !empty($part['tick']),
+            'type'    => (string) ($part['type'] ?? ''),
+            'user_id' => ((int) ($part['user_id'] ?? 0) > 0) ? (int) $part['user_id'] : null,
+        );
+    }, array_values((array) $parts));
+}
+
+// The fields of one part as ws_api_task_field_line() gives them.
+function ws_api_task_field_line_schema()
+{
+    return array('name' => 'string', 'text' => 'string', 'tone' => 'string', 'status' => 'boolean', 'tick' => 'boolean', 'type' => 'string', 'user_id' => 'integer?');
 }
 
 /**
