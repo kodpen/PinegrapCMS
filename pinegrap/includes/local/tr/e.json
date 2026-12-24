@@ -1611,6 +1611,7 @@
     "Event time": "Etkinlik saati",
     "Event title": "Etkinlik başlığı",
     "Event type": "Olay türü",
+    "Event waits for being published": "Etkinlik yayınlanmayı bekliyor",
     "Event {var}": "Etkinlik {var}",
     "Events": "Etkinlikler",
     "Events & Workshops": "Etkinlikler ve Atölyeler",

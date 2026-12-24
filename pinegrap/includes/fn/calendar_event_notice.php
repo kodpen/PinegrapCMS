@@ -514,36 +514,76 @@ function pg_calendar_event_notice_send($before, $log_user)
  */
 function pg_calendar_event_notice_deliver(array $person, array $before, array $after, $job, $wait)
 {
-    $language = ($person['language'] !== '') ? $person['language'] : pg_tr_source_language();
-
-    $mail = pg_tr_hold_language($language, function () use ($person, $before, $after) {
-        $tickets = array();
-
-        foreach (pg_event_tickets_on() ? $person['orders'] : array() as $order_id) {
-            $url = pg_event_tickets_url($order_id);
-
-            if ($url !== '') {
-                $tickets[] = $url;
-            }
-        }
-
-        $text = function ($value) {
-            return trim(html_entity_decode(strip_tags((string) pg_tr_data_text($value)), ENT_QUOTES, 'UTF-8'));
-        };
-
+    return pg_calendar_event_notice_post($person['email'], $person['language'], function () use ($person, $before, $after) {
         foreach (array('name', 'place') as $field) {
-            $before[$field] = $text($before[$field]);
-            $after[$field] = $text($after[$field]);
+            $before[$field] = pg_calendar_event_notice_text($before[$field]);
+            $after[$field] = pg_calendar_event_notice_text($after[$field]);
         }
 
         return pg_calendar_event_notice_mail(
-            $before['name'], $person['changes'], $before, $after, $tickets, URL_SCHEME . HOSTNAME_SETTING . PATH,
-            pg_sw_default_date_format('date'),
-            (defined('TIME_FORMAT') && (TIME_FORMAT === 'twelve_hours')) ? 'g:i A' : 'H:i');
-    });
+            $before['name'], $person['changes'], $before, $after, pg_calendar_event_notice_tickets($person['orders']),
+            URL_SCHEME . HOSTNAME_SETTING . PATH, pg_sw_default_date_format('date'), pg_calendar_event_notice_time_format());
+    }, $job, $wait);
+}
+
+/**
+ * An event's stored text as plain text in the language held now.
+ *
+ * @param string $value
+ * @return string
+ */
+function pg_calendar_event_notice_text($value)
+{
+    return trim(html_entity_decode(strip_tags((string) pg_tr_data_text($value)), ENT_QUOTES, 'UTF-8'));
+}
+
+/**
+ * The site's time format, for date().
+ *
+ * @return string
+ */
+function pg_calendar_event_notice_time_format()
+{
+    return (defined('TIME_FORMAT') && (TIME_FORMAT === 'twelve_hours')) ? 'g:i A' : 'H:i';
+}
+
+/**
+ * The tickets pages of orders, while event tickets are on.
+ *
+ * @param int[] $order_ids
+ * @return string[]
+ */
+function pg_calendar_event_notice_tickets(array $order_ids)
+{
+    $tickets = array();
+
+    foreach (pg_event_tickets_on() ? $order_ids : array() as $order_id) {
+        $url = pg_event_tickets_url($order_id);
+
+        if ($url !== '') {
+            $tickets[] = $url;
+        }
+    }
+
+    return $tickets;
+}
+
+/**
+ * Builds a message in the language of a person's order and sends it.
+ *
+ * @param string   $email
+ * @param string   $language '' for the site's own
+ * @param callable $build    returns subject and body (HTML)
+ * @param bool     $job      whether a scheduled job sends queued mail
+ * @param bool     $wait     keep it for Communication › Sends instead of sending
+ * @return string told, waiting or failed
+ */
+function pg_calendar_event_notice_post($email, $language, $build, $job, $wait)
+{
+    $mail = pg_tr_hold_language(($language !== '') ? $language : pg_tr_source_language(), $build);
 
     $message = array(
-        'to'                 => $person['email'],
+        'to'                 => $email,
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'subject'            => $mail['subject'],
@@ -629,21 +669,42 @@ function pg_calendar_event_notice_show($liveform, array $words)
  */
 function pg_calendar_event_notice_remove_question($name, $when, $places, array $request)
 {
-    $action = 'update_calendar_event_exception.php?action=create&calendar_event_id=' . (int) $request['calendar_event_id']
+    return pg_calendar_event_notice_question($name, $when, 'create', $request,
+        pg_calendar_event_reserved_text($places), pg_calendar_event_reserved_text($places, true),
+        lang('Remove'), 'pg-button-danger');
+}
+
+/**
+ * The question asked before a date others have reserved is taken off or put
+ * back, posted to the same address.
+ *
+ * @param string $name    the event's name
+ * @param string $when    the date in words
+ * @param string $action  create (take off) or delete (put back)
+ * @param array  $request pg_calendar_event_exception_request()
+ * @param string $off     the sentence while the switch is off
+ * @param string $on      and while it is on
+ * @param string $button  the submit button's label
+ * @param string $class   and its class
+ * @return string HTML
+ */
+function pg_calendar_event_notice_question($name, $when, $action, array $request, $off, $on, $button, $class)
+{
+    $url = 'update_calendar_event_exception.php?action=' . $action . '&calendar_event_id=' . (int) $request['calendar_event_id']
         . '&recurrence_number=' . (int) $request['recurrence_number'];
 
-    return '<form class="pg-card p-4" action="' . h($action) . '" method="post">
+    return '<form class="pg-card p-4" action="' . h($url) . '" method="post">
         ' . get_token_field() . '
         <p class="mb-1"><strong>' . h($name) . '</strong></p>
         ' . (($when !== '') ? '<p class="mb-3">' . h($when) . '</p>' : '') . '
-        <p class="mb-3" id="notify_reserved_text" aria-live="polite" data-off="' . h(pg_calendar_event_reserved_text($places)) . '" data-on="' . h(pg_calendar_event_reserved_text($places, true)) . '">' . h(pg_calendar_event_reserved_text($places)) . '</p>
+        <p class="mb-3" id="notify_reserved_text" aria-live="polite" data-off="' . h($off) . '" data-on="' . h($on) . '">' . h($off) . '</p>
         <label class="d-flex align-items-center gap-2 mb-4" for="notify_reserved">
             <input class="pg-switch" type="checkbox" id="notify_reserved" name="notify_reserved" value="1" autocomplete="off" aria-describedby="notify_reserved_text" onchange="var t = document.getElementById(\'notify_reserved_text\'); t.textContent = t.getAttribute(this.checked ? \'data-on\' : \'data-off\');">
             <span>' . h(lang('Notify the people who reserved')) . '</span>
         </label>
         <div class="d-flex justify-content-end gap-2">
             <a class="pg-button pg-button-quiet" href="calendars.php">' . h(lang('Cancel')) . '</a>
-            <button type="submit" class="pg-button pg-button-danger">' . h(lang('Remove')) . '</button>
+            <button type="submit" class="pg-button ' . h($class) . '">' . h($button) . '</button>
         </div>
     </form>';
 }
