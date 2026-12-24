@@ -285,14 +285,14 @@ function pg_pack_items($ship_to_id, array $units = array())
             'item_id' => (int) $item['item_id'],
             'product_id' => $id,
             'quantity' => (int) $item['quantity'],
-            'to_send' => $item['to_send'],
-            'sent' => $item['sent'],
-            'refunded' => $item['refunded'],
             'name' => ($name !== '') ? $name : (string) $item['product_name'],
             'code' => ($id > 0) ? (string) $item['code'] : (string) $item['product_name'],
             'image' => ($id > 0) ? (string) $item['image_name'] : '',
             'group_id' => isset($facts[$id]) ? $facts[$id]['group_id'] : 0,
             'options' => isset($facts[$id]) ? $facts[$id]['options'] : array(),
+            'to_send' => $item['to_send'],
+            'sent' => $item['sent'],
+            'refunded' => $item['refunded'],
         );
     }
 
