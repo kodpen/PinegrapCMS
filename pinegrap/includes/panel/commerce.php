@@ -69,7 +69,7 @@ if (!defined('PG_PANEL_ACTIONS')) {
  * @param array|null       $detail pg_payment_iyzico_installment_detail()
  * @param string|int|float $price  the total to pay, numeric
  * @param int|string       $limit  the most installments the store allows
- * @param string           $symbol put before each amount
+ * @param string           $symbol put beside each amount (pg_money_placed())
  * @return array monthly<word>, total<word>, <word>_supported, <word>_inst_increase
  */
 function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
@@ -80,10 +80,10 @@ function pg_panel_installment_options_answer($detail, $price, $limit, $symbol)
         $amounts = $detail['prices'][$number] ?? array(null, null);
         $supported = ($number <= (int) $limit) && is_numeric($amounts[0]) && is_numeric($amounts[1]) && ($amounts[0] > 0);
 
-        $options['monthly' . $word] = $supported ? $symbol . $amounts[0] : '0';
-        $options['total' . $word] = $supported ? $symbol . $amounts[1] : '0';
+        $options['monthly' . $word] = $supported ? pg_money_placed($amounts[0], $symbol) : '0';
+        $options['total' . $word] = $supported ? pg_money_placed($amounts[1], $symbol) : '0';
         $options[$word . '_supported'] = $supported ? '1' : '0';
-        $options[$word . '_inst_increase'] = $supported ? $symbol . ($amounts[1] - $price) : '0';
+        $options[$word . '_inst_increase'] = $supported ? pg_money_placed($amounts[1] - $price, $symbol) : '0';
     }
 
     return $options;

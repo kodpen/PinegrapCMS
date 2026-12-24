@@ -333,6 +333,7 @@ $methods = local_sale_methods();
 $config = array(
     'url' => $page_url,
     'symbol' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+    'sign' => pg_money_sign_pattern(),
     // How local_sale_money() writes amounts, for the change and the quick
     // amounts the script formats itself.
     'decimal' => local_sale_number_separators()['decimal'],

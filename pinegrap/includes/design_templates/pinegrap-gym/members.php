@@ -75,9 +75,9 @@ $membership_products[] = array(
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the gym'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the gym'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone wants to see you train: a %s gift card for the gym.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone wants to see you train: a %s gift card for the gym.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Choose a plan on our website and enter the code at the checkout.'),

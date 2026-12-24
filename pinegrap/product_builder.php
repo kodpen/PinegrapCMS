@@ -7260,6 +7260,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             currencySymbol: ' . str_replace('</', '<\/', encode_json(BASE_CURRENCY_SYMBOL)) . ',
             // The separators the catalog, the cart and the receipt write with.
             moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
+            moneySign: ' . encode_json(pg_money_sign_pattern()) . ',
             moneyDecimals: ' . pg_currency_decimals(BASE_CURRENCY_CODE) . ',
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.

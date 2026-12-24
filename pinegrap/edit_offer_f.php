@@ -683,6 +683,7 @@ function _pg_offer_editor_context($state)
         'modified_ago'     => (!empty($state['meta']['timestamp'])) ? get_relative_time(array('timestamp' => $state['meta']['timestamp'], 'format' => 'plain_text')) : '',
         'currency'         => _pg_offer_currency(),
         'money_separators' => pg_number_separators(),
+        'money_sign'       => pg_money_sign_pattern(),
         'money_decimals'   => pg_currency_decimals(BASE_CURRENCY_CODE),
         'date_format'      => (DATE_FORMAT == 'month_day') ? 'month_day' : 'day_month',
         'today'            => date('Y-m-d'),

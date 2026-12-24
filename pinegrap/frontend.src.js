@@ -17,8 +17,8 @@ function lang($string) {
 	return $string;
 }
 
-// Money written the way the server writes it (pg_format_money()): the site
-// language's separators, the symbol first. The page sets
+// Money written the way the server writes it (pg_format_money()): the page
+// language's separators and its place for the symbol. The page sets
 // software_money_format; without it the English separators stay.
 function software_number_separator(separator) {
 	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
@@ -53,10 +53,18 @@ function software_money_figure(amount, suffix) {
 	return Math.abs(amount).toFixed(software_money_decimals(amount, suffix)).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
 }
 
+// A figure with its sign where the page's language writes it, the twin of
+// pg_money_placed(): "-¤1", "-1 ¤", "¤ -1".
+function software_place_money(figure, symbol, suffix, negative) {
+	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+	return ((symbol && format && format.sign) || '-¤1').replace(/[-¤1]/g, function (part) {
+		return (part === '1') ? figure : ((part === '-') ? (negative ? '-' : '') : (symbol || ''));
+	}) + (suffix || '');
+}
+
 function software_format_money(amount, symbol, suffix) {
 	amount = Number(amount) || 0;
-	var negative = (Math.round(amount * 100) < 0);
-	return (negative ? '-' : '') + (symbol || '') + software_money_figure(amount, suffix) + (suffix || '');
+	return software_place_money(software_money_figure(amount, suffix), symbol, suffix, Math.round(amount * 100) < 0);
 }
 
 // Reads an amount back from text the page shows ("₺1.234,56", "$1,234.56").
@@ -5420,8 +5428,8 @@ var software = {
                             var discounted_price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
                             output_price =
-                                '<span style="text-decoration: line-through; white-space: nowrap">' + visitor_currency_symbol + original_price + visitor_currency_code_for_output + '</span>\
-                                <span style="white-space: nowrap" class="software_discounted_price">' + visitor_currency_symbol + discounted_price + visitor_currency_code_for_output + '</span>';
+                                '<span style="text-decoration: line-through; white-space: nowrap">' + software_place_money(original_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>\
+                                <span style="white-space: nowrap" class="software_discounted_price">' + software_place_money(discounted_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>';
                             
                         // Otherwise there is more than one product or there are no discounted products,
                         // so prepare to just show original price.
@@ -5435,7 +5443,7 @@ var software = {
 
                             var price = software_money_figure(smallest_price / 100 * visitor_currency_exchange_rate, visitor_currency_code_for_output);
 
-                            output_price = '<span style="white-space: nowrap"' + output_discount_class + '>' + visitor_currency_symbol + price + visitor_currency_code_for_output + '</span>';
+                            output_price = '<span style="white-space: nowrap"' + output_discount_class + '>' + software_place_money(price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>';
                         }
 
                     // Otherwise the smallest and largest prices are different so show a range.
@@ -5454,8 +5462,8 @@ var software = {
 
                         output_price =
                             output_discount_container_start +
-                                '<span style="white-space: nowrap">' + visitor_currency_symbol + output_smallest_price + '</span> - \
-                                <span style="white-space: nowrap">' + visitor_currency_symbol + output_largest_price + visitor_currency_code_for_output + '</span>' +
+                                '<span style="white-space: nowrap">' + software_place_money(output_smallest_price, visitor_currency_symbol) + '</span> - \
+                                <span style="white-space: nowrap">' + software_place_money(output_largest_price, visitor_currency_symbol, visitor_currency_code_for_output) + '</span>' +
                             output_discount_container_end;
                     }
                 }
@@ -7448,7 +7456,8 @@ software.find = function(items, property, value) {
     }
 };
 
-// Prepare a price for HTML with a negative sign (if necessary), symbol, and code ($100.00 USD).
+// Prepare a price for HTML with a negative sign (if necessary), symbol, and code ($100.00 USD),
+// the symbol where the page's language writes it (software_place_money()).
 
 software.prepare_price = function(properties) {
 
@@ -7486,7 +7495,7 @@ software.prepare_price = function(properties) {
 
     price =
         '<span style="white-space: nowrap">' +
-            negative_sign + symbol + price + software.h(code) +
+            software_place_money(price, symbol, software.h(code), negative_sign !== '') +
         '</span>';
 
     return price;

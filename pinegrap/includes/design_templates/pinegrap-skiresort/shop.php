@@ -85,7 +85,7 @@ foreach ($rental as $key => $r) {
 // the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the bare
 // figure, so the e-mail writes the currency sign itself, as a character, not
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
-$card_amount = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8') . '^^amount^^';
+$card_amount = pg_money_placed('^^amount^^', html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8'));
 $card_email = array(
     'subject' => sprintf(lang('Your %s gift card for the mountain'), $card_amount),
     'body'    => implode("\n\n", array(

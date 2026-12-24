@@ -278,6 +278,27 @@ foreach ($translation_known as $translation_code => $translation_info) {
     $output_translation_add_options .= '<option value="' . h($translation_code) . '">' . h(lang($translation_info[0])) . ' - ' . h($translation_info[1]) . ' (' . h($translation_code) . ')</option>';
 }
 
+// Where the currency sign stands beside a figure (pg_money_sign_pattern()).
+$output_currency_sign = '';
+
+if (pg_schema_has('config_text')) {
+    $currency_sign_choice = pg_money_sign_choice();
+    $output_currency_sign_options = '';
+
+    foreach (array('' => lang('By language'), 'before' => lang('Always before the amount'), 'after' => lang('Always after the amount')) as $currency_sign_key => $currency_sign_label) {
+        $output_currency_sign_options .= '<option value="' . $currency_sign_key . '"' . (((string) $currency_sign_key === $currency_sign_choice) ? ' selected="selected"' : '') . '>' . h($currency_sign_label) . '</option>';
+    }
+
+    $output_currency_sign = '
+                    <div class="col-12">
+                        <div class="pg-f-md">
+                            <label for="currency_sign" class="form-label">' . lang('Currency sign') . '</label>
+                            <select name="currency_sign" id="currency_sign" class="form-control" aria-describedby="currency_sign_help">' . $output_currency_sign_options . '</select>
+                            <div class="form-text" id="currency_sign_help">' . lang('By language, an amount reads 1.234,56 € on a German page, € 1.234,56 on a Dutch one and €1,234.56 on an English one. It applies to the pages, e-mails and documents, and to the panel in its own language.') . '</div>
+                        </div>
+                    </div>';
+}
+
 $output_translation_languages = '
                     <div class="col-12">
                         <div class="pg-f-md">
@@ -285,7 +306,7 @@ $output_translation_languages = '
                             <select name="translation_source_language" id="translation_source_language" class="form-control">' . $output_translation_source_options . '</select>
                             <div class="form-text">' . lang('The language the pages are written in. It is separate from the panel language and starts out equal to it.') . '</div>
                         </div>
-                    </div>
+                    </div>' . $output_currency_sign . '
                     <div class="col-12" role="group" aria-labelledby="translation_targets_title">
                         <h3 class="pg-group-label" id="translation_targets_title">' . lang('Target languages') . '</h3>
                         <div>' . $output_translation_rows . '

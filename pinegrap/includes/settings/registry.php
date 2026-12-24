@@ -221,7 +221,7 @@ function pg_settings_categories()
                 'pgset-translation-engines' => lang('Translation Engines'),
             ),
             'keywords' => array(
-                'pgset-languages' => pg_settings_keywords(lang('language, languages, translation, translate, multilingual, prefix, hreflang, locale, source language')),
+                'pgset-languages' => pg_settings_keywords(lang('language, languages, translation, translate, multilingual, prefix, hreflang, locale, source language') . ', ' . lang('currency sign, currency symbol, price format')),
                 'pgset-language-redirect' => pg_settings_keywords(lang('redirect, automatic, browser language, accept-language, location, country, geolocation, geo ip, visitor language')),
                 'pgset-translation-engines' => pg_settings_keywords(lang('google translate, google cloud, api key, chrome, translator, engine, machine translation, attribution, style note')),
             ),

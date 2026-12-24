@@ -79,13 +79,17 @@ const StyleDesigner = (function () {
         return (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.symbol)
             ? software_money_format.symbol : '$';
     }
-    function _sdMoney(amount) {
+    // As pg_money_placed() writes it. symbol: another one than the visitor's.
+    function _sdMoney(amount, symbol) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
             ? software_money_format : { decimal: '.', thousands: ',', symbol: '$' };
         var n = Number(amount) || 0;
         var parts = Math.abs(n).toFixed(2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
-        return (n < 0 ? '-' : '') + (f.symbol || '') + parts[0] + f.decimal + parts[1];
+        var sym = symbol || f.symbol || '';
+        return ((sym && f.sign) || '-¤1').replace(/[-¤1]/g, function (c) {
+            return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
+        });
     }
 
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
@@ -2959,7 +2963,7 @@ const StyleDesigner = (function () {
                 // A deleted product stays only where the form already names
                 // it; the mark comes first, as the narrow select cuts the end.
                 if (pr.deleted && pr.id !== pay.product_id) return '';
-                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + sym + _cfMinorToBox(pr.price || 0);
+                var label = (pr.title ? pr.title + ' (' + pr.name + ')' : pr.name) + ' · ' + (pr.price > 0 ? _sdMoney(pr.price / 100, sym) : sym);
                 if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;
                 return opt(pr.id, label, pr.id === pay.product_id);
             }).join('') +

@@ -132,7 +132,7 @@ function pg_products_mass_price_note($method, $value)
 
         $amount = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number((float) $value, $places))));
     } else {
-        $amount = pg_order_log_currency_symbol() . pg_format_number(((float) $value) / 100, 2);
+        $amount = pg_money_placed(pg_format_number(((float) $value) / 100, 2), pg_order_log_currency_symbol());
     }
 
     return (strpos($method, 'increase') === 0)

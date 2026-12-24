@@ -139,15 +139,16 @@
     // The currency's smallest unit in hundredths: 100 without decimals.
     var moneyStep = (cfg.step > 1) ? cfg.step : 1;
 
-    function amountText(cents) {
+    // whole: a chip's round figure, without decimals.
+    function amountText(cents, whole) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
         // A whole amount of a currency without decimals prints none.
-        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
+        var fraction = (whole || (moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
         return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
-    function money(cents) {
-        return ((cents < 0) ? '-' : '') + cfg.symbol + amountText(cents);
+    function money(cents, whole) {
+        return window.pgMoneyPlaced(cfg.sign, amountText(cents, whole), cfg.symbol, '', cents < 0);
     }
 
     // "2500", "2.500", "2500,5" and "1,666.20" all read as people meant them:
@@ -898,7 +899,7 @@
             if (state.total > 0) {
                 chips += '<button type="button" class="no-submit" data-sale-recv="' + due + '">' + esc(t.exact) + '</button>';
                 quickAmounts(due).forEach(function (value) {
-                    chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100).slice(0, -(decimalMark.length + 2))) + '</button>';
+                    chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100, true)) + '</button>';
                 });
             }
             var focus = saveFocus(el.quick);

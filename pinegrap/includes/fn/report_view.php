@@ -148,7 +148,7 @@ function pg_report_view_figure($label, $text, $icon, $tint, $note = '', $tone = 
  * percent sign) at the start or the end is drawn smaller than the number,
  * as assets/js/pg_report_view.js figureValue() does. Pure.
  *
- * @param string $text "₺12.632,91", "-1.250,00 TL", "45.23%", "7"
+ * @param string $text "₺12.632,91", "-1.250,00 TL", "€ -5,00", "45.23%", "7"
  * @return string HTML, escaped
  */
 function pg_report_figure_value_html($text)
@@ -156,7 +156,7 @@ function pg_report_figure_value_html($text)
     $text = (string) $text;
     $space = '[\s\x{00A0}\x{202F}]';
 
-    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
+    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(-?\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
         return h($match[1]) . '<small>' . h($match[2]) . '</small>' . h($match[3]);
     }
 

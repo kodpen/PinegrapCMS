@@ -104,9 +104,9 @@ foreach ($tiers as $key => $t) {
 // setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the theatre'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the theatre'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone thought of you: a %s gift card for the theatre.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone thought of you: a %s gift card for the theatre.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout when you buy tickets online.'),

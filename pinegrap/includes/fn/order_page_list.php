@@ -547,6 +547,8 @@ function pg_order_page_list_columns($profit_on, array $quick_edit)
 function pg_order_page_list_amount_term($term, array $separators, $symbol)
 {
     $term = trim(str_replace($symbol === '' ? array() : array($symbol), '', (string) $term));
+    // The space a language keeps between the sign and the figure.
+    $term = (string) preg_replace('/^\x{00A0}+|\x{00A0}+$/u', '', $term);
 
     if ($separators['thousands'] !== '') {
         $term = str_replace($separators['thousands'], "\t", $term);
