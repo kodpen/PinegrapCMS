@@ -1394,6 +1394,7 @@
 - theme-javascript-files-hunt.md: Bug hunt of Create Theme, Edit Theme, Edit JS and the All Design Files list (2026-12-18): what was fixed, what read clean, what was left
 - theme-screens-names-and-returns.md: Theme screens: no ".." in stored names, the design-file gate, the new name said, upload errors on the form, Edit CSS's way back, System refused on the server
 - theme-screens.md: Create and Edit Theme, the themes list and where Private label branding is drawn: labelled fields, theme tools in the toolbar, named list marks
+- theme-subtree-tokens.md: A pane with data-bs-theme of its own drew its fields, cards and shadows in the page's theme; the tokens set again on [data-bs-theme], the rule and its test (#20168)
 - themes-list-preview-hunt.md: The bug hunt of the All Themes list and the page panel's theme and style preview (slug themes-list-preview): ids that name no theme or style, what was fixed, read clean and left
 - time-zone-list-labels.md: How the time zone pick lists label and order their zones (offsets computed from the time zone database, renamed places, values unchanged)
 - toggle-and-mark-names.md: Toggle aria-labels follow state, icon marks carry visually-hidden text, radio groups get a legend or radiogroup name, reasons are printed not hovered (offers, key codes, ERP)

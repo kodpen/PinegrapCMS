@@ -95,7 +95,7 @@
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
 - booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: here]
 - booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
-- booking-deposit-order-names-day.md: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order (with a link), the customer's order page, the Order View widget and the API (#19477)
+- booking-deposit-order-names-day.md: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order, order page, Order View widget, API, the booking widget's last screen (#19477)
 - booking-deposit-payment.md: The booking widget's deposit payment (BK9b): hold kept, payment form posted to booking_slots.php, return and retry, paid on arrival, paid shown on the screens and the API
 - booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused [decision: here]
 - booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left [decision: here]
@@ -665,6 +665,7 @@
 - order-returns-customer.md: Customer side of returns in My Account's order view: the switch, __returns / __return_form and flags, order_return.php, messages, mail, bell, the block for older layouts, the hourly limit
 - order-returns-events.md: The order.return.* webhooks (requested, approved, received, refunded): payload, where each is announced and why refunded is not from the move, what is not announced, the Workspace trigger
 - order-returns-full-commission.md: A return's refund that gives back the last of an order's money voids its pending and payable affiliate commissions as a cancellation does (#18838); what counts as the last, what moves nothing [decision: decisions-made-product-15.md, decisions-made-product-314.md]
+- order-returns-goods-into-stock.md: Goods received of a return: per line the units fit for sale and the stock location that takes them, the unfit ones to a location closed to sale, what is moved once and put right later [decision: here]
 - order-returns-hunt.md: Bug hunt of order returns and refunds (2026-12-11): the fault fixed, the issue opened, what read clean
 - order-returns-panel.md: Panel side of returns (PR #808): list and bulk approve, one return's moves, pg_return_staff_move() (audit, log, mail), decision mails, suggested return carrier and code
 - order-returns-refund-amount-box.md: View Return's "Amount to refund" box is a text box (5,00 was sent as 500) and what the server makes of 5,00, 5.00, 1.234,56 and 1.500
@@ -1062,6 +1063,7 @@
 - subscriptions-operator-screen.md: Operator Subscriptions screen (#3343): view_subscriptions.php list and filters, ?id= row page, pause/resume/cancel at period end through the shared move, operator named in the event [decision: decisions-made-product-6.md]
 - subscriptions-operator-words-errors.md: Operator Subscriptions screen: staff event words, the Event type column, 404 and the not_found move error, the one-line next-charge range on a phone (#5744, #5745, #5746)
 - subscriptions-overview.md: Start file of the store-run subscriptions memory: which subscriptions-*.md file answers what, from the checkout and the saved card to renewals, My Account, the panel and the mails
+- subscriptions-own-currency-tax.md: A subscription in another currency than the store's renews with the tax that applies: a changed rate or an ended VAT id is counted on its own net price, in its own currency, told 14 days ahead [decision: here]
 - subscriptions-price-notice.md: Subscription price change (decided in #3311, PR #3495): price_notice event 14 days ahead, subscription_price_changed mail, applied from the first renewal on or after its date, step 11.0.132 [decision: decisions-made-product-302.md, decisions-made-product-316.md, decisions-made-product-6.md]
 - subscriptions-product-name.md: Which product name a subscription shows (panel, My Account, e-mails): pg_subscription_product_name_sql(), the short description before the code; the panel keeps the code under it (#19219)
 - subscriptions-provider-keys.md: Subscriptions of a payment service without working keys: the renewal waits (no try, no customer mail), the alert names it, one period is charged once the keys are back; the old provider shown
