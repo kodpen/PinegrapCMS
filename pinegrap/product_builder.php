@@ -1402,15 +1402,17 @@ function pg_pb_drop_undrawn_columns($product, $shipping_on, $gift_cards_on, $cus
 
 
 /**
- * Leave out of a product update the money columns and the Enabled switch
- * that were not changed on the screen, so what another writer (a second
+ * Leave out of a product update the money columns, the weight and sizes and
+ * the Enabled switch that were not changed on the screen, so what another writer (a second
  * session, a supplier feed, a bulk edit, the product list) stored while the
  * screen was open stays.
  *
  * The screen posts what each one opened with as <column>_was. Both sides
  * are read by the same reader, so the money mask rewriting a box ("1234,5"
  * as "1.234,50") is no change. A post without the was value writes the
- * column, and so does a changed one, whatever is stored by now.
+ * column, and so does a changed one, whatever is stored by now. A weight or
+ * size is compared as its box showed it (pg_measure_posted_unchanged()): in
+ * kilograms the stored pounds would move by their last place.
  *
  * @param array $product column => value, as the save read it from the post
  * @param array $post
@@ -1436,6 +1438,12 @@ function pg_pb_drop_unchanged_columns($product, $post)
         }
 
         if ($unchanged) {
+            unset($product[$column]);
+        }
+    }
+
+    foreach (array('weight', 'length', 'width', 'height') as $column) {
+        if (array_key_exists($column, $product) && pg_measure_posted_unchanged($post, $column)) {
             unset($product[$column]);
         }
     }
@@ -5707,14 +5715,19 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // What the money boxes, the Enabled switch, the groups and the pictures
     // opened with, so the save leaves alone what nobody changed here
     // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
-    // A new product has nothing stored.
-    $output_opened_values = '';
+    // A new product has nothing stored, only the units its boxes are in
+    // (pg_measure_units_changed()).
+    $output_opened_values = '<input type="hidden" name="measures_metric_was" value="' . (pg_site_metric_units() ? '1' : '0') . '" />';
 
     if ($pg_mode === 'edit') {
-        $output_opened_values =
+        $output_opened_values .=
             '<input type="hidden" name="price_was" value="' . h($v('price', '0')) . '" />' .
             '<input type="hidden" name="compare_at_price_was" value="' . h($v('compare_at_price', '')) . '" />' .
             '<input type="hidden" name="extra_shipping_cost_was" value="' . h($v('extra_shipping_cost', '0')) . '" />' .
+            '<input type="hidden" name="weight_was" value="' . h($v('weight', '0')) . '" />' .
+            '<input type="hidden" name="length_was" value="' . h($v('length', '0')) . '" />' .
+            '<input type="hidden" name="width_was" value="' . h($v('width', '0')) . '" />' .
+            '<input type="hidden" name="height_was" value="' . h($v('height', '0')) . '" />' .
             '<input type="hidden" name="enabled_was" value="' . ($v('enabled', '') ? '1' : '0') . '" />' .
             '<input type="hidden" name="catalog_group_ids_was" value="' . h(implode(',', array_map('intval', $v('catalog_group_ids', array())))) . '" />' .
             '<input type="hidden" name="selected_images_was" value="' . h(pg_pb_images_digest($v('selected_images', array()))) . '" />';
@@ -8233,6 +8246,13 @@ function pg_pb_validate_product_post($user, $product_id = 0)
 
     // Count boxes, the label width, signs and the quantity range, before
     // anything is written.
+    // A weight or size typed while the site's Units choice was being changed
+    // is in no unit the save could tell.
+    if (pg_measure_units_changed($_POST, pg_site_metric_units())) {
+        output_error(lang('The site\'s units of measure were changed while this screen was open, so nothing was saved. Open the screen again and type the weight and sizes in the new units.')
+            . ' <a href="' . ($product_id ? 'edit_product.php?id=' . (int) $product_id : 'add_product.php') . '">' . lang('Open again') . '</a> · <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    }
+
     $number_problem = pg_pb_number_fields_problem($_POST, pg_pb_thousands_separator());
 
     if ($number_problem !== '') {
@@ -8692,14 +8712,18 @@ function pg_pb_quick_cell_editable($field, $product, $fields)
  * (x, × or *, either decimal separator), checked the way the product screen
  * checks its three boxes (pg_pb_number_fields_problem()), in the site's
  * units (centimetres on a metric site), stored in inches. An empty cell
- * takes the three off.
+ * takes the three off. A size that still says what the cell opened with
+ * keeps the stored figure (pg_measure_unchanged()), so changing one of the
+ * three does not move the other two.
  *
- * @param string    $value
- * @param bool|null $metric  Typed in centimetres; null reads the site's
- *                           Units choice
+ * @param string      $value
+ * @param bool|null   $metric   Typed in centimetres; null reads the site's
+ *                              Units choice
+ * @param array       $current  The stored row
+ * @param string|null $was      The value the cell opened with
  * @return array array('ok' => bool, 'change' => length, width, height, 'message')
  */
-function pg_pb_quick_dimensions_change($value, $metric = null)
+function pg_pb_quick_dimensions_change($value, $metric = null, $current = array(), $was = null)
 {
     if ($metric === null) {
         $metric = pg_site_metric_units();
@@ -8719,9 +8743,23 @@ function pg_pb_quick_dimensions_change($value, $metric = null)
         return array('ok' => false, 'change' => array(), 'message' => $problem);
     }
 
+    // What each of the three opened with; none for an emptied cell, which
+    // takes even a size too small to show off.
+    $opened = array();
+
+    if (($value !== '') && is_string($was)) {
+        $opened = preg_split('/\s*[x×*]\s*/iu', trim($was));
+        $opened = (is_array($opened) && (count($opened) === 3)) ? array_combine(array('length', 'width', 'height'), $opened) : array();
+    }
+
     $change = array();
 
     foreach ($sizes as $column => $size) {
+        if (isset($opened[$column], $current[$column]) && pg_measure_unchanged($size, $opened[$column])) {
+            $change[$column] = number_format((float) $current[$column], 4, '.', '');
+            continue;
+        }
+
         $change[$column] = number_format(round(pg_pb_measure_from_input($size, $column, (bool) $metric), 4), 4, '.', '');
     }
 
@@ -8863,9 +8901,11 @@ function pg_pb_quick_edit_field_of($code)
  *                        choices when null
  * @param bool|null  $metric the weight and sizes typed in kilograms and
  *                        centimetres; null reads the site's Units choice
+ * @param string|null $was the value the cell opened with: a weight or size
+ *                        that still says it keeps the stored figure
  * @return array array('ok' => bool, 'change' => column => value, 'message' => the refusal)
  */
-function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metric = null)
+function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metric = null, $was = null)
 {
     if ($metric === null) {
         $metric = pg_site_metric_units();
@@ -8928,6 +8968,11 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
         case 'decimal':
             // decimal(12,4): eight digits before the point. The weight is
             // typed in the site's units and stored in pounds.
+            if (($more['column'] === 'weight') && isset($current['weight']) && ((string) $was !== '') && pg_measure_unchanged($value, $was)) {
+                $value = number_format((float) $current['weight'], 4, '.', '');
+                break;
+            }
+
             $number = ($more['column'] === 'weight')
                 ? pg_pb_measure_from_input($value, 'weight', (bool) $metric)
                 : round(pg_pb_decimal_from_input($value), 4);
@@ -8952,7 +8997,7 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metr
             break;
 
         case 'dimensions':
-            return pg_pb_quick_dimensions_change($value, (bool) $metric);
+            return pg_pb_quick_dimensions_change($value, (bool) $metric, $current, $was);
     }
 
     return array('ok' => true, 'change' => array($more['column'] => $value), 'message' => '');
@@ -9368,7 +9413,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
 
             // Every other value the product screen changes, checked as it
             // checks the same box.
-            $asked = pg_pb_quick_more_change($field, $value, $current, $more);
+            $asked = pg_pb_quick_more_change($field, $value, $current, $more, null, $was);
 
             if (!$asked['ok']) {
                 return array('ok' => false, 'code' => 'invalid', 'message' => $asked['message']);
