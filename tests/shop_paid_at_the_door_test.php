@@ -151,3 +151,11 @@ function test_paid_at_the_door_the_question_names_the_money_collected()
 	$part = pg_order_part_payment($order, 10000);
 	pg_assert_contains(pg_order_money($order, 31338), pg_order_part_payment_question($order, $part, true), 'a part came: its own question');
 }
+
+// The Status filter's row lists both kinds of offline payment.
+function test_paid_at_the_door_the_status_filter_is_named_for_what_it_lists()
+{
+	pg_assert_same(lang('Awaiting Bank Transfer'), pg_order_page_list_awaiting_label(false));
+	pg_assert_same(lang('Awaiting payment'), pg_order_page_list_awaiting_label(true));
+	pg_assert_contains("'label' => pg_order_page_list_awaiting_label(), 'value' => 'awaiting_transfer'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php'));
+}

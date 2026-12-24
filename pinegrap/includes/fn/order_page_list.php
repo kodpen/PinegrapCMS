@@ -172,6 +172,21 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
 }
 
 /**
+ * The Status filter's name for the unpaid offline payments: while the
+ * cod_code event is on they are orders paid on delivery, not bank
+ * transfers (pg_order_is_cod()).
+ *
+ * @param bool|null $cod_on pg_cod_event_on(), read when null
+ * @return string
+ */
+function pg_order_page_list_awaiting_label($cod_on = null)
+{
+    $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
+
+    return $cod_on ? lang('Awaiting payment') : lang('Awaiting Bank Transfer');
+}
+
+/**
  * The Type filter's condition, '' for every type. "Online" means the order
  * came from outside rather than being typed in here, so a marketplace order
  * belongs inside it.
