@@ -679,6 +679,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_settings_fold`: [[settings-privacy]]
 - `problem_report`: [[problem-report-host-names]], [[problem-report-js-errors]], [[problem-report-summary]], [[problem-report-summary-hunt]]
 - `problem_report_send`: [[problem-report-question]], [[problem-report-send]], [[problem-report-send-check]], [[problem-report-send-hunt]]
+- `product_attribute_several`: [[product-attribute-several]]
 - `product_attribute_write`: [[workspace-ai-store-attribute-offer]]
 - `product_attributes`: [[product-attribute-title]]
 - `product_bins`: [[pick-pack-shelf-address]]
