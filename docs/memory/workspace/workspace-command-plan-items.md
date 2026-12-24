@@ -12,7 +12,7 @@ description: /timer (/süre), /away (/izin) and /meeting (/toplantı) in a Works
 - A range written as one word (`/izin 22.12-26.12 Tatil`, `30.12-2.1`) is read by `ws_parse_date_range_word()`, as /task reads it (slash-commands hunt; it had been refused). Written through `ws_event_save()` as kind `leave`, scope people (the writer). Ephemeral answer, nothing posted.
 
 ## What does /meeting (/toplantı, /toplanti) do?
-- `/toplantı yarın 14:00 ~1sa Açılış @ayse`: `ws_command_meeting_data()` reads the start as /schedule does (`ws_command_parse_schedule()`: day, time, both, +30dk; a day alone 09:00, a time gone by tomorrow), then an end time or a `~` length (an hour by default; an end before the start is the next day), the people and the rest as the title.
+- `/toplantı yarın 14:00 ~1sa Açılış @ayse`: `ws_command_meeting_data()` reads the start as /schedule does (`ws_command_parse_schedule()`: day, time, both, +30dk; a day alone 09:00, a time gone by tomorrow), then an end time or a `~` length (an hour by default; an end before the start is the next day; before the title `22:00-06:00` is start and end), the people and the rest as the title.
 - Invited are those tagged and those whose username is typed after @, as /task reads them, team members only; a name nobody has stays in the title and is warned of in the live line; any other tag reads as words (#18933).
 - The writer is always on it (`ws_command_meeting_people()`). Written through `ws_event_save()`; a system line in the channel names it and its people.
 

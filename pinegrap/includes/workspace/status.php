@@ -160,8 +160,14 @@ function ws_status_facts($viewer, $channel)
         }
     }
 
+    // The requests still waiting for an answer, as the channel's open items
+    // read them (ws_channel_open_items()).
     $approvals = (function_exists('ws_approvals_ready') && ws_approvals_ready())
-        ? (int) db_value("SELECT COUNT(*) FROM ws_approvals WHERE channel_id = '" . $channel_id . "' AND closed_at = 0")
+        ? (int) db_value("SELECT COUNT(*) FROM ws_approvals a
+            INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
+            WHERE a.channel_id = '" . $channel_id . "' AND a.closed_at = 0
+                AND (a.closes_at = 0 OR a.closes_at > '" . $now . "')
+                AND a.message_id > '" . ws_channel_floor($channel_id) . "'")
         : 0;
 
     $counts = array(
