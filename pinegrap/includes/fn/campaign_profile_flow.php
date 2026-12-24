@@ -242,7 +242,8 @@ function pg_profile_flow_fields_used($texts)
 
 /**
  * The ^^fields^^ a flow would leave unfilled: those its start's values and
- * the recipient's contact do not give (workspace-flows-email-campaign). Pure.
+ * the recipient's contact do not give (ws_flow_mail_fields()), a campaign's
+ * own name for a start value counted as given. Pure.
  *
  * @param string[] $used   pg_profile_flow_fields_used()
  * @param string[] $starts the start box's output keys
@@ -251,6 +252,12 @@ function pg_profile_flow_fields_used($texts)
 function pg_profile_flow_fields_missing($used, $starts)
 {
     $filled = array_merge((array) $starts, array('name', 'first_name', 'last_name', 'record_id', 'event'));
+
+    foreach (ws_flow_mail_field_aliases() as $name => $key) {
+        if (in_array($key, $filled, true)) {
+            $filled[] = $name;
+        }
+    }
 
     return array_values(array_diff((array) $used, $filled));
 }

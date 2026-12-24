@@ -368,9 +368,12 @@ function ws_flow_event_outputs()
         $value('previous_status', 'text', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
-    // The tracking values a shipment mail fills (pg_shipment_event_values()).
+    // The values a shipment mail fills: the tracking values
+    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
+    // with one address (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
-        $value('tracking_url', 'text', lang('Tracking link')));
+        $value('tracking_url', 'text', lang('Tracking link')),
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),

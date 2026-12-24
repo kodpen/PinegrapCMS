@@ -671,6 +671,7 @@
     "Recipient mode": "Alıcı modu",
     "Recipient name": "Alıcı adı",
     "Recipient name (empty in single-recipient mode)": "Alıcı adı (tek alıcı modunda boş)",
+    "Recipient names (order to several addresses)": "Alıcı adları (birden çok adrese giden sipariş)",
     "Recipient number": "Alıcı sırası",
     "Recipient order (1, 2, …)": "Alıcı sırası (1, 2, …)",
     "Recipient picker": "Alıcı seçici",
