@@ -92,7 +92,7 @@ function pg_maintenance_scan_fix_map()
         'PHP Extensions', 'PHP Directives', 'CORS Preflight', 'WebP At Own Address', 'Canvas Drawing',
         'Last Backup', 'Software Update', 'Scheduled Tasks', 'Webhooks', 'Operations Alerts',
         'Object Storage', 'Maintenance Mode', 'Product Feeds', 'Google Merchant Center', 'Payment Mode',
-        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Automatic E-mails', 'Session Storage', 'Shop Prices',
+        'Incoming E-mail', 'e-Fatura Threshold', 'Default Shipping Carrier', 'Unpaid Transfers', 'Automatic E-mails', 'Taxed Gift Cards', 'Session Storage', 'Shop Prices',
     ) as $key) {
         $check[$key] = $none;
     }

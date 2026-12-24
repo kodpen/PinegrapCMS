@@ -2927,6 +2927,7 @@
     "{var:1} tax zone{suffix:1} will have no country left and will charge no tax.": "Hiç ülkesi kalmayan {var:1} vergi bölgesi vergi almayacak.",
     "{var:1} tax zone{suffix:1} will have no state or country left and will charge no tax.": "Hiç eyaleti/ili ya da ülkesi kalmayan {var:1} vergi bölgesi vergi almayacak.",
     "{var:1} tax zone{suffix:1} will name no other state of the country and will then tax the whole country.": "{var:1} vergi bölgesi ülkenin başka bir eyaletini/ilini adlandırmayacak ve bundan sonra tüm ülkeden vergi alacak.",
+    "{var:1} taxed": "{var:1} vergili",
     "{var:1} templates": "{var:1} şablon",
     "{var:1} text(s)": "{var:1} metin",
     "{var:1} text(s) approved as written in the source language.": "{var:1} metin kaynak dildeki yazılışıyla onaylandı.",

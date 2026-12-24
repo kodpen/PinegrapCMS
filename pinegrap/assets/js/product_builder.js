@@ -3855,11 +3855,66 @@
 
     /* -------------------------------------------------------- gift card */
 
+    /* The Taxable box of a product that becomes a gift card. A card is taxed
+       when it is spent, so on a product not yet saved (creating) the switch
+       takes the tick away, and gives back the one it took when it is switched
+       off again. A box the person set while the card was on is theirs and is
+       left alone from then on; a saved product's box never changes by itself.
+       pg_new_product_taxable() is the same rule in PHP. */
+    function pgGiftCardTax(creating) {
+
+        var took = false;
+        var own  = false;
+
+        return {
+            // The switch was turned: what the box is now.
+            card: function (on, taxed) {
+                if (!creating || own) {
+                    return taxed;
+                }
+                if (on) {
+                    took = took || taxed;
+                    return false;
+                }
+                var back = took;
+                took = false;
+                return back || taxed;
+            },
+            // The person set the box.
+            chosen: function (on) {
+                own = own || on;
+            }
+        };
+    }
+
+    var $cardTaxNote = $('#pg_pb_giftcard_tax');
+    var cardTax      = pgGiftCardTax($cardTaxNote.attr('data-pg-new') === '1');
+
     /* The consequences only apply once the switch is on. Listing them beside a
        switch that is off would describe something that does not happen. */
     $('#gift_card').on('change', function () {
         $('#pg_pb_giftcard_effects').toggleClass('d-none', !this.checked);
+        $cardTaxNote.toggleClass('d-none', !this.checked);
     }).trigger('change');
+
+    /* "click", which the keyboard and the label raise too: a form the browser
+       restores on Back raises "change" alone, and its box is already the one
+       the person left. */
+    if ($cardTaxNote.length) {
+        $('#gift_card').on('click', function () {
+            var $taxable = $('#taxable');
+            var taxed    = $taxable.prop('checked');
+            var now      = cardTax.card(this.checked, taxed);
+
+            if (now !== taxed) {
+                $taxable.prop('checked', now).trigger('change');
+            }
+        });
+
+        $('#taxable').on('click', function () {
+            cardTax.chosen($('#gift_card').prop('checked'));
+        });
+    }
 
     /* ^^code^^ and friends are replaced when the gift card is sent; the
        buttons come from pg_pb_gift_card_variable_buttons(). Clicking inserts

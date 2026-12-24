@@ -1000,6 +1000,16 @@ function pg_audit_record($action, $table, $id, array $before = array(), $label =
         return false;
     }
 
+    // Every way a product is saved comes through here, so Site health's list
+    // of taxed gift cards is refreshed from here.
+    if ($table === 'products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+        if (pg_gift_card_taxed_changed($before, $after)) {
+            pg_system_status_forget();
+        }
+    }
+
     if ($label === null) {
         $label = pg_audit_label_of($table, $after ? $after : $before);
     }

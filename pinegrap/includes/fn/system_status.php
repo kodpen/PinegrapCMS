@@ -2382,7 +2382,7 @@ function get_system_status_checks()
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
-    //   mailbox   → automatic e-mails
+    //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2448,6 +2448,7 @@ function get_system_status_checks()
         'Payment Mode'             => 'Payments',
         'Unpaid Transfers'         => 'Transfers',
         'Automatic E-mails'        => 'Auto E-mails',
+        'Taxed Gift Cards'         => 'Gift cards',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2492,6 +2493,7 @@ function get_system_status_checks()
         'Payment Mode',
         'Unpaid Transfers',
         'Automatic E-mails',
+        'Taxed Gift Cards',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5207,6 +5209,28 @@ function get_system_status_checks()
             pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Gift card products that carry tax (includes/fn/gift_card_product_tax.php)
+    //
+    // A grey tile, never a fault: a card that buys goods of one known rate may
+    // be taxed at its sale. Only in a shop that charges tax and sells cards,
+    // and only while there is such a product. Its rows lead to the products;
+    // nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+    $gift_card_taxed = pg_gift_card_taxed_status();
+
+    if ($gift_card_taxed !== null) {
+        $output .= $makeIcon(
+            'bi-gift',
+            'fg-secondary',
+            'Taxed Gift Cards',
+            'Tax is taken when the card is spent, so a gift card product that carries tax is taxed at its sale too. Keep the tax only on a card that buys goods of one known rate.',
+            lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
+            '',
+            $gift_card_taxed['rows']
         );
     }
 
