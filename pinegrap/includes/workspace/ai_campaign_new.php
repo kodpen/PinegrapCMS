@@ -106,14 +106,18 @@ function ws_ai_cn_groups_hidden()
 }
 
 /**
- * A new campaign's contact groups as one reader sees them on the card.
+ * The contact groups of a card as one reader sees them.
  *
- * @param array $viewer
- * @param array $ids
+ * @param array     $viewer
+ * @param array|int $ids    a list, or the one id
  * @return string
  */
 function ws_ai_cn_groups_show($viewer, $ids)
 {
+    if (!array_filter((array) $ids)) {
+        return lang('(empty)');
+    }
+
     return ws_ai_cn_groups_reached($viewer, $ids) ? ws_ai_cn_group_names($ids) : ws_ai_cn_groups_hidden();
 }
 

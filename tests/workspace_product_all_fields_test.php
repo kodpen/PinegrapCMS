@@ -52,8 +52,8 @@ function test_workspace_product_all_fields_are_in_the_catalogue()
 
 	// A column named "__" is filled by the record reader and kept out of the
 	// writer's column loop and of a bulk change.
-	pg_assert_same($written, ws_pf_field_names(), 'the fields written beside the columns');
-	pg_assert_same(workspace_product_all_fields_names(), ws_pf_all_names(), 'one list of the names');
+	pg_assert_same(array_merge($written, ws_ps_names()), ws_pf_field_names(), 'the fields written beside the columns');
+	pg_assert_same(array_merge(workspace_product_all_fields_names(), ws_ps_names()), ws_pf_all_names(), 'one list of the names');
 }
 
 function test_workspace_product_all_fields_tiers()

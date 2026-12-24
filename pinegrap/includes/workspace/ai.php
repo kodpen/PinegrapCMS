@@ -4400,6 +4400,10 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON object of stock location id => shelf address, or one address for the default location; "" takes it off)';
             case 'bundle_items':
                 return ' (a JSON list of {product_id, quantity}: the whole list, at most ' . (int) $field[1] . ')';
+            case 'email':
+                return ' (an e-mail address, or "" for none)';
+            case 'sale_values':
+                return ' (a JSON list of {form_field_id, value}: the whole list, [] for none)';
             case 'page_address':
                 return ' (the address after the site\'s root, such as about-us; the old one keeps sending visitors here)';
             default:
