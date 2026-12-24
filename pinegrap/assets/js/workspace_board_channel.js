@@ -354,6 +354,7 @@
         drawFigures(self, data.figures);
         draw(self);
         partFocus(self, self.body);
+        madeShown(self);
 
         if (!self.source) {
             automations(self, data.automations);
@@ -929,7 +930,13 @@
         self.adding = false;
         // The cards are drawn anew: none of them is in hand.
         self.lifted = null;
-        clear(pane);
+
+        // The add line somebody types in stays where it is in the page, with
+        // its column: taken out and put back, it would lose the focus, a
+        // word being composed and the phone's keyboard.
+        var typed = lineTyped(self);
+
+        clearBut(pane, typed ? self.colsNode : null);
 
         // The List view draws itself once its tasks are read (load()).
         if (!self.source && (prefs.view === 'list')) {
@@ -1020,15 +1027,25 @@
             pane.appendChild(picker);
         }
 
-        var cols = k.el('div', 'ws-cb-cols ws-cb-by-' + self.data.group_by);
+        var cols = typed ? self.colsNode : k.el('div');
+        // What the next column goes before: the column kept, until its turn.
+        var ahead = typed ? typed.section : null;
+
+        cols.className = 'ws-cb-cols ws-cb-by-' + self.data.group_by;
         self.colsNode = cols;
         self.columnNodes = [];
+        clearBut(cols, ahead);
 
         columns.forEach(function (column, index) {
-            cols.appendChild(columnNode(self, column, index));
+            if (typed && (column === typed.column)) {
+                columnNode(self, column, index, typed.section);
+                ahead = null;
+            } else {
+                cols.insertBefore(columnNode(self, column, index), ahead);
+            }
 
             if (stageAddsAfter(self, column)) {
-                cols.appendChild(stageAddNode(self));
+                cols.insertBefore(stageAddNode(self), ahead);
             }
         });
 
@@ -1038,10 +1055,17 @@
             cols.appendChild(window.PGWsTaskLabels.makeButton(k, self.channel.id, function () { load(self); }));
         }
 
-        pane.appendChild(cols);
+        if (!typed) {
+            pane.appendChild(cols);
+        }
 
         if (scrolled) {
             cols.scrollLeft = scrolled;
+        }
+
+        // A card more above the line typed in does not push it out of sight.
+        if (typed && typed.seen) {
+            typed.line.node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
 
         self.live = k.el('div', 'visually-hidden');
@@ -1067,11 +1091,18 @@
         return (node && (node !== pane) && pane.contains(node)) ? (node.getAttribute('data-ws-cb-card') || '') : '';
     }
 
-    function columnNode(self, column, index) {
+    // kept: the column's node as it stands, filled anew around its add line,
+    // which stays in the page (draw()).
+    function columnNode(self, column, index, kept) {
         var k = kit();
-        var node = k.el('section', 'ws-cb-col' + (index === self.current ? ' ws-cb-col-current' : '') + ((column.drop === null) ? ' ws-cb-nodrop' : ''));
+        var node = kept || k.el('section');
+        var line = lineIn(self, column) ? lineOf(self, column) : null;
+        // What the next part goes before: the line kept, until its turn.
+        var ahead = kept ? line.node : null;
         var head = k.el('header', 'ws-cb-col-head');
 
+        node.className = 'ws-cb-col' + (index === self.current ? ' ws-cb-col-current' : '') + ((column.drop === null) ? ' ws-cb-nodrop' : '');
+        clearBut(node, ahead);
         node.setAttribute('aria-label', column.title);
 
         if (column.person) {
@@ -1112,15 +1143,15 @@
             head.appendChild(stageMenuButton(self, column, node));
         }
 
-        node.appendChild(head);
+        node.insertBefore(head, ahead);
 
         // The rules tied to a status column, each one quiet line.
         ruleLines(self, column).forEach(function (text) {
-            var line = k.el('div', 'ws-cb-rule');
+            var rule = k.el('div', 'ws-cb-rule');
 
-            line.appendChild(k.icon('bi-lightning-charge-fill', ''));
-            line.appendChild(k.el('span', '', text));
-            node.appendChild(line);
+            rule.appendChild(k.icon('bi-lightning-charge-fill', ''));
+            rule.appendChild(k.el('span', '', text));
+            node.insertBefore(rule, ahead);
         });
 
         var list = k.el('div', 'ws-cb-list');
@@ -1146,18 +1177,16 @@
             list.appendChild(slot);
         }
 
-        node.appendChild(list);
+        node.insertBefore(list, ahead);
 
         var part = partNode(self, [column], column.key);
 
         if (part) {
-            node.appendChild(part);
+            node.insertBefore(part, ahead);
         }
 
-        if (column.add && self.data.can_post && !self.source) {
-            var addFoot = k.button('pg-button pg-button-quiet pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
-            addFoot.addEventListener('click', function () { newTask(self, column); });
-            node.appendChild(addFoot);
+        if (line && !kept) {
+            node.appendChild(line.node);
         }
 
         if (column.more) {
@@ -1170,8 +1199,9 @@
         }
 
         // Dropped here with the mouse; on a board that keeps a card's place,
-        // between the cards the pointer is over, its own column too.
-        node.addEventListener('dragover', function (event) {
+        // between the cards the pointer is over, its own column too. Set as
+        // properties: a node filled anew takes the new column's in their place.
+        node.ondragover = function (event) {
             if (self.drag && (column.drop !== null) && ((self.drag.column !== index) || placing(self))) {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'move';
@@ -1183,8 +1213,8 @@
                     placeAt(self, list, column, index, rankBefore(list, column, self.drag.item));
                 }
             }
-        });
-        node.addEventListener('dragleave', function (event) {
+        };
+        node.ondragleave = function (event) {
             if (!node.contains(event.relatedTarget)) {
                 node.classList.remove('ws-cb-drop');
 
@@ -1192,8 +1222,8 @@
                     placeOff(self);
                 }
             }
-        });
-        node.addEventListener('drop', function (event) {
+        };
+        node.ondrop = function (event) {
             event.preventDefault();
             node.classList.remove('ws-cb-drop');
 
@@ -1208,7 +1238,7 @@
                     move(self, drag.item, drag.column, index);
                 }
             }
-        });
+        };
 
         self.columnNodes.push(node);
 
@@ -1771,37 +1801,363 @@
         }
     }
 
-    function newTask(self, column) {
-        if (column.label) {
-            labelNewTask(self, column);
-            return;
-        }
-
-        var k = kit();
+    // What a new task of the column starts with: the channel's own part and
+    // the column's person or day.
+    function columnDefaults(self, column) {
         var defaults = self.hooks.taskDefaults();
         var add = column.add || {};
 
-        Object.keys(add).forEach(function (key) {
-            if (key !== 'status') {
-                defaults[key] = add[key];
+        if (!column.label) {
+            Object.keys(add).forEach(function (key) {
+                if (key !== 'status') {
+                    defaults[key] = add[key];
+                }
+            });
+        }
+
+        return defaults;
+    }
+
+    // A new task starts as "to do", with no label; one made in another
+    // column goes there once it is saved. The task stands either way, so a
+    // refusal is only said.
+    function columnTakes(self, column, taskId) {
+        var k = kit();
+        var add = column.add || {};
+        var write = null;
+
+        if (column.label) {
+            if ((add.labels || []).length) {
+                write = k.api('ws_task_labels', { task_id: taskId, labels: add.labels });
+            }
+        } else if (add.stage && ((add.status !== 'todo') || !column.stage.first)) {
+            // A column of the channel's own: the task goes to that column.
+            write = k.api('ws_task_stage', { task_id: taskId, stage: add.stage });
+        } else if (add.status && (add.status !== 'todo')) {
+            write = k.api('ws_task_status', { task_id: taskId, status: add.status });
+        }
+
+        return (write || Promise.resolve()).catch(k.fail);
+    }
+
+    // "New task" for the column; title fills it, saved runs once it is made.
+    function newTask(self, column, title, saved) {
+        var defaults = columnDefaults(self, column);
+
+        if (title) {
+            defaults.title = title;
+        }
+
+        kit().openTask(0, defaults, function (taskId) {
+            if (saved) {
+                saved();
+            }
+
+            (taskId ? columnTakes(self, column, taskId) : Promise.resolve()).then(reload);
+        });
+    }
+
+    // ── The line at a column's foot ──
+    // "Add a task…": a title and Enter make a task with what the column
+    // stands for, and the line is free for the next title. My Tasks' line
+    // (addLine() in workspace_my_tasks.js) for a column.
+
+    function clearBut(node, kept) {
+        Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+            if (child !== kept) {
+                node.removeChild(child);
+            }
+        });
+    }
+
+    // Whether a column has the line: one a task can be added to, for a
+    // reader who may write in the channel.
+    function lineIn(self, column) {
+        return !!(column.add && self.data.can_post && !self.source);
+    }
+
+    function lineKey(self, column) {
+        return self.data.group_by + ':' + column.key;
+    }
+
+    // The column's line, one for as long as the board is open: what is typed
+    // in it outlives every new reading.
+    function lineOf(self, column) {
+        var key = lineKey(self, column);
+
+        self.lines[key] = self.lines[key] || addLine(self);
+        self.lines[key].stands(column);
+
+        return self.lines[key];
+    }
+
+    // The line that has the focus as the board is drawn again, with the
+    // column's node it stands in; null for none, or when the board drawn now
+    // has no such column.
+    function lineTyped(self) {
+        if (self.source || !self.data || (prefs.view !== 'board') || !self.colsNode || !self.body.contains(self.colsNode)) {
+            return null;
+        }
+
+        var found = null;
+
+        (self.data.columns || []).forEach(function (column) {
+            var line = lineIn(self, column) ? self.lines[lineKey(self, column)] : null;
+
+            if (line && line.node.contains(document.activeElement) && self.colsNode.contains(line.node)) {
+                var box = line.node.getBoundingClientRect();
+
+                found = { line: line, column: column, section: line.node.parentNode, seen: (box.top >= 0) && (box.bottom <= window.innerHeight) };
             }
         });
 
-        // A new task starts as "to do"; one made in another status column
-        // goes there once it is saved.
-        k.openTask(0, defaults, function (taskId) {
-            // A column of the channel's own: the task goes to that column.
-            if (add.stage && taskId && ((add.status !== 'todo') || !column.stage.first)) {
-                k.api('ws_task_stage', { task_id: taskId, stage: add.stage }).then(reload).catch(k.fail);
+        return found;
+    }
+
+    var lineCount = 0;
+
+    function addLine(self) {
+        var k = kit();
+        var node = k.el('div', 'ws-cb-line');
+        var field = k.el('div', 'pg-input ws-cb-line-field');
+        var input = k.el('input');
+        var open = k.button('pg-icon-button pg-icon-button-sm ws-cb-line-open', '', 'bi-box-arrow-up-right', t('new_task'));
+        // Polite live regions: a refusal, and where a new card stands, are
+        // read out while the field keeps the focus.
+        var note = k.el('div', 'ws-cb-line-note');
+        var said = k.el('div', 'visually-hidden');
+        var column = null;
+        // Titles entered and not answered yet, the first one being saved.
+        var waiting = [];
+        // Refused titles that are not in the field: { title, message }.
+        var lost = [];
+        // The refused title that is back in the field.
+        var back = null;
+
+        lineCount += 1;
+        note.id = 'ws-cb-line-note-' + lineCount;
+        note.setAttribute('aria-live', 'polite');
+        said.setAttribute('aria-live', 'polite');
+
+        input.type = 'text';
+        input.maxLength = 255;
+        input.autocomplete = 'off';
+        input.placeholder = t('mt_add');
+        input.setAttribute('enterkeyhint', 'enter');
+        input.setAttribute('aria-describedby', note.id);
+
+        field.appendChild(k.icon('bi-plus-lg', 'ws-cb-line-icon'));
+        field.appendChild(input);
+        field.appendChild(open);
+        node.appendChild(field);
+        node.appendChild(note);
+        node.appendChild(said);
+
+        // What was refused, under the field in the server's words.
+        function notes() {
+            clear(note);
+
+            if (back) {
+                note.appendChild(k.el('div', 'pg-field-help pg-field-error', back.message));
+                input.setAttribute('aria-invalid', 'true');
+            } else {
+                input.removeAttribute('aria-invalid');
+            }
+
+            lost.forEach(function (one) {
+                note.appendChild(k.el('div', 'pg-field-help pg-field-error', t('mt_add_lost', one.title, one.message)));
+            });
+
+            // Below the screen's edge the reason would not be seen.
+            if (note.firstChild && node.contains(document.activeElement)) {
+                node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+        }
+
+        // Nothing is on its way: a refused title goes back to an empty field.
+        function settled() {
+            open.disabled = false;
+            node.removeAttribute('aria-busy');
+
+            if (!input.value.trim() && lost.length) {
+                back = lost.shift();
+                input.value = back.title;
+            }
+
+            notes();
+        }
+
+        function refused(title, message) {
+            // The line is not on the screen any more: said in a notice.
+            if (!document.body.contains(node)) {
+                k.toast(t('mt_add_lost', title, message), 'danger');
+            }
+
+            lost.push({ title: title, message: message });
+        }
+
+        // The drawer saved the title: it is not waiting here any more.
+        function drawerSaved(title) {
+            if (input.value.trim() === title) {
+                input.value = '';
+                back = null;
+            }
+
+            lost = lost.filter(function (one) { return one.title !== title; });
+            settled();
+        }
+
+        function openDrawer(title) {
+            newTask(self, column, title, function () { drawerSaved(title); });
+        }
+
+        // Saves the first title waiting, then the next: one task a title, in
+        // the order they were entered.
+        function next() {
+            var one = waiting[0];
+            var asks = null;
+
+            var data = columnDefaults(self, one.column);
+
+            data = { title: one.title, channel_id: data.channel_id, department_id: data.department_id, assignees: data.assignees, due_date: data.due_date };
+
+            Object.keys(data).forEach(function (key) {
+                if (data[key] === undefined) {
+                    delete data[key];
+                }
+            });
+
+            k.api('ws_task_save', data).then(function (result) {
+                // A clash with somebody's leave or load: "New task" shows it
+                // and asks. It asks for one title; the ones after it say why.
+                if (result.needs_confirm) {
+                    refused(one.title, ((result.check && result.check.items) || []).map(function (item) { return item.message; }).join(' ') || t('error_generic'));
+                    asks = one.title;
+                    return null;
+                }
+
+                return columnTakes(self, one.column, result.task_id).then(function () {
+                    made(self, { id: result.task_id, title: one.title, column: one.column, say: function (text) { said.textContent = text; } });
+                });
+            }).catch(function (error) {
+                refused(one.title, (error && error.message) ? error.message : t('error_generic'));
+            }).then(function () {
+                waiting.shift();
+
+                if (waiting.length) {
+                    notes();
+                    next();
+                    return;
+                }
+
+                settled();
+
+                if (asks && (self === board) && document.body.contains(node)) {
+                    openDrawer(asks);
+                }
+            });
+        }
+
+        // The rest of the pill is the field too.
+        field.addEventListener('click', function (event) {
+            if ((event.target !== input) && !open.contains(event.target)) {
+                input.focus();
+            }
+        });
+
+        open.addEventListener('click', function () { openDrawer(input.value.trim()); });
+
+        input.addEventListener('input', function () {
+            if (back) {
+                back = null;
+                notes();
+            }
+        });
+
+        input.addEventListener('keydown', function (event) {
+            // A key that belongs to a word being composed.
+            if (event.isComposing || (event.keyCode === 229)) {
                 return;
             }
 
-            if (add.status && (add.status !== 'todo') && taskId) {
-                k.api('ws_task_status', { task_id: taskId, status: add.status }).then(reload).catch(k.fail);
+            var title = input.value.trim();
+
+            if (event.key === 'Enter') {
+                event.preventDefault();
+
+                if (title) {
+                    input.value = '';
+                    back = null;
+                    notes();
+                    open.disabled = true;
+                    node.setAttribute('aria-busy', 'true');
+                    waiting.push({ title: title, column: column });
+
+                    if (waiting.length === 1) {
+                        next();
+                    }
+                }
+
                 return;
             }
 
+            // The line is left; what is typed stays in it.
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                input.blur();
+                return;
+            }
+
+            // Not while a title is being saved: the drawer would open over
+            // its answer.
+            if ((event.key === 'Tab') && title && !waiting.length && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                event.preventDefault();
+                openDrawer(title);
+            }
+        });
+
+        return {
+            node: node,
+            stands: function (now) {
+                column = now;
+                input.setAttribute('aria-label', t('cb_add') + ': ' + now.title);
+            }
+        };
+    }
+
+    // A task the line made: the board is read again, and madeShown() says
+    // where its card stands.
+    function made(self, task) {
+        if ((self !== board) || (prefs.view !== 'board') || !document.body.contains(self.pane)) {
+            kit().toast(t('task_created'), 'success');
+        } else {
+            self.made.push(task);
+        }
+
+        if (self === board) {
             reload();
+        }
+    }
+
+    // The cards of the tasks just made are on the board: their place is read
+    // out. One the filters or a long column leave out is told by a notice.
+    function madeShown(self) {
+        self.made.splice(0).forEach(function (task) {
+            var at = -1;
+            var column = ((prefs.view === 'board') ? self.data.columns : []).filter(function (one) { return one.key === task.column.key; })[0];
+
+            ((column && column.items) || []).forEach(function (item, index) {
+                if (Number(item.id) === Number(task.id)) {
+                    at = index;
+                }
+            });
+
+            if (at < 0) {
+                kit().toast(t('task_created'), 'success');
+                return;
+            }
+
+            task.say(task.title + '. ' + t('cb_dropped', column.title) + '. ' + t('cb_place_at', at + 1, held(column)));
         });
     }
 
@@ -3703,22 +4059,6 @@
         };
     }
 
-    // "New task in this column" of a label's column: New task, then the
-    // label put on the task saved.
-    function labelNewTask(self, column) {
-        var k = kit();
-        var add = (column.add && column.add.labels) || [];
-
-        k.openTask(0, self.hooks.taskDefaults(), function (taskId) {
-            if (taskId && add.length) {
-                k.api('ws_task_labels', { task_id: taskId, labels: add }).then(reload).catch(k.fail);
-                return;
-            }
-
-            reload();
-        });
-    }
-
     function state(pane, channel, hooks) {
         return {
             pane: pane,
@@ -3756,6 +4096,10 @@
             rulesAsked: false,
             stageMenu: null,
             adding: false,
+            // The add lines by grouping and column (lineOf()), and the tasks
+            // they made that no reading has shown yet.
+            lines: {},
+            made: [],
             autoNode: null,
             drawer: null
         };

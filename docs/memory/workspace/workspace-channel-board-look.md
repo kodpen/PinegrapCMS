@@ -15,7 +15,7 @@ description: Channel Board tab look (BM3 #11670): the four figures as filters, c
 
 ## How is a column drawn?
 - A column is a gray surface (`--pg-bg-1`, 16 px corner), 17rem to 34rem wide; under 768 px the columns scroll sideways, each `min(292px, 82vw)`.
-- Head: the status's dot (in the column's tone when the channel made columns), the name, the count in a pill; with a work limit "7/5", amber (`.ws-cb-over`) when over. For who may change the channel's settings a ghost "⋯" column menu and "Add a column" (`workspace-channel-board-columns.md`). "New task in this column" at its foot (`.ws-cb-add-foot`). Each "Done" column keeps "n finished earlier".
+- Head: the status's dot (in the column's tone when the channel made columns), the name, the count in a pill; with a work limit "7/5", amber (`.ws-cb-over`) when over. For who may change the channel's settings a ghost "⋯" column menu and "Add a column" (`workspace-channel-board-columns.md`). The line "Add a task…" at its foot (`workspace-board-column-add-line.md`). Each "Done" column keeps "n finished earlier".
 
 ## How is a card drawn?
 - First line: the number, the repeat mark, a green check on a done card (gray title), the priority chip with a flag at the right ("Urgent" rose, "High" amber). The title, at most three lines.
