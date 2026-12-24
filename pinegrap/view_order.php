@@ -2346,7 +2346,7 @@ if (!$_POST) {
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button pg-button-fill" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($head_order, (int) $head_order['gift_card_short']))))) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : lang('Record that the bank transfer for this order has arrived?')))))) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 
@@ -3509,7 +3509,9 @@ if (!$_POST) {
         if ($new_refunded_total >= (int)$order_row['total']) {
             $response = process_order_cancellation(
                 $order_id,
-                trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']),
+                function () use ($refund_mail) {
+                    return trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']);
+                },
                 true,                                           // admin context (page is admin-gated)
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
                 false                                           // no void: the money is back already

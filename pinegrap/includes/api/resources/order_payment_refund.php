@@ -185,45 +185,6 @@ function api_order_payment_decide($row, $params, $currency) {
 
 }
 
-// What the customer hears of a payment just recorded: email (the payment
-// mail), marketplace (its buyer is told by the marketplace), still_awaiting
-// (the order waits for another payment, so no mail goes out yet) or none (no
-// address to write to, or the site has no sender address). $row is the order
-// before the record, $to where its mails go (pg_order_mail_address()). The rule
-// is the mail's own (pg_order_paid_mail_amount()), asked about the order as the
-// record leaves it. Pure.
-function api_order_payment_notice($row, $part, $sender, $to) {
-
-	if (!pg_order_cancellation_mails_customer($row)) {
-
-		return 'marketplace';
-
-	}
-
-	$short = 0;
-
-	if ($part === 'gift_card_short') {
-
-		$short = (int)$row['gift_card_short'];
-
-		$row['gift_card_short'] = 0;
-
-	} else {
-
-		$row['paid_at'] = time();
-
-	}
-
-	if (pg_order_paid_mail_amount($row, $short) <= 0) {
-
-		return 'still_awaiting';
-
-	}
-
-	return (((string)$to !== '') && ((string)$sender !== '')) ? 'email' : 'none';
-
-}
-
 // The order with what its ERP invoice received and gave back, read once more
 // each time: under the lock the answer may be another one.
 function api_order_payment_read($id) {
@@ -331,7 +292,7 @@ function api_orders_payment_record($params) {
 			$recording,
 			$recording ? $decision['awaited'] : null,
 			api_order_payment_awaited($after),
-			$recording ? api_order_payment_notice($row, $decision['awaited']['part'], $sender, pg_order_mail_address($id)) : 'nothing_new',
+			$recording ? pg_order_paid_mail_notice($row, $decision['awaited']['part'], $sender) : 'nothing_new',
 			$currency));
 
 	}
@@ -366,7 +327,7 @@ function api_orders_payment_record($params) {
 
 		if ($changed) {
 
-			$notice = api_order_payment_notice($row, $decision['awaited']['part'], $sender, pg_order_mail_address($id));
+			$notice = pg_order_paid_mail_notice($row, $decision['awaited']['part'], $sender);
 
 			log_activity(lang(array(
 				'string' => 'The payment of order ({var:1}) was recorded through the API by the application {var:2} (key {var:3}).',

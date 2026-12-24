@@ -46,7 +46,7 @@ function order_mails_contact_address_paid(array $order, $address, array $invoice
 			. ' function pg_order_mail_to_contact_log($order, $to, $subject) { if (pg_order_mail_to_contact($order, $to)) { $GLOBALS["pg_contact_address_rows"]["log"]++; } }'
 			. ' function email($mail) { $GLOBALS["pg_contact_address_rows"]["to"] = $mail["to"]; return true; }';
 
-		foreach (array('pg_order_paid_mail_send', 'pg_order_paid_mail_counter_paid_at') as $name) {
+		foreach (array('pg_order_paid_mail_send', 'pg_order_paid_mail_to', 'pg_order_paid_mail_counter_paid_at') as $name) {
 			$code .= "\n" . pg_test_function_source($name);
 		}
 

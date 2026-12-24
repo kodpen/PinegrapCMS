@@ -6445,6 +6445,7 @@
     "Store credit of {var:1} was issued to user #{var:2} through the API by the application {var:3}: {var:4}": "Shop-Guthaben von {var:1} wurde Benutzer #{var:2} über die API von der Anwendung {var:3} ausgegeben: {var:4}",
     "Store credit of {var:1} was issued to user #{var:2}: {var:3}": "Shop-Guthaben von {var:1} wurde Benutzer #{var:2} ausgegeben: {var:3}",
     "Store credit of {var:1} was issued.": "Shop-Guthaben von {var:1} wurde ausgegeben.",
+    "Store credit part still to be returned": "Noch zu erstattender Anteil des Shop-Guthabens",
     "Store credit the customer earns for each friend.": "Shop-Guthaben, das der Kunde für jeden Freund erhält.",
     "Store credit voided on {var:1}: {var:2}": "Shop-Guthaben am {var:1} ungültig gemacht: {var:2}",
     "Store credit was given to a customer: reward points converted, a refund paid as credit, or issued by staff on the customer's screen or through the API; GET /customers/{id}/credit lists the cards": "Einem Kunden wurde Shop-Guthaben gewährt: umgewandelte Prämienpunkte, eine als Guthaben ausgezahlte Erstattung oder von Mitarbeitern in der Kundenansicht oder über die API ausgegeben; GET /customers/{id}/credit listet die Karten",

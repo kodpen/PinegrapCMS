@@ -1188,10 +1188,7 @@ function pg_address_book_remove_url($software_path, $id, $send_to = '')
 // off, and for a link the page's dialog does not know.
 function pg_address_book_remove_question($action, $label, $back_url)
 {
-    // The secure page's colour theme is set by a script; without one a dark
-    // browser would write light text on the light card.
-    return '<noscript><style>:root{color-scheme:light}</style></noscript>'
-        . '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
+    return '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
         . '<form method="post" action="' . h($action) . '" class="d-flex flex-wrap gap-3">' . get_token_field()
         . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Remove')) . '</button>'
         . '<a href="' . h($back_url) . '" class="btn btn-outline theme-secondary">' . h(lang('Cancel')) . '</a>'
